@@ -18,7 +18,8 @@ actors. The kernel gives each consumer an id and records its parent and attribut
 - **One service.** A charter member, configuration's consumer, reads the kinds it serves through a group of its own,
   `config` (note 40). Its handlers supply the exact prepare, release, write and explain kinds
   for both the subscription and the reserved queue names. A role can serve
-  `config.session.review@1` without competition. Purge homes with the former wildcard group. For each
+  `config.session.review@1` without competing with configuration. See the
+  [store policy](46-thin-window.md#opening-and-quitting) for homes with the former wildcard group. For each
   attempt it prepares, configuration opens or reuses the consumer, sets its attributes, registers the rules its settings
   compile to and joins the consumer to the queues its role serves. The parent opens its helpers (note 41).
   Configuration resolves [helper and summary casts](44-limits.md#which-account-runs) from the attempt's
@@ -187,18 +188,19 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   prepared is refused `config.refused@1`. The attempt is forgotten only once its end is admitted, or refused because
   the consumer already ended (a session may end itself); an end refused otherwise is answered refused, the attempt
   kept. The consumer leaves its queues as it ends, and each queue stays.
-- **Queues.** A queue is a taking group `queue/<name>` on its kind (note 40), in a namespace of its own, so that no
-  queue named as a service's group (`hal.ends`, `config.asks`) takes its work. A role queue whose kind or glob
-  matches a reserved service kind, including `gate.ask`, fails the file read at the queue declaration.
-  A role can serve `work.*`. The runtime addresses wake, reset and park directly to
-  a consumer, outside the taking groups. Refuse their exact names as queues because
-  a role question can publish a queue's exact kind and only the runtime may send these.
-  Configuration declares every queue the
-  settings declare as it reads them: at its start, and at each reload for a queue new since the last read, before it
-  resolves the live sessions again. The group starts work at commit so an agent can start its take
-  with its work turn (D29). Made again with its kind, a group keeps its cursor and takes configuration's limit
-  and lease. So what is put there before any session serves it, or while it has no member, waits for the next session
-  configuration joins to it, which reads what waited (the kernel's, note 40's Consumers and groups).
+- **Queues.** Each name declares a [taking group](40-bus.md#consumers-and-groups)
+  `queue/<name>`. Names cannot collide with service group names. Coverage depends on the
+  kind. [Services.Conflict](../../src/Daoris.Configuration/Services.cs) rejects a kind or glob
+  matching any reserved broadcast or service request, including `gate.ask`. It also rejects
+  exact runtime wake, reset and park kinds because a role question can publish an exact kind.
+  A glob such as `work.*` can cover those spellings safely. Direct notices bypass groups.
+  Two role queues can still overlap. [Each group can take the request](40-bus.md#requests-answers-and-notices),
+  but only the first ending wins.
+  At startup and before resolving a reload, declare new queues with
+  [start at commit](43-once.md#when-work-starts). Redeclaration keeps the cursor and updates the
+  limit and lease. With no member, eligible work waits from the group's declaration until a
+  member reads it. A request must still be open and within its take-by time. Work addressed to a
+  consumer and broadcasts before the group began are outside that guarantee.
   A queue is one name across the settings: one the machine declares is shared by the sessions of every
   workspace whose role serves it, and the runtime is given no work filtered by place. A queue's kind is fixed under its
   name for as long as the record keeps the group, since the kernel refuses a group made again with other kinds (a new
@@ -336,8 +338,9 @@ offered answer and scope pairs to draw buttons and judge a press. An absent choi
   set names its door.
 - **The answers.** Once discharges the ask and stores nothing. No refuses it, with the person's sentence. Always writes
   each door's declaration shown to the person for the role into the grants file of the scope chosen (`<name>.grants.json`, whole, through
-  the lease), reloads, its cause the grant and its ask, and discharges the ask: the held act is judged again by the
-  session's new set. The scopes are offered again from the settings in force when always is carried out, with the doors
+  the lease), reloads with the grant and ask as cause, then answers the
+  [kernel ask](40-bus.md#where-the-gate-sits) with `once`. The gate rejudges the held act under the new set.
+  The scopes are offered again from the settings in force when always is carried out, with the doors
   the ask reached when it was asked: an edit while the person thought may have set a narrower cell, which would override
   the grant. In that case configuration writes nothing and reports the reduction to once.
   It compares each named declaration's kind and type with the original. A changed declaration
@@ -386,62 +389,13 @@ an ask, its answer and its grant are linked by what each follows from: `config.a
 window's answer from `config.ask@1`, and a grant's cause names the `gate.ask`.
 
 ## Projects
-`Daoris.Configuration` (the pure pieces, which reference nothing but the kernel's types the charter is made of, and the
-service, which references the kernel and the Hal and runtime protocols) and its tests, which start the Hal service as the surface
-will. Its message kinds and the shape of the prepare reply and of explain's answer (`Given`, which `Given.FromBody` reads
-back) are to move into a protocol project, as Hal's did. The runtime (layer 3), the first caller outside it, references
-`Daoris.Configuration` itself until that move, a change of its own.
 
-## Slices
-1. The kernel: nothing. A maker's seat was built and removed on 2026-12-12 (D25's note): the wiring attaches a
-   session's consumer by id.
-2. The settings (pure): the shape, the merge, a profile with origins and its two hashes, a version refused with a
-   sentence. Built 2026-12-12: `SettingsFile.Read` (a text, its scope and whether it is grants) and `Profile.Resolve`
-   (the files, a place and a role) in `Daoris.Configuration`, each hash a SHA-256 over the resolved content.
-3. The charter and the start: the fixed charter, `config` loading through its lease, `config.loaded@1`, the group
-   `config.asks` joined and every ask answered no with a sentence. Built 2026-12-12: `Services.Charter` and
-   `ConfigurationService` in `Daoris.Configuration`. The start reads the files in the folder and in each folder in it,
-   and leaves out a file named as no scope's is; every ask `config.asks` takes is answered `refuse` (`config.answer@1`,
-   its text saying asks come later, or from slice 5 a restricted session's that it is never asked), so the held
-   message's maker is told `kernel.refused`, until slice 7.
-4. Prepare and release: the consumer per attempt, its attributes, the open profile's rule set, its id in the reply.
-   Built 2026-12-13: `Sessions` and `Compiler` in `Daoris.Configuration`, and the group `config` on all its kinds;
-   the group now subscribes only to served kinds. The compiler then held what the
-   defaults need (`full` an allow of everything else, `restricted` nothing); the doors came with slice 5.
-5. Doors in full and restricted mode; a restricted session's ask refused. Built 2026-12-13: `Compiler` turns each
-   declared door into one rule on its kind, an allow, an ask or a deny as its cell says, beside `full`'s allow of
-   everything else, so only a restricted profile with no door registers no set; `Sessions` answers every ask, a
-   restricted session's refused at once with its sentence (`ConfigurationService.Never`) and any other answered no
-   until slice 7; and configuration's start registers the allow a helper (`kind=helper`) passes by at its own level.
-6. A change while running. Built 2026-12-13: `ConfigurationService` opens its watch at its start and reloads in its one
-   loop; `Folder` reads the settings again, a broken file keeping its last good; `Sessions` keeps each session's role,
-   place and attributes, resolves each live session again, switches the one whose profile changed and updates
-   the reply it keeps. `config.changed@1` carries the cause, `edit` (writes come
-   with slice 8, which reload the same way).
-7. Asks: configuration's request `config.ask@1`, which the window's group reads, and "always". Built 2026-12-13:
-   `ConfigurationService` puts each ask that is not a restricted session's to the window and waits for the answer beside
-   its loop, renewing its take; `Sessions` maps an asked rule back to its door by the ids its registers keep;
-   `Profile.Offered` finds the scopes a grant would allow at; `SettingsFile.Granted` makes a grants file's text, which
-   `Folder.WriteAsync` writes through the lease before the reload, its cause `grant`; `config.asks` takes as many asks
-   as the kernel lets a group hold.
-8. Write and explain, for the window and the assistant (`config.write@1`, `config.explain@1`). Built 2026-12-13:
-   `ConfigurationService` serves both in its one loop; `Scope.Named` finds the file a write names, a scope's own or its
-   grants; `SettingsFile.Replacing` checks the hash it replaces against the file's bytes on disk (`Folder.OnDiskAsync`)
-   and its text as a file's read takes it; `Folder.WriteAsync` writes it before the reload, its cause `write` and its
-   sender; explain's answer is `Given` with no consumer, with the profile's origins and the files in force
-   (`Folder.Hashed`); a prepare and an explain read the role and the place alike (`Sessions.Where`).
-9. Queues. Built 2026-12-13: `SettingsFile.Read` reads a scope's queues and a block's, and `SettingsFile.Clash` finds
-   a file declaring a queue another declares with another kind, which `Folder` refuses; `Profile.Resolve` merges them
-   into the queues a role serves, part of `Given` and of the given hash; `Sessions` declares each queue as a taking
-   group as the settings are read, and joins the session's consumer to its role's queues after the open, a queue
-   refused ending that consumer and retiring the set its prepare registered where no live session carries it. With it
-   every slice is built, and this note's design is done.
-
-At configuration's end (2026-12-13) the decisions those slices built into `Sessions` and the ask's loop became the
-plans (Its shape): `Plans.Prepare`, `End`, `Late` and `Switch`, which `Sessions` carries out step by step, and
-`Plans.Ask` and `Answered`, which find what an ask reached and what the window's answer or the kernel's word comes
-to; the sentences an ask is answered with (`Never`, `NoWindow`, `Overridden`) moved into `Plans` with them. Their bus
-cases became tables, a bus case or a table row kept per promise of the service.
+`Daoris.Configuration` uses the kernel and the Hal and runtime protocols. The shared
+[RuntimeProtocol](../../src/Daoris.Runtime.Protocol/RuntimeProtocol.cs) names the runtime
+subscriptions, publications and notices used by the charter. Runtime references configuration for
+its service kinds and `Given`. Configuration tests use the Hal service on platform stand-ins.
+The nine slices completed on 2026-12-13. The resulting plans and their executors are described in
+[Its shape](#its-shape).
 
 ## Left out, and to whom
 A repository's and a plugin's own rules (outside rules, this layer); how many sessions run (admission); applying what

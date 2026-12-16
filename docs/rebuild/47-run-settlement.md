@@ -1,7 +1,6 @@
 # 47: run settlement (D33)
 
-Design 68 comes after window slice 1 and before slices 2–7. The window's fold, offered
-verbs and host shutdown will depend on these rules. [Note 37](37-platform.md#the-parts)
+The window's fold, offered verbs and host shutdown depend on these rules (design 68). [Note 37](37-platform.md#the-parts)
 owns trees and groups, [note 38](38-hal-service.md#6-groups-and-programs) their names,
 ordering and drain, and [note 41](41-runtime.md#following-one-session) sessions, attempts,
 runs and turns.
@@ -68,7 +67,7 @@ Replay then leaves the unmatched openings for another restart. After success, re
 closes each lost run once, even one that never became resident. Before the first
 launch registration, either `Stopping` or `run.waiting` establishes that the next run number belongs
 to an opening. Recovery closes that number and clears the exit notice, including after withdrawal.
-Older builds over a purged store are unsupported (D2).
+See the [desktop store policy](46-thin-window.md#opening-and-quitting).
 
 An opening cancelled before residency can leave no driver report. The life keeps
 the opening until settlement even in that case. When a life ends, its reader
@@ -155,9 +154,7 @@ same session record. The runtime seals starts and cancels calls and reads. Hal
 drains the trees. [Orca's bounded teardown](../entries/orca-index.md#processes-supervision-and-shutdown)
 applies to individual run replacement. At application exit a second tree owner
 would race Hal. The [window's quit order](46-thin-window.md#opening-and-quitting)
-leaves the runtime and started-work handles attached while the other services
-detach. Renewal continues until the kernel stops. Replay can then answer under
-the original keys.
+preserves renewal until kernel shutdown.
 
 If one life ends with work outstanding, the [supervisor](../../src/Daoris.Runtime/RuntimeService.cs)
 cancels its calls, seals its machine and swaps inboxes before waiting for a read or return.
@@ -170,8 +167,17 @@ and begins work after it.
 
 The replacement keeps the consumer and started work with its renewal, including
 a direct question committed as the read was cancelled. A second offer keeps its receipt
-and renewal through give-back. At restart the kernel's opening snapshot also identifies
-direct takes still awaiting an entry by request subject and sequence. Unstarted role work goes back.
+and renewal through give-back. Unstarted role work goes back.
+
+**Direct recovery.** At restart [Replay](../../src/Daoris.Runtime/Replay.cs) groups direct
+holds by the **taker's recorded session**. The subject can name something unrelated.
+[DirectReads](../../src/Daoris.Runtime/DirectReads.cs) skips the question already entered
+and any start at or before the admission position of the last `Stopped`, even after Resume.
+Reclaim and renew the rest in [start order](40-bus.md#cost) before delivering them one at
+a time. Giving back and taking again moves work behind intervening starts. Resuming a
+receipt retains its place. See [the restart cases](../../tests/Daoris.Runtime.Tests/QuestionTests.cs).
+
+
 Outstanding consumer lookups and unaccepted verbs reach the new inbox in order.
 A held verb brings its original receipt and renewal.
 Only a restart needs to resume one. The folded sequence and key identify a

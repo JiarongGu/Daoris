@@ -120,12 +120,16 @@ judges it, and then:
 - **refused** messages receive no read position. A call hears `kernel.refused`.
 - **asked** (a rule asks, or a level of the chain no rule allows): it is held. The kernel appends `gate.ask` with no id,
   a request whose `re` is the held message, listing in its body each rule asked with the level it stood at and the levels
-  no rule allowed, its take-by time the ask's wait. Configuration's taking group reads that kind; the taker answers by
-  acknowledging it `refuse`, `once` or `always` (an always may carry its rule, as now). On once or always the held
-  message is judged again under the rules now, asked only what is new, then given the next read position; on refuse it
-  ends refused. If no taking group reads `gate.ask`, the held message is refused. If the held message ends first, the
-  ask ends and its taker is told. Asking the person at the window is configuration's own request, read by the window's
-  group: policy, nothing new.
+  no rule allowed. Its take-by time is the ask's wait. Without a taking group it is refused.
+  Ending the held message ends the ask and tells its taker.
+
+**The bus promises all three acknowledgements.** `refuse` ends the held act. `once` and `always`
+rejudge it under current rules, asking only about newly reached rules or levels. Keep the
+[kernel grant path](../../src/Daoris.Kernel/Core.cs) for `always`. A carried rule must allow
+and can answer only a rule reached by this ask. Without one the kernel grants this sender the
+specific act at each asked or uncovered level. Both forms are bounded by the answerer's authority.
+[Configuration's Always](39-configuration.md#asks-and-always) persists a scoped setting and uses
+`once` on this bus.
 
 The gate reads the appender's chain (`consumer.id` and `consumer.<attr>` at each level), the appender itself
 (`msg.sender`, the same at every level, which an "always" grant tests), the kind, the subject, the attributes (a
@@ -185,9 +189,8 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
   (`proc.ended@1` about the program's starter, or about the consumer its `tell` names).
 - If two taking groups read one request's kind, a member of each may take it, and the request still ends once: the first
   ending wins, an answer or an interruption, and the other taker's token fires (its `kernel.ended` recorded); a
-  give-back by one leaves it taken while the other holds it, since a request is untaken only once no take holds it. The rules and the
-  charter avoid this; the kernel does not forbid it. A watching group on that kind changes nothing: it takes nothing, so
-  it neither answers nor interrupts.
+  give-back by one leaves it taken while the other holds it. [Configuration](39-configuration.md#sessions)
+  reserves service kinds but permits overlapping role queues. Watchers neither answer nor interrupt.
 
 ## Reading
 - **An ordinary read** takes the message with the lowest read position among what is about the consumer and untaken, and, for
@@ -288,17 +291,16 @@ shared, as a descriptor passed over a Unix socket.
   live attachment cannot. A reader that needs the missing object refuses the work (note 38, section 2).
 
 ## What a patroller can see
-No timer stands in for a missing reader. What nobody answers is seen by reading the bus: a request whose kind no taking
-group reads ends `unread` at once; work for a group with no members waits behind its cursor, its backlog visible; a take
-never acknowledged stays a take while its taker renews its lease, with its time and its attempts. A patroller is a
-consumer in a watching group of its own over the public kinds it watches: it reads each broadcast past its cursor
-without taking it from the taking group, never answers or interrupts, and is never a possible reader of a live object.
-Later, when a patroller or the window's feed needs it (slice 7), it reads the kernel's reading state through
-`kernel.look`, an act judged like any other, whose result holds each group's kinds, members, cursor and waiting count,
-each take and since when, and each open request and whether it is taken. What is too long is its decision; the
-window's feed reads the same way. The person: a consumer reads "默认是自己id的东西
-剩余的就是公共区域的东西 这也是方便以后哪些'巡逻'的agent", what is about it by default, the rest from the public area,
-for the patrolling agents to come.
+
+**Available now.** A [watch](#reading) reads admitted public history and
+[request endings](#requests-answers-and-notices) in position order without competing for
+a take. The [window](46-thin-window.md#one-stream-of-rows) rebuilds session rows and receipts
+this way. A watcher cannot answer, interrupt or receive live objects. A request without a
+taking group ends unread. A group without members can keep work waiting.
+
+**Future inspection.** The proposed `kernel.look` would be a judged act reporting group kinds,
+members, cursors and waiting counts, take ages and open requests with their take state.
+A patroller could then decide how long is too long. The history watch exposes no such query.
 
 ## Cost
 - **An append** writes the message, its decision with any read position, and an open request's row together.
@@ -343,16 +345,7 @@ under a limit of how many it carries out at once and the consumers' ends apart, 
 Configuration's doors become kinds alone (note 39).
 
 ## Slices
-Each leaves the solution building and green, and deletes what it replaces (`AGENTS.md`, rule 5).
-1. A deadline is a take-by time. A taken request outlives it until the last take goes back. Expiry comes
-   first. `kernel.cancel` becomes `kernel.withdraw`.
-2. Consumers: ids the kernel issues, and handles; names, principals that outlive a run and a second seat go.
-3. About: answers and notices about one consumer; the consumer's own box and the parent's end notice go.
-4. A read is a take, with a receipt (a take id), and the answer is its acknowledgement; `Handle.Take`, the push of
-   deliveries and `ReplyTo` go. The lease comes with it: everything taken holds one, what is about one consumer
-   included. Its taker renews it. A lapse loses the take.
-5. Groups: kinds, cursors, limits, taking and watching, `gate.ask`, `unread`; `Message.To`, addresses, bind, sinks,
-   observers, holders and the fallback go; the Hal service reads through its groups.
-6. A started take whose taker goes ends interrupted. [Note 43, slice 3](43-once.md#when-work-starts) adds the choice
-   to start at commit and return work lost before then. Slice 6 holds starts across an open for one lease.
-7. Later, when a patroller or the window's feed needs it: `kernel.look`.
+
+The first six slices established take-by deadlines, consumer ids, direct delivery, receipts
+with leases, group cursors and interruption on loss. [Note 43](43-once.md#when-work-starts)
+adds start at commit. Slice 7 remains [future inspection](#what-a-patroller-can-see).

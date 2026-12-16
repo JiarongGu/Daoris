@@ -135,7 +135,7 @@ proposed a `run`, give the escalation a fresh `write` act id keyed by the item a
 request. Keep the original id for the `run` and settle the two acts separately.
 Answer each decision with plain `accept` or `decline` only. Never grant
 reusable permission or accept an exec-policy amendment that writes an allow rule.
-A decline carries no reason. Leave reason delivery off on the card until the proof after slice 6.
+A decline carries no reason. See the [capture requirement](#slices-and-proof) for enabling reason delivery.
 
 While `write` is seen, exercise the hold through [Claude's capture hook](42-claude-driver.md#the-card-in-full-mode).
 Promote `write` only for a Windows sandbox level where a person-started capture proves all three.
@@ -187,7 +187,8 @@ An `error` with `willRetry: true` ends nothing. Never replay the item summaries 
 `turn/completed` as new observations. Unknown methods, unknown items and contradictory ids
 give `Malformed`. Drop late notifications for ended turns and answer their requests with an
 error. A foreign thread or an unsolicited turn breaks the launch.
-Return `SayNotTaken` for `Say` until mid-turn delivery is built.
+Until [slice 6](#slices-and-proof), return `SayNotTaken` for mid-turn `Say` so the
+[runtime](41-runtime.md#the-persons-verbs) can queue the input.
 
 ## The window and its mark
 
@@ -260,13 +261,13 @@ driver only when Codex becomes its second user.
    back to Claude. The runtime restarts while both accounts are spent. One replacement
    timer makes one return move. All three launches check the opening cast and home against
    Claude's arguments or Codex's thread settings and the Hal environment. This proves the move
-   in memory. The thin window comes next (D32).
+   in memory. [First use](46-first-use.md) covers the desktop.
 5. Make the capture tool's `Machine`, recording, scrub and findings provider-neutral.
    Keep one person-started capture with its CLI version in
    `tests/Daoris.Driver.Codex.Tests/Captures/`. Check the resumed tools, replay timing,
    turn ordering and rejected interrupts against app-server. Keep writes seen until the
    capture proves the hold and sandbox behaviour above.
-6. Implement mid-turn `Say` with `turn/steer`. Until then the driver returns `SayNotTaken`.
+6. Implement mid-turn `Say` with `turn/steer`.
    Keep refusal-reason delivery off until a later capture proves that the agent received
    the reason sent by steer after a decline.
 

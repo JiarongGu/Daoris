@@ -1,6 +1,6 @@
 # First use with a signed-in Codex account
 
-This is the manual run for [slice 7](46-thin-window.md#slices-to-first-use).
+This is the manual run for [slice 7](#slices-to-first-use).
 The [automated run](../../tests/Daoris.Desktop.Tests/FirstUseTests.cs) uses the settings
 example with a scripted app-server through both reopens. The [page tests](../../src/Daoris.Page/window.test.ts)
 check the two receipt positions in English and Chinese. For a repeat, use an empty
@@ -142,3 +142,31 @@ tools need `TEMP`, more directories on `PATH` or other variables remains open.
 If a turn fails to open, expand its run and **Session evidence** for the exit
 and reason. Record the CLI version and the first step that differed. Keep
 machine paths, account data and raw provider traffic out of tracked files.
+
+## Slices to first use
+
+1. Added the window member, ordered reader and renewable asks against configuration in memory.
+2. Shared the public fold. [Replay and live changes](../../tests/Daoris.Views.Tests/RestartTests.cs)
+   now produce the same snapshot at the same record position.
+3. Recorded the selected folder and exposed session verbs. The [helper tests](../../tests/Daoris.Runtime.Tests/HelperTests.cs)
+   check inherited folders after restart. The [row tests](../../tests/Daoris.Views.Tests/SnapshotTests.cs)
+   compare offered acts with the runtime's decisions.
+4. Host composed the services in process with shared Windows and scripted startup.
+   The generator supplied the [page contract](46-thin-window.md#the-page-contract).
+5. Added Home, the grouped list and live transcript. [Desktop tests](../../tests/Daoris.Desktop.Tests/DesktopTests.cs)
+   check the three Shenora replies and two events against TypeScript, seeded history,
+   activation from a second process and release of the home lock.
+6. Added the composer, permission answers, receipts and limit card.
+   [Host tests](../../tests/Daoris.Host.Tests/LifetimeTests.cs) cover shutdown and replay order.
+   Runtime tests cover [competing wakes](../../tests/Daoris.Runtime.Tests/LimitTests.cs)
+   and [direct recovery](47-run-settlement.md#5-shutdown-and-restart-checks).
+   [Headless Edge](../../src/Daoris.Page/capture.test.ts) checks Earlier, retry, disclosure,
+   draft restoration and Enter during composition.
+7. The [scripted journey](../../tests/Daoris.Desktop.Tests/FirstUseTests.cs) uses the
+   [settings example](46-thin-window.md#first-codex-turn) with Codex's app-server stub.
+   It checks folder, account, requested and reported tiers, a refused hand-back, Send,
+   Interrupt without a report, Stop and warm Resume. Across two reopens it sends again,
+   allows the next hand-back once and checks both receipts. The
+   [signed-in result](#signed-in-result) records the manual proof and follow-up fixes.
+
+The remaining [Codex capture work](45-codex-driver.md#slices-and-proof) follows first use.

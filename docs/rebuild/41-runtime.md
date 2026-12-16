@@ -195,32 +195,17 @@ a replacement or records the session's end. An exit code is optional evidence.
   A retry frees the place, keeps the attempt and seeks admission after back-off. A continuation
   that dies opening can spend another retry. `Policy` allows two retries by default with two seconds' back-off.
   The timer names the attempt and run. A stop drops an undelivered continuation.
-- **Shutdown.** `RuntimeService.cs` leaves the request group and returns racing requests.
-  It cancels the lives without writing any session facts. Hal drains the programs.
-  The runtime handle stays attached until the kernel stops so committed stops and
-  limit stops keep their renewals for replay. Other pending verbs are refused.
-  Cancelling a pending kernel read prevents fresh takes while the consumer stays
-  attached to renew a started question. Unstarted role work goes back.
-  A detached caller can rejoin its keyed door and retrieve a later answer.
-- **Loss of one life.** The runtime cancels that life's tasks and swaps inboxes.
-  The replacement takes pending lookups, verbs and any started work on the original
-  consumer, including a direct read that committed during cancellation.
-  [Recovery](47-run-settlement.md#5-shutdown-and-restart-checks) uses the same fold and
-  group proof as restart, keeping its admission place when still active. When a stop
-  interrupts preparation and is withdrawn before acceptance, the same life puts
-  the interrupted action back at the front of its inbox. All sessions share one
-  recovery per runtime lease. A failed recovery, another loss within that lease or
-  a repeat loss without a new session fact faults `RunAsync` with
-  `RuntimeService.RestartRequired` so the next open can recover the whole table.
+- **Shutdown and loss of a life.** The runtime leaves its group and returns racing requests.
+  Cancelling a pending read stops fresh takes while its consumer can still renew started work.
+  A detached caller can rejoin a keyed door for a later answer. [Note 47](47-run-settlement.md#5-shutdown-and-restart-checks)
+  defines which holds survive, how a replacement inherits its inbox and when loss requires a host restart.
 - **Restart.** `RuntimeService.ClaimAsync` declares and joins the group before resuming its held
   requests. The kernel sets their leases and the runtime renews at half of the same declared lease,
   even when it changed across restart. The claim owns those timers through service startup and
   replay. Failed startup, expiry and quit cancel the renewals. `Replay.cs` folds the session facts
-  through the watch's starting position. For each launch
-  still unmatched since the kernel last opened, it asks the same Hal to end the named group.
-  All these ends share [one recovery lease](47-run-settlement.md#2-one-owner-and-one-way-to-start).
-  Earlier launches are covered by the previous [Hal's drain or death](38-hal-service.md#6-groups-and-programs).
-  `Recovery.cs` closes a lost run once, including one that never reached `Ready`, cuts running
+  through the watch's starting position. [Group proof](47-run-settlement.md#2-one-owner-and-one-way-to-start)
+  covers every unmatched launch. `Recovery.cs` closes a lost run once, including one that never
+  reached `Ready`, cuts running
   turns and honours recorded hand-backs. A lost turn can need a continuation without spending a retry. Stopped,
   done and failed sessions stay so. An interrupted work session normally needs one continuation.
   A queued session keeps its input. A lost summary adds none. [Note 43](43-once.md) covers
@@ -230,8 +215,8 @@ Replay visits parents first to end orphaned children, then supplies missing outc
 descendants up, in close order among siblings. Active sessions reserve places before queued
 sessions, which keep their original queue order. Recovery precedes new verbs in each inbox.
 A listener serving queues, awaiting answers, holding children, waiting for a reset or holding
-direct takes without entries prepares a consumer without a run. It renews all surviving
-takes before delivering them in the order they were taken. Other idle sessions prepare on a message
+[direct takes without entries](47-run-settlement.md#5-shutdown-and-restart-checks) prepares a
+consumer without a run. Other idle sessions prepare on a message
 or direct question.
 
 ## Context
