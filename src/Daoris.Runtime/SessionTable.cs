@@ -86,8 +86,8 @@ public sealed record SessionTable
         // A helper's request can settle the last open door on its parent.
         id = fact is SessionFact.Requested { Parent: { } parent } ? parent.Session : id;
         var waiting = Sessions[id];
-        if (waiting.ReadyWait is not null && (fact is SessionFact.Opened or SessionFact.Waiting || before.Sessions[id].ReadyWait is null)
-            && ProbeAnswer(waiting) is not null)
+        if (waiting.ReadyWait is { } due && (fact is SessionFact.Opened or SessionFact.Waiting || before.Sessions[id].ReadyWait is null)
+            && (due.Next <= now || ProbeAnswer(waiting) is not null))
             yield return new(id, waiting.Limits.WaitSequence);
     }
 

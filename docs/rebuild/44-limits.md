@@ -149,7 +149,8 @@ and decides whom to wake. The work turn must run on the waiting provider and acc
 A confirmed uninterrupted yield on that scope wakes the idle waiters, including those
 with a later timer. Another limit on that scope gives them the same new delay. Each keeps
 its own destination. A waiter with an open door takes the committed answer as soon as
-it becomes idle. A stop, failure or turn on a different scope lets another due waiter try.
+it becomes idle. It also rechecks an overdue wait then, even if the previous probe
+stopped, failed or ran on a different scope and supplied no answer.
 A summary cannot answer a work probe.
 
 Each inbox checks that the same wait still stands. The shared reset entry or replacement

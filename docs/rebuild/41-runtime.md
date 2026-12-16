@@ -116,7 +116,7 @@ A summary takes its own prompt and leaves this queue alone.
 | Answer | `session.answered` carries `Answer to <id>` and the reply, refusal, timeout or interruption | Between turns, waking an idle reader |
 | Helper result | `Completion.cs` pairs the child's close with the parent's act and queues `Helper <id>` with the result or failure | Like an answer, including after a stopped parent resumes |
 | Continuation | Recovery, a retry or an immediate move supplies `continue` | Ahead of new messages |
-| Reset | A due `work.reset` or a probe yielding on the waiting provider and account supplies `continue` | An idle waiter can accept the wake. A busy waiter takes the [committed answer](44-limits.md#hold-and-wake-once) when its last door settles |
+| Reset | A due `work.reset` or a probe yielding on the waiting provider and account supplies `continue` | On becoming idle a waiter checks for a [committed answer](44-limits.md#hold-and-wake-once) or an overdue wake |
 
 `Question.cs` accepts `ask` with `text`, an absolute `deadline` with offset and exactly one
 `role` or `session`. The door returns its request sequence as the question id. For a role,
