@@ -10,6 +10,7 @@ class Machine(IFiles files, IProcesses processes) : IMachine, IAsyncDisposable
     Task? release;
     protected bool LiveTree => tree != null && (release is null || !tree.Exited.IsCompleted);
     public StartSpec Start { get; private set; } = null!;
+    public int? Exit { get; private set; }
 
     public virtual async Task<CallResult<FileEntry>> StatAsync(string path, CancellationToken ct)
     {
@@ -43,7 +44,12 @@ class Machine(IFiles files, IProcesses processes) : IMachine, IAsyncDisposable
         return Task.FromResult(new CallResult<ProgramStarted>(null, Value: new(tree.Id.ToString(), tree.Id) { Streams = streams }));
     }
 
-    public virtual async Task<int> EndedAsync(string name, CancellationToken ct) => (await tree!.Exited.WaitAsync(ct)).Code;
+    public virtual async Task<int> EndedAsync(string name, CancellationToken ct)
+    {
+        var code = (await tree!.Exited.WaitAsync(ct)).Code;
+        Exit = code;
+        return code;
+    }
 
     public virtual Task<CallResult> StopAsync(string name, CancellationToken ct) => Signal(tree!.RequestStop);
 

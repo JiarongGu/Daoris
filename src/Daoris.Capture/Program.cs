@@ -1,12 +1,13 @@
 using Daoris.Driver.Claude;
+using Daoris.Driver.Codex;
 using Daoris.Hal.Windows;
 
 var provider = Command.Choose(args);
 if (provider == null || !Directory.Exists(args[1]) || !File.Exists("Daoris.Rebuild.slnx")
     || string.IsNullOrWhiteSpace(args[2]) || !OperatingSystem.IsWindows())
 {
-    Console.Error.WriteLine("From the repository root on Windows, supply claude, a signed-in account folder and a model.");
-    Console.Error.WriteLine("Append --dedicated-home only if no other session uses that home during capture.");
+    Console.Error.WriteLine("From the repository root on Windows, supply claude or codex, a signed-in account folder and a model.");
+    Console.Error.WriteLine("For Claude only, append --dedicated-home if no other session uses that home during capture.");
     return 2;
 }
 
@@ -36,6 +37,7 @@ static class Command
     public static Provider? Choose(string[] args) => args switch
     {
         ["claude", _, _] or ["claude", _, _, "--dedicated-home"] => new ClaudeCapture(args.Length == 4),
+        ["codex", _, _] => new CodexCapture(),
         _ => null
     };
 }

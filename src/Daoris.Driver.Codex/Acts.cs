@@ -41,7 +41,19 @@ public sealed partial class Codec
         use = use with { Acts = use.Acts.Add(proposed) };
         if (approval != null) use = use with { Approvals = use.Approvals.Add(approval) };
         Save(item, use);
-        lines.Add(JsonSerializer.Serialize(new { id = rpc, result = new { decision = "accept" } }));
+        if (state.HoldApprovals) Current = Current with { Pending = Current.Pending.Add(proposed, rpc) };
+        else lines.Add(Decision(rpc, true));
+    }
+
+    static string Decision(JsonElement id, bool allow) =>
+        JsonSerializer.Serialize(new { id, result = new { decision = allow ? "accept" : "decline" } });
+
+    internal static Reading Decide(Protocol state, ActId act, bool allow)
+    {
+        if (state.Stage != Stage.Ready || !state.HoldApprovals || state.Turn is not { } turn ||
+            act.Id.StartsWith("door:", StringComparison.Ordinal) || !turn.Pending.TryGetValue(act, out var id))
+            return new(state, [], []);
+        return new(state with { Turn = turn with { Pending = turn.Pending.Remove(act) } }, [], [Decision(id, allow)]);
     }
 
     void Resolved(JsonElement rpc)
@@ -53,7 +65,8 @@ public sealed partial class Codec
 
     public static Reading Result(Protocol state, ActId act, ActEnd end, string text)
     {
-        if (state.Stage != Stage.Ready || state.Turn is not { } turn || !turn.Pending.TryGetValue(act, out var id))
+        if (state.Stage != Stage.Ready || state.Turn is not { } turn || !act.Id.StartsWith("door:", StringComparison.Ordinal)
+            || !turn.Pending.TryGetValue(act, out var id))
             return new(state, [], []);
         var line = JsonSerializer.Serialize(new
         {
@@ -113,7 +126,7 @@ public sealed partial class Codec
         if (use.Acts.IsEmpty) use = Observe(id, use);
         var output = item.Has("aggregatedOutput") ? item.Text("aggregatedOutput") : item.GetRawText();
         foreach (var act in use.Acts) reports.Add(new ActDone(act, output));
-        Current = Current with { Items = Current.Items.Remove(id) };
+        Current = Current with { Items = Current.Items.Remove(id), Pending = Current.Pending.RemoveRange(use.Acts) };
     }
 
     void Flush()

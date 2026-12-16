@@ -7,11 +7,11 @@ namespace Daoris.Captures;
 [JsonConverter(typeof(JsonStringEnumConverter<Side>))]
 enum Side { In, Out, Error, Exit }
 record Line(Side Side, string Wire, string Source, byte[]? Bytes = null);
-record Effect(int After, ActId Act);
+record RecordedEffect(int After, ActId Act);
 record Recording(string Cli, Line[] Lines)
 {
     public string[] Arguments { get; init; } = [];
-    public Effect[] Effects { get; init; } = [];
+    public RecordedEffect[] Effects { get; init; } = [];
 }
 
 record CaptureSet(Recording[] Runs, string[] Report, bool Passed)

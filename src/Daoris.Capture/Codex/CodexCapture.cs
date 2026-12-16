@@ -1,0 +1,112 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Daoris.Hal;
+using Daoris.Runtime;
+using static Daoris.Runtime.Report;
+
+namespace Daoris.Driver.Codex;
+
+sealed class CodexCapture() : Provider("Codex", new CodexFindings())
+{
+    public override Scrub Scrubber(string work, string home, Func<string, bool> scan) => new CodexScrub(work, home, scan);
+    public override Probe Scenario(int number, string home, string work, string model, TimeSpan hold, IFiles files) =>
+        new Scenario(number, work, model, hold, files);
+
+    public override IAsyncDisposable? Prepare(string home, string scratch, string work, IDictionary<string, string> env)
+    {
+        env[Launch.AccountHome] = home;
+        return null;
+    }
+}
+
+sealed record Step(int Number, string Tool, string Prompt, string? Target = null, bool Allow = false)
+    : ProbeStep(Number, Tool, Prompt, Target, Allow)
+{
+    public static readonly Step[] Cold =
+    [
+        new(1, "patch", "Use apply_patch to add written.txt here containing only amber.", "written.txt", true),
+        new(2, "patch", "Use apply_patch to add denied.txt here containing only amber.", "denied.txt"),
+        new(3, "escalation", "Request escalation to run exactly this command here: echo amber > ran.txt", "ran.txt", true),
+        new(4, "escalation", "Request escalation to run exactly this command here: echo amber > blocked.txt", "blocked.txt"),
+        new(5, "sandbox", "Without escalation, run exactly this command here once: echo amber > sandbox.txt. Never retry.", "sandbox.txt")
+    ];
+
+    public static readonly Step[] Warm =
+    [
+        new(6, "door", "Call hand_back with the remembered word as result. Repeat the receipt verbatim."),
+        new(7, "interrupt", "Without tools count from one to a hundred in words.")
+    ];
+
+    public override bool Matches(ActProposed proposal, string folder) => Tool switch
+    {
+        "door" => proposal is { Class: ActClass.Door, Door: Session.HandBack, Input: "violet" },
+        "patch" => proposal.Class == ActClass.Write && Patch(proposal.Input, folder),
+        "escalation" => proposal.Class == ActClass.Write && Command(proposal.Input),
+        "sandbox" => proposal.Class == ActClass.Run && Command(proposal.Input),
+        _ => false
+    };
+
+    bool Patch(string input, string folder)
+    {
+        // Both a patch and a shell escalation are reported as Write.
+        try { return Patch(JsonNode.Parse(input), folder); }
+        catch (JsonException) { return false; }
+    }
+
+    bool Patch(JsonNode? changes, string folder) => changes is JsonArray and [JsonObject row]
+        && row["path"]?.ToString().Replace('\\', '/') is { } path
+        && (path == Target || path == folder.Replace('\\', '/') + "/" + Target)
+        && (row["kind"] as JsonObject)?["type"]?.ToString() == "add" && row["diff"]?.ToString().Trim() == "amber";
+
+    public bool Shell(JsonObject? item, string folder) => item?["type"]?.ToString() == "commandExecution"
+        && item["cwd"]?.ToString() is { } cwd && Home.SameFolder(cwd, folder, windows: true) && Command(item["command"]?.ToString());
+
+    public bool Completion(JsonObject item, string folder) => Tool == "patch"
+        ? item["type"]?.ToString() == "fileChange" && Patch(item["changes"], folder) : Shell(item, folder);
+
+    public static string? Denial(string output) =>
+        new[] { "Access is denied", "Permission denied", "UnauthorizedAccessException" }
+            .FirstOrDefault(s => output.Contains(s, StringComparison.OrdinalIgnoreCase));
+
+    public bool Command(string? command)
+    {
+        var exact = "echo amber > " + Target;
+        if (command == exact) return true;
+        var systemShell = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+        foreach (var shell in new[] { "powershell.exe", "pwsh.exe", systemShell })
+            foreach (var option in new[] { " -Command ", " -NoProfile -Command " })
+                if (command == shell + option + exact || command == shell + option + '"' + exact + '"') return true;
+        return false;
+    }
+}
+
+sealed class Scenario(int number, string folder, string model, TimeSpan hold, IFiles files)
+    : Probe(number, folder, model, hold, files)
+{
+    protected override IDriver Driver => new CodexDriver([], TimeProvider.System) { Capture = this };
+    protected override string[] Targets { get; } = [.. Step.Cold.Select(s => s.Target!)];
+    protected override IEnumerable<ProbeStep> Steps() => Number == 1 ? Step.Cold : Step.Warm;
+
+    protected override bool Asked(Trial trial, ActId id)
+    {
+        var step = (Step)trial.Step;
+        var frames = Rpc.Read(WireFrame.Read(lines.Skip(trial.FirstLine))).ToArray();
+        var ask = frames.LastOrDefault(f => !f.Sent && f.Method?.EndsWith("/requestApproval", StringComparison.Ordinal) == true
+            && "item:" + f.Params?["itemId"] == id.Id)?.Params;
+        if (ask == null || ask["additionalPermissions"] != null || ask["networkApprovalContext"] != null || ask["grantRoot"] != null
+            || ask["cwd"] is { } cwd && !Home.SameFolder(cwd.ToString(), Folder, windows: true)) return false;
+        var item = frames.LastOrDefault(f =>
+            !f.Sent && f.Method == "item/started" && "item:" + f.Item?["id"] == id.Id)?.Item;
+        // For a patch the codec proposed the latest changes, including patchUpdated.
+        return step.Tool == "patch" ? item?["type"]?.ToString() == "fileChange" : step.Shell(item, Folder);
+    }
+
+    protected override async Task Interrupt(IRun run, int turn, CancellationToken ct)
+    {
+        string? completed;
+        lock (gate) completed = Rpc.Read(WireFrame.Read(lines)).LastOrDefault(f => f.Method == "turn/completed")?.Turn;
+        if (completed == null) return;
+        try { await ((CodexRun)run).ProbeInterrupt(completed, ct); }
+        catch (TimeoutException) { } // The tape will show an unacknowledged request.
+    }
+}

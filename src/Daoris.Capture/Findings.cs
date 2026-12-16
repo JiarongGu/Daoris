@@ -24,7 +24,7 @@ record WireFrame(int Index, Side Side, JsonObject Body)
 sealed record Evidence(int Run, WireFrame[] Frames, List<Trial> Trials, List<Report> Reports,
     Dictionary<string, int> Appeared, string Folder, int[] Bad, int Length)
 {
-    public readonly List<Effect> Effects = [];
+    public readonly List<RecordedEffect> Effects = [];
     public IEnumerable<WireFrame> During(Trial trial)
     {
         var next = Trials.FirstOrDefault(t => t.FirstLine > trial.FirstLine)?.FirstLine ?? Length;

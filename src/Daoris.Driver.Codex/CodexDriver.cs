@@ -6,6 +6,7 @@ namespace Daoris.Driver.Codex;
 public sealed class CodexDriver(ImmutableArray<Model> models, TimeProvider clock) : IDriver
 {
     readonly Card card = Launch.Describe(models);
+    internal IStreamCapture? Capture { get; init; }
 
     public Card Describe() => card;
 
@@ -16,6 +17,6 @@ public sealed class CodexDriver(ImmutableArray<Model> models, TimeProvider clock
             var environment = StreamRun.Value(required);
             var launch = Launch.For(await Home.ResolveAsync(start, machine, token).ConfigureAwait(false), environment);
             return new(launch.Program, launch.Arguments, launch.Folder, launch.Environment,
-                program => new CodexRun(launch, sink, machine, program, clock));
+                program => new CodexRun(launch, sink, machine, program, clock, Capture));
         }, ct);
 }

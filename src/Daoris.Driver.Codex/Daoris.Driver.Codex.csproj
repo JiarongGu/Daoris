@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="..\Rebuild.props" />
   <ItemGroup>
+    <InternalsVisibleTo Include="Daoris.Capture" />
     <ProjectReference Include="..\Daoris.Runtime\Daoris.Runtime.csproj" />
   </ItemGroup>
 </Project>

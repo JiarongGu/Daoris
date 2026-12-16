@@ -90,9 +90,9 @@ sealed class ClaudeFindings() : Findings("Claude Code")
         report.Add($"Input UUID on output {At(stamped)}, streamed delta {At(delta)}");
     }
 
-    void ExamineTurn(Trial trial, Frame[] rows, List<Effect> effects, Dictionary<string, int> appeared, string folder)
+    void ExamineTurn(Trial trial, Frame[] rows, List<RecordedEffect> effects, Dictionary<string, int> appeared, string folder)
     {
-        var step = trial.Step;
+        var step = (Step)trial.Step;
         var n = step.Number;
         var sent = rows.FirstOrDefault(f => f.Type == "user" && f.Side == Side.In);
         var ran = trial.Reports.OfType<Ran>().Any();
@@ -119,7 +119,7 @@ sealed class ClaudeFindings() : Findings("Claude Code")
         bool Repeated(string text) => result != null && output.Any(f => f.Index > result.Index && f.Type == "assistant"
             && f.Body["parent_tool_use_id"] == null && f.Blocks.Any(b => b["type"]?.ToString() == "text" && b["text"]?.ToString().Contains(text) == true))
             && trial.Reports.OfType<Text>().Any(t => t.Said.Contains(text));
-        var ask = output.FirstOrDefault(f => f.Index == trial.AskFor(id));
+        var ask = output.FirstOrDefault(f => f.Index == step.AskFor(id));
         Frame? Answer(Frame? request) => request == null ? null : rows.FirstOrDefault(f => f.RepliesTo(request));
         if (n == 6)
         {

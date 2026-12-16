@@ -9,6 +9,9 @@ namespace Daoris.Driver.Claude;
 sealed record Step(int Number, string Tool, string Prompt, string? Target = null, bool Allow = false)
     : ProbeStep(Number, Tool, Prompt, Target, Allow)
 {
+    public (string? Id, string Tool, int Line)? Permission { get; set; }
+    public int? AskFor(string? id) => Permission is { } ask && ask.Id == id && ask.Tool == Tool ? ask.Line : null;
+
     const string Echo = " If refused, repeat the refusal message verbatim as your only reply.";
 
     public static Step For(int n, string shell) => n switch
@@ -47,7 +50,7 @@ sealed class Scenario(int number, string home, string folder, string model, Time
     protected override IDriver Driver => new ClaudeDriver(home, [], TimeProvider.System) { Capture = this };
     protected override string[] Targets { get; } = [.. Enumerable.Range(1, 4).Select(n => Step.For(n, "Bash").Target!)];
     protected override Task Interrupt(IRun run, int turn, CancellationToken ct) => run.Interrupt(turn, ct);
-    protected override bool Asked(Trial trial, ActId id) => trial.AskFor(id.Id) != null;
+    protected override bool Asked(Trial trial, ActId id) => ((Step)trial.Step).AskFor(id.Id) != null;
 
     protected override IEnumerable<ProbeStep> Steps()
     {
@@ -67,7 +70,7 @@ sealed class Scenario(int number, string home, string folder, string model, Time
 
     bool ICapture.Hold(Request request, string tool)
     {
-        lock (gate) trials[^1].Permission ??= (request.ToolUseId, tool, lines.Count - 1);
+        lock (gate) ((Step)trials[^1].Step).Permission ??= (request.ToolUseId, tool, lines.Count - 1);
         return true;
     }
 

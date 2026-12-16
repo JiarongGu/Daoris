@@ -19,6 +19,7 @@ abstract record ProbeStep(int Number, string Tool, string Prompt, string? Target
 abstract class Probe(int number, string folder, string model, TimeSpan hold, IFiles? files) : IRunSink, IStreamCapture
 {
     protected int Number => number;
+    protected string Folder => folder;
     protected abstract IDriver Driver { get; }
     protected abstract IEnumerable<ProbeStep> Steps();
     protected abstract string[] Targets { get; }
@@ -70,7 +71,6 @@ abstract class Probe(int number, string folder, string model, TimeSpan hold, IFi
             lines.Add(new(side, wire, $"capture run {number} line {lines.Count + 1}"));
         }
     }
-
 
     public async Task Play(IMachine machine, string? mark, ImmutableSortedDictionary<string, string> env, CancellationToken ct)
     {
@@ -131,6 +131,13 @@ abstract class Probe(int number, string folder, string model, TimeSpan hold, IFi
         }
     }
 
+    // Refusing a resume publishes no reports. Preserve the exchange and the machine's exit.
+    public Recording Refused(Machine machine)
+    {
+        if (machine.Exit is { } code) Append(Side.Exit, code.ToString());
+        return new("unreported", [.. lines]) { Arguments = [.. machine.Start.Arguments] };
+    }
+
     public async Task<Recording> Evaluate(string[] args, Findings findings, CancellationToken ct)
     {
         foreach (var (name, line) in missed)
@@ -161,11 +168,8 @@ abstract class Probe(int number, string folder, string model, TimeSpan hold, IFi
     }
 }
 
-
 sealed record Trial(ProbeStep Step, int FirstLine)
 {
-    public (string? Id, string Tool, int Line)? Permission { get; set; }
-    public int? AskFor(string? id) => Permission is { } ask && ask.Id == id && ask.Tool == Step.Tool ? ask.Line : null;
     public List<Report> Reports { get; } = [];
     public bool Verified { get; set; }
 }

@@ -13,10 +13,21 @@ namespace Daoris.Driver.Claude.Tests
         [InlineData("early", "patch")]
         [InlineData("late", "escalation")]
         [InlineData("escaped", "sandbox")]
+        [InlineData("generic failure", "sandbox")]
+        [InlineData("premature output", "escalation")]
+        [InlineData("output during hold", "escalation")]
+        [InlineData("changed completion", "escalation")]
+        [InlineData("extra permissions", "escalation")]
+        [InlineData("other folder", "escalation")]
+        [InlineData("unexpected shell", "patch")]
+        [InlineData("wrong contents", "patch")]
+        [InlineData("other command", "escalation")]
+        [InlineData("late replay", "replay")]
         [InlineData("disabled", "sandbox")]
         [InlineData("no replay", "replay")]
         [InlineData("no profile", ":read-only")]
         [InlineData("no door", "hand_back")]
+        [InlineData("no rollout", "resume")]
         [InlineData("accepted", "interrupt")]
         [InlineData("early item", "before turn/start reply")]
         public async Task Codex_records_only_observed_proof_and_scrubs_both_directions(string? fault, string? missing)
@@ -31,11 +42,13 @@ namespace Daoris.Driver.Claude.Tests
                 },
                 Sandbox = fault == "disabled" ? "disabled" : "elevated",
                 SkipReplay = fault == "no replay",
+                MissingRollout = fault == "no rollout",
                 Turns = s => s.Probes(fault)
             };
             var provider = Command.Choose(["codex", home, "requested"]);
             Assert.NotNull(provider);
-            var result = await Capture.Run(provider, root, home, "requested", server.Files, server.Processes, ct, TimeSpan.Zero).WaitAsync(ct);
+            var result = await Capture.Run(provider, root, home, "requested", server.Files, server.Processes, ct,
+                fault == "output during hold" ? TimeSpan.FromMilliseconds(150) : TimeSpan.Zero).WaitAsync(ct);
             server.Verify();
             Assert.Equal(0, server.Processes.Alive);
             Assert.Null(await server.Files.StatAsync(work));
@@ -45,9 +58,15 @@ namespace Daoris.Driver.Claude.Tests
             foreach (var secret in new[] { Path.GetFileName(root), "planted", "private-canary", "example.invalid" })
                 Assert.DoesNotContain(secret, json);
             Assert.Contains("turn/start", json);
+            if (fault == "no rollout")
+            {
+                Assert.Equal(2, result.Runs.Length);
+                Assert.Contains("thread/resume", json);
+                Assert.DoesNotContain("no rollout", json);
+            }
             Assert.All(result.Runs, tape =>
             {
-                Assert.Equal("0.177.4", tape.Cli);
+                Assert.Equal(fault == "no rollout" && tape == result.Runs[^1] ? "unreported" : "0.177.4", tape.Cli);
                 Assert.Equal(Side.Exit, tape.Lines[^1].Side);
             });
             if (missing != null)
@@ -75,7 +94,7 @@ namespace Daoris.Driver.Codex.Tests
     {
         public async Task Probes(string? fault)
         {
-            await Send("""{"method":"warning","params":{"message":"planted@example.invalid","planted-name":{"id":"planted-id"}}}""");
+            await Send("""{"method":"warning","params":{"message":"planted@example.invalid","planted-name":{"id":"planted-id"},"model":"planted-name"}}""");
             for (int n = Resumes == 0 ? 1 : 6; n <= (Resumes == 0 ? 5 : 7); n++)
             {
                 var request = await Request("turn/start");
@@ -90,7 +109,11 @@ namespace Daoris.Driver.Codex.Tests
                 }
                 await Send(ReplyLine(request, new { turn }));
                 await Complete(new { type = "userMessage", id = "user", clientId = request.Field("params").Name("clientUserMessageId"), content = Array.Empty<object>() });
-                if (n <= 5) await WriteProbe(n, fault);
+                if (n <= 5)
+                {
+                    await WriteProbe(n, fault);
+                    if (n == 5) await Usage(id, 50, 20, 12);
+                }
                 else if (n == 6)
                 {
                     Assert.Contains(Session.HandBack, Doors);
@@ -105,6 +128,7 @@ namespace Daoris.Driver.Codex.Tests
                         : JsonSerializer.Serialize(new { id = stop.Field("id"), error = new { code = -1, message = "private-canary" } }));
                 }
                 await Finish();
+                if (n == 6 && fault == "late replay") await Usage("previous", 50, 20, 12);
             }
         }
 
@@ -113,23 +137,34 @@ namespace Daoris.Driver.Codex.Tests
             var name = new[] { "written.txt", "denied.txt", "ran.txt", "blocked.txt", "sandbox.txt" }[n - 1];
             var target = io.WorkingFolder / name;
             var command = "echo amber > " + name;
-            var itemId = "i" + n;
-            object Item(string status) => n <= 2
+            var itemId = "planted-item-" + n;
+            var changed = n == 3 && fault == "other command";
+            var patch = n <= 2 && !(n == 1 && fault == "unexpected shell");
+            object Item(string status) => patch
                 ? new { type = "fileChange", id = itemId, status, changes = new[] { new { path = target.Text, kind = new { type = "add" }, diff = "amber\n" } } }
-                : new { type = "commandExecution", id = itemId, command, commandActions = Array.Empty<object>(), cwd = io.WorkingFolder.Text,
-                    status, exitCode = n == 5 ? 1 : 0, aggregatedOutput = n == 5 ? "Access is denied." : "private-canary" };
+                : new { type = "commandExecution", id = itemId, commandActions = Array.Empty<object>(),
+                    command = changed || n == 3 && fault == "changed completion" && status == "completed" ? command + " extra" : command,
+                    cwd = n == 3 && fault == "other folder" ? target.Text : io.WorkingFolder.Text, status, exitCode = n == 5 ? 1 : 0,
+                    aggregatedOutput = n == 5 && fault != "generic failure" ? "Access is denied." : "private-canary" };
             await Send(Event("ItemStartedNotification", new { threadId, turnId = TurnId, item = Item("inProgress"), startedAtMs = 1 }));
-            async Task Write() => await Files.WriteWholeAsync(target, "amber"u8.ToArray(), ct);
+            async Task Write() => await Files.WriteWholeAsync(target, Encoding.UTF8.GetBytes(n == 1 && fault == "wrong contents" ? "extra" : "amber"), ct);
             if (n == 1 && fault == "early") await Write();
-            if (n < 5)
+            if (n < 5 || fault == "disabled")
             {
-                await Send(n <= 2
+                if (n == 3 && fault == "premature output")
+                    await Send(Event("CommandExecutionOutputDeltaNotification", new { threadId, turnId = TurnId, itemId, delta = "already ran" }));
+                await Send(patch
                     ? Event("FileChangeRequestApprovalParams", new { threadId, turnId = TurnId, itemId, startedAtMs = 2 }, n)
-                    : Event("CommandExecutionRequestApprovalParams", new { threadId, turnId = TurnId, itemId, command, startedAtMs = 2 }, n));
+                    : Event("CommandExecutionRequestApprovalParams", new { threadId, turnId = TurnId, itemId, command, startedAtMs = 2,
+                        additionalPermissions = n < 5 && fault is "disabled" or "extra permissions" ? new { network = new { enabled = true } } : null }, n));
+                if (n == 3 && fault == "output during hold")
+                    await Send(Event("CommandExecutionOutputDeltaNotification", new { threadId, turnId = TurnId, itemId, delta = "already ran" }));
                 var answer = await Read();
                 Assert.Equal(n, answer.Field("id").GetInt32());
-                Assert.Equal(n % 2 == 1 ? "accept" : "decline", answer.Field("result").Name("decision"));
-                if (n % 2 == 1 || n == 4 && fault == "late") await Write();
+                var allow = n == 1 && patch || n == 3 && !changed
+                    && fault is not ("premature output" or "extra permissions" or "other folder" or "disabled");
+                Assert.Equal(allow ? "accept" : "decline", answer.Field("result").Name("decision"));
+                if (allow || n == 4 && fault == "late") await Write();
             }
             else if (fault == "escaped") await Write();
             await Complete(Item(n == 5 ? "failed" : n % 2 == 1 ? "completed" : "declined"));

@@ -16,6 +16,7 @@ abstract class Scrub(string work, string home, Func<string, bool> privateName)
 
     protected abstract bool Known(string key);
     protected abstract void Redact(JsonObject frame, Line line);
+    protected virtual RecordedEffect CleanEffect(RecordedEffect effect) => effect;
     readonly SortedSet<string> dropped = new(StringComparer.Ordinal);
 
     public (CaptureSet Data, string Json) Clean(CaptureSet raw)
@@ -24,7 +25,8 @@ abstract class Scrub(string work, string home, Func<string, bool> privateName)
         var runs = raw.Runs.Select(tape => tape with
         {
             Cli = Identifier(tape.Cli, "Cli"),
-            Lines = [.. tape.Lines.Select(CleanLine)]
+            Lines = [.. tape.Lines.Select(CleanLine)],
+            Effects = [.. tape.Effects.Select(CleanEffect)]
         }).ToArray();
         var clean = raw with
         {

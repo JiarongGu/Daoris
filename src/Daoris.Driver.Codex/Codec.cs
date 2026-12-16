@@ -100,11 +100,21 @@ public sealed partial class Codec
         return codec.Finish();
     }
 
-    void SendInterrupt()
+    internal const string ProbeId = "interrupt:probe";
+
+    internal static Reading ProbeInterrupt(Protocol state, string completed)
     {
-        var id = $"interrupt:{Current.Number}";
+        var codec = new Codec(state);
+        codec.SendInterrupt(ProbeId, completed);
+        return codec.Finish();
+    }
+
+    void SendInterrupt() => SendInterrupt($"interrupt:{Current.Number}", Current.Id!);
+
+    void SendInterrupt(string id, string turnId)
+    {
         state = state with { Interrupts = state.Interrupts.Add(id) };
-        lines.Add(Call("turn/interrupt", new { threadId = state.Thread, turnId = Current.Id }, id));
+        lines.Add(Call("turn/interrupt", new { threadId = state.Thread, turnId }, id));
     }
 
     public static Reading Read(Protocol state, string? line)

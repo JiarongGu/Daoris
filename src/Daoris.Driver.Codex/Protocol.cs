@@ -22,6 +22,7 @@ public sealed record Protocol(Launch Launch, string Tree)
     internal string? Model { get; init; }
     internal string? Effort { get; init; }
     internal bool AwaitingLimits { get; init; }
+    internal bool HoldApprovals { get; init; }
     internal bool First { get; init; } = true;
     internal TurnState? Turn { get; init; }
     internal ImmutableHashSet<string> EndedTurns { get; init; } = [];

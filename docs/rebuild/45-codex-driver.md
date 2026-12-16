@@ -138,14 +138,15 @@ Answer each decision with plain `accept` or `decline` only. Never grant
 reusable permission or accept an exec-policy amendment that writes an allow rule.
 A decline carries no reason. See the [capture requirement](#slices-and-proof) for enabling reason delivery.
 
-While `write` is seen, exercise the hold through [Claude's capture hook](42-claude-driver.md#the-card-in-full-mode).
+While `write` is seen, the [capture command](#how-to-take-a-recording) alone holds approval
+requests for `Decide`. It uses the shared [line recorder](42-claude-driver.md#how-to-take-a-recording).
 Promote `write` only for a Windows sandbox level where a person-started capture proves all three.
 
 1. Patches and command escalations both wait for the answer on allow and refusal.
 2. Each refusal leaves its target untouched.
 3. The Windows sandbox itself blocks a shell write attempted without escalation.
 
-Only the slice 5 capture can confirm that the built-in read-only profile reports `:read-only`
+Only a person-started capture can confirm that the built-in read-only profile reports `:read-only`
 in `activePermissionProfile.id`. The schema allows any string.
 
 ### Doors
@@ -160,14 +161,14 @@ requests on `serverRequest/resolved`.
 ## Reading the stream
 
 Bind the turn id from `turn/start` to the runtime's turn number. `turn/started` proves only
-local acceptance. A `userMessage` item whose `clientId` matches our `clientUserMessageId`
+local acceptance. A `userMessage` item whose `clientId` matches the start's `clientUserMessageId`
 establishes `Ran`. The thread reply supplies `model` and `reasoningEffort` for the first
 turn. Take `model` and `effort` from `thread/settings/updated` for the active turn or,
 while idle, the next turn. Each settings report replaces the pair. A null effort clears
 any earlier effort on that turn. A reroute changes the active model. Publish refinements only
 after confirmation. Clear both fields at turn end so a later silent turn reads unreported.
 A `turn/start` reply missing `turn.id` ends that turn as `providerFailed`. The codec currently
-refuses an item before the reply, even after `turn/started`. The slice 5 capture checks
+refuses an item before the reply, even after `turn/started`. The capture checks
 whether `turn/started` and then an item can both arrive before the `turn/start` reply.
 
 | Observation | Report |
@@ -257,6 +258,38 @@ a `limited` end. At turn end use the latest reset among exhausted windows only w
 window has a known reset. Otherwise leave it unknown. `rateLimitExceeded` and
 `serverOverloaded` are `providerFailed`.
 
+## How to take a recording
+
+From the repository root on Windows with .NET 10 and the native Codex CLI on PATH, run
+`dotnet run --project src/Daoris.Capture -- codex "<account-home>" "<model>"`.
+Use a dedicated, signed-in Codex home with no behavioural configuration and a model available
+to that account. This uses real allowance. It runs the product's launch and home checks, makes
+a disposable working folder under `_fixtures/` and resumes the same thread once. Codex owns
+its rollout in the supplied home. The command removes the scratch tree when finished.
+Allow two minutes per turn and ten minutes overall plus bounded cleanup.
+
+[Codex's scenario](../../src/Daoris.Capture/Codex/CodexCapture.cs) supplies the probes.
+The [findings](../../src/Daoris.Capture/Codex/CodexFindings.cs) cite one-based wire lines per run.
+
+| Finding | Evidence sought |
+|---|---|
+| Profile | Both thread replies and every settings update identify `:read-only`. Record the Windows sandbox level separately. |
+| Write holds | Allow one patch and decline another. Repeat with escalated shell commands. Match the item, request, decision and completion. Reject extra permissions and unexpected commands or folders. Hold approval for 400 ms and sample the four distinct targets at line boundaries and exit. Output before the answer fails the check. An allowed file must first appear after the answer by completion and contain only amber. A declined target must stay absent through exit. |
+| Sandbox | With an enabled Windows sandbox, attempt a fifth write without escalation. Require an observed command, no approval, a failed completion with access denial and an untouched target. A missing attempt proves nothing. |
+| Resumed tools | Offer `hand_back` only on cold start. Check the same thread, suffix alone and a successful call and answer using the word from the seed after resume. |
+| Replay | Identify a cold turn's cumulative usage by thread and historical turn id. Locate replay against the resume reply and first start request, reply and completion. Check the first resumed turn has a usage baseline. |
+| Turn ordering | Locate `turn/started`, the first item and the matching start reply for each turn. Flag a started turn and item both preceding the reply. A missing observation cannot establish the order. |
+| Interrupt | During the last turn deliberately name a completed turn on the same thread. Check for an error reply and record the running turn's outcome. This probes stale-id rejection. A rejection for the actual live id remains unproven. |
+
+Keep `thread.cliVersion`, the reported model, launch arguments, decisions, effects and wire order.
+If the CLI refuses resume before opening the thread, keep its exchange with version `unreported`.
+The [Codex scrubber](../../src/Daoris.Capture/Codex/CodexScrub.cs) replaces identifiers consistently
+across the two runs, masks paths and removes account fields, configuration details, free prose
+and diagnostics before the shared private-name scan. Review the one JSON file under
+`tests/Daoris.Driver.Codex.Tests/Captures/` before committing it. Exit codes are 0 for a passing
+recording, 1 for incomplete or contradictory evidence including an account limit, and 2 for a
+command failure. A negative finding can still leave a useful recording.
+
 ## Slices and proof
 
 To reach the thin window early ([D32](../decisions/D32.md)), share each piece of Claude's
@@ -284,11 +317,10 @@ driver only when Codex becomes its second user.
    timer makes one return move. All three launches check the opening cast and home against
    Claude's arguments or Codex's thread settings and the Hal environment. This proves the move
    in memory. [First use](46-first-use.md) covers the desktop.
-5. Make the capture tool's `Machine`, recording, scrub and findings provider-neutral.
-   Keep one person-started capture with its CLI version in
-   `tests/Daoris.Driver.Codex.Tests/Captures/`. Check the resumed tools, replay timing,
-   turn ordering and rejected interrupts against app-server. Keep writes seen until the
-   capture proves the hold and sandbox behaviour above.
+5. [One capture command](#how-to-take-a-recording) serves Claude and Codex. The
+   [fake captures](../../tests/Daoris.Capture.Tests/CodexTests.cs) exercise the findings.
+   The person-started recording is still outstanding. Keep writes seen until the capture
+   proves the hold and sandbox behaviour above.
 6. [Mid-turn Say](#steering) uses `turn/steer`. The fake server returns replies out of order across turns.
    Keep refusal-reason delivery off until a later capture proves that the agent received
    the reason sent by steer after a decline.

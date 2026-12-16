@@ -55,6 +55,7 @@ static class Capture
                 catch (MarkRefusedException)
                 {
                     findings.Check(false, "resume refused the mark or could not find its transcript");
+                    if (machine.Start != null) tapes.Add(run.Refused(machine));
                     break;
                 }
                 tapes.Add(await run.Evaluate([.. machine.Start.Arguments], findings, ct));
