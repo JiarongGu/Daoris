@@ -191,9 +191,19 @@ public sealed class SettingsTests
     [InlineData("""{"type":"string"}""")]
     [InlineData("""{"type":"object","properties":{"count":{"type":"bogus"}}}""")]
     [InlineData("""{"type":"object","required":"count"}""")]
-    [InlineData("""{"type":"object","properties":{"parts":{"$ref":"#/$defs/missing"}}}""")]
-    [InlineData("""{"type":"object","properties":{"parts":{"$ref":"urn:missing"}}}""")]
-    [InlineData("""{"type":"object","examples":[{"brief":"\uD800"}]}""")]
+    [InlineData("""{"properties":{"parts":{"$ref":"#"}}}""")]
+    [InlineData("""{"items":{"$dynamicRef":"#missing"}}""")]
+    [InlineData("""{"description":"\uD800"}""")]
+    [InlineData("""{"items":{"minLength":-1}}""")]
+    [InlineData("""{"maxLength":15e-1}""")]
+    [InlineData("""{"required":["a","a"]}""")]
+    [InlineData("""{"required":[true]}""")]
+    [InlineData("""{"additionalProperties":{}}""")]
+    [InlineData("""{"properties":{"x":42}}""")]
+    [InlineData("""{"enum":[]}""")]
+    [InlineData("""{"enum":[1,10e-1]}""")]
+    [InlineData("""{"minimum":"0"}""")]
+    [InlineData("""{"description":1}""")]
     [InlineData("""{"type":"object","properties":{"count":{},"count":{}}}""")]
     public void Invalid_argument_schemas_are_refused_at_the_declaration(string schema)
     {
@@ -204,11 +214,33 @@ public sealed class SettingsTests
     }
 
     [Fact]
-    public void An_unresolved_dynamic_reference_refuses_the_call_when_evaluated()
+    public void An_unsupported_keyword_names_the_nested_schema_that_uses_it()
     {
-        var input = JsonElement.Parse("""{"type":"object","properties":{"parts":{"$dynamicRef":"#missing"}}}""");
-        var door = new Door("act.split@1", DoorIs.Tool, Cell.Allow) { Input = input };
-        Assert.Throws<JsonException>(() => door.ValidateInput(JsonElement.Parse("""{"parts":1}""")));
+        var text = Text(""" "doors":{"d":{"kind":"act.*","is":"tool","input":{"properties":{"part":{"items":{"pattern":"x"}}}}}} """);
+        var why = Assert.Throws<FormatException>(() => SettingsFile.Read(text, Scope.Machine));
+        Assert.Contains("doors.d.input", why.Message);
+        Assert.Contains("part", why.Message);
+        Assert.Contains("pattern", why.Message);
+    }
+
+    [Theory]
+    [InlineData("""{"type":"integer"}""", "10e-1", "15.0e-1")]
+    [InlineData("""{"type":"integer"}""", "-0.00e-999", "1.00000000000000000000000000001")]
+    [InlineData("""{"type":"number","minimum":-1e-1000}""", "-10e-1001", "-1.01e-1000")]
+    [InlineData("""{"maximum":1e9999999999}""", "10e9999999998", "2e9999999999")]
+    [InlineData("""{"enum":[1e9999999999]}""", "10e9999999998", "1e9999999998")]
+    [InlineData("""{"minimum":123456789012345678901234567891}""", "123456789012345678901234567891", "123456789012345678901234567890")]
+    [InlineData("""{"enum":[{"a":[1e-999,"x"],"b":true}]}""", """{"b":true,"a":[10e-1000,"x"]}""", """{"a":[0,"x"],"b":true}""")]
+    [InlineData("""{"type":"string","description":"one character","minLength":10e-1,"maxLength":1}""", "\"🌱\"", "\"🌱a\"")]
+    [InlineData("""{"type":"boolean","enum":[false]}""", "false", "true")]
+    [InlineData("""{"type":"null"}""", "null", "false")]
+    public void Arguments_are_judged_by_value_without_rounding_or_counting_utf16_units(string rule, string valid, string invalid)
+    {
+        var schema = JsonElement.Parse($$"""{"type":"object","properties":{"x":{{rule}}} }""");
+        var door = new Door("act.d@1", DoorIs.Tool, Cell.Allow) { Input = schema };
+        void Check(string value) => door.ValidateInput(JsonElement.Parse($$"""{"x":{{value}} }"""));
+        Check(valid);
+        Assert.Contains("x", Assert.Throws<JsonException>(() => Check(invalid)).Message);
     }
 
     [Theory]

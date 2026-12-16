@@ -13,8 +13,7 @@ public abstract class DriverContract : IRunSink
     public const string HandBackResult = "built, and the checks pass";
     public const string SplitSchema = """
         {"type":"object","required":["brief","parts"],"additionalProperties":false,
-         "$defs":{"part":{"type":"integer","minimum":1}},
-         "properties":{"brief":{"type":"string"},"parts":{"type":"array","items":{"$ref":"#/$defs/part"}}}}
+         "properties":{"brief":{"type":"string"},"parts":{"type":"array","items":{"type":"integer","minimum":1}}}}
         """;
     public static readonly string SplitSettings = $$"""
         {"version":1,"defaults":{"cast":{"provider":"scripted"} }, "doors":{

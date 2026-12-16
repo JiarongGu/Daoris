@@ -17,7 +17,8 @@ Put standing repository and role instructions in the [settings block](39-configu
 Work sends only the task's brief at start. The runtime pins both separately, so a move
 or a resumed session keeps the instructions it started with.
 
-Declare each Work door's `description` and `input` schema in [configuration](39-configuration.md#the-settings).
+Declare each Work door's `description` and `input` using the
+[schema subset in configuration](39-configuration.md#the-settings).
 The agent sees both. For a typed door such as `split`, the service receives the checked
 argument object as JSON in the act body. The task brief can be one field among several.
 

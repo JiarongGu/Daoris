@@ -23,7 +23,7 @@ static class Hashes
             .Select(d => new { d.Key, d.Value.Description, Input = d.Value.Input is { } input ? Ordered(input) : null }),
     });
 
-    // Schema object order is immaterial. Arrays such as tuple definitions keep their order.
+    // Schema object order is immaterial. Arrays keep their order.
     static object Ordered(JsonElement value) => value.ValueKind switch
     {
         JsonValueKind.Object => value.EnumerateObject().OrderBy(p => p.Name, StringComparer.Ordinal).ToDictionary(p => p.Name, p => Ordered(p.Value)),

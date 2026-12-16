@@ -9,31 +9,16 @@ public sealed record Question(string Text, DateTimeOffset Deadline, string? Role
 {
     internal string? Key { get; init; }
 
-    internal static readonly JsonElement Schema = JsonSerializer.SerializeToElement(new
+    internal static void Check(JsonElement args)
     {
-        type = "object",
-        properties = new
-        {
-            text = new { type = "string" }, deadline = new { type = "string", format = "date-time" },
-            role = new { type = "string" }, session = new { type = "string" },
-        },
-        required = new[] { "text", "deadline" },
-        oneOf = new[] { new { required = new[] { "role" } }, new { required = new[] { "session" } } },
-        additionalProperties = false,
-    });
-
-    internal static Question Read(JsonElement args)
-    {
-        string? TextOf(string name) => args.TryGetProperty(name, out var field) && field.ValueKind == JsonValueKind.String ? field.GetString() : null;
-        if (args.ValueKind != JsonValueKind.Object || args.GetPropertyCount() != 3 || TextOf("text") is not { } text
-            || TextOf("deadline") is not { } at || !args.GetProperty("deadline").TryGetDateTimeOffset(out var deadline)
-            || at.Length <= 10 || !at.AsSpan(11).ContainsAny('Z', '+', '-')
-            || (TextOf("role") is null) == (TextOf("session") is null))
-            throw new JsonException("ask needs text, an absolute deadline and either a role or a session");
-        return new(text, deadline, TextOf("role"), TextOf("session"));
+        if (args.TryGetProperty("role", out _) == args.TryGetProperty("session", out _))
+            throw new JsonException("ask needs exactly one of role and session");
+        var deadline = args.GetProperty("deadline");
+        if (!deadline.TryGetDateTimeOffset(out _) || deadline.GetString() is not { Length: > 10 } at || !at.AsSpan(11).ContainsAny('Z', '+', '-'))
+            throw new JsonException("ask needs an absolute deadline with an offset");
     }
 
-    internal static Question Read(string body) => Read(JsonSerializer.Deserialize<JsonElement>(body));
+    internal static Question Read(string body) => JsonSerializer.Deserialize<Question>(body, SessionFact.Wire)!;
 
     internal static Input.Reply Answered(long id, Answer answer)
     {

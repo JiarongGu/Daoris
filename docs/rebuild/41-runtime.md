@@ -337,12 +337,15 @@ the driver reports `ProviderCompacted` and the runtime retires the mark. The run
 
 `Open` receives `RunStart` with cast, harness, folder, environment, seed, mark and offered
 doors. [RunDoor](../../src/Daoris.Runtime/RunDoor.cs) supplies the declaration's description
-and argument schema, with a default description when omitted. `ReadInput` checks a typed
-door's arguments against its schema and returns the raw JSON object for the act body.
+and argument schema, with a default description when omitted. `ReadInput` checks every
+door through [configuration's schema subset](39-configuration.md#the-settings).
+The runtime also checks that a question has one target and an absolute deadline
+and that a helper's model, effort or account comes with a provider.
+For a typed door the raw JSON object becomes the act body.
 A driver answers a mismatch with the reason before any proposal, so no intent or
 service request is recorded for that call.
-Without a schema a text door takes just the string field `input`. Hand-back takes `result`
-and questions and helpers take their own checked objects. The driver's only route to Hal is the machine
+Without a declared schema a text door takes just the string field `input`. Hand-back takes `result`.
+Questions and helpers take their checked objects. The driver's only route to Hal is the machine
 the life supplies for this opening. `RunMachine.cs` settles launches through Hal, opens each registered group and starts
 in it through the consumer. Closing bars more starts. The runtime can end the group
 through its own handle even when the consumer is gone. Program streams stay off the

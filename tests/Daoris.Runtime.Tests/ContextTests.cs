@@ -59,6 +59,20 @@ public sealed class ContextTests
     }
 
     [Fact]
+    public void Built_in_doors_offer_checked_schemas_and_identify_the_invalid_field()
+    {
+        foreach (var (name, field) in new[] { (Session.Ask, "text"), (Session.HelperStart, "brief") })
+        {
+            var door = RunDoor.Of(name, new(Act(name), DoorIs.Tool, Cell.Allow));
+            var declaration = new Door(door.Kind, DoorIs.Tool, Cell.Allow) { Input = door.InputSchema };
+            var args = JsonElement.Parse("""{"unexpected":42}""");
+            var why = Assert.Throws<JsonException>(() => declaration.ValidateInput(args));
+            Assert.Equal(why.Message, Assert.Throws<JsonException>(() => door.ReadInput(args)).Message);
+            Assert.Contains(field, Assert.Throws<JsonException>(() => door.ReadInput(JsonElement.Parse("{}"))).Message);
+        }
+    }
+
+    [Fact]
     public void A_description_alone_keeps_the_single_text_argument_and_refuses_extra_fields()
     {
         var door = RunDoor.Of("note", new(Act("note"), DoorIs.Tool, Cell.Allow) { Description = "Record a note." });

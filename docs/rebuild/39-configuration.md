@@ -74,11 +74,24 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   Each declaration under `"doors"` at a scope's top names a bus entry by `kind` and says what it `is` (`"tool"`,
   `"mcp"`, `"plugin"` or `"own"`). Optional `description` text tells the agent what the
   tool does. Optional `input` gives the JSON Schema for its argument object.
-  [DoorSchema](../../src/Daoris.Configuration/DoorSchema.cs) builds the schema locally
-  with JsonSchema.Net, using draft 2020-12 by default and a separate registry per door.
-  Keep references inside the schema. An invalid schema or an unresolved `$ref` refuses
-  the file at that door's `input`. A dynamic reference that cannot resolve during
-  evaluation refuses the call. The runtime defines the argument shapes of `ask`, `helper.start` and `hand_back`
+  [DoorSchema](../../src/Daoris.Configuration/DoorSchema.cs) checks the declaration and
+  the arguments locally. The platform exports JSON schemas but has no validator.
+  The JsonSchema.Net source is MIT. Its binary package requires acceptance of the
+  Open Source Maintenance Fee agreement, which Daoris cannot accept for its users.
+
+  Daoris supports these draft 2020-12 keywords in schema objects.
+
+  - `type` names one of `object`, `array`, `string`, `integer`, `number`, `boolean` or `null`.
+  - `properties` maps names to schemas. `required` lists distinct names. `additionalProperties`
+    takes a boolean and defaults to true. `items` gives one schema for every array element.
+  - `enum` lists one or more distinct JSON values. `description` holds text.
+  - `minLength` and `maxLength` count Unicode code points and take nonnegative integers.
+    `minimum` and `maximum` give inclusive numeric bounds. All number comparisons use
+    the exact JSON digits and exponent. Thus `10e-1` is an integer and `15.0e-1` is fractional.
+
+  An unknown keyword, including any reference, or an invalid value refuses the file
+  with a sentence naming the door's `input` and the offending part of the schema.
+  The runtime defines the argument shapes of `ask`, `helper.start` and `hand_back`
   and the settings reader refuses an `input` override on those names.
   The runtime publishes an offered door as
   `act.<name>@1` using its whole name. The file reader requires a tool, MCP or plugin
@@ -419,7 +432,7 @@ window's answer from `config.ask@1`, and a grant's cause names the `gate.ask`.
 
 ## Projects
 
-`Daoris.Configuration` uses JsonSchema.Net for door arguments, the kernel and the Hal and runtime protocols. The shared
+`Daoris.Configuration` uses the kernel and the Hal and runtime protocols. The shared
 [RuntimeProtocol](../../src/Daoris.Runtime.Protocol/RuntimeProtocol.cs) names the runtime
 subscriptions, publications and notices used by the charter. Runtime references configuration for
 its service kinds and `Given`. Configuration tests use the Hal service on platform stand-ins.

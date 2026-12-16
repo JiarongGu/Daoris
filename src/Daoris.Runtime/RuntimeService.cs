@@ -317,8 +317,8 @@ public sealed partial class RuntimeService
             m.Kind == HandBack ? "only a session the runtime holds hands back" : "the request has no session"));
         try
         {
-            if (m.Kind == Ask) Question.Read(m.Body);
-            if (m.Kind == HelperStart) Helper.Read(m.Body);
+            if (m.Kind == Ask) RunDoor.Ask.ReadInput(JsonElement.Parse(m.Body));
+            if (m.Kind == HelperStart) RunDoor.HelperStart.ReadInput(JsonElement.Parse(m.Body));
         }
         catch (JsonException error) { return AnswerAsync(read, Refusal(m, error.Message)); }
         var result = m.Kind == HandBack ? "handed back" : read.Message.Seq.ToString(CultureInfo.InvariantCulture);
