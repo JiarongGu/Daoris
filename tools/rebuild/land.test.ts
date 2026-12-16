@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { land } from "../land.ts";
 import { check, runWithReceipt, steps } from "../rebuild-checks.ts";
-import { checksVersion, findReceipt, treeOf, writeReceipt } from "../receipt.ts";
+import { checksVersion, findReceipt, receiptFile, treeOf, writeReceipt } from "../receipt.ts";
 import { fixture } from "./fixture.ts";
 
 Object.assign(process.env, {
@@ -156,6 +156,14 @@ test("an unchanged checkout without a solution runs just the censuses and decisi
   assert.equal(typeof check, "function");
 });
 
+function plan(main: string) {
+  const r = spawnSync(process.execPath, [join(import.meta.dirname, "..", "rebuild-checks.ts"), "--dir", main, "--plan"], {
+    encoding: "utf8", timeout: 30_000, env: { ...process.env, DAORIS_CHECKS_WAIT_MS: "0" },
+  });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  return r.stdout;
+}
+
 test("--plan sees an untracked tool and skips unrelated suites without taking the checks lock or writing results", () => {
   const { main } = scratch();
   const lock = join(main, ".git", "daoris-checks", "run.lock");
@@ -163,21 +171,32 @@ test("--plan sees an untracked tool and skips unrelated suites without taking th
   writeFileSync(lock, JSON.stringify({ pid: process.pid, branch: "busy" }));
   mkdirSync(join(main, "tools"));
   writeFileSync(join(main, "tools", "new.ts"), "");
-  const plan = spawnSync(process.execPath, [join(import.meta.dirname, "..", "rebuild-checks.ts"), "--dir", main, "--plan"], {
-    encoding: "utf8", timeout: 30_000, env: { ...process.env, DAORIS_CHECKS_WAIT_MS: "0" },
-  });
-  assert.equal(plan.status, 0, plan.stdout + plan.stderr);
-  assert.match(plan.stdout, /run +kit-tests.*tools\/new\.ts/);
-  assert.match(plan.stdout, /skip +page-tests/);
+  const out = plan(main);
+  assert.match(out, /run +kit-tests.*tools\/new\.ts/);
+  assert.match(out, /skip +page-tests/);
   assert.equal(git(main, "status", "--porcelain", "--ignored"), "?? tools/");
 });
 
-test("an empty selection starts no test host and a partial selection passes only the chosen projects to dotnet", () => {
+function solution(first = "<Project/>") {
   const { main } = scratch();
   const a = "tests/A.Tests/A.Tests.csproj", b = "tests/B.Tests/B.Tests.csproj";
-  commit(main, a, "<Project/>", "a");
+  commit(main, a, first, "a");
   commit(main, b, "<Project/>", "b");
   commit(main, "Daoris.Rebuild.slnx", '<Solution><Project Path="' + a + '"/><Project Path="' + b + '"/></Solution>', "solution");
+  return main;
+}
+
+test("--plan still follows the folder of an absent project without selecting unrelated tests", () => {
+  const main = solution('<Project><ProjectReference Include="../../src/Gone/Gone.csproj" /></Project>');
+  mkdirSync(join(main, "src/Gone"), { recursive: true });
+  writeFileSync(join(main, "src/Gone/Source.cs"), "");
+  const out = plan(main);
+  assert.match(out, /run +A\.Tests.*src\/Gone\/Source\.cs/);
+  assert.match(out, /skip +B\.Tests/);
+});
+
+test("an empty selection starts no test host and a partial selection passes only the chosen projects to dotnet", () => {
+  const main = solution();
   const testStep = () => steps(main).find((s) => s.name === "test")!;
   assert.equal(testStep().run, false);
   writeFileSync(join(main, "tests/A.Tests/New.cs"), "");
@@ -192,9 +211,49 @@ test("an empty selection starts no test host and a partial selection passes only
   assert.match(step.account!(0), /skipped B\.Tests/);
 });
 
-// A receipt is the builder's green run on a tree (tools/receipt.ts); the land reuses it only for that tree, on a fast-forward, from the same tool.
+// A fast-forward can keep the same tree and tool while the merge base, and hence the test selection, changes.
 const red = [process.execPath, "-e", "process.exit(1)", "--"];
 const made = (tree: string, version?: string) => writeReceipt(tree, [{ name: "build", ms: 1 }], version);
+const result = (ok: boolean) => ({ ok, wall: 1, ran: ["build"], times: [{ name: "build", ms: 1 }] });
+
+test("a clean run with no changes leaves no receipt for the same tree on a later branch", () => {
+  const { tree } = scratch();
+  runWithReceipt(tree, () => result(true));
+  assert.equal(existsSync(receiptFile(tree, treeOf(tree))), false);
+});
+
+test("a check reuses its merge base's receipt but an explicit window run or recheck still runs", () => {
+  const { tree } = scratch();
+  commit(tree, "tools/land.ts", "change", "tool" + trailer);
+  runWithReceipt(tree, () => result(true));
+  assert.equal(findReceipt(tree, treeOf(tree), checksVersion(tree))?.base, git(tree, "merge-base", "main", "HEAD"));
+  const fail = () => result(false);
+  assert.ok(runWithReceipt(tree, fail).ok);
+  assert.equal(runWithReceipt(tree, fail, { e2e: true }).ok, false);
+  assert.equal(runWithReceipt(tree, fail, { recheck: true }).ok, false);
+});
+
+test("main advancing during a run changes the selection even on the same fast-forward tree", () => {
+  const { main, tree } = scratch();
+  commit(tree, "tools/timed.mjs", "temporary", "timer" + trailer);
+  git(tree, "rm", "tools/timed.mjs");
+  commit(tree, "tools/land.ts", "change", "replace timer" + trailer);
+  // The initial diff only selects kit-tests. From the new base the timer deletion selects page-tests too.
+  runWithReceipt(tree, () => { git(main, "merge", "--ff-only", "rw/x~1"); return result(true); });
+  assert.match(land("rw/x", { main, checks: red }).message, /checks are red/);
+  assert.equal(runWithReceipt(tree, () => result(false)).ok, false);
+});
+
+test("--all has its own base and cannot exchange receipts with a change-based run", () => {
+  const { main, tree } = scratch();
+  commit(tree, "tools/land.ts", "change", "tool" + trailer);
+  made(tree);
+  assert.equal(runWithReceipt(tree, () => result(false), { all: true }).ok, false);
+  runWithReceipt(tree, () => result(true), { all: true });
+  assert.equal(JSON.parse(readFileSync(receiptFile(tree, treeOf(tree)), "utf8")).base, "all");
+  assert.match(land("rw/x", { main, checks: red }).message, /checks are red/);
+  assert.equal(runWithReceipt(tree, () => result(false)).ok, false);
+});
 
 test("a green receipt on a fast-forward tree is reused: the checks do not run, and the message says when it was made", () => {
   const { main, tree } = scratch();
@@ -267,7 +326,6 @@ test("what lands is the sha the land judged: a branch that moves meanwhile does 
 test("a red run, a run that began dirty and a run that changed the tree write no receipt", () => {
   const { tree } = scratch();
   commit(tree, "b.txt", "b\n", "feat: b" + trailer);
-  const result = (ok: boolean) => ({ ok, wall: 1, ran: ["build"], times: [{ name: "build", ms: 1 }] });
   const none = () => assert.equal(findReceipt(tree, treeOf(tree), checksVersion(tree)), null);
   runWithReceipt(tree, () => result(false));
   none();

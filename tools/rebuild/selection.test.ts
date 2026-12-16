@@ -48,12 +48,39 @@ test("linked files and resource globs select their consumers, neighbours do not"
   assert.deepEqual(runs(["words/raw/en.json", "tests/Schema/v1/run.txt"]), []);
 });
 
+test("the graph resolves a solution entry through a parent directory", () => {
+  const project = "tests/X/../A.Tests/A.Tests.csproj";
+  mkdirSync(join(root, "tests/A.Tests"));
+  writeFileSync(join(root, project), "<Project/>");
+  assert.ok(selection({}, [project], ["tests/A.Tests/New.cs"], inputs).projects[0].run);
+});
+
+test("changed paths use the same separators and parent directories as references", () => {
+  assert.deepEqual(runs(["tests\\X\\..\\Kernel.Tests\\Clock.cs"]), [inner, outer]);
+  assert.deepEqual(runs(["words/raw/../en.json"]), [outer, "page-tests"]);
+});
+
+test("a differently cased reference matches the project's folder only on Windows", () => {
+  const project = "tests/Case.Tests/Case.Tests.csproj";
+  mkdirSync(join(root, "tests/Case.Tests"));
+  writeFileSync(join(root, project), '<Project><ProjectReference Include="../../src/kernel/Kernel.csproj" /></Project>');
+  assert.equal(selection({}, [project], ["src/Kernel/Bus.cs"], inputs).projects[0].run, process.platform === "win32");
+});
+
 test("the node suites follow their own inputs, including the generator itself", () => {
   for (const path of ["src/Daoris.Page/window.test.ts", "src/Daoris.Views.Generator/Write.cs"])
     assert.deepEqual(runs([path]), ["page-tests"]);
   assert.deepEqual(runs(["tools/units.json"]), ["kit-tests"]);
-  assert.deepEqual(runs(["docs/README.md", "src/Rebuild.props", "src/BannedSymbols.txt", "global.json"]), []);
+  assert.deepEqual(runs(["docs/README.md"]), []);
+  assert.deepEqual(runs(["tools/timed.mjs"]), ["page-tests", "kit-tests"]);
 });
+
+for (const path of ["Directory.Build.props", "Directory.Packages.props", "src/Rebuild.props", "src/LeanBin.props",
+  "tests/Shared.props", "src/Banned.props", "src/BannedSymbols.txt", "global.json"]) {
+  test(path + " selects every ordinary suite", () => {
+    assert.deepEqual(runs([path]), [inner, outer, "page-tests", "kit-tests"]);
+  });
+}
 
 test("shared settings, a solution change or an unknown diff run everything except the window", () => {
   for (const change of [["src/xunit.runner.json"], ["tests/hang.runsettings"], ["Daoris.Rebuild.slnx"], null])

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { census, run } from "../size-census.ts";
+import { census, loadConfig, run } from "../size-census.ts";
 import { count, run as sleeps } from "../sleeps-census.ts";
 import { blocks, judge, run as duplicates, type Block } from "../duplicates-census.ts";
 import { fixture } from "./fixture.ts";
@@ -34,6 +34,13 @@ test("counts production and tests apart, skipping other files and folders that d
 test("the total counts src, tests and tools", () => {
   const { total } = census(tree(sized(), { "src/A/a.cs": 4, "tests/t.cs": 3, "tools/x.ts": 2 }));
   assert.equal(total, 9);
+});
+
+test("the kit's shared fixture counts toward its test ceiling", () => {
+  const tools = loadConfig(join(import.meta.dirname, "../..")).units.find((u) => u.id === "tools")!;
+  const root = tree({ units: [tools] }, { "tools/rebuild/fixture.ts": 1 });
+  const [row] = census(root).rows;
+  assert.deepEqual([row.production, row.tests], [0, 1]);
 });
 
 test("an untracked file never counts, whether source or build output, and the total follows", () => {
