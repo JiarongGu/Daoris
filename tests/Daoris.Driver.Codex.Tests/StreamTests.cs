@@ -50,7 +50,13 @@ public sealed class StreamTests : Rows
     {
         var offer = Codec.Say(Begin().State, 7, new(2, Entry.Message, "more"), "extra");
         var bad = RawReply(offer, new { turnId = "other" });
-        Assert.IsType<Malformed>(Assert.Single(bad.Reports));
+        Assert.Empty(bad.Reports);
+        var id = JsonElement.Parse(offer.Lines.Single()).GetProperty("id");
+        foreach (object error in new object[] { new { }, new { code = -1 }, new { code = "bad", message = "why" }, new { code = -1, message = 1 } })
+        {
+            bad = Codec.Read(bad.State, JsonSerializer.Serialize(new { id, error }));
+            Assert.Empty(bad.Reports);
+        }
         Assert.Equal(new SayTaken(2), Assert.Single(RawReply(offer with { State = bad.State }, new { turnId }).Reports));
     }
 

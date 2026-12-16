@@ -219,22 +219,23 @@ After the start reply, send a mid-turn `Say` as `turn/steer` with the thread, `e
 the unseeded message and a fresh `clientUserMessageId`. The request id names the runtime turn
 and entry. Keep its turn id, entry and client id across completion. A [matching turn id in
 the reply](https://github.com/openai/codex/blob/rust-v0.177.4/codex-rs/app-server-protocol/src/protocol/v2/turn.rs#L348)
-gives one `SayTaken`. An error or a call outside the named active, accepted turn gives
-`SayNotTaken`. Queue those inputs in the [runtime](41-runtime.md#context). An inconsistent
-reply gives `Malformed` and leaves the offer open. During the bounded stdout drain,
+gives one `SayTaken`. An error with an integer code and a string message, or a call
+outside the named active, accepted turn, gives `SayNotTaken`. Any other reply reports
+nothing and leaves the offer open for a valid reply or the [runtime deadline](41-runtime.md#context).
+During the bounded stdout drain,
 decode only replies to outstanding steer requests.
 This takes Orca's steer while working and leaves the queue with the runtime so it survives a
 provider change. A matching user item on either side of the reply never gives a second receipt
 or confirms the original input. Late items for completed turns remain history.
-At the deadline or a close without a reply, the window shows **Delivery unconfirmed** /
-**送达未确认**. The message stays out of the queue and the confirmed window unless a receipt
-arrives before the run's sink detaches. A late acceptance puts it before that turn's output.
+At the deadline, a cut or a close without a reply, the window shows **Delivery unconfirmed** /
+**送达未确认**. Daoris never resends an unconfirmed message or shows it as delivered.
+The person can resend it. Only a late acceptance changes the outcome to confirmed.
 
 The Send receipt says **Message recorded** / **消息已记录** when the runtime records the
 entry. A refused Send says **Message refused** / **消息被拒绝** with the runtime reason.
 While offered, the entry reads **Waiting for the current turn to accept** / **等待本轮接收**.
-Confirmation changes it to **Accepted by the current turn** / **本轮已接收**. A miss, including
-a steer error, reads **Queued for the next turn** / **已排队，等待下一轮** until delivery.
+Confirmation changes it to **Accepted by the current turn** / **本轮已接收**. An explicit
+miss while the offer is open reads **Queued for the next turn** / **已排队，等待下一轮** until delivery.
 Then the entry reads **Delivered in a later turn** / **已在后续轮次送达** even when both
 changes arrived before the next paint.
 

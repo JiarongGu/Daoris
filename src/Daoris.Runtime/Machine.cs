@@ -82,11 +82,12 @@ public static partial class Machine
             if (r.Run != s.LogicalRun) return Nothing;
             if (s.Resident && r.What is SessionFact.SteerReceipt receipt)
             {
-                if (!s.OfferInputs.ContainsKey(receipt.Entry))
+                if (!s.Offers.TryGetValue(receipt.Entry, out var sent))
                 {
                     var kind = receipt is SessionFact.Taken ? nameof(Report.SayTaken) : nameof(Report.SayNotTaken);
                     return Fail(s, held, $"the driver broke its card by reporting {kind} for entry {receipt.Entry} with no offer pending");
                 }
+                if (!sent.Accepts(receipt.Outcome)) return Nothing;
                 // Settlement alone can start more work or hand back during close.
                 if (closing) return new([receipt], []);
             }

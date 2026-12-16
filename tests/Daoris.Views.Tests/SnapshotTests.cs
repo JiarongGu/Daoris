@@ -248,6 +248,7 @@ public sealed class SnapshotTests
         Send(new TurnEnded("a", 1, 1, null, "yielded"));
         Send(new Deferred("a", 3));
         Send(new Taken("a", 2));
+        Send(new Taken("a", 3)); // A contradictory receipt cannot undo the queue.
         var change = views.Paint()!;
         Assert.DoesNotContain(change.Upsert, r => r.Kind == "entry" || r.Id == header.Id);
         var rows = views.Open(new("session/a", 2)).Rows;

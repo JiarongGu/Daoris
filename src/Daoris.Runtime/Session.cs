@@ -10,6 +10,13 @@ public enum SessionState { Queued, Starting, Working, Acting, WaitingOnPerson, D
 
 public sealed record OpenAct(long Seq, SessionFact.ActIntended Intent, string? Child = null);
 
+public enum OfferOutcome { Taken, Deferred, Unconfirmed }
+
+public sealed record Offer(int? Input, OfferOutcome? Outcome = null)
+{
+    internal bool Accepts(OfferOutcome next) => Outcome is null || Outcome == OfferOutcome.Unconfirmed && next == OfferOutcome.Taken;
+}
+
 /// <summary>A session as the fold of the facts written about it: its attempt and consumer, its role, its place and the cast
 /// its start asked, its state and why, whether a run of it is resident, each opening, its entries and those waiting as a turn's input,
 /// oldest first, its run, its turn and whether that turn is running, the acts it proposed that have no outcome yet, and the result it handed back.</summary>
@@ -58,10 +65,8 @@ public sealed record Session(string Id)
     internal ImmutableList<int> Covered { get; init; } = [];
     ImmutableList<int>? BeforeGap { get; init; }
     ImmutableList<int>? BeforeDoor { get; init; }
-    // A deadline releases the hand-back wait. The run can still settle the offer
-    // against its original turn input until the sink detaches.
-    internal ImmutableDictionary<int, int> OfferInputs { get; private init; } = ImmutableDictionary<int, int>.Empty;
-    public ImmutableList<int> Offered { get; init; } = [];
+    public ImmutableSortedDictionary<int, Offer> Offers { get; private init; } = ImmutableSortedDictionary<int, Offer>.Empty;
+    public IEnumerable<int> OpenOffers => Offers.Where(p => p.Value.Outcome is null).Select(p => p.Key);
     public ImmutableList<int> Waiting { get; init; } = [];
     internal Entry? NextInput
     {
@@ -90,7 +95,7 @@ public sealed record Session(string Id)
     internal IEnumerable<OpenAct> PendingActs => Open.Values.Where(a => a.Child is null);
     internal bool Busy => PendingActs.Any();
     internal bool HasChildren => Open.Values.Any(a => a.Child is not null);
-    internal bool Idle => State == SessionState.WaitingOnPerson && !Turning && !Busy && Offered.IsEmpty;
+    internal bool Idle => State == SessionState.WaitingOnPerson && !Turning && !Busy && !OpenOffers.Any();
     internal bool Parkable => Idle && Resident && NextInput is null;
     internal bool Listening => State == SessionState.WaitingOnPerson && NextInput is null;
     /// <summary>A retained wait after a wake is evidence only. Stop offering its
@@ -144,8 +149,8 @@ public sealed record Session(string Id)
             s.Settled(parent.Act, new(s.NextNumber, Entry.ActResult, r.Session), ActEnd.Done, child: r.Session),
         ({ } s, SessionFact.Opened o) => s with { Attempt = o.Attempt, Consumer = o.Consumer, Serves = o.Serves, Result = s.Close?.Fact.Result, Cuts = 0 },
         ({ } s, SessionFact.Entered e) => s.Enter(e.Entry, e.Turn) with { TakenQuestion = e.Entry.Kind == Entry.Question ? e : s.TakenQuestion },
-        ({ } s, SessionFact.SteerReceipt receipt) => s.Settle(receipt),
-        ({ } s, SessionFact.Unconfirmed u) => s with { Offered = s.Offered.Remove(u.Entry) },
+        ({ } s, SessionFact.SteerReceipt receipt) => s.Settle(receipt.Entry, receipt.Outcome),
+        ({ } s, SessionFact.Unconfirmed u) => s.Settle(u.Entry, OfferOutcome.Unconfirmed),
         ({ } s, SessionFact.RunOpening r) => s with { Launches = s.Launches.Add((r, seq)) },
         ({ } s, SessionFact.RunOpened r) => s.Opened(r),
         ({ Summarising: true } s, SessionFact.TurnStarted t) => s with { Turn = t.Turn, Turning = true, Summary = null },
@@ -187,16 +192,15 @@ public sealed record Session(string Id)
         },
         ({ } s, SessionFact.CutOff c) => s.Settled(c.Act, c.Note, null),
         ({ } s, SessionFact.TurnEnded t) => s.Finish(t),
-        ({ } s, SessionFact.Closed c) => s with
+        ({ } s, SessionFact.Closed c) => s.CloseOffers() with
         {
             Result = c.Result, PendingBrief = null, Questions = s.Questions.Clear(), RefusedKeys = [],
-            Close = (c, seq), Waiting = [], Offered = [], OfferInputs = s.OfferInputs.Clear(),
+            Close = (c, seq), Waiting = [],
         },
         ({ } s, SessionFact.RunWaiting w) => s with { ExitWaitRun = w.Run },
-        ({ } s, SessionFact.RunClosed c) => s with
+        ({ } s, SessionFact.RunClosed c) => s.CloseOffers() with
         {
             Resident = false, ExitWaitRun = null, Run = c.Run, Live = null,
-            Offered = [], OfferInputs = s.OfferInputs.Clear(),
             Launches = s.Launches.RemoveAll(l => l.Fact.Run == c.Run),
             Cuts = c.Cause switch { RunCause.Death => s.Cuts + 1, RunCause.Lost => 0, _ => s.Cuts },
         },
@@ -208,13 +212,13 @@ public sealed record Session(string Id)
     /// pending inputs and current opening. Only a full fold can assemble the model window.</summary>
     public static Session FoldStatus(Session? was, SessionFact fact, long seq)
     {
-        if (was != null && (fact is SessionFact.Streamed or SessionFact.Trimmed or SessionFact.Malformed
-            or SessionFact.Used or SessionFact.AccountUsed || fact is SessionFact.Deferred d && !was.OfferInputs.ContainsKey(d.Entry))) return was;
+        if (was != null && fact is SessionFact.Streamed or SessionFact.Trimmed or SessionFact.Malformed
+            or SessionFact.Used or SessionFact.AccountUsed) return was;
         var next = Fold(was, fact, seq);
         var entries = next.Entries;
-        if (entries.Count > 1 && (entries != was?.Entries || next.Waiting != was.Waiting || next.OfferInputs != was.OfferInputs))
+        if (entries.Count > 1 && (entries != was?.Entries || next.Waiting != was.Waiting || next.Offers != was.Offers))
         {
-            var keep = next.Waiting.Concat(next.OfferInputs.Keys).Append(entries[^1].N).ToHashSet();
+            var keep = next.Waiting.Concat(next.Offers.Keys).Append(entries[^1].N).ToHashSet();
             entries = entries.RemoveAll(e => !keep.Contains(e.N));
         }
         return next with
@@ -282,33 +286,39 @@ public sealed record Session(string Id)
                 entries.Add(Entries[span.First - 1].Head(length) with { N = span.Replacement!.Value, Reference = span.First });
             foreach (var n in span.Numbers()) replace[n] = span.Replacement;
         }
-        ImmutableList<int> Rewrite(ImmutableList<int> numbers) =>
-            [.. numbers.Select(n => replace.GetValueOrDefault(n, n)).OfType<int>().Distinct()];
+        int? RewriteNumber(int n) => replace.GetValueOrDefault(n, n);
+        ImmutableList<int> Rewrite(ImmutableList<int> numbers) => [.. numbers.Select(RewriteNumber).OfType<int>().Distinct()];
         var delivered = Rewrite(Delivered);
         return next with
         {
             Entries = entries.ToImmutable(), Delivered = delivered, Resume = null, Live = null,
             Covered = Covered == Delivered ? delivered : Rewrite(Covered),
+            Offers = Offers.ToImmutableSortedDictionary(p => p.Key, p => p.Value.Input is { } input
+                ? p.Value with { Input = RewriteNumber(input) } : p.Value),
             Inputs = change.Step == "summary" ? [.. Inputs.Select(n => replace.GetValueOrDefault(n) ?? n)] : Inputs,
         };
     }
 
-    Session Settle(SessionFact.SteerReceipt receipt)
+    Session CloseOffers() => OpenOffers.Aggregate(this, (s, n) => s.Settle(n, OfferOutcome.Unconfirmed));
+
+    Session Settle(int number, OfferOutcome? outcome)
     {
-        var number = receipt.Entry;
-        var next = this with { Offered = Offered.Remove(number), OfferInputs = OfferInputs.Remove(number) };
-        if (receipt is SessionFact.Deferred)
+        if (outcome is null) return this with { Offers = Offers.Add(number, new(Inputs.LastOrDefault())) };
+        if (!Offers.TryGetValue(number, out var offer) || !offer.Accepts(outcome.Value)) return this;
+        var next = this with { Offers = StatusOnly ? Offers.Remove(number) : Offers.SetItem(number, offer with { Outcome = outcome }) };
+        if (outcome == OfferOutcome.Deferred)
         {
             var before = Waiting.FindIndex(n => n > number && EntryAt(n).Kind == Entry.Message);
             return next with { Waiting = before < 0 ? Waiting.Add(number) : Waiting.Insert(before, number) };
         }
-        if (StatusOnly) return next;
+        if (StatusOnly || outcome == OfferOutcome.Unconfirmed) return next;
         // Receipts can arrive in reverse order, even during another turn.
         // Keep the steers together after their input, ahead of that turn's output.
-        var index = Delivered.IndexOf(OfferInputs[number]) + 1;
+        var anchor = offer.Input is { } input ? Delivered.IndexOf(input) : -1;
+        var index = anchor < 0 ? Delivered.Count : anchor + 1;
         while (index < Delivered.Count && Delivered[index] < number && EntryAt(Delivered[index]).Kind == Entry.Message
             && !Inputs.Contains(Delivered[index])) index++;
-        ImmutableList<int> Insert(ImmutableList<int> prefix) => index <= prefix.Count ? prefix.Insert(index, number) : prefix;
+        ImmutableList<int> Insert(ImmutableList<int> prefix) => prefix.Insert(Math.Min(index, prefix.Count), number);
         return next with
         {
             Delivered = Insert(Delivered), Covered = Insert(Covered),
@@ -335,16 +345,15 @@ public sealed record Session(string Id)
 
     Session Finish(SessionFact.TurnEnded end)
     {
-        var after = this with
+        var cut = end.Reason == "cut";
+        var after = (cut ? CloseOffers() : this) with
         {
             Turning = false, Ran = null, Fragments = [], Limits = Limits.Finish(end),
             HeldByPerson = HeldByPerson || end.InterruptedBy == InterruptSource.Person,
         };
         if (Summarising) return after;
-        var cut = end.Reason == "cut";
         return after with
         {
-            Offered = cut ? [] : Offered,
             Covered = end.Ran is null ? Covered : (cut ? BeforeDoor : null) ?? BeforeGap ?? Delivered,
             BeforeDoor = null,
             EndReason = cut || end.InterruptedBy == InterruptSource.Withdrawal ? null : end.Reason,
@@ -364,10 +373,7 @@ public sealed record Session(string Id)
             (Entry.Partial, _) when Summarising => next with { Fragments = [] },
             (Entry.Thought, _) when Summarising => next,
             (Entry.ActResult, _) when Summarising && entry.Act?.Run == Run => next,
-            (Entry.Message, not null) => next with
-            {
-                Offered = Offered.Add(entry.N), OfferInputs = OfferInputs.Add(entry.N, Inputs.LastOrDefault()),
-            },
+            (Entry.Message, not null) => next.Settle(entry.N, null),
             (Entry.Brief or Entry.Message or Entry.Question or Entry.Answer, null) => next with
             {
                 Waiting = Waiting.Add(entry.N), PendingBrief = entry.Kind == Entry.Brief ? null : PendingBrief,

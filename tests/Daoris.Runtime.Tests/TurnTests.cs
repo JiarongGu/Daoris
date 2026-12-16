@@ -377,6 +377,8 @@ public sealed class TurnTests
         var before = await Window();
         Assert.Empty(before["waiting"]!.AsArray());
         Assert.DoesNotContain(before["entries"]!.AsArray(), e => e!["n"]!.GetValue<int>() == entry.N);
+        driver.Current.Report(new Report.SayNotTaken(entry.N));
+        driver.Current.Report(new Report.SayTaken(entry.N));
         driver.Current.Report(new Report.SayTaken(entry.N));
         driver.Current.Report(new Report.Malformed("barrier"));
         var read = await rig.Until(m => m.Message.Kind is Malformed or Closed);

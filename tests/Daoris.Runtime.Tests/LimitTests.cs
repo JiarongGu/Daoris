@@ -74,22 +74,6 @@ public sealed class LimitTests
     }
 
     [Fact]
-    public async Task An_account_move_keeps_the_continuation_and_does_not_repeat_an_unanswered_steer()
-    {
-        var sent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, midTurn: true) { Offering = _ => sent.SetResult() };
-        await using var rig = await Rig.Open(Accounts, drivers: driver);
-        var id = await rig.Running();
-        await rig.Call(Say, id, "once");
-        await sent.Task.WaitAsync(Patience.Token);
-        Limit(driver, rig.Clock.Now.AddHours(1));
-        await rig.Ran(id, 2);
-        Assert.Equal(Entry.Continue, driver.Turns.Last().Input.Kind);
-        Assert.Empty(Rig.Body((await rig.Call(Context, id)).Reply!)["waiting"]!.AsArray());
-        Assert.Single(rig.Record(), Rig.Written(Unconfirmed, id).Invoke);
-    }
-
-    [Fact]
     public async Task A_failed_prepare_after_closing_for_a_move_records_the_session_failure()
     {
         await using var rig = await Rig.Open(Accounts, drivers: builder);

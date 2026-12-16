@@ -25,7 +25,6 @@ public static partial class Machine
             LastLines = proof.End?.LastLines,
         };
         var facts = new List<SessionFact>();
-        foreach (var entry in s.Offered) facts.Add(new SessionFact.Unconfirmed(s.Id, entry));
         var turning = s.Turning;
         if (turning)
         {

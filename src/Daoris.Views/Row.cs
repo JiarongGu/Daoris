@@ -11,7 +11,7 @@ public sealed record PendingInput(int Number, string Text, Words Author, Words S
     internal static IEnumerable<(int Number, Words State)> States(Session session)
     {
         foreach (var n in session.Waiting) yield return (n, Words.Queued);
-        foreach (var n in session.Offered) yield return (n, Words.Offered);
+        foreach (var n in session.OpenOffers) yield return (n, Words.Offered);
     }
 }
 

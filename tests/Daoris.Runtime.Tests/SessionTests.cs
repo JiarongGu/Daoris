@@ -41,21 +41,51 @@ public sealed class SessionTests
         var missed = Rig.Fold(offered, reply, end, new Deferred("s", 3));
         Assert.Equal([1, 2, 4], missed.Delivered);
         Assert.Equal([3], missed.Waiting);
-        var lost = Rig.Fold(offered, new Entered("s", new(4, Entry.Message, "land")), Running.EndTurn("cut"), new RunClosed("s", 1, "lost", RunCause.Lost));
-        Assert.Equal([1, 2], lost.Delivered);
-        Assert.Equal([4], lost.Waiting);
-        Assert.Empty(lost.Offered);
     }
 
-    [Fact]
-    public void Settlement_records_only_unanswered_offers_as_unconfirmed_before_closing()
+    [Theory]
+    [InlineData("deadline")]
+    [InlineData("cut")]
+    [InlineData("run")]
+    [InlineData("session")]
+    public void Only_a_late_acceptance_can_change_a_settled_offer(string close)
     {
-        var work = Rig.Fold(Running, new Entered("s", new(3, Entry.Message, "missing"), 1),
-            new Entered("s", new(4, Entry.Message, "expired"), 1), new Unconfirmed("s", 4));
-        var step = Machine.On(work, null, new Input.Settled(1, null, null, 0));
-        Assert.Equal(new Unconfirmed("s", 3), Assert.Single(step.Written.OfType<Unconfirmed>()));
-        Assert.IsType<RunClosed>(step.Written.Last());
-        Assert.Empty(step.After(work).Waiting);
+        SessionFact end = close switch
+        {
+            "cut" => Running.EndTurn("cut"),
+            "run" => new RunClosed("s", 1, "lost", RunCause.Lost),
+            "session" => new Closed("s"),
+            _ => new Unconfirmed("s", 3),
+        };
+        var offered = Session.Fold(Running, new Entered("s", new(3, Entry.Message, "once"), 1));
+        SessionFact[] outcomes = [new Deferred("s", 3), new Taken("s", 3), new Unconfirmed("s", 3)];
+        foreach (var first in outcomes.Prepend(null))
+        {
+            var settled = Session.Fold(first is null ? offered : Session.Fold(offered, first), end);
+            Assert.Empty(settled.OpenOffers);
+            foreach (var reply in outcomes)
+            {
+                var after = Session.Fold(settled, reply);
+                var taken = first is Taken || first is not Deferred && reply is Taken;
+                Assert.Equal(taken ? OfferOutcome.Taken : first is Deferred ? OfferOutcome.Deferred : OfferOutcome.Unconfirmed,
+                    after.Offers[3].Outcome);
+                Assert.Equal(taken ? [1, 2, 3] : [1, 2], after.Delivered);
+                Assert.Equal(taken, after.Covered.Contains(3));
+                Assert.Equal(first is Deferred && end is not Closed ? [3] : [], after.Waiting);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(6)]
+    [InlineData(null)]
+    public void A_late_receipt_follows_the_rewritten_input_or_appends_if_it_is_gone(int? replacement)
+    {
+        var after = Rig.Fold(Running, Running.EndTurn("yielded"), new Entered("s", new(3, Entry.Message, "next")),
+            new TurnStarted("s", 1, 2, 3), new Entered("s", new(4, Entry.Message, "extra"), 2),
+            new Entered("s", new(5, Entry.Said, "reply")), new Entered("s", new(6, Entry.Summary, "short")),
+            new Trimmed("s", 1, 2, "summary", new(0, 0, 0, null), [new(3, 3, replacement)]), new Taken("s", 4));
+        Assert.Equal(replacement is null ? [1, 2, 5, 4] : [1, 2, 6, 4, 5], after.Delivered);
     }
 
     [Fact]

@@ -208,21 +208,20 @@ sealed class SessionRows
             stream = null;
         }
 
-        // A receipt after the deadline updates a row already out of the queue.
-        if (fact is F.Taken receipt && rows.TryGetValue($"{id}/entry/{receipt.Entry}", out var accepted))
-        {
-            Put(Touch(accepted) with { State = new("status.steered") });
-            return;
-        }
-        if (before is null || before.Waiting == session.Waiting && before.Offered == session.Offered) return;
+        if (before is null || before.Waiting == session.Waiting && before.Offers == session.Offers) return;
         var pending = PendingInput.States(session).ToDictionary(p => p.Number, p => p.State);
-        foreach (var n in before.Waiting.Concat(before.Offered).Union(pending.Keys))
+        var changed = fact is F.SteerReceipt receipt ? [receipt.Entry] : before.Waiting.Concat(before.OpenOffers).Union(pending.Keys);
+        foreach (var n in changed)
         {
             if (!rows.TryGetValue($"{id}/entry/{n}", out var row)) continue;
-            Words? state = pending.TryGetValue(n, out var waiting) ? waiting
-                : before.Offered.Contains(n) ? new("status.unconfirmed")
-                : session.Delivered.Contains(n) ? new(row.Evidence.OfferedTo == null ? "status.taken" : "status.nextTurn")
-                : fact is F.Closed ? new("status.notDelivered") : null;
+            Words? state = session.Offers.GetValueOrDefault(n)?.Outcome switch
+            {
+                OfferOutcome.Taken => new("status.steered"),
+                OfferOutcome.Unconfirmed => new("status.unconfirmed"),
+                _ when pending.TryGetValue(n, out var waiting) => waiting,
+                var outcome when session.Delivered.Contains(n) => new(outcome == OfferOutcome.Deferred ? "status.nextTurn" : "status.taken"),
+                _ => fact is F.Closed ? new("status.notDelivered") : null,
+            };
             if (row.State != state) Put(Touch(row) with { State = state });
         }
     }

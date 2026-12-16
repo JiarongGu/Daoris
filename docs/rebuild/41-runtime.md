@@ -225,15 +225,17 @@ or direct question.
 ## Context
 
 `Window.Assemble` in `Window.cs` reads entries in delivery order. Each mid-turn offer
-keeps its turn's input until the run settles. Confirmation inserts the message after that
-input and before the turn's output, in offer order even when replies cross turns.
-Only an explicit miss queues the message. A receipt without an offer breaks the card.
+keeps its turn's input and a single outcome. Confirmation inserts the message after that
+input and before the turn's output, in offer order even when replies cross turns. The
+receipt also covers the message for resume. A trim updates the input reference along with
+the window. If the input disappeared, append the confirmed message.
+Only an explicit miss on an open offer queues the message. A receipt without an offer breaks the card.
 
 At the `Policy.Ending` deadline, record `context.unconfirmed` and release the wait for
-hand-back. A late receipt can still settle that entry. Drain replies and process them
-ahead of exit proof. Settlement marks every remaining unanswered offer unconfirmed
-before `run.closed`, including on a cut, compaction or move. Automatic redelivery
-could repeat a message the provider took. Earlier builds over a purged store are unsupported.
+hand-back. Drain replies ahead of exit proof. Folding a cut, `run.closed` or
+`session.closed` makes every open offer unconfirmed. Only a late acceptance can change
+that outcome. Ignore all other repeat receipts. Automatic redelivery could repeat a
+message the provider took. Earlier builds over a purged store are unsupported.
 
 **Context** (`session.context@1`) reads the window even for an ended session.
 `SessionContext.cs` returns `session.window@1` showing the entries, waiting inputs, the
