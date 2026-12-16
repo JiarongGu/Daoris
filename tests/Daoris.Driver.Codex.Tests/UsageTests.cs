@@ -134,21 +134,12 @@ public sealed class UsageTests : Rows
     [InlineData(60, 32, 16)]
     [InlineData(60, 21, 10)]
     [InlineData(60, 20, 15, 71L)]
-    public void Inconsistent_counters_cannot_be_charged(long input, long cache, long output, long? total = null)
+    public void Inconsistent_counters_cannot_be_charged_or_shifted_to_the_next_turn(long input, long cache, long output, long? total = null)
     {
         var good = Snapshot(Begin().State, Counts(50, 20, 12));
         var bad = Snapshot(good.State, Counts(input, cache, output, total));
-        Assert.Collection(End(bad.State).Reports, x => Assert.IsType<Malformed>(x), x => Assert.IsType<TurnEnded>(x));
-    }
-
-    [Theory]
-    [InlineData(7)]
-    [InlineData(95)]
-    public void A_bad_boundary_cannot_shift_tokens_onto_the_following_turn(int total)
-    {
-        var good = Snapshot(Begin().State, Counts(84, 12, 14));
-        var bad = Snapshot(good.State, Counts(80, 12, 15, total));
         var ended = End(bad.State);
+        Assert.Collection(ended.Reports, x => Assert.IsType<Malformed>(x), x => Assert.IsType<TurnEnded>(x));
         CheckRecovery(ended);
     }
 
