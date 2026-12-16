@@ -74,6 +74,9 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   Each declaration under `"doors"` at a scope's top names a bus entry by `kind` and says what it `is` (`"tool"`,
   `"mcp"`, `"plugin"` or `"own"`). Optional `description` text tells the agent what the
   tool does. Optional `input` gives the JSON Schema for its argument object.
+  MCP requires an object input schema. Configuration supplies `"type":"object"` at
+  the root when omitted and refuses any other root type. The given hash and both
+  drivers use this same schema. Nested schemas can leave the type open.
   [DoorSchema](../../src/Daoris.Configuration/DoorSchema.cs) checks the declaration and
   the arguments locally. The platform exports JSON schemas but has no validator.
   The JsonSchema.Net source is MIT. Its binary package requires acceptance of the

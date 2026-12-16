@@ -186,9 +186,24 @@ public sealed class SettingsTests
         Assert.Equal(profile.GivenHash, given.GivenHash);
     }
 
+    [Fact]
+    public void An_implicit_object_type_reaches_the_provider_and_only_defaults_at_the_root()
+    {
+        var text = Text(""" "doors":{"d":{"kind":"act.*","is":"tool","input":{"properties":{"x":{"enum":[1]}}}}} """);
+        var profile = Profile.Resolve([SettingsFile.Read(text, Scope.Machine)], new(), "builder");
+        var given = Given.FromBody(Given.Of(1, profile, "revision").ToBody());
+        var door = Assert.Single(given.OfferedDoors()).Value;
+        Assert.Equal("object", door.Input!.Value.GetProperty("type").GetString());
+        door.ValidateInput(JsonElement.Parse("""{"x":1}"""));
+        Assert.Throws<JsonException>(() => door.ValidateInput(JsonElement.Parse("""{"x":0}""")));
+        Assert.Throws<JsonException>(() => door.ValidateInput(JsonElement.Parse("[]")));
+        Assert.Equal(profile.GivenHash, given.GivenHash);
+    }
+
     [Theory]
     [InlineData("null")]
     [InlineData("""{"type":"string"}""")]
+    [InlineData("""{"type":["object"]}""")]
     [InlineData("""{"type":"object","properties":{"count":{"type":"bogus"}}}""")]
     [InlineData("""{"type":"object","required":"count"}""")]
     [InlineData("""{"properties":{"parts":{"$ref":"#"}}}""")]

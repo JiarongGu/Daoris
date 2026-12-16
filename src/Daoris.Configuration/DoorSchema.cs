@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Kind = System.Text.Json.JsonValueKind;
 
 namespace Daoris.Configuration;
@@ -19,8 +20,13 @@ sealed class DoorSchema
         }
         catch (InvalidOperationException e) { throw new JsonException("the schema needs valid Unicode", e); }
         Check(Source, "input");
-        if (Source.TryGetProperty("type", out var type) && !type.ValueEquals("object"))
-            throw new JsonException("a tool takes an object");
+        if (!Source.TryGetProperty("type", out var type))
+        {
+            var input = JsonObject.Create(Source)!;
+            input["type"] = "object";
+            Source = JsonSerializer.SerializeToElement(input);
+        }
+        else if (!type.ValueEquals("object")) throw new JsonException("a tool takes an object");
     }
 
     static void Check(JsonElement schema, string at)
@@ -54,11 +60,7 @@ sealed class DoorSchema
         }
     }
 
-    public void Validate(JsonElement arguments)
-    {
-        if (arguments.ValueKind != Kind.Object) throw new JsonException("the arguments must be an object");
-        Validate(Source, arguments, "arguments");
-    }
+    public void Validate(JsonElement arguments) => Validate(Source, arguments, "arguments");
 
     static void Validate(JsonElement schema, JsonElement value, string at)
     {
