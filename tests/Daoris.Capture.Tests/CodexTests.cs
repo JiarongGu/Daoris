@@ -54,6 +54,7 @@ namespace Daoris.Driver.Claude.Tests
         [InlineData("no door", "hand_back")]
         [InlineData("no rollout", "resume")]
         [InlineData("accepted", "interrupt")]
+        [InlineData("late steer reply", null)]
         [InlineData("wrong steer turn", "steer")]
         [InlineData("missing echo", "steer")]
         [InlineData("original echo", "steer")]
@@ -137,6 +138,7 @@ namespace Daoris.Driver.Codex.Tests
     {
         public async Task Probes(string? fault)
         {
+            string? delayed = null;
             await Send("""{"method":"warning","params":{"message":"planted@example.invalid","planted-name":{"id":"planted-id"},"model":"planted-name"}}""");
             for (int n = Resumes == 0 ? 1 : 6; n <= (Resumes == 0 ? 5 : 8); n++)
             {
@@ -170,11 +172,14 @@ namespace Daoris.Driver.Codex.Tests
                     var clientId = (fault == "original echo" ? request : steer).Field("params").Name("clientUserMessageId");
                     if (fault != "missing echo")
                         await Complete(new { type = "userMessage", id = "echo", clientId, content = Array.Empty<object>() });
-                    await Send(JsonSerializer.Serialize(new { id = steer.Field("id"), result = new { turnId = fault == "wrong steer turn" ? "previous" : id } }));
+                    var reply = JsonSerializer.Serialize(new { id = steer.Field("id"), result = new { turnId = fault == "wrong steer turn" ? "previous" : id } });
+                    if (fault == "late steer reply") delayed = reply;
+                    else await Send(reply);
                 }
                 else
                 {
                     var stop = await Request("turn/interrupt");
+                    if (delayed != null) await Send(delayed);
                     Assert.Equal(("interrupt:7", "t7"), (stop.Name("id"), stop.Field("params").Name("turnId")));
                     await Send(fault == "accepted" ? JsonSerializer.Serialize(new { id = stop.Field("id"), result = new { } })
                         : JsonSerializer.Serialize(new { id = stop.Field("id"), error = new { code = -1, message = "private-canary" } }));

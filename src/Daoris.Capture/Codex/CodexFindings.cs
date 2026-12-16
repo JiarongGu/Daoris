@@ -87,7 +87,7 @@ sealed class CodexFindings() : Findings("Codex")
             switch (trial.Step.Tool)
             {
                 case "door": Door(rows, trial, start); break;
-                case "steer": Steer(rows, trial, start, turn, end); break;
+                case "steer": Steer(frames, evidence.Reports, trial.Step.Steer!.N, start, turn, end); break;
                 case "interrupt": Interrupt(rows, turn, end); break;
                 default: Write(rows, trial, evidence, sandbox, turn); break;
             }
@@ -130,18 +130,19 @@ sealed class CodexFindings() : Findings("Codex")
         Check(ok, $"resumed hand_back recalled the seed with suffix alone, call/answer lines {call?.Line}/{answer?.Line}");
     }
 
-    void Steer(Rpc[] rows, Trial trial, Rpc? start, string? turn, Rpc? end)
+    void Steer(Rpc[] frames, List<Report> reports, int entry, Rpc? start, string? turn, Rpc? end)
     {
-        var call = rows.FirstOrDefault(f => f.Sent && f.Method == "turn/steer");
-        var reply = call?.Reply(rows);
+        // Only the call and echo must be live. The matching reply and receipt can follow completion.
+        var call = frames.FirstOrDefault(f => f.Sent && f.Method == "turn/steer" && f.Line > start?.Line && f.Line < end?.Line);
+        var reply = call?.Reply(frames);
         var client = call?.Params?["clientUserMessageId"]?.ToString();
-        var echo = rows.FirstOrDefault(f => !f.Sent && f.Method is "item/started" or "item/completed"
+        var echo = frames.FirstOrDefault(f => !f.Sent && f.Method is "item/started" or "item/completed"
             && f.Turn == turn && f.Item?["type"]?.ToString() == "userMessage" && f.Item["clientId"]?.ToString() == client);
         Check(turn != null && call?.Params?["expectedTurnId"]?.ToString() == turn && call.Params["threadId"]?.ToString() == thread
             && client is { Length: > 0 } && client != start?.Params?["clientUserMessageId"]?.ToString()
             && call.Line < echo?.Line && echo.Line < end?.Line && reply?.Result?["turnId"]?.ToString() == turn
-            && trial.Reports.OfType<SayTaken>().ToArray() is [var taken] && taken.Entry == trial.Step.Steer!.N,
-            $"steer reply names the live turn and echo matches the client, request/reply/echo lines {call?.Line}/{reply?.Line}/{echo?.Line}");
+            && reports.OfType<SayTaken>().ToArray() is [var taken] && taken.Entry == entry,
+            $"steer reply names the requested turn and echo matches the client, request/reply/echo lines {call?.Line}/{reply?.Line}/{echo?.Line}");
     }
 
     void Interrupt(Rpc[] rows, string? turn, Rpc? end)
