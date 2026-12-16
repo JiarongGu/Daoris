@@ -34,7 +34,7 @@ public abstract class ProcessesChecks
         return bytes.Count == 0 ? null : Encoding.UTF8.GetString([.. bytes]);
     }
 
-    static async Task Send(Stream input, string text)
+    protected static async Task Send(Stream input, string text)
     {
         await input.WriteAsync(Encoding.UTF8.GetBytes(text)).AsTask().WaitAsync(Bound);
         await input.FlushAsync().WaitAsync(Bound);

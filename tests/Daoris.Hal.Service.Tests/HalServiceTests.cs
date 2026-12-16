@@ -1155,7 +1155,7 @@ public sealed class HalServiceTests
             await Policy("caller", Allow("file.*", "group.*", "proc.*", "lease.*", "watch.*", Kinds.Withdraw));
             await Policy("hal", Allow(HalProtocol.ProcEnded, HalProtocol.GroupReached, HalProtocol.LeaseEnded, HalProtocol.WatchEnded, Kinds.GroupCreate, Kinds.GroupJoin));
             var memory = Files is Through through ? through.Files : (MemoryFiles)Files;
-            var processes = new FakeProcesses(memory) { Clock = Clock, RequiredEnvironment = new Dictionary<string, string> { ["SystemRoot"] = "C:/Windows" } };
+            var processes = new FakeProcesses(memory) { Clock = Clock, RequiredEnvironment = new Dictionary<string, string> { ["SystemRoot"] = "C:/work/Windows" } };
             processes.Register(Stub, Behaviour.Run);
             HalHandle = kernel.Attach(hal);
             Load = new(memory, Clock);

@@ -23,8 +23,14 @@ return await Behaviour.Run(new ProgramIo(args, environment, FilePath.Parse(Direc
     Commit: bytes => held.Add(Marshal.AllocHGlobal((nint)bytes)),
     Busy: span =>
     {
-        var until = Process.GetCurrentProcess().TotalProcessorTime + span;
-        while (Process.GetCurrentProcess().TotalProcessorTime < until) { }
+        using var process = Process.GetCurrentProcess();
+        var until = process.TotalProcessorTime + span;
+        var work = new byte[1024 * 1024];
+        do
+        {
+            System.Security.Cryptography.SHA256.HashData(work);
+            process.Refresh();
+        } while (process.TotalProcessorTime < until);
     },
     Spawn: async script =>
     {

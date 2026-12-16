@@ -22,7 +22,8 @@ static class Program
             var inner = group.OpenGroup();
             foreach (var scope in new IProcesses[] { processes, processes, group, group, inner, inner })
                 Console.WriteLine(((StartResult.Started)scope.Start(spec)).Tree.Id);
-            await Console.In.ReadLineAsync().WaitAsync(TimeSpan.FromMinutes(2));
+            using var input = new StreamReader(Console.OpenStandardInput());
+            await input.ReadLineAsync().WaitAsync(TimeSpan.FromMinutes(2));
             return 0;
         }
         if (mode == "starts")

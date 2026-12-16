@@ -182,7 +182,15 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
     static async Task Mklink(string kind, string link, string target)
     {
         using var mklink = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", ["/d", "/c", "mklink", kind, link, target]) { UseShellExecute = false, RedirectStandardOutput = true })!;
-        await mklink.WaitForExitAsync().WaitAsync(Bound);
+        try { await mklink.WaitForExitAsync().WaitAsync(Bound); }
+        finally
+        {
+            if (!mklink.HasExited)
+            {
+                mklink.Kill();
+                await mklink.WaitForExitAsync().WaitAsync(Bound);
+            }
+        }
         Assert.Equal(0, mklink.ExitCode);
     }
 
@@ -481,21 +489,28 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         var (files, root) = Open();
         byte[] one = [.. Enumerable.Repeat((byte)1, 4096)], two = [.. Enumerable.Repeat((byte)2, 4096)];
         await files.WriteWholeAsync(root / "a.bin", one);
-        using var writing = new CancellationTokenSource();
+        using var writing = new CancellationTokenSource(Bound);
+        var first = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var reader = Task.Run(async () =>
         {
-            var reads = 0;
             while (!writing.IsCancellationRequested)
             {
                 var content = await files.ReadAsync(root / "a.bin");
                 Assert.True(content!.SequenceEqual(one) || content!.SequenceEqual(two));
-                reads++;
+                first.TrySetResult();
             }
-            return reads;
         });
-        for (var i = 0; i < 300 && !reader.IsCompleted; i++) await files.WriteWholeAsync(root / "a.bin", i % 2 == 0 ? two : one);
-        writing.Cancel();
-        Assert.True(await reader > 0);
+        try
+        {
+            await first.Task.WaitAsync(writing.Token);
+            for (var i = 0; i < 300 && !reader.IsCompleted; i++) await files.WriteWholeAsync(root / "a.bin", i % 2 == 0 ? two : one);
+            writing.Token.ThrowIfCancellationRequested();
+        }
+        finally
+        {
+            writing.Cancel();
+            await reader.WaitAsync(Bound);
+        }
     }
 
     [Fact]

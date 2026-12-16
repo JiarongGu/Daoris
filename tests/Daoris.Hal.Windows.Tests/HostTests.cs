@@ -22,11 +22,15 @@ public sealed class HostTests : IDisposable
     }
 
     /// <summary>Ends what a failed case left behind, so a failure leaves no ping running for ten minutes.</summary>
-    static void Reap(IEnumerable<Process> processes)
+    static async Task Reap(IEnumerable<Process> processes)
     {
         foreach (var process in processes)
             using (process)
-                try { process.Kill(); }
+                try
+                {
+                    if (!process.HasExited) process.Kill();
+                    await process.WaitForExitAsync().WaitAsync(Bound);
+                }
                 catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }   // it had ended
     }
 
@@ -45,7 +49,7 @@ public sealed class HostTests : IDisposable
         }
         finally
         {
-            Reap([host, .. running]);
+            await Reap([host, .. running]);
         }
     }
 
@@ -67,8 +71,8 @@ public sealed class HostTests : IDisposable
         }
         finally
         {
-            Reap(hosts);   // first, so no host starts another after the search below
-            Reap(Process.GetProcessesByName(name));
+            await Reap(hosts);   // first, so no host starts another after the search below
+            await Reap(Process.GetProcessesByName(name));
         }
     }
 }

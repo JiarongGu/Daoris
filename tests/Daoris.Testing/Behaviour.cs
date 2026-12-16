@@ -19,7 +19,7 @@ public sealed record ProgramIo(IReadOnlyList<string> Arguments, IReadOnlyDiction
 /// argument as a JSON string), `bulk n` (n bytes and a newline), `exit n`, `hang` (until killed), `onbreak n` (the stop
 /// signal taken: at each, `break` printed and the program ended with n), `onbreak ignore` (`break` printed, and on),
 /// `crash` (an exception nothing catches), `alloc n` (n MiB committed and kept to its end), `busy n` (n ms of a
-/// processor's time used). As a real program only: `spawn script` (a child running the script, its steps parted by `|`, sharing this program's streams), `hold path`
+/// processor's time used, with `timed` also reporting elapsed ticks). As a real program only: `spawn script` (a child running the script, its steps parted by `|`, sharing this program's streams), `hold path`
 /// (the file held open, unshared, then `holding` and the process id printed, and a hang), `nowait` (its input pipe set
 /// to no-wait and back, as some runtimes do: `ok` or the system's error).</summary>
 public static class Behaviour
@@ -82,7 +82,13 @@ public static class Behaviour
                     break;
                 case "crash": throw new InvalidOperationException("the stub crashes, as asked");
                 case "alloc": io.Commit(long.Parse(rest) << 20); break;
-                case "busy": io.Busy(TimeSpan.FromMilliseconds(int.Parse(rest))); break;
+                case "busy":
+                    var load = rest.Split(' ');
+                    var span = TimeSpan.FromMilliseconds(int.Parse(load[0]));
+                    var began = System.Diagnostics.Stopwatch.GetTimestamp();
+                    io.Busy(span);
+                    if (load is [_, "timed"]) await output.Say(System.Diagnostics.Stopwatch.GetElapsedTime(began).Ticks.ToString(), killed);
+                    break;
                 case "hold":
                     var held = new FileStream(rest, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
                     await output.Say($"holding {Environment.ProcessId}", killed);

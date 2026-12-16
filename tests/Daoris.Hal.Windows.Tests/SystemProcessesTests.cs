@@ -38,13 +38,17 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
         // own time: a hard rate lets a shorter burst run at full speed (design 56's spike-5, case I).
         async Task<double> Share(IGroup group)
         {
-            var started = group.Start(new StartSpec(Stub, ["print ready; busy 1000; print done; hang"], Least, Paths.FromSystem(scratch.Path)));
+            // The stub times the work. Waiting for the test host to run after either line can distort the share.
+            var started = group.Start(new StartSpec(Stub, ["print ready; readline; busy 1000 timed; hang"], Least, Paths.FromSystem(scratch.Path)));
             await using var tree = Assert.IsType<StartResult.Started>(started).Tree;
             Assert.Equal("ready", await Line(tree.Output));
-            var (before, began) = (group.Measure(), System.Diagnostics.Stopwatch.GetTimestamp());
-            Assert.Equal("done", await Line(tree.Output));
-            var (after, ended) = (group.Measure(), System.Diagnostics.Stopwatch.GetTimestamp());
-            return (after.Processor - before.Processor) / System.Diagnostics.Stopwatch.GetElapsedTime(began, ended);
+            var before = group.Measure();
+            await Send(tree.Input, "go\n");
+            Assert.Equal("go", await Line(tree.Output));
+            var elapsed = TimeSpan.FromTicks(long.Parse((await Line(tree.Output))!));
+            var used = group.Measure().Processor - before.Processor;
+            Assert.True(used >= TimeSpan.FromSeconds(1));
+            return used / elapsed;
         }
     }
 
@@ -53,16 +57,24 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
     {
         var processes = new SystemProcesses(Helper);
         await using var outer = processes.OpenGroup();
+        using var bound = new CancellationTokenSource(Bound);
+        var opened = System.Threading.Channels.Channel.CreateBounded<int>(1);
         var churn = Task.Run(async () =>
         {
-            for (var round = 0; round < 300; round++)
+            try
             {
-                await using var inner = outer.OpenGroup();
-                inner.Cap(new Caps(Processors: 0.5));
+                for (var round = 0; round < 300; round++)
+                {
+                    await using var inner = outer.OpenGroup();
+                    await opened.Writer.WriteAsync(round, bound.Token);
+                    inner.Cap(new Caps(Processors: 0.5));
+                }
             }
+            finally { opened.Writer.Complete(); }
         });
-        for (var round = 0; round < 100_000 && !churn.IsCompleted; round++) outer.Cap(new Caps(Processors: round % 2 == 0 ? 2 : 3));
-        await churn.WaitAsync(Bound);
+        await foreach (var round in opened.Reader.ReadAllAsync(bound.Token))
+            outer.Cap(new Caps(Processors: round % 2 == 0 ? 2 : 3));
+        await churn.WaitAsync(bound.Token);
     }
 
     [Theory]

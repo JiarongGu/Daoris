@@ -137,10 +137,10 @@ public sealed class HalService
         _ => false,
     };
 
-    /// <summary>Acknowledges the take with the answer, which the kernel makes about the asker, then tells the act whether the answer was accepted; an
-    /// acknowledgement that throws is told as not accepted.</summary>
     internal Func<string, Task>? BeforeAnswer { get; set; }
 
+    /// <summary>Acknowledges the take with the answer, which the kernel makes about the asker, then tells the act whether the answer was accepted; an
+    /// acknowledgement that throws is told as not accepted.</summary>
     async Task Answer(Read read, Reply reply)
     {
         var accepted = false;
