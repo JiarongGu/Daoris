@@ -23,7 +23,7 @@ abstract class Provider(string name, Findings findings)
 static class Capture
 {
     public static async Task<CaptureSet> Run(Provider provider, string root, string account, string model, IFiles files,
-        IProcesses processes, CancellationToken ct, TimeSpan? hold = null, Action<Probe>? observe = null)
+        IProcesses processes, CancellationToken ct, TimeSpan? hold = null, TimeProvider? clock = null)
     {
         var home = Path.TrimEndingDirectorySeparator(Path.GetFullPath(account)).Replace('\\', '/');
         var repo = FilePath.Parse(Path.GetFullPath(root).Replace('\\', '/'));
@@ -53,8 +53,7 @@ static class Capture
             {
                 await using var machine = new Machine(files, processes);
                 var run = provider.Scenario(number, home, work.Text, model, hold ?? TimeSpan.FromMilliseconds(400), files);
-                observe?.Invoke(run);
-                try { await run.Play(machine, mark, env.ToImmutable(), ct); }
+                try { await run.Play(machine, mark, env.ToImmutable(), ct, clock); }
                 catch (MarkRefusedException)
                 {
                     findings.Check(false, "resume refused the mark or could not find its transcript");

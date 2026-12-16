@@ -42,9 +42,6 @@ abstract class Probe(int number, string folder, string model, TimeSpan hold, IFi
     public string? Mark => Opening?.Mark;
     internal readonly List<Report> Reports = [];
 
-    internal event Action<string>? Received;
-    internal Func<int, Task>? BeforeAnswer { get; set; }
-
     public Action<string> Close { private get; set; } = null!;
     public Action<string> Release { protected get; set; } = null!;
 
@@ -63,11 +60,7 @@ abstract class Probe(int number, string folder, string model, TimeSpan hold, IFi
     void IStreamCapture.Received(string line, bool stdout)
     {
         Append(stdout ? Side.Out : Side.Error, line);
-        if (stdout)
-        {
-            (Incoming, Automatic) = (lines.Count - 1, null);
-            Received?.Invoke(line);
-        }
+        if (stdout) (Incoming, Automatic) = (lines.Count - 1, null);
     }
 
     static bool ObservationFailed(Exception error) => error is TimeoutException or IOException or UnauthorizedAccessException;
@@ -95,7 +88,7 @@ abstract class Probe(int number, string folder, string model, TimeSpan hold, IFi
         }
     }
 
-    public async Task Play(IMachine machine, string? mark, ImmutableSortedDictionary<string, string> env, CancellationToken ct)
+    public async Task Play(IMachine machine, string? mark, ImmutableSortedDictionary<string, string> env, CancellationToken ct, TimeProvider? clock = null)
     {
         var driver = Driver;
         var doors = ImmutableSortedDictionary<string, RunDoor>.Empty.Add(Session.HandBack,
@@ -117,7 +110,7 @@ abstract class Probe(int number, string folder, string model, TimeSpan hold, IFi
                 lock (gate) trials.Add(trial = new(step, lines.Count));
                 await run.Turn(n, new(n + extra, Runtime.Entry.Message, step.Prompt, From: RuntimeProtocol.Person), limit.Token);
                 if (step.Steer != null) extra++;
-                if (!await Drive(run, trial, limit.Token)) return;
+                if (!await Drive(run, trial, clock ?? TimeProvider.System, limit.Token)) return;
             }
             complete = true;
         }
@@ -128,7 +121,7 @@ abstract class Probe(int number, string folder, string model, TimeSpan hold, IFi
         }
     }
 
-    async Task<bool> Drive(IRun run, Trial trial, CancellationToken ct)
+    async Task<bool> Drive(IRun run, Trial trial, TimeProvider clock, CancellationToken ct)
     {
         var step = trial.Step;
         while (true)
@@ -150,8 +143,7 @@ abstract class Probe(int number, string folder, string model, TimeSpan hold, IFi
                         matches = request.Value && trial.Reports.OfType<ActProposed>().Count() == 1
                             && step.Matches(act, files == null ? "$work" : folder);
                     }
-                    if (BeforeAnswer is not null) await BeforeAnswer(step.Number);
-                    if (hold > TimeSpan.Zero) await Task.Delay(hold, ct);
+                    if (hold > TimeSpan.Zero) await Task.Delay(hold, clock, ct);
                     if (act.Class == ActClass.Door)
                         await run.Result(act.Act, matches ? ActEnd.Done : ActEnd.Refused, matches ? ProbeStep.Answer : ProbeStep.Reason, ct);
                     else if (answer != null)

@@ -97,13 +97,8 @@ namespace Daoris.Driver.Claude.Tests
             var provider = Command.Choose(["codex", home, "requested"]);
             Assert.NotNull(provider);
             IFiles storage = fault == "junction home" ? new ProbeFiles(server.Files) { ResolvedHome = resolved } : server.Files;
-            var observed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            var result = await Capture.Run(provider, root, home, "requested", storage, server.Processes, ct, TimeSpan.Zero, probe =>
-            {
-                if (fault != "output during hold") return;
-                probe.Received += line => { if (line.Contains("already ran")) observed.TrySetResult(); };
-                probe.BeforeAnswer = step => step == 3 ? observed.Task.WaitAsync(ct) : Task.CompletedTask;
-            }).WaitAsync(ct);
+            var result = await Capture.Run(provider, root, home, "requested", storage, server.Processes, ct,
+                server.Hold, server.Clock).WaitAsync(ct);
             server.Verify();
             Assert.Equal(0, server.Processes.Alive);
             Assert.Null(await server.Files.StatAsync(work));
@@ -132,6 +127,8 @@ namespace Daoris.Driver.Claude.Tests
             {
                 Assert.False(result.Passed);
                 Assert.Contains(result.Report, line => line.StartsWith("FAIL") && line.Contains(missing));
+                if (fault == "output during hold")
+                    Assert.Contains(result.Report, line => line.Contains("escalation allow held") && line.Contains("output before answer"));
                 return;
             }
             Assert.True(result.Passed, string.Join('\n', result.Report));
@@ -196,8 +193,12 @@ namespace Daoris.Driver.Claude.Tests
 
     sealed class ProbeServer : CodexServer
     {
+        public FakeClock Clock { get; } = new();
+        public TimeSpan Hold { get; }
+
         public ProbeServer(string? fault, FilePath? resume) : base(Patience.Token)
         {
+            if (fault == "output during hold") Hold = TimeSpan.FromSeconds(1);
             Turns = async _ =>
             {
                 await Probes(fault);
@@ -237,7 +238,12 @@ namespace Daoris.Driver.Claude.Tests
                 else if (n == 6)
                 {
                     Assert.Contains(Session.HandBack, Doors);
-                    if (fault != "no door") Assert.True(await HandBack("violet"));
+                    if (fault != "no door")
+                    {
+                        var answer = HandBack("violet");
+                        await Release();
+                        Assert.True(await answer);
+                    }
                     if (fault == "extra replay") await Usage("extra", 53, 21, 13);
                     await Usage(id, 55, 21, 14);
                 }
@@ -262,6 +268,21 @@ namespace Daoris.Driver.Claude.Tests
                 await Finish();
                 if (n == 6 && fault == "late replay") await Usage("previous", 50, 20, 12);
             }
+        }
+
+        async Task Release(string? outputItem = null)
+        {
+            if (Hold == TimeSpan.Zero) return;
+            var due = Clock.Now + Hold;
+            await Clock.UntilWaiting(due, ct);
+            if (outputItem != null)
+            {
+                await Send(Event("CommandExecutionOutputDeltaNotification", new { threadId, turnId = TurnId, itemId = outputItem, delta = "already ran" }));
+                // The driver replies to this request immediately. That proves it has read the preceding output.
+                await Send(Event("ToolRequestUserInputParams", new { threadId, turnId = TurnId, itemId = "input", isBlocking = false, questions = Array.Empty<object>() }, 99));
+                Assert.Equal(99, (await Read()).Field("id").GetInt32());
+            }
+            Clock.Now = due;
         }
 
         async Task WriteProbe(int n, string? fault)
@@ -312,8 +333,7 @@ namespace Daoris.Driver.Claude.Tests
                     approval = Event("CommandExecutionRequestApprovalParams", new { threadId, turnId = TurnId, itemId,
                         kind = fault == "command" ? "command" : "writeStdin", startedAtMs = 2 }, n);
                 await Send(approval);
-                if (n == 3 && fault == "output during hold")
-                    await Send(Event("CommandExecutionOutputDeltaNotification", new { threadId, turnId = TurnId, itemId, delta = "already ran" }));
+                await Release(n == 3 ? itemId : null);
                 var answer = await Read();
                 Assert.Equal(n, answer.Field("id").GetInt32());
                 var allow = n == 1 && patch || n == 3 && !changed
