@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 
-namespace Daoris.Runtime;
+namespace Daoris.Runtime.Protocol;
 
 /// <summary>The vocabulary shared by the charter and its runtime member.
 /// Configuration owns the charter before any runtime can open (notes 39 and 41).</summary>

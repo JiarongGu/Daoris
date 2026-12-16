@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Threading.Channels;
 using Daoris.Configuration;
+using Daoris.Runtime.Protocol;
 using Xunit;
 
 namespace Daoris.Runtime.Tests;

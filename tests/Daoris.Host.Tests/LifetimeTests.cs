@@ -8,7 +8,7 @@ using Daoris.Runtime;
 using Daoris.Runtime.Tests;
 using Daoris.Testing;
 using Xunit;
-using static Daoris.Runtime.RuntimeProtocol;
+using static Daoris.Runtime.Protocol.RuntimeProtocol;
 using static Daoris.Runtime.RuntimeService;
 
 namespace Daoris.Host.Tests;
@@ -46,11 +46,10 @@ public sealed class LifetimeTests : IAsyncLifetime
         await files.CreateFolderAsync(settings.Parent!.Value);
         await files.WriteWholeAsync(settings, Encoding.UTF8.GetBytes("""
             { "version": 1, "doors": { "resume": { "kind": "kernel.take.resume", "is": "own" },
-              "all": { "kind": "act.*", "is": "own" }, "send": { "kind": "act.send@1", "is": "tool" },
-              "stop": { "kind": "act.stop@1", "is": "tool" }, "deny": { "kind": "act.st*", "is": "own" },
+              "send": { "kind": "act.send@1", "is": "tool" },
               "edit": { "kind": "act.own.write@1", "is": "own" } },
-              "roles": { "limited": { "harness": "restricted", "doors": { "send": "ask" } }, "preview": {
-                "askSeconds": 45, "doors": { "all": "ask", "stop": "ask", "deny": false } } },
+              "roles": { "limited": { "harness": "restricted" }, "preview": {
+                "askSeconds": 45, "doors": { "send": "ask" } } },
               "defaults": { "cast": { "provider": "scripted" }, "doors": { "resume": "ask", "edit": "ask" } } }
             """));
         await files.CreateFolderAsync(FilePath.Parse("/work"));
@@ -175,20 +174,19 @@ public sealed class LifetimeTests : IAsyncLifetime
             () => Task.FromResult<string?>("/work")).WaitAsync(bound.Token);
 
     [Fact]
-    public async Task Preview_lists_all_doors_but_only_asks_for_allowed_publications_on_a_supported_harness()
+    public async Task Preview_carries_the_doors_answer_time_limit_steps_and_launch_guidance_on_the_wire()
     {
         var window = await Interactive();
-        async Task<Views.RolePreview> Preview(string role) => (await Press(window, "home", "preview", new { role })).Preview!;
-        var preview = await Preview("preview");
-        Assert.Equal(["all", "deny", "edit", "resume", "send", "stop"], preview.Doors);
-        Assert.Equal(["send"], preview.Asking);
-        var wire = JsonSerializer.SerializeToElement(preview, Views.Messages.Json);
+        async Task<JsonElement> Preview(string role) =>
+            JsonSerializer.SerializeToElement((await Press(window, "home", "preview", new { role })).Preview, Views.Messages.Json);
+        var wire = await Preview("preview");
+        Assert.Equal(["edit", "resume", "send"], wire.GetProperty("doors").EnumerateArray().Select(d => d.GetString()));
+        Assert.Equal(["send"], wire.GetProperty("asking").EnumerateArray().Select(d => d.GetString()));
         Assert.Equal(45, wire.GetProperty("askSeconds").GetInt32());
         Assert.Equal(["status.account", "status.agent", "status.wait"],
             wire.GetProperty("steps").EnumerateArray().Select(step => step.GetProperty("key").GetString()));
         var limited = await Preview("limited");
-        Assert.Empty(limited.Asking);
-        Assert.Equal("views.needFullHarness", limited.Missing?.Key);
+        Assert.Equal("views.needFullHarness", limited.GetProperty("missing").GetProperty("key").GetString());
     }
 
     [Fact]

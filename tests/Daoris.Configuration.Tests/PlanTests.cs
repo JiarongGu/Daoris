@@ -92,6 +92,26 @@ public sealed class PlanTests
         Assert.Equal((live[key].Consumer, "2", "env"), (keep.Session!.Given.Consumer!.Value, keep.Session.Given.Env["A"], keep.Session.Given.Revision));
     }
 
+    [Fact]
+    public void Questions_include_concrete_offers_under_an_asking_rule_unless_denied_or_restricted()
+    {
+        var settings = SettingsFile.Read("""
+            { "version": 1, "doors": {
+                "all": { "kind": "act.*", "is": "own" }, "send": { "kind": "act.send@1", "is": "tool" },
+                "stop": { "kind": "act.stop@1", "is": "tool" }, "deny": { "kind": "act.st*", "is": "own" } },
+              "defaults": { "doors": { "all": "ask", "stop": "ask", "deny": false } },
+              "roles": { "limited": { "harness": "restricted" } } }
+            """, Scope.Machine);
+        string[] Questions(string role)
+        {
+            var profile = Profile.Resolve([settings], Place, role);
+            return Plans.Questions(Given.Of(null, profile, "r"), profile, role, Place);
+        }
+
+        Assert.Equal(["send"], Questions("builder"));
+        Assert.Empty(Questions("limited"));
+    }
+
     /// <summary>The settings asks are put under: the door `k` asked, and the reviewer restricted.</summary>
     static readonly SettingsFile[] Asks = [SettingsFile.Read("""
         { "version": 1, "doors": { "k": { "kind": "act.k@1", "is": "mcp" } }, "defaults": { "doors": { "k": "ask" } }, "roles": { "reviewer": { "harness": "restricted" } } }

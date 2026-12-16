@@ -2,6 +2,7 @@ using System.Text.Json;
 using Daoris.Configuration;
 using Daoris.Kernel;
 using Daoris.Runtime;
+using Daoris.Runtime.Protocol;
 using Daoris.Runtime.Tests;
 using Daoris.Testing;
 using Xunit;

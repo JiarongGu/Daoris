@@ -1,5 +1,5 @@
 using System.Text.Json;
-using static Daoris.Runtime.RuntimeProtocol;
+using static Daoris.Runtime.Protocol.RuntimeProtocol;
 
 namespace Daoris.Runtime.Tests;
 

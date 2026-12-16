@@ -1,5 +1,5 @@
-using Daoris.Runtime;
 using Daoris.Kernel;
+using Daoris.Runtime.Protocol;
 using Protocol = Daoris.Hal.Protocol.HalProtocol;
 
 namespace Daoris.Configuration;

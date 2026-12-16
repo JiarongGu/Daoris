@@ -1,7 +1,8 @@
 using Daoris.Hal.Protocol;
+using Daoris.Runtime.Protocol;
 using Daoris.Testing;
 using Microsoft.Data.Sqlite;
-using static Daoris.Runtime.RuntimeProtocol;
+using static Daoris.Runtime.Protocol.RuntimeProtocol;
 using static SQLitePCL.raw;
 
 namespace Daoris.Runtime.Tests;

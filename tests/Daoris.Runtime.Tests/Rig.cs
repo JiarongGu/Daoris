@@ -6,6 +6,7 @@ using Daoris.Configuration;
 using Daoris.Hal;
 using Daoris.Hal.Service;
 using Daoris.Kernel;
+using Daoris.Runtime.Protocol;
 using Daoris.Testing;
 using Xunit.Sdk;
 

@@ -30,8 +30,10 @@ defaults to five minutes.
 3. Attach [the charter members](39-configuration.md#rules-and-the-charter) in order. The runtime
    claims and renews outstanding receipts before registering drivers. Its write deadline covers
    starting Hal, configuration and the window. Join `window.asks` and start taking cards **before**
-   [runtime recovery](41-runtime.md#failures), which can itself ask permission. Start the history
-   watch when recovery finishes. Startup failure, expiry or quit releases the claim.
+   [runtime recovery](41-runtime.md#failures), which can itself ask permission. The runtime sets a
+   separate write deadline to acquire the [results lease](../../src/Daoris.Runtime/RuntimeService.cs).
+   It clears that deadline before replay, which can span many renewals. Start the history watch when
+   recovery finishes. Startup failure, expiry or quit releases the claim.
 4. A service returning before quit faults the host. On
    [`RestartRequired`](47-run-settlement.md#5-shutdown-and-restart-checks), report the session
    and cause, drain as below and reopen unless quitting. A loss discovered during explicit quit

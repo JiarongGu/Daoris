@@ -6,6 +6,7 @@ using System.Threading.Channels;
 using Daoris.Configuration;
 using Daoris.Hal.Protocol;
 using Daoris.Runtime;
+using Daoris.Runtime.Protocol;
 using Daoris.Runtime.Tests;
 using Daoris.Testing;
 using Xunit;

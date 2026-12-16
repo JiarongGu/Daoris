@@ -2,7 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Daoris.Hal;
 using Daoris.Hal.Protocol;
-using static Daoris.Runtime.RuntimeProtocol;
+using static Daoris.Runtime.Protocol.RuntimeProtocol;
 
 namespace Daoris.Runtime.Tests;
 

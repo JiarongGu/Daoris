@@ -4,6 +4,7 @@ using System.Threading.Channels;
 using Daoris.Configuration;
 using Daoris.Hal;
 using Daoris.Runtime;
+using Daoris.Runtime.Protocol;
 using static Daoris.Runtime.Report;
 
 namespace Daoris.Driver.Claude;

@@ -1,5 +1,6 @@
+using Daoris.Runtime.Protocol;
 using Daoris.Testing;
-using static Daoris.Runtime.RuntimeProtocol;
+using static Daoris.Runtime.Protocol.RuntimeProtocol;
 using static Daoris.Runtime.Tests.WaitFixture;
 
 namespace Daoris.Runtime.Tests;

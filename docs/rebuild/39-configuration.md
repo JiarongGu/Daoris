@@ -120,9 +120,10 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   place, including the provider's own classes. If prepare would refuse the account choice, explain keeps
   the cast and gives the reason in `refusal`. Explain opens no consumer. It judges each concrete offered
   publication under the compiled profile and charter with the same parent as a prepared session.
-  `asking` excludes denials and [asks refused without a card](#asks-and-always). The host supplies the
-  [registered driver](41-runtime.md#the-driver-interface) for `launch`, including harness support,
-  model availability and missing environment variables. A missing driver leaves `launch` absent. It includes each key's origin
+  `asking` excludes denials and [asks refused without a card](#asks-and-always). Configuration answers
+  with a `LaunchCheck` in `launch` for the runtime's [registered driver card](41-runtime.md#the-driver-interface),
+  reporting harness support, model availability and missing launch variables.
+  A missing driver leaves `launch` absent. The reply includes each key's origin
   (`origins`, the file and the key's path in it, by the profile's names of its keys), the two hashes, and
   every file in force by the SHA-256 of its bytes, with the revision, as `config.loaded@1` tells them, so a writer knows
   the hash it replaces. These are the hashes in force, while a write's stale refusal names the hash on disk: they

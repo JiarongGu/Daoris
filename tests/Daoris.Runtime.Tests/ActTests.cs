@@ -1,6 +1,6 @@
 using System.Text;
 using Daoris.Hal;
-using static Daoris.Runtime.RuntimeProtocol;
+using static Daoris.Runtime.Protocol.RuntimeProtocol;
 using static Daoris.Runtime.RuntimeService;
 
 namespace Daoris.Runtime.Tests;
