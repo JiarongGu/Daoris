@@ -181,7 +181,7 @@ public sealed record Session(string Id)
         ({ } s, SessionFact.Compacted) => s.Compacted() with { Covered = [] },
         ({ } s, SessionFact.Trimmed t) => s.Trim(t),
         ({ } s, SessionFact.Limited hit) => s with { Limits = s.Limits with { Reported = hit } },
-        ({ } s, SessionFact.Waiting wait) => s with { Limits = s.Limits with { Wait = wait } },
+        ({ } s, SessionFact.Waiting wait) => s with { Limits = s.Limits with { Wait = wait, WaitSequence = seq } },
         ({ } s, SessionFact.Moved move) => s with
         {
             Limits = s.Limits.Move(move), Asked = move.Pinned ? move.To : move.To with { Account = null }, Resume = null,

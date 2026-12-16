@@ -119,7 +119,7 @@ recovers its own last work cast and pin status even if its parent has moved.
 
 `session.waiting` records the reason `limit`, account, attempt count, any provider reset
 `until`, whether this is a `probe` and the actual wake time `next`. If another eligible
-cast resets first, `onReset` holds the move to make on timer acceptance.
+cast resets first, `onReset` holds the move to make when the wait accepts a reset.
 
 [`Limit.Wait` in LimitState.cs](../../src/Daoris.Runtime/LimitState.cs) owns all three
 timing constants. The limited end records its time so replay computes the same delay.
@@ -132,8 +132,21 @@ timing constants. The limited end records its time so replay computes the same d
   from the limited end, even with a known reset. `LimitedUntil` exposes the provider reset
   or the next probe. The wake runs a real turn.
 
-Only a person's message or a matching `work.reset` can start work during a wait. The timer
-must name the session, run, turn and recorded due time and carry `continue`. Answers and
+Each wait keeps its own durable `work.reset` timer. It must name the session, run, turn
+and recorded due time and carry `continue`. The first matching timer reserves one work
+turn for the provider and account, including an unnamed home or the destination of an
+`onReset` move. Other timers on that account are acknowledged without starting turns.
+
+The [session table](../../src/Daoris.Runtime/SessionTable.cs) folds the reset entry and
+the work turn's committed answer. A confirmed uninterrupted yield wakes every remaining
+waiter on that account, including those with a later timer. Another limit gives them
+the same new delay. Each keeps its own destination. A stop or failure without an answer
+lets another due waiter try. A summary cannot answer a work probe.
+
+Each inbox checks that the same wait still stands. The shared reset entry or replacement
+wait links to the answering turn end in `Re`. Replay can therefore distinguish a shared
+wake from a probe and apply an answer newer than a still-outstanding wait.
+A person's message can still wake its session independently. Question answers and
 helper outcomes queue. Return offers without replacing a held question. A provider exit
 just after the limit spends no death retry. If the run is still resident, wait for its close
 before opening the next run.

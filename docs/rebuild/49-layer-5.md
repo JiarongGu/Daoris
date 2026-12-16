@@ -40,8 +40,9 @@ Admission has one door for sessions and programs. It measures what fits on the m
 Among requests that fit, prefer the repository holding least, then the session holding least,
 then the oldest request (D16). There is no parallel count per scope.
 Automatic starts take the eligible account with the fewest live sessions, using configured
-order on a tie. When several sessions wait on the same [limit](44-limits.md), they share one reset probe
-per account.
+order on a tie. Sessions waiting on the same [provider and account](44-limits.md#hold-and-wake-once)
+share one probe turn. A confirmed yield wakes them all. Another limit gives them one next
+probe time.
 
 ## Copies
 

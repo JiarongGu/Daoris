@@ -35,8 +35,11 @@ public sealed class LimitTests
         Assert.Equal("day", builder.Starts.Last().Cast.Account);
     }
 
-    [Theory, ClassData(typeof(Both))]
-    public async Task One_reset_turn_answers_both_waiters_on_the_same_account(bool limited)
+    [Theory]
+    [InlineData("limited")]
+    [InlineData("yielded")]
+    [InlineData("stopped")]
+    public async Task One_reset_turn_answers_both_waiters_on_the_same_account(string outcome)
     {
         await using var rig = await Rig.Open(new Policy(2, Rig.Ending) { Park = TimeSpan.FromHours(1) }, builder);
         async Task<string> WaitingSession()
@@ -57,7 +60,7 @@ public sealed class LimitTests
         }
         var probe = await rig.Ran(first, 2);
         Assert.Single(rig.Record(), m => m.Message.Kind == Entered && Rig.Body(m)["entry"]!["kind"]!.ToString() == Entry.Reset);
-        if (limited)
+        if (outcome == "limited")
         {
             Limit(builder, null);
             var next = Rig.Body(await Decision(rig, first, Waiting, probe.Seq));
@@ -67,9 +70,35 @@ public sealed class LimitTests
         }
         else
         {
-            builder.Current.End("yielded");
+            if (outcome == "stopped")
+            {
+                rig.Clock.Now = rig.Record().First(Rig.Written(Reset, first)).Message.Due!.Value;
+                await rig.Call(Stop, first);
+            }
+            else builder.Current.End("yielded");
             Assert.Equal(Entry.Reset, (await rig.Input(other, 2, builder)).Kind);
         }
+    }
+
+    [Fact]
+    public void Replay_keeps_the_answer_for_an_older_wait_even_if_another_turn_has_already_yielded()
+    {
+        var table = new SessionTable(StringComparer.Ordinal);
+        var seq = 0;
+        void Fold(SessionFact fact) => table = table.Fold(fact, ++seq);
+        foreach (var id in new[] { "probe", "waiting", "work" })
+        {
+            Fold(new SessionFact.Requested(id, "builder", new(), $"/work/{id}", "build", null));
+            Fold(new SessionFact.RunOpened(id, 1, new("p"), null, Opening.Cold, Seeding.Native, [], 100, 0));
+            if (id == "work") continue;
+            Fold(new SessionFact.TurnEnded(id, 1, 1, null, "limited") { LimitedAt = DateTimeOffset.UnixEpoch });
+            Fold(table.Sessions[id].Limits.Reset.Waiting(id));
+        }
+        Fold(new SessionFact.Entered("probe", new(3, Entry.Reset, "continue")));
+        Fold(new SessionFact.TurnEnded("probe", 1, 2, new(2, "p", null, "m", null), "yielded"));
+        var answer = seq;
+        Fold(new SessionFact.TurnEnded("work", 1, 1, new(1, "p", null, "m", null), "yielded"));
+        Assert.Equal(answer, table.ProbeAnswer(table.Sessions["waiting"])?.Sequence);
     }
 
     [Fact]
@@ -290,9 +319,10 @@ public sealed class LimitTests
             .Replace("\"defaults\": {", """ "defaults": { "onLimit":["wait"],""");
         await using var rig = await Rig.Open(settings, null, builder, reviewer);
         var early = rig.Clock.Now.AddMinutes(30);
+        string? other = null;
         if (!immediate)
         {
-            var (other, _) = await rig.Start("review", role: "reviewer");
+            (other, _) = await rig.Start("review", role: "reviewer");
             await rig.Ran(other, 1);
             Limit(reviewer, early);
             await Decision(rig, other, Waiting);
@@ -317,7 +347,11 @@ public sealed class LimitTests
         }
         Assert.Equal(early.AddSeconds(5), Assert.Single(unit.Messages, Rig.Written(Reset, id).Invoke).Message.Due);
         rig.Clock.Now = early.AddSeconds(5);
+        // Both waits target night. Either session can take the probe.
+        await rig.Until(m => m.Message.Kind == TurnRan && Rig.Body(m)["turn"]!.GetValue<int>() == 2);
+        reviewer.Current.End("yielded");
         await rig.Ran(id, 2);
+        await rig.Ran(other!, 2);
         Assert.Equal("night", Rig.Body(Assert.Single(rig.Record(), Rig.Written(Moved, id).Invoke))["to"]!["account"]!.ToString());
     }
 

@@ -82,7 +82,17 @@ public sealed partial class RuntimeService
             if (refused < 0)
             {
                 lock (gate)
-                    for (var i = 0; i < facts.Length; i++) table = table.Fold(facts[i], results[i].Seq);
+                    for (var i = 0; i < facts.Length; i++)
+                    {
+                        var fact = facts[i];
+                        var before = table;
+                        table = table.Fold(fact, results[i].Seq);
+                        if (before.Probes.TryGetValue(fact.Session, out var scope) && !table.Probes.ContainsKey(fact.Session))
+                            NotifyWaiters(scope);
+                        if (fact is SessionFact.Opened or SessionFact.Became or SessionFact.Waiting
+                            && table.Sessions[fact.Session] is { LimitWait: not null } waiting && table.ProbeAnswer(waiting) is not null)
+                            Post(waiting.Id, new ProbeChanged(waiting.Limits.WaitSequence));
+                    }
                 break;
             }
             if (refused >= facts.Length && refused <= lastWithdrawal)

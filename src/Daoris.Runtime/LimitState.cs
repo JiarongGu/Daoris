@@ -40,6 +40,8 @@ public sealed record LimitState(ImmutableArray<LimitStep>? OnLimit = null)
     public Limit? Current => Reported is null ? Last : AtEnd;
     internal AccountUsage.Reset Reset => Current!.Wait(LimitedAt);
     public SessionFact.Waiting? Wait { get; init; }
+    internal long WaitSequence { get; init; }
+    internal (string Provider, string? Account) WaitingOn => (Wait!.OnReset?.To.Provider ?? Run!.Provider, Wait.Account);
     internal SessionFact.Moved? Moving { get; private init; }
 
     (string? Provider, string? Account)? Probe { get; init; }

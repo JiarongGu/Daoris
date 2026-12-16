@@ -44,6 +44,54 @@ public sealed partial class RuntimeService
         return (MovePlan.Decision)plan;
     }
 
+    // Recheck in the waiter's own inbox. A message, stop or changed policy may have won since the probe ended.
+    sealed record ProbeChanged(long Wait);
+
+    void NotifyWaiters((string Provider, string? Account) scope)
+    {
+        foreach (var s in table.Sessions.Values)
+            if (s.LimitWait is { } wait && s.Limits.WaitingOn == scope && (wait.Next <= clock.GetUtcNow() || table.ProbeAnswer(s) is not null))
+                Post(s.Id, new ProbeChanged(s.Limits.WaitSequence));
+    }
+
+    // The machine has checked the timer against this wait. Reserve before submitting the reset
+    // entry so two inboxes cannot both dispatch. Replay rebuilds ownership from that entry.
+    async Task ResetAsync(Session s, Life life, Input.Reset reset, Machine.Step step, Receipt? receipt)
+    {
+        var scope = s.Limits.WaitingOn;
+        var reserved = false;
+        lock (gate)
+        {
+            if (table.ProbeAnswer(s) is { } answer)
+            {
+                if (answer.Limit is { } retry)
+                    step = new([retry.Waiting(s.Id, s.LimitWait!.OnReset) with { Re = answer.Sequence }], []);
+                else
+                {
+                    var entry = step.Written.OfType<SessionFact.Entered>().Single(e => e.Entry.Kind == Entry.Reset);
+                    step = step with { Written = step.Written.Replace(entry, entry with { Re = answer.Sequence }) };
+                }
+            }
+            else if (table.Probes.ContainsValue(scope)) step = Machine.Nothing;
+            else
+            {
+                table = table with { Probes = table.Probes.Add(s.Id, scope) };
+                reserved = true;
+            }
+        }
+        try { await ApplyAsync(s, life, step, reset, receipt, null).ConfigureAwait(false); }
+        finally
+        {
+            // A refused commit leaves the wait unspent. Let another due timer take over.
+            if (reserved) lock (gate)
+                if (table.Sessions[s.Id].LimitWait == s.LimitWait)
+                {
+                    table = table with { Probes = table.Probes.Remove(s.Id) };
+                    NotifyWaiters(scope);
+                }
+        }
+    }
+
     static Input.Reset? ReadReset(string body)
     {
         try { return JsonSerializer.Deserialize<Input.Reset>(body, SessionFact.Wire); }
