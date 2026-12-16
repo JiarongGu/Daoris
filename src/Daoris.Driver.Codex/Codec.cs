@@ -59,7 +59,37 @@ public sealed partial class Codec
         return new(state with { Turn = new(number, clientId), AwaitingEndedTurnId = false }, [], [line]);
     }
 
-    public static Reading Say(Protocol state, Entry message) => new(state, [new SayNotTaken(message.N)], []);
+    public static Reading Say(Protocol state, int number, Entry message, string clientId)
+    {
+        if (state.Stage != Stage.Ready || state.Turn is not { Accepted: true, InterruptRequested: false, Id: { } expected } turn
+            || turn.Number != number) return new(state, [new SayNotTaken(message.N)], []);
+        ArgumentException.ThrowIfNullOrWhiteSpace(clientId);
+        var id = $"steer:{number}:{message.N}";
+        var line = Call("turn/steer", new
+        {
+            threadId = state.Thread, expectedTurnId = expected, clientUserMessageId = clientId,
+            input = new[] { new { type = "text", text = message.Text } }
+        }, id);
+        return new(state with { Steering = state.Steering.Add(id, new(expected, message.N, clientId)) }, [], [line]);
+    }
+
+    Reading SteerReply(string id, Steer sent, JsonElement frame)
+    {
+        state = state with { Steering = state.Steering.Remove(id) };
+        var accepted = frame.Field("result").Field("turnId") is { ValueKind: JsonValueKind.String } target
+            && target.GetString() == sent.TurnId && !frame.Has("error");
+        if (accepted)
+        {
+            if (state.Turn?.Id == sent.TurnId) Current = Current with { Steered = Current.Steered.Add(sent.ClientId) };
+            reports.Add(new SayTaken(sent.Entry));
+        }
+        else
+        {
+            if (!frame.Has("error") || frame.Has("result")) reports.Add(new Malformed(frame.GetRawText()));
+            reports.Add(new SayNotTaken(sent.Entry));
+        }
+        return Finish();
+    }
 
     public static Reading Interrupt(Protocol state, int? number)
     {
@@ -139,6 +169,7 @@ public sealed partial class Codec
         openingReply = (state.Stage, id) is (Stage.Initialize, "initialize") or (Stage.Config, "config/read")
             or (Stage.Mcp, "mcpServerStatus/list") || state.Stage == Stage.Thread && id == state.Launch.ThreadMethod;
         if (state.Stage != Stage.Ready && !openingReply) throw new JsonException();
+        if (state.Steering.TryGetValue(id, out var sent)) return SteerReply(id, sent, frame);
         // A receipt can follow completion and even the next turn. Only turn/completed settles a successful interrupt.
         if (state.Interrupts.Contains(id))
         {

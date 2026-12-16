@@ -189,8 +189,18 @@ An `error` with `willRetry: true` ends nothing. Never replay the item summaries 
 `turn/completed` as new observations. Unknown methods, unknown items and contradictory ids
 give `Malformed`. Drop late notifications for ended turns and answer their requests with an
 error. A foreign thread or an unsolicited turn breaks the launch.
-Until [slice 6](#slices-and-proof), return `SayNotTaken` for mid-turn `Say` so the
-[runtime](41-runtime.md#the-persons-verbs) can queue the input.
+
+### Steering
+
+After the start reply, send a mid-turn `Say` as `turn/steer` with the thread, `expectedTurnId`,
+the unseeded message and a fresh `clientUserMessageId`. The request id names the runtime turn
+and entry. Keep its turn id, entry and client id across completion. A [matching turn id in
+the reply](https://github.com/openai/codex/blob/rust-v0.177.4/codex-rs/app-server-protocol/src/protocol/v2/turn.rs#L348)
+gives one `SayTaken`. An error, an inconsistent reply or a call outside the named active,
+accepted turn gives `SayNotTaken`. Queue those inputs in the [runtime](41-runtime.md#the-persons-verbs).
+This takes Orca's steer while working and leaves the queue with the runtime so it survives a
+provider change. A matching user item on either side of the reply never gives a second receipt
+or confirms the original input. Late items for completed turns remain history.
 
 ## The window and its mark
 
@@ -269,7 +279,7 @@ driver only when Codex becomes its second user.
    `tests/Daoris.Driver.Codex.Tests/Captures/`. Check the resumed tools, replay timing,
    turn ordering and rejected interrupts against app-server. Keep writes seen until the
    capture proves the hold and sandbox behaviour above.
-6. Implement mid-turn `Say` with `turn/steer`.
+6. [Mid-turn Say](#steering) uses `turn/steer`. The fake server returns replies out of order across turns.
    Keep refusal-reason delivery off until a later capture proves that the agent received
    the reason sent by steer after a decline.
 

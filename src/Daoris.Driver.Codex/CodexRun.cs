@@ -10,7 +10,7 @@ sealed class CodexRun(Launch launch, IRunSink sink, IMachine machine, ProgramSta
 
     protected override void Initialize() => Apply(Codec.Open(launch, Tree));
     protected override void Turn(int turn, Entry input) => Apply(Codec.Turn(state, turn, input, Guid.NewGuid().ToString()));
-    protected override void Say(int turn, Entry message) => Apply(Codec.Say(state, message));
+    protected override void Say(int turn, Entry message) => Apply(Codec.Say(state, turn, message, Guid.NewGuid().ToString()));
     protected override void Result(ActId act, ActEnd end, string text) => Apply(Codec.Result(state, act, end, text));
     protected override void Decide(ActId act, bool allow, string? reason) { } // Native approvals are seen and already answered.
     protected override void Interrupt(int? turn) => Apply(Codec.Interrupt(state, turn));

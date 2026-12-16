@@ -29,13 +29,18 @@ public sealed record Protocol(Launch Launch, string Tree)
     internal bool AwaitingEndedTurnId { get; init; }
     internal ImmutableHashSet<string> Requests { get; init; } = [];
     internal ImmutableHashSet<string> Interrupts { get; init; } = [];
+    internal ImmutableDictionary<string, Steer> Steering { get; init; } = ImmutableDictionary<string, Steer>.Empty;
     internal Counts? Total { get; init; } = Launch.ResumeThread == null ? new(0, 0, 0, 0, 0) : null;
     internal ImmutableDictionary<(string Bucket, string Window), Report.Quota> Limits { get; init; }
         = ImmutableDictionary<(string, string), Report.Quota>.Empty;
 }
 
+internal sealed record Steer(string TurnId, int Entry, string ClientId);
+
 internal sealed record TurnState(int Number, string ClientId)
 {
+    internal ImmutableHashSet<string> Steered { get; init; } = [];
+    internal ImmutableDictionary<string, string> Users { get; init; } = ImmutableDictionary<string, string>.Empty;
     internal string? Id { get; init; }
     internal bool Accepted { get; init; }
     internal bool InterruptRequested { get; init; }

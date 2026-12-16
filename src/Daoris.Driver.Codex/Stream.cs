@@ -153,7 +153,12 @@ public sealed partial class Codec
         switch (type)
         {
             case "userMessage":
-                if (item.Name("clientId") != Current.ClientId) throw new JsonException();
+                var client = item.Name("clientId");
+                if (Current.Users.TryGetValue(id, out var previous) && previous != client) throw new JsonException();
+                Current = Current with { Users = Current.Users.SetItem(id, client) };
+                // The echo can straddle the receipt. It never confirms the turn's original input.
+                if (Current.Steered.Contains(client) || state.Steering.Values.Any(s => s.TurnId == Current.Id && s.ClientId == client)) break;
+                if (client != Current.ClientId) throw new JsonException();
                 if (!Current.Confirmed) Evidence();
                 Current = Current with { Confirmed = true };
                 break;

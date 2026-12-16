@@ -20,7 +20,7 @@ public sealed record Launch(string Program, ImmutableArray<string> Arguments, st
 
     public static Card Describe(ImmutableArray<Model> models) => new("codex")
     {
-        Models = models, AcceptsNamedModels = models.IsEmpty, ReportsFullTier = true, Seeding = Seeding.Plain, Resumes = true,
+        Models = models, AcceptsNamedModels = models.IsEmpty, ReportsFullTier = true, Seeding = Seeding.Plain, Resumes = true, MidTurn = true,
         LaunchVariables = [AccountHome, "PATH"],
         Catches = Enum.GetValues<ActClass>().ToImmutableDictionary(c => c, c => c == ActClass.Door ? Catch.Decided : Catch.Seen)
     };
