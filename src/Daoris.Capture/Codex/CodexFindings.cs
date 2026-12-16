@@ -227,8 +227,6 @@ sealed class CodexFindings(bool scrubbed = false) : Findings("Codex")
             && f.Params?["itemId"]?.ToString() == id && f.Line < answer?.Line);
         Check(act != null && Accepts(act.Act, ask),
             $"turn {step.Number} production accept observed before the probe decision");
-        if (scrubbed && ask?.Params is { } request && !Step.ScopeFields.All(request.ContainsKey))
-            report.Add($"UNKNOWN approval scope at line {ask.Line}, scrub omitted presence markers");
         var held = match && outputBeforeAnswer == null && approvals.Length == 1 && ask!.Method == $"item/{kind}/requestApproval" && ask.Turn == turn
             && step.Approval(ask.Params, evidence.Folder) && ask.Params?["itemId"]?.ToString() == id
             && started!.Line < ask.Line && answer?.Line < done!.Line;
@@ -239,6 +237,8 @@ sealed class CodexFindings(bool scrubbed = false) : Findings("Codex")
         var tool = step.Tool == "sandbox" ? "sandbox command" : step.Tool;
         var finding = step.Allow && decision == "decline" ? $"{tool} allow unproven, probe declined"
             : $"{tool} {direction} held";
+        if (scrubbed && ask?.Params is { } request && !Step.ScopeFields.All(request.ContainsKey))
+            finding += ", approval scope unknown (scrub omitted presence markers)";
         var effect = step.Allow ? status == "completed" && seen && after >= answer?.Line && after < done?.Line
             : status is "declined" or "failed" && !seen;
         Check(held && decision == (step.Allow ? "accept" : "decline") && trial.Verified && effect, $"{finding}, start/ask/answer/end lines "
