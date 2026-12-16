@@ -58,8 +58,7 @@ sealed class ClaudeRun(Protocol initial, string? seed, bool warm, Card card, IRu
 
     void Answer(Request request, string line)
     {
-        if (ReferenceEquals(state.Pending.GetValueOrDefault(request.Id), request))
-            state = state with { Pending = state.Pending.Remove(request.Id) };
+        state = state with { Pending = state.Pending.Remove(request.Id) };
         Send(line);
     }
 

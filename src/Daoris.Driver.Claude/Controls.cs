@@ -8,6 +8,8 @@ public sealed partial class Codec
     void Request(JsonElement frame)
     {
         var id = frame.Name("request_id");
+        // Only a fresh id can own an answer, including an error for malformed input.
+        if (state.Pending.ContainsKey(id)) throw new JsonException();
         incoming = new(id);
         var request = frame.GetProperty("request");
         switch (request.Name("subtype"))
@@ -23,7 +25,6 @@ public sealed partial class Codec
                 break;
             default: throw new JsonException();
         }
-        if (state.Pending.ContainsKey(id)) throw new JsonException();
         state = state with { Pending = state.Pending.Add(id, incoming) };
     }
 

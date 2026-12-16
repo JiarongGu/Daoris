@@ -348,9 +348,10 @@ conversation. Server-side blocks need no local act.
 The SDK accepts `tool_result` in user and assistant messages
 (`message_parser.py:124–131,151–193`). An unasked use is proposed alongside its result,
 or before turn end or EOF if no result comes. This lets capture detect an unasked write.
-Only the pending request owns a tool use. A malformed request with an id retains its kind
-and JSON-RPC id for the error answer. A repeated live id gets a refusal without displacing
-its first owner. Cancellation frees the request id and leaves the proposal on the use.
+Only the pending request owns a tool use. A malformed request with a fresh id retains its
+kind and JSON-RPC id for the error answer. A repeated live id gives a diagnostic alone.
+The original request keeps its one answer. Cancellation frees the request id and leaves
+the proposal on the use.
 
 Give Claude the doors in `RunStart` alone, each with its description and input schema. Start with
 `hand_back(result)`. Offer a server of type `sdk` in `--mcp-config`, answering the `mcp_message` control

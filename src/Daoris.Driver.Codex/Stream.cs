@@ -67,7 +67,7 @@ public sealed partial class Codec
                 var turn = p.GetProperty("turn");
                 if (method == "turn/completed" && !Current.Accepted) throw new Broken("end before turn/start reply");
                 Bind(turnId!);
-                if (method == "turn/completed") End(turn);
+                if (method == "turn/completed") End(turn, line);
                 break;
             case "account/rateLimits/updated": Quotas(p); break;
             case "serverRequest/resolved":
@@ -203,16 +203,27 @@ public sealed partial class Codec
         }
     }
 
-    void End(JsonElement turn)
+    void End(JsonElement turn, string line)
     {
-        var end = Current.Failure ?? (turn.Name("status") switch
+        // The thread and accepted turn already match. A bad outcome still ends it.
+        TurnEnded end;
+        try
         {
-            "completed" => new TurnEnded(Current.Number, "yielded"),
-            "interrupted" => new TurnEnded(Current.Number, "interrupted"),
-            "failed" when turn.Has("error") => Failure(turn.GetProperty("error")),
-            "failed" => TurnEnded.ProviderFailure(Current.Number, "failed"),
-            _ => throw new JsonException()
-        });
+            end = turn.Name("status") switch
+            {
+                "completed" => new TurnEnded(Current.Number, "yielded"),
+                "interrupted" => new TurnEnded(Current.Number, "interrupted"),
+                "failed" when turn.Has("error") => Failure(turn.GetProperty("error")),
+                "failed" => TurnEnded.ProviderFailure(Current.Number, "failed"),
+                _ => throw new JsonException()
+            };
+            end = Current.Failure ?? end;
+        }
+        catch (Exception e) when (InvalidData(e))
+        {
+            reports.Add(new Malformed(line));
+            end = TurnEnded.ProviderFailure(Current.Number, "invalid turn/completed outcome");
+        }
         Flush();
         Account(end.Reason == "overflow");
         state = state with { ReplayTurns = null };

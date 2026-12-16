@@ -58,7 +58,11 @@ public sealed partial class Codec
 
     void Account(bool overflow)
     {
-        if (Current.Latest is not { } total) return;
+        if (Current.Latest is not { } total)
+        {
+            if (Current.Confirmed) state = state with { Total = null };
+            return;
+        }
         if (!overflow)
         {
             if (Current.BadCounts is { } raw) reports.Add(new Malformed(raw));

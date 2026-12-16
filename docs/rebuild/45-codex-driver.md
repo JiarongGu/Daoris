@@ -197,7 +197,7 @@ refuses an item before the reply, even after `turn/started`. In all eight
 |---|---|
 | `item/agentMessage/delta` | `Partial` |
 | `item/completed` for `agentMessage` or `reasoning` | `Text` or `Thought` respectively |
-| `turn/completed` | `TurnEnded` for that turn. Map `completed` to `yielded`, `interrupted` to `interrupted` and `contextWindowExceeded` to `overflow`. Apply the limit rule below. Any other failure gives `providerFailed` naming the error. |
+| `turn/completed` | `TurnEnded` for that turn. Map `completed` to `yielded`, `interrupted` to `interrupted` and `contextWindowExceeded` to `overflow`. Apply the limit rule below. Any other failure gives `providerFailed` naming the error. A malformed outcome for the accepted turn gives `Malformed` and ends it as `providerFailed`. |
 
 Recognise `turn/moderationMetadata` by its exact method as in
 [Orca's notification list](https://github.com/stablyai/orca/blob/94436098b37/src/main/codex/app-server/codex-app-server-notification-schema.ts).
@@ -268,8 +268,9 @@ Without a baseline, leave the first turn's usage unknown and use its final snaps
 less the cached input delta, and the output delta. Reject inconsistent counters as `Malformed`,
 including a backwards total or a cached delta larger than the input delta. Overflow overwrites
 the total, so defer charging and diagnosing the cumulative counters until turn end.
-Leave usage unknown on overflow. If the final snapshot is inconsistent, the next valid
-boundary restores the baseline. Never charge the gap to that next turn.
+Leave usage unknown on overflow. An inconsistent final snapshot or a confirmed turn
+without a snapshot invalidates the baseline. The next valid boundary restores it.
+Never charge the gap to that next turn.
 Check `last` independently before reading the cumulative total. Only consistent
 counts paired with a positive `modelContextWindow` report `last.totalTokens` as
 `Fill`. This capacity drives

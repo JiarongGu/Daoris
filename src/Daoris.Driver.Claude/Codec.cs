@@ -45,7 +45,7 @@ public sealed partial class Codec
         catch (Exception e) when (e is JsonException or InvalidOperationException or KeyNotFoundException or FormatException or ArgumentOutOfRangeException)
         {
             var refusal = codec.incoming is { } request ? request with { MustRefuse = true, ToolUseId = null } : null;
-            if (refusal != null && !state.Pending.ContainsKey(refusal.Id))
+            if (refusal != null)
                 state = state with { Pending = state.Pending.Add(refusal.Id, refusal) };
             return new(state, [new Malformed(line)], Request: refusal);
         }
