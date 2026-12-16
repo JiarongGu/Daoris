@@ -29,11 +29,12 @@ sealed class Folder(Handle handle, ILease lease)
     /// <summary>The SHA-256 of the files in force as told.</summary>
     public string Revision => Hashes.Of(Encoding.UTF8.GetBytes(listing));
 
-    public async Task ReadAsync()
+    public async Task ReadAsync(CancellationToken until = default)
     {
         var read = new SortedDictionary<string, byte[]>(StringComparer.Ordinal);
         foreach (var path in await Listed().ConfigureAwait(false))
-            if (Scope.Of($"{Scope.Folder}/{path}") is not null && await lease.ReadAsync(path).ConfigureAwait(false) is { } bytes) read[$"{Scope.Folder}/{path}"] = bytes;
+            if (Scope.Of($"{Scope.Folder}/{path}") is not null && await lease.ReadAsync(path, until).ConfigureAwait(false) is { } bytes)
+                read[$"{Scope.Folder}/{path}"] = bytes;
         var next = new SortedDictionary<string, (SettingsFile File, string Hash, string Text)>(StringComparer.Ordinal);
         foreach (var (name, bytes) in read.Where(f => inForce.GetValueOrDefault(f.Key).Hash == Hashes.Of(f.Value))) next[name] = inForce[name];
         foreach (var (name, bytes) in read.Where(f => !next.ContainsKey(f.Key)))

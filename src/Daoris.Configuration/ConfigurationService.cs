@@ -84,23 +84,24 @@ public sealed class ConfigurationService
     /// a person. <paramref name="lease"/> is how long a take of its groups holds unrenewed and how soon Hal must take its lease's and its watch's opens;
     /// <paramref name="clock"/> is the kernel's. A declaration, a join, a rule or a tell the gate refuses,
     /// or a lease or a watch Hal does not give, is refused.</summary>
-    public static async Task<ConfigurationService> OpenAsync(Handle handle, string home, TimeSpan lease, TimeProvider clock)
+    public static async Task<ConfigurationService> OpenAsync(Handle handle, string home, TimeSpan lease, TimeProvider clock, CancellationToken until = default)
     {
         await handle.DeclareAndJoinAsync(Requests, Served, 1, lease).ConfigureAwait(false);
         await handle.DeclareAndJoinAsync(Asks, [Kinds.Ask], int.MaxValue, lease).ConfigureAwait(false);
         var sessions = new Sessions(handle, lease);
         await sessions.RegisterStandingAsync().ConfigureAwait(false);
         var (hal, folder) = (new HalClient(handle), $"{home.TrimEnd('/')}/{Scope.Folder}");
-        var opened = await hal.OpenLeaseAsync(folder, clock.GetUtcNow() + lease, write: true).ConfigureAwait(false);
+        var opened = await hal.OpenLeaseAsync(folder, clock.GetUtcNow() + lease, write: true, cancel: until).ConfigureAwait(false);
         var held = opened.Value ?? throw new InvalidOperationException($"configuration's lease on {folder} was not given: {opened.Fault}, {opened.Reason}");
         FolderWatch? watch = null;
         try
         {
             if (await held.StatAsync("").ConfigureAwait(false) is null) await held.CreateFolderAsync().ConfigureAwait(false);
-            var watched = await hal.WatchAsync(folder, 1, clock.GetUtcNow() + lease).ConfigureAwait(false);
+            var watched = await hal.WatchAsync(folder, 1, clock.GetUtcNow() + lease, cancel: until).ConfigureAwait(false);
             watch = watched.Value ?? throw new InvalidOperationException($"configuration's watch on {folder} was not given: {watched.Fault}, {watched.Reason}");
             var settings = new Folder(handle, held);
-            await settings.ReadAsync().ConfigureAwait(false);
+            await settings.ReadAsync(until).ConfigureAwait(false);
+            until.ThrowIfCancellationRequested();
             await sessions.DeclareAsync(settings.Files).ConfigureAwait(false);
             await settings.TellLoadedAsync().ConfigureAwait(false);
             return new ConfigurationService(handle, held, watch, settings, sessions, lease / 2, clock);

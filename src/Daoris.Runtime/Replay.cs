@@ -6,23 +6,25 @@ namespace Daoris.Runtime;
 
 public sealed partial class RuntimeService
 {
-    async Task ReplayAsync(long boot, IEnumerable<Receipt> verbs)
+    async Task ReplayAsync(long boot, IEnumerable<Receipt> verbs, CancellationToken until)
     {
-        await writes.RetryAsync(() => handle.DeclareAndJoinAsync(Requests, Served, int.MaxValue, leases.Runtime, startAtCommit: true)).ConfigureAwait(false);
         const string watch = "runtime.facts";
-        var through = await writes.RetryAsync(() => handle.DeclareAndJoinAsync(watch, SessionFact.Watched, fromStart: true)).ConfigureAwait(false);
-        while (await handle.ReadThroughAsync(watch, through).ConfigureAwait(false) is { } read)
+        var through = await writes.RetryAsync(() => handle.DeclareAndJoinAsync(watch, SessionFact.Watched, fromStart: true), until).ConfigureAwait(false);
+        // The first watch read waits for the kernel to load the whole history in batches.
+        // Service startup has finished. Quit still interrupts the wait.
+        while (await handle.ReadThroughAsync(watch, through).WaitAsync(until).ConfigureAwait(false) is { } read)
             table = table.Fold(SessionFact.Read(read.Message.Message), read.Message.Seq);
         await LeaveAsync(watch).ConfigureAwait(false);
-        await RecoverAsync([.. table.Sessions.Values.OrderBy(s => s.RequestedAt).Select(s => s.Id)], verbs, boot).ConfigureAwait(false);
+        until.ThrowIfCancellationRequested();
+        await RecoverAsync([.. table.Sessions.Values.OrderBy(s => s.RequestedAt).Select(s => s.Id)], verbs, boot, starting: until).ConfigureAwait(false);
     }
 
     // The same passes over the whole table at open or over one dead life.
-    async Task RecoverAsync(string[] ids, IEnumerable<Receipt> verbs, long boot = 0, Life? previous = null)
+    async Task RecoverAsync(string[] ids, IEnumerable<Receipt> verbs, long boot = 0, Life? previous = null, CancellationToken starting = default)
     {
         var deadline = writes.Deadline;
         using var expiry = new CancellationTokenSource(leases.Runtime, clock);
-        using var recovery = CancellationTokenSource.CreateLinkedTokenSource(expiry.Token, stop.Token);
+        using var recovery = CancellationTokenSource.CreateLinkedTokenSource(expiry.Token, stop.Token, starting);
         var until = recovery.Token;
         Task Commit(Machine.Step step) => WriteAsync(step, until: until, deadline: deadline);
 

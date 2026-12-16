@@ -57,21 +57,34 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
 
         Task? serving = null, configuring = null;
         var recovered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        async Task StartServices()
+        async Task<RuntimeService> StartAsync()
         {
-            var platform = await HalService.OpenAsync(hal, files, programs, policy.Resident, leases.Runtime, clock).ConfigureAwait(false);
+            quit.ThrowIfCancellationRequested();
+            using var claim = await RuntimeService.ClaimAsync(runtime, home.Path.Text, kernel.Attach, drivers, policy, leases, clock, quit).ConfigureAwait(false);
+            var until = claim.Starting;
+            // A service can finish on the same commit that signalled quit or expiry.
+            // Check the claim again before starting its reader or the next service.
+            async Task<T> Starting<T>(Task<T> opening)
+            {
+                var service = await opening.WaitAsync(until).ConfigureAwait(false);
+                until.ThrowIfCancellationRequested();
+                return service;
+            }
+
+            var platform = await Starting(HalService.OpenAsync(hal, files, programs, policy.Resident, leases.Runtime, clock)).ConfigureAwait(false);
             serving = platform.RunAsync();
             readers.Add(serving);
-            var configuration = await ConfigurationService.OpenAsync(config, home.Path.Text, leases.Queue, clock).ConfigureAwait(false);
+            var configuration = await Starting(ConfigurationService.OpenAsync(config, home.Path.Text, leases.Queue, clock, until)).ConfigureAwait(false);
             configuring = configuration.RunAsync();
             readers.Add(configuring);
-            stream = await HostWindow.JoinAsync(window, leases.Runtime, clock, place, closing.Token, picker).ConfigureAwait(false);
+            stream = await Starting(HostWindow.JoinAsync(window, leases.Runtime, clock, place, closing.Token, picker)).ConfigureAwait(false);
             readers.Add(stream.ReadAsync(recovered.Task, Watch));
+            return await claim.OpenAsync().ConfigureAwait(false);
         }
 
         try
         {
-            var sessions = await RuntimeService.OpenAsync(runtime, home.Path.Text, kernel.Attach, drivers, policy, leases, clock, StartServices).ConfigureAwait(false);
+            var sessions = await StartAsync().ConfigureAwait(false);
             stream!.Describe = sessions.Describe;
             running = sessions.RunAsync(stop.Token);
             recovered.SetResult();
@@ -88,6 +101,10 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
             stream.Restarting = running.Exception?.InnerException is RuntimeService.RestartRequired;
         }
         catch (OperationCanceledException) when (quit.IsCancellationRequested) { }
+        catch (OperationCanceledException e) when (!recovered.Task.IsCompleted)
+        {
+            throw new TimeoutException("The services did not start before the runtime write deadline.", e);
+        }
         finally
         {
             try

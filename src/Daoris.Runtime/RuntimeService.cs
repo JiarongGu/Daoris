@@ -68,14 +68,10 @@ public sealed partial class RuntimeService
         admission = new Admission(policy.Resident, gate, Post);
     }
 
-    /// <summary>The service at its start over Daoris's home (<paramref name="home"/>, a path as Hal's protocol takes one): its write lease on
-    /// <see cref="Results"/>, its fold and its taking group, taking as many requests at once as come. <paramref name="attach"/> is the wiring's, which hands it a
-    /// session's consumer by its id.
-    /// Each driver serves the provider its card names. <paramref name="leases"/> gives the runtime group's lease (also the service request bound),
-    /// configuration's queue lease and the kernel's direct lease. <paramref name="clock"/> is the kernel's. A lease Hal does not
-    /// give is refused.</summary>
-    public static async Task<RuntimeService> OpenAsync(Handle handle, string home, Func<long, Handle> attach, IEnumerable<IDriver> drivers, Policy policy,
-        TakeLeases leases, TimeProvider clock, Func<Task>? startServices = null)
+    /// <summary>Claim the runtime group's committed requests before any service reads history or opens files.
+    /// The caller holds the claim while starting the other services, then opens the runtime through it.</summary>
+    public static async Task<Claim> ClaimAsync(Handle handle, string home, Func<long, Handle> attach, IEnumerable<IDriver> drivers, Policy policy,
+        TakeLeases leases, TimeProvider clock, CancellationToken quit = default)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(policy.Retries);
         ArgumentOutOfRangeException.ThrowIfNegative(policy.Reserve);
@@ -87,32 +83,103 @@ public sealed partial class RuntimeService
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(policy.Ending, TimeSpan.Zero);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(policy.Backoff, TimeSpan.Zero);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(policy.Park, TimeSpan.Zero);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(leases.Runtime, TimeSpan.Zero);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(leases.Queue, TimeSpan.Zero);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(leases.Direct, TimeSpan.Zero);
-        home = home.TrimEnd('/');
-        var folder = $"{home}/{Results}";
         var writes = new RecordWrites(handle, clock, leases.Runtime, policy.Backoff);
-        var service = new RuntimeService(writes, home, attach, policy, leases);
+        var service = new RuntimeService(writes, home.TrimEnd('/'), attach, policy, leases);
         var (boot, held) = handle.AtOpen(new(Requests));
-        var verbs = await Task.WhenAll(held.Select(r => service.ResumeAsync(handle, Requests, new(r.Seq, Requests)))).ConfigureAwait(false);
-        foreach (var driver in drivers)
-        {
-            var card = driver.Describe();
-            service.drivers.Add(card.Provider, (driver, card));
-        }
-        if (startServices is not null) await startServices().ConfigureAwait(false);
-        var hal = new HalClient(handle);
-        var opened = await writes.RetryAsync(() => hal.OpenLeaseAsync(folder, writes.Deadline, write: true)).ConfigureAwait(false);
-        service.results = opened.Value ?? throw new InvalidOperationException($"the runtime's lease on {folder} was not given: {opened.Fault}, {opened.Reason}");
+        var claim = new Claim(service, boot, quit);
         try
         {
-            await service.ReplayAsync(boot, verbs.OfType<Receipt>()).ConfigureAwait(false);
-            return service;
+            // Resume calculates Until from the declared group. Change it before the first take
+            // so that the first midpoint and all later renewals use the same lease.
+            await writes.RetryAsync(() => handle.DeclareAndJoinAsync(Requests, Served, int.MaxValue, leases.Runtime, startAtCommit: true),
+                claim.Starting).WaitAsync(claim.Starting).ConfigureAwait(false);
+            await claim.ResumeAsync(held).ConfigureAwait(false);
+            foreach (var driver in drivers)
+            {
+                var card = driver.Describe();
+                service.drivers.Add(card.Provider, (driver, card));
+            }
+            claim.Starting.ThrowIfCancellationRequested();
+            return claim;
         }
         catch
         {
-            service.results.Dispose();
+            claim.Dispose();
             throw;
+        }
+    }
+
+    /// <summary>Owns the renewals until replay answers the reclaimed verbs. Disposing a failed
+    /// start stops renewing even when the kernel remains open to drain other services.</summary>
+    public sealed class Claim : IDisposable
+    {
+        readonly RuntimeService service;
+        readonly long boot;
+        readonly CancellationTokenSource expiry, starting;
+        Receipt?[] verbs = [];
+
+        internal Claim(RuntimeService service, long boot, CancellationToken quit)
+        {
+            this.service = service;
+            this.boot = boot;
+            expiry = new(service.writes.Lease, service.clock);
+            starting = CancellationTokenSource.CreateLinkedTokenSource(quit, expiry.Token);
+            Starting = starting.Token;
+        }
+
+        public CancellationToken Starting { get; }
+
+        internal async Task ResumeAsync(IEnumerable<HeldRequest> held)
+        {
+            async Task<Receipt?> Resume(HeldRequest request)
+            {
+                var receipt = await service.ResumeAsync(service.handle, Requests, new(request.Seq, Requests), Starting).ConfigureAwait(false);
+                if (receipt?.Renewal is { } timer) Starting.Register(timer.Dispose);
+                return receipt;
+            }
+            verbs = await Task.WhenAll(held.Select(Resume)).WaitAsync(Starting).ConfigureAwait(false);
+        }
+
+        /// <summary>After the other services have started, acquire the results lease and replay.
+        /// A long history may span many renewals. Recovery writes have their own deadline.</summary>
+        public async Task<RuntimeService> OpenAsync()
+        {
+            Starting.ThrowIfCancellationRequested();
+            var writes = service.writes;
+            var folder = $"{service.home}/{Results}";
+            var hal = new HalClient(service.handle);
+            var deadline = writes.Deadline;
+            expiry.CancelAfter(writes.Lease);
+            var opened = await writes.RetryAsync(() => hal.OpenLeaseAsync(folder, deadline, write: true, cancel: Starting),
+                Starting, deadline).ConfigureAwait(false);
+            expiry.CancelAfter(Timeout.InfiniteTimeSpan);
+            if (opened.Value is null)
+            {
+                Starting.ThrowIfCancellationRequested();
+                throw new InvalidOperationException($"the runtime's lease on {folder} was not given: {opened.Fault}, {opened.Reason}");
+            }
+            service.results = opened.Value;
+            try
+            {
+                Starting.ThrowIfCancellationRequested();
+                await service.ReplayAsync(boot, verbs.OfType<Receipt>(), Starting).ConfigureAwait(false);
+                return service;
+            }
+            catch
+            {
+                service.results.Dispose();
+                throw;
+            }
+        }
+
+        public void Dispose()
+        {
+            starting.Cancel();
+            starting.Dispose();
+            expiry.Dispose();
         }
     }
 

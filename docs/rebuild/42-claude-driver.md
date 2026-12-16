@@ -177,7 +177,7 @@ arguments must agree apart from a fresh session UUID. The new settings still nee
 
 ### A session through Hal
 Include `new ClaudeDriver(accountHome, models, clock)` among the drivers passed to
-`RuntimeService.OpenAsync`. Use the runtime's clock and give each model its window in tokens.
+`RuntimeService.ClaimAsync`. Use the runtime's clock and give each model its window in tokens.
 Set `cast.provider` to `"claude"` in the settings' defaults or role, with the full harness.
 The runtime matches that provider to the driver's card unless the start supplies its own cast
 (note 41). Supply `PATH` for the CLI and its shell in the session's `env`. Hal on Windows

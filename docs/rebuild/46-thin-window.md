@@ -34,11 +34,13 @@ There is no diagnostic bypass or second writer.
    The native error dialog uses the page catalogue in the system language to explain
    that the home must be purged. Attach the members in order. The fourth,
    `service=window`, has the same firm allow.
-3. Claim the runtime group's held receipts and start renewing them before driver registration.
-   Start Hal on the platform, then configuration. Declare and join `window.asks` on
+3. Redeclare the runtime group, claim its held receipts and start renewing them before driver registration.
+   Host holds the claim while it starts Hal on the platform, then configuration and the window.
+   These starts share the runtime write deadline and observe quit. Expiry or failure releases the
+   renewals before the host drains its readers. Declare and join `window.asks` on
    `config.ask@1` and start taking and renewing cards **before replay**.
    Recovery can itself cause an ask. Only the window's history watch waits for recovery.
-4. Open the runtime's results lease and replay the session history. The kernel
+4. Open the runtime's results lease under its own write deadline and replay the session history. The kernel
    [loads a batch of positions per turn](40-bus.md) so the runtime can renew between batches.
    Run the recovered sessions, start the window's watch and give the desktop its window immediately.
    If `RunAsync` faults with `RuntimeService.RestartRequired`, report the session

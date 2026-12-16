@@ -77,7 +77,7 @@ contents.
 
 ### A run through Hal
 
-Pass `new CodexDriver(models, clock)` to `RuntimeService.OpenAsync` with the runtime's clock.
+Pass `new CodexDriver(models, clock)` to `RuntimeService.ClaimAsync` with the runtime's clock.
 Give the role a full harness, `cast.provider` of `codex` and `CODEX_HOME` in its environment or
 that of the selected account. [CodexRun](../../src/Daoris.Driver.Codex/CodexRun.cs) uses
 [the same stream lifetime as Claude](42-claude-driver.md#the-process). One minute covers

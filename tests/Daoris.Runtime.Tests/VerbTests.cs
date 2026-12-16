@@ -9,6 +9,42 @@ namespace Daoris.Runtime.Tests;
 public sealed class VerbTests
 {
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_failed_or_overdue_start_releases_its_renewals_while_the_kernel_lives(bool stalls)
+    {
+        var clock = new FakeClock();
+        var lease = FakeClock.Retry;
+        using var store = new SqliteStore(":memory:");
+        Microkernel Boot() => Microkernel.Open(store, clock, Services.Charter, FakeClock.Retry, FakeClock.Lease);
+        long seq;
+        await using (var first = Boot())
+        {
+            var runtime = first.Attach(first.Members[2]);
+            await runtime.DeclareAndJoinAsync(Requests, Served, int.MaxValue, lease, startAtCommit: true);
+            seq = (await first.Attach(first.Members[3]).SendAdmittedAsync(new(Stop, "s")
+                { Request = true, Key = "stop", Deadline = clock.Now + FakeClock.Lease })).Seq;
+            using var unit = runtime.BeginUnit();
+            unit.Start((await runtime.ReadAsync().WaitAsync(Patience.Token))!.Receipt);
+            await unit.CommitAsync().WaitAsync(Patience.Token);
+        }
+        await using var next = Boot();
+        var reader = next.Attach(next.Members[2]);
+        var duplicate = new Scripted(Rig.Provider);
+        var start = RuntimeService.ClaimAsync(reader, Rig.Home, next.Attach, stalls ? [] : [duplicate, duplicate],
+            new(1, Rig.Ending), new(lease, lease, lease), clock);
+        if (!stalls) await Assert.ThrowsAsync<ArgumentException>(() => start);
+        using var claim = stalls ? await start.WaitAsync(Patience.Token) : null;
+        for (var i = 0; i < 5; i++)
+        {
+            clock.Now += lease / 2;
+            await reader.SendAdmittedAsync(new("tick", "s")).WaitAsync(Patience.Token);
+        }
+        if (stalls) Assert.True(claim!.Starting.IsCancellationRequested);
+        Assert.Equal(Kinds.Interrupted, store.Ending(seq)?.Word);
+    }
+
+    [Theory]
     [InlineData(Became, Stop)]
     [InlineData(Entered, Say)]
     [InlineData(Refused, Resume)]

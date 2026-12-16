@@ -172,7 +172,8 @@ sealed class Rig : IAsyncDisposable
             Attached?.Invoke(consumer);
             return agent;
         }
-        Service = await RuntimeService.OpenAsync(runtime, Home, Attach, drivers, policy, new(runtimeLease ?? FakeClock.Lease, QueueLease, DirectLease), clock);
+        using var claim = await RuntimeService.ClaimAsync(runtime, Home, Attach, drivers, policy, new(runtimeLease ?? FakeClock.Lease, QueueLease, DirectLease), clock);
+        Service = await claim.OpenAsync();
         running = Service.RunAsync(stopping.Token);
     }
 

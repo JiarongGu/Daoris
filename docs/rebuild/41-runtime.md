@@ -212,8 +212,11 @@ a replacement or records the session's end. An exit code is optional evidence.
   recovery per runtime lease. A failed recovery, another loss within that lease or
   a repeat loss without a new session fact faults `RunAsync` with
   `RuntimeService.RestartRequired` so the next open can recover the whole table.
-- **Restart.** `Replay.cs` resumes and renews held runtime requests before folding the
-  session facts through the watch's starting position. For each launch
+- **Restart.** `RuntimeService.ClaimAsync` declares and joins the group before resuming its held
+  requests. The kernel sets their leases and the runtime renews at half of the same declared lease,
+  even when it changed across restart. The claim owns those timers through service startup and
+  replay. Failed startup, expiry and quit cancel the renewals. `Replay.cs` folds the session facts
+  through the watch's starting position. For each launch
   still unmatched since the kernel last opened, it asks the same Hal to end the named group.
   All these ends share [one recovery lease](47-run-settlement.md#2-one-owner-and-one-way-to-start).
   Earlier launches are covered by the previous [Hal's drain or death](38-hal-service.md#6-groups-and-programs).

@@ -86,7 +86,8 @@ time in admission, behind a verb, in a summary or parked with work in hand.
   so a Stop interrupting any approval precedes even the reads already renewed.
   A queued direct input stays queued. A cut turn can continue the same question. A missing
   or refused take drops that input or continuation. An unclaimed hold expires interrupted.
-- `Replay.cs` also reclaims started keyed verbs. It matches the request sequence and key
+- `RuntimeService.ClaimAsync` reclaims started keyed verbs under the new declaration.
+  `Replay.cs` matches the request sequence and key
   when it folds a [recorded stop](47-run-settlement.md#4-answer-the-stop), including a
   policy stop. It answers after settlement. A replacement life in the same runtime inherits the receipt and renewal directly.
   A lost interrupt or resume without an outcome
