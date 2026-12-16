@@ -283,9 +283,9 @@
         "tests/Daoris.Copies.Windows.Tests/"
       ],
       "ceiling": {
-        "production": 704,
-        "tests": 638,
-        "ratio": 0.91
+        "production": 757,
+        "tests": 759,
+        "ratio": 1.01
       }
     },
     {
