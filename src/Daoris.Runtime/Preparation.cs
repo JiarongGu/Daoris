@@ -83,7 +83,10 @@ public sealed partial class RuntimeService
         life.Prepared = p.Attempt;
         life.Summary = null;
         var agent = life.Agent = opened.Agent!;
-        var given = life.Given = opened.Given!;
+        var given = opened.Given!;
+        // The effective hash and any helpers must agree with the session's recorded pin.
+        if (session.Instructions is { } pin) given = given with { Instructions = pin };
+        life.Given = given;
         if (life.Work is null && p.Work is { } entered)
         {
             var (receipt, stopped) = await life.PrepareAsync(p, ct => ResumeAsync(agent, id, entered, ct)).ConfigureAwait(false);
@@ -100,7 +103,7 @@ public sealed partial class RuntimeService
             Hashes = opened.Prepare is null ? null : new(given.ProfileHash, given.GivenHash),
             Resolved = given.Cast,
         };
-        await StepAsync(id, life, new Input.Prepared(attempt)).ConfigureAwait(false);
+        await StepAsync(id, life, new Input.Prepared(attempt, given.Instructions)).ConfigureAwait(false);
     }
 
     async Task<(Given? Given, Handle? Agent, string? Why)> OpenHelperAsync(string id, Parent parent, Cast? asked, CancellationToken opening)

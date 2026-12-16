@@ -22,7 +22,7 @@ public abstract record Verb
 /// <summary>Events the session receives alongside verbs and run reports.</summary>
 public abstract record Input
 {
-    public sealed record Prepared(SessionFact.Opened Opened) : Input;
+    public sealed record Prepared(SessionFact.Opened Opened, string? Instructions = null) : Input;
     public sealed record Unprepared(string Why) : Input;
     public sealed record Admission(int Attempt, bool Given) : Input;
     public sealed record Failed(string Why) : Input;

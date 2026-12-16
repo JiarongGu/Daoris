@@ -36,7 +36,7 @@ public sealed record CompactionSettings(int? Threshold = null, int? Retain = nul
 /// `false`.</summary>
 public sealed record Block(Harness? Harness, ImmutableSortedDictionary<string, DoorSetting> Doors, ImmutableSortedDictionary<string, string?> Env, Cast Cast,
     ImmutableSortedDictionary<string, bool> Queues, CompactionSettings Compaction, ImmutableArray<LimitStep>? OnLimit, ImmutableArray<Cast>? Next,
-    int? AskSeconds);
+    int? AskSeconds, string? Instructions);
 
 /// <summary>Where a settings file applies: the machine, or a workspace, a repository or a room by name.</summary>
 public sealed record Scope
@@ -205,7 +205,7 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
 
         Block Block(JsonElement e, string at)
         {
-            var keys = Fields(e, at, grants ? ["doors"] : ["harness", "doors", "askSeconds", "env", "cast", "compaction", "queues", "onLimit"]);
+            var keys = Fields(e, at, grants ? ["doors"] : ["harness", "doors", "askSeconds", "env", "cast", "compaction", "queues", "onLimit", "instructions"]);
             var cast = Fields(keys.GetValueOrDefault("cast"), $"{at}.cast", [.. CastKeys, "next"]);
             return new(keys.TryGetValue("harness", out var harness) ? One(Harnesses, harness, Join(at, "harness")) : null,
                 Map(keys.GetValueOrDefault("doors"), Join(at, "doors"), (v, path) => grants
@@ -217,7 +217,8 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
                 Compaction(keys.GetValueOrDefault("compaction"), Join(at, "compaction")),
                 keys.TryGetValue("onLimit", out var steps) ? OnLimit(steps, $"{at}.onLimit") : null,
                 cast.TryGetValue("next", out var next) ? List(next, $"{at}.cast.next", (v, path) => WholeCast(v, path, CastKeys)) : null,
-                Positive(keys, at, "askSeconds", (int)Kernel.Core.AskWait.TotalSeconds));
+                Positive(keys, at, "askSeconds", (int)Kernel.Core.AskWait.TotalSeconds),
+                keys.TryGetValue("instructions", out var words) ? Text(words, Join(at, "instructions"), "a text") : null);
         }
 
         ImmutableArray<LimitStep> OnLimit(JsonElement e, string at)

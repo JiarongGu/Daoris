@@ -106,7 +106,7 @@ public static partial class Machine
     static Step Decide(Session? s, Verb? held, object input, bool midTurn, bool attached, WindowBudget? budget, Input.LimitDecided? decision = null) => (s, input) switch
     {
         (null, SessionFact.Requested start) => new([start], []),
-        ({ } at, Input.Prepared p) => Prepared(at, held, p.Opened),
+        ({ } at, Input.Prepared p) => Prepared(at with { Instructions = p.Instructions }, held, p.Opened),
         ({ } at, Input.Unprepared u) => held is Verb.Resume ? Refused($"it is not prepared: {u.Why}") : Fail(at, held, $"it is not prepared: {u.Why}"),
         (null, _) => input is Verb ? Refused("it names no session of the runtime's") : Nothing,
         ({ } at, Verb verb) => Asked(at, verb, midTurn, attached, decision?.Choice),
@@ -298,7 +298,7 @@ public static partial class Machine
     {
         if (s.PendingBrief is not { } brief) return Nothing;
         return new([
-            new SessionFact.Entered(s.Id, new(1, Entry.Instructions, "")),
+            new SessionFact.Entered(s.Id, new(1, Entry.Instructions, s.Instructions ?? "")),
             new SessionFact.Entered(s.Id, new(2, Entry.Brief, brief)),
         ], []);
     }

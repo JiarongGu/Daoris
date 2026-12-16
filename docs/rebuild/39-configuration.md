@@ -57,6 +57,8 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   of text values and an optional boolean `enabled` (true by default). A block (`defaults` or a role's) holds:
   - `harness`: `"full"` (the default: the agent's own harness, as free as without Daoris) or `"restricted"` (the
     agent works only through Daoris's doors and is never asked);
+  - `instructions` gives the role's standing text. A narrower block replaces it whole.
+    The default is empty. An empty string clears inherited instructions.
   - `doors`: per door, `false` (not provided, refused), `"ask"` or `"allow"`;
   - `askSeconds` gives a person 1 to 86,400 whole seconds to answer. It defaults to
     300. A narrower block replaces the wait for all the profile's asking rules.
@@ -157,7 +159,7 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   and `provider` and `account` where the resolved cast names them. Configuration joins the consumer to
   each queue the role serves (Queues, below). The `config.session.prepared@1` reply gives the consumer's
   id, harness mode, doors, `askSeconds`, environment, cast, `pinned`, `onLimit`, `next` (the role's `cast.next`),
-  compaction, queues, the two hashes and the revision.
+  compaction, queues, any `instructions`, the two hashes and the revision.
 
   A [move](44-limits.md#moving-and-measuring) names the consumer in `reuse`. The charter reserves
   this form of prepare for the runtime. The previous attempt must hold that consumer under the same
@@ -241,7 +243,7 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   consumer can resume it. Session `18` on that same queue cannot.
 - **Two hashes.** The profile hash covers what the gate reads (doors, harness and answer time). The given hash covers the
   selected cast, whether its account is pinned, the merged environment, the two limit lists, the compaction
-  overrides and the queues the role serves. `Given` computes this hash from its current
+  overrides, the queues the role serves and the standing instructions. `Given` computes this hash from its current
   fields so a helper or summary with a different cast has its own hash. A given change
   registers no rule.
 
@@ -308,6 +310,8 @@ message is judged by the new set, never by both or neither), and retires the set
 one profile switch together, in one reload. Configuration keeps the updated given for a resend.
 A running harness keeps the settings it launched with. A reload keeps the
 [attempt's whole cast and home](44-limits.md#which-account-runs) while applying ordinary environment and permission changes.
+An edit to instructions applies to new sessions. The runtime keeps each existing session's
+[recorded instructions](41-runtime.md#following-one-session) across attempts.
 A change to the role's queues is a given change: it applies at the session's next
 attempt, whose prepare joins the queues then in force. A reload leaves the consumer in its
 current groups until that prepare or release. Each session switched has its reply rebuilt from what is in force, so a resend

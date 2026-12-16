@@ -68,9 +68,12 @@ Only `session.state` changes its state. `Resident` separately says whether it ho
    and given hashes and `Re` links to its prepare request. A helper opened directly by
    its parent has no such request. A helper move takes the new cast, pin and environment
    from the reply. Its opening records the effective profile and given hashes after the
-   runtime combines these with the helper's retained settings. The first opening or an
-   earlier input pins instructions and the brief before numbering any other entry.
-   Later openings keep the entries and continue numbering runs and turns.
+   runtime combines these with the helper's retained settings. The first opening pins
+   the role's `Given.Instructions` verbatim in entry 1 and the task brief separately
+   in entry 2. An earlier input writes both pins first. Helpers inherit the parent's
+   instructions from the start request's position in the record. Resume, replay and
+   moves keep the recorded text even if settings changed. The opening's given hash
+   covers that effective text. Run and turn numbers continue across openings.
 3. **Admit.** `Admission.cs` queues prepared sessions in arrival order once `Policy.Resident`
    places are taken. An admission belongs to one attempt. A stop gives up even a reserved place.
 4. **Open.** `RunPlan.cs` selects the driver, plans the launch and assembles the window for the selected driver. The life holds the
@@ -176,7 +179,8 @@ with preparation after commit. A failed write releases the inbox and answers pen
 The parent opens the child under its own consumer, so the gate sees the entire chain. The child
 inherits place, folder, harness and doors, serves no role queues and can take direct work. Its
 own `session.requested` keeps the inherited folder across moves and restarts. It starts
-with its own instructions and brief. [Note 44](44-limits.md#which-account-runs) covers its account.
+with a separate pin for the same role instructions and a brief of its own.
+[Note 44](44-limits.md#which-account-runs) covers its account.
 
 `Completion.cs` lets a helper yield its last completed text when no work, offer, question,
 door or child remains. A person's stop or interrupt during a turn holds that return until a

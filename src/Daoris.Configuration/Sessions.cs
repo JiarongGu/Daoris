@@ -28,7 +28,8 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
     public string? Refusal { get; init; }
     public ImmutableArray<LimitStep> OnLimit { get; init; } = Profile.DefaultOnLimit;
     public ImmutableArray<Cast> Next { get; init; } = [];
-    public string GivenHash => Hashes.Given(Cast, Env, Queues, Compaction, OnLimit, Next, Pinned);
+    public string? Instructions { get; init; }
+    public string GivenHash => Hashes.Given(this);
     public ImmutableSortedDictionary<string, Origin>? Origins { get; init; }
     public ImmutableSortedDictionary<string, string>? Files { get; init; }
 
@@ -84,7 +85,8 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
 
     internal static Given Of(long? consumer, Profile profile, string revision) =>
         new(consumer, profile.Harness, profile.Doors, profile.Env, profile.Cast, profile.Queues, profile.ProfileHash, revision, profile.Compaction)
-            { Pinned = profile.Pinned, Refusal = profile.Refusal, OnLimit = profile.OnLimit, Next = profile.Next, AskSeconds = profile.AskSeconds };
+            { Pinned = profile.Pinned, Refusal = profile.Refusal, OnLimit = profile.OnLimit, Next = profile.Next,
+                AskSeconds = profile.AskSeconds, Instructions = profile.Instructions };
 }
 
 /// <summary>An attempt prepared: its role and place, which a reload resolves it from again; its consumer's attributes, which name its profile; whether that

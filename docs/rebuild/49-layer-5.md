@@ -13,6 +13,10 @@ Work keeps the goals, tasks, notes, dependencies, claims and order on the board.
 session. A helper shares the writer's claim. [The runtime](41-runtime.md#following-one-session)
 bars a second writer even when a session has given up its place on the machine.
 
+Put standing repository and role instructions in the [settings block](39-configuration.md#the-settings).
+Work sends only the task's brief at start. The runtime pins both separately, so a move
+or a resumed session keeps the instructions it started with.
+
 Agents can `claim`, `note`, `split`, `wait`, read `status` and see the `board`. Each child brief
 includes the person's words verbatim. [`ask` and `hand_back`](41-runtime.md#inputs-between-turns)
 keep their meanings. Agents have no `say` door. The service with a reason to steer a running

@@ -132,6 +132,7 @@ public sealed record Session(string Id)
     public string? Result { get; init; }
     public string? Why { get; init; }
     internal string? PendingBrief { get; init; }
+    internal string? Instructions { get; init; }
     // Machine projects both pins before accepting input. Run output, trims
     // and results folded into a parent share the same numbering invariant.
     internal int NextNumber => PendingBrief is null ? (StatusOnly && !Entries.IsEmpty ? Entries[^1].N : Entries.Count) + 1
@@ -372,6 +373,7 @@ public sealed record Session(string Id)
         return (entry.Kind, turn) switch
         {
             (Entry.Summarise, _) => next,
+            (Entry.Instructions, _) => next with { Instructions = entry.Text, Delivered = Delivered.Add(entry.N) },
             (Entry.Summary, _) => next with { Summary = entry, Fragments = [] },
             (Entry.Partial, _) when Summarising => next with { Fragments = [] },
             (Entry.Thought, _) when Summarising => next,
