@@ -172,6 +172,7 @@
   "status.queued": "已排队，等待下一轮",
   "status.offered": "等待本轮接收",
   "status.steered": "本轮已接收",
+  "status.nextTurn": "已在后续轮次送达",
   "status.taken": "已接收",
   "status.notDelivered": "未送达 · 会话已结束",
   "status.work.answer@1": "已回复",

@@ -196,6 +196,8 @@ public sealed class SnapshotTests
         Assert.Same(header, rows.Single(r => r.Id == header.Id));
         Assert.Equal(["status.steered", "status.queued"], rows.Where(r => r.Kind == "entry").Select(r => r.State?.Key));
         Assert.Equal(1, rows.Single(r => r.Text == "first").Evidence.OfferedTo);
+        Send(new TurnStarted("a", 1, 2, 3));
+        Assert.Equal("status.nextTurn", views.Paint()!.Upsert.Single(r => r.Text == "second").State?.Key);
     }
 
     [Fact]

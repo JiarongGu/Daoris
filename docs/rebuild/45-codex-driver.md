@@ -207,6 +207,8 @@ entry. A refused Send says **Message refused** / **消息被拒绝** with the ru
 While offered, the entry reads **Waiting for the current turn to accept** / **等待本轮接收**.
 Confirmation changes it to **Accepted by the current turn** / **本轮已接收**. A miss, including
 a steer error, reads **Queued for the next turn** / **已排队，等待下一轮** until delivery.
+Then the entry reads **Delivered in a later turn** / **已在后续轮次送达** even when both
+changes arrived before the next paint.
 
 ## The window and its mark
 

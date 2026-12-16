@@ -172,6 +172,7 @@
   "status.queued": "Queued for the next turn",
   "status.offered": "Waiting for the current turn to accept",
   "status.steered": "Accepted by the current turn",
+  "status.nextTurn": "Delivered in a later turn",
   "status.taken": "Taken",
   "status.notDelivered": "Not delivered · session ended",
   "status.work.answer@1": "Answered",

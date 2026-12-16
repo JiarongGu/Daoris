@@ -93,7 +93,7 @@ public sealed partial class DesktopTests : IDisposable
             Assert.NotEmpty(context.GetProperty("waiting").EnumerateArray());
             const string send = """{"module":"VIEWS","type":"PRESS","id":"third","payload":{"row":"session/7","version":1,"verb":"send","payload":{"text":"more"},"operationId":"op"}}""";
             var press = JsonSerializer.Deserialize<JsonElement>((await ipc.HandleIncomingAsync(send).WaitAsync(bound.Token))!).GetProperty("data");
-            Assert.Equal("views.denied", press.GetProperty("refusal").GetProperty("words").GetProperty("key").GetString());
+            Assert.Equal("views.messageRefused", press.GetProperty("refusal").GetProperty("words").GetProperty("key").GetString());
             var file = Path.Combine(home.Folder, "wire.ts");
             await File.WriteAllTextAsync(file, $$"""
                 import type { OpenReply, WindowStatus, WindowChange, ContextReply, PressReply } from '../../src/Daoris.Page/src/gen/views';
