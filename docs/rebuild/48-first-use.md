@@ -1,4 +1,4 @@
-# First use with a signed-in Codex account
+# 48. First use with a signed-in Codex account
 
 This is the manual run for [slice 7](#slices-to-first-use).
 The [automated run](../../tests/Daoris.Desktop.Tests/FirstUseTests.cs) uses the settings

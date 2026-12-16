@@ -396,7 +396,7 @@ driver only when Codex becomes its second user.
    back to Claude. The runtime restarts while both accounts are spent. One replacement
    timer makes one return move. All three launches check the opening cast and home against
    Claude's arguments or Codex's thread settings and the Hal environment. This proves the move
-   in memory. [First use](46-first-use.md) covers the desktop.
+   in memory. [First use](48-first-use.md) covers the desktop.
 5. [One capture command](#how-to-take-a-recording) serves Claude and Codex. The
    [fake captures](../../tests/Daoris.Capture.Tests/CodexTests.cs) exercise the findings.
    The [first recording](#the-first-recording) proves the patch holds and command refusals.

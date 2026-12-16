@@ -54,7 +54,7 @@ Run `npm ci` in `src/Daoris.Page` before building `Daoris.Rebuild.slnx`. In a fr
 with forward slashes. Give `CODEX_HOME` a dedicated signed-in account and put the directory containing
 native `codex.exe` on `PATH`. Separate tool directories with semicolons.
 [Hal](45-codex-driver.md#the-launch) adds `SystemRoot` on Windows and supplies no other desktop
-environment. The [signed-in run](46-first-use.md#signed-in-result) used only `hand_back`.
+environment. The [signed-in run](48-first-use.md#signed-in-result) used only `hand_back`.
 Other tools may need additional variables.
 The image behind the startup colour warning in that run is not a Daoris asset.
 
@@ -228,6 +228,6 @@ sizes until Shenora carries them.
 
 Run `npm run dev` in `src/Daoris.Page` for the [gallery](http://localhost:3920/gallery.html).
 `npm run capture` refreshes both languages, both themes and the narrow frame under
-`_fixtures/gallery/captures/`. See [first use and the slice record](46-first-use.md).
+`_fixtures/gallery/captures/`. See [first use and the slice record](48-first-use.md).
 Later Settings adds accounts, roles and permission editing. Layer 5 adds copies, changes,
 checks, reviews and delivery to the same session.
