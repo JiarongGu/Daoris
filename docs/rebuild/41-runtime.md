@@ -92,7 +92,7 @@ A summary takes its own prompt and leaves this queue alone.
 | Input | How it arrives | When it runs |
 |---|---|---|
 | Brief | Pinned with instructions at opening or the first input, whichever comes first | First work turn after the instructions |
-| Message | `session.say` records the body and answers the person | Next eligible turn, unless the driver takes a mid-turn offer |
+| Message | `session.say` records the body and answers the person | Next eligible turn if no offer was made. For an offered message, follow the [mid-turn rules](#mid-turn-offers) |
 | Question | `Work.cs` accepts a role or direct request, keeping its sequence and group | A parked reader needs a place now for role work. Direct work can queue for admission |
 | Answer | `session.answered` carries `Answer to <id>` and the reply, refusal, timeout or interruption | Between turns, waking an idle reader |
 | Helper result | `Completion.cs` pairs the child's close with the parent's act and queues `Helper <id>` with the result or failure | Like an answer, including after a stopped parent resumes |
