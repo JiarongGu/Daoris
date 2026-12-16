@@ -1,4 +1,4 @@
-import { after, test } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -15,12 +15,18 @@ import type { OpenRequest, PressRequest, Row, WindowStatus } from "./src/gen/vie
 // Vite replaces the optimised dependencies as a set. A parallel gallery must never serve this server's set.
 const scratch = join(import.meta.dirname, "../../_fixtures");
 mkdirSync(scratch, { recursive: true });
-const cacheDir = mkdtempSync(join(scratch, "window-vite-"));
-const vite = await createServer({ cacheDir, server: { middlewareMode: true, hmr: false, watch: null }, root: import.meta.dirname });
-after(async () => {
-  await vite.close();
-  rmSync(cacheDir, { recursive: true, force: true, maxRetries: 5 });
-});
+async function loadWindow() {
+  const cacheDir = mkdtempSync(join(scratch, "window-vite-"));
+  try {
+    const vite = await createServer({ cacheDir, server: { middlewareMode: true, hmr: false, watch: null }, root: import.meta.dirname });
+    try {
+      const { Window } = await vite.ssrLoadModule("/src/places/window.tsx");
+      const { setLanguage } = await vite.ssrLoadModule("/src/core/translate.ts");
+      return { Window, setLanguage };
+    } finally { await vite.close(); }
+  } finally { rmSync(cacheDir, { recursive: true, force: true, maxRetries: 5 }); }
+}
+const { Window, setLanguage } = await loadWindow();
 const at = "2026-12-01T04:12:00Z";
 function row(id: string, kind: string, values: Partial<Row> = {}): Row {
   return { id, kind, words: { key: "views." + kind }, version: 1, children: [], acts: [], at, since: at, evidence: { seq: 1 }, ...values };
@@ -143,8 +149,6 @@ test("early changes survive a gap reopen in sequence and old versions cannot rem
 });
 
 async function render(store: Store, language: string) {
-  const { Window } = await vite.ssrLoadModule("/src/places/window.tsx");
-  const { setLanguage } = await vite.ssrLoadModule("/src/core/translate.ts");
   setLanguage(language);
   return renderToStaticMarkup(createElement(Window, { store })).replace(/<[^>]+>/g, " ");
 }
