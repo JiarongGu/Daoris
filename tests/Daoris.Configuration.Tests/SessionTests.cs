@@ -254,7 +254,7 @@ public sealed class SessionTests
         Assert.Equal(Prepared, reply.Kind);
         Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(reply.Body)), reply.Body);
         Assert.Equal(Attrs.None.With("kind", "agent").With("role", "builder").With("place", Value.List(["workspaces/w", "rooms/m"])).With("session", "s")
-            .With("profile", profile.ProfileHash).With("provider", "p"), consumer.Attrs);
+            .With("profile", profile.ProfileHash).With("provider", "p").With("revision", Given.FromBody(reply.Body).Revision), consumer.Attrs);
         await using var session = rig.Kernel.Attach(consumer.Id);
         await using var helper = by == "helper"
             ? rig.Kernel.Attach((await session.SendAdmittedAsync(new Message(Kinds.ConsumerOpen, "work") { Body = """{ "attrs": { "kind": "helper" } }""" })).Made!.Value)

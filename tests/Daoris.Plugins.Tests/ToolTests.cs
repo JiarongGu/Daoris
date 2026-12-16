@@ -24,43 +24,55 @@ public sealed class ToolTests : IAsyncLifetime
     readonly Scripted driver = new(Rig.Provider);
     readonly CancellationToken until = Patience.Token;
     Rig rig = null!;
-    Task running = null!;
+    PluginService plugins = null!;
+    Task? running;
 
-    public async Task InitializeAsync()
+    public Task InitializeAsync() => Open(new());
+
+    async Task Open(Rig.Recorded store)
     {
-        rig = await Rig.Open(Rig.Machine(), drivers: driver);
+        rig = await Rig.Open(store, Rig.Machine(), null, [driver]);
         rig.Files.CreateFolder(FilePath.Parse("/work"));
         await rig.Files.WriteWholeAsync(FilePath.Parse("/work/daoris.json"), Encoding.UTF8.GetBytes(Manifest));
-        var settings = """
-            {"version":1,"repositoryFolder":"/work",
-             "roles":{"reader":{"doors":{"plugin.orchard.pick":false}},"guest":{"doors":{"plugin.orchard.pick":"ask"}}}}
-            """;
+        await Save(Settings);
+        plugins = await PluginService.OpenAsync(rig.Plugins, FakeClock.Lease, rig.Clock, until);
+    }
+
+    const string Settings = """
+        {"version":1,"repositoryFolder":"/work",
+         "roles":{"reader":{"doors":{"plugin.orchard.pick":false}},"guest":{"doors":{"plugin.orchard.pick":"ask"}}}}
+        """;
+
+    async Task Save(string settings, string replaces = "")
+    {
         var saved = await rig.Window.CallAsync(new(ConfigurationService.Write, "settings")
         {
             Request = true, Deadline = rig.Clock.Now + FakeClock.Lease, Body = settings,
-            Attrs = Attrs.None.With("scope", "repositories/garden"),
+            Attrs = Attrs.None.With("scope", "repositories/garden").With("replaces", replaces),
         }, cancel: until);
         Assert.True(saved.Reply?.Message.Kind == ConfigurationService.Written, saved.Reply?.Message.Text);
-        running = (await PluginService.OpenAsync(rig.Plugins, FakeClock.Lease, rig.Clock, until)).RunAsync();
     }
 
     public async Task DisposeAsync()
     {
         await rig.Plugins.DisposeAsync();
         if (running is not null) await running.WaitAsync(until);
+        running = null;
         await rig.DisposeAsync();
     }
 
     async Task<string> StartTool(string role = "writer")
     {
+        running ??= plugins.RunAsync();
         driver.Tools = [(Tool, new { fruit = "苹果" })];
         var start = rig.Starting("pick", role: role);
         var answer = await rig.Window.CallAsync(start with { Attrs = start.Attrs.With("repository", "garden") }, cancel: until);
         return Assert.IsType<Value.Text>(answer.Reply!.Message.Attrs["session"]).V;
     }
 
-    async Task<Handle> Agent(string role, string repo = "garden")
+    async Task<Handle> Agent(string role, string repo = "garden", bool serve = true)
     {
+        if (serve) running ??= plugins.RunAsync();
         var prepared = await rig.Window.CallAsync(new(ConfigurationService.Prepare, role)
         {
             Request = true, Deadline = rig.Clock.Now + FakeClock.Lease,
@@ -123,7 +135,40 @@ public sealed class ToolTests : IAsyncLifetime
         Assert.Equal(Verdict.Denied, (await writer.SendAsync(new("act.own.write@1", "writer"))).Verdict);
         Assert.Equal(Refused, (await other.CallAsync(Call("other"), cancel: until)).Reply?.Message.Kind);
         Assert.Equal(Refused, (await writer.CallAsync(Call("writer", "{}"), cancel: until)).Reply?.Message.Kind);
+        var wrong = await writer.CallAsync(Call("writer", """{"fruit":42}""") with { Key = "wrong-type" }, cancel: until);
+        Assert.Equal(Refused, wrong.Reply?.Message.Kind);
+        Assert.Contains("fruit", wrong.Reply?.Message.Text);
         Assert.DoesNotContain(rig.Record(), m => m.Message.Kind == AdmissionService.Ask);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(AdmissionService.Ask)]
+    [InlineData(HalProtocol.Start)]
+    public async Task A_reload_before_take_or_during_backoff_refuses_the_old_call_even_when_only_the_command_changes(string? pause)
+    {
+        await using var agent = await Agent("writer", serve: pause is not null);
+        rig.Processes.Register("picker", Result());
+        rig.Processes.Register("replacement", Result());
+        var call = Call("writer");
+        if (pause is not null) rig.Store.FailOnce(pause, new Rig.Recorded.Busy());
+        var pending = agent.CallAsync(call, cancel: until);
+        var retry = rig.Clock.Now + TimeSpan.FromMilliseconds(100);
+        if (pause is not null) await rig.Clock.UntilWaiting(retry, until);
+        else await rig.Until(m => m.Message.Kind == Act(Tool));
+        await rig.Files.WriteWholeAsync(FilePath.Parse("/work/daoris.json"), Encoding.UTF8.GetBytes(Manifest.Replace("picker", "replacement")));
+        var hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(Settings)));
+        var deny = pause == AdmissionService.Ask;
+        await Save(deny ? Settings.Replace("reader", "writer") : Settings, hash);
+        running ??= plugins.RunAsync();
+        rig.Clock.Now = retry;
+        var reply = (await pending).Reply?.Message;
+        Assert.Equal(Refused, reply?.Kind);
+        Assert.Contains("revision", reply?.Text, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(rig.Record(), m => m.Message.Kind == HalProtocol.Start);
+        var fresh = call with { Key = "again" };
+        if (deny) Assert.Equal(Verdict.Denied, (await agent.SendAsync(fresh)).Verdict);
+        else Assert.Equal(Done, (await agent.CallAsync(fresh, cancel: until)).Reply?.Message.Kind);
     }
 
     [Fact]
@@ -177,20 +222,81 @@ public sealed class ToolTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_stop_during_admission_backoff_cancels_the_owed_program()
+    public async Task A_stop_cancels_the_owed_program_before_the_driver_finishes_stopping()
     {
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        driver.Interrupting = () => release.Task;
         rig.Store.FailOnce(c => c.Messages.Any(m => m.Message.Kind == AdmissionService.Ask &&
             m.Message.Attrs["kind"] == Value.Of(Demand.ProgramKind)), new Rig.Recorded.Busy());
         var id = await StartTool();
         var due = rig.Clock.Now + TimeSpan.FromMilliseconds(100);
         await rig.Clock.UntilWaiting(due, until);
-        await rig.Call(Stop, id);
+        var stop = rig.Call(Stop, id);
+        try
+        {
+            await driver.Interrupted.WaitAsync(until);
+            await rig.Until(Rig.Became(id, SessionState.Stopping));
+            rig.Clock.Now = due;
+            var call = Assert.Single(rig.Record(), m => m.Message.Kind == Act(Tool));
+            Assert.Equal(Kinds.Ended, rig.Store.Ending(call.Seq)?.Word);
+            var outcome = (await rig.Until(m => m.Message.Kind == ActOutcome && m.Message.Subject == id))[^1];
+            Assert.Equal("Cancelled", Assert.IsType<SessionFact.ActEnded>(SessionFact.Read(outcome.Message)).End.ToString());
+        }
+        finally { release.TrySetResult(); }
+        await stop;
         await rig.Until(Rig.Became(id, SessionState.Stopped));
-        rig.Clock.Now = due;
-        await using var second = await Agent("second");
-        Assert.Equal(Refused, (await second.CallAsync(Call("second", "{}"), cancel: until)).Reply?.Message.Kind);
         Assert.DoesNotContain(rig.Record(), m => m.Message.Kind == AdmissionService.Ask &&
             m.Message.Attrs["kind"] == Value.Of(Demand.ProgramKind));
+    }
+
+    static FakeProgram Result(int code = 0, bool oversized = false) => async (io, ct) =>
+    {
+        var frame = JsonElement.Parse(await new StreamReader(io.Input).ReadToEndAsync(ct));
+        var request = frame.GetProperty("request");
+        var result = oversized ? new string('x', 1 << 20) : "picked";
+        await io.Output.WriteAsync(JsonSerializer.SerializeToUtf8Bytes(new { request, result }), ct);
+        return code;
+    };
+
+    [Theory]
+    [InlineData(7, false, "exit")]
+    [InlineData(0, true, "1 MiB")]
+    public async Task A_matching_result_needs_a_successful_exit_and_bounded_output(int code, bool oversized, string reason)
+    {
+        rig.Processes.Register("picker", Result(code, oversized));
+        await using var agent = await Agent("writer");
+        var answer = (await agent.CallAsync(Call("writer"), cancel: until)).Reply?.Message;
+        Assert.Equal(Refused, answer?.Kind);
+        Assert.Contains(reason, answer?.Text);
+        Assert.Equal(0, rig.Processes.Alive);
+    }
+
+    [Fact]
+    public async Task A_rolled_back_reply_retries_only_the_reply()
+    {
+        rig.Processes.Register("picker", Result());
+        await using var agent = await Agent("writer");
+        rig.Store.FailOnce(Done, new Rig.Recorded.Busy());
+        var pending = agent.CallAsync(Call("writer"), cancel: until);
+        await rig.Advance(TimeSpan.FromMilliseconds(100), pending);
+        Assert.Equal("picked", (await pending).Reply?.Message.Text);
+        Assert.Single(rig.Record(), m => m.Message.Kind == HalProtocol.Start);
+        Assert.Single(rig.Record(), m => m.Message.Kind == Done);
+    }
+
+    [Fact]
+    public async Task Persistent_group_end_failure_cannot_hold_the_reply_past_the_grant()
+    {
+        await DisposeAsync();
+        await Open(new() { Deny = HalProtocol.EndGroup });
+        rig.Processes.Register("picker", Result());
+        await using var agent = await Agent("writer");
+        var pending = agent.CallAsync(Call("writer"), cancel: until);
+        await rig.Clock.UntilWaiting(rig.Clock.Now + TimeSpan.FromMilliseconds(100), until);
+        var ask = Assert.Single(rig.Record(), m => m.Message.Kind == AdmissionService.Ask);
+        rig.Clock.Now += JsonSerializer.Deserialize<Demand>(ask.Message.Body, JsonSerializerOptions.Web)!.Span!.Value;
+        Assert.Equal("picked", (await pending.WaitAsync(TimeSpan.FromSeconds(10))).Reply?.Message.Text);
+        Assert.Single(rig.Record(), m => m.Message.Kind == HalProtocol.Start);
     }
 
     [Fact]

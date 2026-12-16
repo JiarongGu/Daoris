@@ -26,8 +26,10 @@ public sealed class OutsideTests
         return files;
     }
 
-    [Fact]
-    public async Task Reload_reads_beside_the_reader_and_switches_the_live_gate_when_ready()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Reload_reads_beside_the_reader_and_switches_the_live_gate_when_ready(bool write)
     {
         var files = await Files("""{"rules":{"act.edit@1":false}}""");
         await using var rig = await Rig.Open(files);
@@ -42,16 +44,85 @@ public sealed class OutsideTests
             return resume.Task.WaitAsync(Patience.Token);
         };
         await files.WriteWholeAsync(FilePath.Parse("/work/daoris.json"), """{"rules":{"act.publish@1":false}}"""u8.ToArray());
-        await rig.Edit(Repo, Config);
+        var saving = write ? rig.Served(Write, $"scope=repositories/garden replaces={Rig.Sha(Config)}", Config) : null;
+        if (!write) await rig.Edit(Repo, Config);
         try
         {
             await held.Task.WaitAsync(Patience.Token);
             var preview = await rig.Served(Explain, "role=writer repository=garden").WaitAsync(TimeSpan.FromSeconds(10));
             Assert.Equal(here.Revision, Given.FromBody(preview.Body).Revision);
+            var next = await rig.Served(Prepare, "session=t attempt=1 role=writer repository=garden").WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Equal(here.Revision, Given.FromBody(next.Body).Revision);
         }
         finally { resume.TrySetResult(); }
+        if (saving is not null) Assert.Equal(Written, (await saving).Kind);
         Assert.Equal(Changed, (await rig.Told()).Kind);
         Assert.Equal("Denied", await rig.Judged(agent, new("act.publish@1", "s")));
+    }
+
+    [Fact]
+    public async Task Repairing_one_repository_adopts_a_shared_denial_even_after_another_already_loaded_it()
+    {
+        const string shared = """{"version":1,"outsideRules":["/work/shared"]}""";
+        var files = await Rig.Holding(("settings/machine.json", Encoding.UTF8.GetBytes(Machine)),
+            (Repo, """{"version":1,"outsideRules":["/work/shared","/work/extra"]}"""u8.ToArray()),
+            ("settings/repositories/studio.json", Encoding.UTF8.GetBytes(shared)));
+        files.CreateFolder(FilePath.Parse("/work"));
+        var rules = FilePath.Parse("/work/shared");
+        var extra = FilePath.Parse("/work/extra");
+        await files.WriteWholeAsync(rules, "{}"u8.ToArray());
+        await files.WriteWholeAsync(extra, """{"rules":{"act.edit@1":false}}"""u8.ToArray());
+        await using var rig = await Rig.Open(files);
+        async Task<Handle> Agent(string name) => rig.Kernel.Attach(Given.FromBody((await rig.Served(Prepare,
+            $"session={name} attempt=1 role=writer repository={name}")).Body).Consumer!.Value);
+        await using var garden = await Agent("garden");
+        await using var studio = await Agent("studio");
+        async Task<string> Reload()
+        {
+            var answer = await rig.Served(Write, $"scope=machine replaces={Rig.Sha(Machine)}", Machine);
+            Assert.Equal(Written, answer.Kind);
+            return JsonElement.Parse(answer.Body).GetProperty("revision").GetString()!;
+        }
+        await files.DeleteAsync(extra);
+        await files.WriteWholeAsync(rules, """{"rules":{"act.publish@1":false}}"""u8.ToArray());
+        var partial = await Reload();
+        Assert.Equal("Denied", await rig.Judged(studio, new("act.publish@1", "studio")));
+        Assert.Equal("Denied", await rig.Judged(garden, new("act.edit@1", "garden")));
+        Assert.Equal("Admitted", await rig.Judged(garden, new("act.publish@1", "garden")));
+        await files.WriteWholeAsync(extra, """{"rules":{"act.edit@1":false}}"""u8.ToArray());
+        Assert.NotEqual(partial, await Reload());
+        Assert.Equal("Denied", await rig.Judged(garden, new("act.publish@1", "garden")));
+    }
+
+    [Fact]
+    public async Task A_repository_ask_clashing_with_a_later_workspace_denial_blocks_only_its_repository()
+    {
+        var files = await Rig.Holding((Repo, Encoding.UTF8.GetBytes(Config)), ("settings/workspaces/w.json", Encoding.UTF8.GetBytes(Machine)));
+        files.CreateFolder(FilePath.Parse("/work"));
+        await files.WriteWholeAsync(FilePath.Parse("/work/daoris.json"), """{"rules":{"act.publish@1":"ask"}}"""u8.ToArray());
+        await using var rig = await Rig.Open(files);
+        Assert.Equal(Repo, Assert.Single(rig.Record(), m => m.Message.Kind == Rejected).Message.Subject);
+        var refused = await rig.Served(Prepare, "session=a attempt=1 role=reader workspace=w repository=garden");
+        Assert.Equal(Refused, refused.Kind);
+        Assert.Contains("loosen", refused.Text);
+        var other = await rig.Served(Prepare, "session=b attempt=1 role=reader workspace=w repository=studio");
+        Assert.Equal(Prepared, other.Kind);
+        await using var agent = rig.Kernel.Attach(Given.FromBody(other.Body).Consumer!.Value);
+        Assert.Equal("Denied", await rig.Judged(agent, new("act.publish@1", "b")));
+    }
+
+    [Fact]
+    public async Task A_queue_clash_cannot_drop_an_outside_denial_when_there_is_no_snapshot()
+    {
+        var files = await Rig.Holding(("settings/machine.json", """{"version":1,"queues":{"q":"work.a@1"}}"""u8.ToArray()),
+            (Repo, """{"version":1,"repositoryFolder":"/work","queues":{"q":"work.b@1"}}"""u8.ToArray()));
+        files.CreateFolder(FilePath.Parse("/work"));
+        await files.WriteWholeAsync(FilePath.Parse("/work/daoris.json"), """{"rules":{"act.publish@1":false}}"""u8.ToArray());
+        await using var rig = await Rig.Open(files);
+        var reply = await rig.Served(Prepare, "session=s attempt=1 role=writer repository=garden");
+        Assert.Equal(Refused, reply.Kind);
+        Assert.Contains("queues.q", reply.Text);
+        Assert.Equal(Prepared, (await rig.Served(Prepare, "session=t attempt=1 role=writer repository=studio")).Kind);
     }
 
     [Fact]

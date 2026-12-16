@@ -35,7 +35,7 @@ public sealed class PlanTests
     [InlineData("prepare a, prepare a, late a", "register:allow open join:q keep undo:allow | keep | end forget retire:allow")]
     [InlineData("prepare a, accept a, late a, end b", "register:allow open join:q keep undo:allow | - | -")]
     [InlineData("settings none, prepare a, settings allow, end a", "open keep | register:allow switch keep | end forget retire:allow")]
-    [InlineData("prepare a, settings env", "register:allow open join:q keep undo:allow | keep")]
+    [InlineData("prepare a, settings env", "register:allow open join:q keep undo:allow | switch keep")]
     [InlineData("prepare a, prepare b, settings false, settings false",
         "register:allow open join:q keep undo:allow | open join:q keep | register:false switch keep | switch keep retire:allow | - | -")]
     [InlineData("prepare a, settings false, prepare b, settings env",
@@ -86,8 +86,10 @@ public sealed class PlanTests
 
         var attrs = Attrs.None.With("kind", "agent").With("role", "builder").With("place", Value.List(["workspaces/w", "repositories/r"])).With("session", "a");
         string Hash(string word) => Named.Single(n => n.Value == word).Key;
-        Assert.Equal((new Step.Open(attrs.With("profile", Hash("allow")), "subject"), attrs.With("profile", Hash("false"))),
+        Assert.Equal((new Step.Open(attrs.With("profile", Hash("allow")).With("revision", "allow"), "subject"),
+            attrs.With("profile", Hash("false")).With("revision", "false")),
             (open.Steps.OfType<Step.Open>().Single(), switched.Steps.OfType<Step.Switch>().Single().Attrs));
+        Assert.Equal(Value.Of("env"), updated.Steps.OfType<Step.Switch>().Single().Attrs["revision"]);
         var keep = updated.Steps.OfType<Step.Keep>().Single();
         Assert.Equal((live[key].Consumer, "2", "env"), (keep.Session!.Given.Consumer!.Value, keep.Session.Given.Env["A"], keep.Session.Given.Revision));
     }
