@@ -44,6 +44,17 @@ public class CodecTests
     static readonly ActId B = new(2, 7, "b");
 
     [Fact]
+    public void A_read_only_run_can_call_its_offered_status_door_but_no_unoffered_door()
+    {
+        var state = Running with { ReadOnly = true, Doors = Running.Doors.Add("status", DriverContract.Status()) };
+        Reading Call(string door) => Codec.Read(state, Recordings.Mcp("call", $$$$"""
+            {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"{{{{door}}}}","_meta":{"claudecode/toolUseId":"a"}}}
+            """).Wire);
+        Assert.Equal("status", Assert.IsType<ActProposed>(Assert.Single(Call("status").Reports)).Door);
+        Assert.Contains(Call("claim").Reports, report => report is RunEnded);
+    }
+
+    [Fact]
     public void Omitted_mcp_arguments_match_an_empty_observed_input_and_still_need_to_pass_the_schema()
     {
         var state = Running with { Doors = Running.Doors.Add("status", DriverContract.Status()).Add("split", DriverContract.Split()) };

@@ -121,6 +121,21 @@ public sealed class CopiesTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_detached_task_reads_the_branch_tip_without_creating_a_writer_branch()
+    {
+        var request = CopyClient.TakeRequest(Ask, By) with
+        {
+            Body = JsonSerializer.Serialize(new { Ask.Repository, Ask.Task, Ask.Branch, detached = true }, JsonSerializerOptions.Web),
+        };
+        var answer = await caller.CallAsync(request, cancel: Until).WaitAsync(Until);
+        var copy = JsonSerializer.Deserialize<CopyLease>(answer.Reply!.Message.Body, JsonSerializerOptions.Web)!;
+        Assert.Null(copy.Branch);
+        Assert.Equal(Tip, copy.Commit);
+        Assert.Contains(runs, r => r.Arguments.Contains("--detach") && r.Arguments.Contains(Tip));
+        Assert.Null((await Give(copy)).Pending);
+    }
+
+    [Fact]
     public async Task Cancellation_after_commit_cannot_hide_the_lease_from_its_caller()
     {
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Until);

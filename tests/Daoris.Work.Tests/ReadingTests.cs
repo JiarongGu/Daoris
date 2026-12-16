@@ -66,15 +66,16 @@ public sealed class ReadingTests : IAsyncLifetime
         Assert.Equal(Verdict.Admitted, (await Copies.Acknowledge(take.Receipt, new(CopiesService.Done, take.Message.Message.Subject)
             { Body = JsonSerializer.Serialize(value, Wire) }).WaitAsync(until)).Verdict);
 
-    async Task<string> LeaseCopy(bool writer, string commit)
+    async Task<string> LeaseCopy(bool writer, string commit, bool detached = false)
     {
         var take = await Take(writer ? CopiesService.Take : CopiesService.Proof);
         var name = "lease-" + take.Message.Seq;
         var folder = "/agent-home/copies/" + name;
         rig.Files.CreateFolder(FilePath.Parse(folder));
+        if (detached) Assert.True(JsonElement.Parse(take.Message.Message.Body).TryGetProperty("detached", out var flag) && flag.GetBoolean());
         if (!writer) Assert.Equal(commit, JsonElement.Parse(take.Message.Message.Body).GetProperty("commit").GetString());
         await Answer(take, new CopyLease(name, "/work", take.Message.Message.Subject, folder,
-            writer ? "change" : null, writer ? "main" : "change", commit));
+            writer && !detached ? "change" : null, writer ? "main" : "change", commit));
         return folder;
     }
 
@@ -211,9 +212,9 @@ public sealed class ReadingTests : IAsyncLifetime
         Assert.Equal(2, first.Starts.Count);
         Assert.Equal("readyToLand", (await Ask("status", new { task })).GetProperty("delivery").GetString());
         recordsLoop = (await TaskHistory.OpenAsync(rig.Records, rig.Store, Lease, rig.Clock, until)).RunAsync();
-        var checks = await Ask("record", new { repository = "lib", task, kind = "requirements" });
+        var checks = (await Ask("record", new { repository = "lib", task, kind = "requirements" })).GetProperty("entries");
         Assert.Equal(["abc", "def"], checks.EnumerateArray().Select(r => r.GetProperty("commit").GetString()).Distinct());
-        var findings = await Ask("record", new { repository = "lib", task, kind = "findings" });
+        var findings = (await Ask("record", new { repository = "lib", task, kind = "findings" })).GetProperty("entries");
         var earlier = Assert.Single(findings.EnumerateArray(), r => r.GetProperty("commit").GetString() == "abc"
             && r.TryGetProperty("checks", out _));
         var review = earlier.GetProperty("checks")[0].GetProperty("review");
@@ -222,7 +223,7 @@ public sealed class ReadingTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_retrospective_must_read_its_source_as_the_role_then_prove_and_land_its_own_documents_task()
+    public async Task A_read_only_retrospective_must_read_its_source_before_a_separate_writer_proves_and_lands_the_proposal()
     {
         var settings = JsonNode.Parse(Settings)!;
         foreach (var (name, door) in WorkService.Doors.Where(p => p.Key is "status" or "note")
@@ -241,27 +242,52 @@ public sealed class ReadingTests : IAsyncLifetime
         await Ask("note", new { task = source, text = "Lesson {one}" });
         await Ask("status", new { task = source, status = "abandoned" });
         var query = new { repository, task = source };
+        const string change = "Add the lock ordering rule to the handbook.";
+        builder.HandBackText = () => change;
         builder.Tools = [("record", query), ("status", new { status = "done" }),
-            ("note", new { task = source, text = "changed" }), ("record", query), ("status", new { status = "done" })];
+            ("record", new { repository, kind = "notes" }), ("status", new { status = "done" }),
+            ("status", new { task = source }), ("record", query), ("status", new { status = "done" })];
         var proposal = await Ask("retrospective", new { repository, task = source, title = "Document locks", role = "editor" });
-        task = proposal.GetProperty("id").GetString()!;
-        Assert.NotEqual(source, task);
-        var path = await LeaseCopy(true, "base");
+        var review = proposal.GetProperty("id").GetString()!;
+        Assert.NotEqual(source, review);
+        var reading = await LeaseCopy(true, "base", detached: true);
         var denied = await rig.Asked().WaitAsync(until);
         Assert.DoesNotContain("Lesson", builder.Turns.Single().Input.Text);
         Assert.Contains("record", builder.Turns.Single().Input.Text);
         Assert.Contains(source, builder.Turns.Single().Input.Text);
-        Assert.Equal(path, builder.Starts.Single().Folder);
+        var reader = Assert.Single(builder.Starts);
+        Assert.True(reader.ReadOnly);
+        Assert.Equal(Harness.Restricted, reader.Harness);
+        Assert.Equal(["hand_back", "record", "status"], reader.Doors.Keys);
+        Assert.Equal(reading, reader.Folder);
+        builder.Tools = [("status", new { status = "done" })];
         await rig.Answer(denied, "refuse");
-        await rig.Answer(await rig.Asked(denied.Message.Seq).WaitAsync(until), "once");
+        var unrelated = await rig.Asked(denied.Message.Seq).WaitAsync(until);
+        await rig.Answer(unrelated, "once");
+        await rig.Answer(await rig.Asked(unrelated.Message.Seq).WaitAsync(until), "once");
+        await Return(reading);
+        var acts = rig.Record().Where(Rig.Written(ActOutcome, reader.Session))
+            .Select(m => (SessionFact.ActEnded)SessionFact.Read(m.Message)).ToArray();
+        Assert.Equal([ActEnd.Refused, ActEnd.Refused, ActEnd.Done, ActEnd.Refused, ActEnd.Refused,
+            ActEnd.Done, ActEnd.Done, ActEnd.Done], acts.Select(a => a.End));
+        var note = Assert.Single(JsonElement.Parse(acts[5].Result.Text).GetProperty("entries").EnumerateArray(),
+            row => row.TryGetProperty("note", out _));
+        Assert.Equal("Lesson {one}", note.GetProperty("note").GetProperty("text").GetString());
+        var path = await LeaseCopy(true, "base");
         var declaration = """{"checks":[{"name":"review","role":"critic"}],"delivery":{"autoLand":true,"land":"ship"}}""";
         await Pin(declaration);
-        var session = builder.Starts.Single().Session;
-        var acts = rig.Record().Where(Rig.Written(ActOutcome, session))
-            .Select(m => (SessionFact.ActEnded)SessionFact.Read(m.Message)).ToArray();
-        Assert.Equal([ActEnd.Refused, ActEnd.Refused, ActEnd.Refused, ActEnd.Done, ActEnd.Done, ActEnd.Done], acts.Select(a => a.End));
-        var note = Assert.Single(JsonElement.Parse(acts[3].Result.Text).EnumerateArray(), row => row.TryGetProperty("note", out _));
-        Assert.Equal("Lesson {one}", note.GetProperty("note").GetProperty("text").GetString());
+        var writer = Assert.Single(builder.Starts, start => start.Session != reader.Session);
+        Assert.False(writer.ReadOnly);
+        Assert.NotEqual(reading, path);
+        Assert.Equal(path, writer.Folder);
+        Assert.Contains(change, builder.Turns.Last().Input.Text);
+        var board = (await Ask("board", new { repository })).EnumerateArray().ToArray();
+        var documents = Assert.Single(board, item => item.GetProperty("status").GetString() == "checking");
+        task = documents.GetProperty("id").GetString()!;
+        Assert.NotEqual(review, task);
+        Assert.NotEqual(source, task);
+        Assert.Equal("done", (await Ask("status", new { task = review })).GetProperty("status").GetString());
+        Assert.Empty((await Ask("status", new { task = review })).GetProperty("requirements").EnumerateArray());
         await ReadProof();
         await Answer(await Take(CopiesService.Prepare), new LandResult("ready", "base", "abc", "tree", []));
         await Pin(declaration);
@@ -269,7 +295,7 @@ public sealed class ReadingTests : IAsyncLifetime
         await Return(path);
         await rig.Until(Rig.Written("task.returned@1", task)).WaitAsync(until);
         Assert.Equal("done", (await Ask("status", new { task })).GetProperty("status").GetString());
-        var verdict = Assert.Single((await Ask("record", new { repository, task, kind = "verdicts" })).EnumerateArray());
+        var verdict = Assert.Single((await Ask("record", new { repository, task, kind = "verdicts" })).GetProperty("entries").EnumerateArray());
         Assert.Equal("observed", verdict.GetProperty("checks")[0].GetProperty("review").GetProperty("model").GetString());
     }
 

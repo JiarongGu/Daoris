@@ -4,6 +4,7 @@ using Daoris.Copies;
 using Daoris.Host;
 using Daoris.Kernel;
 using Daoris.Kernel.Tests;
+using Daoris.Records;
 using Daoris.Runtime;
 using Daoris.Testing;
 using Xunit;
@@ -28,6 +29,7 @@ public sealed class BoardTests : IAsyncLifetime
         sealed class Busy : Exception;
         internal bool RollBackTake;
         internal bool FaultReturn;
+        internal long? LateReply;
         public override bool IsTransient(Exception failure) => failure is Busy || base.IsTransient(failure);
         public override void Commit(Changes changes)
         {
@@ -42,6 +44,7 @@ public sealed class BoardTests : IAsyncLifetime
                 throw new Busy();
             }
             base.Commit(changes);
+            if (changes.Decisions.Any(d => d.Outcome == "late")) LateReply = changes.Messages.First().Message.Re;
         }
     }
 
@@ -160,6 +163,135 @@ public sealed class BoardTests : IAsyncLifetime
         return bus.Attach(child.Made!.Value);
     }
 
+    [Theory]
+    [InlineData("board")]
+    [InlineData("status")]
+    [InlineData("record")]
+    [InlineData("retrospective")]
+    [InlineData("interval")]
+    [InlineData("checkout")]
+    public async Task Repository_doors_refuse_another_board_before_answering_or_staffing(string door)
+    {
+        const string repository = "lib", title = "Review", role = "editor";
+        var task = await Open();
+        await Ask("status", new { task, status = "abandoned" });
+        await using var agent = await Agent("visitor", door == "checkout" ? repository : "elsewhere");
+        var reader = (await TaskHistory.OpenAsync(records, store, FakeClock.Lease, clock, until)).RunAsync();
+        try
+        {
+            object query = door switch
+            {
+                "board" or "record" => new { repository },
+                "status" => new { task },
+                "retrospective" => new { repository, task, role, title },
+                _ => new { repository, role, title, folder = door == "checkout" ? "/work/foreign" : "/work",
+                    branch = "line", from = clock.Now.AddDays(-1), until = clock.Now },
+            };
+            await Ask(door is "interval" or "checkout" ? "retrospective" : door, query, from: agent, refused: true);
+            Assert.Single((await Ask("board", new { repository })).EnumerateArray());
+        }
+        finally
+        {
+            await records.DisposeAsync();
+            await reader.WaitAsync(until);
+        }
+    }
+
+    [Theory]
+    [InlineData("record")]
+    [InlineData("board")]
+    [InlineData("status")]
+    public async Task A_reused_key_cannot_return_evidence_across_places(string door)
+    {
+        var task = await Open();
+        object input = door == "status" ? new { task } : new { repository = "lib" };
+        var reader = (await TaskHistory.OpenAsync(records, store, FakeClock.Lease, clock, until)).RunAsync();
+        await using (var first = await Agent("owner"))
+            await Ask(door, input, "evidence", first);
+        await Close();
+        await reader.WaitAsync(until);
+        await InitializeAsync();
+        await using var peer = await Agent("peer");
+        await Ask(door, input, "evidence", peer);
+        await using var visitor = await Agent("visitor", "elsewhere");
+        var answer = await visitor.CallAsync(new(Act(door), "caller")
+        {
+            Request = true, Key = "evidence", Deadline = clock.Now + FakeClock.Lease,
+            Body = """{"repository":"elsewhere"}""",
+        }).WaitAsync(until);
+        Assert.Equal(Kinds.Refused, answer.Word);
+        Assert.Null(answer.Reply);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_record_cursor_keeps_the_first_boundary_and_fold_across_pages(bool oneTask)
+    {
+        var task = await Open();
+        var reader = (await TaskHistory.OpenAsync(records, store, FakeClock.Lease, clock, until)).RunAsync();
+        try
+        {
+            var query = new Dictionary<string, object> { ["repository"] = "lib", ["kind"] = "notes", ["limit"] = 2 };
+            if (oneTask) query["task"] = task;
+            foreach (var text in new[] { "a", "b", "c" }) await Ask("note", new { task, text });
+            var first = await Ask("record", query);
+            static IEnumerable<string?> Notes(JsonElement page) => page.GetProperty("entries").EnumerateArray()
+                .Select(r => r.GetProperty("note").GetProperty("text").GetString());
+            Assert.Equal(["a", "b"], Notes(first));
+            await Ask("note", new { task, text = "too late" });
+            query["cursor"] = first.GetProperty("cursor").GetString()!;
+            var last = await Ask("record", query);
+            Assert.Equal(["c"], Notes(last));
+            Assert.False(last.TryGetProperty("cursor", out _));
+            query["cursor"] = "bad";
+            await Ask("record", query, refused: true);
+        }
+        finally
+        {
+            await records.DisposeAsync();
+            await reader.WaitAsync(until);
+        }
+    }
+
+    [Fact]
+    public async Task Withdrawing_during_a_record_fold_frees_the_only_take_without_a_late_reply()
+    {
+        var task = await Open();
+        await Ask("note", new { task, text = Brief });
+        using var resume = new ManualResetEventSlim();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        IEnumerable<TaskHistory> Project(IEnumerable<Stored> facts)
+        {
+            var board = new Board();
+            foreach (var fact in facts)
+            {
+                if (started.TrySetResult()) resume.Wait(until);
+                if (TaskHistory.Apply(board, fact) is { } row) yield return row;
+            }
+        }
+        var reader = (await RecordService.OpenAsync(records, store, Board.Watched, Project, FakeClock.Lease, clock, until)).RunAsync();
+        try
+        {
+            using var cancel = new CancellationTokenSource();
+            var pending = window.CallAsync(new(Act("record"), "caller") { Request = true, Deadline = clock.Now + FakeClock.Lease,
+                Body = """{"repository":"lib"}""" }, cancel: cancel.Token);
+            await started.Task.WaitAsync(until);
+            cancel.Cancel();
+            var ended = await pending.WaitAsync(until);
+            Assert.Equal(Kinds.Ended, ended.Word);
+            resume.Set();
+            await Ask("record", new { repository = "lib" }).WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.NotEqual(ended.Seq, store.LateReply);
+        }
+        finally
+        {
+            resume.Set();
+            await records.DisposeAsync();
+            await reader.WaitAsync(until);
+        }
+    }
+
     [Fact]
     public async Task Record_reads_admitted_facts_in_order_after_restart_with_a_half_open_interval_and_the_sessions_place()
     {
@@ -189,14 +321,14 @@ public sealed class BoardTests : IAsyncLifetime
             await using var agent = await Agent("reader");
             const string repository = "lib";
             var query = new { repository, from, until = end, kind = "notes" };
-            var facts = (await Ask("record", query, from: agent)).EnumerateArray().ToArray();
+            var facts = (await Ask("record", query, from: agent)).GetProperty("entries").EnumerateArray().ToArray();
             Assert.Equal([Brief, "second"], facts.Select(f => f.GetProperty("note").GetProperty("text").GetString()));
             Assert.Equal("session:12", facts[0].GetProperty("note").GetProperty("author").GetString());
             Assert.Equal(from, facts[0].GetProperty("at").GetDateTimeOffset());
             Assert.True(facts[0].GetProperty("seq").GetInt64() < facts[1].GetProperty("seq").GetInt64());
-            var proof = Assert.Single((await Ask("record", new { repository, task, kind = "landings" })).EnumerateArray());
+            var proof = Assert.Single((await Ask("record", new { repository, task, kind = "landings" })).GetProperty("entries").EnumerateArray());
             Assert.Equal("witness", proof.GetProperty("landing").GetProperty("head").GetString());
-            Assert.Empty((await Ask("record", new { repository, task = other })).EnumerateArray());
+            Assert.Empty((await Ask("record", new { repository, task = other })).GetProperty("entries").EnumerateArray());
             await Ask("record", new { repository = "elsewhere" }, from: agent, refused: true);
             foreach (var input in new object[] { new { repository, from = end, until = from }, new { repository, kind = "reply" },
                 new { repository, from = "yesterday" }, new { repository, author = "person" } })
@@ -584,6 +716,7 @@ public sealed class BoardTests : IAsyncLifetime
         await Retry();
         await HandOff(await Take(copies, CopiesService.Take), "week");
         var start = await StartIn("week", opened.GetProperty("brief").GetString()!, "editor");
+        Assert.Equal(Value.Of("true"), start.Message.Message.Attrs["readOnly"]);
         var source = opened.GetProperty("retrospective");
         RunDoor.Of("record", Records.RecordService.Door).ReadInput(source);
         Assert.Equal(span.from, source.GetProperty("from").GetDateTimeOffset());
@@ -868,7 +1001,8 @@ public sealed class BoardTests : IAsyncLifetime
         var request = JsonSerializer.Deserialize<CopyRequest>(take.Message.Message.Body, Wire)!;
         Assert.Equal(("/work", branch), (request.Repository, request.Branch));
         Assert.True(branches.Add(request.Task), "A returned branch still exists");
-        var copy = new CopyLease(lease, "/work", request.Task, $"/agent-home/copies/{lease}", $"daoris/{request.Task}", branch, "tip");
+        var detached = JsonElement.Parse(take.Message.Message.Body).TryGetProperty("detached", out var flag) && flag.GetBoolean();
+        var copy = new CopyLease(lease, "/work", request.Task, $"/agent-home/copies/{lease}", detached ? null : $"daoris/{request.Task}", branch, "tip");
         return new("copies.done@1", request.Task) { Body = JsonSerializer.Serialize(copy, Wire) };
     }
 
