@@ -153,15 +153,12 @@ public sealed class Group : IGroup
         }
     }
 
-    internal Func<Task>? Terminated { get; init; }
-
     async Task End(GroupDeadline deadline)
     {
         if (last is null)
         {
             var roots = Running();
             place.Terminate(roots);   // even when the last root has already exited
-            if (Terminated is { } terminated) await terminated().ConfigureAwait(false);
             await deadline.WaitAsync(Task.WhenAll(roots.Select(tree => tree.Exited)));
 
             Group[] inner;

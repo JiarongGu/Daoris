@@ -477,23 +477,27 @@ public sealed class HalServiceTests
     [Fact]
     public async Task An_end_cannot_overtake_the_open_on_its_own_name()
     {
-        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        await using var rig = await Rig.Open(many: 3, around: p => new Loose(p)
-        {
-            Opening = () => { entered.SetResult(); return resume.Task.WaitAsync(Patience.Token); },
-        });
+        Loose loose = null!;
+        await using var rig = await Rig.Open(many: 2, around: p => loose = new Loose(p) { HoldOpen = true });
         var open = rig.Hal.OpenGroupAsync("launch", rig.Until);
-        await entered.Task.WaitAsync(Patience.Token);
+        await loose.Began.WaitAsync(Patience.Token);
+        var taken = rig.Store.EndTaken();
         var end = rig.Hal.EndGroupAsync("launch", rig.Until);
         try
         {
-            Assert.True((await rig.Hal.StatAsync("/work", rig.Until).WaitAsync(Patience.Token)).Done);
+            await taken;
             Assert.False(end.IsCompleted);
         }
-        finally { resume.TrySetResult(); }
+        finally { loose.LetGo(); }
         Assert.True((await open.WaitAsync(Patience.Token)).Done);
         Assert.True((await end.WaitAsync(Patience.Token)).Done);
+        var record = rig.Record();
+        int Answer(string kind)
+        {
+            var request = record.FindIndex(m => m.Kind == kind) + 1;
+            return record.FindIndex(m => m.Kind == HalProtocol.Done && m.Re == request);
+        }
+        Assert.InRange(Answer(HalProtocol.OpenGroup), 0, Answer(HalProtocol.EndGroup) - 1);
         Assert.Equal(Fault.NotFound, (await rig.Hal.KillGroupAsync("launch", rig.Until)).Fault);
     }
 
@@ -503,12 +507,13 @@ public sealed class HalServiceTests
     [InlineData("end")]
     public async Task A_failed_disposal_keeps_the_name_through_a_sweep_or_withdrawal(string cause)
     {
+        Loose loose = null!;
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var attempts = 0;
-        await using var rig = await Rig.Open(around: p => new Loose(p)
+        await using var rig = await Rig.Open(around: p => loose = new Loose(p)
         {
-            Opening = cause == "open" ? () => { entered.TrySetResult(); return resume.Task.WaitAsync(Patience.Token); } : null,
+            HoldOpen = cause == "open",
             Releasing = async () =>
             {
                 if (Interlocked.Increment(ref attempts) != 1) return;
@@ -533,11 +538,12 @@ public sealed class HalServiceTests
             var pending = Answer();
             try
             {
-                Assert.Same(entered.Task, await Task.WhenAny(entered.Task, pending).WaitAsync(Patience.Token));
+                var held = cause == "open" ? loose.Began : entered.Task;
+                Assert.Same(held, await Task.WhenAny(held, pending).WaitAsync(Patience.Token));
                 cancel.Cancel();
                 Assert.Equal(Fault.Ended, (await pending.WaitAsync(Patience.Token)).Fault);
             }
-            finally { resume.SetResult(); }
+            finally { loose.LetGo(); resume.SetResult(); }
         }
         Assert.Equal(Fault.Taken, (await rig.Hal.OpenGroupAsync("launch", rig.Until)).Fault);
         Assert.True((await rig.Hal.EndGroupAsync("launch", rig.Until)).Done);
@@ -644,7 +650,7 @@ public sealed class HalServiceTests
     public async Task A_group_end_waits_for_a_withdrawn_start_through_its_rejected_reply()
     {
         Loose loose = null!;
-        await using var rig = await Rig.Open(many: 3, around: processes => loose = new Loose(processes, hold: true));
+        await using var rig = await Rig.Open(many: 2, around: processes => loose = new Loose(processes, hold: true));
         var hal = rig.Hal;
         var group = (await hal.OpenGroupAsync("launch", rig.Until)).Value!.Group;
         using var withdraw = new CancellationTokenSource();
@@ -655,8 +661,9 @@ public sealed class HalServiceTests
             await loose.Began.WaitAsync(Patience.Token);
             withdraw.Cancel();
             Assert.Equal(Fault.Ended, (await start.WaitAsync(Patience.Token)).Fault);
+            var taken = rig.Store.EndTaken();
             end = hal.EndGroupAsync(group, rig.Until);
-            Assert.True((await hal.StatAsync("/work", rig.Until).WaitAsync(Patience.Token)).Done);   // read after the end
+            await taken;
             Assert.False(end.IsCompleted);
         }
         finally { loose.LetGo(); }
@@ -1031,16 +1038,14 @@ public sealed class HalServiceTests
         public void LetGo() => go.TrySetResult();
     }
 
-    /// <summary>Hand the test each tree started. The platform operations are synchronous, so hold their replies
-    /// after the operation and before Hal acknowledges it.</summary>
+    /// <summary>Hold the synchronous platform call before Hal can register its resource. Hand the test each started tree.</summary>
     sealed class Loose(IProcesses inner, bool hold = false) : IProcesses
     {
         readonly Channel<ITree> trees = Channel.CreateUnbounded<ITree>();
         readonly TaskCompletionSource began = new(TaskCreationOptions.RunContinuationsAsynchronously), go = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public Func<StartSpec, bool> EndsFirst { get; init; } = _ => false;
-        public Func<Task>? Opening { get; init; }
-        Task? finished;
+        public bool HoldOpen { get; init; }
         public Action? Measuring { get; set; }
         public Func<Task>? Releasing { get; init; }
 
@@ -1048,12 +1053,10 @@ public sealed class HalServiceTests
 
         public void LetGo() => go.TrySetResult();
 
-        public Task BeforeAnswer(string kind)
+        void Pause()
         {
-            if (kind == HalProtocol.OpenGroup && Opening is not null) return Opening();
-            if (kind != HalProtocol.Start) return Task.CompletedTask;
             began.TrySetResult();
-            return (hold ? go.Task : finished ?? Task.CompletedTask).WaitAsync(Patience.Token);
+            go.Task.Wait(Patience.Token);
         }
 
         public Task<ITree> Next() => trees.Reader.ReadAsync(Patience.Token).AsTask();
@@ -1062,18 +1065,23 @@ public sealed class HalServiceTests
 
         StartResult Start(IProcesses place, StartSpec spec)
         {
+            if (hold) Pause();
             var started = place.Start(spec);
             if (started is StartResult.Started { Tree: var tree })
             {
                 trees.Writer.TryWrite(tree);
-                if (EndsFirst(spec)) finished = tree.Exited;
+                if (EndsFirst(spec)) tree.Exited.Wait(Patience.Token);
             }
             return started;
         }
 
         public IReadOnlyDictionary<string, string> RequiredEnvironment => inner.RequiredEnvironment;
 
-        public IGroup OpenGroup() => new Handing(inner.OpenGroup(), this);
+        public IGroup OpenGroup()
+        {
+            if (HoldOpen) Pause();
+            return new Handing(inner.OpenGroup(), this);
+        }
 
         /// <summary>A group as it is, handing the test each tree started in it and in its groups.</summary>
         sealed class Handing(IGroup group, Loose owner) : IGroup
@@ -1162,7 +1170,6 @@ public sealed class HalServiceTests
             var platform = around?.Invoke(processes) ?? processes;
             Service = await HalService.OpenAsync(HalHandle, Files, platform, Load, many, FakeClock.Lease, Clock);
             wrapper = platform as Loose;
-            if (wrapper is not null) Service.BeforeAnswer = wrapper.BeforeAnswer;
             loops.Add((HalHandle, serve ? Service.RunAsync() : Task.CompletedTask));
             asker = kernel.Attach(caller);
             Hal = new HalClient(asker);
@@ -1266,6 +1273,9 @@ public sealed class HalServiceTests
         {
             get { lock (gate) return count; }
         }
+
+        public Task EndTaken() => Until(c => c.Taken.Any(t =>
+            t.Group == HalService.Acts && Get(t.Seq)?.Message.Kind == HalProtocol.EndGroup));
 
         /// <summary>Until a commit from now on that <paramref name="which"/> picks is in.</summary>
         public Task Until(Func<Changes, bool> which)

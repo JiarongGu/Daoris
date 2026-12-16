@@ -137,8 +137,6 @@ public sealed class HalService
         _ => false,
     };
 
-    internal Func<string, Task>? BeforeAnswer { get; set; }
-
     /// <summary>Acknowledges the take with the answer, which the kernel makes about the asker, then tells the act whether the answer was accepted; an
     /// acknowledgement that throws is told as not accepted.</summary>
     async Task Answer(Read read, Reply reply)
@@ -147,7 +145,6 @@ public sealed class HalService
         var subject = read.Message.Message.Subject;
         try
         {
-            if (BeforeAnswer is { } ready) await ready(read.Message.Message.Kind).ConfigureAwait(false);
             accepted = (await handle.Acknowledge(read.Receipt, reply.Fault is { } fault
                 ? new Message(HalProtocol.Fault, subject) { Attrs = Attrs.None.With(HalProtocol.AttrNames.Fault, fault), Text = reply.Said.ReplaceLineEndings(" ") }
                 : new Message(HalProtocol.Done, subject) { Body = reply.Said }, reply.Beside).ConfigureAwait(false)).Verdict == Verdict.Admitted;

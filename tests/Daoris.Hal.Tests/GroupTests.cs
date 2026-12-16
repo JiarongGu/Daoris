@@ -153,20 +153,26 @@ public sealed class GroupTests
     {
         using var until = new CancellationTokenSource(Bound);
         var killing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var resume = new ManualResetEventSlim();
         var attempts = 0;
-        var place = new CountingPlace { OnTerminate = _ => attempts++ };
-        var group = new Group(place, Origin, clock)
+        var place = new CountingPlace { OnTerminate = _ =>
         {
-            Terminated = () => { killing.TrySetResult(); return resume.Task.WaitAsync(until.Token); }
-        };
+            if (Interlocked.Increment(ref attempts) != 1) return;
+            killing.SetResult();
+            resume.Wait(until.Token);
+        } };
+        var group = new Group(place, Origin, clock);
         var first = group.EndAsync(new GroupDeadline(clock));
-        await killing.Task.WaitAsync(until.Token);
-        clock.Now += TimeSpan.FromSeconds(1);
-        await Assert.ThrowsAsync<TimeoutException>(() => first.WaitAsync(until.Token));
-        var retry = group.EndAsync(new GroupDeadline(clock));
-        try { Assert.False(retry.IsCompleted); }
-        finally { resume.SetResult(); }
+        Task retry;
+        try
+        {
+            await killing.Task.WaitAsync(until.Token);
+            clock.Now += TimeSpan.FromSeconds(1);
+            await Assert.ThrowsAsync<TimeoutException>(() => first.WaitAsync(until.Token));
+            retry = group.EndAsync(new GroupDeadline(clock));
+            Assert.False(retry.IsCompleted);
+        }
+        finally { resume.Set(); }
         await retry.WaitAsync(until.Token);
         Assert.Equal(2, attempts);
         Assert.True(place.Released);
