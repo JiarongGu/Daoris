@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Text.Json;
 using Daoris.Configuration;
 using Daoris.Runtime;
+using Daoris.Runtime.Protocol;
 using Xunit;
 
 namespace Daoris.Driver.Codex.Tests;
@@ -55,7 +56,7 @@ public abstract class Rows : Testing.CodexRows
         Reply(Thread(Checked(level, launch, os)), new { data = Array.Empty<object>() });
 
     protected static Reading Begin(Protocol? prior = null, int number = 7, string id = turnId) =>
-        Reply(Codec.Turn(prior ?? Open().State, number, new(number, Entry.Message, "go"), "client"), new { turn = WireTurn("inProgress", id: id) });
+        Reply(Codec.Turn(prior ?? Open().State, number, new(number, Entry.Message, "go", From: RuntimeProtocol.Person), "client"), new { turn = WireTurn("inProgress", id: id) });
     protected static Reading End(Protocol state, string status = "completed", object? error = null, string id = turnId) =>
         Codec.Read(state, Event("TurnCompletedNotification", new { threadId, turn = WireTurn(status, error, id) }));
 

@@ -4,6 +4,7 @@ using Daoris.Captures.Codex;
 using Daoris.Configuration;
 using Daoris.Driver.Codex;
 using Daoris.Runtime;
+using Daoris.Runtime.Protocol;
 using Xunit;
 using static Daoris.Runtime.Report;
 
@@ -64,8 +65,8 @@ sealed class Captured(Recording tape)
                     var text = p!["input"]![0]!["text"]!.ToString();
                     var client = p["clientUserMessageId"]!.ToString();
                     if (method == "turn/start") Turns.Add((index, []));
-                    state = Apply(method == "turn/start" ? Codec.Turn(state, ++turn, new(turn, Entry.Message, text), client)
-                        : Codec.Say(state, turn, new(turn + 1, Entry.Message, text), client));
+                    state = Apply(method == "turn/start" ? Codec.Turn(state, ++turn, new(turn, Entry.Message, text, From: RuntimeProtocol.Person), client)
+                        : Codec.Say(state, turn, new(turn + 1, Entry.Message, text, From: RuntimeProtocol.Person), client));
                 }
                 if (frame["result"]?["success"] != null)
                     state = Apply(Codec.Result(state, Reports.OfType<ActProposed>().Last().Act, ActEnd.Done,

@@ -266,7 +266,7 @@ public sealed class CompactionTests
             new SessionFact.ActEnded("s", act, ActEnd.Done, new(2, Entry.ActResult, result)),
             new SessionFact.Entered("s", new(3, Entry.Thought, "idea", Tokens: thoughtTokens)),
             new SessionFact.TurnEnded("s", 1, 1, Ran, "yielded"),
-            new SessionFact.Entered("s", new(4, Entry.Message, "next")),
+            new SessionFact.Entered("s", new(4, Entry.Message, "next", From: Person)),
             new SessionFact.TurnStarted("s", 1, 2, 4), new SessionFact.TurnRan("s", 1, 2, Ran));
     }
 
@@ -286,8 +286,8 @@ public sealed class CompactionTests
     public void A_small_offer_cannot_hide_pressure_from_a_larger_missed_message()
     {
         var session = Rig.Fold(WithOldResult(new string('r', 1200)),
-            new SessionFact.Entered("s", new(5, Entry.Message, "small"), 2),
-            new SessionFact.Entered("s", new(6, Entry.Message, new string('m', 900)), 2),
+            new SessionFact.Entered("s", new(5, Entry.Message, "small", From: Person), 2),
+            new SessionFact.Entered("s", new(6, Entry.Message, new string('m', 900), From: Person), 2),
             new SessionFact.Deferred("s", 6));
         var plan = WindowLimit.Plan(session, session.Assemble());
         Assert.Equal(225, Assert.Single(plan.Changes).Why.Next);
@@ -297,7 +297,7 @@ public sealed class CompactionTests
     [Fact]
     public void Only_an_explicit_miss_adds_the_offer_to_compaction_pressure()
     {
-        var offer = new Entry(5, Entry.Message, new string('m', 800));
+        var offer = new Entry(5, Entry.Message, new string('m', 800), From: Person);
         var session = Session.Fold(WithOldResult(new string('r', 600), 250), new SessionFact.Entered("s", offer, 2));
         Assert.Equal("heads", Assert.Single(WindowLimit.Plan(session, session.Assemble()).Changes).Step);
         session = Session.Fold(session, new SessionFact.Deferred("s", offer.N));
@@ -330,7 +330,7 @@ public sealed class CompactionTests
             new SessionFact.ActEnded("s", act, ActEnd.Done, new(3, Entry.ActResult, result)),
             new SessionFact.Entered("s", new(4, step == "thoughts" ? Entry.Thought : Entry.Said, "later")),
             new SessionFact.TurnEnded("s", 2, 2, Ran, "yielded"),
-            new SessionFact.Entered("s", new(5, Entry.Message, "more")),
+            new SessionFact.Entered("s", new(5, Entry.Message, "more", From: Person)),
             new SessionFact.TurnStarted("s", 2, 3, 5),
             new SessionFact.TurnRan("s", 2, 3, Ran), new SessionFact.Filled("s", 2, new(3, 450, 32_000, "asked")));
 
@@ -354,7 +354,7 @@ public sealed class CompactionTests
                 : new SessionFact.Requested("child", "builder", new(), "work", "review", null, new("s", act)),
             new SessionFact.Entered("s", new(3, Entry.Said, "old")),
             new SessionFact.TurnEnded("s", 1, 1, Ran, "yielded"),
-            new SessionFact.Entered("s", new(4, Entry.Message, "next")),
+            new SessionFact.Entered("s", new(4, Entry.Message, "next", From: Person)),
             new SessionFact.TurnStarted("s", 1, 2, 4),
             new SessionFact.TurnRan("s", 1, 2, Ran), new SessionFact.Filled("s", 1, new(2, 450, 32_000, "asked")));
         var plan = WindowLimit.Plan(s, s.Assemble());

@@ -71,7 +71,7 @@ public abstract class DriverContract : IRunSink
                         Assert.Equal((n, "interrupted"), (end.Turn, end.Reason));
                         if (card.MidTurn)
                         {
-                            await run.Say(n, new Entry(3, Entry.Message, "late"), ct).WaitAsync(ct);
+                            await run.Say(n, new Entry(3, Entry.Message, "late", From: RuntimeProtocol.Person), ct).WaitAsync(ct);
                             Assert.Equal(3, (await Next<Report.SayNotTaken>()).Entry);
                         }
                     }

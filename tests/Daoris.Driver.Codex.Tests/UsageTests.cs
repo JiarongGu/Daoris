@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Daoris.Runtime;
+using Daoris.Runtime.Protocol;
 using Xunit;
 using static Daoris.Runtime.Report;
 
@@ -80,7 +81,7 @@ public sealed class UsageTests : Rows
             return history.State;
         }
         var ready = replay == "idle" ? Replayed(Open().State) : Resume();
-        var sent = Codec.Turn(ready, 7, new(1, Entry.Message, "go"), "client");
+        var sent = Codec.Turn(ready, 7, new(1, Entry.Message, "go", From: RuntimeProtocol.Person), "client");
         if (replay == "before") sent = sent with { State = Replayed(sent.State) };
         var active = Reply(sent, new { turn = WireTurn("inProgress") }).State;
         if (replay == "after") active = Replayed(active);

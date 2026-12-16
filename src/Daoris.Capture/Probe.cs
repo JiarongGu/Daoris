@@ -108,7 +108,7 @@ abstract class Probe(int number, string folder, string model, TimeSpan hold, IFi
                 var n = step.Number;
                 Trial trial;
                 lock (gate) trials.Add(trial = new(step, lines.Count));
-                await run.Turn(n, new(n + extra, Runtime.Entry.Message, step.Prompt), limit.Token);
+                await run.Turn(n, new(n + extra, Runtime.Entry.Message, step.Prompt, From: RuntimeProtocol.Person), limit.Token);
                 if (step.Steer != null) extra++;
                 if (!await Drive(run, trial, limit.Token)) return;
             }

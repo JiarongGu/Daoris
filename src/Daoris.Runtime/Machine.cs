@@ -180,8 +180,8 @@ public static partial class Machine
             Verb.Resume => s.State == Stopping ? Nothing : new([], [Prepare(s)]),
             Verb.ChangeLimit change => ChangeLimit(s, change, choice),
             Verb.Say say => Number(s, Entry.Message, say.Text, (ready, entry) =>
-                Then(ready, verb, new SessionFact.Entered(s.Id, entry with { From = say.From, OperationId = say.OperationId },
-                    midTurn && s.Turning && !s.Summarising ? s.Turn : null), attached)),
+                Then(ready, verb, new SessionFact.Entered(s.Id, entry with { OperationId = say.OperationId },
+                    midTurn && s.Turning && !s.Summarising ? s.Turn : null), attached), say.From),
             Verb.Interrupt => new([], [new Do.Interrupt(s.Turn)]),
             Verb.Stop => Moved(s, Stopped),
             _ => throw new ArgumentException($"{verb} is no verb", nameof(verb)),
@@ -281,13 +281,12 @@ public static partial class Machine
 
     // Inputs can arrive before an opening commits. Project the same pins
     // preparation would write before assigning a number or choosing a turn.
-    static Step Number(Session s, string kind, string text, Func<Session, Entry, Step> append)
+    static Step Number(Session s, string kind, string text, Func<Session, Entry, Step> append, string? from = null)
     {
-        if (s.PendingBrief is null) return append(s, Next(s, kind, text));
         var pins = FirstEntries(s);
         var ready = pins.After(s);
-        var step = append(ready, Next(ready, kind, text));
-        return step with { Written = [.. pins.Written, .. step.Written] };
+        var step = append(ready, new(ready.NextNumber, kind, text, From: from));
+        return pins.Written.IsEmpty ? step : step with { Written = [.. pins.Written, .. step.Written] };
     }
 
     static Step FirstEntries(Session s)

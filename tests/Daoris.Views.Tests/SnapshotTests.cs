@@ -232,8 +232,8 @@ public sealed class SnapshotTests
         Send(new Entered("a", new(1, Entry.Brief, "ask")));
         Send(new RunOpened("a", 1, new("p"), null, Opening.Cold, Seeding.Native, [], 100, 0));
         Send(new TurnStarted("a", 1, 1, 1));
-        Send(new Entered("a", new(2, Entry.Message, "first"), 1));
-        Send(new Entered("a", new(3, Entry.Message, "second"), 1));
+        Send(new Entered("a", new(2, Entry.Message, "first", From: RuntimeProtocol.Person), 1));
+        Send(new Entered("a", new(3, Entry.Message, "second", From: RuntimeProtocol.Person), 1));
         Send(new Requested("b", "reader", new(), "work", "read", null));
         var opened = views.Open(new("session/a")).Rows;
         var pending = opened.Single(r => r.Id == "session/a").Queue!;
@@ -266,8 +266,8 @@ public sealed class SnapshotTests
             new Requested("s", "builder", new(), "work", "build", null),
             new Entered("s", new(1, Entry.Brief, "build")),
             new RunOpened("s", 1, new("p"), null, Opening.Cold, Seeding.Native, [], 100, 0),
-            new TurnStarted("s", 1, 1, 1), new Entered("s", new(2, Entry.Message, "queued")),
-            new Entered("s", new(3, Entry.Message, "offered"), 1), new TurnEnded("s", 1, 1, null, "yielded"),
+            new TurnStarted("s", 1, 1, 1), new Entered("s", new(2, Entry.Message, "queued", From: RuntimeProtocol.Person)),
+            new Entered("s", new(3, Entry.Message, "offered", From: RuntimeProtocol.Person), 1), new TurnEnded("s", 1, 1, null, "yielded"),
             new RunClosed("s", 1, "finished", RunCause.Runtime), new Closed("s", "built"), new Became("s", SessionState.Done),
         ];
         foreach (var fact in facts) fold(fact.ToMessage());
@@ -328,7 +328,7 @@ public sealed class SnapshotTests
         var (views, fold) = Watch();
         var act = new ActId(1, 1, "return");
         (string Name, Verb Verb)[] presses = [
-            ("send", new Verb.Say("wake")), ("interrupt", new Verb.Interrupt()), ("stop", new Verb.Stop()), ("resume", new Verb.Resume()),
+            ("send", new Verb.Say("wake", RuntimeProtocol.Person)), ("interrupt", new Verb.Interrupt()), ("stop", new Verb.Stop()), ("resume", new Verb.Resume()),
         ];
         SessionFact[] facts = [
             new Requested("s", "builder", new(), "/work/s", "build", null),
@@ -336,7 +336,7 @@ public sealed class SnapshotTests
             new RunOpening("s", 1, 1, "first"),
             new Became("s", SessionState.WaitingOnPerson), new Waiting("s", null, null, true, 1, default),
             new RunWaiting("s", 1),
-            new Entered("s", new(1, Entry.Message, "wake")), new Became("s", SessionState.Starting),
+            new Entered("s", new(1, Entry.Message, "wake", From: RuntimeProtocol.Person)), new Became("s", SessionState.Starting),
             new RunOpened("s", 1, new("p"), null, Opening.Cold, Seeding.Native, [], 100, 0),
             new TurnStarted("s", 1, 1, 1), new Became("s", SessionState.Working),
             new ActIntended("s", act, ActClass.Door, Session.HandBack, "done", Catch.Decided), new Became("s", SessionState.Acting),
@@ -401,7 +401,7 @@ public sealed class SnapshotTests
             new ActIntended("a", act, ActClass.Other, null, "input", Catch.Seen),
             new ActEnded("a", act, ActEnd.Done, new(2, Entry.ActResult, "result", "kept")),
             new Entered("a", new(3, Entry.Thought, "thinking")),
-            new Entered("a", new(4, Entry.Message, "next"), 1), new Deferred("a", 4),
+            new Entered("a", new(4, Entry.Message, "next", From: RuntimeProtocol.Person), 1), new Deferred("a", 4),
             new Trimmed("a", 1, 1, "thoughts", new(90, 0, 80, null), [new(3, 3)]),
             new Trimmed("a", 1, 1, "heads", new(90, 0, 80, null), [new(2, 2, 5)], Head: 3, Cast: ask, Ran: new(1, "provider", null, "trim", null)),
             new Deferred("a", 5), // Exercise a pending number with no transcript row.

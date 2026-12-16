@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Threading.Channels;
 using FilePath = Daoris.Hal.FilePath;
 using Daoris.Runtime;
+using Daoris.Runtime.Protocol;
 using Daoris.Testing;
 using Xunit;
 using static Daoris.Runtime.Report;
@@ -58,7 +59,7 @@ public sealed class RunTests : Rows, IRunSink, IAsyncLifetime
             await s.Send(JsonSerializer.Serialize(new { id = steer.Field("id"), result = new { turnId } }));
         });
         await Next<Ran>();
-        await run.Say(7, new(2, Entry.Message, "extra"), ct);
+        await run.Say(7, new(2, Entry.Message, "extra", From: RuntimeProtocol.Person), ct);
         await run.DisposeAsync().AsTask().WaitAsync(ct);
         server.Verify();
         Assert.Equal(new SayTaken(2), await Next<SayTaken>());
@@ -95,14 +96,14 @@ public sealed class RunTests : Rows, IRunSink, IAsyncLifetime
             await s.Finish();
         });
         await Next<Ran>();
-        await run.Say(6, new(2, Entry.Message, "wrong turn"), ct);
+        await run.Say(6, new(2, Entry.Message, "wrong turn", From: RuntimeProtocol.Person), ct);
         Assert.Equal(new SayNotTaken(2), await Next<SayNotTaken>());
-        await run.Say(7, new(3, Entry.Message, "one"), ct);
-        await run.Say(7, new(4, Entry.Message, "two"), ct);
-        await run.Say(7, new(5, Entry.Message, "three"), ct);
+        await run.Say(7, new(3, Entry.Message, "one", From: RuntimeProtocol.Person), ct);
+        await run.Say(7, new(4, Entry.Message, "two", From: RuntimeProtocol.Person), ct);
+        await run.Say(7, new(5, Entry.Message, "three", From: RuntimeProtocol.Person), ct);
         Assert.Equal(new SayTaken(4), await Next<SayTaken>());
         await Next<TurnEnded>();
-        await run.Turn(8, new(6, Entry.Message, "next"), ct);
+        await run.Turn(8, new(6, Entry.Message, "next", From: RuntimeProtocol.Person), ct);
         Assert.Equal(8, (await Next<Ran>()).Turn);
         Assert.Equal(new SayNotTaken(5), await Next<SayNotTaken>());
         Assert.Equal(new SayTaken(3), await Next<SayTaken>());
@@ -136,7 +137,7 @@ public sealed class RunTests : Rows, IRunSink, IAsyncLifetime
         Assert.Equal(new Text(7, "violet"), await Next<Text>());
         Assert.Equal(new Usage(7, 5, 2), await Next<Usage>());
         Assert.Equal(new TurnEnded(7, "yielded"), await Next<TurnEnded>());
-        await run.Say(7, new(8, Entry.Message, "late"), ct).WaitAsync(ct);
+        await run.Say(7, new(8, Entry.Message, "late", From: RuntimeProtocol.Person), ct).WaitAsync(ct);
         Assert.Equal(new SayNotTaken(8), await Next<SayNotTaken>());
         await Ended(run);
     }
@@ -156,7 +157,7 @@ public sealed class RunTests : Rows, IRunSink, IAsyncLifetime
         };
         var run = await Launch(warm);
         Assert.Equal(warm.Mark, (await Next<Ready>()).Mark);
-        await run.Turn(8, new(2, Entry.Message, "again"), ct).WaitAsync(ct);
+        await run.Turn(8, new(2, Entry.Message, "again", From: RuntimeProtocol.Person), ct).WaitAsync(ct);
         await Next<Ran>();
         var call = await Next<ActProposed>();
         Assert.Equal(("hand.back", "done"), (call.Door, call.Input));

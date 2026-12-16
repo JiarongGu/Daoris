@@ -147,7 +147,7 @@ public sealed class RunTests : IRunSink
         };
         var run = await Open(machine);
         input!.Dispose();
-        await run.Turn(8, new(1, Entry.Message, "go"), ct).WaitAsync(ct);
+        await run.Turn(8, new(1, Entry.Message, "go", From: RuntimeProtocol.Person), ct).WaitAsync(ct);
         await clock.UntilWaiting(clock.Now.AddSeconds(2), ct);
         release.SetResult();
         await Next<Report.Ran>();
@@ -393,13 +393,13 @@ public sealed class RunTests : IRunSink
         };
         var run = await Open(machine, Start with { Mark = Mark, Plain = "[message]\nagain", Env = Start.Env.Add("CLAUDE_CONFIG_DIR", "/other") });
         Assert.Equal("{?", (await Next<Malformed>()).Raw);
-        await run.Turn(8, new(1, Entry.Message, "go"), ct).WaitAsync(ct);
+        await run.Turn(8, new(1, Entry.Message, "go", From: RuntimeProtocol.Person), ct).WaitAsync(ct);
         await Next<Report.Ran>();
         await Next<TurnEnded>();
         await run.Interrupt(8, ct).WaitAsync(ct);
-        await run.Say(8, new(2, Entry.Message, "late"), ct).WaitAsync(ct);
+        await run.Say(8, new(2, Entry.Message, "late", From: RuntimeProtocol.Person), ct).WaitAsync(ct);
         Assert.Equal(2, (await Next<SayNotTaken>()).Entry);
-        await run.Turn(9, new(2, Entry.Message, "/clear"), ct).WaitAsync(ct);
+        await run.Turn(9, new(2, Entry.Message, "/clear", From: RuntimeProtocol.Person), ct).WaitAsync(ct);
         await Next<Report.Ran>();
         await End(run, machine, exit: 9);
         var launch = Assert.Single(machine.Starts);
@@ -549,7 +549,7 @@ public sealed class RunTests : IRunSink
         await Next<Report.Ran>();
         await run.Interrupt(1, ct).WaitAsync(ct);
         Assert.Equal("interrupted", (await Next<TurnEnded>()).Reason);
-        await run.Turn(2, new(2, Entry.Message, "go"), ct).WaitAsync(ct);
+        await run.Turn(2, new(2, Entry.Message, "go", From: RuntimeProtocol.Person), ct).WaitAsync(ct);
         await Next<Report.Ran>();
         Assert.Equal("yielded", (await Next<TurnEnded>()).Reason);
         await End(run, machine);
@@ -566,7 +566,7 @@ public sealed class RunTests : IRunSink
         var machine = new Replay(FirstLimit);
         var run = await Open(machine, WithDoor);
         var prompt = FirstInput.GetProperty("message").GetProperty("content").GetString()!;
-        await run.Turn(1, new(1, Entry.Message, prompt), ct).WaitAsync(ct);
+        await run.Turn(1, new(1, Entry.Message, prompt, From: RuntimeProtocol.Person), ct).WaitAsync(ct);
         Assert.Null((await Next<Report.Ran>()).Model);
         var quota = await Next<Quota>();
         Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1797660000), quota.Resets);

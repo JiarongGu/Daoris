@@ -10,7 +10,7 @@ public sealed class ContextTests
     [Fact]
     public void Assembly_puts_the_pins_first_and_counts_the_delivered_entries()
     {
-        Entry[] entries = [new(1, Entry.Message, "道衍"), new(2, Entry.Said, "outside"), new(3, Entry.Brief, "build"),
+        Entry[] entries = [new(1, Entry.Message, "道衍", From: Person), new(2, Entry.Said, "outside"), new(3, Entry.Brief, "build"),
             new(4, Entry.Instructions, "read"), new(5, Entry.Said, "done", Tokens: 7)];
         var window = Window.Assemble(entries, [1, 3, 4, 5]);
 
@@ -37,8 +37,8 @@ public sealed class ContextTests
         var card = new Scripted(Rig.Provider, resumes: true, plain: scenario == "plain").Describe();
         var session = new Session("s")
         {
-            Entries = [new(1, Entry.Instructions, ""), new(2, Entry.Brief, "go"), new(3, Entry.Message, "more"),
-                new(4, Entry.Said, "done", Tokens: 7), new(5, Entry.Message, "next")],
+            Entries = [new(1, Entry.Instructions, ""), new(2, Entry.Brief, "go"), new(3, Entry.Message, "more", From: Person),
+                new(4, Entry.Said, "done", Tokens: 7), new(5, Entry.Message, "next", From: Person)],
             Delivered = [1, 2, 4, 3], Waiting = [5],
         };
         var last = new SessionFact.RunOpened("s", 1, cast, "m", Opening.Cold, card.Seeding, [new(1, 2), new(marked, marked)], 12, 8);
@@ -48,7 +48,7 @@ public sealed class ContextTests
         if (scenario == "late")
         {
             session = Session.Fold(session, new SessionFact.TurnStarted("s", 1, 1, 5));
-            session = Session.Fold(session, new SessionFact.Entered("s", new Entry(6, Entry.Message, "hi"), 1));
+            session = Session.Fold(session, new SessionFact.Entered("s", new Entry(6, Entry.Message, "hi", From: Person), 1));
             session = Session.Fold(session, new SessionFact.TurnEnded("s", 1, 1, new(1, "p", null, null, null), "yielded"));
             session = Session.Fold(session, new SessionFact.Taken("s", 6));
         }

@@ -9,7 +9,7 @@ public static class SessionActs
 {
     static readonly (string Name, Verb Verb, string Kind)[] all =
     [
-        ("send", new Verb.Say(""), RuntimeProtocol.Say),
+        ("send", new Verb.Say("", RuntimeProtocol.Person), RuntimeProtocol.Say),
         ("interrupt", new Verb.Interrupt(), RuntimeProtocol.Interrupt),
         ("stop", new Verb.Stop(), RuntimeProtocol.Stop),
         ("resume", new Verb.Resume(), RuntimeProtocol.Resume),

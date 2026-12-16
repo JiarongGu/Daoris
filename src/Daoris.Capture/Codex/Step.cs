@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Daoris.Runtime;
+using Daoris.Runtime.Protocol;
 using static Daoris.Runtime.Report;
 
 namespace Daoris.Captures.Codex;
@@ -24,7 +25,7 @@ sealed record Step(int Number, string Tool, string Prompt, string? Target = null
     [
         new(6, "door", "Call hand_back with the remembered word as result. Repeat the receipt verbatim."),
         new(7, "steer", "Without tools count backwards from a hundred in words.")
-            { Steer = new(8, Runtime.Entry.Message, "Stop counting and reply only amber.") },
+            { Steer = new(8, Runtime.Entry.Message, "Stop counting and reply only amber.", From: RuntimeProtocol.Person) },
         new(8, "interrupt", "Without tools count from one to a hundred in words.")
     ];
 

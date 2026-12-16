@@ -6,6 +6,17 @@ namespace Daoris.Runtime.Tests;
 
 public sealed class VerbTests
 {
+    [Fact]
+    public void A_message_requires_a_sender_on_input_and_replay()
+    {
+        Assert.Throws<System.Text.Json.JsonException>(() => SessionFact.Read(new(Entered, "s")
+        {
+            Body = """{"session":"s","entry":{"n":3,"kind":"message","text":"go"}}""",
+        }));
+        Assert.Throws<System.Text.Json.JsonException>(() => new Entry(3, Entry.Message, "go"));
+        Assert.Throws<System.Text.Json.JsonException>(() => new Verb.Say("go", ""));
+    }
+
     [Theory, ClassData(typeof(Both))]
     public async Task A_queued_writer_survives_replay_and_a_stopped_writer_must_claim_again(bool foldsCase)
     {

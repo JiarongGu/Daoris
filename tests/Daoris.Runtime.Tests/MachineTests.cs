@@ -201,8 +201,8 @@ public sealed class MachineTests
         if (happened == "helper started")
             session = Session.Fold(session, Intent with { Door = Session.HelperStart, Input = """{"brief":"review"}""" });
         if (words.Contains("offered") || happened == "say missed")
-            session = Session.Fold(session, new SessionFact.Entered("s", new Entry(3, Entry.Message, "again"), 1));
-        if (words.Contains("message")) session = Session.Fold(session, new SessionFact.Entered("s", new(3, Entry.Message, "finish")));
+            session = Session.Fold(session, new SessionFact.Entered("s", new Entry(3, Entry.Message, "again", From: RuntimeProtocol.Person), 1));
+        if (words.Contains("message")) session = Session.Fold(session, new SessionFact.Entered("s", new(3, Entry.Message, "finish", From: RuntimeProtocol.Person)));
         if (words.Contains("asking")) session = session! with { Questions = session.Questions.Add(1, new("ready?", default, "builder", null)) };
         if (words.Contains("closed")) session = Session.Fold(session, new SessionFact.Closed("s", "built"), 8);
         if (words.Contains("taking"))
@@ -233,7 +233,7 @@ public sealed class MachineTests
             : words.Contains("holding-resume") ? new Verb.Resume() : null;
         object what = happened switch
         {
-            "say" or "say mid-turn" => new Verb.Say("and test it"),
+            "say" or "say mid-turn" => new Verb.Say("and test it", RuntimeProtocol.Person),
             "wake" => new Input.Wake(),
             "reset" or "wrong reset text" => new Input.Reset(1, 1, happened == "reset" ? "continue" : "Continue"),
             "routed" => new Input.Routed(1, new Message(RuntimeProtocol.WorkAsk, "builder") { Request = true }),
@@ -324,7 +324,8 @@ public sealed class MachineTests
             {
                 var manual = report == "manual";
                 if (!manual) now = wait.Next;
-                var entry = new Entry(s.Entries.Count + 1, manual ? Entry.Message : Entry.Reset, "continue");
+                var entry = new Entry(s.Entries.Count + 1, manual ? Entry.Message : Entry.Reset, "continue",
+                    From: manual ? RuntimeProtocol.Person : null);
                 s = Session.Fold(s, new SessionFact.Entered("s", entry));
                 s = Session.Fold(s, new SessionFact.TurnStarted("s", s.Run, s.Turn + 1, entry.N)) with { State = Working };
             }
@@ -353,7 +354,7 @@ public sealed class MachineTests
         var reset = new Input.Reset(1, 1, "continue");
         if (wake is not null)
         {
-            s = Machine.On(s, null, wake == Entry.Reset ? reset : new Verb.Say("now"), attached: true, take: WorkTake.Direct).After(s);
+            s = Machine.On(s, null, wake == Entry.Reset ? reset : new Verb.Say("now", RuntimeProtocol.Person), attached: true, take: WorkTake.Direct).After(s);
             if (wake == Entry.Message) s = Machine.On(s, null, new Input.Wake(), take: WorkTake.Direct).After(s);
             Assert.Equal(Starting, s.State);
         }

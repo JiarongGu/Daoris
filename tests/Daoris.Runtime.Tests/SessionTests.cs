@@ -1,3 +1,4 @@
+using Daoris.Runtime.Protocol;
 using static Daoris.Runtime.SessionFact;
 
 namespace Daoris.Runtime.Tests;
@@ -31,7 +32,7 @@ public sealed class SessionTests
     [Fact]
     public void The_window_follows_delivery_order_and_a_missed_offer_returns_ahead_of_later_input()
     {
-        var message = new Entered("s", new(3, Entry.Message, "test"));
+        var message = new Entered("s", new(3, Entry.Message, "test", From: RuntimeProtocol.Person));
         var reply = new Entered("s", new(4, Entry.Said, "built"));
         var end = Running.EndTurn("yielded");
         var next = Rig.Fold(Running, message, reply, end, new TurnStarted("s", 1, 2, 3));
@@ -57,7 +58,7 @@ public sealed class SessionTests
             "session" => new Closed("s"),
             _ => new Unconfirmed("s", 3),
         };
-        var offered = Session.Fold(Running, new Entered("s", new(3, Entry.Message, "once"), 1));
+        var offered = Session.Fold(Running, new Entered("s", new(3, Entry.Message, "once", From: RuntimeProtocol.Person), 1));
         SessionFact[] outcomes = [new Deferred("s", 3), new Taken("s", 3), new Unconfirmed("s", 3)];
         foreach (var first in outcomes.Prepend(null))
         {
@@ -83,8 +84,8 @@ public sealed class SessionTests
         var ran = new Report.Ran(1, "p", null, "model", null);
         var work = Rig.Fold(Running, new ActIntended("s", act, ActClass.Door, "build", "", Catch.Decided),
             new TurnEnded("s", 1, 1, ran, "yielded"), new ActEnded("s", act, ActEnd.Done, new(3, Entry.ActResult, "built")),
-            new Entered("s", new(4, Entry.Message, "next")), new TurnStarted("s", 1, 2, 4),
-            new Entered("s", new(5, Entry.Message, "extra"), 2));
+            new Entered("s", new(4, Entry.Message, "next", From: RuntimeProtocol.Person)), new TurnStarted("s", 1, 2, 4),
+            new Entered("s", new(5, Entry.Message, "extra", From: RuntimeProtocol.Person), 2));
         var end = new TurnEnded("s", 1, 2, ran with { Turn = 2 }, "yielded");
         var taken = new Taken("s", 5);
         var after = late ? Rig.Fold(work, end, taken) : Rig.Fold(work, taken, end);
@@ -102,8 +103,8 @@ public sealed class SessionTests
     [InlineData(null)]
     public void A_late_receipt_follows_the_rewritten_input_or_appends_if_it_is_gone(int? replacement)
     {
-        var after = Rig.Fold(Running, Running.EndTurn("yielded"), new Entered("s", new(3, Entry.Message, "next")),
-            new TurnStarted("s", 1, 2, 3), new Entered("s", new(4, Entry.Message, "extra"), 2),
+        var after = Rig.Fold(Running, Running.EndTurn("yielded"), new Entered("s", new(3, Entry.Message, "next", From: RuntimeProtocol.Person)),
+            new TurnStarted("s", 1, 2, 3), new Entered("s", new(4, Entry.Message, "extra", From: RuntimeProtocol.Person), 2),
             new Entered("s", new(5, Entry.Said, "reply")), new Entered("s", new(6, Entry.Summary, "short")),
             new Trimmed("s", 1, 2, "summary", new(0, 0, 0, null), [new(3, 3, replacement)]), new Taken("s", 4));
         Assert.Equal(replacement is null ? [1, 2, 5, 4] : [1, 2, 6, 4, 5], after.Delivered);
@@ -112,10 +113,10 @@ public sealed class SessionTests
     [Fact]
     public void Reverse_receipts_during_the_next_turn_keep_the_first_turn_in_seed_and_resume_order()
     {
-        var work = Rig.Fold(Running, new Entered("s", new(3, Entry.Message, "first"), 1),
-            new Entered("s", new(4, Entry.Message, "second"), 1), new Entered("s", new(5, Entry.Said, "reply")),
+        var work = Rig.Fold(Running, new Entered("s", new(3, Entry.Message, "first", From: RuntimeProtocol.Person), 1),
+            new Entered("s", new(4, Entry.Message, "second", From: RuntimeProtocol.Person), 1), new Entered("s", new(5, Entry.Said, "reply")),
             new TurnEnded("s", 1, 1, new(1, "p", null, "model", null), "yielded"),
-            new Entered("s", new(6, Entry.Message, "next")), new TurnStarted("s", 1, 2, 6),
+            new Entered("s", new(6, Entry.Message, "next", From: RuntimeProtocol.Person)), new TurnStarted("s", 1, 2, 6),
             new Taken("s", 4), new Taken("s", 3));
         Assert.Equal([1, 2, 3, 4, 5, 6], work.Assemble().Entries.Select(e => e.N));
         Assert.Equal([1, 2, 3, 4, 5], work.Covered);

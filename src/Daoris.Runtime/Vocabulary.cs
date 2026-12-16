@@ -9,7 +9,10 @@ public enum WorkTake { None, Direct, Role, Lost }
 /// <summary>What a caller asks of a session (note 41).</summary>
 public abstract record Verb
 {
-    public sealed record Say(string Text, string From = Protocol.RuntimeProtocol.Person, string? OperationId = null) : Verb;
+    public sealed record Say(string Text, string From, string? OperationId = null) : Verb
+    {
+        public string From { get; } = Entry.RequireSender(From);
+    }
     public sealed record Interrupt : Verb;
     public sealed record Stop : Verb;
     public sealed record Resume : Verb;

@@ -1,6 +1,7 @@
 using Daoris.Configuration;
 using Daoris.Kernel;
 using Daoris.Runtime;
+using Daoris.Runtime.Protocol;
 using Daoris.Testing;
 using Xunit;
 using static Daoris.Runtime.SessionFact;
@@ -32,6 +33,14 @@ public sealed class StreamTests
     }
 
     [Fact]
+    public void Only_the_person_gets_the_persons_label_in_context()
+    {
+        var entry = new ContextEntry(2, Entry.Message, "hello", 2, null);
+        Assert.Throws<System.Text.Json.JsonException>(() => entry.Words);
+        Assert.Equal("views.entry.message", (entry with { Author = "person" }).Words.Key);
+    }
+
+    [Fact]
     public void A_message_keeps_its_sender_in_the_queue_transcript_and_context()
     {
         fold(new Message(Runtime.Protocol.RuntimeProtocol.Entered, "s")
@@ -55,8 +64,8 @@ public sealed class StreamTests
         Change(new RunOpened("s", 1, new("p"), null, Opening.Cold, Seeding.Native, [], 100, 0));
         var start = Change(new TurnStarted("s", 1, 1, 1));
         Assert.Equal("views.noReport", start.Upsert.Single(r => r.Kind == "turn").Detail?.Key);
-        Change(new Entered("s", new(2, Entry.Message, "first"), 1));
-        Change(new Entered("s", new(3, Entry.Message, "second"), 1));
+        Change(new Entered("s", new(2, Entry.Message, "first", From: RuntimeProtocol.Person), 1));
+        Change(new Entered("s", new(3, Entry.Message, "second", From: RuntimeProtocol.Person), 1));
         Change(new Taken("s", 2));
         Change(new TurnEnded("s", 1, 1, null, "cut"));
         var idle = Change(new Became("s", SessionState.WaitingOnPerson));
@@ -89,7 +98,7 @@ public sealed class StreamTests
     {
         var stream = Change(new Streamed("s", "draft")).Upsert.Single(r => r.Kind == "stream");
         clock.Now = clock.Now.AddSeconds(1);
-        var message = Change(new Entered("s", new(2, Entry.Message, "also")));
+        var message = Change(new Entered("s", new(2, Entry.Message, "also", From: RuntimeProtocol.Person)));
         var done = Change(new Entered("s", new(3, Entry.Said, "finished")));
         var text = done.Upsert.Single(r => r.Text == "finished");
         var order = message.Upsert.Single(r => r.Kind == "page").Children;
@@ -192,9 +201,9 @@ public sealed class StreamTests
     [Fact]
     public void Messages_between_paints_keep_their_individual_versions_and_record_order()
     {
-        Send(new Entered("s", new(2, Entry.Message, "two")));
+        Send(new Entered("s", new(2, Entry.Message, "two", From: RuntimeProtocol.Person)));
         Send(new Requested("other", "reader", new(), "work", "other", null));
-        Send(new Entered("s", new(3, Entry.Message, "three")));
+        Send(new Entered("s", new(3, Entry.Message, "three", From: RuntimeProtocol.Person)));
         var change = views.Paint()!;
         var again = views.Open(new(before.Place));
         var entries = before.Rows.Concat(change.Upsert).Where(r => r.Kind == "entry").ToArray();

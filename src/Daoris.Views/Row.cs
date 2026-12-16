@@ -22,9 +22,10 @@ public sealed record Words(string Key, IReadOnlyDictionary<string, string>? Args
     internal static readonly Words Queued = new("status.queued"), Offered = new("status.offered");
     internal static Words Author(string kind, string? from)
     {
-        if (kind == Entry.Message && from?.Split(':', 2) is [var sender, var name])
+        if (kind != Entry.Message || from == RuntimeProtocol.Person) return new($"views.entry.{kind}");
+        if (from?.Split(':', 2) is [var sender, { Length: > 0 } name] && sender is "service" or "session" or "consumer")
             return new($"views.entry.{sender}", new Dictionary<string, string> { ["name"] = name });
-        return new($"views.entry.{kind}");
+        throw new System.Text.Json.JsonException("A message needs a known author.");
     }
 
     internal static Words Waiting(SessionFact.Waiting wait) => new(wait.Probe ? "views.probe" : "views.reset");

@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Text.Json;
 using Daoris.Configuration;
 using Daoris.Runtime;
+using Daoris.Runtime.Protocol;
 using Xunit;
 using static Daoris.Runtime.Report;
 
@@ -48,7 +49,7 @@ public sealed class StreamTests : Rows
     [Fact]
     public void An_invalid_steer_reply_retires_the_request_but_the_turn_still_recognises_its_echo()
     {
-        var offer = Codec.Say(Begin().State, 7, new(2, Entry.Message, "more"), "extra");
+        var offer = Codec.Say(Begin().State, 7, new(2, Entry.Message, "more", From: RuntimeProtocol.Person), "extra");
         var id = JsonElement.Parse(offer.Lines.Single()).GetProperty("id");
         var item = new { type = "userMessage", id = "steer", clientId = "extra", content = Array.Empty<object>() };
         void Ignored(Reading bad)
@@ -159,9 +160,9 @@ public sealed class StreamTests : Rows
         Assert.Empty(Item(confirmed.State, User("client")).Reports);
         var routed = Codec.Read(confirmed.State, Reroute());
         Assert.Equal(new Ran(7, "codex", null, "replacement", "medium"), Assert.Single(routed.Reports));
-        var next = Codec.Turn(End(routed.State).State, 8, new(2, Entry.Message, "again"), "next");
+        var next = Codec.Turn(End(routed.State).State, 8, new(2, Entry.Message, "again", From: RuntimeProtocol.Person), "next");
         Assert.Equal("again", Request(next, "TurnStartParams").GetProperty("input")[0].GetProperty("text").GetString());
-        var late = Codec.Say(next.State, 7, new(3, Entry.Message, "late"), "late");
+        var late = Codec.Say(next.State, 7, new(3, Entry.Message, "late", From: RuntimeProtocol.Person), "late");
         Assert.Equal(new SayNotTaken(3), Assert.Single(late.Reports));
         Assert.Empty(late.Lines);
     }
@@ -246,14 +247,14 @@ public sealed class StreamTests : Rows
     [Fact]
     public void A_start_reply_without_a_turn_id_fails_only_that_turn_and_keeps_the_seed()
     {
-        var sent = Codec.Turn(Open().State, 7, new(1, Entry.Message, "go"), "client");
+        var sent = Codec.Turn(Open().State, 7, new(1, Entry.Message, "go", From: RuntimeProtocol.Person), "client");
         var bad = RawReply(sent, new { turn = new { status = "inProgress" } });
         var end = Assert.Single(bad.Reports.OfType<TurnEnded>());
         Assert.Equal((7, "providerFailed"), (end.Turn, end.Reason));
         var late = Item(bad.State, new { type = "agentMessage", id = "m", text = "late" });
         Assert.Empty(late.Reports);
         Assert.IsType<RunEnded>(End(late.State, id: "unrelated").Reports.Last());
-        var retry = Codec.Turn(late.State, 8, new(1, Entry.Message, "go"), "retry");
+        var retry = Codec.Turn(late.State, 8, new(1, Entry.Message, "go", From: RuntimeProtocol.Person), "retry");
         Assert.Empty(End(retry.State).Reports);
         Assert.Equal("seed\n\ngo", Request(retry, "TurnStartParams").GetProperty("input")[0].GetProperty("text").GetString());
     }
@@ -261,19 +262,19 @@ public sealed class StreamTests : Rows
     [Fact]
     public void A_rejected_first_turn_does_not_spend_the_seed()
     {
-        var sent = Codec.Turn(Open().State, 7, new(1, Entry.Message, "go"), "client");
+        var sent = Codec.Turn(Open().State, 7, new(1, Entry.Message, "go", From: RuntimeProtocol.Person), "client");
         var id = JsonElement.Parse(Assert.Single(sent.Lines)).GetProperty("id");
         var refused = Codec.Read(sent.State, JsonSerializer.Serialize(new { id, error = new { code = -1, message = "busy" } }));
         Assert.Equal(TurnEnded.ProviderFailure(7, "busy"), Assert.Single(refused.Reports));
         Assert.IsType<RunEnded>(End(refused.State).Reports.Last());
-        var retry = Codec.Turn(refused.State, 8, new(1, Entry.Message, "go"), "retry");
+        var retry = Codec.Turn(refused.State, 8, new(1, Entry.Message, "go", From: RuntimeProtocol.Person), "retry");
         Assert.Equal("seed\n\ngo", Request(retry, "TurnStartParams").GetProperty("input")[0].GetProperty("text").GetString());
     }
 
     [Fact]
     public void A_bad_line_leaves_the_turn_live_but_EOF_ends_routing()
     {
-        var starting = Codec.Turn(Open().State, 7, new(1, Entry.Message, "go"), "client");
+        var starting = Codec.Turn(Open().State, 7, new(1, Entry.Message, "go", From: RuntimeProtocol.Person), "client");
         var metadata = Event("TurnModerationMetadataNotification", new { threadId, turnId, metadata = (object?)null });
         var early = Codec.Read(starting.State, metadata);
         Assert.Empty(early.Reports);
@@ -309,7 +310,7 @@ public sealed class StreamTests : Rows
     [Fact]
     public void The_turn_reply_must_bind_the_id_before_any_effect_can_be_proposed()
     {
-        var sent = Codec.Turn(Open().State, 7, new(1, Entry.Message, "go"), "client");
+        var sent = Codec.Turn(Open().State, 7, new(1, Entry.Message, "go", From: RuntimeProtocol.Person), "client");
         var early = Codec.Read(sent.State, Event("TurnStartedNotification", new { threadId, turn = WireTurn("inProgress") }));
         Assert.Empty(early.Reports);
         var effect = Item(early.State, new { type = "webSearch", id = "f", query = "unexpected" }, true);
