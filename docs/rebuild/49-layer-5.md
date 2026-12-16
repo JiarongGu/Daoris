@@ -39,7 +39,8 @@ agent sends the message in its own name. The transcript, agent and
 Admission has one door for sessions and programs. It measures what fits on the machine.
 Among requests that fit, prefer the repository holding least, then the session holding least,
 then the oldest request (D16). There is no parallel count per scope.
-When several sessions wait on the same [limit](44-limits.md), they share one reset probe
+Automatic starts take the eligible account with the fewest live sessions, using configured
+order on a tie. When several sessions wait on the same [limit](44-limits.md), they share one reset probe
 per account.
 
 ## Copies

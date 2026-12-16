@@ -55,7 +55,37 @@ public sealed partial class RuntimeService
         catch (FactRefused e) { await AnswerAsync(read, Refusal(m, e.Message)).ConfigureAwait(false); }
     }
 
+    // Configuration answers one request at a time. Take the snapshot at our turn and reserve
+    // its reply before the next choice. Never hold up other starts on attachment or admission.
+    readonly SemaphoreSlim choosing = new(1, 1);
+    readonly Dictionary<string, Cast> preparing = [];
+
+    async Task<Given?> AssignAsync(string id, Func<Task<Given?>> choose, CancellationToken ct)
+    {
+        await choosing.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var given = await choose().ConfigureAwait(false);
+            if (given is { Refusal: null }) lock (gate) preparing[id] = given.Cast;
+            return given;
+        }
+        finally { choosing.Release(); }
+    }
+
+    string LoadExcept(string id)
+    {
+        ImmutableDictionary<string, Cast> assigned;
+        lock (gate) assigned = table.Assignments.SetItems(preparing);
+        return AccountLoad.Body(assigned.Remove(id).Values);
+    }
+
     async Task PrepareAsync(string id, Life life, Do.Prepare p)
+    {
+        try { await OpenAttemptAsync(id, life, p).ConfigureAwait(false); }
+        finally { lock (gate) preparing.Remove(id); }
+    }
+
+    async Task OpenAttemptAsync(string id, Life life, Do.Prepare p)
     {
         var session = Table()[id];
         (Given? Given, Handle? Agent, string? Why, long? Prepare) opened;
@@ -127,7 +157,8 @@ public sealed partial class RuntimeService
             if (choice is null) return (null, null, error);
             given = given.WithCastFrom(choice);
         }
-        else given = await given.ForRunAsync(asked, ExplainCast(session, opening)).ConfigureAwait(false);
+        else given = (await AssignAsync(id, async () => await given.ForRunAsync(asked, ExplainCast(session, opening)).ConfigureAwait(false),
+            opening).ConfigureAwait(false))!;
         if (given.Refusal is { } why) return (null, null, why);
         var open = ConfigurationService.OpenConsumer(id, given.ConsumerAttrs("helper", id));
         var answer = await writes.RetryAsync(() => attempt.Agent.CallAsync(open, cancel: opening), opening).ConfigureAwait(false);
@@ -144,14 +175,18 @@ public sealed partial class RuntimeService
     {
         var id = session.Id;
         var selected = session.Selected;
-        var prepared = await Configured(ConfigurationService.Prepare, id, p.Attempt, p.Role, p.Place, life.Token, selected?.Cast ?? p.Asked,
-            session.Limits.Moving?.Except ?? [], reuse?.Consumer, session.Parent is not null, selected is { Pinned: false, Cast.Account: not null }).ConfigureAwait(false);
-        if (prepared.Reply?.Message is not { Kind: ConfigurationService.Prepared } reply)
+        Answer prepared = null!;
+        var given = await AssignAsync(id, async () =>
+        {
+            prepared = await Configured(ConfigurationService.Prepare, id, p.Attempt, p.Role, p.Place, life.Token, selected?.Cast ?? p.Asked,
+                session.Limits.Moving?.Except ?? [], reuse?.Consumer, session.Parent is not null, selected is { Pinned: false, Cast.Account: not null }).ConfigureAwait(false);
+            return prepared.Reply?.Message is { Kind: ConfigurationService.Prepared } reply ? Given.FromBody(reply.Body) : null;
+        }, life.Token).ConfigureAwait(false);
+        if (given is null)
         {
             if (prepared.Word == Kinds.Ended) life.Token.ThrowIfCancellationRequested();
             return (null, null, prepared.Reply?.Message.Text ?? Machine.Why(prepared), null);
         }
-        var given = Given.FromBody(reply.Body);
         var agent = reuse ?? await attach(given.Consumer!.Value, life.Token).ConfigureAwait(false);
         return (session.Parent is null ? given : life.Given!.WithCastFrom(given), agent, null, prepared.Seq);
     }
@@ -189,7 +224,7 @@ public sealed partial class RuntimeService
         if (reuse is { } consumer) attrs = attrs.With("reuse", consumer).With("kind", helper ? "helper" : "agent");
         return writes.RetryAsync(() => handle.CallAsync(new Message(kind, id)
         {
-            Request = true, Deadline = writes.Deadline, Attrs = attrs,
+            Request = true, Deadline = writes.Deadline, Attrs = attrs, Body = kind == ConfigurationService.Release ? "" : LoadExcept(id),
         }, cancel: stopped), stopped);
     }
 }

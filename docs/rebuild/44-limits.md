@@ -32,9 +32,19 @@ The runtime holds no credentials.
 
 [Configuration](39-configuration.md) resolves the cast in `Profile.cs`. A requested cast
 replaces the role's whole choice of provider, model, effort and account. Prepare and explain
-walk the provider's list in order, skipping disabled accounts and names in `except`. Enabled
+skip disabled accounts and names in `except`, then take the account with the fewest live
+sessions. The provider's configured order breaks ties. Enabled
 defaults to true. Naming an account pins it. No eligible choice means “no account ready”.
 With no list and no pin the driver keeps its usual home.
+
+The runtime's [session table](../../src/Daoris.Runtime/SessionTable.cs) folds the resolved
+work cast from `session.opened` and the destination from `session.moved`, dropping a session
+on stop or close. Helpers count separately. Queued, parked and waiting sessions count,
+and a summary leaves the work assignment in place. [Preparation](../../src/Daoris.Runtime/Preparation.cs)
+counts each other session once. It orders choices through the reply and includes
+reservations still attaching until the opening commits or the preparation fails.
+The runtime sends these counts by provider and account in prepare and explain. A caller
+without a snapshot gets configured order.
 
 The given distinguishes a pin from automatic selection. Configuration stamps `provider` and
 any `account` on the consumer. The kernel treats both as attributes. Account variables
@@ -46,7 +56,7 @@ A fresh attempt can take edited settings.
 `Given.ForRunAsync` in configuration's `Sessions.cs` binds a helper or summary. On the
 attempt's provider it keeps that account and home, even across a model or effort change.
 An explicit matching account pins it. A conflicting account is refused. On another provider
-explain walks that provider's list and honours any pin. A helper inherits its parent's
+explain uses that provider's counts and honours any pin. A helper inherits its parent's
 `onLimit` at start and can later move independently.
 
 ## What to do at a limit
@@ -134,13 +144,14 @@ session without work, waits or queues can release the consumer the wait kept.
 ## Borrowed and rejected
 
 From [Orca's accounts and switching](../entries/orca-index.md#accounts-sign-in-limits-and-switching)
-take one home per account and a walk in the person's order that skips spent accounts until reset.
+take one home per account and skip spent accounts on a move until reset. Use the person's
+order to break ties in live session count.
 Keep the link between a continuation and the turn that hit the limit. A bus timer replaces
 Orca's periodic sweep because it can commit with the wait and name the exact consumer.
 Reject opt-in account switching because the person asked that work continue. Reject history shared by
 junction because the entries already hold the conversation. A successor session would give a
-second way to hand off work that a new attempt can carry. Ranking by headroom would change the
-person's order. Set aside a non-generating usage read for unknown resets until a capture proves
+second way to hand off work that a new attempt can carry. Live session counts are available
+even when the provider reports no headroom. Set aside a non-generating usage read for unknown resets until a capture proves
 the driver can read usage.
 
 Only the rebuild's current record shape is read (D2). Older builds over a purged store are unsupported.

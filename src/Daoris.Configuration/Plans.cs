@@ -58,10 +58,10 @@ static class Plans
     /// joined to each queue its role serves (one the kernel refused refusing it), and the attempt kept, its undo the set it registered.</summary>
     public static Plan Prepare(IReadOnlyDictionary<Key, Session> live, IReadOnlyDictionary<string, (string Kind, string? Refused)> queues, Key key,
         (string Role, Place Place) at, string subject, IReadOnlyList<SettingsFile> settings, string revision, Cast? requested = null,
-        IReadOnlyCollection<string>? except = null, long? reuse = null, bool helper = false, bool automatic = false)
+        IReadOnlyCollection<string>? except = null, long? reuse = null, bool helper = false, bool automatic = false, AccountLoad[]? load = null)
     {
         if (live.TryGetValue(key, out var session)) return new([new Step.Keep(session)]);
-        var profile = Profile.Resolve(settings, at.Place, at.Role, requested, except, automatic);
+        var profile = Profile.Resolve(settings, at.Place, at.Role, requested, except, automatic, load);
         if (profile.Refusal is { } why) throw new InvalidOperationException(why);
         var rules = Compiler.Compile(profile);
         var given = ForRun(reuse, profile, revision);

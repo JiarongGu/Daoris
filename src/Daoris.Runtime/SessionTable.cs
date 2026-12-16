@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Daoris.Configuration;
 
 namespace Daoris.Runtime;
 
@@ -27,6 +28,8 @@ public sealed record SessionTable
     public SessionTable(StringComparer folders) => Writers = ImmutableDictionary.Create<string, Writer>(folders);
 
     public ImmutableDictionary<string, Session> Sessions { get; private init; } = ImmutableDictionary<string, Session>.Empty;
+    // A session keeps its work account while queued, parked or running a summary.
+    internal ImmutableDictionary<string, Cast> Assignments { get; private init; } = ImmutableDictionary<string, Cast>.Empty;
     public ImmutableDictionary<(string Provider, string? Account), AccountUsage> Accounts { get; private init; }
         = ImmutableDictionary<(string, string?), AccountUsage>.Empty;
 
@@ -41,6 +44,13 @@ public sealed record SessionTable
         return this with
         {
             Sessions = sessions.SetItem(fact.Session, session),
+            Assignments = fact switch
+            {
+                SessionFact.Closed or SessionFact.Became { State: SessionState.Stopped } => Assignments.Remove(session.Id),
+                SessionFact.Opened { Resolved: { } cast } when !session.Ended => Assignments.SetItem(session.Id, cast),
+                SessionFact.Moved move => Assignments.SetItem(session.Id, move.To),
+                _ => Assignments,
+            },
             Writers = Writing(before, session),
             Accounts = fact is SessionFact.TurnEnded end ? Measure(session, end, seq) : Accounts,
         };

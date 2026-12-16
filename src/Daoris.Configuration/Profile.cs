@@ -3,6 +3,17 @@ using System.Text.Json;
 
 namespace Daoris.Configuration;
 
+/// <summary>The runtime's snapshot for a prepare or explain, excluding the session choosing.</summary>
+public sealed record AccountLoad(string Provider, string Account, int Sessions)
+{
+    public static string Body(IEnumerable<Cast> assignments) => JsonSerializer.Serialize(assignments
+        .Where(c => c.Provider is not null && c.Account is not null)
+        .CountBy(c => (c.Provider, c.Account))
+        .Select(p => new AccountLoad(p.Key.Provider!, p.Key.Account!, p.Value)), Given.Wire);
+
+    internal static AccountLoad[]? Read(string body) => body.Length == 0 ? null : JsonSerializer.Deserialize<AccountLoad[]>(body, Given.Wire);
+}
+
 /// <summary>Where a session works: a workspace, and within it a repository or a room, each optional; never both, which prepare refuses.</summary>
 public sealed record Place(string? Workspace = null, string? Repository = null, string? Room = null)
 {
@@ -66,17 +77,18 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
     /// `env`. A door's narrower declaration replaces a wider one whole, and a queue's says the one kind every file gives it (`SettingsFile.Clash`); a
     /// cell of a door, or a queue served, that no file here declares is not in the profile.</summary>
     public static Profile Resolve(IEnumerable<SettingsFile> files, Place place, string role, Cast? requested = null,
-        IReadOnlyCollection<string>? except = null, bool automatic = false)
+        IReadOnlyCollection<string>? except = null, bool automatic = false, AccountLoad[]? load = null)
     {
         // A recorded choice must still resolve to that exact account before it can be used without a pin.
-        var profile = Resolve(files, place, role, requested, except, null);
+        var profile = Resolve(files, place, role, requested, except, null, load);
         return automatic ? profile with { Pinned = false } : profile;
     }
 
     internal static Profile Reload(IEnumerable<SettingsFile> files, Session live) =>
-        Resolve(files, live.Place, live.Role, live.Given.Cast, null, live);
+        Resolve(files, live.Place, live.Role, live.Given.Cast, null, live, null);
 
-    static Profile Resolve(IEnumerable<SettingsFile> files, Place place, string role, Cast? requested, IReadOnlyCollection<string>? except, Session? live)
+    static Profile Resolve(IEnumerable<SettingsFile> files, Place place, string role, Cast? requested, IReadOnlyCollection<string>? except,
+        Session? live, AccountLoad[]? load)
     {
         var scopes = place.Scopes().ToList();
         var chain = files.Where(f => scopes.Contains(f.Scope)).OrderBy(f => scopes.IndexOf(f.Scope)).ThenBy(f => f.Grants).ToList();
@@ -143,7 +155,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
             origins.Where(o => Holds(o.Key, "doors.", doors.ContainsKey) && Holds(o.Key, "queues.", queues.ContainsKey))
                 .ToImmutableSortedDictionary(StringComparer.Ordinal), compact == new CompactionSettings() ? null : compact, onLimit, next,
             live?.Given.Pinned ?? cast.Account is not null) { AskSeconds = askSeconds, Instructions = instructions };
-        if (live is null) return profile.ChooseAccount(chain.FirstOrDefault(f => f.Scope == Scope.Machine && !f.Grants), except);
+        if (live is null) return profile.ChooseAccount(chain.FirstOrDefault(f => f.Scope == Scope.Machine && !f.Grants), except, load);
 
         // Reapply the live cast's home over the new ordinary environment.
         return live.Selected is { } selected ? profile.WithAccount(selected) : profile;
@@ -161,24 +173,21 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
         };
     }
 
-    Profile ChooseAccount(SettingsFile? machine, IReadOnlyCollection<string>? except)
+    Profile ChooseAccount(SettingsFile? machine, IReadOnlyCollection<string>? except, AccountLoad[]? load)
     {
         var provider = Cast.Provider;
         if (string.IsNullOrWhiteSpace(provider)) return Pinned ? this with { Refusal = "an account needs its provider" } : this;
         Profile Unavailable() => this with { Refusal = $"no account ready for {provider}" };
         if (machine is null || !machine.Accounts.TryGetValue(provider, out var accounts)) return Pinned ? Unavailable() : this;
-        for (var i = 0; i < accounts.Length; i++)
-        {
-            var account = accounts[i];
-            if (!account.Enabled || except?.Contains(account.Name) == true || Cast.OnAccount(account.Name) is not { } cast) continue;
-            var path = $"accounts.{provider}[{i}]";
-            var selected = WithAccount(account) with { Cast = cast };
-            var origins = selected.Origins.ToBuilder();
-            if (!Pinned) origins["cast.account"] = new(machine.Name, $"{path}.name");
-            foreach (var key in account.Env.Keys) origins[$"env.{key}"] = new(machine.Name, $"{path}.env.{key}");
-            return selected with { Origins = origins.ToImmutable() };
-        }
-        return Unavailable();
+        var account = accounts.Where(a => a.Enabled && except?.Contains(a.Name) != true && Cast.OnAccount(a.Name) is not null)
+            .MinBy(a => load?.FirstOrDefault(n => n.Provider == provider && n.Account == a.Name)?.Sessions ?? 0);
+        if (account is null) return Unavailable();
+        var path = $"accounts.{provider}[{accounts.IndexOf(account)}]";
+        var selected = WithAccount(account) with { Cast = Cast.OnAccount(account.Name)! };
+        var origins = selected.Origins.ToBuilder();
+        if (!Pinned) origins["cast.account"] = new(machine.Name, $"{path}.name");
+        foreach (var key in account.Env.Keys) origins[$"env.{key}"] = new(machine.Name, $"{path}.env.{key}");
+        return selected with { Origins = origins.ToImmutable() };
     }
 
     /// <summary>The scopes of the place, widest first, where the doors granted to the role in the scope's grants would each resolve to `allow`: a cell set

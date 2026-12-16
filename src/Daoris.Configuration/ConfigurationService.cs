@@ -229,7 +229,8 @@ public sealed class ConfigurationService
         try
         {
             var (role, place) = Sessions.Where(m);
-            var profile = Profile.Resolve(settings.Files, place, role, RequestedCast(m), Sessions.Except(m), Sessions.Text(m, "selection") == "automatic");
+            var profile = Profile.Resolve(settings.Files, place, role, RequestedCast(m), Sessions.Except(m),
+                Sessions.Text(m, "selection") == "automatic", AccountLoad.Read(m.Body));
             var given = Given.Of(null, profile, settings.Revision);
             var explanation = given with
             {

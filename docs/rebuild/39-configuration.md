@@ -174,8 +174,11 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   attributes supply a whole cast in place of the role's. The role's `cast.next` still applies.
   To prepare or explain an already recorded automatic choice, the runtime names the selected account
   with `selection=automatic`. It must still be eligible. The given keeps `pinned` false.
-  Configuration resolves the profile from the files in force. It selects the first enabled account for
-  the provider outside the `except` list of names. A pin needs a provider and admits only its named account. With no eligible
+  Configuration resolves the profile from the files in force. Among enabled accounts for
+  the provider outside `except`, it takes the one with the fewest live sessions, breaking ties
+  in file order. The runtime sends [the counts](44-limits.md#which-account-runs) in the body
+  of prepare and explain as a list of `provider`, `account` and `sessions`. An absent count
+  is zero. A pin needs a provider and admits only its named account. With no eligible
   account prepare refuses with “no account ready” before opening anything. With no declaration for this
   provider and no pin, the driver supplies its usual home. An account variable overrides every spelling
   of the same name that differs only in case. Explain gives the winning spelling and its machine file origin.

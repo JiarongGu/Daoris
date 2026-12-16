@@ -154,7 +154,7 @@ sealed class Sessions(Handle handle, TimeSpan lease)
         {
             key = Attempt(m) ?? throw new ArgumentException("it lacks its session or its attempt");
             var plan = Plans.Prepare(live, queues, key, Where(m), m.Subject, settings, revision, ConfigurationService.RequestedCast(m), Except(m),
-                reuse, helper, Text(m, "selection") == "automatic");
+                reuse, helper, Text(m, "selection") == "automatic", AccountLoad.Read(m.Body));
             session = (await CarryAsync(key, plan, reuse, helper).ConfigureAwait(false))!;
         }
         catch (Exception e)
