@@ -200,7 +200,9 @@ a replacement or records the session's end. An exit code is optional evidence.
   A detached caller can rejoin a keyed door for a later answer. [Note 47](47-run-settlement.md#5-shutdown-and-restart-checks)
   defines which holds survive, how a replacement inherits its inbox and when loss requires a host restart.
 - **Restart.** `RuntimeService.ClaimAsync` declares and joins the group and resumes its held
-  requests in one kernel unit. The old hold cannot expire between these steps. The kernel
+  requests in one kernel unit. If a refused resume's old lease had already lapsed when
+  the kernel judged that unit, retry the whole unit without the holds expired at that time.
+  A refusal on a live hold or on the group itself still fails startup. The kernel
   sets their leases and the runtime renews at half of the same declared lease,
   even when it changed across restart. The claim owns those timers through service startup and
   replay. Failed startup, expiry and quit cancel the renewals. `Replay.cs` folds the session facts

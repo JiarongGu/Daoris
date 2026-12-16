@@ -9,6 +9,10 @@ public sealed class Unit : IDisposable
     bool closed;
 
     internal Unit(Handle owner) => (this.owner, kernel) = (owner, owner.Attached());
+    internal Handle Owner => owner;
+
+    /// <summary>After CommitAsync returns, the one kernel time at which the members were judged, even on refusal.</summary>
+    public DateTimeOffset JudgedAt { get; internal set; }
 
     /// <summary>Add a taking group's declaration and the owner's join to this unit, in that order.</summary>
     public void DeclareAndJoin(string group, IEnumerable<string> kinds, int limit, TimeSpan lease, bool startAtCommit = false)
@@ -81,7 +85,7 @@ public sealed class Unit : IDisposable
         {
             CheckOpen();
             closed = true;
-            return kernel.Commit(owner, members);
+            return kernel.Commit(this, members);
         }
     }
 

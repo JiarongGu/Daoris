@@ -130,21 +130,32 @@ public sealed partial class RuntimeService
 
         internal async Task ResumeAsync(IEnumerable<HeldRequest> held)
         {
-            // No intervening tick can expire a shorter hold from the last run.
-            Starting.ThrowIfCancellationRequested();
-            using var unit = service.handle.BeginUnit();
-            unit.DeclareAndJoin(Requests, Served, int.MaxValue, service.leases.Runtime, startAtCommit: true);
-            var calls = held.Select(r => unit.Call(ResumeTake(Requests, new(r.Seq, Requests)), cancel: Starting).Answer).ToArray();
-            var commit = unit.CommitAsync();
-            await Task.WhenAll([commit, .. calls]).WaitAsync(Starting).ConfigureAwait(false);
-            if (commit.Result.FirstOrDefault(s => s.Verdict is not (Verdict.Admitted or Verdict.Undone)) is { } refused)
-                throw new InvalidOperationException($"runtime claim refused: {refused.Reason}");
-            foreach (var call in calls)
+            var remaining = held.ToList();
+            while (true)
             {
-                if (call.Result.Resumed is not { } read) continue;
-                var timer = service.Renewing(service.handle, read);
-                if (timer is not null) Starting.Register(timer.Dispose);
-                verbs.Add(new(read, timer));
+                Starting.ThrowIfCancellationRequested();
+                using var unit = service.handle.BeginUnit();
+                unit.DeclareAndJoin(Requests, Served, int.MaxValue, service.leases.Runtime, startAtCommit: true);
+                var calls = remaining.Select(r => (Hold: r, Call: unit.Call(ResumeTake(Requests, new(r.Seq, Requests)), cancel: Starting))).ToArray();
+                var commit = unit.CommitAsync();
+                await Task.WhenAll([commit, .. calls.Select(c => c.Call.Answer)]).WaitAsync(Starting).ConfigureAwait(false);
+                var refused = Array.FindIndex(commit.Result, s => s.Verdict is not (Verdict.Admitted or Verdict.Undone));
+                if (refused >= 0)
+                {
+                    // Expiry removes the previous taker's gate attributes. Only that resume can excuse a refusal.
+                    if (!calls.Any(c => c.Call.Index == refused && c.Hold.Until <= unit.JudgedAt))
+                        throw new InvalidOperationException($"runtime claim refused: {commit.Result[refused].Reason}");
+                    remaining.RemoveAll(r => r.Until <= unit.JudgedAt);
+                    continue;
+                }
+                foreach (var (_, call) in calls)
+                {
+                    if (call.Answer.Result.Resumed is not { } read) continue;
+                    var timer = service.Renewing(service.handle, read);
+                    if (timer is not null) Starting.Register(timer.Dispose);
+                    verbs.Add(new(read, timer));
+                }
+                return;
             }
         }
 

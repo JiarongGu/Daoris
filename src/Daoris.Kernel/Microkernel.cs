@@ -50,7 +50,7 @@ public sealed class Microkernel : IAsyncDisposable
         Members = [.. state.Members];
         OpenedThrough = state.LastSeq;
         Held = state.Takes.Values.Where(t => t.Request)
-            .ToLookup(t => t.Group, t => new HeldRequest(t.Seq, state.Requests[t.Seq].About, state.Consumers[t.Taker].Attrs,
+            .ToLookup(t => t.Group, t => new HeldRequest(t.Seq, t.Until, state.Requests[t.Seq].About, state.Consumers[t.Taker].Attrs,
                 t.Group is null ? History.DirectStart(t.Seq) : null));
         live = [.. state.Consumers.Values.Where(c => c.Ended is null).Select(c => c.Id)];
         timer = clock.CreateTimer(_ => queue.Writer.TryWrite(new Work.Do(new Command.Tick(), null)), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
@@ -115,9 +115,9 @@ public sealed class Microkernel : IAsyncDisposable
         return (await done.Task.ConfigureAwait(false))!;
     }
 
-    internal Task<Sent[]> Commit(Handle by, IReadOnlyList<Unit.Member> members)
+    internal Task<Sent[]> Commit(Unit submission, IReadOnlyList<Unit.Member> members)
     {
-        var unit = new Work.Commit(by, members);
+        var unit = new Work.Commit(submission, members);
         if (!queue.Writer.TryWrite(unit)) unit.Fail(Stopped());
         return unit.Done.Task;
     }
@@ -298,7 +298,7 @@ public sealed class Microkernel : IAsyncDisposable
                 Work.Do { By: { } by } => !handles.Contains(by),
                 Work.Reading r => !handles.Contains(r.Handle) || r.Reader.Until.IsCancellationRequested,
                 Work.Cancel c => !handles.Contains(c.Caller.Handle),
-                Work.Commit c => !handles.Contains(c.By) || c.Members.Any(m => !handles.Contains(m.By)),
+                Work.Commit c => !handles.Contains(c.Submission.Owner) || c.Members.Any(m => !handles.Contains(m.By)),
                 _ => false,
             };
             bool DropDetached(Work work)
@@ -370,7 +370,7 @@ public sealed class Microkernel : IAsyncDisposable
                         }
                         d.Done?.TrySetResult(o.Sent);
                     }
-                if (batch is [Work.Commit unit]) unit.Finish();
+                if (batch is [Work.Commit unit]) unit.Finish(now);
                 foreach (var (r, take, ended) in reads)
                     r.Done.TrySetResult(take is { } t ? Reading(t, ended, now) : null);
                 if (state.Replaying.Count > 0)
@@ -445,7 +445,7 @@ public sealed class Microkernel : IAsyncDisposable
     {
         /// <summary>A command, and the handle that asked it (none for the loop's own).</summary>
         public sealed record Do(Command Command, TaskCompletionSource<Sent?>? Done, Handle? By = null, IDisposable? Attachment = null, Waits.Caller? Caller = null) : Work;
-        public sealed record Commit(Handle By, IReadOnlyList<Unit.Member> Members) : Work
+        public sealed record Commit(Unit Submission, IReadOnlyList<Unit.Member> Members) : Work
         {
             public Sent[] Results { get; } = new Sent[Members.Count];
             public TaskCompletionSource<Sent[]> Done { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -456,8 +456,9 @@ public sealed class Microkernel : IAsyncDisposable
                 Done.TrySetException(error);
             }
 
-            public void Finish()
+            public void Finish(DateTimeOffset now)
             {
+                Submission.JudgedAt = now;
                 for (var i = 0; i < Members.Count; i++)
                     if (Members[i].Caller is { } caller && Results[i] is { Verdict: Verdict.Denied or Verdict.Unread or Verdict.Undone } sent)
                         caller.Finish(new Answer(sent.Seq, null, Kinds.Refused, sent.Reason ?? "another member refused the unit", null));
@@ -473,9 +474,9 @@ public sealed class Microkernel : IAsyncDisposable
     }
 }
 
-/// <summary>A request held at open, its last taker and, for a direct request,
+/// <summary>A request held at open, its lease end, last taker and, for a direct request,
 /// the decision position of the take that began the work.</summary>
-public sealed record HeldRequest(long Seq, long? About, Attrs Taker, long? DirectStart);
+public sealed record HeldRequest(long Seq, DateTimeOffset Until, long? About, Attrs Taker, long? DirectStart);
 
 /// <summary>The in-process object a consumer appends and reads through (D26): holding it is being the consumer. What it sends is stamped as the consumer's; a
 /// read takes what is about the consumer or what a group it joined reads, and its taker starts it, acknowledges it, gives it back or renews its lease by its receipt.

@@ -6,6 +6,50 @@ namespace Daoris.Runtime.Tests;
 
 public sealed class VerbTests
 {
+    static async Task<long> StartedStop(Microkernel kernel, FakeClock clock, TimeSpan lease, string key)
+    {
+        var runtime = kernel.Attach(kernel.Members[2]);
+        await runtime.DeclareAndJoinAsync(Requests, Served, int.MaxValue, lease, startAtCommit: true);
+        var seq = (await kernel.Attach(kernel.Members[3]).SendAdmittedAsync(new(Stop, "s")
+            { Request = true, Key = key, Deadline = clock.Now + FakeClock.Lease })).Seq;
+        using var unit = runtime.BeginUnit();
+        unit.Start((await runtime.ReadAsync().WaitAsync(Patience.Token))!.Receipt);
+        await unit.CommitAsync().WaitAsync(Patience.Token);
+        return seq;
+    }
+
+    [Theory, ClassData(typeof(Both))]
+    public async Task A_claim_drops_only_holds_expired_when_the_resume_was_judged(bool denied)
+    {
+        var clock = new FakeClock();
+        using var store = new Rig.Recorded();
+        var charter = Services.Charter;
+        Microkernel Boot() => Microkernel.Open(store, clock, charter, FakeClock.Retry, FakeClock.Lease);
+        long old, live;
+        await using (var first = Boot()) old = await StartedStop(first, clock, FakeClock.Retry, "old");
+        await using (var second = Boot()) live = await StartedStop(second, clock, FakeClock.Lease, "live");
+        if (denied) charter = charter with
+        {
+            Rules = charter.Rules.Add(new(0, Effect.Deny, new(Kinds.TakeResume, [new("msg.seq", Op.Eq, Value.Of(old))]))),
+        };
+        await using var next = Boot();
+        var reader = next.Attach(next.Members[2]);
+        // A slow refusal can reach the caller after the old lease, even on a real denial.
+        if (denied) store.Wrote = m => { if (m.Message.Kind == Kinds.TakeResume) clock.Now += FakeClock.Retry; };
+        else clock.Now += FakeClock.Retry;
+        var lease = FakeClock.Lease / 2;
+        var start = RuntimeService.ClaimAsync(reader, Rig.Home, next.Attach, [], new(1, Rig.Ending), new(lease, lease, lease), clock);
+        if (denied)
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() => start.WaitAsync(Patience.Token));
+            return;
+        }
+        using var claim = await start.WaitAsync(Patience.Token);
+        Assert.Equal(Kinds.Interrupted, store.Ending(old)?.Word);
+        var resumed = Assert.Single(store.Load().Takes);
+        Assert.Equal((live, reader.Consumer, clock.Now + lease), (resumed.Seq, resumed.Taker, resumed.Until));
+    }
+
     [Theory, ClassData(typeof(Both))]
     public async Task A_failed_or_overdue_start_releases_its_renewals_while_the_kernel_lives(bool stalls)
     {
@@ -14,16 +58,7 @@ public sealed class VerbTests
         using var store = new SqliteStore(":memory:");
         Microkernel Boot() => Microkernel.Open(store, clock, Services.Charter, FakeClock.Retry, FakeClock.Lease);
         long seq;
-        await using (var first = Boot())
-        {
-            var runtime = first.Attach(first.Members[2]);
-            await runtime.DeclareAndJoinAsync(Requests, Served, int.MaxValue, lease, startAtCommit: true);
-            seq = (await first.Attach(first.Members[3]).SendAdmittedAsync(new(Stop, "s")
-                { Request = true, Key = "stop", Deadline = clock.Now + FakeClock.Lease })).Seq;
-            using var unit = runtime.BeginUnit();
-            unit.Start((await runtime.ReadAsync().WaitAsync(Patience.Token))!.Receipt);
-            await unit.CommitAsync().WaitAsync(Patience.Token);
-        }
+        await using (var first = Boot()) seq = await StartedStop(first, clock, lease, "stop");
         await using var next = Boot();
         var reader = next.Attach(next.Members[2]);
         var duplicate = new Scripted(Rig.Provider);
