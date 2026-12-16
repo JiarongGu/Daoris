@@ -25,21 +25,30 @@ public sealed class RecoveryTests
     }
 
     [Fact]
-    public async Task Promotion_during_an_inbox_swap_reaches_the_replacement_for_the_queued_attempt()
+    public async Task The_replacement_keeps_the_queued_ticket_and_its_inbox_wakes_on_the_grant()
     {
-        using var queued = new Life(default) { Prepared = 2 };
-        using var replacement = new Life(default, queued);
-        await using var rig = await Rig.Open();
+        await using var rig = await Rig.Open(drivers: WaitFixture.Held());
         rig.Load.MemoryAvailable = 0;
-        Task<Ticket> Ask(string id) => AdmissionService.AskAsync(rig.RuntimeHandle, new("session", "p", "r", id),
+        using var first = await AdmissionService.AskAsync(rig.RuntimeHandle, new("session", "p", "r", "first"),
             rig.Clock.Now + Rig.Ending, Patience.Token);
-        using var first = await Ask("first");
-        queued.Place = await Ask("queued");
-        Assert.False(queued.Admission().Given);
-        queued.Left(new Session("queued"), replacement);
+        await first.Granted.WaitAsync(Patience.Token);
+        var (id, _) = await rig.Start("queued", until: SessionState.Queued);
+        var old = rig.Service.LifeOf(id)!;
+        var ticket = Assert.IsType<Ticket>(old.Place);
+        var queued = rig.Record().Last(Rig.Became(id, SessionState.Queued));
+        old.Cancel();
+        await rig.Until(m => m.Seq > queued.Seq && Rig.Written(Opened, id)(m));
+        await rig.Service.AttemptAsync(id).WaitAsync(Patience.Token);
+        var replacement = rig.Service.LifeOf(id)!;
+        Assert.NotSame(old, replacement);
+        Assert.Null(old.Place);
+        Assert.Same(ticket, replacement.Place);
+        Assert.False(ticket.Granted.IsCompleted);
         first.Dispose();
-        await replacement.Place!.Granted.WaitAsync(Patience.Token);
-        Assert.Equal(new Input.Admission(queued.Prepared, true), replacement.Admission());
+        await rig.Ran(id, 1).WaitAsync(TimeSpan.FromSeconds(15));
+        Assert.True(ticket.Granted.IsCompletedSuccessfully);
+        Assert.Same(replacement, rig.Service.LifeOf(id));
+        Assert.Single(rig.Record(), Rig.Written(AdmissionService.Ask, id).Invoke);
     }
 
     [Theory]

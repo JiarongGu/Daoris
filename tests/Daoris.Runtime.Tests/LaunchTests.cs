@@ -45,6 +45,34 @@ public sealed class LaunchTests : IDisposable
     public void Dispose() => driver?.Dispose();
 
     [Fact]
+    public async Task A_measured_run_that_lost_its_place_finishes_settlement_without_teaching_or_restarting()
+    {
+        await using var rig = await Launch(blockDisposal: true);
+        var measured = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var id = await Start(rig, (io, _) =>
+        {
+            io.Commit(100);
+            measured.SetResult();
+            return Task.FromResult(0);
+        }, running: true);
+        await measured.Task.WaitAsync(Patience.Token);
+        var life = rig.Service.LifeOf(id)!;
+        var stop = rig.Call(Stop, id);
+        try
+        {
+            await held.Closing.Task.WaitAsync(Patience.Token);
+            life.Leave();
+            rig.Clock.Now += Rig.Ending / 2;
+        }
+        finally { release.TrySetResult(); }
+        Assert.Equal(CarriedOut, (await stop).Reply?.Message.Kind);
+        await rig.Service.AttemptAsync(id).WaitAsync(Patience.Token);
+        Assert.Same(life, rig.Service.LifeOf(id));
+        Assert.Null(life.Current);
+        Assert.Null(await rig.Files.ReadAsync(Hal.FilePath.Parse(Rig.Home + "/admission/costs.json")));
+    }
+
+    [Fact]
     public async Task A_clean_stop_teaches_the_next_session_the_sum_of_both_groups()
     {
         await using var rig = await Launch(new Scripted(Rig.Provider, new TaskCompletionSource().Task, probe: true));

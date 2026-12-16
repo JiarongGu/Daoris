@@ -46,6 +46,33 @@ public sealed class HalServiceTests
         Assert.Equal(Fault.Refused, (await hal.LoadAsync([], rig.Until)).Fault);
     }
 
+    [Fact]
+    public async Task Load_skips_a_group_while_its_end_is_still_held()
+    {
+        var ending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var rig = await Rig.Open(many: 2, around: processes => new Loose(processes)
+        {
+            Releasing = () => { ending.SetResult(); return resume.Task.WaitAsync(Patience.Token); },
+        });
+        var group = (await rig.Hal.OpenGroupAsync("held", rig.Until)).Value!.Group;
+        var end = rig.Hal.EndGroupAsync(group, rig.Until);
+        try
+        {
+            await ending.Task.WaitAsync(Patience.Token);
+            using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            var reading = await rig.Hal.LoadAsync([group], rig.Until, bound.Token);
+            Assert.True(reading.Done, reading.Reason);
+            Assert.Empty(reading.Value!.Groups);
+            Assert.False(end.IsCompleted);
+        }
+        finally
+        {
+            resume.SetResult();
+            await end.WaitAsync(Patience.Token);
+        }
+    }
+
     static long GeneratedBy(string name)
     {
         Assert.StartsWith("~", name);
