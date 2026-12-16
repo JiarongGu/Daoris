@@ -46,8 +46,8 @@
       ],
       "ceiling": {
         "production": 730,
-        "tests": 2694,
-        "ratio": 3.70
+        "tests": 2688,
+        "ratio": 3.69
       }
     },
     {
@@ -63,8 +63,8 @@
       ],
       "ceiling": {
         "production": 1872,
-        "tests": 1198,
-        "ratio": 0.64
+        "tests": 1219,
+        "ratio": 0.66
       }
     },
     {
@@ -151,7 +151,7 @@
       ],
       "ceiling": {
         "production": 1965,
-        "tests": 2138,
+        "tests": 2139,
         "ratio": 1.09
       }
     },
@@ -401,9 +401,9 @@
         "tests/Daoris.Desktop.E2E.Tests/"
       ],
       "ceiling": {
-        "production": 287,
-        "tests": 493,
-        "ratio": 1.72
+        "production": 292,
+        "tests": 495,
+        "ratio": 1.70
       }
     },
     {
