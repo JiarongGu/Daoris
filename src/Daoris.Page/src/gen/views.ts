@@ -480,6 +480,7 @@ export type DoorIs = "tool" | "mcp" | "plugin" | "own";
 export interface AttemptHashes {
   givenHash: string;
   profileHash: string;
+  revision: string;
 }
 
 export interface Place {
