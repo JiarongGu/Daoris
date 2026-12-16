@@ -20,6 +20,7 @@ sealed partial class Server : Rows
     public int Launches;
     public int Resumes;
     public bool MissingRollout { get; set; }
+    public FilePath? Rollout { get; set; }
     public bool MissingTurns { get; set; }
     public Action<System.Text.Json.Nodes.JsonNode>? Mismatch { get; set; }
     public bool LoseExit { get; set; }
@@ -125,6 +126,12 @@ sealed partial class Server : Rows
         var cwd = io.WorkingFolder.Text;
         var reply = ThreadResult("user", null, "readOnly", cwd, cwd, Profile?.Invoke(io), [],
             Profile != null && start.Name("method") == "thread/resume" ? [WireTurn("completed", id: "previous")] : []);
+        if (Rollout is { } rollout)
+        {
+            var named = JsonSerializer.SerializeToNode(reply)!;
+            named["thread"]!["path"] = rollout.Text.Replace('/', '\\');
+            reply = named;
+        }
         if (start.Name("method") == "thread/resume")
         {
             Resumes++;

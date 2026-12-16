@@ -264,8 +264,8 @@ From the repository root on Windows with .NET 10 and the native Codex CLI on PAT
 `dotnet run --project src/Daoris.Capture -- codex "<account-home>" "<model>"`.
 Use a dedicated, signed-in Codex home with no behavioural configuration and a model available
 to that account. This uses real allowance. It runs the product's launch and home checks, makes
-a disposable working folder under `_fixtures/` and resumes the same thread once. Codex owns
-its rollout in the supplied home. The command removes the scratch tree when finished.
+a disposable working folder under `_fixtures/` and resumes the same thread once. At exit
+the command removes the scratch tree and the rollout file named by the start reply in the home's `sessions` folder.
 Allow two minutes per turn and ten minutes overall plus bounded cleanup.
 
 [Codex's scenario](../../src/Daoris.Capture/Codex/CodexCapture.cs) supplies the probes.

@@ -9,9 +9,24 @@ namespace Daoris.Driver.Codex;
 
 sealed class CodexCapture() : Provider("Codex", new CodexFindings())
 {
+    Scenario? cold;
     public override Scrub Scrubber(string work, string home, Func<string, bool> scan) => new CodexScrub(work, home, scan);
-    public override Probe Scenario(int number, string home, string work, string model, TimeSpan hold, IFiles files) =>
-        new Scenario(number, work, model, hold, files);
+    public override Probe Scenario(int number, string home, string work, string model, TimeSpan hold, IFiles files)
+    {
+        var scenario = new Scenario(number, work, model, hold, files);
+        if (number == 1) cold = scenario;
+        return scenario;
+    }
+
+    public override (FilePath Path, bool Tree)? Transcript(string home, string work)
+    {
+        if (cold?.Rollout() is not { } raw) return null;
+        var path = FilePath.Parse(Home.PathKey(raw));
+        if (!path.Text.StartsWith(Home.PathKey(home) + "/sessions/", StringComparison.OrdinalIgnoreCase)
+            || !path.Name.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Unexpected rollout path. Check the capture home's sessions folder.");
+        return (path, false);
+    }
 
     public override IAsyncDisposable? Prepare(string home, string scratch, string work, IDictionary<string, string> env)
     {
@@ -121,6 +136,17 @@ sealed class Scenario(int number, string folder, string model, TimeSpan hold, IF
     protected override IDriver Driver => new CodexDriver([], TimeProvider.System) { Capture = this };
     protected override string[] Targets { get; } = [.. Step.Cold.Select(s => s.Target!)];
     protected override IEnumerable<ProbeStep> Steps() => Number == 1 ? Step.Cold : Step.Warm;
+
+    // The raw opening reply survives cancellation, failure and a refused resume.
+    public string? Rollout()
+    {
+        lock (gate)
+        {
+            var frames = Rpc.Read(WireFrame.Read(lines)).ToArray();
+            var start = frames.FirstOrDefault(f => f.Sent && f.Method == "thread/start");
+            return (start?.Reply(frames)?.Result?["thread"] as JsonObject)?["path"]?.GetValue<string>();
+        }
+    }
 
     protected override bool Asked(Trial trial, ActId id)
     {

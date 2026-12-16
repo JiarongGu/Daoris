@@ -16,7 +16,7 @@ abstract class Provider(string name, Findings findings)
     public abstract Probe Scenario(int number, string home, string work, string model, TimeSpan hold, IFiles files);
     public virtual IAsyncDisposable? Prepare(string home, string scratch, string work, IDictionary<string, string> env) => null;
     public virtual Task Finish() => Task.CompletedTask;
-    public virtual FilePath? Transcript(string home, string work) => null;
+    public abstract (FilePath Path, bool Tree)? Transcript(string home, string work);
 }
 
 static class Capture
@@ -72,8 +72,12 @@ static class Capture
         finally
         {
             using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-            async Task Remove(FilePath path) => await files.DeleteAsync(path, true, cleanup.Token).AsTask().WaitAsync(cleanup.Token);
-            await Task.WhenAll(Remove(scratch), provider.Transcript(home, work.Text) is { } path ? Remove(path) : Task.CompletedTask);
+            async Task Remove(FilePath path, bool tree) => await files.DeleteAsync(path, tree, cleanup.Token).AsTask().WaitAsync(cleanup.Token);
+            async Task RemoveTranscript()
+            {
+                if (provider.Transcript(home, work.Text) is { } transcript) await Remove(transcript.Path, transcript.Tree);
+            }
+            await Task.WhenAll(Remove(scratch, true), RemoveTranscript());
         }
     }
 }

@@ -9,7 +9,7 @@ sealed class ClaudeCapture(bool dedicatedHome) : Provider("Claude", new ClaudeFi
     public override Scrub Scrubber(string work, string home, Func<string, bool> scan) => new ClaudeScrub(work, home, scan);
     public override Probe Scenario(int number, string home, string work, string model, TimeSpan hold, IFiles files) =>
         new Scenario(number, home, work, model, hold, files);
-    public override FilePath? Transcript(string home, string work) => FilePath.Parse(Launch.TranscriptFolder(home, work));
+    public override (FilePath Path, bool Tree)? Transcript(string home, string work) => (FilePath.Parse(Launch.TranscriptFolder(home, work)), true);
 
     public override IAsyncDisposable? Prepare(string home, string scratch, string work, IDictionary<string, string> env)
     {

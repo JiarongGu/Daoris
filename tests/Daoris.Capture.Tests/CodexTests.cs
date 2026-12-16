@@ -55,8 +55,12 @@ namespace Daoris.Driver.Claude.Tests
         [InlineData("early item", "before turn/start reply")]
         public async Task Codex_records_only_observed_proof_and_scrubs_both_directions(string? fault, string? missing)
         {
+            var sessions = FilePath.Parse(home.Replace('\\', '/')) / "sessions";
+            var rollout = sessions / "rollout-planted-thread.jsonl";
+            var other = sessions / "rollout-other.jsonl";
             var server = new Codex.Tests.Server
             {
+                Rollout = rollout,
                 Profile = io =>
                 {
                     work = io.WorkingFolder;
@@ -68,6 +72,9 @@ namespace Daoris.Driver.Claude.Tests
                 MissingRollout = fault == "no rollout",
                 Turns = s => s.Probes(fault)
             };
+            await server.Files.CreateFolderAsync(sessions);
+            await server.Files.WriteWholeAsync(rollout, new byte[1], ct);
+            await server.Files.WriteWholeAsync(other, new byte[1], ct);
             var provider = Command.Choose(["codex", home, "requested"]);
             Assert.NotNull(provider);
             var result = await Capture.Run(provider, root, home, "requested", server.Files, server.Processes, ct,
@@ -75,6 +82,8 @@ namespace Daoris.Driver.Claude.Tests
             server.Verify();
             Assert.Equal(0, server.Processes.Alive);
             Assert.Null(await server.Files.StatAsync(work));
+            Assert.Null(await server.Files.StatAsync(rollout));
+            Assert.NotNull(await server.Files.StatAsync(other));
             var folder = FilePath.Parse(root.Replace('\\', '/')) / "tests/Daoris.Driver.Codex.Tests/Captures";
             var output = await server.Files.ListAsync(folder).SingleAsync(ct);
             var json = Encoding.UTF8.GetString((await server.Files.ReadAsync(output.Path, ct))!);
