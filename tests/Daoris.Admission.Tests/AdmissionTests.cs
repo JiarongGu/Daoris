@@ -11,16 +11,28 @@ public sealed class AdmissionTests : IAsyncLifetime
 {
     readonly FakeClock clock = new();
     readonly MemoryFiles files = new();
-    readonly SqliteStore store = new(":memory:");
+    readonly Record store = new();
     readonly CancellationTokenSource bound = new(TimeSpan.FromSeconds(15));
     Microkernel kernel = null!;
     FakeLoad load = null!;
     Handle caller = null!;
+    AdmissionService service = null!;
     Task services = null!;
     readonly List<string> waits = [];
+    Action? displayed;
     Action<string>? cleared;
     readonly Port port = new();
     FakeProcesses programs = null!;
+
+    sealed class Record : Kernel.Tests.CommitStore
+    {
+        public Action<Changes>? Writing;
+        public override void Commit(Changes changes)
+        {
+            Writing?.Invoke(changes);
+            base.Commit(changes);
+        }
+    }
 
     sealed class Port : ILoad
     {
@@ -37,11 +49,11 @@ public sealed class AdmissionTests : IAsyncLifetime
 
     public Task InitializeAsync() => Open(port);
 
-    Microkernel Bus(SqliteStore record) =>
+    Microkernel Bus(IStore record) =>
         Microkernel.Open(record, clock, new([Attrs.None, Attrs.None, Attrs.None],
             [new(0, Effect.Allow, new("*", []))]), FakeClock.Retry, FakeClock.Lease);
 
-    async Task Open(ILoad? source)
+    async Task Open(ILoad? source, TimeProvider? admissionClock = null)
     {
         kernel = Bus(store);
         var hal = kernel.Attach(kernel.Members[0]);
@@ -50,8 +62,12 @@ public sealed class AdmissionTests : IAsyncLifetime
         programs = new(files) { Clock = clock };
         var platform = await HalService.OpenAsync(hal, files, programs, source, 2, FakeClock.Lease, clock, bound.Token);
         var running = platform.RunAsync();
-        var service = await AdmissionService.OpenAsync(kernel.Attach(kernel.Members[2]), "/agent-home", FakeClock.Lease, clock, bound.Token,
-            (id, why) => { if (why is not null) waits.Add(id); else cleared?.Invoke(id); });
+        service = await AdmissionService.OpenAsync(kernel.Attach(kernel.Members[2]), "/agent-home", FakeClock.Lease, admissionClock ?? clock, bound.Token,
+            (id, why) =>
+            {
+                if (why is null) cleared?.Invoke(id);
+                else { waits.Add(id); displayed?.Invoke(); }
+            });
         services = Task.WhenAll(running, service.RunAsync());
     }
 
@@ -106,7 +122,7 @@ public sealed class AdmissionTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_load_holds_neither_its_ask_nor_the_next_ask_open()
+    public async Task Neither_opening_costs_nor_taking_load_holds_its_ask_or_the_next_ask_open()
     {
         using var record = new SqliteStore(":memory:");
         await using var bus = Bus(record);
@@ -117,22 +133,25 @@ public sealed class AdmissionTests : IAsyncLifetime
         {
             var first = Queue("one");
             var open = (await hal.ReadAsync(bound.Token))!;
+            Assert.DoesNotContain(record.Load().Takes, t => t.Taker == member.Consumer);
+            using var one = await first.WaitAsync(bound.Token);
+            using var two = await Queue("two").WaitAsync(bound.Token);
+            Assert.False(one.FirstLook.IsCompleted);
             var lease = await new HalClient(caller).OpenLeaseAsync("/work", clock.Now + FakeClock.Lease, cancel: bound.Token);
             await hal.Acknowledge(open.Receipt, new Message(HalProtocol.Done, open.Message.Message.Subject), lease.Value);
             var reading = (await hal.ReadAsync(bound.Token))!;
             using var groups = reading.Attachment;
             Assert.Equal(HalProtocol.Load, reading.Message.Message.Kind);
             Assert.DoesNotContain(record.Load().Takes, t => t.Taker == member.Consumer);
-            using var one = await first.WaitAsync(bound.Token);
-            using var two = await Queue("two").WaitAsync(bound.Token);
+            using var three = await Queue("three").WaitAsync(bound.Token);
             Assert.False(one.Granted.IsCompleted);
             Assert.False(two.Granted.IsCompleted);
+            Assert.False(three.FirstLook.IsCompleted);
             two.Dispose();
+            three.Dispose();
             Assert.True(two.Granted.IsCanceled);
-            var m = load.Machine();
-            await hal.Acknowledge(reading.Receipt, new Message(HalProtocol.Done, HalProtocol.Machine),
-                new MachineReading(m.MemoryTotal, m.MemoryAvailable, m.ProcessorBusy, m.ProcessorTime, m.Processors,
-                    new Dictionary<string, GroupUsage>()));
+            var sample = await new HalClient(caller).LoadAsync([], clock.Now + FakeClock.Lease, bound.Token);
+            await hal.Acknowledge(reading.Receipt, new Message(HalProtocol.Done, HalProtocol.Machine), sample.Value);
             await one.Granted.WaitAsync(bound.Token);
         }
         finally
@@ -143,7 +162,7 @@ public sealed class AdmissionTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Detaching_during_the_first_lease_request_ends_the_service_cleanly()
+    public async Task Detaching_during_the_first_lease_request_retires_the_acknowledged_ticket()
     {
         using var record = new SqliteStore(":memory:");
         await using var bus = Bus(record);
@@ -152,8 +171,107 @@ public sealed class AdmissionTests : IAsyncLifetime
         Assert.Equal(HalProtocol.OpenLease, (await hal.ReadAsync(bound.Token))!.Message.Message.Kind);
         await member.DisposeAsync();
         await sender.DisposeAsync();
-        await Assert.ThrowsAsync<InvalidOperationException>(() => ask.WaitAsync(bound.Token));
         await running.WaitAsync(bound.Token);
+        using var ticket = await ask.WaitAsync(bound.Token);
+        Assert.True(ticket.Granted.IsCanceled);
+        Assert.True(ticket.FirstLook.IsCompletedSuccessfully);
+    }
+
+    [Fact]
+    public async Task A_ticket_that_cannot_reach_the_stopped_judge_is_retired()
+    {
+        // Close the inbox deterministically before the taker posts, without racing shutdown.
+        var changes = typeof(AdmissionService).GetField("changes",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(service)!;
+        var writer = changes.GetType().GetProperty("Writer")!.GetValue(changes)!;
+        writer.GetType().GetMethod("Complete")!.Invoke(writer, [null]);
+        using var ticket = await AdmissionService.AskAsync(caller, new("session", "driver", "repo", "s"),
+            clock.Now + FakeClock.Lease, bound.Token).WaitAsync(bound.Token);
+        await ticket.FirstLook.WaitAsync(bound.Token);
+        Assert.True(ticket.Granted.IsCanceled);
+    }
+
+    [Fact]
+    public async Task A_failed_first_cost_read_retires_its_ticket_and_the_next_ask_can_open_costs()
+    {
+        var path = FilePath.Parse("/agent-home/admission/costs.json");
+        await files.CreateFolderAsync(path);
+        using var failed = await Ask("one");
+        Assert.True(failed.Granted.IsCanceled);
+        await files.DeleteAsync(path);
+        using var retry = await Ask("two");
+        Assert.True(retry.Granted.IsCompletedSuccessfully);
+    }
+
+    [Fact]
+    public async Task A_rolled_back_ticket_answer_returns_the_take_for_an_immediate_retry()
+    {
+        var attempts = 0;
+        store.Writing = changes =>
+        {
+            if (changes.Messages.Any(m => m.Message.Kind == "admission.ticket@1") && ++attempts == 1)
+                throw new IOException("answer rolled back");
+        };
+        using var retry = await Ask("one");
+        Assert.True(retry.Granted.IsCompletedSuccessfully);
+        Assert.Equal(2, attempts);
+    }
+
+    [Fact]
+    public async Task Delay_delivering_the_baseline_does_not_shorten_the_interval_between_samples()
+    {
+        load.MemoryAvailable = 100;
+        load.Processors = 1;
+        load.Busy = 1;
+        var sampled = clock.Now;
+        store.Writing = changes =>
+        {
+            if (!changes.Messages.Any(m => m.Message is { Kind: HalProtocol.Done, Subject: HalProtocol.Machine })) return;
+            store.Writing = null;
+            clock.Now += AdmissionService.Beat / 2;
+        };
+        using var held = await Ask("one", processors: 0);
+        clock.Now = sampled + AdmissionService.Beat;
+        using var waiting = await Ask("two", processors: 1);
+        Assert.Equal(0, Assert.IsType<RoomWait>(waiting.Wait).Available);
+        Assert.False(waiting.Granted.IsCompleted);
+    }
+
+    [Fact]
+    public async Task A_failed_timer_change_leaves_the_judge_and_the_waiter_live()
+    {
+        await kernel.DisposeAsync();
+        await services.WaitAsync(bound.Token);
+        await Open(port, new FaultingClock(clock));
+        using var held = await Ask("one");
+        using var waiting = await Ask("two");
+        load.MemoryAvailable = 20;
+        await Beat(AdmissionService.Beat);
+        await waiting.Granted.WaitAsync(bound.Token);
+        using var next = await Ask("three");
+        Assert.NotNull(next.Wait);
+    }
+
+    sealed class FaultingClock(FakeClock time) : TimeProvider
+    {
+        public override long TimestampFrequency => time.TimestampFrequency;
+        public override long GetTimestamp() => time.GetTimestamp();
+        public override DateTimeOffset GetUtcNow() => time.Now;
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan due, TimeSpan period) =>
+            new Timer(time.CreateTimer(callback, state, due, period));
+
+        sealed class Timer(ITimer inner) : ITimer
+        {
+            bool failed;
+            public bool Change(TimeSpan due, TimeSpan period)
+            {
+                if (failed || due != AdmissionService.Beat) return inner.Change(due, period);
+                failed = true;
+                throw new InvalidOperationException("could not arm the beat");
+            }
+            public void Dispose() => inner.Dispose();
+            public ValueTask DisposeAsync() => inner.DisposeAsync();
+        }
     }
 
     [Fact]
@@ -215,6 +333,20 @@ public sealed class AdmissionTests : IAsyncLifetime
         Assert.Equal(0, Assert.IsType<RoomWait>(next.Wait).Available);
         first.Dispose();
         await next.Granted.WaitAsync(bound.Token);
+    }
+
+    [Fact]
+    public async Task A_span_crossed_while_publishing_the_wait_is_due_immediately()
+    {
+        using var program = await Ask("program");
+        using var session = await Ask("session", kind: "session");
+        using var waiting = await Ask("waiting", kind: "session");
+        var span = AdmissionService.Beat / 2;
+        load.MemoryAvailable = 21;
+        displayed = () => { displayed = null; clock.Now += span; };
+        using var due = await Ask("due", span: span);
+        Assert.True((await due.Granted.WaitAsync(bound.Token)).Squeezed);
+        Assert.False(waiting.Granted.IsCompleted);
     }
 
     [Fact]
@@ -287,7 +419,7 @@ public sealed class AdmissionTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_fault_rearms_a_full_beat_even_when_a_span_is_due_sooner()
+    public async Task A_fault_preserves_a_nearer_span_and_retries_an_expired_span_on_the_next_beat()
     {
         using var held = await Ask("one");
         var span = AdmissionService.Beat / 2;
@@ -295,8 +427,8 @@ public sealed class AdmissionTests : IAsyncLifetime
         await clock.UntilWaiting(clock.Now + span, bound.Token);
         port.Broken = true;
         using var later = await Ask("three");
-        Assert.Equal(clock.Now + AdmissionService.Beat, clock.NextDue);
-        clock.Now += AdmissionService.Beat;
+        Assert.Equal(clock.Now + span, clock.NextDue);
+        clock.Now += span;
         await clock.UntilWaiting(clock.Now + AdmissionService.Beat, bound.Token);
         Assert.False(waiting.Granted.IsCompleted);
         port.Broken = false;

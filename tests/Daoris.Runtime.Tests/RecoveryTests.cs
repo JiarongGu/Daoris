@@ -1,5 +1,7 @@
 using System.Text.Json;
 using Daoris.Admission;
+using Daoris.Hal.Protocol;
+using Daoris.Testing;
 using static Daoris.Runtime.Protocol.RuntimeProtocol;
 
 namespace Daoris.Runtime.Tests;
@@ -7,6 +9,24 @@ namespace Daoris.Runtime.Tests;
 public sealed class RecoveryTests
 {
     static readonly Policy Policy = new(Rig.Ending, Retries: 2);
+
+    [Fact]
+    public async Task A_stalled_first_look_fails_the_session_at_its_runtime_deadline()
+    {
+        var lease = FakeClock.Retry / 2;
+        await using var rig = await Rig.Open(new Rig.Recorded(), Rig.Machine(), null, [], runtimeLease: lease);
+        // A rolled-back Hal read stays parked until the kernel's retry, beyond this life's deadline.
+        rig.Store.FailOnce(changes => changes.Taken.Any(t => rig.Store.Get(t.Seq)?.Message.Kind == HalProtocol.Load),
+            new Rig.Recorded.Busy());
+        var (id, _) = await rig.Start("build");
+        using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        await rig.Clock.UntilWaiting(rig.Clock.Now + FakeClock.Retry, bound.Token);
+        await rig.Clock.UntilWaiting(rig.Clock.Now + lease, bound.Token);
+        var ticket = Assert.IsType<Ticket>(rig.Service.LifeOf(id)!.Place);
+        Assert.False(ticket.FirstLook.IsCompleted);
+        rig.Clock.Now += lease;
+        await rig.Until(Rig.Became(id, SessionState.Failed)).WaitAsync(bound.Token);
+    }
 
     [Fact]
     public async Task A_cancelled_grant_wakes_the_queued_attempt_with_a_failure()

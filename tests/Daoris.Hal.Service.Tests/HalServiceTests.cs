@@ -47,6 +47,23 @@ public sealed class HalServiceTests
     }
 
     [Fact]
+    public async Task Measuring_a_group_never_holds_the_lock_needed_to_release_other_entries()
+    {
+        bool? locked = null;
+        Loose wrapper = null!;
+        await using var rig = await Rig.Open(around: processes => wrapper = new Loose(processes));
+        var group = (await rig.Hal.OpenGroupAsync("job", rig.Until)).Value!.Group;
+        // Observe the lock on the measuring thread itself, without stalling a synchronous start.
+        static object Field(object owner, string name) => owner.GetType().GetField(name,
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(owner)!;
+        var held = Field(Field(rig.Service, "table"), "held");
+        wrapper.Measuring = () => locked = Monitor.IsEntered(held);
+        var reading = await rig.Hal.LoadAsync([group], rig.Until, Patience.Token);
+        Assert.Contains(group, reading.Value!.Groups.Keys);
+        Assert.False(locked);
+    }
+
+    [Fact]
     public async Task Load_skips_a_group_while_its_end_is_still_held()
     {
         var ending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -1023,6 +1040,7 @@ public sealed class HalServiceTests
 
         public Func<StartSpec, bool> EndsFirst { get; init; } = _ => false;
         public Action? Opening { get; init; }
+        public Action? Measuring { get; set; }
         public Func<Task>? Releasing { get; init; }
 
         public Task Began => began.Task;
@@ -1063,7 +1081,11 @@ public sealed class HalServiceTests
             public IGroup OpenGroup() => new Handing(group.OpenGroup(), owner);
             public void RequestStop() => group.RequestStop();
             public void Kill() => group.Kill();
-            public Usage Measure() => group.Measure();
+            public Usage Measure()
+            {
+                owner.Measuring?.Invoke();
+                return group.Measure();
+            }
             public Caps Cap(Caps caps) => group.Cap(caps);
             public async ValueTask DisposeAsync()
             {
@@ -1107,6 +1129,7 @@ public sealed class HalServiceTests
         public Handle Tester { get; private set; }
         public HalClient Hal { get; private set; } = null!;
         public Handle HalHandle { get; private set; } = null!;
+        public HalService Service { get; private set; } = null!;
         public long CallerId => asker.Consumer;
         public DateTimeOffset Until => Clock.Now.AddHours(1);
 
@@ -1131,8 +1154,8 @@ public sealed class HalServiceTests
             processes.Register(Stub, Behaviour.Run);
             HalHandle = kernel.Attach(hal);
             Load = new(Files, Clock);
-            var service = await HalService.OpenAsync(HalHandle, Files, around?.Invoke(processes) ?? processes, Load, many, FakeClock.Lease, Clock);
-            loops.Add((HalHandle, serve ? service.RunAsync() : Task.CompletedTask));
+            Service = await HalService.OpenAsync(HalHandle, Files, around?.Invoke(processes) ?? processes, Load, many, FakeClock.Lease, Clock);
+            loops.Add((HalHandle, serve ? Service.RunAsync() : Task.CompletedTask));
             asker = kernel.Attach(caller);
             Hal = new HalClient(asker);
             loops.Add((asker, Task.CompletedTask));
