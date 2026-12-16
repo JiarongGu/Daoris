@@ -21,7 +21,9 @@ public sealed class SnapshotTests
                 {"repository":"lib","folder":"/work","branch":"main","title":"Task","brief":"fix it","role":"builder"}
                 """ });
         Assert.Equal(["task/b", "task/a"], views.Open(new("home")).Rows.Single(r => r.Id == "board").Children);
-        fold(new("task.claimed@1", "a") { Body = """{"holder":"12","copy":"lease"}""" });
+        fold(new("task.claimed@1", "a") { Body = "12" });
+        fold(new("task.noted@1", "b") { Body = """{"author":"person","text":"intervening"}""" });
+        Assert.Equal(["task/b", "task/a"], views.Paint()!.Upsert.Single(r => r.Id == "board").Children);
         fold(new("task.noted@1", "a") { Body = """{"author":"session:14","text":"check {this}"}""" });
         var paint = views.Paint()!.Upsert;
         Assert.Equal(["task/a", "task/b"], paint.Single(r => r.Id == "board").Children);
@@ -31,6 +33,10 @@ public sealed class SnapshotTests
         var note = Assert.Single(row.Task!.Notes);
         Assert.Equal(("14", "check {this}"), (note.Author.Args!["name"], note.Text));
         Assert.Equal(row.Version, views.Open(new("home")).Rows.Single(r => r.Id == row.Id).Version);
+        fold(new("task.returning@1", "a") { Body = "done" });
+        var returning = views.Paint()!.Upsert.Single(r => r.Id == row.Id);
+        Assert.Equal("views.task.returning", returning.State?.Key);
+        Assert.Null(returning.Detail);
     }
 
     [Fact]

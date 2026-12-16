@@ -4,6 +4,29 @@ namespace Daoris.Runtime.Tests;
 
 public sealed class LeasedTests
 {
+    [Fact]
+    public async Task Only_Work_can_start_in_a_managed_folder_even_during_setup_and_pending_cleanup()
+    {
+        var driver = new Scripted(Rig.Provider, handsBack: false);
+        var record = new Rig.Recorded { Folders = StringComparer.OrdinalIgnoreCase };
+        await using var rig = await Rig.Open(record, Rig.Machine(), null, [driver]);
+        var start = rig.Starting("build", folder: "/agent-home/copies/one");
+        var leased = start with { Attrs = start.Attrs.With("lease", "one") };
+        async Task Refuse(Handle caller, Message request) =>
+            Assert.Equal(Refused, (await caller.CallAsync(request).WaitAsync(Patience.Token)).Reply!.Message.Kind);
+
+        await Refuse(rig.Window, start);
+        await Refuse(rig.Window, leased);
+        await Refuse(rig.Work, start with { Attrs = start.Attrs.With("lease", "two") });
+        await Refuse(rig.Window, rig.Starting("nested", folder: "/agent-home//COPIES/one/src/"));
+        var writer = (await rig.Work.CallAsync(leased).WaitAsync(Patience.Token)).Reply!.Message;
+        Assert.Equal(Started, writer.Kind);
+        await rig.Until(Rig.Became(writer.Subject, SessionState.WaitingOnPerson));
+        Assert.Equal(CarriedOut, (await rig.Call(Stop, writer.Subject)).Reply!.Message.Kind);
+        await Refuse(rig.Window, start);
+        await rig.Start("sibling", folder: "/agent-home/copies-extra");
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -11,8 +34,8 @@ public sealed class LeasedTests
     {
         var driver = new Scripted(Rig.Provider, handsBack: false);
         await using var rig = await Rig.Open(policy: null, drivers: driver);
-        var start = rig.Starting("leased", folder: "/work/lease");
-        var started = await rig.Window.CallAsync(start with { Attrs = start.Attrs.With("lease", "copy") }).WaitAsync(Patience.Token);
+        var start = rig.Starting("leased", folder: "/agent-home/copies/copy");
+        var started = await rig.Work.CallAsync(start with { Attrs = start.Attrs.With("lease", "copy") }).WaitAsync(Patience.Token);
         var id = started.Reply!.Message.Subject;
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
         if (stop)

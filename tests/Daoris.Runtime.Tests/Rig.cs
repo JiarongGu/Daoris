@@ -30,7 +30,7 @@ sealed class Rig : IAsyncDisposable
     /// <summary>How long an interrupt waits for its turn to end: the retry span, so no test holds a number of its own.</summary>
     public static readonly TimeSpan Ending = FakeClock.Retry;
     public static readonly TimeSpan QueueLease = FakeClock.Lease / 4, DirectLease = FakeClock.Lease / 2;
-    public const string Home = "/daoris";
+    public const string Home = "/agent-home";
 
     readonly List<Task> runs = [];
     readonly CancellationTokenSource stopping = new();
@@ -65,11 +65,13 @@ sealed class Rig : IAsyncDisposable
         admission = members[AdmissionService.Member.Name];
         config = members[Services.Config];
         runtime = members[Services.Runtime];
+        Work = members["work"];
         Window = members[Services.Window];
     }
 
     /// <summary>The window's entry, which starts sessions and watches.</summary>
     public Handle Window { get; }
+    public Handle Work { get; }
     public Handle Attach(long consumer) => kernel.Attach(consumer);
 
     public long Runtime => runtime.Consumer;

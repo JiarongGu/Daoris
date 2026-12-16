@@ -47,9 +47,10 @@ public sealed class CopiesTests : IAsyncLifetime
         await Open();
     }
 
-    async Task Open(long budget = 1024)
+    async Task Open(long budget = 1024, bool work = false)
     {
-        kernel = Microkernel.Open(record, clock, new([Attrs.None, Attrs.None, Attrs.None],
+        var owner = work ? Attrs.None.With("service", "work") : Attrs.None;
+        kernel = Microkernel.Open(record, clock, new([Attrs.None, Attrs.None, owner],
             [new(0, Effect.Allow, new("*", []))]), FakeClock.Retry, FakeClock.Lease);
         var processes = new FakeProcesses(files)
         {
@@ -144,6 +145,21 @@ public sealed class CopiesTests : IAsyncLifetime
         await Open();
         await Assert.ThrowsAsync<CopyRefusedException>(() => Take());
         Assert.Empty(branches);
+    }
+
+    [Fact]
+    public async Task A_task_checkout_survives_the_Work_consumer_until_the_task_returns_it()
+    {
+        await Close();
+        await Open(work: true);
+        var copy = await Take();
+        await Write(copy.Path + "/progress", "first pass");
+        await Close();
+        await Open(work: true);
+        var path = FilePath.Parse(copy.Path);
+        Assert.Equal("first pass", Encoding.UTF8.GetString((await files.ReadAsync(path / "progress"))!));
+        Assert.Null((await Give(copy)).Pending);
+        Assert.Null(await files.StatAsync(path));
     }
 
     [Fact]
