@@ -52,6 +52,7 @@ sealed class ViewsModule
 
     internal static string Describe(Exception failure)
     {
+        if (failure is Runtime.RuntimeService.RestartRequired restart) return WindowFeed.Describe(restart);
         if (failure is Kernel.EarlierBuildException)
         {
             // The host failed before the page could open. Use the same

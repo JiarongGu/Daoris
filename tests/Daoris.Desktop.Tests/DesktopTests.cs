@@ -144,6 +144,13 @@ public sealed partial class DesktopTests : IDisposable
     }
 
     [Fact]
+    public void The_native_dialog_reports_the_same_restart_and_cause_as_the_page()
+    {
+        var loss = new RuntimeService.RestartRequired("7", new IOException("record lost"));
+        Assert.Equal(WindowFeed.Describe(loss), ViewsModule.Describe(loss));
+    }
+
+    [Fact]
     public async Task A_failed_host_closes_the_form_and_reaches_the_native_caller_without_a_form_dialog()
     {
         using var held = File.Open(Path.Combine(home.Folder, "host.lock"), FileMode.Create, FileAccess.Write, FileShare.Read);

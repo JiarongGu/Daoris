@@ -11,6 +11,7 @@ sealed class SessionRows(F.Requested start, DateTimeOffset since)
     readonly SessionHeader header = new(start, since);
     readonly List<string> order = [];
     readonly Dictionary<string, Row> rows = [];
+    readonly Dictionary<long, string> questions = [];
     string? stream;
 
     public Row Header => header.Row;
@@ -154,12 +155,17 @@ sealed class SessionRows(F.Requested start, DateTimeOffset since)
                     State = Words.Status(outcome.End),
                     Evidence = act.Evidence with { Entry = act.Evidence.Entry ?? result, Question = outcome.Question },
                 });
+                if (outcome.Question is { } question) questions[question] = act.Id;
                 break;
             case F.CutOff cut:
                 var lost = Act(cut.Act);
                 Put(lost with { State = new("status.cutoff"), Detail = new("views.unknown"), Evidence = lost.Evidence with { Entry = session.Entries[^1] } });
                 break;
+            case F.QuestionSent sent:
+                Put(Touch(rows[questions[sent.Question]]));
+                break;
             case F.Answered answer:
+                questions.Remove(answer.Question);
                 EntryRow(answer.Input, evidence with { Answer = answer, Question = answer.Question });
                 break;
             case F.AccountUsed reading:

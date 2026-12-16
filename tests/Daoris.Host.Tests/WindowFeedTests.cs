@@ -18,6 +18,21 @@ public sealed class WindowFeedTests
     }
 
     [Fact]
+    public void Closing_during_paint_discards_the_change()
+    {
+        using var closing = new CancellationTokenSource();
+        var change = new ChangeMsg(2, [], []);
+        var sent = new List<ChangeMsg>();
+        Listener.Paint(closing.Token, () => change, sent.Add);
+        Listener.Paint(closing.Token, () =>
+        {
+            closing.Cancel();
+            return change;
+        }, sent.Add);
+        Assert.Same(change, Assert.Single(sent));
+    }
+
+    [Fact]
     public void Loss_reaches_the_quitting_caller_or_the_last_eight_revisions_on_the_page()
     {
         var sent = new List<WindowStatus>();
@@ -27,6 +42,7 @@ public sealed class WindowFeedTests
         Assert.Empty(sent);
         for (int i = 0; i < 40; i++) feed.Report(loss, default);
         var notice = sent.Last().Restart!;
+        Assert.Equal(WindowFeed.Describe(loss), notice.Text);
         Assert.Contains("7", notice.Text);
         Assert.Contains("record lost", notice.Text);
         Assert.Equal(sent.TakeLast(8).Select(s => s.Revision), notice.Previous!.Select(n => n.Revision).Append(notice.Revision));

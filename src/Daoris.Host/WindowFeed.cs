@@ -16,7 +16,7 @@ public sealed class WindowFeed(Action<WindowStatus> publish, Action<WindowChange
     {
         lock (gate)
         {
-            if (current is null || !status.Ready) return new(status, null, new(new("views.replaying")));
+            if (current is null) return new(status, null, new(new("views.replaying")));
             var (snapshot, refusal) = current.Open(request);
             return new(status, snapshot, refusal);
         }
@@ -58,6 +58,9 @@ public sealed class WindowFeed(Action<WindowStatus> publish, Action<WindowChange
         publish(status);
     }
 
+    public static string Describe(RuntimeService.RestartRequired failure) =>
+        failure.InnerException is { } cause ? $"{failure.Message} · {cause.Message}" : failure.Message;
+
     internal void Report(RuntimeService.RestartRequired failure, CancellationToken quit)
     {
         if (quit.IsCancellationRequested) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failure);
@@ -69,8 +72,7 @@ public sealed class WindowFeed(Action<WindowStatus> publish, Action<WindowChange
             RestartNotice[]? previous = status.Restart is { } prior
                 ? [.. (prior.Previous ?? []).TakeLast(history - 1), prior with { Previous = null }]
                 : null;
-            var detail = failure.InnerException is { } cause ? $"{failure.Message} · {cause.Message}" : failure.Message;
-            Publish(status with { Restart = new(status.Revision + 1, detail, previous), Asks = [], Ready = false });
+            Publish(status with { Restart = new(status.Revision + 1, Describe(failure), previous), Asks = [], Ready = false });
         }
     }
 
@@ -130,18 +132,25 @@ sealed class Listener(HostWindow window, Action<Permission[]?> update, Action<Ch
         }
     }
 
+    internal static void Paint(CancellationToken token, Func<ChangeMsg?> paint, Action<ChangeMsg> send)
+    {
+        if (token.IsCancellationRequested) return;
+        if (paint() is { } change && !token.IsCancellationRequested) send(change);
+    }
+
     async Task PaintsAsync(CancellationToken token)
     {
         await window.Ready.WaitAsync(token).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
         update(null);
+        var paint = window.Paint;
         while (!token.IsCancellationRequested)
         {
             await window.Changed.WaitAsync(token).ConfigureAwait(false);
             // The first fragment wakes the pump. Join the current text once
             // after a frame's worth of facts, with no timer while idle.
             await Task.Delay(TimeSpan.FromMilliseconds(16), token).ConfigureAwait(false);
-            if (!token.IsCancellationRequested && window.Paint() is { } change) send(change);
+            Paint(token, paint, send);
         }
     }
 }

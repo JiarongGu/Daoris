@@ -191,6 +191,22 @@ public sealed class StreamTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Routing_a_question_advances_its_act_to_the_sent_record()
+    {
+        var act = new ActId(1, 1, "ask");
+        const string input = """{"role":"reviewer","text":"check","deadline":"2030-01-01T00:00:00Z"}""";
+        await OpenDuringReplay(new ActIntended("s", act, ActClass.Door, Session.Ask, input, Catch.Decided));
+        var ended = await Change(new ActEnded("s", act, ActEnd.Done, new(2, Entry.ActResult, "queued"), Question: 42));
+        var prior = Assert.Single(ended.Upsert, r => r.Kind == "act");
+        var routed = await Change(new QuestionSent("s", 42, "question/42"));
+        var row = Assert.Single(routed.Upsert, r => r.Id == prior.Id);
+        Assert.True(row.Version > prior.Version);
+        var header = routed.Upsert.Single(r => r.Kind == "session");
+        Assert.Equal((header.Version, header.Evidence.Seq), (row.Version, row.Evidence.Seq));
+        Assert.Equal(prior.Evidence.Intent, row.Evidence.Intent);
+    }
+
+    [Fact]
     public async Task A_helper_changes_both_sessions_and_its_answer_keeps_the_start_result_apart_from_a_later_cutoff()
     {
         var act = new ActId(1, 1, "call");

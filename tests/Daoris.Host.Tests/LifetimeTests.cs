@@ -430,6 +430,26 @@ public sealed class LifetimeTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Open_during_the_restart_notice_reports_the_drain_before_the_next_replay()
+    {
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var draining = new TaskCompletionSource<Views.OpenReply>(TaskCreationOptions.RunContinuationsAsynchronously);
+        WindowFeed feed = null!;
+        feed = new(status =>
+        {
+            if (status.Ready) ready.TrySetResult();
+            if (status is { Stream: 1, Restart: not null }) draining.TrySetResult(feed.Open(new("home")));
+        }, _ => { });
+        running = feed.RunAsync(host, quit.Token);
+        await ready.Task.WaitAsync(bound.Token);
+        failures = 2;
+        await StartSession(feed.Current!);
+        var reply = await draining.Task.WaitAsync(bound.Token);
+        Assert.False(reply.Status.Ready);
+        Assert.Equal("views.restarting", reply.Refusal?.Words.Key);
+    }
+
+    [Fact]
     public async Task A_restart_discovered_during_the_quit_drain_still_explains_the_loss()
     {
         var window = await Open();
