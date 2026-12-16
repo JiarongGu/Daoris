@@ -230,25 +230,12 @@ that request id. Retire the request on any such reply. A [matching turn id in
 the reply](https://github.com/openai/codex/blob/rust-v0.177.4/codex-rs/app-server-protocol/src/protocol/v2/turn.rs#L348)
 gives one `SayTaken`. An error with an integer code and a string message, or a call
 outside the named active, accepted turn, gives `SayNotTaken`. Any other reply reports
-nothing. The runtime settles that offer as unconfirmed at its [deadline](41-runtime.md#context),
-cut or close. A duplicate reply cannot settle it.
-During the bounded stdout drain,
-decode only replies to outstanding steer requests.
-This takes Orca's steer while working and leaves the queue with the runtime so it survives a
-provider change. The turn recognises each steer client id from send until turn end,
+nothing. During the bounded stdout drain, decode only replies to outstanding steer requests.
+The turn recognises each steer client id from send until turn end,
 even after a malformed reply. A matching user item gives no delivery receipt and
 cannot confirm the original input. Late items for completed turns remain history.
-At the deadline, a cut or a close without a delivery report, the window shows **Delivery unconfirmed** /
-**送达未确认**. Daoris never resends an unconfirmed message or shows it as delivered.
-The person can resend it. Only a late acceptance changes the outcome to confirmed.
-
-The Send receipt says **Message recorded** / **消息已记录** when the runtime records the
-entry. A refused Send says **Message refused** / **消息被拒绝** with the runtime reason.
-While offered, the entry reads **Waiting for the current turn to accept** / **等待本轮接收**.
-Confirmation changes it to **Accepted by the current turn** / **本轮已接收**. An explicit
-miss while the offer is open reads **Queued for the next turn** / **已排队，等待下一轮** until delivery.
-Then the entry reads **Delivered in a later turn** / **已在后续轮次送达** even when both
-changes arrived before the next paint.
+The runtime [settles the offer and owns the queue](41-runtime.md#mid-turn-offers) across
+provider changes. The window [shows the receipts](46-thin-window.md#delivery-receipts).
 
 ## The window and its mark
 
@@ -261,8 +248,7 @@ settings. Only the current mark shape is read (D2). Older builds over a purged s
 A resume error (including a missing rollout), end of stream during resume or a resume reply
 with a different thread, working folder, policy or instruction sources also refuses the mark
 under [note 41's exit and reopening rules](41-runtime.md#context).
-A refusal reports nothing. Once Hal proves the launch over, the runtime can open cold
-once under the same run number, even without an exit code. Only the runtime can reseed because the driver has just the suffix.
+Only the runtime can reseed because the driver has just the suffix.
 
 CLI 0.177.4 caps the automatic compaction threshold at 90% of the window and cannot disable
 it. A completed `contextCompaction` gives `ProviderCompacted`, retiring the mark. Accept the
@@ -286,9 +272,8 @@ Never charge the gap to that next turn.
 Check `last` independently before reading the cumulative total. Only consistent
 counts paired with a positive `modelContextWindow` report `last.totalTokens` as
 `Fill`. Stamp the last model observed on this thread, even before the user
-echo or on a turn without a settings report. If the turn ends without a fill,
-[runtime planning](41-runtime.md#context) drops the previous count. It uses that model's measured capacity
-or its catalogue window. Without either, the provider judges overflow and compaction.
+echo or on a turn without a settings report. [Runtime planning](41-runtime.md#context)
+selects the capacity and handles a missing fill.
 
 Read `account/rateLimits/read` at open and follow `account/rateLimits/updated` for `Quota`
 per window. A sparse update replaces only the windows it names in its bucket.

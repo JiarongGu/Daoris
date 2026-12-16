@@ -102,14 +102,10 @@ resident hand-back. A stop with a run records `Stopping` until settlement can wr
 
 The inbox stays open during cleanup. Messages and outcomes join the fold while
 admission, moves, retries, compaction and resume wait. Settlement chooses the next
-step from that fold. A recorded result already bars Say. The bounded stdout drain
-still accepts [steer receipts](45-codex-driver.md#steering) for outstanding requests
-before the sink seals. An invalid first reply retires the driver's request and
-leaves the runtime offer awaiting settlement.
-Folding a cut, run close or session close marks open offers unconfirmed. Only a late
-acceptance can change that outcome. Acceptance leaves any earlier gap in the
-[covered prefix](41-runtime.md#context) open through settlement. Stop keeps queued messages
-for Resume. Final session close marks those still queued as undelivered.
+step from that fold. A recorded result already bars Say. Before the sink seals,
+the [stdout drain](45-codex-driver.md#steering) can still supply receipts for
+[mid-turn offers](41-runtime.md#mid-turn-offers).
+
 The [store](../../src/Daoris.Kernel/Store.cs) classifies
 only exceptions from its own commit through the kernel handle. SQLite includes busy and locked.
 [RecordWrites](../../src/Daoris.Hal.Protocol/RecordWrites.cs) retries a rolled-back

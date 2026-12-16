@@ -212,21 +212,27 @@ A listener serving queues, awaiting answers, holding children, waiting for a res
 consumer without a run. Other idle sessions prepare on a message
 or direct question.
 
-## Context
+## Mid-turn offers
 
-`Window.Assemble` in `Window.cs` reads entries in delivery order. Each mid-turn offer
-keeps its turn's input and a single outcome. Confirmation inserts the message after that
+Each offer keeps its turn's input and a single outcome. Confirmation inserts the message after that
 input and before the turn's output, in offer order even when replies cross turns. The
 offer records acceptance immediately. The message joins the covered prefix only when
 the provider holds every entry ahead of it. A trim updates the input reference along with
 the window. If the input disappeared, append the confirmed message.
-Only an explicit miss on an open offer queues the message. A receipt without an offer breaks the card.
+Only an explicit miss on an open offer queues the message, even if the turn just ended.
+A receipt without an offer breaks the card.
 
 At the `Policy.Ending` deadline, record `context.unconfirmed` and release the wait for
 hand-back. Drain replies ahead of exit proof. Folding a cut, `run.closed` or
 `session.closed` makes every open offer unconfirmed. Only a late acceptance can change
-that outcome. Ignore all other repeat receipts. Automatic redelivery could repeat a
-message the provider took. Earlier builds over a purged store are unsupported.
+that outcome. Ignore all other repeat receipts. Only the person can resend an unconfirmed
+message, since automatic redelivery could repeat a message the provider took.
+Stop keeps queued messages for Resume. Final session close marks those still queued as
+undelivered. The window shows a [receipt for each entry](46-thin-window.md#delivery-receipts).
+
+## Context
+
+`Window.Assemble` in `Window.cs` reads entries in delivery order.
 
 **Context** (`session.context@1`) reads the window even for an ended session.
 `SessionContext.cs` returns `session.window@1` showing the entries, waiting inputs, the
@@ -326,13 +332,14 @@ still records intent and an immediate cut-off, even during the next turn. An `Ac
 an open own act matching the full id fails the session. Message receipts follow their offered entries across turns.
 Quota, limits, provider compaction and diagnostics belong to the run.
 
-  | Report | Where it goes |
+  | Report or runtime deadline | Where it goes |
   |---|---|
   | `Ready(mark, tree?, seeded, windowsSandbox?)` | The opening with its mark, launched tree, seed confirmation and effective Windows sandbox level where applicable |
   | `Ran(turn, provider, account, model, effort)` | Each observation in `turn.ran` selects the reported work model without changing any measurement. A driver declaring `ReportsFullTier` replaces the model and effort together, even when a field becomes unknown. Other drivers can supply one field at a time. The fact carries this distinction through replay. |
   | `Partial(turn, part)`, `Text(turn, said, tokens?)`, `Thought(turn, content, tokens?)` | Live text to the stream, completed texts and thoughts to entries by the agent |
-  | `SayTaken(entry)` | `context.taken` records the provider's confirmation of this offer |
-  | `SayNotTaken(entry)` | For an open offer, `context.deferred` puts that entry back among waiting inputs even if the turn has just ended |
+  | `SayTaken(entry)` | `context.taken` |
+  | `SayNotTaken(entry)` | `context.deferred` for an open offer |
+  | [Open offer deadline](#mid-turn-offers) | `context.unconfirmed` |
   | `ActProposed`, `ActDone` | The intent and the provider's own outcome |
   | `Usage(turn, input, output)` | `turn.usage` with the turn's totals so far, excluding cache tokens |
   | `Quota(status, resets?, overage?, utilization?, window?)` | `account.usage` with the run's account and the reading |
@@ -354,7 +361,8 @@ use `@1`. The planned `session.move` and `runtime.drain` currently receive a ref
 | `session.start`, `resume`, `stop`, `interrupt`, `say`, `limit`, `move`, `context` | the window or sessions through doors | the runtime takes |
 | `runtime.drain` | the updater | the runtime takes |
 | `session.requested`, `opened`, `state`, `closed`, `stream`, `asked`, `answered`, `run.opening`, `opened`, `waiting`, `closed`, `malformed`, `turn.started`, `ran`, `usage`, `ended` | the runtime | the window watches and the runtime folds |
-| `context.entry`, `taken`, `deferred`, `unconfirmed`, `fill`, `compacted`, `trimmed`, `act.intent`, `outcome`, `cutoff`, `account.limited`, `account.usage` | the runtime | the same |
+| `context.taken`, `context.deferred`, `context.unconfirmed` | the runtime settles [mid-turn offers](#mid-turn-offers) | the window watches and the runtime folds |
+| `context.entry`, `fill`, `compacted`, `trimmed`, `act.intent`, `outcome`, `cutoff`, `account.limited`, `account.usage` | the runtime | the same |
 | `act.<door>` (a request), `act.own.<class>` | the session's consumer | the service takes door requests and the window watches both kinds |
 | The role's queue kind or `work.ask.<role>`, `work.ask` (requests) | the asker's consumer | a role's queue, or one session by consumer id |
 | `work.answer`, `work.interrupted` | the taker | the request's maker |

@@ -113,7 +113,7 @@ timeout or refusal needs another open before changes can apply. Coalesce renders
 | Attempt and run | Effective hashes on [opening](41-runtime.md#following-one-session), cast, pin, launch and exit. A work run keeps its last turn's fill across close. It shows the opening estimate when no measurement matches the model, after compaction or when a turn ends without a fresh fill. A directly opened helper has no separate hashes. A move shows the combined settings. Parking clears the resident opening from the header. |
 | Turn | Requested cast and [observed provider, model, effort and usage](45-codex-driver.md#reading-the-stream). Missing observations read *Unreported*. |
 | Conversation | First appearance orders entries. Completed or partial text replaces the first fragment in place. A stopped summary drops its stream. Trimming [context](41-runtime.md#context) leaves the transcript intact. |
-| Delivery | A [mid-turn receipt](45-codex-driver.md#steering) distinguishes acceptance by the running turn from delivery in a later turn. An explicit miss on an open offer reads queued until delivery. A deadline, cut, run close or session close makes an unanswered offer unconfirmed. A late acceptance updates that row. A session close marks queued inputs undelivered. Compaction preserves receipts. |
+| Delivery | Each entry keeps its [delivery receipt](#delivery-receipts) through compaction. |
 | Act | Intent and outcome by session, run, turn and act id. Show input, result, kept reference or *Effect unknown*. A helper start links parent act and child together. A seen act offers no approval. |
 | Limit | [Account readings, wait and move](44-limits.md#moving-and-measuring). Exit wait takes priority on the session and named run. Hide the next attempt until settlement and keep the limit in evidence. |
 
@@ -166,9 +166,23 @@ Stop and Resume replace each other's displayed feedback. Send and Interrupt wait
   when its row arrives. Another Start supersedes that destination. Leaving Home cancels the visit,
   including on a later retry.
 - **Session controls** come from [the runtime's refusal rule](41-runtime.md#the-persons-verbs).
-  The host dispatches by reply kind. Send confirms recording or shows the refusal and reason.
-  The entry carries the separate delivery receipt. Keep Stop or Resume in the header when an ask replaces the draft. Send wakes a
+  The host dispatches by reply kind. Keep Stop or Resume in the header when an ask replaces the draft. Send wakes a
   [limit wait](44-limits.md#hold-and-wake-once). A pending hand-back bars Send, Stop and Interrupt.
+
+### Delivery receipts
+
+Send shows **Message recorded** / **消息已记录** or **Message refused** / **消息被拒绝** with
+the refusal reason. The entry separately shows the [runtime's delivery outcome](41-runtime.md#mid-turn-offers).
+Show the latest outcome even when several changes arrived before the next paint.
+
+| Entry | English | 中文 |
+|---|---|---|
+| Offered | Waiting for the current turn to accept | 等待本轮接收 |
+| Accepted | Accepted by the current turn | 本轮已接收 |
+| Unconfirmed | Delivery unconfirmed | 送达未确认 |
+| Queued | Queued for the next turn | 已排队，等待下一轮 |
+| Delivered later | Delivered in a later turn | 已在后续轮次送达 |
+| Undelivered | Not delivered · session ended | 未送达 · 会话已结束 |
 
 ### Permission answers
 
