@@ -239,7 +239,12 @@ public sealed partial class Codec
                 break;
             case var _ when turnReply:
                 Bind(result.GetProperty("turn").Name("id"));
-                state = state with { First = false, Turn = Current with { Accepted = true } };
+                if (Current.Reroute is { } route)
+                {
+                    Bind(route.TurnId);
+                    Observe(route.Model, state.Effort);
+                }
+                state = state with { First = false, Turn = Current with { Accepted = true, Reroute = null } };
                 if (Current.InterruptRequested) SendInterrupt();
                 break;
             default: throw new JsonException();

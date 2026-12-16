@@ -70,12 +70,22 @@ public sealed class StreamTests : Rows
         Assert.Equal("replacement", Assert.IsType<Ran>(Assert.Single(user.Reports)).Model);
     }
 
-    [Fact]
-    public void A_reroute_before_the_user_echo_reopens_with_the_replacement_models_limit()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_reroute_before_the_user_echo_reopens_with_the_replacement_models_limit(bool beforeReply)
     {
-        var route = Codec.Read(Begin().State, Event("ModelReroutedNotification",
+        var sent = Codec.Turn(Open().State, 7, new(1, Entry.Brief, "go"), "client");
+        Reading Accept(Protocol state, string id = turnId) => Reply(sent with { State = state }, new { turn = WireTurn("inProgress", id: id) });
+        var route = Codec.Read(beforeReply ? sent.State : Accept(sent.State).State, Event("ModelReroutedNotification",
             new { threadId, turnId, fromModel = "actual", toModel = "replacement", reason = "highRiskCyberActivity" }));
         Assert.Empty(route.Reports);
+        if (beforeReply)
+        {
+            Assert.IsType<RunEnded>(Accept(route.State, "foreign").Reports.Last());
+            route = Accept(route.State);
+            Assert.Empty(route.Reports);
+        }
         var echo = Item(route.State, new { type = "userMessage", id = "user", clientId = "client", content = Array.Empty<object>() });
         var card = new Card("codex") { Models = [new("requested", 500), new("replacement", 200), new("other", 100)], Seeding = Seeding.Plain };
         var given = new Given(null, Harness.Full, ImmutableSortedDictionary<string, Door>.Empty, Start.Env, Start.Cast, Start.Env.Clear(), "", "");

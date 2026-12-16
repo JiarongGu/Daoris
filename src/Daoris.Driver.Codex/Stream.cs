@@ -38,7 +38,7 @@ public sealed partial class Codec
             return;
         }
         if (turnId != null && method is not ("turn/started" or "turn/completed")
-            && !(method == "model/rerouted" && state.Turn is null))
+            && !(request is null && method == "model/rerouted" && state.Turn is not { Accepted: true }))
         {
             if (!Current.Accepted) throw new Broken("event before turn/start reply");
             Bind(turnId);
@@ -97,7 +97,9 @@ public sealed partial class Codec
                         break;
                     case "thread/compacted": Compacted(); break;
                     case "model/rerouted":
-                        Observe(p.Name("toModel"), state.Effort);
+                        var model = p.Name("toModel");
+                        if (state.Turn is { Accepted: false }) Current = Current with { Reroute = (turnId!, model) };
+                        else Observe(model, state.Effort);
                         break;
                     case "error":
                         if (!p.GetProperty("willRetry").GetBoolean() && Current.Failure == null)

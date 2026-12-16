@@ -187,7 +187,9 @@ establishes `Ran`. The thread reply supplies `model` and `reasoningEffort` for t
 turn. Take `model` and `effort` from `thread/settings/updated` for the active turn or,
 while idle, the next turn. Each settings report replaces the pair. A null effort clears
 any earlier effort on that turn. A reroute sets the model for the active turn or,
-while idle, the next turn. Publish `Ran` only after confirmation. Clear the turn's
+while idle, the next turn. Between sending `turn/start` and its reply, hold the
+reroute on the pending turn. Apply it once the reply binds the same turn id.
+A rejected start drops it. Publish `Ran` only after confirmation. Clear the turn's
 model and effort at its end so a later silent turn reads unreported. Keep the
 last observed model in the run for fill accounting alone.
 A `turn/start` reply missing `turn.id` ends that turn as `providerFailed`. The codec
