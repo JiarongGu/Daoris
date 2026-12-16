@@ -126,13 +126,13 @@ public sealed class LifetimeTests : IAsyncLifetime
         public void Dispose() { store.Dispose(); Assert.Equal(0, test.programs.Alive); }
     }
 
-    async Task<HostWindow> Open(bool waitForSnapshot = true)
+    async Task<HostWindow> Open(bool waitForReady = true)
     {
         quit.Dispose();
         quit = CancellationTokenSource.CreateLinkedTokenSource(bound.Token);
         running = host.RunAsync(w => windows.Writer.TryWrite(w), faults.Add, quit.Token);
         var window = await windows.Reader.ReadAsync(quit.Token);
-        if (waitForSnapshot) await window.Initial.WaitAsync(bound.Token);
+        if (waitForReady) await window.Ready.WaitAsync(bound.Token);
         return window;
     }
 
@@ -279,7 +279,7 @@ public sealed class LifetimeTests : IAsyncLifetime
         var again = await Open();
         Assert.Equal(id, (await Written(TurnRan)).Message.Subject);
         Assert.Equal(Runtime.Entry.Continue, driver.Turns.Last().Input.Kind);
-        Assert.Contains((await again.Initial).Rows, r => r.Id == $"session/{id}");
+        Assert.Contains(again.Open(new("home")).Snapshot!.Rows, r => r.Id == $"session/{id}");
     }
 
     [Fact]
@@ -301,24 +301,11 @@ public sealed class LifetimeTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Open_reports_a_failed_initial_snapshot_instead_of_permanent_replay()
+    public async Task A_failed_first_open_surfaces_the_error_and_leaves_the_first_sequence_available()
     {
-        using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, clock, Services.Charter, FakeClock.Retry, FakeClock.Lease);
-        var stream = await HostWindow.JoinAsync(kernel.Attach(kernel.Members[3]), policy.Backoff, clock,
-            new("session/missing"), quit.Token).WaitAsync(bound.Token);
-        var reading = stream.ReadAsync();
-        try
-        {
-            var failure = await Assert.ThrowsAsync<ArgumentException>(() => stream.Initial.WaitAsync(bound.Token));
-            Assert.Same(failure, Assert.Throws<ArgumentException>(() => stream.Open(new("home"))));
-        }
-        finally
-        {
-            quit.Cancel();
-            await stream.CloseAsync(Task.CompletedTask).WaitAsync(bound.Token);
-            await reading.WaitAsync(bound.Token);
-        }
+        var stream = await Open();
+        Assert.Throws<ArgumentException>(() => stream.Open(new("session/missing")));
+        Assert.Equal(1, stream.Open(new("home")).Snapshot!.Seq);
     }
 
     [Theory]
@@ -401,12 +388,12 @@ public sealed class LifetimeTests : IAsyncLifetime
         Assert.Equal("views.quitting", (await Press(shown, $"ask/{old.Message.Seq}", "answer", new { answer = "once" }, version: old.Version)).Refusal?.Words.Key);
         folding = new(TaskCreationOptions.RunContinuationsAsynchronously);
         replay.Reset();
-        var arriving = Open(waitForSnapshot: false);
+        var arriving = Open(waitForReady: false);
         await Written(ConfigurationService.Ask);
         await folding.Task.WaitAsync(bound.Token);
         clock.Now += policy.Backoff / 4;
         var again = await arriving;
-        Assert.False(again.Initial.IsCompleted);
+        Assert.False(again.Ready.IsCompleted);
         Assert.Equal("views.replaying", again.Open(new("home")).Refusal?.Words.Key);
         var card = await again.Asks.ReadAsync(bound.Token);
         var permission = Views.Permission.Live(card);
@@ -467,7 +454,7 @@ public sealed class LifetimeTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_restart_reports_the_loss_drains_Hal_and_reopens_the_same_tail_on_a_new_stream()
+    public async Task A_restart_reports_the_loss_drains_Hal_and_accepts_the_pages_tail_on_a_new_stream()
     {
         var first = await Open();
         var picker = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -496,7 +483,8 @@ public sealed class LifetimeTests : IAsyncLifetime
         Assert.Equal("the window is restarting", (await waiting.WaitAsync(bound.Token)).Reason);
         Assert.Equal("views.restarting", (await press!.WaitAsync(bound.Token)).Refusal?.Words.Key);
         Assert.Equal("views.restarting", first.Open(place).Refusal?.Words.Key);
-        var initial = await next.Initial.WaitAsync(bound.Token);
+        await next.Ready.WaitAsync(bound.Token);
+        var initial = next.Open(place).Snapshot!;
         Assert.True((await picking.WaitAsync(bound.Token)).Retryable);
         Task<Views.PressReply> Retry() => next.PressAsync(choose, () => throw new Exception("second picker")).WaitAsync(bound.Token);
         var joined = Retry();

@@ -112,7 +112,7 @@ public sealed partial class DesktopTests
         };
         await Visit(async () =>
         {
-            var header = (await window.Initial).Rows.Single(r => r.Id == id);
+            var header = window.Open(new("home")).Snapshot!.Rows.Single(r => r.Id == id);
             var rows = window.Open(new(id)).Snapshot!.Rows;
             Assert.Equal("actual", rows.First(r => r.Kind == "turn").Evidence.Ran?.Model);
             var older = Assert.Single(rows, r => r.Receipt != null).Receipt!;
@@ -126,7 +126,7 @@ public sealed partial class DesktopTests
             allowed = await Answer("once");
             Finished((await Until(r => r.Detail?.Key == "views.state.Done")).Single(r => r.Id == id));
         });
-        await Visit(async () => Finished((await window.Initial).Rows.Single(r => r.Id == id)));
+        await Visit(async () => Finished(window.Open(new("home")).Snapshot!.Rows.Single(r => r.Id == id)));
 
         async Task Visit(Func<Task> visit)
         {
@@ -136,7 +136,7 @@ public sealed partial class DesktopTests
             try
             {
                 window = await ready.Task.WaitAsync(bound.Token);
-                await window.Initial.WaitAsync(bound.Token);
+                await window.Ready.WaitAsync(bound.Token);
                 await visit();
             }
             finally

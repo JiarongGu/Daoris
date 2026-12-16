@@ -71,7 +71,7 @@ public sealed partial class DesktopTests : IDisposable
         });
         using var ipc = new IpcHostBridge(new() { Dispatcher = dispatcher });
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(bound.Token);
-        var running = module.RunAsync(Fake(home), stop.Token);
+        var running = module.Feed.RunAsync(Fake(home), stop.Token);
         try
         {
             await (await Task.WhenAny(ready.Task, running).WaitAsync(bound.Token));
@@ -83,6 +83,7 @@ public sealed partial class DesktopTests : IDisposable
             Assert.False(run.TryGetProperty("wait", out _));
             var status = await ready.Task.WaitAsync(bound.Token);
             var snapshot = data.Deserialize<OpenReply>(Messages.Json)!.Snapshot!;
+            Assert.Equal(1, snapshot.Seq);
             module.Send(new(status.GetProperty("stream").GetInt64(), new(snapshot.Seq + 1, snapshot.Rows, [new("old", 3)])));
             var update = await change.Task.WaitAsync(bound.Token);
             const string expand = """{"module":"VIEWS","type":"CONTEXT","id":"second","payload":{"session":"7"}}""";
@@ -131,45 +132,6 @@ public sealed partial class DesktopTests : IDisposable
     static void End(Process process)
     {
         if (!process.HasExited) { process.Kill(entireProcessTree: true); process.WaitForExit(3000); }
-    }
-
-    [Fact]
-    public async Task Listener_cancellation_cannot_replace_the_host_fault_and_a_listener_fault_also_surfaces()
-    {
-        var failure = new IOException("record lost");
-        var cancelled = Task.FromCanceled(new CancellationToken(true));
-        Assert.Same(failure, await Assert.ThrowsAsync<IOException>(() =>
-            ViewsModule.DrainAsync(Task.FromException(failure), () => cancelled)));
-        Assert.Same(failure, await Assert.ThrowsAsync<IOException>(() =>
-            ViewsModule.DrainAsync(Task.CompletedTask, () => Task.FromException(failure))));
-    }
-
-    [Fact]
-    public void A_loss_during_quit_reaches_the_native_caller_instead_of_the_closing_page()
-    {
-        var events = new EventBus();
-        var module = new ViewsModule(new MessageDispatcher(), events);
-        var sent = new List<JsonElement>();
-        using var listener = events.Subscribe("VIEWS", "STATUS", e =>
-        {
-            sent.Add(Assert.IsType<JsonElement>(e.Payload));
-            return Task.CompletedTask;
-        });
-        var loss = new RuntimeService.RestartRequired("7", new IOException("record lost"));
-        Assert.Same(loss, Assert.Throws<RuntimeService.RestartRequired>(() => module.Report(loss, new(true))));
-        Assert.Empty(sent);
-        module.Report(loss, default);
-        var notice = Assert.Single(sent).GetProperty("restart");
-        var detail = notice.GetProperty("text").GetString();
-        Assert.Equal(ViewsModule.Describe(loss), detail);
-        Assert.Contains("7", detail);
-        Assert.Contains("record lost", detail);
-        module.Report(loss, default);
-        Assert.NotEqual(notice.GetProperty("revision").GetInt64(), sent.Last().GetProperty("restart").GetProperty("revision").GetInt64());
-        var previous = sent.Last().GetProperty("restart").GetProperty("previous");
-        Assert.Equal(detail, Assert.Single(previous.EnumerateArray()).GetProperty("text").GetString());
-        for (int i = 0; i < 40; i++) module.Report(loss, default);
-        Assert.True(sent.Last().GetProperty("restart").GetProperty("previous").GetArrayLength() < 40);
     }
 
     [Theory]

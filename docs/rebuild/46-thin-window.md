@@ -50,7 +50,7 @@ There is no diagnostic bypass or second writer.
 On quit or restart, stop accepting presses. A press on a card still shown or a call interrupted
 by detach gets *the window is quitting* or *the window is restarting*. A committed reply stands.
 `HostWindow.Open` returns a snapshot or a catalogue refusal for replay, restart or quit.
-If the initial snapshot fails, `Open` throws the original failure. A restart discovered
+If a place is missing, `Open` throws without consuming a sequence. A restart discovered
 during drain still says restarting. An explicit quit prevents another open. A loss
 discovered then goes to the native caller with its cause. A running page receives
 the latest eight restart notices. Dismissing one follows its revision across streams. A terminal
@@ -120,7 +120,7 @@ Views supplies the kinds it follows in `RecordWatch`. The reader declares `windo
 passes replay rows to `Row` through the declaration's position with `ReadThroughAsync`, then calls
 `CaughtUp` with that position. It then feeds live watch rows to the same callback.
 A separate read on the same handle takes and offers cards throughout replay and live work.
-The desktop's [feed](../../src/Daoris.Desktop/WindowFeed.cs) listens for cards independently
+The host's [feed](../../src/Daoris.Host/WindowFeed.cs) listens for cards independently
 of the first complete snapshot. Each change signal starts one 16 ms paint interval. The
 [module](../../src/Daoris.Desktop/ViewsModule.cs) maps `OPEN`, `CONTEXT` and `PRESS`. It sends
 `STATUS` and `CHANGE` through Shenora with the same `Messages.Json` as the replies.
@@ -181,8 +181,7 @@ including a removed row's version. A gap or retry reopens the same place and tai
 After a refusal or timeout the last picture stays frozen until a snapshot succeeds.
 Replacing the service starts its sequence at zero. The host calls `opened` with a fresh
 [`HostWindow`](../../src/Daoris.Host/HostWindow.cs). Listen to `Asks` immediately and await
-`Initial` for the first complete snapshot of the last place and tail. End the old listener on
-`Closing` and start a fresh receiver with that snapshot. Neither the old sequence nor buffered replies carry over.
+`Ready` for replay. The page reopens its last place and tail on the new stream.
 
 The [stream tests](../../tests/Daoris.Views.Tests/StreamTests.cs) commit during replay,
 and deliver a burst between paints. The [page tests](../../src/Daoris.Page/window.test.ts)

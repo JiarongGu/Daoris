@@ -29,7 +29,7 @@ sealed class FolderPicker
 }
 
 /// <summary>One connection to the record. Only the window reader touches the watch or
-/// takes a card. The desktop schedules paints and stops listening when Closing fires.</summary>
+/// takes a card. The feed schedules paints and stops listening when Closing fires.</summary>
 public sealed class HostWindow
 {
     readonly Handle window;
@@ -39,31 +39,27 @@ public sealed class HostWindow
     readonly TimeProvider clock;
     readonly TimeSpan lease;
     readonly Channel<WindowAsk> cards = Channel.CreateUnbounded<WindowAsk>();
-    readonly Lock gate = new();
     internal volatile bool Restarting;
     string ClosingAction => Restarting ? "restarting" : "quitting";
     string CloseReason => $"the window is {ClosingAction}";
 
-    OpenRequest place;
-
-    HostWindow(Handle window, WindowAsks asks, OpenRequest place, CancellationToken closing,
+    HostWindow(Handle window, WindowAsks asks, CancellationToken closing,
         TimeProvider clock, TimeSpan lease, FolderPicker picker)
     {
         this.picker = picker;
         this.window = window;
         this.asks = asks;
-        this.place = place;
         this.clock = clock;
         this.lease = lease;
         Closing = closing;
-        Initial = SnapshotAsync();
+        Ready = views.Ready.WaitAsync(closing);
     }
 
     internal static async Task<HostWindow> JoinAsync(Handle window, TimeSpan lease, TimeProvider clock,
-        OpenRequest place, CancellationToken closing, FolderPicker? picker = null)
+        CancellationToken closing, FolderPicker picker)
     {
         var asks = await WindowAsks.OpenAsync(window, lease, clock).ConfigureAwait(false);
-        return new HostWindow(window, asks, place, closing, clock, lease, picker ?? new());
+        return new HostWindow(window, asks, closing, clock, lease, picker);
     }
 
     /// <summary>Ends this listener on quit or restart. Pass this token when waiting for Changed or a card.</summary>
@@ -87,7 +83,7 @@ public sealed class HostWindow
             return Closing.IsCancellationRequested ? Closed() : !asks.IsOpen(seq, press.Version)
                 ? PressReply.Denied("views.stale") : PressReply.Denied("views.refused", sent.Reason, retryable: true);
         }
-        if (!Initial.IsCompletedSuccessfully) return PressReply.Denied("views.replaying", retryable: true);
+        if (!Ready.IsCompletedSuccessfully) return PressReply.Denied("views.replaying", retryable: true);
         try
         {
             if (press is { Row: "home", Verb: "folder" })
@@ -130,27 +126,16 @@ public sealed class HostWindow
             : new(new("views.refused"), answer.Reply?.Message.Text ?? answer.Reason));
     }
 
-    /// <summary>Listen for cards immediately. The first complete snapshot follows replay.</summary>
-    public Task<SnapshotMsg> Initial { get; }
+    /// <summary>Listen for cards immediately. The page can open its place once replay completes.</summary>
+    public Task Ready { get; }
 
     public Task Changed => views.Changed;
     public ChangeMsg? Paint() => views.Paint();
-    internal OpenRequest Place
-    {
-        get { lock (gate) return place; }
-    }
 
     public (SnapshotMsg? Snapshot, Refusal? Refusal) Open(OpenRequest request)
     {
-        lock (gate)
-        {
-            if (Closing.IsCancellationRequested) return (null, new(new($"views.{ClosingAction}")));
-            if (!Initial.IsCompleted) return (null, new(new("views.replaying")));
-            Initial.GetAwaiter().GetResult();
-            var snapshot = views.Open(request);
-            place = request;
-            return (snapshot, null);
-        }
+        if (Closing.IsCancellationRequested) return (null, new(new($"views.{ClosingAction}")));
+        return Ready.IsCompletedSuccessfully ? (views.Open(request), null) : (null, new(new("views.replaying")));
     }
 
     internal async Task ReadAsync(Task? recovered = null, Func<RecordWatch, RecordWatch>? watch = null)
@@ -159,12 +144,6 @@ public sealed class HostWindow
         // A detached replay throws instead of giving CaughtUp a partial history.
         catch (ObjectDisposedException) when (Closing.IsCancellationRequested && !views.Ready.IsCompleted) { }
         finally { cards.Writer.TryComplete(); }
-    }
-
-    async Task<SnapshotMsg> SnapshotAsync()
-    {
-        await views.Ready.WaitAsync(Closing).ConfigureAwait(false);
-        return views.Open(Place);
     }
 
     internal Task CloseAsync(Task runtimeClosed) => asks.CloseAsync(runtimeClosed, CloseReason);

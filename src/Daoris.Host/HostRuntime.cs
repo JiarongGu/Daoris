@@ -3,7 +3,6 @@ using Daoris.Hal;
 using Daoris.Hal.Service;
 using Daoris.Kernel;
 using Daoris.Runtime;
-using OpenRequest = Daoris.Views.OpenRequest;
 
 namespace Daoris.Host;
 
@@ -21,12 +20,10 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
     {
         using var held = home.TakeLock();
         var picker = new FolderPicker();
-        OpenRequest? place = new("home");
-        while (place is not null && !quit.IsCancellationRequested)
-            place = await RunOnceAsync(place, picker, opened, report, quit).ConfigureAwait(false);
+        while (!quit.IsCancellationRequested && await RunOnceAsync(picker, opened, report, quit).ConfigureAwait(false)) { }
     }
 
-    async Task<OpenRequest?> RunOnceAsync(OpenRequest place, FolderPicker picker, Action<HostWindow> opened,
+    async Task<bool> RunOnceAsync(FolderPicker picker, Action<HostWindow> opened,
         Action<RuntimeService.RestartRequired> report, CancellationToken quit)
     {
         using var store = OpenStore(Path.Combine(home.Folder, "record.db"));
@@ -40,7 +37,6 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
         List<Task> readers = [];
         var running = Task.CompletedTask;
         HostWindow? stream = null;
-        OpenRequest? reopen = null;
 
         async Task RuntimeClosed()
         {
@@ -51,7 +47,6 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
                 // Quit can win WhenAny while the runtime is still leaving its group.
                 stream!.Restarting = true;
                 report(failure);
-                reopen = stream.Place;
             }
         }
 
@@ -77,7 +72,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
             var configuration = await Starting(ConfigurationService.OpenAsync(config, home.Path.Text, leases.Queue, clock, until, claim.CheckLaunch)).ConfigureAwait(false);
             configuring = configuration.RunAsync();
             readers.Add(configuring);
-            stream = await Starting(HostWindow.JoinAsync(window, leases.Runtime, clock, place, closing.Token, picker)).ConfigureAwait(false);
+            stream = await Starting(HostWindow.JoinAsync(window, leases.Runtime, clock, closing.Token, picker)).ConfigureAwait(false);
             readers.Add(stream.ReadAsync(recovered.Task, Watch));
             return await claim.OpenAsync().ConfigureAwait(false);
         }
@@ -124,6 +119,6 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
                 await Task.WhenAll(readers).ConfigureAwait(false);
             }
         }
-        return reopen;
+        return stream?.Restarting == true;
     }
 }
