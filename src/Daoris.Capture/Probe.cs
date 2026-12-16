@@ -38,12 +38,12 @@ abstract class Probe(int number, string folder, string model, TimeSpan hold, IFi
 
     protected Ready? Opening { get; private set; }
     public string? Mark => Opening?.Mark;
-    protected readonly List<Report> allReports = [];
+    internal readonly List<Report> Reports = [];
 
     public Action<string> Close { private get; set; } = null!;
     void IRunSink.Report(Report report)
     {
-        allReports.Add(report);
+        Reports.Add(report);
         if (report is LimitHit) Close("limited");
         reports.Writer.TryWrite(report);
     }
@@ -104,7 +104,7 @@ abstract class Probe(int number, string folder, string model, TimeSpan hold, IFi
         finally
         {
             await run.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(15));
-            if (allReports.OfType<RunEnded>().SingleOrDefault()?.Exit is { } code) Append(Side.Exit, code.ToString());
+            if (Reports.OfType<RunEnded>().SingleOrDefault()?.Exit is { } code) Append(Side.Exit, code.ToString());
         }
     }
 
@@ -174,7 +174,7 @@ abstract class Probe(int number, string folder, string model, TimeSpan hold, IFi
                 findings.Check(false, $"run {number} could not verify {name}");
             }
         }
-        return findings.Examine(number, args, lines, trials, allReports, appeared, folder, complete);
+        return findings.Examine(number, args, lines, trials, Reports, appeared, folder, complete);
     }
 }
 

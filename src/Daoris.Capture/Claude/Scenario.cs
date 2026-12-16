@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using System.Text.Json.Nodes;
 using Daoris.Hal;
 using Daoris.Runtime;
@@ -74,15 +73,5 @@ sealed class Scenario(int number, string home, string folder, string model, Time
     void IClaudeProbe.Permission(string id, string tool, bool held)
     {
         lock (gate) ((Step)trials[^1].Step).Permission ??= (id, tool, lines.Count - 1, held);
-    }
-
-    public static async Task Replay(Recording tape, IMachine machine, CancellationToken ct)
-    {
-        var args = tape.Arguments;
-        var warm = args.Contains("--resume");
-        var run = new Scenario(warm ? 2 : 1, "/account", "/work", args[Array.IndexOf(args, "--model") + 1], TimeSpan.Zero);
-        await run.Play(machine, warm ? args.Last() : null, ImmutableSortedDictionary<string, string>.Empty, ct);
-        if (run.allReports.OfType<Malformed>().FirstOrDefault() is { } bad)
-            throw new InvalidDataException($"Malformed during replay at line {run.lines.FindIndex(l => l.Wire == bad.Raw) + 1}.");
     }
 }

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -140,9 +141,14 @@ public sealed partial class CaptureTests : IDisposable
 
     internal static async Task Play(Recording tape, CancellationToken ct)
     {
-        var machine = new Replay(tape) { Transcript = $"/account/projects/-work/{tape.Arguments.Last()}.jsonl" };
-        try { await Scenario.Replay(tape, machine, ct).WaitAsync(ct); }
+        var args = tape.Arguments;
+        var warm = args.Contains("--resume");
+        var machine = new Replay(tape) { Transcript = $"/account/projects/-work/{args.Last()}.jsonl" };
+        var run = new Scenario(warm ? 2 : 1, "/account", "/work", args[Array.IndexOf(args, "--model") + 1], TimeSpan.Zero);
+        try { await run.Play(machine, warm ? args.Last() : null, ImmutableSortedDictionary<string, string>.Empty, ct).WaitAsync(ct); }
         finally { machine.Verify(); }
+        if (run.Reports.OfType<Report.Malformed>().FirstOrDefault() is { } bad)
+            throw new InvalidDataException($"Malformed during replay at line {Array.FindIndex(tape.Lines, l => l.Wire == bad.Raw) + 1}.");
         Assert.False(machine.Live());
         var actual = Assert.Single(machine.Starts).Arguments.SkipLast(1).ToArray();
         if (tape.Arguments.SequenceEqual(Recordings.FirstLimit.Arguments))
