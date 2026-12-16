@@ -59,7 +59,7 @@ public sealed class BoardTests : IAsyncLifetime
         runtime = members[Services.Runtime];
         copies = members[CopiesService.Member.Name];
         await copies.DeclareAndJoinAsync("copies", CopiesService.Member.Served, 1, FakeClock.Lease, until: until);
-        await runtime.DeclareAndJoinAsync("runtime", [Start, Say, Stop], 1, FakeClock.Lease, until: until);
+        await runtime.DeclareAndJoinAsync("runtime", [Start, Say, Stop], int.MaxValue, FakeClock.Lease, until: until);
         await StartWork(members["work"]);
     }
 
@@ -169,6 +169,132 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.NotNull(request.Key);
         await Answer(runtime, read, new(CarriedOut, session));
         return request;
+    }
+
+    async Task Retry()
+    {
+        await clock.UntilWaiting(clock.Now + TimeSpan.FromMilliseconds(100), until);
+        clock.Now += FakeClock.Retry;
+    }
+
+    [Fact]
+    public async Task A_wait_counts_only_unsettled_children_and_never_wakes_twice_across_restarts()
+    {
+        var task = await Open();
+        var holder = await Staff(task, "parent");
+        var parts = await Ask("split", new { task, children = Parts });
+        await Ask("status", new { task = Id(parts[0]), status = "abandoned" });
+        await Ask("status", new { task, status = "done" }, refused: true);
+        var waiting = await Ask("wait", new { task });
+        var last = Id(parts[1]);
+        Assert.Equal(last, Assert.Single(waiting.GetProperty("waitingFor").EnumerateArray()).GetString());
+        await Close();
+        await InitializeAsync();
+        await Ask("status", new { task = last, status = "abandoned" });
+        Assert.Contains(last, (await Command(Say, holder)).Body);
+        await Close();
+        await InitializeAsync();
+        var immediate = await Ask("wait", new { task });
+        Assert.Equal("working", immediate.GetProperty("status").GetString());
+        Assert.Empty(immediate.GetProperty("waitingFor").EnumerateArray());
+        await Ask("status", new { task, status = "done" });
+        Assert.Single(store.Broadcasts(0, long.MaxValue), m => m.Kind == "task.woken@1");
+        Assert.Single(store.Broadcasts(0, long.MaxValue), m => m.Kind == Say);
+    }
+
+    [Fact]
+    public async Task A_holder_cannot_replace_abandonment_even_when_the_wait_was_cleared()
+    {
+        var task = await Open();
+        var holder = await Staff(task, "root");
+        await using var writer = await Agent(holder);
+        await Ask("split", new { task, children = Parts });
+        await Ask("wait", new { }, from: writer);
+        await Ask("status", new { status = "abandoned" }, from: writer);
+        foreach (var status in new[] { "working", "done" })
+            await Ask("status", new { status }, from: writer, refused: true);
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
+        await Returned("root");
+        await Unheld(task, "abandoned");
+    }
+
+    [Fact]
+    public async Task An_untaken_wake_survives_timeout_and_a_runtime_refusal_without_repeating_the_board_wake()
+    {
+        var task = await Open();
+        var holder = await Staff(task, "parent");
+        var dependency = await Open();
+        await Ask("wait", new { task, tasks = new[] { dependency } });
+        await window.DeclareAndJoinAsync("offers", [Say], fromStart: true, until);
+        await Ask("status", new { task = dependency, status = "abandoned" });
+        var missed = (await Take(window, Say)).Message.Message;
+        clock.Now = missed.Deadline!.Value;
+        var notes = (await Ask("status", new { task })).GetProperty("notes");
+        Assert.Contains(holder, Assert.Single(notes.EnumerateArray()).GetProperty("text").GetString());
+        await Retry();
+        var again = await Take(runtime, Say);
+        Assert.NotEqual(missed.Key, again.Message.Message.Key);
+        await Answer(runtime, again, new(Refused, holder) { Text = "busy" });
+        await Retry();
+        var delivered = await Command(Say, holder);
+        Assert.Equal(missed.Body, delivered.Body);
+        Assert.Contains(dependency, delivered.Body);
+        Assert.Single(store.Broadcasts(0, long.MaxValue), m => m.Kind == "task.woken@1");
+    }
+
+    [Fact]
+    public async Task An_unanswered_wake_rejoins_its_original_call_and_retries_a_refusal_after_reattach()
+    {
+        var task = await Open();
+        var holder = await Staff(task, "root");
+        var other = await Open();
+        await Ask("wait", new { task, tasks = new[] { other } });
+        await Ask("status", new { task = other, status = "abandoned" });
+        var wake = await Take(runtime, Say);
+        await Detach();
+        await StartWork(bus.Attach(work.Consumer));
+        await Ask("redirect", new { task, text = Brief });
+        Assert.Equal(Brief, (await Command(Say, holder)).Body);
+        await Answer(runtime, wake, new(Refused, holder) { Text = "busy" });
+        await Retry();
+        Assert.Equal(wake.Message.Message.Body, (await Command(Say, holder)).Body);
+    }
+
+    [Fact]
+    public async Task A_stop_cancels_an_outstanding_redirect_and_is_itself_retried_across_restart()
+    {
+        var task = await Open();
+        var holder = await Staff(task, "root");
+        await Ask("redirect", new { task, text = Brief });
+        var offer = await Take(runtime, Say);
+        await Ask("stop", new { task });
+        var stop = await Take(runtime, Stop);
+        Assert.True(offer.Ended.IsCancellationRequested);
+        await Answer(runtime, stop, new(Refused, holder) { Text = "try again" });
+        await Ask("status", new { task });
+        await Detach();
+        await StartWork(bus.Attach(work.Consumer));
+        await Command(Stop, holder);
+        Assert.Single(store.Broadcasts(0, long.MaxValue), m => m.Kind == Say);
+    }
+
+    [Fact]
+    public async Task A_held_start_cannot_block_another_redirect_or_a_stop_of_the_whole_tree()
+    {
+        var task = await Open();
+        var parts = await Ask("split", new { task, children = Parts });
+        var parent = await Staff(task, "root");
+        var claim = Ask("claim", new { task = Id(parts[0]) }, refused: true);
+        await HandOff(await Take(copies, CopiesService.Take), "unused");
+        var start = await Take(runtime, Start);
+        await Ask("redirect", new { task, text = Brief });
+        Assert.Equal(Brief, (await Command(Say, parent)).Body);
+        await Ask("stop", new { task, subtree = true });
+        await Command(Stop, parent);
+        await claim;
+        Assert.True(start.Ended.IsCancellationRequested);
+        await Returned("unused");
+        await Unheld(Id(parts[0]), "ready");
     }
 
     [Fact]
@@ -297,6 +423,7 @@ public sealed class BoardTests : IAsyncLifetime
         var start = await Take(runtime, Start);
         Assert.Contains(text, start.Message.Message.Body);
         await Answer(runtime, start, new(Refused, "leaf") { Text = "busy" });
+        await Ask("stop", new { task = Id(leaf) });
         await claim;
         await Returned("leaf");
         await Ask("stop", new { task, subtree = true });
@@ -306,16 +433,38 @@ public sealed class BoardTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Stop_during_a_take_prevents_a_late_start_and_returns_only_the_unused_copy()
+    public async Task A_stop_withdraws_an_unanswered_checkout_and_releases_the_reservation()
     {
         var task = await Open();
         var claim = Ask("claim", new { task }, refused: true);
         var take = await Take(copies, CopiesService.Take);
         await Ask("stop", new { task });
-        await HandOff(take, "unused");
+        Assert.True(take.Ended.IsCancellationRequested);
+        await claim;
+        await Unheld(task, "ready");
+    }
+
+    [Fact]
+    public async Task Stop_during_a_take_prevents_a_late_start_and_returns_only_the_unused_copy()
+    {
+        var task = await Open();
+        var claim = Ask("claim", new { task }, refused: true);
+        var take = await Take(copies, CopiesService.Take);
+        // Admit stop first, but make the committed checkout readable in the very same batch.
+        using var unit = window.BeginUnit();
+        unit.Send(new(Act("stop"), "caller") { Request = true, Deadline = clock.Now + FakeClock.Lease,
+            Body = JsonSerializer.Serialize(new { task }) });
+        unit.Acknowledge(take.Receipt, HandOffReply(take, "unused"), copies);
+        Assert.All(await unit.CommitAsync().WaitAsync(until), s => Assert.Equal(Verdict.Admitted, s.Verdict));
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(until);
+        var unexpected = runtime.ReadAsync(cancel.Token);
+        Assert.Same(claim, await Task.WhenAny(claim, unexpected));
+        cancel.Cancel();
+        Assert.Null(await unexpected);
         await claim;
         await Returned("unused");
         await Unheld(task, "ready");
+        Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), m => m.Kind == Start);
     }
 
     [Fact]
@@ -378,13 +527,15 @@ public sealed class BoardTests : IAsyncLifetime
         var second = await Open();
         var closed = await Staff(second, "two");
         await window.DeclareAndJoinAsync("releases", ["task.released@1"], fromStart: true, until);
-        var claim = Ask("claim", new { task = await Open() }, refused: true);
+        var taskToStop = await Open();
+        var claim = Ask("claim", new { task = taskToStop }, refused: true);
         var waiting = await Take(copies, CopiesService.Take);
         await runtime.SendAdmittedAsync(new SessionFact.Became(stopped, SessionState.Stopped).ToMessage());
         await runtime.SendAdmittedAsync(new SessionFact.Closed(closed).ToMessage());
         foreach (var task in new[] { first, second })
             Assert.Equal(task, (await Take(window, "task.released@1")).Message.Message.Subject);
         await Answer(copies, waiting, new("copies.refused@1", "busy") { Text = "budget" });
+        await Ask("stop", new { task = taskToStop });
         await claim;
     }
 
@@ -502,13 +653,15 @@ public sealed class BoardTests : IAsyncLifetime
         return await StartIn(lease);
     }
 
-    async Task HandOff(Read take, string lease, string branch = "line")
+    Task HandOff(Read take, string lease, string branch = "line") => Answer(copies, take, HandOffReply(take, lease, branch));
+
+    Message HandOffReply(Read take, string lease, string branch = "line")
     {
         var request = JsonSerializer.Deserialize<CopyRequest>(take.Message.Message.Body, Wire)!;
         Assert.Equal(("/work", branch), (request.Repository, request.Branch));
         Assert.True(branches.Add(request.Task), "A returned branch still exists");
         var copy = new CopyLease(lease, "/work", request.Task, $"/agent-home/copies/{lease}", $"daoris/{request.Task}", branch, "tip");
-        await Answer(copies, take, new("copies.done@1", request.Task) { Body = JsonSerializer.Serialize(copy, Wire) });
+        return new("copies.done@1", request.Task) { Body = JsonSerializer.Serialize(copy, Wire) };
     }
 
     async Task<Read> StartIn(string lease, string brief = Brief, string role = "maker")
@@ -592,17 +745,24 @@ public sealed class BoardTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Refused_take_and_start_leave_no_claim_and_only_the_successful_take_needs_return()
+    public async Task Refused_take_and_start_retry_until_stopped_and_only_the_successful_take_needs_return()
     {
         var task = await Open();
-        var first = Ask("claim", new { task }, refused: true);
-        await Answer(copies, await Take(copies, CopiesService.Take), new("copies.refused@1", task) { Text = "budget" });
-        await first;
-        var second = Ask("claim", new { task }, refused: true);
+        var claim = Ask("claim", new { task }, refused: true);
+        var take = await Take(copies, CopiesService.Take);
+        await Answer(copies, take, new("copies.refused@1", task) { Text = "budget" });
+        var again = Retry();
+        Assert.Same(again, await Task.WhenAny(claim, again));
+        await again;
+        Assert.Equal("staffing", (await Ask("status", new { task })).GetProperty("status").GetString());
         await Answer(runtime, await OfferCopy("unused"), new(Refused, task) { Text = "busy" });
+        await Retry();
+        var retryStart = await StartIn("unused");
+        await Ask("stop", new { task });
+        await claim;
+        Assert.True(retryStart.Ended.IsCancellationRequested);
         var owed = await Take(copies, CopiesService.Return);
         await Answer(copies, owed, new("copies.refused@1", "unused") { Text = "lost" });
-        await second;
         await Unheld(task, "returning");
         await Staff(await Open(), "other");
         clock.Now += FakeClock.Retry;
@@ -624,6 +784,7 @@ public sealed class BoardTests : IAsyncLifetime
         await Unheld(task, "ready");
         var retry = Ask("claim", new { task }, refused: true);
         await Answer(runtime, await StartIn("one"), new(Refused, task) { Text = "busy" });
+        await Ask("stop", new { task });
         await retry;
         await Ask("status", new { task, status = "abandoned" });
         var back = await Take(copies, CopiesService.Return);

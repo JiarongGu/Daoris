@@ -18,7 +18,7 @@ public sealed class SnapshotTests
         var (views, fold) = Watch();
         void Open(string id, string? parent = null, string? after = null) =>
             fold(new("task.opened@1", id) { Body = JsonSerializer.Serialize(new
-                { repository = "lib", folder = "/work", branch = "line", title = $"Task {id}", brief = "keep", role = "builder", parent, after }) });
+                { repository = "lib", folder = "/work", branch = "line", title = "Same", brief = "keep", role = "builder", parent, after }) });
         Open("a");
         Open("b");
         views.Open(new("home"));
@@ -29,8 +29,12 @@ public sealed class SnapshotTests
         Assert.Equal(["task/a", "task/b"], change.Single(r => r.Id == "board").Children);
         var parent = change.Single(r => r.Id == "task/a");
         Assert.Equal(["task/c", "task/d"], parent.Children);
-        Assert.Contains("Task d", parent.Wait!.Args!["tasks"]);
-        Assert.Equal("views.task.waiting", change.Single(r => r.Id == "task/d").State!.Key);
+        var sibling = change.Single(r => r.Id == "task/d");
+        Assert.Equal("views.task.waiting", sibling.State!.Key);
+        Assert.Equal("Same (#d)", sibling.Text);
+        Assert.Contains(sibling.Text!, parent.Wait!.Args!["tasks"]);
+        Assert.Equal("Same (#c)", change.Single(r => r.Id == "task/c").Text);
+        Assert.Equal("Same (#c)", sibling.Task!.After!.Args!["task"]);
         fold(new("task.woken@1", "a"));
         Assert.Null(views.Paint()!.Upsert.Single(r => r.Id == "task/a").Wait);
         Assert.Equal(parent.Children, views.Open(new("home")).Rows.Single(r => r.Id == "task/a").Children);
