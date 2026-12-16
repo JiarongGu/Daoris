@@ -21,6 +21,7 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
     }
 
     public event Action<FilePath>? ReadFile;
+    public Func<FilePath, FilePath?>? ResolveFolder { get; set; }
 
     public ValueTask<byte[]?> ReadAsync(FilePath path, CancellationToken ct = default)
     {
@@ -73,7 +74,7 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
         {
             Entry? entry = path.IsRoot ? new Entry(path, EntryKind.Folder, 0, default)
                 : nodes.TryGetValue(path, out var node) ? Of(path, node) : null;
-            return entry;
+            return entry is { Kind: EntryKind.Folder } folder ? folder with { Resolved = ResolveFolder?.Invoke(path) } : entry;
         }
     }
 

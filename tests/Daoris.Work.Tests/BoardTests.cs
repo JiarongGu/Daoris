@@ -26,9 +26,15 @@ public sealed class BoardTests : IAsyncLifetime
     {
         sealed class Busy : Exception;
         internal bool RollBackTake;
+        internal bool FaultReturn;
         public override bool IsTransient(Exception failure) => failure is Busy || base.IsTransient(failure);
         public override void Commit(Changes changes)
         {
+            if (FaultReturn && changes.Messages.Any(m => m.Message.Kind == CopiesService.Return))
+            {
+                FaultReturn = false;
+                throw new InvalidOperationException("return not committed");
+            }
             if (RollBackTake && changes.Messages.Any(m => m.Message.Kind == CopiesService.Take))
             {
                 RollBackTake = false;
@@ -43,7 +49,9 @@ public sealed class BoardTests : IAsyncLifetime
         var charter = Wiring.Core.Charter;
         bus = Microkernel.Open(store, clock, charter with
         {
-            Rules = charter.Rules.Add(new(0, Effect.Allow, new("act.*", []))),
+            Rules = charter.Rules.Add(new(0, Effect.Allow, new("act.*", [])))
+                .Add(new(0, Effect.Deny, new(CopiesService.Return, [new("msg.subject", Op.Eq, Value.Of("paused")),
+                    new("now", Op.Gt, Value.Of(clock.Now.ToUnixTimeMilliseconds()))])) { Expires = clock.Now + FakeClock.Retry * 2 }),
         }, FakeClock.Retry, FakeClock.Lease);
         var members = Wiring.Core.Attach(bus);
         window = members[Services.Window];
@@ -182,6 +190,46 @@ public sealed class BoardTests : IAsyncLifetime
         var note = Assert.Single(saved.GetProperty("notes").EnumerateArray());
         Assert.Equal(($"session:{id}", Brief), (note.GetProperty("author").GetString(), note.GetProperty("text").GetString()));
         await Ask("note", input, from: writer, refused: true);
+    }
+
+    [Fact]
+    public async Task Stop_and_close_release_their_holders_while_another_claim_waits_for_Copies()
+    {
+        var first = await Open();
+        var stopped = await Staff(first, "one");
+        var second = await Open();
+        var closed = await Staff(second, "two");
+        await window.DeclareAndJoinAsync("releases", ["task.released@1"], fromStart: true, until);
+        var claim = Ask("claim", new { task = await Open() }, refused: true);
+        var waiting = await Take(copies, CopiesService.Take);
+        await runtime.SendAdmittedAsync(new SessionFact.Became(stopped, SessionState.Stopped).ToMessage());
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(closed).ToMessage());
+        foreach (var task in new[] { first, second })
+            Assert.Equal(task, (await Take(window, "task.released@1")).Message.Message.Subject);
+        await Answer(copies, waiting, new("copies.refused@1", "busy") { Text = "budget" });
+        await claim;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_denied_or_faulted_retry_still_returns_the_copy_without_a_restart(bool fault)
+    {
+        var task = await Open();
+        var lease = fault ? "one" : "paused";
+        var id = await Staff(task, lease);
+        await Ask("status", new { task, status = "done" });
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(id).ToMessage());
+        var back = await Take(copies, CopiesService.Return);
+        clock.Now += FakeClock.Retry;
+        if (fault) store.FaultReturn = true;
+        await Answer(copies, back, new("copies.refused@1", lease) { Text = "lost" });
+        var waiting = clock.UntilWaiting(clock.Now + TimeSpan.FromMilliseconds(100), until);
+        Assert.Same(waiting, await Task.WhenAny(serving, waiting).WaitAsync(until));
+        await Unheld(task, "returning");
+        clock.Now += FakeClock.Retry;
+        await Returned(lease);
+        await Unheld(task, "done");
     }
 
     [Fact]

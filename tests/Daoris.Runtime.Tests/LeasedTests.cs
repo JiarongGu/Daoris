@@ -1,9 +1,32 @@
+using Daoris.Hal;
 using static Daoris.Runtime.Protocol.RuntimeProtocol;
 
 namespace Daoris.Runtime.Tests;
 
 public sealed class LeasedTests
 {
+    [Fact]
+    public async Task A_junction_into_a_managed_checkout_needs_its_lease_even_when_home_is_an_alias()
+    {
+        var record = new Rig.Recorded { Folders = StringComparer.OrdinalIgnoreCase };
+        await using var rig = await Rig.Open(record, Rig.Machine(), null, [WaitFixture.Held()]);
+        const string root = "/agent-home/copies", alias = "/work/link";
+        foreach (var path in new[] { root + "/one", alias, alias + "/src" })
+            await rig.Files.CreateFolderAsync(FilePath.Parse(path));
+        rig.Files.ResolveFolder = path => path.Text switch
+        {
+            root => FilePath.Parse("/work/real/copies"),
+            root + "/one" or alias => FilePath.Parse("/work/REAL/copies/one"),
+            alias + "/src" => FilePath.Parse("/work/REAL/copies/one/src"),
+            _ => null,
+        };
+        foreach (var path in new[] { alias, alias + "/src" })
+            Assert.Equal(Refused, (await rig.Window.CallAsync(rig.Starting("other", folder: path)).WaitAsync(Patience.Token)).Reply!.Message.Kind);
+        var start = rig.Starting("writer", folder: root + "/one");
+        var answer = await rig.Work.CallAsync(start with { Attrs = start.Attrs.With("lease", "one") }).WaitAsync(Patience.Token);
+        Assert.Equal(Started, answer.Reply!.Message.Kind);
+    }
+
     [Fact]
     public async Task Only_Work_can_start_in_a_managed_folder_even_during_setup_and_pending_cleanup()
     {
