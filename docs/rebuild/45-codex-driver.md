@@ -163,7 +163,7 @@ Never promote `write` at `disabled`. With the Windows sandbox disabled a shell w
 exactly the same command approval as a requested escalation. Without additional permissions
 or network approval context the [codec](../../src/Daoris.Driver.Codex/Acts.cs#L38) classes
 both as `run`. No restricted role is exposed. The [Codex card](../../src/Daoris.Driver.Codex/Launch.cs)
-lacks `Restrictable`, so the [runtime](../../src/Daoris.Runtime/Driver.cs#L58-L59) admits only
+lacks `Restrictable`, so the [runtime](../../src/Daoris.Runtime/Driver.cs#L60-L61) admits only
 full harnesses on Codex.
 
 Promote `write` only at an enabled Windows sandbox level where a person-started capture proves all three.

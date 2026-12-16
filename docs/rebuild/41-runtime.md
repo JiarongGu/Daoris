@@ -39,9 +39,10 @@ The life takes the oldest eligible item. A verb in hand holds later verbs, a clo
 holds replacement and a pending exit notice holds proof. Messages and outcomes
 can still reach the fold during cleanup.
 The runtime reads each driver's card at registration. The inbox starts run calls in order and
-arms the interrupt deadline before calling the driver. Both stream drivers enqueue their
-lines for a separate writer. The inbox can take another input while a call awaits completion.
-A fault comes back as an input for that run.
+arms the interrupt deadline before calling the driver. It waits for each call to return a task,
+so the synchronous part must never block. Claude and Codex complete these calls synchronously.
+They encode and enqueue any lines for a separate writer to write and flush. If a driver returns
+an unfinished task, the inbox can take another input. A fault comes back as an input for that run.
 [Note 43](43-once.md) (D29) gives the commit boundaries in `Commit.cs`. `Facts.cs` names the facts.
 `SessionTable.Fold` applies each fact to the same immutable table in live work and replay.
 It shares account history and applies a helper's start to its parent too. `Session.Fold` in

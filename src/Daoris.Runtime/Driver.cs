@@ -20,7 +20,9 @@ public interface IDriver
 /// On refusal the act does not happen. The card says whether the reason reaches the agent. A message
 /// is reported as <see cref="Report.SayTaken"/> on provider confirmation or <see cref="Report.SayNotTaken"/> on a miss, even if the turn just ended.
 /// An interrupt honoured in time ends its turn as `interrupted` and keeps the run. A late interrupt or decision does nothing. Disposed, it closes and reports
-/// <see cref="Report.RunEnded"/> unless it already reported its death.</summary>
+/// <see cref="Report.RunEnded"/> unless it already reported its death.
+/// Turn, Say, Interrupt, Decide and Result must return a task without blocking. The inbox waits for
+/// each call's synchronous part before it can start the next call, including an interrupt.</summary>
 public interface IRun : IAsyncDisposable
 {
     Task Turn(int turn, Entry input, CancellationToken ct);

@@ -258,7 +258,8 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
             life.After(item, delay);
         }
 
-        // Enter in inbox order. Leave completion to the call so an interrupt can follow a pending turn.
+        // The inbox waits for each call to return its task. Claude and Codex complete synchronously
+        // after encoding and enqueueing. An interrupt can follow even if a driver returns a pending task.
         public void Call(Func<IRun, CancellationToken, Task> call) => _ = CallAsync(call);
 
         async Task CallAsync(Func<IRun, CancellationToken, Task> call)
