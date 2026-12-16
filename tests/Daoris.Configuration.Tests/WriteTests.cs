@@ -125,7 +125,7 @@ public sealed class WriteTests
 
         var prepared = JsonNode.Parse((await rig.Served(Prepare, "session=s attempt=1 role=builder workspace=w repository=r")).Body)!.AsObject();
         var loaded = JsonNode.Parse(Assert.Single(rig.Record(), m => m.Message.Kind == ConfigurationService.Loaded).Message.Body)!;
-        var profile = Profile.Resolve([.. files.Select(f => SettingsFile.Read(f.Text, Scope.Of(f.Name)!.Value.Scope))], new Place("w", Repository: "r"), "builder");
+        var profile = Profile.Resolve([.. files.Select(f => SettingsFile.Read(Host.Wiring.Core, f.Text, Scope.Of(f.Name)!.Value.Scope))], new Place("w", Repository: "r"), "builder");
         prepared.Remove("consumer");
         prepared["asking"] = new JsonArray();
         (prepared["origins"], prepared["files"]) = (JsonSerializer.SerializeToNode(profile.Origins, JsonSerializerOptions.Web), loaded["files"]!.DeepClone());

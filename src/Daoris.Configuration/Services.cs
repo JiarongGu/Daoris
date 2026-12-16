@@ -1,11 +1,7 @@
-using System.Collections.Immutable;
 using Daoris.Kernel;
 using Daoris.Runtime.Protocol;
 
 namespace Daoris.Configuration;
-
-/// <summary>The service alone publishes its facts and direct notices. Others can call the requests it serves.</summary>
-public sealed record Service(string Name, ImmutableArray<string> Publications, ImmutableArray<string> Served, ImmutableArray<string> Direct);
 
 /// <summary>Compile the host's ordered members into the kernel's charter and the queue reservations (note 39).</summary>
 public sealed class Services(params Service[] members)
@@ -16,7 +12,8 @@ public sealed class Services(params Service[] members)
     readonly HashSet<string> direct = [.. members.SelectMany(m => m.Direct)];
     readonly string[] reserved = [
         Kinds.Ask, Kinds.ConsumerEnded, Kinds.Opened, Kinds.RequestClosed, Kinds.RequestLate,
-        .. members.SelectMany(m => m.Publications.Concat(m.Served)),
+        // A refusal names the first match, even when a module supplied an unordered set.
+        .. members.SelectMany(m => m.Publications.Concat(m.Served)).Order(StringComparer.Ordinal),
     ];
 
     // A direct notice never competes with a group. An exact queue kind also
@@ -25,6 +22,9 @@ public sealed class Services(params Service[] members)
         ? pattern : reserved.FirstOrDefault(kind => Glob.Word(pattern, kind));
 
     internal Conditions Firm => field ??= new(Charter.Rules);
+
+    public IReadOnlyDictionary<string, Handle> Attach(Microkernel kernel) =>
+        Charter.Members.Zip(kernel.Members).ToDictionary(pair => ((Value.Text)pair.First[Attr]!).V, pair => kernel.Attach(pair.Second));
 
     public Charter Charter { get; } = new([.. members.Select(m => Attrs.None.With(Attr, m.Name))], [
         .. members.Select(m => new Condition(0, Effect.Allow, new Match("*",

@@ -227,7 +227,10 @@ actors. The kernel gives each consumer an id and records its parent and attribut
 - **Queues.** Each name declares a [taking group](40-bus.md#consumers-and-groups)
   `queue/<name>`. Names cannot collide with service group names. Coverage depends on the
   kind. [Services.Conflict](../../src/Daoris.Configuration/Services.cs) rejects a kind or glob
-  matching any reserved broadcast or service request, including `gate.ask`. It also rejects
+  matching any reserved broadcast or service request, including `gate.ask`. Every read and
+  replacement requires the composition, including a grant preview. A refusal names the first
+  matching kernel kind in declaration order, then the first service kind in ordinal order.
+  It also rejects
   exact runtime wake, reset and park kinds because a role question can publish an exact kind.
   A glob such as `work.*` can cover those spellings safely. Direct notices bypass groups.
   Two role queues can still overlap. [Each group can take the request](40-bus.md#requests-answers-and-notices),
@@ -288,8 +291,8 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   ends with its setter, at the open too, so the last run's sets ended with configuration's consumer of that run. At a
   start no session is live, since every consumer lives one run: a set is registered at the first prepare whose profile
   no live session carries.
-- **The host composes the charter** at open. [Wiring.Compose](../../src/Daoris.Host/Wiring.cs)
-  takes each member's name, exclusive publications, served requests and exclusive direct notices.
+- **The host composes the charter** once in [Wiring.Compose](../../src/Daoris.Host/Wiring.cs).
+  Each module declares its name, exclusive publications, served requests and exclusive direct notices.
   The same composition supplies the kernel, the settings reader's queue reservations and the
   gate rules for explain. A service's firm wildcard allow requires both membership
   and the matching `service` attribute. [Services](../../src/Daoris.Configuration/Services.cs) reserves each
@@ -303,8 +306,9 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   A profile cannot block a stop by asking for approval or denying that withdrawal. Only the runtime
   can withdraw for another maker in a unit (`kernel.withdraw.for`, note 43), and the maker's stored
   session must match the session being stopped. A firm deny reserves
-  attribute replacement for configuration among the services. Each open makes them afresh, with new ids the surface
-  attaches in the charter's order (`Microkernel.Members`); it has no fallback, since every ask is one `gate.ask`, which
+  attribute replacement for configuration among the services. Each open makes them afresh.
+  `Services.Attach` pairs the charter with `Microkernel.Members` and attaches every handle by name.
+  The host uses those names for startup and for reporting a reader that stops early. Every ask is one `gate.ask`, which
   configuration's group `config.asks` reads. The charter names no actor (Actors, above).
   The kernel's retry span is a default the surface gives at the open.
 - **Start.** The surface opens the kernel with the charter (`kernel.opened` first). The desktop wires

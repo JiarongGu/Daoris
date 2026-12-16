@@ -12,7 +12,7 @@ public sealed class PlanTests
 
     /// <summary>The machine's settings by a word: `allow` or `false`, the builder's cell of the door `d`, and `env`, as `allow` with another variable, each
     /// with the queue `q` the builder serves; `none`, restricted with no door, so no rule.</summary>
-    static SettingsFile[] Settings(string word) => [SettingsFile.Read(word == "none" ? """{ "version": 1, "defaults": { "harness": "restricted" } }""" : $$"""
+    static SettingsFile[] Settings(string word) => [SettingsFile.Read(Host.Wiring.Core, word == "none" ? """{ "version": 1, "defaults": { "harness": "restricted" } }""" : $$"""
         { "version": 1, "doors": { "d": { "kind": "act.d@1", "is": "tool" } }, "queues": { "q": "work.q@1" },
           "roles": { "builder": { "doors": { "d": {{(word == "false" ? "false" : "\"allow\"")}} }, "env": { "A": "{{(word == "env" ? 2 : 1)}}" }, "queues": { "q": true } } } }
         """, Scope.Machine)];
@@ -95,7 +95,7 @@ public sealed class PlanTests
     [Fact]
     public void Questions_include_concrete_offers_under_an_asking_rule_unless_denied_or_restricted()
     {
-        var settings = SettingsFile.Read("""
+        var settings = SettingsFile.Read(Host.Wiring.Core, """
             { "version": 1, "doors": {
                 "all": { "kind": "act.*", "is": "own" }, "send": { "kind": "act.send@1", "is": "tool" },
                 "stop": { "kind": "act.stop@1", "is": "tool" }, "deny": { "kind": "act.st*", "is": "own" } },
@@ -113,7 +113,7 @@ public sealed class PlanTests
     }
 
     /// <summary>The settings asks are put under: the door `k` asked, and the reviewer restricted.</summary>
-    static readonly SettingsFile[] Asks = [SettingsFile.Read("""
+    static readonly SettingsFile[] Asks = [SettingsFile.Read(Host.Wiring.Core, """
         { "version": 1, "doors": { "k": { "kind": "act.k@1", "is": "mcp" } }, "defaults": { "doors": { "k": "ask" } }, "roles": { "reviewer": { "harness": "restricted" } } }
         """, Scope.Machine)];
 
@@ -125,7 +125,7 @@ public sealed class PlanTests
         foreach (var (name, role) in new[] { ("a", "builder"), ("b", "reviewer") })
             Carry(live, (name, 1), Plans.Prepare(live, new Dictionary<string, (string, string?)>(), (name, 1), (role, Place), name, Asks, "r"));
         var sets = new Dictionary<string, (long, ImmutableArray<string>)> { [live[("a", 1)].Profile] = (100, ["k"]) };
-        return Plans.Ask(live, sets, Asks, JsonNode.Parse(ask)!);
+        return Plans.Ask(Host.Wiring.Core, live, sets, Asks, JsonNode.Parse(ask)!);
     }
 
     [Theory]
@@ -148,11 +148,11 @@ public sealed class PlanTests
     public void An_always_plan_cannot_grant_a_different_type_of_door_under_the_same_name()
     {
         var asked = Ask("""{ "asked": [{ "rule": 100, "level": 1 }], "lacking": [] }""");
-        var changed = SettingsFile.Read("""
+        var changed = SettingsFile.Read(Host.Wiring.Core, """
             { "version": 1, "doors": { "k": { "kind": "act.k@1", "is": "tool" } }, "defaults": { "doors": { "k": "ask" } } }
             """, Scope.Machine);
         var said = new Message("config.answer@1", "window") { Attrs = Attrs.None.With("answer", "always").With("scope", "machine") };
-        Assert.Null(Plans.Answered(asked, [changed], new(0, new Stored(0, null, default, said), null, null, null)).Grant);
+        Assert.Null(Plans.Answered(Host.Wiring.Core, asked, [changed], new(0, new Stored(0, null, default, said), null, null, null)).Grant);
     }
 
     [Fact]
@@ -161,7 +161,7 @@ public sealed class PlanTests
         var asked = Ask("""{ "asked": [{ "rule": 100, "level": 1 }], "lacking": [] }""");
         var said = new Message("config.answer@1", "window") { Attrs = Attrs.None.With("answer", "always").With("scope", "rooms/m") };
         Assert.Equal(new Resolution("once", $"{Plans.Overridden} at rooms/m"),
-            Plans.Answered(asked, Asks, new(0, new Stored(0, null, default, said), null, null, null)));
-        Assert.Equal(new Resolution(null, Now: false), Plans.Answered(asked, Asks, new(0, null, Kinds.TimedOut, null, null)));
+            Plans.Answered(Host.Wiring.Core, asked, Asks, new(0, new Stored(0, null, default, said), null, null, null)));
+        Assert.Equal(new Resolution(null, Now: false), Plans.Answered(Host.Wiring.Core, asked, Asks, new(0, null, Kinds.TimedOut, null, null)));
     }
 }

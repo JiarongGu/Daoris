@@ -18,7 +18,7 @@ public sealed class SettingsTests
     public void An_offered_door_must_match_its_publication(string door, string kind, string type)
     {
         var text = Text($$""" "doors": { "{{door}}": { "kind": "{{kind}}", "is": "{{type}}" } } """);
-        var why = Assert.Throws<FormatException>(() => SettingsFile.Read(text, Scope.Machine));
+        var why = Assert.Throws<FormatException>(() => SettingsFile.Read(Host.Wiring.Core, text, Scope.Machine));
         Assert.Contains(RuntimeProtocol.Act(door), why.Message);
     }
 
@@ -51,9 +51,9 @@ public sealed class SettingsTests
         {
             var parts = g.Select(l => l.Grants ? $$""" "roles": { "builder": { {{Declares}} } } """ : Sets(l.Block, "ask")).ToList();
             if (g.Key == (Scope.Machine, false)) parts.Add(Declares);
-            return SettingsFile.Read(Text([.. parts]), g.Key.Scope, g.Key.Grants);
+            return SettingsFile.Read(Host.Wiring.Core, Text([.. parts]), g.Key.Scope, g.Key.Grants);
         });
-        var elsewhere = SettingsFile.Read(Text(""" "defaults": { "harness": "restricted" } """), Scope.Workspace("v"));
+        var elsewhere = SettingsFile.Read(Host.Wiring.Core, Text(""" "defaults": { "harness": "restricted" } """), Scope.Workspace("v"));
 
         var profile = Profile.Resolve([elsewhere, .. files.Reverse()], room ? new Place("w", Room: "r") : new Place("w", Repository: "r"), "builder");
 
@@ -70,7 +70,7 @@ public sealed class SettingsTests
         "declared.doors.d=settings/machine.json doors.d; declared.doors.e=settings/repositories/r.json doors.e")]
     public void The_doors_are_the_declared_ones_each_as_its_narrowest_declaration_says_with_that_declarations_origin(string repository, string doors, string origins)
     {
-        var profile = Profile.Resolve([SettingsFile.Read(Text(Declares), Scope.Machine), SettingsFile.Read(Text(repository), Scope.Repository("r"))],
+        var profile = Profile.Resolve([SettingsFile.Read(Host.Wiring.Core, Text(Declares), Scope.Machine), SettingsFile.Read(Host.Wiring.Core, Text(repository), Scope.Repository("r"))],
             new Place("w", Repository: "r"), "builder");
 
         Assert.Equal(doors, string.Join("; ", profile.Doors.Select(d => $"{d.Key}={d.Value.Kind} {d.Value.Is} {d.Value.Cell}")));
@@ -84,7 +84,7 @@ public sealed class SettingsTests
         "declared.queues.p=settings/machine.json queues.p; declared.queues.q=settings/machine.json queues.q")]
     public void A_roles_queues_are_those_its_blocks_serve_that_a_file_of_the_place_declares_with_both_origins(string repository, string queues, string origins)
     {
-        var profile = Profile.Resolve([SettingsFile.Read(Text(Queues), Scope.Machine), SettingsFile.Read(Text(repository), Scope.Repository("r"))],
+        var profile = Profile.Resolve([SettingsFile.Read(Host.Wiring.Core, Text(Queues), Scope.Machine), SettingsFile.Read(Host.Wiring.Core, Text(repository), Scope.Repository("r"))],
             new Place("w", Repository: "r"), "builder");
 
         Assert.Equal(queues, string.Join("; ", profile.Queues.Select(q => $"{q.Key}={q.Value}")));
@@ -97,7 +97,7 @@ public sealed class SettingsTests
     [InlineData("work.q@1", null)]
     [InlineData("work.other@1", "settings/workspaces/w.json is refused: queues.q is \"work.other@1\", where \"work.q@1\", as settings/machine.json declares it, is expected")]
     public void A_queue_is_one_name_with_one_kind_so_a_file_declaring_it_with_another_kind_than_another_file_is_refused_naming_both(string kind, string? sentence) =>
-        Assert.Equal(sentence, SettingsFile.Read(Text($$""" "queues": { "q": "{{kind}}" } """), Scope.Workspace("w")).Clash([SettingsFile.Read(Text(Queues), Scope.Machine)]));
+        Assert.Equal(sentence, SettingsFile.Read(Host.Wiring.Core, Text($$""" "queues": { "q": "{{kind}}" } """), Scope.Workspace("w")).Clash([SettingsFile.Read(Host.Wiring.Core, Text(Queues), Scope.Machine)]));
 
     [Theory]
     [InlineData(null, "machine workspaces/w repositories/r")]
@@ -105,10 +105,10 @@ public sealed class SettingsTests
     public void Always_is_offered_at_each_scope_of_the_place_where_a_grant_of_the_doors_would_make_them_allow_and_no_narrower_cell_overrides_it(
         string? workspace, string offered)
     {
-        List<SettingsFile> files = [SettingsFile.Read(Text(""" "doors": { "k": { "kind": "act.k@1", "is": "mcp" } }, "defaults": { "doors": { "k": "ask" } } """), Scope.Machine)];
-        if (workspace is not null) files.Add(SettingsFile.Read(Text(workspace), Scope.Workspace("w")));
+        List<SettingsFile> files = [SettingsFile.Read(Host.Wiring.Core, Text(""" "doors": { "k": { "kind": "act.k@1", "is": "mcp" } }, "defaults": { "doors": { "k": "ask" } } """), Scope.Machine)];
+        if (workspace is not null) files.Add(SettingsFile.Read(Host.Wiring.Core, Text(workspace), Scope.Workspace("w")));
 
-        Assert.Equal(offered, string.Join(" ", Profile.Offered(files, new Place("w", Repository: "r"), "builder", ["k"]).Select(s => s.Name)));
+        Assert.Equal(offered, string.Join(" ", Profile.Offered(Host.Wiring.Core, files, new Place("w", Repository: "r"), "builder", ["k"]).Select(s => s.Name)));
     }
 
     [Theory]
@@ -118,10 +118,10 @@ public sealed class SettingsTests
     {
         List<SettingsFile> files =
         [
-            SettingsFile.Read(Text(Declares, """ "defaults": { "env": { "A": "1", "B": "1" }, "doors": { "d": "allow" } } """), Scope.Machine),
-            SettingsFile.Read(Text(""" "defaults": { "env": { "A": false }, "doors": { "d": false } } """), Scope.Workspace("w")),
+            SettingsFile.Read(Host.Wiring.Core, Text(Declares, """ "defaults": { "env": { "A": "1", "B": "1" }, "doors": { "d": "allow" } } """), Scope.Machine),
+            SettingsFile.Read(Host.Wiring.Core, Text(""" "defaults": { "env": { "A": false }, "doors": { "d": false } } """), Scope.Workspace("w")),
         ];
-        if (restored) files.Add(SettingsFile.Read(Text(""" "roles": { "builder": { "env": { "A": "2" }, "doors": { "d": "ask" } } } """), Scope.Repository("r")));
+        if (restored) files.Add(SettingsFile.Read(Host.Wiring.Core, Text(""" "roles": { "builder": { "env": { "A": "2" }, "doors": { "d": "ask" } } } """), Scope.Repository("r")));
 
         var profile = Profile.Resolve(files, new Place("w", Repository: "r"), "builder");
 
@@ -160,7 +160,7 @@ public sealed class SettingsTests
     [InlineData(Base, Reordered, false, false)]
     public void A_change_moves_only_the_hash_that_covers_it_and_order_or_spacing_moves_neither(string from, string to, bool profileMoves, bool givenMoves)
     {
-        static Profile Of(string text) => Profile.Resolve([SettingsFile.Read(text, Scope.Machine)], new Place(), "builder");
+        static Profile Of(string text) => Profile.Resolve([SettingsFile.Read(Host.Wiring.Core, text, Scope.Machine)], new Place(), "builder");
         var changed = Base.Replace(from, to);
         Assert.NotEqual(Base, changed);
 
@@ -172,11 +172,11 @@ public sealed class SettingsTests
     [Fact]
     public void The_role_replaces_default_instructions_and_a_grant_still_matches_the_kind_and_sort()
     {
-        var settings = SettingsFile.Read(Text(
+        var settings = SettingsFile.Read(Host.Wiring.Core, Text(
             """ "doors": { "d": { "kind": "act.d@1", "is": "tool", "description": "Read", "input": { "type": "object" } } } """,
             """ "defaults": { "instructions": "base", "doors": { "d": "ask" } } """,
             """ "roles": { "builder": { "instructions": "build\nthen test" } } """), Scope.Machine);
-        var grant = SettingsFile.Read(Text($$""" "roles": { "builder": { {{Declares}} } } """), Scope.Machine, grants: true);
+        var grant = SettingsFile.Read(Host.Wiring.Core, Text($$""" "roles": { "builder": { {{Declares}} } } """), Scope.Machine, grants: true);
         var profile = Profile.Resolve([settings, grant], new(), "builder");
         var body = Given.Of(1, profile, "revision").ToBody();
         var given = Given.FromBody(body);
@@ -190,7 +190,7 @@ public sealed class SettingsTests
     public void A_door_compares_by_its_schema_across_independent_reads()
     {
         var text = Text(""" "doors":{"d":{"kind":"act.*","is":"tool","input":{"required":["brief"]}}} """);
-        static Door Read(string file) => SettingsFile.Read(file, Scope.Machine).Doors["d"];
+        static Door Read(string file) => SettingsFile.Read(Host.Wiring.Core, file, Scope.Machine).Doors["d"];
         var first = Read(text);
         var again = Read(text);
         Assert.True(first == again);
@@ -204,7 +204,7 @@ public sealed class SettingsTests
     public void An_implicit_object_type_reaches_the_provider_and_only_defaults_at_the_root()
     {
         var text = Text(""" "doors":{"d":{"kind":"act.*","is":"tool","input":{"properties":{"x":{"enum":[1]}}}}} """);
-        var profile = Profile.Resolve([SettingsFile.Read(text, Scope.Machine)], new(), "builder");
+        var profile = Profile.Resolve([SettingsFile.Read(Host.Wiring.Core, text, Scope.Machine)], new(), "builder");
         var given = Given.FromBody(Given.Of(1, profile, "revision").ToBody());
         var door = Assert.Single(given.OfferedDoors()).Value;
         Assert.Equal("object", door.Input!.Value.GetProperty("type").GetString());
@@ -236,7 +236,7 @@ public sealed class SettingsTests
     public void Invalid_argument_schemas_are_refused_at_the_declaration(string schema)
     {
         var text = Text($$""" "doors": { "d": { "kind": "act.d@1", "is": "tool", "input": {{schema}} } } """);
-        var why = Assert.Throws<FormatException>(() => SettingsFile.Read(text, Scope.Machine));
+        var why = Assert.Throws<FormatException>(() => SettingsFile.Read(Host.Wiring.Core, text, Scope.Machine));
         Assert.Contains("doors.d.input", why.Message);
         Assert.Contains("schema", why.Message);
     }
@@ -245,7 +245,7 @@ public sealed class SettingsTests
     public void An_unsupported_keyword_names_the_nested_schema_that_uses_it()
     {
         var text = Text(""" "doors":{"d":{"kind":"act.*","is":"tool","input":{"properties":{"part":{"items":{"pattern":"x"}}}}}} """);
-        var why = Assert.Throws<FormatException>(() => SettingsFile.Read(text, Scope.Machine));
+        var why = Assert.Throws<FormatException>(() => SettingsFile.Read(Host.Wiring.Core, text, Scope.Machine));
         Assert.Contains("doors.d.input", why.Message);
         Assert.Contains("part", why.Message);
         Assert.Contains("pattern", why.Message);
@@ -287,7 +287,7 @@ public sealed class SettingsTests
     [InlineData("""[{"name":"day","env":{},"enabled":"no"}]""", "accounts.p[0].enabled")]
     [InlineData("""[{"name":"day","env":{}},{"name":"day","env":{}}]""", "accounts.p[1].name")]
     public void A_machine_account_needs_a_distinct_name_an_environment_and_a_boolean_when_enabled_is_set(string list, string key) =>
-        Assert.Contains(key, Assert.Throws<FormatException>(() => SettingsFile.Read(Text($$""" "accounts": { "p": {{list}} } """), Scope.Machine)).Message);
+        Assert.Contains(key, Assert.Throws<FormatException>(() => SettingsFile.Read(Host.Wiring.Core, Text($$""" "accounts": { "p": {{list}} } """), Scope.Machine)).Message);
 
     [Theory]
     [InlineData("""{ "shell": "bash", "version": 2 }""", false, "settings/workspaces/w.json is refused: version is 2, where 1 is expected")]
@@ -328,7 +328,7 @@ public sealed class SettingsTests
     [InlineData("""{ "version": 1, "roles": { "builder": { "queues": { "q": "yes" } } } }""", false,
         "settings/workspaces/w.json is refused: roles.builder.queues.q is \"yes\", where true or false is expected")]
     public void A_file_the_shape_does_not_hold_is_refused_with_one_sentence(string text, bool grants, string sentence) =>
-        Assert.Equal(sentence, Assert.Throws<FormatException>(() => SettingsFile.Read(text, Scope.Workspace("w"), grants)).Message);
+        Assert.Equal(sentence, Assert.Throws<FormatException>(() => SettingsFile.Read(Host.Wiring.Core, text, Scope.Workspace("w"), grants)).Message);
 
     [Fact]
     public void Undecodable_names_and_values_refuse_the_file()
@@ -339,14 +339,14 @@ public sealed class SettingsTests
             """{"version":1,"roles":{"builder":{"doors":{"d":{"kind":"\uDC00","is":"tool"}}}}}""",
             Text(" \"roles\": { \"\uD800\": {} }"),
         })
-            Assert.Contains(Scope.Machine.File(true), Assert.Throws<FormatException>(() => SettingsFile.Read(text, Scope.Machine, grants: true)).Message);
+            Assert.Contains(Scope.Machine.File(true), Assert.Throws<FormatException>(() => SettingsFile.Read(Host.Wiring.Core, text, Scope.Machine, grants: true)).Message);
     }
 
     [Theory]
     [InlineData(new byte[] { 0xEF, 0xBB, 0xBF }, null)]
     [InlineData(new byte[] { 0xFF }, "settings/workspaces/w.json is refused: it holds bytes that are not UTF-8, where UTF-8 is expected")]
     public void A_files_bytes_are_read_as_UTF_8_a_BOM_dropped_first_and_bytes_that_are_not_UTF_8_refused_with_one_sentence(byte[] before, string? sentence) =>
-        Assert.Equal(sentence, Record.Exception(() => SettingsFile.Read([.. before, .. Encoding.UTF8.GetBytes(Text())], Scope.Workspace("w")))?.Message);
+        Assert.Equal(sentence, Record.Exception(() => SettingsFile.Read(Host.Wiring.Core, [.. before, .. Encoding.UTF8.GetBytes(Text())], Scope.Workspace("w")))?.Message);
 
     [Theory]
     [InlineData("machine", "settings/machine.json")]
@@ -367,10 +367,10 @@ public sealed class SettingsTests
     public void A_write_replaces_only_the_files_bytes_now_naming_their_hash_where_it_does_not_and_only_with_a_text_a_files_read_takes(
         string? now, string? replaced, string text, string? refused)
     {
-        var why = Record.Exception(() => SettingsFile.Replacing(text, Scope.Machine.File(grants: false), replaced is null ? "" : Rig.Sha(replaced),
+        var why = Record.Exception(() => SettingsFile.Replacing(Host.Wiring.Core, text, Scope.Machine.File(grants: false), replaced is null ? "" : Rig.Sha(replaced),
             now is null ? null : Encoding.UTF8.GetBytes(now)))?.Message;
 
         if (refused is null) Assert.Null(why);
-        else Assert.Contains(refused == "unread" ? Assert.Throws<FormatException>(() => SettingsFile.Read(text, Scope.Machine)).Message : now is null ? "no file" : Rig.Sha(now), why);
+        else Assert.Contains(refused == "unread" ? Assert.Throws<FormatException>(() => SettingsFile.Read(Host.Wiring.Core, text, Scope.Machine)).Message : now is null ? "no file" : Rig.Sha(now), why);
     }
 }

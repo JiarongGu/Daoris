@@ -387,7 +387,7 @@ public sealed class AskTests
             if (await rig.Files.ReadAsync(FilePath.Parse(Rig.Home) / $"{Scope.Folder}/{name}.grants.json") is { } bytes)
             {
                 written.Add(name);
-                var file = SettingsFile.Read(bytes, Scope.Of($"{Scope.Folder}/{name}.grants.json")!.Value.Scope, grants: true);
+                var file = SettingsFile.Read(Host.Wiring.Core, bytes, Scope.Of($"{Scope.Folder}/{name}.grants.json")!.Value.Scope, grants: true);
                 var setting = file.Roles["builder"].Doors["k"];
                 Assert.Equal(new DoorSetting(Cell.Allow, new(Act.Kind, DoorIs.Mcp)), setting);
                 var changed = JsonNode.Parse((await rig.Told()).Body)!;

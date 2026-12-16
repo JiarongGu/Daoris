@@ -139,7 +139,7 @@ static class Plans
 
     /// <summary>An ask: the session of a level its `gate.ask` names (a rule asked there, or none allowing there), so a helper's is its session's, and the doors
     /// by its asked rules' places in that session's set; a restricted session's refused at once, any other offered each scope a grant would allow at.</summary>
-    public static Asking Ask(IReadOnlyDictionary<Key, Session> live, IReadOnlyDictionary<string, (long First, ImmutableArray<string> Doors)> sets,
+    public static Asking Ask(Services services, IReadOnlyDictionary<Key, Session> live, IReadOnlyDictionary<string, (long First, ImmutableArray<string> Doors)> sets,
         IReadOnlyList<SettingsFile> settings, JsonNode ask)
     {
         var asked = ask["asked"]!.AsArray().Select(a => (Rule: a!["rule"]!.GetValue<long>(), Level: a["level"]!.GetValue<long>())).ToList();
@@ -147,7 +147,7 @@ static class Plans
         var session = levels.Select(l => live.Values.FirstOrDefault(s => s.Consumer == l)).OfType<Session>().FirstOrDefault();
         ImmutableArray<string> doors = session is not null && sets.TryGetValue(session.Profile, out var set)
             ? [.. asked.Select(a => a.Rule - set.First).Where(i => i >= 0 && i < set.Doors.Length).Select(i => set.Doors[(int)i]).Distinct()] : [];
-        return NeverAsk(session?.Given) ? new(session, doors, [], Never) : new(session, doors, Offered(session, doors, settings));
+        return NeverAsk(session?.Given) ? new(session, doors, [], Never) : new(session, doors, Offered(services, session, doors, settings));
     }
 
     /// <summary>The window's answer, or the kernel's word on the request where none came: the grant to write, and the kernel's ask answered `once` or
@@ -155,7 +155,7 @@ static class Plans
     /// granting the doors at the scope chosen where the settings in force now still offer it, or else saying why not; anything else refuses it with the
     /// person's sentence, and a request no window reads with <see cref="NoWindow"/>. Always stores the grant in the settings, never a rule of the
     /// kernel's.</summary>
-    public static Resolution Answered(Asking asked, IReadOnlyList<SettingsFile> settings, Answer answer)
+    public static Resolution Answered(Services services, Asking asked, IReadOnlyList<SettingsFile> settings, Answer answer)
     {
         if (answer.Reply?.Message is not { } said)
             return answer.Word == Kinds.Refused ? new("refuse", $"{NoWindow}: {answer.Reason}") : new(null, Now: answer.Word == Kinds.Interrupted);
@@ -164,14 +164,14 @@ static class Plans
         {
             "once" => new("once"),
             "always" when asked.Session is { } session && !asked.Matches(Profile.Reload(settings, session).Doors) => new("once", Changed: true),
-            "always" when Offered(asked.Session, asked.Doors, settings).FirstOrDefault(s => s.Name == scope) is { } grant => new("once", Grant: grant),
+            "always" when Offered(services, asked.Session, asked.Doors, settings).FirstOrDefault(s => s.Name == scope) is { } grant => new("once", Grant: grant),
             "always" => new("once", $"{Overridden} at {scope}"),
             _ => new("refuse", said.Text),
         };
     }
 
-    static IReadOnlyList<Scope> Offered(Session? session, ImmutableArray<string> doors, IReadOnlyList<SettingsFile> settings) =>
-        session is null ? [] : Profile.Offered(settings, session.Place, session.Role, doors);
+    static IReadOnlyList<Scope> Offered(Services services, Session? session, ImmutableArray<string> doors, IReadOnlyList<SettingsFile> settings) =>
+        session is null ? [] : Profile.Offered(services, settings, session.Place, session.Role, doors);
 
     static Step[] Registers(IReadOnlyDictionary<Key, Session> live, Profile profile, ImmutableArray<Condition> rules) =>
         If(!rules.IsEmpty && !live.Values.Any(s => s.Profile == profile.ProfileHash), new Step.Register(profile.ProfileHash, rules, [.. profile.Doors.Keys]));

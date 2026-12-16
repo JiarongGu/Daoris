@@ -58,8 +58,11 @@ sealed class Rig : IAsyncDisposable
         var charter = Host.Wiring.Core.Charter;
         if (store.Deny is { } kind) charter = charter with { Rules = charter.Rules.Add(new(0, Effect.Deny, new(kind, [.. store.DenyWhen]))) };
         kernel = Microkernel.Open(Store, clock, charter, FakeClock.Retry, DirectLease);
-        (hal, config, runtime, Window) = (kernel.Attach(kernel.Members[0]), kernel.Attach(kernel.Members[1]), kernel.Attach(kernel.Members[2]),
-            kernel.Attach(kernel.Members[3]));
+        var members = Host.Wiring.Core.Attach(kernel);
+        hal = members[HalService.Member.Name];
+        config = members[Services.Config];
+        runtime = members[Services.Runtime];
+        Window = members[Services.Window];
     }
 
     /// <summary>The window's entry, which starts sessions and watches.</summary>

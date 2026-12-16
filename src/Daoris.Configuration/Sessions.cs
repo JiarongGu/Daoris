@@ -208,7 +208,7 @@ sealed class Sessions(Handle handle, TimeSpan lease)
             }
     }
 
-    public Asking Ask(JsonNode ask, IReadOnlyList<SettingsFile> settings) => Plans.Ask(live, sets, settings, ask);
+    public Asking Ask(JsonNode ask, Folder settings) => Plans.Ask(settings.Services, live, sets, settings.Files, ask);
 
     public bool InForce(Asking asked) => live.Values.Any(s => s.Consumer == asked.Session!.Consumer && asked.Matches(s.Doors, Cell.Allow));
 

@@ -31,8 +31,11 @@ sealed class Rig : IAsyncDisposable
         (Store, ownsStore) = (store ?? new Held(), store is null);
         (Files, Platform) = (files, new Platform(files));
         Kernel = Microkernel.Open(Store, Clock, charter, FakeClock.Retry, FakeClock.Lease);
-        (Hal, Config, Runtime, Window) = (Kernel.Attach(Kernel.Members[0]), Kernel.Attach(Kernel.Members[1]), Kernel.Attach(Kernel.Members[2]),
-            Kernel.Attach(Kernel.Members[3]));
+        var members = Host.Wiring.Core.Attach(Kernel);
+        Hal = members[HalService.Member.Name];
+        Config = members[Services.Config];
+        Runtime = members[Services.Runtime];
+        Window = members[Services.Window];
     }
 
     public FakeClock Clock { get; } = new();

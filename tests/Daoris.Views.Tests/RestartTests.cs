@@ -45,7 +45,7 @@ public sealed class RestartTests
         var prepared = rig.Record().Single(Rig.Written(ConfigurationService.Prepared, child));
         var choice = Given.FromBody(prepared.Message.Body);
         Assert.NotEmpty(choice.Queues);
-        var profile = Profile.Resolve([SettingsFile.Read(settings, Scope.Machine)], new(), "builder", choice.Cast, automatic: true);
+        var profile = Profile.Resolve([SettingsFile.Read(Host.Wiring.Core, settings, Scope.Machine)], new(), "builder", choice.Cast, automatic: true);
         var effective = profile with { Queues = profile.Queues.Clear() };
         var rows = views.Open(new($"session/{child}")).Rows;
         Assert.All(rows.Where(r => r.Kind == "session"), r => Assert.Equal((new Place("w"), folder), (r.Evidence.Request!.Place, r.Folder)));

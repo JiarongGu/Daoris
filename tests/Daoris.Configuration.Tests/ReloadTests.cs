@@ -127,7 +127,7 @@ public sealed class ReloadTests
 
         var told = await rig.Told();
         Assert.Equal((Rejected, broken ? Machine : Scope.Folder), (told.Kind, told.Subject));
-        Assert.Contains(broken ? Assert.Throws<FormatException>(() => SettingsFile.Read(text, Scope.Machine)).Message : Platform.Held, told.Text);
+        Assert.Contains(broken ? Assert.Throws<FormatException>(() => SettingsFile.Read(Host.Wiring.Core, text, Scope.Machine)).Message : Platform.Held, told.Text);
         var given = JsonNode.Parse((await rig.Served(Prepare, Builder)).Body)!;   // served after the reload: one loop reads both
         Assert.Equal(loaded["revision"]!.GetValue<string>(), given["revision"]!.GetValue<string>());
         await rig.Edit(Machine, text);   // saved again

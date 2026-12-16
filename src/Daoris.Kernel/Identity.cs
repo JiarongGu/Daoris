@@ -16,6 +16,9 @@ public sealed record Consumer(long Id, long? Parent, Attrs Attrs, DateTimeOffset
 /// takes away). Who these are is the opener's choice; the kernel names no one.</summary>
 public sealed record Charter(ImmutableArray<Attrs> Members, ImmutableArray<Condition> Rules);
 
+/// <summary>A module's declaration for the opener to compile into a charter.</summary>
+public sealed record Service(string Name, ImmutableArray<string> Publications, ImmutableArray<string> Served, ImmutableArray<string> Direct);
+
 /// <summary>A durable, named reading (D26) of kinds or globs. A taking group sets its limit, lease length and when work starts (D29).
 /// A watching group reads without taking. Its cursor is the last read position it passed. A watch from the start keeps that cursor in memory and
 /// resets it at each declaration by its sole member.</summary>

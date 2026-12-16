@@ -42,7 +42,7 @@ sealed class Folder(Handle handle, ILease lease, Services services)
         {
             var ((scope, grants), was, others) = (Scope.Of(name)!.Value, inForce.GetValueOrDefault(name), next.Values.Select(f => f.File).ToList());
             var (file, why) = ((SettingsFile?)null, (string?)null);
-            try { why = (file = SettingsFile.Read(bytes, scope, grants, Services)).Clash(others); }
+            try { why = (file = SettingsFile.Read(Services, bytes, scope, grants)).Clash(others); }
             catch (FormatException e) { why = e.Message; }
             if (why is null) next[name] = (file!, Hashes.Of(bytes), Encoding.UTF8.GetString(bytes));
             else
@@ -62,7 +62,7 @@ sealed class Folder(Handle handle, ILease lease, Services services)
     public async Task GrantAsync(Scope scope, string role, IReadOnlyDictionary<string, Declaration> approved)
     {
         var name = scope.File(grants: true);
-        var current = await OnDiskAsync(name).ConfigureAwait(false) is { } bytes ? SettingsFile.Read(bytes, scope, grants: true) : null;
+        var current = await OnDiskAsync(name).ConfigureAwait(false) is { } bytes ? SettingsFile.Read(Services, bytes, scope, grants: true) : null;
         await WriteAsync(name, SettingsFile.Granted(current, role, approved)).ConfigureAwait(false);
     }
 

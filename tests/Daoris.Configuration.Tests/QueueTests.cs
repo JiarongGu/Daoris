@@ -18,6 +18,17 @@ public sealed class QueueTests
     static async Task<Rig> Running(string pattern = Work) =>
         await Rig.Open(await Rig.Holding((Machine, Encoding.UTF8.GetBytes(Reviews.Replace(Work, pattern)))));
 
+    [Fact]
+    public void A_missing_charter_cannot_silently_allow_a_reserved_queue() =>
+        Assert.Throws<ArgumentNullException>(() => SettingsFile.Read(null!, Reviews.Replace(Work, Ask), Scope.Machine));
+
+    [Fact]
+    public void A_glob_names_the_same_conflict_in_either_request_order()
+    {
+        string? Conflict(params string[] kinds) => Host.Wiring.Compose(new Service("board", [], [.. kinds], [])).Conflict("board.*");
+        Assert.Equal(Conflict("board.wait", "board.read"), Conflict("board.read", "board.wait"));
+    }
+
     [Theory]
     [InlineData(Ask)]
     [InlineData("config.?sk@*")]
@@ -29,7 +40,7 @@ public sealed class QueueTests
     [InlineData(RuntimeProtocol.Park)]
     public void A_role_queue_cannot_take_a_services_kind(string kind)
     {
-        var why = Assert.Throws<FormatException>(() => SettingsFile.Read(Reviews.Replace(Work, kind), Scope.Machine, services: Host.Wiring.Core));
+        var why = Assert.Throws<FormatException>(() => SettingsFile.Read(Host.Wiring.Core, Reviews.Replace(Work, kind), Scope.Machine));
         Assert.Contains("queues.reviews", why.Message);
     }
 
@@ -61,7 +72,7 @@ public sealed class QueueTests
         var sessions = new Sessions(rig.Config, FakeClock.Lease);
         using var until = new CancellationTokenSource();
         var declaring = rig.Store.Hold(c => c.Messages.Any(m => m.Message.Kind == Kinds.GroupCreate));
-        var changed = SettingsFile.Read(Reviews.Replace(Work, "work.other@1"), Scope.Machine);
+        var changed = SettingsFile.Read(Host.Wiring.Core, Reviews.Replace(Work, "work.other@1"), Scope.Machine);
         var opening = sessions.DeclareAsync([changed], until.Token);
         try
         {

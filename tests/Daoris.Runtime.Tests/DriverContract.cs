@@ -26,7 +26,7 @@ public abstract class DriverContract : IRunSink
 
     public static RunDoor Split()
     {
-        var profile = Profile.Resolve([SettingsFile.Read(SplitSettings, Scope.Machine)], new(), "builder");
+        var profile = Profile.Resolve([SettingsFile.Read(Host.Wiring.Core, SplitSettings, Scope.Machine)], new(), "builder");
         return RunDoor.Of("split", profile.Doors["split"]);
     }
 

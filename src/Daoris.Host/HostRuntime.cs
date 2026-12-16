@@ -29,13 +29,10 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
     {
         using var store = OpenStore(Path.Combine(home.Folder, "record.db"));
         await using var kernel = Microkernel.Open(store, clock, Wiring.Core.Charter, retry, leases.Direct);
-        var hal = kernel.Attach(kernel.Members[0]);
-        var config = kernel.Attach(kernel.Members[1]);
-        var runtime = kernel.Attach(kernel.Members[2]);
-        var window = kernel.Attach(kernel.Members[3]);
+        var members = Wiring.Core.Attach(kernel);
         using var closing = CancellationTokenSource.CreateLinkedTokenSource(quit);
         using var stop = new CancellationTokenSource();
-        List<Task> readers = [];
+        Dictionary<string, Task> readers = [];
         var running = Task.CompletedTask;
         HostWindow? stream = null;
 
@@ -51,7 +48,6 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
             }
         }
 
-        Task? serving = null, configuring = null;
         var recovered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         ValueTask<Handle> Attach(long id, CancellationToken until)
         {
@@ -62,18 +58,16 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
         async Task<RuntimeService> StartAsync()
         {
             quit.ThrowIfCancellationRequested();
-            using var claim = await RuntimeService.ClaimAsync(runtime, home.Path.Text, Attach, drivers, policy, leases, clock, quit).ConfigureAwait(false);
+            using var claim = await RuntimeService.ClaimAsync(members[RuntimeService.Member.Name], home.Path.Text, Attach, drivers, policy, leases, clock, quit).ConfigureAwait(false);
             var until = claim.Starting;
             // Each open owns cancellation and cleanup through its last commit.
-            var platform = await HalService.OpenAsync(hal, files, programs, policy.Resident, leases.Runtime, clock, until).ConfigureAwait(false);
-            serving = platform.RunAsync();
-            readers.Add(serving);
-            var configuration = await ConfigurationService.OpenAsync(config, Wiring.Core, home.Path.Text, leases.Queue, clock, until, claim.CheckLaunch)
+            var platform = await HalService.OpenAsync(members[HalService.Member.Name], files, programs, policy.Resident, leases.Runtime, clock, until).ConfigureAwait(false);
+            readers.Add(HalService.Member.Name, platform.RunAsync());
+            var configuration = await ConfigurationService.OpenAsync(members[ConfigurationService.Member.Name], Wiring.Core, home.Path.Text, leases.Queue, clock, until, claim.CheckLaunch)
                 .ConfigureAwait(false);
-            configuring = configuration.RunAsync();
-            readers.Add(configuring);
-            stream = await HostWindow.JoinAsync(window, new ViewService(store.Broadcasts), leases.Runtime, clock, closing.Token, picker, until).ConfigureAwait(false);
-            readers.Add(stream.ReadAsync(recovered.Task, Watch));
+            readers.Add(ConfigurationService.Member.Name, configuration.RunAsync());
+            stream = await HostWindow.JoinAsync(members[WindowAsks.Member.Name], new ViewService(store.Broadcasts), leases.Runtime, clock, closing.Token, picker, until).ConfigureAwait(false);
+            readers.Add(WindowAsks.Member.Name, stream.ReadAsync(recovered.Task, Watch));
             return await claim.OpenAsync(folder => FilePath.Parse(folder).Text, home.FolderComparer).ConfigureAwait(false);
         }
 
@@ -81,14 +75,14 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
         {
             var sessions = await StartAsync().ConfigureAwait(false);
             running = sessions.RunAsync(stop.Token);
+            readers.Add(RuntimeService.Member.Name, running);
             recovered.SetResult();
-            var ended = Task.WhenAny([running, .. readers]);
+            var ended = Task.WhenAny(readers.Values);
             if (!ended.IsCompleted && !quit.IsCancellationRequested) opened(stream!);
             var finished = await ended.WaitAsync(quit).ConfigureAwait(false);
             if (finished.IsCompletedSuccessfully && !quit.IsCancellationRequested)
             {
-                var name = finished == serving ? HalService.Acts : finished == configuring ? Services.Config
-                    : finished == running ? Services.Runtime : Services.Window;
+                var name = readers.First(r => r.Value == finished).Key;
                 throw new InvalidOperationException($"{name} stopped before quit");
             }
             // Closing callbacks can press the old window before the drain reports the loss.
@@ -106,7 +100,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
                 try { closing.Cancel(); }
                 finally
                 {
-                    if (stream is null) await window.DisposeAsync().ConfigureAwait(false);
+                    if (stream is null) await members[WindowAsks.Member.Name].DisposeAsync().ConfigureAwait(false);
                     else await stream.CloseAsync(RuntimeClosed()).ConfigureAwait(false);
                 }
             }
@@ -114,9 +108,10 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
             {
                 // Hal reports exits through runtime shutdown and drains the programs here.
                 // Runtime and started work stay attached until kernel disposal, before store disposal.
-                await config.DisposeAsync().ConfigureAwait(false);
-                await hal.DisposeAsync().ConfigureAwait(false);
-                await Task.WhenAll(readers).ConfigureAwait(false);
+                await members[ConfigurationService.Member.Name].DisposeAsync().ConfigureAwait(false);
+                await members[HalService.Member.Name].DisposeAsync().ConfigureAwait(false);
+                readers.Remove(RuntimeService.Member.Name); // RuntimeClosed observes the restart.
+                await Task.WhenAll(readers.Values).ConfigureAwait(false);
             }
         }
         return stream?.Restarting == true;

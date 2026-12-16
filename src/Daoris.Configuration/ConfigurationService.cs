@@ -204,7 +204,7 @@ public sealed class ConfigurationService
         try
         {
             name = Scope.Named(Sessions.Text(m, "scope"));
-            SettingsFile.Replacing(m.Body, name, Sessions.Text(m, "replaces") ?? "", await settings.OnDiskAsync(name).ConfigureAwait(false), settings.Services);
+            SettingsFile.Replacing(settings.Services, m.Body, name, Sessions.Text(m, "replaces") ?? "", await settings.OnDiskAsync(name).ConfigureAwait(false));
             await settings.WriteAsync(name, m.Body).ConfigureAwait(false);
         }
         catch (Exception e)
@@ -252,7 +252,7 @@ public sealed class ConfigurationService
     async Task<Func<Task>> AskAsync(Read ask)
     {
         var (m, act) = (ask.Message.Message, JsonNode.Parse(ask.Message.Message.Body)!);
-        var asked = sessions.Ask(act, settings.Files);
+        var asked = sessions.Ask(act, settings);
         if (asked.Refused is { } why)
         {
             await Answering(ask, "refuse", why).ConfigureAwait(false);
@@ -301,7 +301,7 @@ public sealed class ConfigurationService
             await handle.Acknowledge(ask.Receipt).ConfigureAwait(false);
             return;
         }
-        var (answering, text, grant, now, changed) = Plans.Answered(asked, settings.Files, answer);
+        var (answering, text, grant, now, changed) = Plans.Answered(settings.Services, asked, settings.Files, answer);
         var effect = changed ? Attrs.None.With("changed", "true") : Attrs.None;
         Message? evidence = null;
         if (grant is not null)

@@ -11,6 +11,9 @@ public sealed class HalService
     /// <summary>Its groups: its acts, under its limit of how many it carries out at once, and the consumers' ends apart, so an end never waits behind a long
     /// act.</summary>
     public const string Acts = "hal", Ends = "hal.ends";
+    public static Kernel.Service Member { get; } = new(Acts,
+        [HalProtocol.ProcEnded, HalProtocol.GroupReached, HalProtocol.LeaseEnded, HalProtocol.WatchEnded],
+        [.. HalProtocol.FileActs, .. HalProtocol.ProgramActs, .. HalProtocol.LeaseAndWatchActs], []);
 
     readonly Handle handle;
     readonly Files files;

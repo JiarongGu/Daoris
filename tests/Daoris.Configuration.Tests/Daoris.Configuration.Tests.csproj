@@ -12,6 +12,7 @@
        the platform's stand-ins, and configuration over Daoris's home in them. -->
   <ItemGroup>
     <Compile Include="..\..\src\Daoris.Host\Wiring.cs" Link="Wiring.cs" />
+    <Compile Include="..\..\src\Daoris.Runtime\Member.cs" Link="Member.cs" />
     <Compile Include="..\Daoris.Kernel.Tests\CommitStore.cs" Link="CommitStore.cs" />
     <Compile Include="..\Daoris.Kernel.Tests\Patience.cs" Link="Patience.cs" />
     <Using Include="Daoris.Kernel.Tests" />

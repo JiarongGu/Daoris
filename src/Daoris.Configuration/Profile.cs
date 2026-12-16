@@ -192,14 +192,14 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
 
     /// <summary>The scopes of the place, widest first, where the doors granted to the role in the scope's grants would each resolve to `allow`: a cell set
     /// after the grant, in a narrower file, overrides it there. None for no door.</summary>
-    public static IReadOnlyList<Scope> Offered(IReadOnlyList<SettingsFile> files, Place place, string role, IReadOnlyCollection<string> doors)
+    public static IReadOnlyList<Scope> Offered(Services services, IReadOnlyList<SettingsFile> files, Place place, string role, IReadOnlyCollection<string> doors)
     {
         if (doors.Count == 0) return [];
         var current = Resolve(files, place, role).Doors;
         if (!doors.All(current.ContainsKey)) return [];
         var approved = doors.ToDictionary(name => name, name => current[name].Permission);
         return [.. place.Scopes().Where(scope => Resolve([.. files.Where(f => f.Scope != scope || !f.Grants),
-            SettingsFile.Read(SettingsFile.Granted(files, scope, role, approved), scope, grants: true)], place, role).Doors is var resolved
+            SettingsFile.Read(services, SettingsFile.Granted(files, scope, role, approved), scope, grants: true)], place, role).Doors is var resolved
             && doors.All(door => resolved[door].Cell == Cell.Allow))];
     }
 

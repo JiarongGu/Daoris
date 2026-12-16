@@ -76,6 +76,6 @@ public sealed class StartTests
     static SettingsFile Read(string name, string content)
     {
         var (scope, grants) = Scope.Of(name)!.Value;
-        return SettingsFile.Read(content, scope, grants);
+        return SettingsFile.Read(Host.Wiring.Core, content, scope, grants);
     }
 }

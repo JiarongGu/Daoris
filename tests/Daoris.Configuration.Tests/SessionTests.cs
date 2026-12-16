@@ -51,7 +51,7 @@ public sealed class SessionTests
     public async Task ForRun_keeps_the_attempt_home_only_on_its_provider(string provider, string? pin, bool pinned,
         string? account, bool selectedPin, string? refusal = null)
     {
-        var settings = SettingsFile.Read("""
+        var settings = SettingsFile.Read(Host.Wiring.Core, """
             { "version": 1, "defaults": { "env": { "MODE": "build" } }, "accounts": {
               "p": [{ "name":"day", "env":{"HOME":"day"} }],
               "q": [{ "name":"first", "env":{"HOME":"first"} }, { "name":"night", "env":{"HOME":"night"} }] } }
@@ -238,7 +238,7 @@ public sealed class SessionTests
         var reply = await rig.Served(Prepare, "session=s attempt=1 role=builder workspace=w room=m");
 
         var consumer = Assert.Single(rig.Opened());
-        var profile = Profile.Resolve([SettingsFile.Read(machine, Scope.Machine)], new Place("w", Room: "m"), "builder");
+        var profile = Profile.Resolve([SettingsFile.Read(Host.Wiring.Core, machine, Scope.Machine)], new Place("w", Room: "m"), "builder");
         var expected = JsonNode.Parse($$"""
             { "harness": "{{harness}}", "doors": { "a": { "kind": "act.*", "is": "tool", "cell": "allow" },
               "k": { "kind": "act.k@1", "is": "mcp", "cell": "ask" }, "n": { "kind": "act.n@1", "is": "plugin", "cell": "refused" } },

@@ -334,8 +334,9 @@ public sealed class LifetimeTests : IAsyncLifetime
         using (var store = new SqliteStore(Path.Combine(home.Folder, "record.db")))
         await using (var kernel = Microkernel.Open(store, clock, Wiring.Core.Charter, FakeClock.Retry, FakeClock.Lease))
         {
-            var config = kernel.Attach(kernel.Members[1]);
-            await WindowAsks.OpenAsync(kernel.Attach(kernel.Members[3]), policy.Backoff, clock).WaitAsync(bound.Token);
+            var members = Wiring.Core.Attach(kernel);
+            var config = members[Services.Config];
+            await WindowAsks.OpenAsync(members[Services.Window], policy.Backoff, clock).WaitAsync(bound.Token);
             var cardRequest = await Views.Tests.GateCard.Question(kernel, config, clock);
             recovering = (await config.SendAdmittedAsync(cardRequest with { Key = "waiting" }).WaitAsync(bound.Token)).Seq;
         }

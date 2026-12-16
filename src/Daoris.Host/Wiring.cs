@@ -1,7 +1,7 @@
 using Daoris.Configuration;
-using Daoris.Hal.Protocol;
 using Daoris.Hal.Service;
-using Daoris.Runtime.Protocol;
+using Daoris.Kernel;
+using Daoris.Runtime;
 
 namespace Daoris.Host;
 
@@ -11,11 +11,6 @@ public static class Wiring
     public static Services Core { get; } = Compose();
 
     public static Services Compose(params Service[] additional) => new([
-        new(HalService.Acts, [HalProtocol.ProcEnded, HalProtocol.GroupReached, HalProtocol.LeaseEnded, HalProtocol.WatchEnded],
-            [.. HalProtocol.FileActs, .. HalProtocol.ProgramActs, .. HalProtocol.LeaseAndWatchActs], []),
-        ConfigurationService.Member,
-        new(RuntimeProtocol.Requests, RuntimeProtocol.Facts, RuntimeProtocol.Served, RuntimeProtocol.DirectNotices),
-        new(Services.Window, [], [], []),
-        .. additional,
+        HalService.Member, ConfigurationService.Member, RuntimeService.Member, WindowAsks.Member, .. additional,
     ]);
 }

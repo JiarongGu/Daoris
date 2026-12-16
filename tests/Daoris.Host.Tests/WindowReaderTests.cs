@@ -8,6 +8,18 @@ namespace Daoris.Host.Tests;
 
 public sealed class WindowReaderTests : IAsyncLifetime
 {
+    [Fact]
+    public async Task An_extra_member_attaches_by_name_and_alone_can_publish_its_fact()
+    {
+        const string fact = "board.changed@1";
+        var services = Wiring.Compose(new Service("board", [fact], [], []));
+        using var record = new Record();
+        await using var bus = Microkernel.Open(record, clock, services.Charter, FakeClock.Retry, FakeClock.Lease);
+        var members = services.Attach(bus);
+        Assert.Equal(Verdict.Admitted, (await members["board"].SendAsync(new(fact, "task")).WaitAsync(Patience.Token)).Verdict);
+        Assert.Equal(Verdict.Denied, (await members[Services.Window].SendAsync(new(fact, "task")).WaitAsync(Patience.Token)).Verdict);
+    }
+
     readonly FakeClock clock = new();
     readonly Record store = new();
     readonly Microkernel kernel;
@@ -17,7 +29,8 @@ public sealed class WindowReaderTests : IAsyncLifetime
     public WindowReaderTests()
     {
         kernel = Microkernel.Open(store, clock, Wiring.Core.Charter, FakeClock.Retry, FakeClock.Lease);
-        (window, config) = (kernel.Attach(kernel.Members[3]), kernel.Attach(kernel.Members[1]));
+        var members = Wiring.Core.Attach(kernel);
+        (window, config) = (members[Services.Window], members[Services.Config]);
     }
 
     public async Task InitializeAsync() => reader = await WindowAsks.OpenAsync(window, FakeClock.Lease, clock).WaitAsync(Patience.Token);

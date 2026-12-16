@@ -6,10 +6,10 @@ Layer 5 takes the person's words to a change proved on the repository's line. Ea
 [bus](36-microkernel.md) and never reads their state. A restart recovers work by its
 [request key and committed facts](43-once.md).
 
-Give each new service a `Service` declaration in its module. Pass it to
-[Wiring.Compose](../../src/Daoris.Host/Wiring.cs) in the host, give the resulting charter
-to the kernel and the same composition to configuration. Attach and start the service in
-that order alongside the other members. Its publications and direct notices belong to it
+Give each new service a `Service` declaration in its module. Include it once in
+[Wiring.Compose](../../src/Daoris.Host/Wiring.cs). The host gives the charter to the kernel
+and the same composition to configuration. It attaches every member on open. Start the
+service with the handle under its declared name. Its publications and direct notices belong to it
 alone. Its requests stay callable under the caller's permissions.
 
 ## Work
