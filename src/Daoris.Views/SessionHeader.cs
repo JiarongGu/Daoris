@@ -34,11 +34,11 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since)
     AttemptHashes? hashes;
     Row? painted;
 
-    public void Prepared(AttemptHashes? settings, Cast? cast) => (hashes, resolved) = (settings, cast);
-
-    public void Observe(Session session, SessionFact fact, long version, DateTimeOffset at, Evidence evidence)
+    public void Observe(Session session, Observation read)
     {
-        latest = (session, version, at, evidence);
+        var (fact, version, seq, re, at) = read;
+        latest = (session, version, at, new(seq, re));
+        if (fact is SessionFact.Opened opened) (hashes, resolved) = (opened.Hashes, opened.Resolved);
         if (fact is SessionFact.Closed closed) close = closed;
         if (fact is SessionFact.RunOpened { Summary: null } run) resolved = run.Cast;
         if (fact is SessionFact.Moved move) resolved = move.To;

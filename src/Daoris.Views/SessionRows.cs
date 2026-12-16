@@ -1,4 +1,3 @@
-using Daoris.Kernel;
 using Daoris.Runtime;
 using F = Daoris.Runtime.SessionFact;
 
@@ -6,15 +5,13 @@ namespace Daoris.Views;
 
 /// <summary>One transcript in first appearance order. The runtime owns current state. These rows keep
 /// what the person can inspect later, including evidence that drops out of the model window.</summary>
-sealed class SessionRows(F.Requested start, DateTimeOffset since)
+sealed class SessionRows
 {
-    readonly SessionHeader header = new(start, since);
     readonly List<string> order = [];
     readonly Dictionary<string, Row> rows = [];
     readonly Dictionary<long, string> questions = [];
     string? stream;
 
-    public Row Header => header.Row;
     public int Count => order.Count;
 
     public IEnumerable<Row> Tail(int count, Session session)
@@ -26,16 +23,16 @@ sealed class SessionRows(F.Requested start, DateTimeOffset since)
         }
     }
 
-    public void Apply(Session? before, Session session, F fact, Read read)
+    public void Apply(Session? before, Session session, Observation read)
     {
-        var (seq, _, at, message) = read.Message;
-        var evidence = new Evidence(seq, message.Re);
+        var (fact, _, seq, re, at) = read;
+        var evidence = new Evidence(seq, re);
         var id = $"session/{session.Id}";
         Row New(string key, string kind, Words? words = null) =>
             new(key, kind, read.Pos, words ?? new($"views.{kind}"), at, at, evidence);
         Row Touch(Row row) => row with
         {
-            Version = read.Pos, At = at, Evidence = row.Evidence with { Seq = seq, Re = message.Re },
+            Version = read.Pos, At = at, Evidence = row.Evidence with { Seq = seq, Re = re },
         };
         Row Item(string kind, string key, Words? words = null)
         {
@@ -56,7 +53,6 @@ sealed class SessionRows(F.Requested start, DateTimeOffset since)
         Row Act(ActId act) => Item("act", $"{act.Run}/{act.Turn}/{act.Id}");
         Row Limit(string key) => Item("limit", $"{seq}", new($"views.limit.{key}"));
 
-        header.Observe(session, fact, read.Pos, at, evidence);
         if (before?.ExitWaitRun is { } prior && prior != session.ExitWaitRun)
             Put(Run(prior) with { Wait = null });
 
@@ -84,7 +80,6 @@ sealed class SessionRows(F.Requested start, DateTimeOffset since)
                 break;
             case F.Opened opened:
                 var hashes = opened.Hashes;
-                header.Prepared(hashes, opened.Resolved);
                 Put(Item("attempt", $"{opened.Attempt}", Words.Number("views.attempt", opened.Attempt)) with
                 {
                     Evidence = evidence with { Attempt = opened, Resolved = opened.Resolved, ProfileHash = hashes?.ProfileHash, GivenHash = hashes?.GivenHash },

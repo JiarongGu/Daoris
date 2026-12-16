@@ -90,6 +90,10 @@ Its `Ready` signals the caught-up position. No snapshot is built until the page 
 
 Views shares `SessionFact.Watched`, `SessionFact.Read` and [the runtime fold](../../src/Daoris.Runtime/SessionTable.cs)
 with replay. The record is the only session database. Open returns shell, list and current page together.
+Keep a header and the ordered facts with their watch positions for each session. Materialise
+transcript rows only for the open session. Switching sessions replays that session's facts,
+including helper starts that affected the parent. A longer tail reuses the open transcript.
+Move changed headers to the front at fold time and paint only headers touched since the last picture.
 A missing place consumes no sequence. The default tail holds 50 transcript rows. *Earlier* reports
 the omitted count and asks for a longer tail. The [Host feed](../../src/Daoris.Host/WindowFeed.cs)
 waits for a change, gathers 16 ms of facts and joins visible fragments once. It checks the window's

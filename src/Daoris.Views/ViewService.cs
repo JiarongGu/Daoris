@@ -7,13 +7,39 @@ namespace Daoris.Views;
 /// position covered by replay, even when no row of these kinds was at that position.</summary>
 public sealed record RecordWatch(IEnumerable<string> Kinds, Action<Read> Row, Action<long> CaughtUp);
 
+readonly record struct Observation(SessionFact Fact, long Pos, long Seq, long? Re, DateTimeOffset At);
+
 /// <summary>Single-use for one window watch. After a reader fault or stop, replay into a
 /// fresh service. A snapshot sees a whole step, including both sessions when a helper starts.</summary>
 public sealed class ViewService
 {
     readonly Lock gate = new();
     readonly TaskCompletionSource<long> ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    readonly Dictionary<string, SessionRows> histories = [];
+    sealed class History(SessionFact.Requested start, DateTimeOffset since)
+    {
+        public readonly SessionHeader Header = new(start, since);
+        public readonly LinkedListNode<string> Link = new(start.Session);
+        public readonly List<Observation> Facts = [];
+
+        public SessionRows Transcript()
+        {
+            var rows = new SessionRows();
+            Session? session = null;
+            foreach (var read in Facts)
+            {
+                var prior = session;
+                session = Session.Fold(prior, read.Fact, read.Seq);
+                rows.Apply(prior, session, read);
+            }
+            return rows;
+        }
+    }
+
+    readonly Dictionary<string, History> histories = [];
+    readonly LinkedList<string> recent = [];
+    readonly HashSet<SessionHeader> dirty = [];
+    string[]? order;
+    SessionRows? transcript;
     readonly PermissionReceipts receipts = new();
     SessionTable table = new();
     OpenRequest? shown;
@@ -50,14 +76,25 @@ public sealed class ViewService
             }
             var fact = SessionFact.Read(read.Message.Message);
             var after = table.Fold(fact, read.Message.Seq);
+            var observation = new Observation(fact, position, read.Message.Seq, read.Message.Message.Re, at);
             void Update(string id)
             {
                 if (!histories.TryGetValue(id, out var history))
                     histories[id] = history = new((SessionFact.Requested)fact, read.Message.At);
-                history.Apply(table.Sessions.GetValueOrDefault(id), after.Sessions[id], fact, read);
+                history.Facts.Add(observation);
+                history.Header.Observe(after.Sessions[id], observation);
+                dirty.Add(history.Header);
+                if (recent.First != history.Link)
+                {
+                    if (history.Link.List != null) recent.Remove(history.Link);
+                    recent.AddFirst(history.Link);
+                    order = null;
+                }
+                if (shown?.Place == $"session/{id}")
+                    transcript!.Apply(table.Sessions.GetValueOrDefault(id), after.Sessions[id], observation);
             }
-            if (fact is SessionFact.Requested { Parent: { } parent }) Update(parent.Session);
             Update(fact.Session);
+            if (fact is SessionFact.Requested { Parent: { } parent }) Update(parent.Session);
             table = after;
             if (shown is not null) changed.TrySetResult();
         }
@@ -68,8 +105,18 @@ public sealed class ViewService
         lock (gate)
         {
             if (!Ready.IsCompletedSuccessfully) throw new InvalidOperationException("Window replay is still in progress.");
+            if (shown?.Place != request.Place)
+            {
+                const string prefix = "session/";
+                if (request.Place == "home") transcript = null;
+                else if (request.Place.StartsWith(prefix, StringComparison.Ordinal) && histories.TryGetValue(request.Place[prefix.Length..], out var history))
+                    transcript = history.Transcript();
+                else throw new ArgumentException("Unknown place.", nameof(request));
+            }
             var rows = Compose(request);
             sent = rows.ToDictionary(r => r.Id);
+            rows.AddRange(recent.Select(id => histories[id].Header.Row));
+            dirty.Clear();
             shown = request;
             painted = position;
             if (changed.Task.IsCompleted) changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -92,7 +139,8 @@ public sealed class ViewService
         {
             if (shown is null || !changed.Task.IsCompleted) return null;
             Dictionary<string, Row> next = [];
-            List<Row> upsert = [];
+            List<Row> upsert = [.. dirty.Select(header => header.Row)];
+            dirty.Clear();
             foreach (var row in Compose(shown))
             {
                 // A row displaced by a fragment can re-enter the tail unchanged. Its new
@@ -119,24 +167,22 @@ public sealed class ViewService
         Row Group(string id, string kind, IReadOnlyList<string> children, Words? title = null, Words? detail = null)
         {
             var prior = sent.GetValueOrDefault(id);
-            if (prior is not null && prior.Children.SequenceEqual(children) &&
+            if (prior is not null && (prior.Children == children || prior.Children.SequenceEqual(children)) &&
                 prior.Words.Args?.GetValueOrDefault("number") == title?.Args?.GetValueOrDefault("number")) return prior;
             return new(id, kind, position, title ?? new($"views.{kind}"), prior?.Since ?? at, at, new(0)) { Children = children, Detail = detail };
         }
 
         var page = $"place/{request.Place}";
-        var sessions = histories.Values.Select(h => h.Header).OrderByDescending(s => s.Version).ToList();
-        List<Row> rows = [Group("place/shell", "shell", ["sessions", page]), Group("sessions", "list", [.. sessions.Select(s => s.Id)]), .. sessions];
+        order ??= [.. recent.Select(id => $"session/{id}")];
+        List<Row> rows = [Group("place/shell", "shell", ["sessions", page]), Group("sessions", "list", order)];
         var children = new List<string>();
         if (request.Place == "home")
         {
-            if (sessions.Count > 0) children.Add(sessions[0].Id);
+            if (order.Length > 0) children.Add(order[0]);
         }
         else
         {
-            const string prefix = "session/";
-            if (!request.Place.StartsWith(prefix, StringComparison.Ordinal) || !histories.TryGetValue(request.Place[prefix.Length..], out var history))
-                throw new ArgumentException("Unknown place.", nameof(request));
+            var history = transcript!;
             var tail = Math.Max(1, request.Tail ?? 50);
             if (history.Count > tail)
             {
@@ -144,7 +190,7 @@ public sealed class ViewService
                 rows.Add(earlier);
                 children.Add(earlier.Id);
             }
-            foreach (var row in history.Tail(tail, table.Sessions[request.Place[prefix.Length..]]))
+            foreach (var row in history.Tail(tail, table.Sessions[request.Place["session/".Length..]]))
             {
                 children.Add(row.Id);
                 rows.Add(row);
