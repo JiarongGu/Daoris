@@ -18,5 +18,16 @@ static class Hashes
     {
         given.Cast, Env = given.Env.WithComparers(StringComparer.Ordinal), Queues = given.Queues.WithComparers(StringComparer.Ordinal),
         given.Compaction, given.OnLimit, given.Next, given.Pinned, Instructions = given.Instructions ?? "",
+        Tools = given.Doors.WithComparers(StringComparer.Ordinal)
+            .Where(d => d.Value.Is != DoorIs.Own && (d.Value.Description != null || d.Value.Input != null))
+            .Select(d => new { d.Key, d.Value.Description, Input = d.Value.Input is { } input ? Ordered(input) : null }),
     });
+
+    // Schema object order is immaterial. Arrays such as tuple definitions keep their order.
+    static object Ordered(JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.Object => value.EnumerateObject().OrderBy(p => p.Name, StringComparer.Ordinal).ToDictionary(p => p.Name, p => Ordered(p.Value)),
+        JsonValueKind.Array => value.EnumerateArray().Select(Ordered),
+        _ => value,
+    };
 }

@@ -26,8 +26,7 @@ sealed record Plan(ImmutableArray<Step> Steps, string? Undo = null);
 /// "always" may take or the sentence it is refused with at once.</summary>
 sealed record Asking(Session? Session, ImmutableArray<string> Doors, IReadOnlyList<Scope> Offered, string? Refused = null)
 {
-    public Dictionary<string, Declaration> Declarations => Doors.ToDictionary(name => name, name =>
-        new Declaration(Session!.Doors[name].Kind, Session.Doors[name].Is));
+    public Dictionary<string, Declaration> Declarations => Doors.ToDictionary(name => name, name => Session!.Doors[name].Permission);
 
     public Dictionary<string, Declaration>? Earlier
     {
@@ -41,7 +40,7 @@ sealed record Asking(Session? Session, ImmutableArray<string> Doors, IReadOnlyLi
 
     public bool Matches(IReadOnlyDictionary<string, Door> current, Cell? cell = null) =>
         Doors.All(name => current.TryGetValue(name, out var door) && (cell is null || door.Cell == cell)
-            && Session!.Doors[name] is var original && (original.Kind, original.Is) == (door.Kind, door.Is));
+            && Session!.Doors[name].Permission == door.Permission);
 }
 
 readonly record struct Resolution(string? Answer, string? Text = null, Scope? Grant = null, bool Now = false, bool Changed = false);

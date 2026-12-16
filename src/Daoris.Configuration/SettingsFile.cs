@@ -14,7 +14,7 @@ public enum Cell { Refused, Ask, Allow }
 /// <summary>A tool, an MCP server, a plugin's interface or a rule on a class of the provider's own acts.</summary>
 public enum DoorIs { Tool, Mcp, Plugin, Own }
 
-/// <summary>A door, declared once at a scope's top: a public bus entry by its kind (a kind or a glob), and what it is.</summary>
+/// <summary>The permission a grant approves, independent of the tool's description and arguments.</summary>
 public sealed record Declaration(string Kind, DoorIs Is);
 
 /// <summary>Authored cells apply by name. A grant allows only its approved declaration.</summary>
@@ -87,7 +87,7 @@ public sealed record Scope
 
 /// <summary>One settings file, read: its doors declared, and its queues, each by its name with the kind it reads, a kind or a glob.</summary>
 public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, ImmutableSortedDictionary<string, Block> Roles,
-    ImmutableSortedDictionary<string, Declaration> Doors, ImmutableSortedDictionary<string, string> Queues,
+    ImmutableSortedDictionary<string, Door> Doors, ImmutableSortedDictionary<string, string> Queues,
     ImmutableSortedDictionary<string, ImmutableArray<Account>> Accounts)
 {
     public string Name => Scope.File(Grants);
@@ -209,7 +209,7 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
             var cast = Fields(keys.GetValueOrDefault("cast"), $"{at}.cast", [.. CastKeys, "next"]);
             return new(keys.TryGetValue("harness", out var harness) ? One(Harnesses, harness, Join(at, "harness")) : null,
                 Map(keys.GetValueOrDefault("doors"), Join(at, "doors"), (v, path) => grants
-                    ? new DoorSetting(Cell.Allow, Declaration(v, path, $"{at}.doors."))
+                    ? new DoorSetting(Cell.Allow, Declaration(v, path, $"{at}.doors.").Permission)
                     : new DoorSetting(One(Cells, v, path))),
                 Map(keys.GetValueOrDefault("env"), Join(at, "env"), (v, path) => v.ValueKind == JsonValueKind.False ? null : Text(v, path, "a text or false")),
                 ReadCast(cast, $"{at}.cast"),
@@ -253,18 +253,25 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
             return new(Positive(keys, at, "threshold", 100), Positive(keys, at, "retain"), cast);
         }
 
-        /// <summary>A door's declaration: its kind and what it is.</summary>
-        Declaration Declaration(JsonElement e, string at, string prefix)
+        Door Declaration(JsonElement e, string at, string prefix)
         {
-            var keys = Fields(e, at, ["kind", "is"]);
+            var keys = Fields(e, at, grants ? ["kind", "is"] : ["kind", "is", "description", "input"]);
             var pattern = Kind(keys.GetValueOrDefault("kind"), Join(at, "kind"));
             var type = One(Sorts, keys.GetValueOrDefault("is"), Join(at, "is"));
             // Own rules govern the consumer's messages directly, including work and kernel calls.
             // Every offered door, including a dotted name, publishes by its whole key.
-            var publication = RuntimeProtocol.Act(at[prefix.Length..]);
+            var name = at[prefix.Length..];
+            var publication = RuntimeProtocol.Act(name);
             if (type != DoorIs.Own && !Kernel.Glob.Word(pattern, publication))
                 throw Refused($"{at}.kind is \"{pattern}\"", $"{publication} or a glob matching it");
-            return new(pattern, type);
+            var door = new Door(pattern, type, Cell.Allow);
+            if (keys.TryGetValue("description", out var description))
+                door = door with { Description = Text(description, Join(at, "description"), "a text") };
+            if (!keys.TryGetValue("input", out var input)) return door;
+            if (name is RuntimeProtocol.HandBackDoor or RuntimeProtocol.HelperDoor or RuntimeProtocol.AskDoor)
+                throw Refused($"it holds {at}.input", "the runtime's fixed argument schema for this door");
+            try { return door with { Input = input }; }
+            catch (JsonException error) { throw Refused($"{at}.input: {error.Message}", "a JSON schema for an argument object"); }
         }
 
         string Queue(JsonElement e, string at)

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.Json;
 
 namespace Daoris.Configuration;
 
@@ -24,6 +25,12 @@ public sealed record Origin(string File, string Path);
 /// <summary>A declared door and its cell.</summary>
 public sealed record Door(string Kind, DoorIs Is, Cell Cell)
 {
+    internal Declaration Permission => new(Kind, Is);
+    public string? Description { get; init; }
+    readonly DoorSchema? schema;
+    public JsonElement? Input { get => schema?.Source; init => schema = value is { } input ? new(input) : null; }
+    public void ValidateInput(JsonElement arguments) => schema?.Validate(arguments);
+
     // Evidence for an ask only. It changes neither the gate hash nor the run's givens.
     internal Declaration? Earlier { get; init; }
 }
@@ -45,7 +52,10 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
     public string? Instructions { get; init; }
 
     /// <summary>Over what the gate reads, including the wait on each asking rule.</summary>
-    public string ProfileHash => Hashes.Over(new { Harness, Doors, AskSeconds });
+    public string ProfileHash => Hashes.Over(new
+    {
+        Harness, Doors = Doors.ToDictionary(d => d.Key, d => new { d.Value.Kind, d.Value.Is, d.Value.Cell }), AskSeconds,
+    });
 
     /// <summary>Hashes what the attempt receives, including its account choice and limit policy.</summary>
     public string GivenHash => Given.Of(null, this, "").GivenHash;
@@ -70,7 +80,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
     {
         var scopes = place.Scopes().ToList();
         var chain = files.Where(f => scopes.Contains(f.Scope)).OrderBy(f => scopes.IndexOf(f.Scope)).ThenBy(f => f.Grants).ToList();
-        var (harness, cast, declared, cells, env, origins) = (Harness.Full, requested ?? new Cast(), new Dictionary<string, Declaration>(), new Dictionary<string, Cell>(),
+        var (harness, cast, declared, cells, env, origins) = (Harness.Full, requested ?? new Cast(), new Dictionary<string, Door>(), new Dictionary<string, Cell>(),
             new Dictionary<string, string>(), new Dictionary<string, Origin>());
         var (queued, served) = (new Dictionary<string, string>(), new HashSet<string>());
         var earlier = new Dictionary<string, Declaration>();
@@ -92,7 +102,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
             if (block.AskSeconds is { } seconds) { askSeconds = seconds; Set("askSeconds"); }
             foreach (var (door, setting) in block.Doors)
             {
-                if (setting.Approved is { } approved && declared.GetValueOrDefault(door) != approved)
+                if (setting.Approved is { } approved && declared.GetValueOrDefault(door)?.Permission != approved)
                 {
                     earlier[door] = approved;
                     continue;
@@ -125,7 +135,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
             }
         }
         var doors = declared.ToImmutableSortedDictionary(d => d.Key,
-            d => new Door(d.Value.Kind, d.Value.Is, cells.GetValueOrDefault(d.Key, Cell.Allow)) { Earlier = earlier.GetValueOrDefault(d.Key) },
+            d => d.Value with { Cell = cells.GetValueOrDefault(d.Key, Cell.Allow), Earlier = earlier.GetValueOrDefault(d.Key) },
             StringComparer.Ordinal);
         var queues = served.Where(queued.ContainsKey).ToImmutableSortedDictionary(q => q, q => queued[q], StringComparer.Ordinal);
         static bool Holds(string key, string prefix, Func<string, bool> holds) => !key.StartsWith(prefix, StringComparison.Ordinal) || holds(key[prefix.Length..]);
@@ -178,7 +188,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
         if (doors.Count == 0) return [];
         var current = Resolve(files, place, role).Doors;
         if (!doors.All(current.ContainsKey)) return [];
-        var approved = doors.ToDictionary(name => name, name => new Declaration(current[name].Kind, current[name].Is));
+        var approved = doors.ToDictionary(name => name, name => current[name].Permission);
         return [.. place.Scopes().Where(scope => Resolve([.. files.Where(f => f.Scope != scope || !f.Grants),
             SettingsFile.Read(SettingsFile.Granted(files, scope, role, approved), scope, grants: true)], place, role).Doors is var resolved
             && doors.All(door => resolved[door].Cell == Cell.Allow))];

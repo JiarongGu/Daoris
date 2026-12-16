@@ -46,7 +46,7 @@ actors. The kernel gives each consumer an id and records its parent and attribut
 - **Where.** `settings/machine.json`, `settings/workspaces/<name>.json`, `settings/repositories/<name>.json`,
   `settings/rooms/<name>.json`, each with a `<name>.grants.json` beside it (an "always" writes it, and a write may), which
   holds each role's approved door declarations under `roles.<role>.doors.<name>` (a scope whose name ends `.grants` is refused).
-  Each value has the same `kind` and `is` fields as a door declaration. A grants file holds only
+  Each approval holds only the declaration's `kind` and `is`. A grants file holds only
   `version` and `roles`. Purge earlier grants files before use (D2). Older builds over a purged store are unsupported.
   The files are plain JSON with a `version`. Another
   version is refused for it whatever else the file holds, and a key held twice, a key the shape does not hold or a
@@ -72,7 +72,14 @@ actors. The kernel gives each consumer an id and records its parent and attribut
     A narrower summary cast replaces a wider one whole so a change of provider leaves no model from another.
   - `queues`: per queue, `true` (the role serves it) or `false` (it does not).
   Each declaration under `"doors"` at a scope's top names a bus entry by `kind` and says what it `is` (`"tool"`,
-  `"mcp"`, `"plugin"` or `"own"`). The runtime publishes an offered door as
+  `"mcp"`, `"plugin"` or `"own"`). Optional `description` text tells the agent what the
+  tool does. Optional `input` gives the JSON Schema for its argument object.
+  [DoorSchema](../../src/Daoris.Configuration/DoorSchema.cs) builds the schema locally
+  with JsonSchema.Net, using draft 2020-12 by default and a separate registry per door.
+  Keep references inside the schema. An invalid schema refuses the file at that door's
+  `input`. The runtime defines the argument shapes of `ask`, `helper.start` and `hand_back`
+  and the settings reader refuses an `input` override on those names.
+  The runtime publishes an offered door as
   `act.<name>@1` using its whole name. The file reader requires a tool, MCP or plugin
   declaration to match that kind exactly or by glob. An `own` rule governs messages the
   consumer sends directly, including native acts, kernel calls and questions. It offers no
@@ -87,7 +94,7 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   door's is): the work its roles' sessions take (Sessions, Queues). A queue is one name with one kind across the
   settings: a file that declares a name another file declares with another kind is refused when it is read, with one
   sentence naming both files (A change while running). This is the smallest shape that says it: a queue's
-  one field is its kind, so its name maps to it, where a door's two make an object; a role serves it by name as a
+  one field is its kind, so its name maps to it, where a door's fields make an object; a role serves it by name as a
   door's cell is set, so a narrower block can stop serving it; and its limit and its lease are configuration's, not a
   setting's. Rejected: a list of kinds, since work for a role is one kind (note 40) and a glob reads its versions; and
   a block's list of the queues it serves, which a narrower block could only replace whole.
@@ -158,7 +165,8 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   `place` (the named scopes widest first, omitting the machine), `session`, `profile` (the profile hash)
   and `provider` and `account` where the resolved cast names them. Configuration joins the consumer to
   each queue the role serves (Queues, below). The `config.session.prepared@1` reply gives the consumer's
-  id, harness mode, doors, `askSeconds`, environment, cast, `pinned`, `onLimit`, `next` (the role's `cast.next`),
+  id, harness mode, doors including their descriptions and input schemas, `askSeconds`,
+  environment, cast, `pinned`, `onLimit`, `next` (the role's `cast.next`),
   compaction, queues, any `instructions`, the two hashes and the revision.
 
   A [move](44-limits.md#moving-and-measuring) names the consumer in `reuse`. The charter reserves
@@ -241,7 +249,8 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   all attributes, including the session. The gate judges each parent
   level as usual. For example, if session `17` took work from `queue/reviews`, its next
   consumer can resume it. Session `18` on that same queue cannot.
-- **Two hashes.** The profile hash covers what the gate reads (doors, harness and answer time). The given hash covers the
+- **Two hashes.** The profile hash covers door names, kinds, types and cells, the harness
+  and the answer time. The given hash covers tool descriptions and input schemas, the
   selected cast, whether its account is pinned, the merged environment, the two limit lists, the compaction
   overrides, the queues the role serves and the standing instructions. `Given` computes this hash from its current
   fields so a helper or summary with a different cast has its own hash. A given change
@@ -409,7 +418,7 @@ window's answer from `config.ask@1`, and a grant's cause names the `gate.ask`.
 
 ## Projects
 
-`Daoris.Configuration` uses the kernel and the Hal and runtime protocols. The shared
+`Daoris.Configuration` uses JsonSchema.Net for door arguments, the kernel and the Hal and runtime protocols. The shared
 [RuntimeProtocol](../../src/Daoris.Runtime.Protocol/RuntimeProtocol.cs) names the runtime
 subscriptions, publications and notices used by the charter. Runtime references configuration for
 its service kinds and `Given`. Configuration tests use the Hal service on platform stand-ins.
