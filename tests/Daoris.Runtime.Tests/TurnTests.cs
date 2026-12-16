@@ -360,6 +360,31 @@ public sealed class TurnTests
     }
 
     [Fact]
+    public async Task An_expired_offer_stays_out_of_the_queue_and_a_late_receipt_completes_its_turn()
+    {
+        var offered = new TaskCompletionSource<Entry>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, midTurn: true) { Offering = offered.SetResult };
+        await using var rig = await Rig.Open(drivers: driver);
+        var id = await rig.Running();
+        await rig.Call(Say, id, "extra");
+        var entry = await offered.Task.WaitAsync(Patience.Token);
+        driver.Current.Text("reply");
+        driver.Current.End("yielded");
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        rig.Clock.Now += Rig.Ending;
+        await rig.Until(Rig.Written(Unconfirmed, id));
+        async Task<JsonNode> Window() => Rig.Body((await rig.Call(Context, id)).Reply!);
+        var before = await Window();
+        Assert.Empty(before["waiting"]!.AsArray());
+        Assert.DoesNotContain(before["entries"]!.AsArray(), e => e!["n"]!.GetValue<int>() == entry.N);
+        driver.Current.Report(new Report.SayTaken(entry.N));
+        driver.Current.Report(new Report.Malformed("barrier"));
+        var read = await rig.Until(m => m.Message.Kind is Malformed or Closed);
+        Assert.Single(read, Rig.Written(Taken, id).Invoke);
+        Assert.Equal(["extra", "reply"], (await Window())["entries"]!.AsArray().TakeLast(2).Select(e => e!["text"]!.GetValue<string>()));
+    }
+
+    [Fact]
     public async Task A_miss_without_an_offer_fails_the_session()
     {
         await using var rig = await Rig.Open(drivers: driver);

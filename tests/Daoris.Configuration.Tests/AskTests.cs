@@ -67,6 +67,25 @@ public sealed class AskTests
     }
 
     [Fact]
+    public async Task A_throw_during_reload_still_records_the_grant_and_reports_the_failure_with_once()
+    {
+        await using var rig = await Running();
+        await using var agent = await Session(rig);
+        await agent.SendAsync(Act);
+        var card = await rig.Asked();
+        var failed = rig.Store.Failing(Changed);
+        await rig.Answer(card, "always", "machine");
+        await failed;
+        Assert.Equal(Kinds.Released, (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Message.Kind);
+        var record = rig.Record();
+        var grant = Assert.Single(record, m => m.Message.Kind == Grant && m.Message.Re == card.Message.Seq);
+        Assert.Equal(Value.Of("false"), grant.Message.Attrs["inForce"]);
+        var answer = Assert.Single(record, m => m.Message.Kind == ConfigurationService.Answer && m.Message.Re == card.Message.Message.Re);
+        Assert.Equal(Value.Of("once"), answer.Message.Attrs["answer"]);
+        Assert.Contains("reload", answer.Message.Text);
+    }
+
+    [Fact]
     public async Task A_failed_grant_commit_leaves_both_the_gate_answer_and_the_evidence_unwritten()
     {
         await using var rig = await Running();
@@ -80,6 +99,9 @@ public sealed class AskTests
         Assert.Equal(Cell.Allow, profile.Doors["k"].Cell);
         Assert.Null(rig.Store.Ending(card.Message.Message.Re!.Value));
         Assert.DoesNotContain(rig.Record(), m => m.Message.Kind == Grant);
+        var restart = Core.Open(State.From(rig.Store.Load()), Services.Charter, FakeClock.Lease, rig.Clock.Now);
+        Assert.Equal(Kinds.Interrupted, restart.Closed[card.Message.Message.Re.Value].Word);
+        Assert.Contains(restart.Messages, m => m.Message.Kind == Kinds.Refused && m.Message.Subject == Act.Subject);
     }
 
     [Fact]

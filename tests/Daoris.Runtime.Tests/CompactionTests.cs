@@ -104,23 +104,36 @@ public sealed class CompactionTests
     }
 
     [Fact]
-    public async Task A_reroute_retires_the_old_fill_and_limit_until_the_new_model_reports_its_own()
+    public async Task A_reroute_uses_the_observed_card_window_until_a_new_measurement()
     {
-        await using var rig = await Rig.Open(Budget, driver);
+        var policy = Budget with { Reserve = 100 };
+        await using var rig = await Rig.Open(policy, driver);
         var id = await Begin(rig);
         driver.Current.Fill(600, Budget.Reserve + 610);
-        driver.Current.Report(driver.Ran with { Turn = 1, Model = "rerouted" });
+        driver.Current.Report(driver.Ran with { Turn = 1, Model = "model-asked" });
         driver.Current.End("yielded");
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
         var view = await View(rig, id);
         Assert.Null(view["live"]);
-        Assert.Null(view["limit"]);
+        Assert.Equal(16_000 - policy.Reserve, view["limit"]?.GetValue<int>());
         await rig.Call(Say, id, new string('x', 2500));
         await rig.Ran(id, 2);
-        driver.Current.Fill(12, Budget.Reserve + 720);
+        driver.Current.Fill(12, policy.Reserve + 720);
         driver.Current.End("yielded");
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
         Assert.Equal(720, (await View(rig, id))["limit"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public void A_limited_turn_rerouted_off_card_reopens_with_the_smallest_known_window()
+    {
+        var card = driver.Describe();
+        var cast = new Cast(Rig.Provider, "asked");
+        var session = Rig.Fold(new Session("s"), new SessionFact.RunOpened("s", 1, cast, null, Opening.Cold, card.Seeding, [], 500, 0),
+            new SessionFact.TurnRan("s", 1, 1, Ran), new SessionFact.TurnRan("s", 1, 1, Ran with { Model = "unknown" }),
+            new SessionFact.TurnEnded("s", 1, 1, Ran with { Model = "unknown" }, "limited"),
+            new SessionFact.RunClosed("s", 1, "limit", RunCause.Runtime));
+        Assert.Equal(card.Models.Min(m => m.Window) - 1, RunPlan.Resolve(session, card, cast, 1)?.Limit);
     }
 
     [Fact]
@@ -211,18 +224,20 @@ public sealed class CompactionTests
             new SessionFact.Deferred("s", 6));
         var plan = WindowLimit.Plan(session, session.Assemble());
         Assert.Equal(225, Assert.Single(plan.Changes).Why.Next);
-        Assert.Equal([5, 6], session.ReturnOffers().Waiting);
+        Assert.Equal([6], Session.Fold(session, new SessionFact.RunClosed("s", 1, "compact", RunCause.Runtime)).Waiting);
     }
 
     [Fact]
-    public void A_close_returns_an_offer_that_needs_both_heads_and_thoughts_to_fit()
+    public void Only_an_explicit_miss_adds_the_offer_to_compaction_pressure()
     {
         var offer = new Entry(5, Entry.Message, new string('m', 800));
         var session = Session.Fold(WithOldResult(new string('r', 600), 250), new SessionFact.Entered("s", offer, 2));
+        Assert.Equal("heads", Assert.Single(WindowLimit.Plan(session, session.Assemble()).Changes).Step);
+        session = Session.Fold(session, new SessionFact.Deferred("s", offer.N));
         var (trims, summary) = WindowLimit.Plan(session, session.Assemble());
         Assert.Equal(["heads", "thoughts"], trims.Select(t => t.Step));
-        Assert.Equal([0L, 200L], trims.Select(t => t.Why.Next));
-        var closed = Rig.Fold(session.ReturnOffers(), [.. trims]);
+        Assert.All(trims, t => Assert.Equal(200L, t.Why.Next));
+        var closed = Rig.Fold(session, [new SessionFact.RunClosed("s", 1, "compact", RunCause.Runtime), .. trims]);
         Assert.Equal(offer.N, Assert.Single(closed.Waiting));
         Assert.True(closed.Assemble().Fill + 200 <= WindowLimit.Limit);
         Assert.Null(summary);

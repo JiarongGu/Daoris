@@ -7,7 +7,7 @@ public sealed class SessionTests
     static readonly Session Running = Rig.Fold(Session.Fold(null, new Requested("s", "builder", new("w"), "work", "build", new("p"))),
         new Opened("s", 1, "builder", new("w"), new("p"), 7),
         new Entered("s", new(1, Entry.Instructions, "")), new Entered("s", new(2, Entry.Brief, "build")),
-        new RunOpened("s", 1, new("p", Account: "day"), "m", Opening.Cold, Seeding.Native, [], 100, 0),
+        new RunOpened("s", 1, new("p", Account: "day"), "m", Opening.Cold, Seeding.Native, [new(1, 1)], 100, 0),
         new TurnStarted("s", 1, 1, 2));
     static readonly Opened Reopen = new("s", 2, "builder", new("w"), new("p"), 8);
 
@@ -43,7 +43,31 @@ public sealed class SessionTests
         Assert.Equal([3], missed.Waiting);
         var lost = Rig.Fold(offered, new Entered("s", new(4, Entry.Message, "land")), Running.EndTurn("cut"), new RunClosed("s", 1, "lost", RunCause.Lost));
         Assert.Equal([1, 2], lost.Delivered);
-        Assert.Equal([3, 4], lost.Waiting);
+        Assert.Equal([4], lost.Waiting);
+        Assert.Empty(lost.Offered);
+    }
+
+    [Fact]
+    public void Settlement_records_only_unanswered_offers_as_unconfirmed_before_closing()
+    {
+        var work = Rig.Fold(Running, new Entered("s", new(3, Entry.Message, "missing"), 1),
+            new Entered("s", new(4, Entry.Message, "expired"), 1), new Unconfirmed("s", 4));
+        var step = Machine.On(work, null, new Input.Settled(1, null, null, 0));
+        Assert.Equal(new Unconfirmed("s", 3), Assert.Single(step.Written.OfType<Unconfirmed>()));
+        Assert.IsType<RunClosed>(step.Written.Last());
+        Assert.Empty(step.After(work).Waiting);
+    }
+
+    [Fact]
+    public void Reverse_receipts_during_the_next_turn_keep_the_first_turn_in_seed_and_resume_order()
+    {
+        var work = Rig.Fold(Running, new Entered("s", new(3, Entry.Message, "first"), 1),
+            new Entered("s", new(4, Entry.Message, "second"), 1), new Entered("s", new(5, Entry.Said, "reply")),
+            new TurnEnded("s", 1, 1, new(1, "p", null, "model", null), "yielded"),
+            new Entered("s", new(6, Entry.Message, "next")), new TurnStarted("s", 1, 2, 6),
+            new Taken("s", 4), new Taken("s", 3));
+        Assert.Equal([1, 2, 3, 4, 5, 6], work.Assemble().Entries.Select(e => e.N));
+        Assert.Equal([1, 2, 3, 4, 5], work.Covered);
     }
 
     [Fact]

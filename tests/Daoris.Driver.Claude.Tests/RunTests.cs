@@ -599,12 +599,11 @@ public sealed class RunTests : IRunSink
     }
 
     [Fact]
-    public async Task A_bad_request_gets_an_error_without_taking_a_live_ask_and_a_cancelled_ask_loses_its_answer()
+    public async Task A_duplicate_cannot_answer_a_live_ask_and_a_cancelled_ask_loses_its_answer()
     {
         const string duplicate = """{"type":"control_request","request_id":"q","request":{"subtype":"unknown"}}""";
         var machine = new Replay(Tape(Initialize, Recordings.Ready, User(), Init("\"Write\",\"Read\""), Recordings.Ran,
             Ask("q", "a", "Write", "{}"), Out(duplicate),
-            In("""{"type":"control_response","response":{"subtype":"error","request_id":"q","error":"invalid control request"}}"""),
             Reply("q", """{"behavior":"allow","updatedInput":{}}"""),
             Ask("q", "b", "Write", "{}"), Out("""{"type":"control_cancel_request","request_id":"q"}"""),
             Ask("q", "c", "Read", """{"file_path":"note"}"""),

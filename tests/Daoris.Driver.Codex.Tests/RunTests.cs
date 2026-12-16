@@ -47,6 +47,25 @@ public sealed class RunTests : Rows, IRunSink, IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_stdout_drain_accepts_steer_receipts_but_no_new_turn_output()
+    {
+        var run = await Turn(async s =>
+        {
+            await s.BeginTurn("seed\n\ngo");
+            var steer = await s.Request("turn/steer");
+            await s.Interrupt();
+            await s.Complete(new { type = "agentMessage", id = "late", text = "late" });
+            await s.Send(JsonSerializer.Serialize(new { id = steer.Field("id"), result = new { turnId } }));
+        });
+        await Next<Ran>();
+        await run.Say(7, new(2, Entry.Message, "extra"), ct);
+        await run.DisposeAsync().AsTask().WaitAsync(ct);
+        server.Verify();
+        Assert.Equal(new SayTaken(2), await Next<SayTaken>());
+        await Next<RunEnded>();
+    }
+
+    [Fact]
     public async Task Steering_keeps_each_receipt_with_its_offer_across_a_turn_boundary()
     {
         Assert.True(Server.Driver(clock).Describe().MidTurn);

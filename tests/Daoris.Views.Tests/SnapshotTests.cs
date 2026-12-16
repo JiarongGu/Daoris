@@ -242,6 +242,8 @@ public sealed class SnapshotTests
         Assert.Equal(["status.offered", "status.offered"], pending.Select(q => q.State.Key));
         Assert.All(pending, q => Assert.Equal(q.State, opened.Single(r => r.Evidence.Entry?.N == q.Number).State));
         var header = opened.Single(r => r.Id == "session/b");
+        Send(new Unconfirmed("a", 2));
+        Assert.Equal("status.unconfirmed", views.Paint()!.Upsert.Single(r => r.Text == "first").State?.Key);
         Assert.DoesNotContain(views.Open(new("session/b")).Rows, r => r.Kind == "entry");
         Send(new TurnEnded("a", 1, 1, null, "yielded"));
         Send(new Deferred("a", 3));
@@ -258,7 +260,7 @@ public sealed class SnapshotTests
     }
 
     [Fact]
-    public void Closing_refuses_the_outstanding_inputs_and_preserves_the_taken_one()
+    public void Closing_distinguishes_an_unanswered_offer_from_an_undelivered_queued_input()
     {
         var (views, fold) = ReceiptWatch();
         SessionFact[] facts = [
@@ -271,8 +273,30 @@ public sealed class SnapshotTests
         ];
         foreach (var fact in facts) fold(fact.ToMessage());
         var rows = views.Open(new("session/s")).Rows;
-        Assert.Equal(["status.taken", "status.notDelivered", "status.notDelivered"], rows.Where(r => r.Kind == "entry").Select(r => r.State?.Key));
+        Assert.Equal(["status.taken", "status.notDelivered", "status.unconfirmed"], rows.Where(r => r.Kind == "entry").Select(r => r.State?.Key));
         Assert.Empty(rows.Single(r => r.Kind == "session").Queue!);
+    }
+
+    [Fact]
+    public void A_reroute_and_a_compaction_retire_the_previous_fill_in_paints_and_replay()
+    {
+        var (views, fold) = ReceiptWatch();
+        void Send(SessionFact fact) => fold(fact.ToMessage());
+        Send(new Requested("s", "builder", new(), "work", "build", null));
+        Send(new Entered("s", new(1, Entry.Brief, "build")));
+        Send(new RunOpened("s", 1, new("p"), null, Opening.Cold, Seeding.Native, [], 100, 0));
+        Send(new TurnStarted("s", 1, 1, 1));
+        Send(new TurnRan("s", 1, 1, new(1, "p", null, "first", null)));
+        views.Open(new("session/s"));
+        foreach (SessionFact change in new SessionFact[] { new TurnRan("s", 1, 1, new(1, "p", null, "second", null)), new Compacted("s", 1, 1) })
+        {
+            Send(new Filled("s", 1, new(1, 20, 100)));
+            Assert.NotNull(views.Paint()!.Upsert.Single(r => r.Kind == "run").Evidence.Fill);
+            Send(change);
+            Assert.Null(views.Paint()!.Upsert.Single(r => r.Kind == "run").Evidence.Fill);
+            views.Open(new("home"));
+            Assert.Null(views.Open(new("session/s")).Rows.Single(r => r.Kind == "run").Evidence.Fill);
+        }
     }
 
     [Fact]

@@ -1,4 +1,6 @@
+using System.Collections.Immutable;
 using System.Text.Json;
+using Daoris.Configuration;
 using Daoris.Runtime;
 using Xunit;
 using static Daoris.Runtime.Report;
@@ -41,6 +43,33 @@ public sealed class StreamTests : Rows
         var late = Codec.Read(next.State, rejected);
         Assert.Empty(late.Reports);
         Assert.Equal(new TurnEnded(8, "yielded"), Assert.Single(End(late.State, id: "another").Reports));
+    }
+
+    [Fact]
+    public void A_contradictory_steer_reply_is_no_miss_and_a_matching_receipt_can_still_follow()
+    {
+        var offer = Codec.Say(Begin().State, 7, new(2, Entry.Message, "more"), "extra");
+        var bad = RawReply(offer, new { turnId = "other" });
+        Assert.IsType<Malformed>(Assert.Single(bad.Reports));
+        Assert.Equal(new SayTaken(2), Assert.Single(RawReply(offer with { State = bad.State }, new { turnId }).Reports));
+    }
+
+    [Fact]
+    public void A_reroute_before_the_user_echo_reopens_with_the_replacement_models_limit()
+    {
+        var route = Codec.Read(Begin().State, Event("ModelReroutedNotification",
+            new { threadId, turnId, fromModel = "actual", toModel = "replacement", reason = "highRiskCyberActivity" }));
+        Assert.Empty(route.Reports);
+        var echo = Item(route.State, new { type = "userMessage", id = "user", clientId = "client", content = Array.Empty<object>() });
+        var card = new Card("codex") { Models = [new("requested", 500), new("replacement", 200), new("other", 100)], Seeding = Seeding.Plain };
+        var given = new Given(null, Harness.Full, ImmutableSortedDictionary<string, Door>.Empty, Start.Env, Start.Cast, Start.Env.Clear(), "", "");
+        var work = Session.Fold(new Session("s"), new SessionFact.RunOpened("s", 1, Start.Cast, null, Opening.Cold, card.Seeding, [], 500, 0));
+        foreach (var ran in echo.Reports.OfType<Ran>())
+            work = Session.Fold(work, SessionFact.Read(new SessionFact.TurnRan("s", 1, 7, ran).ToMessage()));
+        Assert.Equal("replacement", work.Ran?.Model);
+        work = Session.Fold(work, new SessionFact.TurnEnded("s", 1, 7, work.Ran, "limited"));
+        work = Session.Fold(work, new SessionFact.RunClosed("s", 1, "limited", RunCause.Runtime));
+        Assert.Equal(190, Assert.IsType<RunPlan.Seed>(RunPlan.Decide(work, card, given, 10)).Opened.Limit);
     }
 
     [Fact]
@@ -106,6 +135,18 @@ public sealed class StreamTests : Rows
         if (reason == "providerFailed") Assert.Contains(code!, end.Detail);
         if (reason == "limited") Assert.Equal(new LimitHit(), reports.First());
         Assert.Equal(reason == "limited" ? 2 : 1, reports.Length);
+    }
+
+    [Fact]
+    public void A_malformed_completion_for_the_bound_turn_ends_it_once_and_frees_the_next_turn()
+    {
+        var raw = JsonSerializer.Serialize(new { method = "turn/completed", @params = new { threadId, turn = WireTurn("unknown") } });
+        var result = Codec.Read(Begin().State, raw);
+        Assert.Equal(new Malformed(raw), result.Reports.First());
+        var end = Assert.IsType<TurnEnded>(result.Reports.Last());
+        Assert.Equal((7, "providerFailed"), (end.Turn, end.Reason));
+        Assert.Empty(Codec.Read(result.State, raw).Reports);
+        Assert.Equal(new TurnEnded(8, "yielded"), Assert.Single(End(Begin(result.State, 8, "next").State, id: "next").Reports));
     }
 
     [Fact]

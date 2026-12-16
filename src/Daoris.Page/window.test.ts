@@ -275,6 +275,21 @@ test("a withdrawn Stop drops the waiting press and ignores a late error", async 
   assert.equal(actions.operation(id, "stop"), undefined);
 });
 
+for (const edit of [false, true]) test("Send owns its draft through hand-back and refusal, edited: " + edit, async () => {
+  const sent = Promise.withResolvers<void>();
+  const actions = new Actions(async () => { await sent.promise; return { retryable: false }; }, assert.fail);
+  actions.edit(id, { text: "submitted" });
+  const waiting = actions.run(id, 1, "send");
+  actions.reconcile(new Map([[id, { ...session, version: 2, acts: [] }]]));
+  if (edit) actions.edit(id, { text: "next" });
+  actions.reconcile(new Map([[id, { ...session, version: 3, acts: ["send"] }]]));
+  const busy = actions.busy(id, "send");
+  sent.resolve();
+  await waiting;
+  assert.equal(actions.draft(id).text, edit ? "next" : "");
+  assert.equal(busy, true);
+});
+
 test("settlement and the folder dialog survive the bridge deadline while preview times out", async t => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const dialog = Promise.withResolvers<object>();

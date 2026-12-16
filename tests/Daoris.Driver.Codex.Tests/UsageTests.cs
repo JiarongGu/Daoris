@@ -15,6 +15,17 @@ public sealed class UsageTests : Rows
         Event("ThreadTokenUsageUpdatedNotification", new { threadId, turnId, tokenUsage = new { total, last = Counts(8, 1, 2), modelContextWindow = 99 } }));
 
     [Fact]
+    public void A_confirmed_turn_without_counts_breaks_the_baseline_until_a_new_boundary()
+    {
+        var confirmed = Item(Begin().State, new { type = "userMessage", id = "user", clientId = "client", content = Array.Empty<object>() });
+        var next = Begin(End(confirmed.State).State, 8, "next");
+        var boundary = End(Snapshot(next.State, Counts(50, 20, 12), "next").State, id: "next");
+        Assert.Empty(boundary.Reports.OfType<Usage>());
+        var last = Snapshot(Begin(boundary.State, 9, "last").State, Counts(62, 21, 17), "last");
+        Assert.Equal(new Usage(9, 11, 5), End(last.State, id: "last").Reports.First());
+    }
+
+    [Fact]
     public void Ended_turns_cannot_publish_late_items_output_or_usage_or_cut_the_next_turn()
     {
         var idle = End(Begin().State).State;
