@@ -8,22 +8,43 @@ namespace Daoris.Work;
 
 public sealed partial class WorkService
 {
-    // The taking group serializes attempts. On replay, only rejoin a request actually
-    // sent by this attempt's Work consumer, even if a new kernel replaced it.
-    sealed class Attempt(BoardItem before, long? sender)
+    // Staffing reserves one task. Only rejoin a request sent by that attempt's
+    // Work consumer, even if a new kernel replaced it.
+    sealed class Attempt(BoardItem before, long? sender, long seq)
     {
         internal readonly BoardItem Before = before;
-        internal readonly long? Sender = sender;
         internal Message? Request;
+        internal bool Sent(Stored row) => row.From == sender && (row.Message.Kind == Start
+            ? row.Message.Subject == Before.Id && row.Message.Re == seq
+            : row.Message.Subject == AttemptName(Before, seq));
     }
 
-    async Task<CopyLease> TakeAsync(BoardItem task, string attempt, CancellationToken until)
+    static string AttemptName(BoardItem task, long seq) => FormattableString.Invariant($"{task.Id}-{seq}");
+
+    abstract record CopyFact;
+    sealed record Taken(BoardItem Before, Read? Claim, CopyLease? Copy, DateTimeOffset By, string? Error = null) : CopyFact;
+    sealed record Retry(BoardItem Task) : CopyFact;
+
+    // Only the reader records and folds a handoff. Even a cancelled claim can
+    // receive a committed copy, in which case the task owes its return.
+    async Task<CopyFact> TakeAsync(BoardItem task, string attempt, Read? claim)
     {
+        var span = claim is null ? writes.Lease : writes.Lease * 0.9;
+        var by = writes.Clock.GetUtcNow() + span;
+        if (task.Copy is { } retained) return new Taken(task, claim, retained, by);
+        using var bound = new CancellationTokenSource(span, writes.Clock);
+        using var taking = CancellationTokenSource.CreateLinkedTokenSource(bound.Token, claim?.Ended ?? default, stopping.Token);
         var client = new CopyClient(Handle);
         var ask = new CopyRequest(task.Folder, attempt, task.Branch);
-        var copy = await writes.RetryAsync(() => client.TakeAsync(ask, attempt, writes.Deadline, until), until);
-        await RecordAsync(new(Copied, task.Id) { Body = JsonSerializer.Serialize(copy, Wire) });
-        return copy;
+        try
+        {
+            var copy = await writes.RetryAsync(() => client.TakeAsync(ask, attempt, writes.Deadline, taking.Token), taking.Token);
+            return new Taken(task, claim, copy, by);
+        }
+        catch (Exception error) when (error is CopyRefusedException or JsonException or OperationCanceledException)
+        {
+            return new Taken(task, claim, null, by, error.Message);
+        }
     }
 
     async Task<string> StartAsync(Message request, CancellationToken until)
@@ -38,47 +59,63 @@ public sealed partial class WorkService
     async Task RecoverAsync(Attempt attempt)
     {
         var task = attempt.Before;
-        using var bound = new CancellationTokenSource(writes.Lease, writes.Clock);
+        if (attempt.Request is { Kind: CopiesService.Take } take && board.Find(task.Id)!.Copy is null)
+        {
+            pending.Add(TakeAsync(task, take.Subject, null));
+            return;
+        }
         try
         {
             if (attempt.Request is { Kind: Start } request)
             {
+                using var bound = new CancellationTokenSource(writes.Lease, writes.Clock);
                 var holder = await StartAsync(request, bound.Token);
                 await RecordAsync(new(Claimed, task.Id) { Re = request.Re, Body = holder });
                 return;
             }
-            if (attempt.Request is { Kind: CopiesService.Take } take && board.Find(task.Id)!.Copy is null)
-                await TakeAsync(task, take.Subject, bound.Token);
         }
-        catch (Exception error) when (error is CopyRefusedException or Refusal or OperationCanceledException) { }
+        catch (Exception error) when (error is Refusal or OperationCanceledException) { }
         await UnstaffedAsync(task);
     }
 
-    async Task<string> StaffAsync(Read read, BoardItem task)
+    async Task FinishAsync(Taken taken)
     {
-        var seq = read.Message.Seq;
-        var attempt = FormattableString.Invariant($"{task.Id}-{seq}");
-        await RecordAsync(new(Staffing, task.Id) { Re = seq });
-        using var bound = new CancellationTokenSource(writes.Lease * 0.9, writes.Clock);
-        using var taking = CancellationTokenSource.CreateLinkedTokenSource(bound.Token, read.Ended);
-        try
-        {
-            var copy = task.Copy ?? await TakeAsync(task, attempt, taking.Token);
-            taking.Token.ThrowIfCancellationRequested();
-            var attrs = Attrs.None.With("role", task.Role).With("folder", copy.Path).With("repository", task.Repository).With("lease", copy.Id);
-            if (task.Workspace is not null) attrs = attrs.With("workspace", task.Workspace);
-            return await StartAsync(new(Start, task.Id)
-            {
-                Request = true, Deadline = writes.Deadline, Key = $"work/start/{attempt}", Re = seq,
-                Body = task.Brief, Attrs = attrs,
-            }, taking.Token);
-        }
-        catch (Exception error) when (error is CopyRefusedException or Refusal or OperationCanceledException)
+        var task = taken.Before;
+        if (task.Copy is null && taken.Copy is { } received)
+            await RecordAsync(new(Copied, task.Id) { Body = JsonSerializer.Serialize(received, Wire) });
+        if (taken.Claim is not { } read)
         {
             await UnstaffedAsync(task);
             await SettleAsync(task.Id);
-            throw;
+            return;
         }
+        var seq = read.Message.Seq;
+        string holder;
+        try
+        {
+            var copy = taken.Copy ?? throw new Refusal(taken.Error!);
+            var left = taken.By - writes.Clock.GetUtcNow();
+            if (left <= TimeSpan.Zero) throw new Refusal("The claim expired.");
+            using var bound = new CancellationTokenSource(left, writes.Clock);
+            using var taking = CancellationTokenSource.CreateLinkedTokenSource(bound.Token, read.Ended);
+            taking.Token.ThrowIfCancellationRequested();
+            var attrs = Attrs.None.With("role", task.Role).With("folder", copy.Path).With("repository", task.Repository).With("lease", copy.Id);
+            if (task.Workspace is not null) attrs = attrs.With("workspace", task.Workspace);
+            holder = await StartAsync(new(Start, task.Id)
+            {
+                Request = true, Deadline = writes.Deadline, Key = $"work/start/{AttemptName(task, seq)}", Re = seq,
+                Body = task.Brief, Attrs = attrs,
+            }, taking.Token);
+        }
+        catch (Exception error) when (error is Refusal or OperationCanceledException)
+        {
+            await UnstaffedAsync(task);
+            await SettleAsync(task.Id);
+            await RefuseAsync(read, error.Message);
+            return;
+        }
+        var change = new Message(Claimed, task.Id) { Re = seq, Body = holder, Attrs = Attrs.None.With("author", RuntimeService.From(read.Sender!)) };
+        await AnswerAsync(read, board.After(change), change);
     }
 
     // A refused first start leaves an unused checkout. A later refusal cannot
@@ -86,17 +123,25 @@ public sealed partial class WorkService
     Task UnstaffedAsync(BoardItem before) => RecordAsync(before.Copy is null && board.Find(before.Id)!.Copy is not null
         ? new(Returning, before.Id) { Body = "ready" } : new(Released, before.Id));
 
-    // Keep reading the board while Copies works. The task records what to return.
-    // These sequences correlate replies for this attachment alone.
+    // An admitted or scheduled send comes back through the inbox. If the send
+    // itself fails there is no reply to wake us, so the reader needs a timer.
     readonly Dictionary<long, string> returns = [];
+
+    async Task<CopyFact> RetryAsync(BoardItem task)
+    {
+        await Task.Delay(writes.Backoff, writes.Clock, stopping.Token);
+        return new Retry(task);
+    }
 
     async Task ReturnAsync(BoardItem task, bool retry = false)
     {
         var request = CopyClient.ReturnRequest(task.Copy!.Id, writes.Deadline);
         if (retry) request = request with { Due = writes.Clock.GetUtcNow() + writes.Backoff };
-        var sent = await writes.RetryAsync(() => Handle.SendAsync(request));
-        if (sent.Verdict is Verdict.Admitted or Verdict.Scheduled) returns.Add(sent.Seq, task.Id);
-        else if (!retry) await ReturnAsync(task, retry: true);
+        Sent? sent;
+        try { sent = await Handle.SendAsync(request); }
+        catch (Exception) { sent = null; }
+        if (sent is { Verdict: Verdict.Admitted or Verdict.Scheduled }) returns.Add(sent.Seq, task.Id);
+        else pending.Add(RetryAsync(task));
     }
 
     async Task NoticeAsync(Read read)

@@ -12,7 +12,9 @@ public sealed partial class WorkService
 {
     readonly RecordWrites writes;
     readonly Board board = new();
-    Attempt? interrupted;
+    readonly Dictionary<string, Attempt> interrupted = [];
+    readonly List<Task<CopyFact>> pending = [];
+    readonly CancellationTokenSource stopping = new();
     Handle Handle => writes.Handle;
     static JsonSerializerOptions Wire => JsonSerializerOptions.Web;
     WorkService(RecordWrites writes) => this.writes = writes;
@@ -35,18 +37,21 @@ public sealed partial class WorkService
             var message = read.Message.Message;
             if (message.Kind is CopiesService.Take or Start)
             {
-                if (service.interrupted is { } attempt && read.Message.From == attempt.Sender) attempt.Request = message;
+                foreach (var attempt in service.interrupted.Values)
+                    if (attempt.Sent(read.Message)) attempt.Request = message;
             }
             else if (Member.Publications.Contains(message.Kind))
             {
-                if (message.Kind == Staffing) service.interrupted = new(service.board.Find(message.Subject)!, read.Message.From);
-                if (message.Kind is Claimed or Released or Returning && service.interrupted?.Before.Id == message.Subject)
-                    service.interrupted = null;
+                if (message.Kind == Staffing)
+                    service.interrupted.Add(message.Subject, new(service.board.Find(message.Subject)!, read.Message.From, message.Re!.Value));
+                if (message.Kind is Claimed or Released or Returning) service.interrupted.Remove(message.Subject);
                 service.Fold(message, read.Message.Seq);
             }
             else service.Observe(SessionFact.Read(message), read.Pos);
         }
-        await service.writes.RetryAsync(() => handle.DeclareAndJoinAsync(Member.Name, Member.Served, 1, lease, until: until), until);
+        // A staffing receipt stays open until the start. The task's staffing state
+        // excludes a second claim without blocking edits or notes on the group.
+        await service.writes.RetryAsync(() => handle.DeclareAndJoinAsync(Member.Name, Member.Served, int.MaxValue, lease, until: until), until);
         return service;
     }
 
@@ -56,11 +61,25 @@ public sealed partial class WorkService
     {
         try
         {
-            if (interrupted is { } attempt) await RecoverAsync(attempt);
-            interrupted = null;
+            foreach (var attempt in interrupted.Values) await RecoverAsync(attempt);
+            interrupted.Clear();
             foreach (var task in board.Latest) await SettleAsync(task.Id);
-            while (await Handle.ReadAsync() is { } read)
+            Task<Read?>? next = null;
+            while (true)
             {
+                next ??= Handle.ReadAsync();
+                if (pending.Count > 0 && await Task.WhenAny([.. pending, next]) is Task<CopyFact> completed)
+                {
+                    pending.Remove(completed);
+                    switch (await completed)
+                    {
+                        case Taken taken: await FinishAsync(taken); break;
+                        case Retry retry: await ReturnAsync(retry.Task); break;
+                    }
+                    continue;
+                }
+                if (await next is not { } read) break;
+                next = null;
                 using var attachment = read.Attachment;
                 var message = read.Message.Message;
                 if (read.Receipt == 0)
@@ -72,17 +91,28 @@ public sealed partial class WorkService
                 else
                 {
                     try { await ServeAsync(read); }
-                    catch (Exception error) when (error is JsonException or CopyRefusedException or Refusal or OperationCanceledException)
+                    catch (Exception error) when (error is JsonException or Refusal or OperationCanceledException)
                     {
-                        await writes.RetryAsync(() => Handle.Acknowledge(read.Receipt, new(Refused, message.Subject) { Text = error.Message }));
+                        await RefuseAsync(read, error.Message);
                     }
                 }
             }
         }
         catch (ObjectDisposedException) { }
+        finally
+        {
+            stopping.Cancel();
+            try { await Task.WhenAll(pending); }
+            catch (OperationCanceledException) { }
+            catch (ObjectDisposedException) { }
+            stopping.Dispose();
+        }
     }
 
     sealed class Refusal(string reason) : Exception(reason);
+
+    Task RefuseAsync(Read read, string reason) => writes.RetryAsync(() =>
+        Handle.Acknowledge(read.Receipt, new(Refused, read.Message.Message.Subject) { Text = reason }));
 
     async Task ServeAsync(Read read)
     {
@@ -129,8 +159,9 @@ public sealed partial class WorkService
                     change = new(Changed, id) { Body = Field("status") };
                     break;
                 case "claim" when task.Status == "ready" && !writers.ContainsKey(id):
-                    change = new(Claimed, id) { Body = await StaffAsync(read, task) };
-                    break;
+                    await RecordAsync(new(Staffing, id) { Re = seq });
+                    pending.Add(TakeAsync(task, AttemptName(task, seq), read));
+                    return;
                 default:
                     throw new Refusal($"Task {id} is already {task.Status}.");
             }

@@ -49,15 +49,18 @@ even if Work replays the writer's end before taking the note.
 - **Return per task.** A successful hand-back marked `done` or abandonment leaves the task
   `returning` without a holder. Copies' first acceptance suffices even with cleanup pending.
 
-One taking group orders staffing against other edits. Key each attempt by task id and
-claim request sequence. A new checkout needs that distinct branch name because Copies
+One reader orders staffing against other edits. A `staffing` task excludes a second
+claim while other tasks can proceed. Key each attempt by task id and claim request
+sequence. A new checkout needs that distinct branch name because Copies
 retains returned branches. Record the copy before starting with its path and occupant id
 as folder and lease. Only Work can start a root there. Failure, Stop or a close without
 a finish leaves the task ready. A refused later start keeps the existing copy.
 
 Commit a change with its answer. Withdrawal cannot undo an accepted start. Replay
-rejoins an interrupted take or start by key. Work keeps reading the board while waiting
-for returns, retries unanswered requests and resumes every return from its task record.
+rejoins each interrupted take or start by key. Copy takes run beside the reader, which
+records their results and keeps processing stops, closes and edits. Returns arrive as
+replies. If a send fails before admission, a timer retries it with a fresh deadline.
+Only acceptance clears the return owed in the task record.
 An unused copy's return leaves the task ready. A new kernel ends unfinished leased
 sessions and refuses stale starts. Task copies stay with their tasks.
 
