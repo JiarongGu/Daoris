@@ -229,7 +229,6 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
         readonly CancellationTokenSource closed;
         readonly RunOpening opening;
         readonly Task launched;
-        Task dispatch = Task.CompletedTask;
         public Task? Closing { get; private set; }
         public Do.Close? Request { get; private set; }
         public RunPlan.Seed? Cold { get; private set; }
@@ -259,10 +258,8 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
             life.After(item, delay);
         }
 
-        // Enter driver calls in inbox order off the inbox. Only their synchronous parts
-        // queue behind one another, so an interrupt can reach a turn still in flight.
-        public void Call(Func<IRun, CancellationToken, Task> call) =>
-            dispatch = dispatch.ContinueWith(previous => { _ = CallAsync(call); }, TaskScheduler.Default);
+        // Enter in inbox order. Leave completion to the call so an interrupt can follow a pending turn.
+        public void Call(Func<IRun, CancellationToken, Task> call) => _ = CallAsync(call);
 
         async Task CallAsync(Func<IRun, CancellationToken, Task> call)
         {

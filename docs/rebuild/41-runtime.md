@@ -38,9 +38,10 @@ timers and the person's verbs. One list holds deferred inputs in arrival order.
 The life takes the oldest eligible item. A verb in hand holds later verbs, a close
 holds replacement and a pending exit notice holds proof. Messages and outcomes
 can still reach the fold during cleanup.
-The runtime reads each driver's card at registration. Run calls start in order off
-the inbox, with an interrupt's deadline armed before dispatch. A fault comes back
-as an input for that run.
+The runtime reads each driver's card at registration. The inbox starts run calls in order and
+arms the interrupt deadline before calling the driver. Both stream drivers enqueue their
+lines for a separate writer. The inbox can take another input while a call awaits completion.
+A fault comes back as an input for that run.
 [Note 43](43-once.md) (D29) gives the commit boundaries in `Commit.cs`. `Facts.cs` names the facts.
 `SessionTable.Fold` applies each fact to the same immutable table in live work and replay.
 It shares account history and applies a helper's start to its parent too. `Session.Fold` in
