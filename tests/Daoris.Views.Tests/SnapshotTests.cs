@@ -331,7 +331,7 @@ public sealed class SnapshotTests
             ("send", new Verb.Say("wake")), ("interrupt", new Verb.Interrupt()), ("stop", new Verb.Stop()), ("resume", new Verb.Resume()),
         ];
         SessionFact[] facts = [
-            new Requested("s", "builder", new(), "work", "build", null),
+            new Requested("s", "builder", new(), "/work/s", "build", null),
             .. Enum.GetValues<SessionState>().Select(state => new Became("s", state)),
             new RunOpening("s", 1, 1, "first"),
             new Became("s", SessionState.WaitingOnPerson), new Waiting("s", null, null, true, 1, default),
@@ -341,7 +341,7 @@ public sealed class SnapshotTests
             new TurnStarted("s", 1, 1, 1), new Became("s", SessionState.Working),
             new ActIntended("s", act, ActClass.Door, Session.HandBack, "done", Catch.Decided), new Became("s", SessionState.Acting),
             new ActEnded("s", act, ActEnd.Done, new(2, Entry.ActResult, "ok")), new TurnEnded("s", 1, 1, null, "yielded"),
-            new Requested("t", "builder", new(), "work", "build", null),
+            new Requested("t", "builder", new(), "/work/t", "build", null),
             new ActIntended("t", act, ActClass.Door, "inspect", "read", Catch.Decided), new Became("t", SessionState.Stopped),
             new ActEnded("t", act, ActEnd.Done, new(1, Entry.ActResult, "ok")),
         ];

@@ -269,8 +269,8 @@ public sealed class TurnTests
             rig.Store.Taken = null;
             _ = withdraw ? rig.Window.SendAsync(new Message(Kinds.Withdraw, "kernel") { Body = $$"""{"seq":{{take.Seq}}}""" }) : rig.Return(take);
         };
-        var lost = await rig.Window.SendAdmittedAsync(rig.Starting("build it"));
-        var (id, _) = await rig.Start("build it after all");
+        var lost = await rig.Window.SendAdmittedAsync(rig.Starting("build it", folder: "/work"));
+        var (id, _) = await rig.Start("build it after all", folder: "/work");
         await rig.Until(Rig.Written(Opened, id));
         Assert.Equal(Refused, (await rig.Call(Context, lost.Seq.ToString())).Reply?.Message.Kind);
         Assert.Equal(id, Assert.Single(rig.Record(), m => m.Message.Kind == Requested).Message.Subject);

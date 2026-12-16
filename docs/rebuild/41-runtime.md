@@ -50,11 +50,16 @@ It shares account history and applies a helper's start to its parent too. `Sessi
 Only `session.state` changes its state. `Resident` separately says whether it holds a run.
 
 1. **Request.** `session.start@1` takes the brief as its body and the role, logical place
-   and chosen `folder` as attributes, optionally a whole cast and `onLimit`. A missing or
-   blank folder gets a refusal. The start request's sequence is the session id. The starter
-   can later read the result by that id. `session.requested` records the trimmed folder
-   separately from the place that selects configuration. Every run opens in that recorded
-   folder, including after replay.
+   and chosen `folder` as attributes, optionally a whole cast and `onLimit`. The folder must
+   parse as [Hal's `FilePath`](37-platform.md). The start request's sequence is the session id. The starter
+   can later read the result by that id. The wiring supplies Hal's path parser at open.
+   `session.requested` records the trimmed folder in Hal's printed form, separately
+   from the place that selects configuration. Every run opens in that recorded
+   folder, including after replay. `SessionTable` folds one writer per folder under Hal's
+   path equality. A start or resume reserves it before committing, then the facts hold it
+   through queueing, parking, moves and closing. A refused attempt releases its reservation.
+   Helpers share the root's claim. Stop or session end releases it once the last descendant
+   settles. `Machine.Refusal` names the root in a competing writer's refusal (`holder`).
 2. **Prepare.** `Preparation.cs` records the start and obtains the first attempt's consumer and givens from
    [configuration](39-configuration.md) or a parent. `session.opened` identifies the attempt,
    role, place, consumer, requested and resolved casts and whether it serves queues.

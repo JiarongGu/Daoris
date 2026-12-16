@@ -665,7 +665,9 @@ public sealed class LaunchTests : IDisposable
     {
         await using var rig = await Launch(policy: Policy with { Resident = 2 });
         var id = await StartWithFailedKill(rig);
-        await rig.Running("other");
+        await rig.Files.CreateFolderAsync(Hal.FilePath.Parse("/work/other"));
+        var (other, _) = await rig.Start("other", folder: "/work/other");
+        await rig.Ran(other, 1);
         var groups = rig.Record().Where(m => m.Message.Kind == HalProtocol.OpenGroup).Select(m => m.Message.Subject).ToArray();
         await rig.DropRuntime();
         var recovery = rig.RestartRuntime(shortLease ? Policy.Backoff * 1.5 : null, store =>

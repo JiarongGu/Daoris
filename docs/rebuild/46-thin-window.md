@@ -162,6 +162,7 @@ Stop and Resume replace each other's displayed feedback. Send and Interrupt wait
   Replacing a preview retires it even if the reply is pending or timed out. Home
   offers no retry for the superseded settings.
 - **Start** sends the brief, role, trimmed folder and optional workspace with either repository or room.
+  When Start or Resume finds the folder held, show the holding session in the window's language.
   Helpers inherit the recorded folder. The reply names a session before preparation can fail. Visit it
   when its row arrives. Another Start supersedes that destination. Leaving Home cancels the visit,
   including on a later retry.

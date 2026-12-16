@@ -35,6 +35,7 @@ public sealed partial class RuntimeService
     readonly Handle handle;
     readonly RecordWrites writes;
     readonly string home;
+    Func<string, string> canonicalFolder = null!;
     ILease results = null!; // Acquired after claiming receipts, before OpenAsync returns.
     readonly Func<long, CancellationToken, ValueTask<Handle>> attach;
     readonly Dictionary<string, (IDriver Driver, Card Card)> drivers = [];
@@ -159,11 +160,13 @@ public sealed partial class RuntimeService
             }
         }
 
-        /// <summary>After the other services have started, acquire the results lease and replay.
+        /// <summary>The wiring supplies Hal's printed path form for new requests. Replay only needs the recorded text.
+        /// After the other services have started, acquire the results lease and replay.
         /// A long history may span many renewals. Recovery writes have their own deadline.</summary>
-        public async Task<RuntimeService> OpenAsync()
+        public async Task<RuntimeService> OpenAsync(Func<string, string> canonicalFolder)
         {
             Starting.ThrowIfCancellationRequested();
+            service.canonicalFolder = canonicalFolder;
             var writes = service.writes;
             var folder = $"{service.home}/{Results}";
             var hal = new HalClient(service.handle);
@@ -463,7 +466,10 @@ public sealed partial class RuntimeService
         var step = transition is null ? Machine.Nothing :
             Machine.On(before, life.InHand?.Verb, transition, life.Provider.Card?.MidTurn ?? false, life.Agent is not null,
                 WindowBudget.For(before, life.Provider.Card, life.Given, policy), life.Current?.Closing is not null, life.Take, life.Current is not null);
-        await ApplyAsync(before, life, step, input, item as Receipt, input is Input.Settled ? proof : null).ConfigureAwait(false);
+        if (input is Verb.Resume && before.Parent is null && step.Then is [Do.Prepare])
+            await WithFolderAsync(before.Folder, id, denied =>
+                ApplyAsync(before, life, denied is null ? step : new([], [denied]), input, null, null)).ConfigureAwait(false);
+        else await ApplyAsync(before, life, step, input, item as Receipt, input is Input.Settled ? proof : null).ConfigureAwait(false);
     }
 
     async Task<Receipt?> ReadAsync(Handle agent, CancellationToken token) =>
@@ -488,4 +494,8 @@ public sealed partial class RuntimeService
     static string? Text(Message m, string name) => (m.Attrs[name] as Value.Text)?.V;
 
     internal static Message Refusal(Message request, string why) => new(Refused, request.Subject) { Text = $"{request.Kind} is refused: {why}" };
+
+    static Message Refusal(Message request, Do.Refuse denied) => denied.Holder is { } holder
+        ? new(Refused, request.Subject) { Text = denied.Why, Attrs = Attrs.None.With("holder", holder) }
+        : Refusal(request, denied.Why);
 }

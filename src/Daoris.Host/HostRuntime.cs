@@ -74,7 +74,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
             readers.Add(configuring);
             stream = await HostWindow.JoinAsync(window, new ViewService(store.Broadcasts), leases.Runtime, clock, closing.Token, picker, until).ConfigureAwait(false);
             readers.Add(stream.ReadAsync(recovered.Task, Watch));
-            return await claim.OpenAsync().ConfigureAwait(false);
+            return await claim.OpenAsync(folder => FilePath.Parse(folder).Text).ConfigureAwait(false);
         }
 
         try

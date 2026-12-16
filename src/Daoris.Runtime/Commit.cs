@@ -167,7 +167,7 @@ public sealed partial class RuntimeService
             {
                 if (step.VerbAnswer is { } action)
                 {
-                    var reply = action is Do.Refuse denied ? Refusal(verb.Message.Message, denied.Why) : new Message(CarriedOut, s.Id);
+                    var reply = action is Do.Refuse denied ? Refusal(verb.Message.Message, denied) : new Message(CarriedOut, s.Id);
                     on(unit.Acknowledge(verb.Receipt, reply), LostVerb);
                 }
                 else if (step.StartsVerb(input) && !verb.Started) on(unit.Start(verb.Receipt), LostVerb);

@@ -144,6 +144,11 @@ public static partial class Machine
         _ => throw new ArgumentException($"{input} is no input the machine reads", nameof(input)),
     };
 
+    /// <summary>Start and Resume both need a free checkout before a new root can write.</summary>
+    public static Do.Refuse? Refusal(SessionTable table, string folder) =>
+        table.Writers.TryGetValue(folder, out var writer)
+            ? new($"Session {writer.Root} is already using this folder.", writer.Root) : null;
+
     /// <summary>The reason the session's current state bars a verb, or null if the machine can take it.
     /// Taking a verb can still require work that fails, such as preparing a new attempt.</summary>
     public static string? Refusal(Session s, Verb verb) => (s.State, verb) switch

@@ -9,6 +9,26 @@ namespace Daoris.Runtime;
 
 public sealed partial class RuntimeService
 {
+    // The request loop starts sessions while other inboxes resume them. Reserve under
+    // the fold's lock through the first commit. A refused or lost attempt leaves no writer.
+    async Task WithFolderAsync(string folder, string id, Func<Do.Refuse?, Task> act)
+    {
+        Do.Refuse? refusal;
+        lock (gate)
+        {
+            refusal = Machine.Refusal(table, folder);
+            if (refusal is null) table = table with { Writers = table.Writers.Add(folder, new(id, 0)) };
+        }
+        if (refusal is not null) { await act(refusal).ConfigureAwait(false); return; }
+        try { await act(null).ConfigureAwait(false); }
+        finally
+        {
+            lock (gate)
+                if (table.Writers.TryGetValue(folder, out var writer) && writer == new SessionTable.Writer(id, 0))
+                    table = table with { Writers = table.Writers.Remove(folder) };
+        }
+    }
+
     /// <summary>Record the start and give out its id, the start's seq, together.</summary>
     async Task StartAsync(Read read, ImmutableArray<LimitStep>? onLimit)
     {
@@ -20,13 +40,17 @@ public sealed partial class RuntimeService
             await AnswerAsync(read, Refusal(m, "a start needs a folder")).ConfigureAwait(false);
             return;
         }
+        try { folder = canonicalFolder(folder); }
+        catch (ArgumentException e) { await AnswerAsync(read, Refusal(m, e.Message)).ConfigureAwait(false); return; }
         var place = new Place(Text(m, "workspace"), Text(m, "repository"), Text(m, "room"));
         var start = new SessionFact.Requested(id, Text(m, "role")!, place, folder, m.Body, ConfigurationService.RequestedCast(m), OnLimit: onLimit);
         var step = Machine.On(null, null, start).Following(read.Message.Seq);
         var reply = new Message(Started, id) { Attrs = Attrs.None.With("session", id) };
         try
         {
-            await WriteAsync(step, (u, on) => on(u.Acknowledge(read.Receipt, reply), () => Task.CompletedTask)).ConfigureAwait(false);
+            await WithFolderAsync(folder, id, denied => denied is null
+                ? WriteAsync(step, (u, on) => on(u.Acknowledge(read.Receipt, reply), () => Task.CompletedTask))
+                : AnswerAsync(read, Refusal(m, denied))).ConfigureAwait(false);
         }
         catch (FactRefused e) { await AnswerAsync(read, Refusal(m, e.Message)).ConfigureAwait(false); }
     }

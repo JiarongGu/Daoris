@@ -99,6 +99,7 @@
   "views.stale": "此权限请求已更改或结束。",
   "views.needRole": "请输入角色。",
   "views.needFolder": "请先选择文件夹。",
+  "views.folderHeld": "会话 {session} 正在使用此文件夹。",
   "views.needText": "请先输入内容。",
   "views.needProvider": "请在 settings/machine.json 中为此角色设置 cast.provider。",
   "views.needDriver": "桌面端没有 {provider} 的驱动程序。请检查 cast.provider。",

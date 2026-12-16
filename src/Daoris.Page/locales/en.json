@@ -99,6 +99,7 @@
   "views.stale": "This permission request has changed or ended.",
   "views.needRole": "Enter a role.",
   "views.needFolder": "Choose a folder first.",
+  "views.folderHeld": "Session {session} is already using this folder.",
   "views.needText": "Write a message first.",
   "views.needProvider": "Set cast.provider for this role in settings/machine.json.",
   "views.needDriver": "This desktop has no driver for {provider}. Check cast.provider.",

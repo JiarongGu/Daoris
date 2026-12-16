@@ -20,6 +20,10 @@ public sealed record AccountUsage
 /// original record sequence for references and for account readings.</summary>
 public sealed record SessionTable
 {
+    // A root can stop before its last descendant settles. Count the tree until then.
+    internal readonly record struct Writer(string Root, int Members);
+    internal ImmutableDictionary<string, Writer> Writers { get; init; } = ImmutableDictionary<string, Writer>.Empty;
+
     public ImmutableDictionary<string, Session> Sessions { get; private init; } = ImmutableDictionary<string, Session>.Empty;
     public ImmutableDictionary<(string Provider, string? Account), AccountUsage> Accounts { get; private init; }
         = ImmutableDictionary<(string, string?), AccountUsage>.Empty;
@@ -35,8 +39,19 @@ public sealed record SessionTable
         return this with
         {
             Sessions = sessions.SetItem(fact.Session, session),
+            Writers = Writing(before, session),
             Accounts = fact is SessionFact.TurnEnded end ? Measure(session, end, seq) : Accounts,
         };
+    }
+
+    ImmutableDictionary<string, Writer> Writing(Session? before, Session after)
+    {
+        static bool Writes(Session? s) => s is { Ended: false } && (s.Parent is not null || s.State != SessionState.Stopped);
+        if (Writes(before) == Writes(after)) return Writers;
+        var folder = after.Folder;
+        var writer = Writers.GetValueOrDefault(folder, new Writer(after.Id, 0));
+        var count = writer.Members + (Writes(after) ? 1 : -1);
+        return count == 0 ? Writers.Remove(folder) : Writers.SetItem(folder, writer with { Members = count });
     }
 
     // Project the pending end and replay the committed end from the same scope's history.

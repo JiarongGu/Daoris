@@ -59,8 +59,9 @@ static class Presses
         },
         [RuntimeProtocol.Started] = (message, _) => new(Session: message.Subject, Outcome: new("views.started")),
         [RuntimeProtocol.CarriedOut] = (_, verb) => new(Outcome: new($"views.done.{verb}")),
-        [RuntimeProtocol.Refused] = (message, verb) =>
-            new(Refusal: new(new(verb == "send" ? "views.messageRefused" : "views.denied"), message.Text)),
+        [RuntimeProtocol.Refused] = (message, verb) => message.Attrs["holder"] is Value.Text holder
+            ? new(Refusal: new(new("views.folderHeld", new Dictionary<string, string> { ["session"] = holder.V })))
+            : new(Refusal: new(new(verb == "send" ? "views.messageRefused" : "views.denied"), message.Text)),
     };
 
     public static PressReply Reply(PressRequest press, Answer answer) =>
