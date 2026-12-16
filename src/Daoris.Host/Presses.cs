@@ -59,7 +59,9 @@ static class Presses
         },
         [RuntimeProtocol.Started] = (message, _) => new(Session: message.Subject, Outcome: new("views.started")),
         [RuntimeProtocol.CarriedOut] = (_, verb) => new(Outcome: new($"views.done.{verb}")),
-        [RuntimeProtocol.Refused] = (message, verb) => message.Attrs["holder"] is Value.Text holder
+        [RuntimeProtocol.Refused] = (message, verb) => message.Attrs["settling"] is Value.Text root
+            ? new(Refusal: new(new("views.folderSettling", new Dictionary<string, string> { ["session"] = root.V })))
+            : message.Attrs["holder"] is Value.Text holder
             ? new(Refusal: new(new("views.folderHeld", new Dictionary<string, string> { ["session"] = holder.V })))
             : new(Refusal: new(new(verb == "send" ? "views.messageRefused" : "views.denied"), message.Text)),
     };

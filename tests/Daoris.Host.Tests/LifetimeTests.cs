@@ -16,6 +16,15 @@ namespace Daoris.Host.Tests;
 public sealed class LifetimeTests : IAsyncLifetime
 {
     [Fact]
+    public void A_resume_waiting_for_its_own_helpers_uses_the_settling_words()
+    {
+        var reply = Presses.Reply(new("session/s", 2, "resume", null, "op"),
+            new(9, new(10, null, default, new(Refused, "s") { Attrs = Attrs.None.With("settling", "s") }), null, null, null));
+        Assert.Equal("views.folderSettling", reply.Refusal?.Words.Key);
+        Assert.Equal("s", reply.Refusal!.Words.Args!["session"]);
+    }
+
+    [Fact]
     public void A_refused_send_names_the_message_and_keeps_the_runtime_reason()
     {
         var reply = Presses.Reply(new("session/s", 2, "send", null, "op"),

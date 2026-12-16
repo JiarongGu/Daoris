@@ -505,6 +505,6 @@ public sealed partial class RuntimeService
     internal static Message Refusal(Message request, string why) => new(Refused, request.Subject) { Text = $"{request.Kind} is refused: {why}" };
 
     static Message Refusal(Message request, Do.Refuse denied) => denied.Holder is { } holder
-        ? new(Refused, request.Subject) { Text = denied.Why, Attrs = Attrs.None.With("holder", holder) }
+        ? new(Refused, request.Subject) { Text = denied.Why, Attrs = Attrs.None.With(denied.Settling ? "settling" : "holder", holder) }
         : Refusal(request, denied.Why);
 }

@@ -16,7 +16,7 @@ public static class RuntimeProtocol
     /// <summary>Say carries the words alone. The runtime attributes them to the window's person, a service or a session.</summary>
     public const string Person = "person", ServicePrefix = "service:", SessionPrefix = "session:";
     /// <summary>Each verb names the session as subject. The reply is done or a refusal with a reason.
-    /// A competing Start or Resume also names the writing session in holder.</summary>
+    /// A competing Start or Resume names the writing session in holder. A Resume waiting for its own tree names it in settling.</summary>
     public const string Say = "session.say@1", Interrupt = "session.interrupt@1", Stop = "session.stop@1", Resume = "session.resume@1",
         CarriedOut = "runtime.done@1";
     public const string Requested = "session.requested@1", Opened = "session.opened@1", Entered = "context.entry@1",

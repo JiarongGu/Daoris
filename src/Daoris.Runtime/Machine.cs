@@ -145,9 +145,13 @@ public static partial class Machine
     };
 
     /// <summary>Start and Resume both need a free checkout before a new root can write.</summary>
-    public static Do.Refuse? Refusal(SessionTable table, string folder) =>
-        table.Writers.TryGetValue(folder, out var writer)
-            ? new($"Session {writer.Root} is already using this folder.", writer.Root) : null;
+    public static Do.Refuse? Refusal(SessionTable table, string folder, string id)
+    {
+        if (!table.Writers.TryGetValue(folder, out var writer)) return null;
+        return writer.Root == id
+            ? new($"Session {id} is still settling. Try again shortly.", id, Settling: true)
+            : new($"Session {writer.Root} is already using this folder.", writer.Root);
+    }
 
     /// <summary>The reason the session's current state bars a verb, or null if the machine can take it.
     /// Taking a verb can still require work that fails, such as preparing a new attempt.</summary>

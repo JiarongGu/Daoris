@@ -60,6 +60,7 @@ Only `session.state` changes its state. `Resident` separately says whether it ho
    through queueing, parking, moves and closing. A refused attempt releases its reservation.
    Helpers share the root's claim. Stop or session end releases it once the last descendant
    settles. `Machine.Refusal` names the root in a competing writer's refusal (`holder`).
+   A stopped root trying to resume while its own helpers settle gets `settling` with its own id.
 2. **Prepare.** `Preparation.cs` records the start and obtains the first attempt's consumer and givens from
    [configuration](39-configuration.md) or a parent. `session.opened` identifies the attempt,
    role, place, consumer, requested and resolved casts and whether it serves queues.

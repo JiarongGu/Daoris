@@ -16,7 +16,7 @@ public sealed partial class RuntimeService
         Do.Refuse? refusal;
         lock (gate)
         {
-            refusal = Machine.Refusal(table, folder);
+            refusal = Machine.Refusal(table, folder, id);
             if (refusal is null) table = table with { Writers = table.Writers.Add(folder, new(id, 0)) };
         }
         if (refusal is not null) { await act(refusal).ConfigureAwait(false); return; }

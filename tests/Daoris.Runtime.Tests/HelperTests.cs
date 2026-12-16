@@ -9,6 +9,26 @@ namespace Daoris.Runtime.Tests;
 public sealed class HelperTests
 {
     const string Door = "helper.start";
+
+    [Fact]
+    public void A_stopped_root_waits_for_its_own_helper_to_settle_before_resuming()
+    {
+        var root = new SessionFact.Requested("s", "builder", new("w"), "/work", "build", null);
+        var act = new ActId(1, 1, "review");
+        var table = new SessionTable(StringComparer.Ordinal).Fold(root, 1)
+            .Fold(new SessionFact.Entered("s", new(1, Entry.Instructions, "")), 2)
+            .Fold(new SessionFact.Entered("s", new(2, Entry.Brief, root.Brief)), 3)
+            .Fold(new SessionFact.ActIntended("s", act, ActClass.Door, Door, "", Catch.Decided), 4)
+            .Fold(root with { Session = "h", Parent = new("s", act) }, 5)
+            .Fold(new SessionFact.Became("s", SessionState.Stopped), 6);
+        var refusal = Assert.IsType<Do.Refuse>(Machine.Refusal(table, root.Folder, root.Session));
+        Assert.True(refusal.Settling);
+        Assert.Contains("still settling", refusal.Why);
+        Assert.False(Machine.Refusal(table, root.Folder, "other")?.Settling);
+        table = table.Fold(new SessionFact.Became("h", SessionState.Done), 7);
+        Assert.Null(Machine.Refusal(table, root.Folder, root.Session));
+    }
+
     const string Settings = """
         {
           "version": 1,

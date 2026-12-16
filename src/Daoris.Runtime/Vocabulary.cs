@@ -68,5 +68,5 @@ public abstract record Do
     public sealed record ReturnOffer(DateTimeOffset? Wake) : Do;
     public sealed record Reply(string Kind, string Body = "") : Do;
     public sealed record Answer : Do;
-    public sealed record Refuse(string Why, string? Holder = null) : Do;
+    public sealed record Refuse(string Why, string? Holder = null, bool Settling = false) : Do;
 }

@@ -226,6 +226,15 @@ test("a refused start identifies the folder holder in either language and keeps 
   assert.equal(store.actions.draft("home").text, "Keep this brief");
 });
 
+test("a refused resume explains that the session is still settling in either language", async () => {
+  const store = new Store(async () => ({ status, snapshot: { place: id, seq: 1, rows: [session, row(page, "page")] } }),
+    f => f(), context, async () => ({ retryable: false, refusal: { words: { key: "views.folderSettling", args: { session: "7" } } } }));
+  await store.open({ place: id });
+  await store.actions.run(id, 1, "resume");
+  assert.match(await render(store, "en"), /Session 7 is still settling/);
+  assert.match(await render(store, "zh-Hans"), /会话 7 仍在收尾/);
+});
+
 test("a frozen session keeps its receipts and another session can ask for permission", async () => {
   const receipt = { card: status.asks[0]!, outcome: { key: "views.allowedOnce" } };
   const store = new Store(async () => ({ status: { ...status, asks: [] }, snapshot: { place: id, seq: 1,
