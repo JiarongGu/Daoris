@@ -36,7 +36,7 @@ public sealed class Ticket : IDisposable
         this.release = release;
     }
 
-    internal Demand Ask { get; }
+    public Demand Ask { get; }
     internal long Owner { get; }
     internal long Since { get; }
     internal bool Ended => Volatile.Read(ref ended) != 0;

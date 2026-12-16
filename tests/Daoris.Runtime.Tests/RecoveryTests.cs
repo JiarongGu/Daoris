@@ -172,6 +172,17 @@ public sealed class RecoveryTests
     }
 
     [Fact]
+    public async Task A_different_provider_after_recovery_uses_its_own_costs()
+    {
+        await using var first = await Rig.Open(drivers: WaitFixture.Held());
+        var id = await first.Running();
+        const string other = "another";
+        await using var again = await first.Restart(new Scripted(other), Rig.Machine().Replace(Rig.Provider, other));
+        await again.Until(Rig.Written(Closed, id));
+        Assert.Equal(Kernel.Value.Of(other), again.Record().Last(Rig.Written(AdmissionService.Ask, id)).Message.Attrs["key"]);
+    }
+
+    [Fact]
     public async Task A_stalled_recovery_launch_holds_its_place_but_neither_requests_nor_shutdown()
     {
         var policy = new Policy(Rig.Ending);
@@ -185,6 +196,8 @@ public sealed class RecoveryTests
         await using var again = await first.Restart(driver);
 
         await launching.Task.WaitAsync(Patience.Token);
+        var reasked = again.Record().Last(Rig.Written(AdmissionService.Ask, second));
+        Assert.Equal(Kernel.Value.Of(Rig.Provider), reasked.Message.Attrs["key"]);
         var (third, _) = await again.Start("third", until: SessionState.Queued);
         await again.Stop();
         Assert.Empty(driver.Turns);

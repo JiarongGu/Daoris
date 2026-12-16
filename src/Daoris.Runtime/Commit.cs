@@ -248,10 +248,16 @@ public sealed partial class RuntimeService
 
     async Task<Ticket> PlaceAsync(Session session, Life life, CancellationToken until)
     {
-        if (life.Place is { } held) return held;
         var place = session.Place;
-        var key = life.Given?.Cast.Provider ?? session.Selected?.Cast.Provider ?? session.LastWork?.Provider ?? session.Asked?.Provider;
-        var ask = new Demand(Demand.SessionKind, key ?? session.Role, place.Repository ?? place.Workspace ?? "", session.Id);
+        var key = life.Given?.Cast.Provider ?? session.Selected?.Cast.Provider;
+        if (key is null) lock (gate) key = table.Assignments.GetValueOrDefault(session.Id)?.Provider;
+        key ??= session.LastWork?.Provider ?? session.Asked?.Provider ?? session.Role;
+        if (life.Place is { } held)
+        {
+            if (held.Ask.Key == key) return held;
+            life.Leave(); // Preparation after recovery resolved a different provider.
+        }
+        var ask = new Demand(Demand.SessionKind, key, place.Repository ?? place.Workspace ?? "", session.Id);
         var by = writes.Deadline;
         return life.Place = await writes.RetryAsync(() => AdmissionService.AskAsync(handle, ask, by, until), until, by).ConfigureAwait(false);
     }

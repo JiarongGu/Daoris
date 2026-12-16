@@ -23,7 +23,9 @@ ends. A restart loses all tickets. Owners ask again from their own records.
 The [runtime](41-runtime.md#following-one-session) asks on a prepared start or
 resume. It names the repository, falling back to workspace for an unscoped start,
 and uses the provider as cost key. Recovery asks again in record order using
-the known cast or the role if no provider is known yet. A parked reader returns
+the recorded assignment, including a queued session's, or the role if no provider
+is known yet. If preparation resolves a different provider the runtime releases
+the old ticket and asks under that provider's key. A parked reader returns
 role work if it cannot get a grant immediately. Direct work can wait.
 
 The life keeps its ticket through a cold fallback or compaction. A stop,
