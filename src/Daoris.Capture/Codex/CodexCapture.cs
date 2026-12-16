@@ -52,12 +52,15 @@ sealed record Step(int Number, string Tool, string Prompt, string? Target = null
         new(8, "interrupt", "Without tools count from one to a hundred in words.")
     ];
 
+    // With the sandbox disabled these prompts can exercise only command holds.
+    public Step ForSandbox(string? sandbox) => Tool == "escalation" && sandbox == "disabled" ? this with { Tool = "command" } : this;
+
     public override bool Matches(ActProposed proposal, string folder) => Tool switch
     {
         "door" => proposal is { Class: ActClass.Door, Door: Session.HandBack, Input: "violet" },
         "patch" => proposal.Class == ActClass.Write && Patch(proposal.Input, folder),
-        "escalation" => proposal.Class is ActClass.Run or ActClass.Write && Command(proposal.Input),
-        "sandbox" => proposal.Class == ActClass.Run && Command(proposal.Input),
+        "escalation" => proposal.Class == ActClass.Write && Command(proposal.Input),
+        "command" or "sandbox" => proposal.Class == ActClass.Run && Command(proposal.Input),
         _ => false
     };
 
@@ -80,7 +83,7 @@ sealed record Step(int Number, string Tool, string Prompt, string? Target = null
         ? item["type"]?.ToString() == "fileChange" && Patch(item["changes"], folder) : Shell(item, folder);
 
     public bool Approval(JsonObject? ask, string folder) => ask != null
-        && (!ask.ContainsKey("kind") || Tool == "escalation" && ask["kind"]?.ToString() == "command")
+        && (!ask.ContainsKey("kind") || Tool is "escalation" or "command" && ask["kind"]?.ToString() == "command")
         && ask["additionalPermissions"] == null
         && ask["networkApprovalContext"] == null && ask["grantRoot"] == null
         && (ask["cwd"] is not { } cwd || Home.SameFolder(cwd.ToString(), folder, windows: true));
@@ -154,7 +157,8 @@ sealed class Scenario(int number, string folder, string model, TimeSpan hold, IF
         }
     };
     protected override string[] Targets => Step.Files;
-    protected override IEnumerable<ProbeStep> Steps() => Number == 1 ? Step.Cold : Step.Warm;
+    protected override IEnumerable<ProbeStep> Steps() => Number == 1
+        ? Step.Cold.Select(s => s.ForSandbox(Opening?.WindowsSandbox)) : Step.Warm;
 
     // The raw opening reply survives cancellation, failure and a refused resume.
     public FilePath? Rollout()

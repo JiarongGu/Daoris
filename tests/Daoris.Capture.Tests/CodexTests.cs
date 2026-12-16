@@ -135,7 +135,8 @@ namespace Daoris.Driver.Claude.Tests
             Assert.Equal(1, server.Resumes);
             Assert.Equal(2, result.Runs.Length);
             Assert.Contains(result.Report, line => line.StartsWith("PASS") && line.Contains("production accept"));
-            foreach (var fact in new[] { "patch allow", "patch decline", "escalation allow", "escalation decline",
+            var shell = fault == "disabled" ? "command" : "escalation";
+            foreach (var fact in new[] { "patch allow", "patch decline", shell + " allow", shell + " decline",
                 "hand_back", fault == "historical completion" ? "replay during first turn" : "replay before thread/resume",
                 "steer", "interrupt", fault == "no profile" ? "activePermissionProfile: null" : ":read-only", "turn/start reply" })
                 Assert.Contains(result.Report, line => line.StartsWith("PASS") && line.Contains(fact));

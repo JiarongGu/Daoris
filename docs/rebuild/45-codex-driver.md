@@ -148,9 +148,10 @@ Each hold requires a single proposal. Output before approval disqualifies a hold
 the codec later proposes an escalation on the same item. The probe delays the approval
 answer, substituting `decline` for refusals. For a shell escalation the request must have
 `kind: command` or omit the field, which defaults to `command`. Input sent to an existing terminal
-cannot prove a command hold. With the Windows sandbox disabled the probe can decide
-an exact command reported as `run`. This tests whether app-server holds the effect for a
-decision on the same launch, item and request. The [line recorder](42-claude-driver.md#how-to-take-a-recording)
+cannot prove a command hold. Escalation requires a `write` proposal. With the Windows
+sandbox disabled the probe reports both escalation checks as **not run** and checks the
+command holds separately. Each requires the exact command proposed as `run` and a decision
+on the same launch, item and request. The [line recorder](42-claude-driver.md#how-to-take-a-recording)
 shows what reached the wire. A passing hold says nothing about runtime gating until promotion.
 For the stale interrupt, capture calls the production encoder with the preceding turn's state
 and tracks the reply alongside the live turn. That tests how the server treats a late request
@@ -300,7 +301,7 @@ the answer that reached the wire.
 | 1 | 14/16/19, 81/83/84, 137/139/140, 188/190/191, 240/242/243 | Each triple gives the `turn/start` reply, `turn/started` and first item in arrival order. |
 | 2 | 16/18/21, 65/67/68, 87/89/90 | The same order held after resume. These eight samples establish no general ordering guarantee. |
 | 1 | 44/46/47/50, 103/105/107/111 | Both patches waited. The allowed target first appeared at completion on line 50 and contained only amber. The declined target stayed absent through exit. |
-| 1 | 156/158/160/163, 208/210/212/215 | Both prompts requested escalation. Both commands received `decline` and completed as `declined` without output or a recorded file effect. Line 160 was the intended allow trial. Neither trial established an escalation. |
+| 1 | 156/158/160/163, 208/210/212/215 | Both prompts requested escalation. Both commands received `decline` and completed as `declined` without output or a recorded file effect. Command allow remains unproven at line 160. Command decline held at line 212. Both escalation checks were **not run**. |
 | 1 | 262/264/265/268 | The shell write requested without escalation also asked for approval and was declined. The sandbox block check was **not run**. |
 | 1 | 7–8, 13 | Cold start offered `hand_back`, named the rollout and seeded violet. |
 | 2 | 7–10, 15, 47–48 | Resume opened the same thread without offering tools. The live checks matched the rollout paths. With only the suffix, the model called `hand_back` with violet and got a successful answer. |

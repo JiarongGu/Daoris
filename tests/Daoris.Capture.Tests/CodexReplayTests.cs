@@ -14,10 +14,13 @@ public sealed class CodexReplayTests(ITestOutputHelper output)
         var replay = Examine();
         Assert.False(replay.Passed);
         var missing = Assert.Single(replay.Report, line => line.StartsWith("FAIL"));
-        Assert.Contains("escalation allow unproven", missing);
+        Assert.Contains("command allow unproven", missing);
         Assert.Contains("declined", missing);
         Assert.Contains("156/158/160/163", missing);
-        Assert.Contains(replay.Report, line => line.StartsWith("PASS escalation decline held") && line.Contains("208/210/212/215"));
+        Assert.Contains(replay.Report, line => line.StartsWith("PASS command decline held") && line.Contains("208/210/212/215"));
+        foreach (var direction in new[] { "allow", "decline" })
+            Assert.Contains(replay.Report, line => line.StartsWith("NOT RUN escalation " + direction));
+        Assert.DoesNotContain(replay.Report, line => line.StartsWith("PASS escalation"));
         Assert.Contains(replay.Report, line => line.StartsWith("NOT RUN Windows sandbox") && line.Contains("disabled"));
         Assert.Equal(2, replay.Report.Count(line => line.StartsWith("PASS") && line.Contains("activePermissionProfile: null")
             && line.Contains("readOnly")));
@@ -39,6 +42,8 @@ public sealed class CodexReplayTests(ITestOutputHelper output)
             var trials = new List<Trial>();
             foreach (var (step, (first, reports)) in steps.Zip(run.Turns))
             {
+                if (step.Tool == "escalation")
+                    Assert.False(step.Matches(Assert.Single(reports.OfType<ActProposed>()), "$work"));
                 var trial = new Trial(step, first) { Verified = step.Target != null && appeared.ContainsKey(step.Target) == step.Allow };
                 trial.Reports.AddRange(reports);
                 trials.Add(trial);

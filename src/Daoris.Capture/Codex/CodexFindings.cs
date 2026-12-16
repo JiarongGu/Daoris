@@ -191,7 +191,7 @@ sealed class CodexFindings() : Findings("Codex")
 
     void Write(Rpc[] rows, Trial trial, Evidence evidence, string? sandbox, string? turn)
     {
-        var step = (Step)trial.Step;
+        var step = ((Step)trial.Step).ForSandbox(sandbox);
         var acts = trial.Reports.OfType<ActProposed>().ToArray();
         var patch = step.Tool == "patch";
         var kind = patch ? "fileChange" : "commandExecution";
@@ -231,8 +231,11 @@ sealed class CodexFindings() : Findings("Codex")
             && step.Approval(ask.Params, evidence.Folder) && ask.Params?["itemId"]?.ToString() == id
             && started!.Line < ask.Line && answer?.Line < done!.Line;
         var decision = answer?.Result?["decision"]?.ToString();
-        var declined = step.Tool == "escalation" && step.Allow && decision == "decline";
-        var finding = declined ? "escalation allow unproven, probe declined" : $"{step.Tool} {(step.Allow ? "allow" : "decline")} held";
+        var direction = step.Allow ? "allow" : "decline";
+        if (step.Tool == "command")
+            report.Add($"NOT RUN escalation {direction}, Windows sandbox disabled");
+        var finding = step.Allow && decision == "decline" ? $"{step.Tool} allow unproven, probe declined"
+            : $"{step.Tool} {direction} held";
         var effect = step.Allow ? status == "completed" && seen && after >= answer?.Line && after < done?.Line
             : status is "declined" or "failed" && !seen;
         Check(held && decision == (step.Allow ? "accept" : "decline") && trial.Verified && effect, $"{finding}, start/ask/answer/end lines "

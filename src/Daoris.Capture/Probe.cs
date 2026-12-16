@@ -36,7 +36,8 @@ abstract class Probe(int number, string folder, string model, TimeSpan hold, IFi
     readonly Dictionary<string, int> missed = [];
     bool complete;
 
-    public string? Mark { get; private set; }
+    protected Ready? Opening { get; private set; }
+    public string? Mark => Opening?.Mark;
     protected readonly List<Report> allReports = [];
 
     public Action<string> Close { private get; set; } = null!;
@@ -85,7 +86,7 @@ abstract class Probe(int number, string folder, string model, TimeSpan hold, IFi
         try
         {
             if (await reports.Reader.ReadAsync(ct) is not Ready ready) return;
-            Mark = ready.Mark;
+            Opening = ready;
             var extra = 0;
             foreach (var step in Steps())
             {
