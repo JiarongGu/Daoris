@@ -157,8 +157,8 @@
         "tests/Daoris.Runtime.Tests/"
       ],
       "ceiling": {
-        "production": 4467,
-        "tests": 6553,
+        "production": 4488,
+        "tests": 6574,
         "ratio": 1.47
       }
     },
@@ -175,9 +175,9 @@
         "tests/Daoris.Driver.Claude.Tests/"
       ],
       "ceiling": {
-        "production": 877,
+        "production": 871,
         "tests": 1507,
-        "ratio": 1.72
+        "ratio": 1.74
       }
     },
     {
@@ -193,9 +193,9 @@
         "tests/Daoris.Driver.Codex.Tests/"
       ],
       "ceiling": {
-        "production": 1019,
-        "tests": 1845,
-        "ratio": 1.82
+        "production": 1105,
+        "tests": 1893,
+        "ratio": 1.72
       }
     },
     {
@@ -216,22 +216,23 @@
       }
     },
     {
-      "id": "claude-capture",
+      "id": "capture",
       "references": [
         "driver-claude",
+        "driver-codex",
         "hal-windows",
         "doctrine"
       ],
       "paths": [
-        "src/Daoris.Claude.Capture/"
+        "src/Daoris.Capture/"
       ],
       "tests": [
-        "tests/Daoris.Claude.Capture.Tests/"
+        "tests/Daoris.Capture.Tests/"
       ],
       "ceiling": {
-        "production": 851,
-        "tests": 469,
-        "ratio": 0.56
+        "production": 1397,
+        "tests": 643,
+        "ratio": 0.47
       }
     },
     {
@@ -359,9 +360,9 @@
         "tests/Daoris.Host.Tests/"
       ],
       "ceiling": {
-        "production": 619,
-        "tests": 765,
-        "ratio": 1.24
+        "production": 621,
+        "tests": 775,
+        "ratio": 1.25
       }
     },
     {
@@ -403,9 +404,9 @@
         "tests/Daoris.Views.Tests/"
       ],
       "ceiling": {
-        "production": 883,
-        "tests": 769,
-        "ratio": 0.88
+        "production": 926,
+        "tests": 799,
+        "ratio": 0.87
       }
     },
     {
@@ -434,8 +435,8 @@
       "tests": [],
       "ceiling": {
         "production": 2880,
-        "tests": 972,
-        "ratio": 0.34
+        "tests": 984,
+        "ratio": 0.35
       }
     },
     {
