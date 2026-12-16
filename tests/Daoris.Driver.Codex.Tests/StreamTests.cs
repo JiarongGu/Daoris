@@ -158,8 +158,12 @@ public sealed class StreamTests : Rows
     [Fact]
     public void A_bad_line_leaves_the_turn_live_but_EOF_ends_routing()
     {
-        var state = Begin().State;
+        var starting = Codec.Turn(Open().State, 7, new(1, Entry.Message, "go"), "client");
         var metadata = Event("TurnModerationMetadataNotification", new { threadId, turnId, metadata = (object?)null });
+        var early = Codec.Read(starting.State, metadata);
+        Assert.Empty(early.Reports);
+        Assert.Equal(starting.State, early.State);
+        var state = Reply(starting with { State = early.State }, new { turn = WireTurn("inProgress") }).State;
         Assert.Empty(Codec.Read(state, metadata).Reports);
         foreach (var raw in new[] { "{?", """{"method":"new","params":{}}""", """{"id":999,"result":{}}""",
             """{"method":"turn/moderationMetadata","params":{"threadId":"thread","turnId":"turn"}}""",

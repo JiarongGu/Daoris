@@ -27,6 +27,16 @@ public sealed partial class Codec
             if (request is { } late) lines.Add(Error(late, -32602));
             return;
         }
+        if (request is null && method == "turn/moderationMetadata")
+        {
+            // Opaque metadata (even null) can precede the reply. Check an
+            // established turn id, but never establish one from this notice.
+            p.Name("threadId");
+            var id = p.Name("turnId");
+            _ = p.GetProperty("metadata");
+            if (Current.Id is not null) Bind(id);
+            return;
+        }
         if (turnId != null && method is not ("turn/started" or "turn/completed"))
         {
             if (!Current.Accepted) throw new Broken("event before turn/start reply");
@@ -73,11 +83,6 @@ public sealed partial class Codec
                 switch (method)
                 {
                     case "thread/tokenUsage/updated": Snapshot(p, line); break;
-                    case "turn/moderationMetadata":
-                        // The CLI requires the field but accepts any JSON, including null.
-                        // It carries no defined observation for the runtime.
-                        _ = p.GetProperty("metadata");
-                        break;
                     case "item/started" or "item/completed": Item(p.GetProperty("item"), method == "item/started"); break;
                     case "item/agentMessage/delta":
                         Identify(p.Name("itemId"), "agentMessage");

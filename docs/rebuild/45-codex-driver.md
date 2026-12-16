@@ -179,7 +179,8 @@ whether `turn/started` and then an item can both arrive before the `turn/start` 
 Recognise `turn/moderationMetadata` by its exact method as in
 [Orca's notification list](https://github.com/stablyai/orca/blob/94436098b37/src/main/codex/app-server/codex-app-server-notification-schema.ts).
 Use the [0.177.4 schema](../../tests/Daoris.Driver.Codex.Tests/Schema/ServerNotification.json)
-for its fields. Apply the usual thread and turn checks and require `metadata`.
+for its fields. Require the thread, turn id and `metadata`. A notification before
+the `turn/start` reply checks any known turn id without binding a new one.
 It can be any JSON value, including null. Ignore it because the schema gives it
 no meaning for an action, turn outcome or model report. An absent field or an
 unknown method still produces `Malformed`.
