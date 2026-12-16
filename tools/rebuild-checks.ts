@@ -74,8 +74,10 @@ export function selection(options: Options, projects: string[], changed: string[
     if (endsWith(name, ".E2E.Tests.csproj"))
       return { name, run: !!options.e2e, reason: options.e2e ? "--e2e" : "requires --e2e or --all" };
     if (!changes) return { name, run: true, reason: "no change list" };
-    if (common) return { name, run: true, reason: "shared input " + common + " changed" };
-    const paths = inputs().map(pathKey);
+    // The real Git exercise belongs to the Copies/Hal boundary. The ordinary Copies suite follows the whole graph.
+    const git = endsWith(name, "/Daoris.Copies.Windows.Tests.csproj");
+    if (common && !git) return { name, run: true, reason: "shared input " + common + " changed" };
+    const paths = inputs().filter(p => !git || /^(tests\/|src\/Daoris\.(Copies|Hal)(\.|\/))/i.test(p)).map(pathKey);
     const file = changes.find(({ key }) => paths.some((path) => matches(key, path)))?.file;
     return { name, run: !!file, reason: file ? file + " changed" : "nothing it builds from changed" };
   }

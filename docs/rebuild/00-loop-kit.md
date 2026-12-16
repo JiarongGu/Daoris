@@ -74,6 +74,9 @@ changed files. On Windows it ignores case.
   `Daoris.Views.Generator`, including Views and its dependencies.
 - `kit-tests` takes `tools/`, including the censuses' configuration in `tools/units.json`. Its planted project
   exercises both `src/Banned.props` and `src/BannedSymbols.txt` among the shared inputs.
+- The real Git test in `Daoris.Copies.Windows.Tests` runs for changes to Copies, Hal or the test's own
+  files, including its linked fixture. A kernel or shared build change alone runs the ordinary in-memory
+  Copies suite. With no change list or with `--all`, both suites run.
 
 Every ordinary suite runs when the solution, `src/xunit.runner.json`, a `.runsettings` file or a shared build
 input changes. Shared build inputs are `Directory.Build.props`, `Directory.Packages.props`, `src/*.props`,

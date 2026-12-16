@@ -93,3 +93,14 @@ test("the window requires an explicit request even for its own change, and --e2e
   assert.deepEqual(runs(["tools/land.ts"], { e2e: true }), [window, "kit-tests"]);
   assert.deepEqual(runs([], { all: true }), [inner, outer, window, "page-tests", "kit-tests"]);
 });
+
+test("real Git follows Copies, Hal and the boundary test itself", () => {
+  const git = "tests/Daoris.Copies.Windows.Tests/Daoris.Copies.Windows.Tests.csproj";
+  const files = () => ["tests/Daoris.Copies.Windows.Tests/", "tests/Daoris.Testing/Scratch.cs",
+    "src/Daoris.Copies/", "src/Daoris.Hal/", "src/Daoris.Hal.Windows/", "src/Daoris.Kernel/"];
+  const run = (path: string, options = {}) => selection(options, [git], [path], files).projects[0].run;
+  for (const file of files().slice(0, -1)) assert.ok(run(file.endsWith("/") ? file + "Code.cs" : file));
+  for (const file of ["src/Daoris.Kernel/Bus.cs", "Directory.Build.props", "src/Daoris.Host/Wiring.cs"])
+    assert.equal(run(file), false);
+  assert.ok(run("Directory.Build.props", { all: true }));
+});
