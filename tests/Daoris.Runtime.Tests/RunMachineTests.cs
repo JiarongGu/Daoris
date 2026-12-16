@@ -20,7 +20,7 @@ public sealed class RunMachineTests
         {
             if (ended) opening.Report(death);
             else machine.Seal();
-        }, _ => Task.CompletedTask);
+        }, _ => Task.FromResult<GroupUsage?>(null));
         var cast = new Cast(Rig.Provider);
         var start = new RunStart("s", 1, cast, Harness.Full, ImmutableSortedDictionary<string, RunDoor>.Empty,
             [], null, null, "/work", ImmutableSortedDictionary<string, string>.Empty);
@@ -40,7 +40,7 @@ public sealed class RunMachineTests
         var routes = new RunExits();
         RunMachine.Registration request = null!;
         var machine = new RunMachine(rig.Window, routes, default, Writes(rig),
-            item => request = (RunMachine.Registration)item, _ => Task.CompletedTask);
+            item => request = (RunMachine.Registration)item, _ => Task.FromResult<GroupUsage?>(null));
         rig.Processes.Register("probe", (_, _) => Task.FromResult(0));
         await rig.Files.CreateFolderAsync(Hal.FilePath.Parse("/work"));
         var start = machine.StartAsync("probe", [], "/work", new Dictionary<string, string>(), Patience.Token);

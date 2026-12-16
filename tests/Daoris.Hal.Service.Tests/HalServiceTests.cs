@@ -18,26 +18,32 @@ public sealed class HalServiceTests
     {
         await using var rig = await Rig.Open();
         var hal = rig.Hal;
-        var first = (await hal.LoadAsync(rig.Until)).Value!;
+        var first = (await hal.LoadAsync([], rig.Until)).Value!;
         rig.Load.MemoryAvailable /= 2;
         rig.Clock.Now += FakeClock.Retry;
-        var next = (await hal.LoadAsync(rig.Until)).Value!;
+        var next = (await hal.LoadAsync([], rig.Until)).Value!;
         Assert.Equal(first.MemoryAvailable / 2, next.MemoryAvailable);
         Assert.Equal(rig.Load.Busy, (next.ProcessorBusy - first.ProcessorBusy) / (next.ProcessorTime - first.ProcessorTime));
         Assert.Equal(rig.Load.Processors, next.Processors);
-        await rig.Policy("deny", new Condition(0, Effect.Deny, new Match(HalProtocol.Load, [])));
-        Assert.Equal(Fault.Refused, (await hal.LoadAsync(rig.Until)).Fault);
 
         var group = (await hal.OpenGroupAsync("task", rig.Until)).Value!.Group;
         using var streams = (await hal.StartAsync(Stub, ["alloc 7; busy 250; print ready; hang"], "/work", NoVariables,
             rig.Until, group: group)).Value!.Streams!;
         Assert.Equal("ready", await new StreamReader(streams.Output).ReadLineAsync(Patience.Token));
-        var running = (await hal.MeasureAsync(group, rig.Until)).Value!;
+        var running = (await hal.LoadAsync([group], rig.Until)).Value!.Groups[group];
         var final = (await hal.EndGroupAsync(group, rig.Until)).Value!;
         Assert.Equal(7L << 20, running.Memory);
         Assert.Equal(running.Memory, final.MemoryPeak);
         Assert.Equal(TimeSpan.FromMilliseconds(250), final.Processor);
         Assert.Equal(0, final.Memory);
+        Assert.Empty((await hal.LoadAsync([group], rig.Until)).Value!.Groups);
+        Assert.All(rig.Record().Where(m => m.Subject == HalProtocol.Machine && m.Kind is HalProtocol.Load or HalProtocol.Done), m =>
+        {
+            Assert.Empty(m.Body);
+            Assert.Equal(Attrs.None, m.Attrs);
+        });
+        await rig.Policy("deny", new Condition(0, Effect.Deny, new Match(HalProtocol.Load, [])));
+        Assert.Equal(Fault.Refused, (await hal.LoadAsync([], rig.Until)).Fault);
     }
 
     static long GeneratedBy(string name)

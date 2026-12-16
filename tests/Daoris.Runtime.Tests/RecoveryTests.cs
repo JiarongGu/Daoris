@@ -9,6 +9,22 @@ public sealed class RecoveryTests
     static readonly Policy Policy = new(Rig.Ending, Retries: 2);
 
     [Fact]
+    public async Task A_cancelled_grant_wakes_the_queued_attempt_with_a_failure()
+    {
+        await using var rig = await Rig.Open();
+        rig.Load.MemoryAvailable = 0;
+        using var queued = new Life(default);
+        Task<Ticket> Ask(string id) => AdmissionService.AskAsync(rig.RuntimeHandle, new("session", "p", "r", id),
+            rig.Clock.Now + Rig.Ending, Patience.Token);
+        using var first = await Ask("first");
+        queued.Place = await Ask("queued");
+        Assert.False(queued.Admission().Given);
+        queued.Place.Dispose();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => queued.Place.Granted.WaitAsync(Patience.Token));
+        Assert.IsType<Input.Failed>(await queued.Next().WaitAsync(TimeSpan.FromSeconds(15)));
+    }
+
+    [Fact]
     public async Task Promotion_during_an_inbox_swap_reaches_the_replacement_for_the_queued_attempt()
     {
         using var queued = new Life(default) { Prepared = 2 };
@@ -22,7 +38,7 @@ public sealed class RecoveryTests
         Assert.False(queued.Admission().Given);
         queued.Left(new Session("queued"), replacement);
         first.Dispose();
-        await first.Released.WaitAsync(Patience.Token);
+        await replacement.Place!.Granted.WaitAsync(Patience.Token);
         Assert.Equal(new Input.Admission(queued.Prepared, true), replacement.Admission());
     }
 

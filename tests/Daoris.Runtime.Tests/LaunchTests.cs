@@ -45,29 +45,33 @@ public sealed class LaunchTests : IDisposable
     public void Dispose() => driver?.Dispose();
 
     [Fact]
-    public async Task A_clean_stop_teaches_the_next_session_what_the_group_used()
+    public async Task A_clean_stop_teaches_the_next_session_the_sum_of_both_groups()
     {
-        await using var rig = await Launch();
+        await using var rig = await Launch(new Scripted(Rig.Provider, new TaskCompletionSource().Task, probe: true));
         var measured = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var remaining = 2;
         var first = await Start(rig, (io, _) =>
         {
             io.Commit(8L << 20);
-            measured.TrySetResult();
+            if (Interlocked.Decrement(ref remaining) == 0) measured.TrySetResult();
             return Task.FromResult(0);
         }, running: true);
         await measured.Task.WaitAsync(Patience.Token);
         rig.Clock.Now += Rig.Ending;
         await rig.Call(Stop, first);
         await rig.Service.AttemptAsync(first).WaitAsync(Patience.Token); // Finish releasing after the stop commit.
+        rig.Processes.Register("probe", (_, _) => Task.FromResult(0));
         rig.Load.MemoryAvailable = 100L << 20;
-        for (var i = 0; i < 5; i++)
+        // Five estimates of 17.6 MiB fit. A sixth would fit if either launch went uncounted.
+        for (var i = 0; i < 6; i++)
         {
             var folder = $"/work/next-{i}";
             await rig.Files.CreateFolderAsync(Hal.FilePath.Parse(folder));
             var (id, _) = await rig.Start("next", folder: folder);
             var decision = (await rig.Until(m => Rig.Became(id, SessionState.Queued)(m) || Rig.Written(TurnRan, id)(m)
                 || Rig.Written(Closed, id)(m)))[^1];
-            Assert.Equal(TurnRan, decision.Message.Kind);
+            if (i < 5) Assert.Equal(TurnRan, decision.Message.Kind);
+            else Assert.True(Rig.Became(id, SessionState.Queued)(decision));
         }
     }
 

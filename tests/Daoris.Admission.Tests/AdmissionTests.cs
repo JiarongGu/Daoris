@@ -1,3 +1,4 @@
+using Daoris.Hal;
 using Daoris.Hal.Protocol;
 using Daoris.Hal.Service;
 using Daoris.Kernel;
@@ -16,19 +17,37 @@ public sealed class AdmissionTests : IAsyncLifetime
     FakeLoad load = null!;
     Handle caller = null!;
     Task services = null!;
+    readonly List<string> waits = [];
+    readonly Port port = new();
+    FakeProcesses programs = null!;
 
-    public async Task InitializeAsync()
+    sealed class Port : ILoad
+    {
+        public FakeLoad Load = null!;
+        public bool Broken;
+        public Action? AtReading;
+        public MachineLoad Machine()
+        {
+            AtReading?.Invoke();
+            return Broken ? throw new IOException("load unavailable") : Load.Machine();
+        }
+        public DiskSpace Disk(FilePath folder) => Load.Disk(folder);
+    }
+
+    public Task InitializeAsync() => Open(port);
+
+    async Task Open(ILoad? source)
     {
         kernel = Microkernel.Open(store, clock, new([Attrs.None, Attrs.None, Attrs.None],
             [new(0, Effect.Allow, new("*", []))]), FakeClock.Retry, FakeClock.Lease);
         var hal = kernel.Attach(kernel.Members[0]);
         caller = kernel.Attach(kernel.Members[1]);
-        load = new(files, clock) { MemoryAvailable = 0, Busy = 0 };
-        var programs = new FakeProcesses(files) { Clock = clock };
-        programs.Register("work", Behaviour.Run);
-        var platform = await HalService.OpenAsync(hal, files, programs, load, 2, FakeClock.Lease, clock, bound.Token);
+        port.Load = load = new(files, clock) { MemoryAvailable = 0, Busy = 0 };
+        programs = new(files) { Clock = clock };
+        var platform = await HalService.OpenAsync(hal, files, programs, source, 2, FakeClock.Lease, clock, bound.Token);
         var running = platform.RunAsync();
-        var service = await AdmissionService.OpenAsync(kernel.Attach(kernel.Members[2]), "/home", FakeClock.Lease, clock, bound.Token);
+        var service = await AdmissionService.OpenAsync(kernel.Attach(kernel.Members[2]), "/home", FakeClock.Lease, clock, bound.Token,
+            (id, why) => { if (why is not null) waits.Add(id); });
         services = Task.WhenAll(running, service.RunAsync());
     }
 
@@ -124,6 +143,115 @@ public sealed class AdmissionTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_unsuccessful_try_never_occupies_or_displays_a_wait()
+    {
+        using var first = await Ask("one", kind: "session");
+        using var attempt = await AdmissionService.AskAsync(caller, new("session", "read", "r", "two", NoWait: true),
+            clock.Now + FakeClock.Lease, bound.Token);
+        Assert.True(attempt.Granted.IsCanceled);
+        Assert.Empty(waits);
+        first.Dispose();
+        using var next = await Ask("three", kind: "session");
+        Assert.True(next.Granted.IsCompletedSuccessfully);
+    }
+
+    [Fact]
+    public async Task An_idle_interval_before_launch_cannot_spend_the_same_processor_twice()
+    {
+        load.MemoryAvailable = 100;
+        load.Processors = 1;
+        using var first = await Ask("one", processors: 1);
+        clock.Now += AdmissionService.Beat;
+        using var next = await Ask("two", processors: 1);
+        Assert.Equal(0, Assert.IsType<RoomWait>(next.Wait).Available);
+        first.Dispose();
+        await next.Granted.WaitAsync(bound.Token);
+    }
+
+    [Fact]
+    public async Task The_earliest_span_wakes_before_the_beat()
+    {
+        using var held = await Ask("one");
+        using var later = await Ask("two", span: AdmissionService.Beat * 2);
+        var span = AdmissionService.Beat / 3;
+        using var sooner = await Ask("three", span: span);
+        using var last = await Ask("four");
+        Assert.Equal(clock.Now + span, clock.NextDue);
+        clock.Now += span;
+        Assert.True((await sooner.Granted.WaitAsync(bound.Token)).Squeezed);
+        Assert.False(later.Granted.IsCompleted);
+    }
+
+    [Fact]
+    public async Task An_old_session_blocks_even_a_first_program_and_a_better_ranked_small_session()
+    {
+        using var held = await Ask("one", kind: "session");
+        using var large = await Ask("two", kind: "session", memory: 100);
+        load.MemoryAvailable = 30;
+        using var passing = await Ask("before", kind: "session");
+        Assert.True(passing.Granted.IsCompletedSuccessfully);
+        for (var elapsed = TimeSpan.Zero; elapsed < Demand.SessionPatience; elapsed += AdmissionService.Beat)
+            await Beat(AdmissionService.Beat);
+        using var small = await Ask("three", "other", "session");
+        using var program = await Ask("four");
+        Assert.False(small.Granted.IsCompleted);
+        Assert.Contains("two", small.Wait!.Behind);
+        Assert.False(program.Granted.IsCompleted);
+        passing.Dispose();
+        held.Dispose();
+        Assert.True((await large.Granted.WaitAsync(bound.Token)).Squeezed);
+        await program.Granted.WaitAsync(bound.Token);
+        Assert.False(small.Granted.IsCompleted);
+    }
+
+    [Fact]
+    public async Task Without_a_load_port_every_ask_goes_without_a_squeeze()
+    {
+        await kernel.DisposeAsync();
+        await services.WaitAsync(bound.Token);
+        await Open(null);
+        using var first = await Ask("one");
+        using var second = await Ask("two");
+        Assert.False((await second.Granted.WaitAsync(bound.Token)).Squeezed);
+    }
+
+    [Fact]
+    public async Task A_failed_load_keeps_even_the_first_ask_until_a_good_beat()
+    {
+        port.Broken = true;
+        using var place = await Ask("one");
+        Assert.False(place.Granted.IsCompleted);
+        await Beat(AdmissionService.Beat);
+        await clock.UntilWaiting(clock.Now + AdmissionService.Beat, bound.Token);
+        port.Broken = false;
+        clock.Now += AdmissionService.Beat;
+        Assert.True((await place.Granted.WaitAsync(bound.Token)).Squeezed);
+    }
+
+    [Fact]
+    public async Task A_failed_cost_write_keeps_the_sample_and_the_service()
+    {
+        using var place = await Ask("one");
+        await files.CreateFolderAsync(FilePath.Parse("/home/admission/costs.json"));
+        place.Learn(place.Ask.Key, new(100, 0));
+        place.Dispose();
+        using var held = await Ask("two", key: "other");
+        using var learned = await Ask("three");
+        Assert.Equal(110, learned.Wait!.Need);
+    }
+
+    [Fact]
+    public async Task Learning_improves_the_next_estimate_without_repricing_a_holder()
+    {
+        load.MemoryAvailable = 50;
+        using var held = await Ask("one", memory: 40);
+        held.Learn(held.Ask.Key, new(15, 0));
+        using var waiting = await Ask("two");
+        Assert.Equal(17, waiting.Wait!.Need);
+        Assert.Equal(10, waiting.Wait.Available);
+    }
+
+    [Fact]
     public async Task Unchanged_counters_keep_new_grants_charged_then_busy_time_and_the_asks_own_span_decide()
     {
         load.MemoryAvailable = 1000;
@@ -133,7 +261,7 @@ public sealed class AdmissionTests : IAsyncLifetime
         Assert.Equal("processors", next.Wait?.Reading);
         Assert.Equal(0.5, next.Wait!.Available);
         load.Busy = 1;
-        clock.Now += AdmissionService.Beat;
+        await Beat(AdmissionService.Beat);
         using var other = await Ask("3");
         Assert.Equal(0, other.Wait!.Available);
         Assert.False(next.Granted.IsCompleted);
@@ -150,13 +278,7 @@ public sealed class AdmissionTests : IAsyncLifetime
         foreach (var peak in new[] { 900, 200, 100, 50, 800 })
         {
             using var ticket = await Ask("s");
-            ticket.Track("job");
-            clock.Now += TimeSpan.FromSeconds(2);
-            ticket.Finished("job", new GroupUsage(0, peak, TimeSpan.FromSeconds(1), 0));
-            clock.Now += TimeSpan.FromSeconds(2); // A slow settlement is outside the measured group lifetime.
-            if (peak == 800) ticket.Dispose();
-            else ticket.Complete();
-            await ticket.Released.WaitAsync(bound.Token);
+            if (peak != 800) ticket.Learn(ticket.Ask.Key, new(peak, 0.5));
         }
         await kernel.DisposeAsync();
         await services.WaitAsync(bound.Token);
@@ -170,30 +292,48 @@ public sealed class AdmissionTests : IAsyncLifetime
         Assert.True(session.Granted.IsCompletedSuccessfully);
         load.MemoryAvailable = 1000;
         load.Busy = 0.95;
-        clock.Now += TimeSpan.FromSeconds(1);
+        await Beat(AdmissionService.Beat);
         using var small = await Ask("five", key: "lint");
         Assert.Equal(0.55, Assert.IsType<RoomWait>(learned.Wait).Need, 6);
         Assert.True(small.Granted.IsCompletedSuccessfully);
     }
 
     [Fact]
-    public async Task Memory_already_in_a_live_group_is_not_charged_twice()
+    public async Task Live_usage_offsets_only_the_matching_charge_over_the_same_interval()
     {
         const long mib = 1L << 20;
-        using var held = await Ask("one", memory: 10 * mib);
+        load.Processors = 2;
+        load.Busy = 0.25;
+        using var held = await Ask("one", memory: 10 * mib, processors: 1);
         var hal = new HalClient(caller);
         var deadline = clock.Now + FakeClock.Lease;
         var group = (await hal.OpenGroupAsync("job", deadline, cancel: bound.Token)).Value!.Group;
         held.Track(group);
-        var started = await hal.StartAsync("work", ["alloc 7; print ready; hang"], "/", new Dictionary<string, string>(),
+        programs.Register("work", (io, ct) =>
+        {
+            // Grow as Hal reads the machine. Only the next look may credit these bytes.
+            port.AtReading = () => { io.Commit(mib); port.AtReading = null; };
+            return Behaviour.Run(io, ct);
+        });
+        var started = await hal.StartAsync("work", ["alloc 7; busy 250; print ready; hang"], "/", new Dictionary<string, string>(),
             deadline, group: group, cancel: bound.Token);
         using var streams = started.Value!.Streams!;
         Assert.Equal("ready", await new StreamReader(streams.Output).ReadLineAsync(bound.Token));
         load.MemoryAvailable = 13 * mib;
-        using var large = await Ask("large", memory: 11 * mib);
+        clock.Now += TimeSpan.FromSeconds(1);
+        using var large = await Ask("large", memory: 12 * mib);
         Assert.Equal(10 * mib, large.Wait!.Available);
-        using var fits = await Ask("fits", memory: 10 * mib);
+        using var cpu = await Ask("cpu", processors: 1);
+        Assert.Equal(0.75, cpu.Wait!.Available);
+        Assert.Equal(11 * mib, large.Wait!.Available);
+        using var fits = await Ask("fits", memory: 11 * mib, processors: 0.75);
         Assert.True(fits.Granted.IsCompletedSuccessfully);
-        held.Finished(group, (await hal.EndGroupAsync(group, deadline, bound.Token)).Value);
+        fits.Dispose();
+        using var fence = await Ask("fence", memory: 100 * mib);
+        await Beat(AdmissionService.Beat);
+        await clock.UntilWaiting(clock.Now + AdmissionService.Beat, bound.Token);
+        Assert.Equal(0.5, cpu.Wait!.Available); // No more processor time in the second interval.
+        await hal.EndGroupAsync(group, deadline, bound.Token);
+        held.Finished(group);
     }
 }

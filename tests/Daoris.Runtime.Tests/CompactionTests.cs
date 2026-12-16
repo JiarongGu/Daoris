@@ -34,6 +34,42 @@ public sealed class CompactionTests
 
     static async Task<JsonNode> View(Rig rig, string id) => Rig.Body((await rig.Call(Context, id)).Reply!);
 
+    [Theory, ClassData(typeof(Both))]
+    public async Task Only_a_successful_summary_teaches_its_own_provider_while_the_work_keeps_its_place(bool success)
+    {
+        var recap = new Scripted("recap", new TaskCompletionSource().Task, probe: true);
+        await using var rig = await Rig.Open(Budget with { CompactionCast = new("recap"), Retain = 1 }, driver, recap);
+        await rig.Files.CreateFolderAsync(FilePath.Parse("/work/w"));
+        var measured = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Processes.Register("probe", (io, _) =>
+        {
+            io.Commit(100);
+            io.Busy(TimeSpan.FromMilliseconds(250));
+            measured.SetResult();
+            return Task.FromResult(0);
+        });
+        var id = await WithHistory(rig, driver, 380);
+        driver.Current.Fill(450, 32_000);
+        var summary = (await Queue(rig, id, driver, "waiting"))[^1];
+        Assert.Single(recap.Starts);
+        await measured.Task.WaitAsync(Patience.Token);
+        rig.Clock.Now += TimeSpan.FromSeconds(1);
+        recap.Current.Text("brief", 2);
+        recap.Current.End(success ? "yielded" : "providerFailed");
+        await Next(rig, id, summary.Seq);
+        rig.Load.MemoryAvailable = 0;
+        using var probe = await Admission.AdmissionService.AskAsync(rig.RuntimeHandle, new("session", "recap", "r", "probe"),
+            rig.Clock.Now + Rig.Ending, Patience.Token);
+        if (!success)
+        {
+            Assert.Null(await rig.Files.ReadAsync(FilePath.Parse(Rig.Home + "/admission/costs.json")));
+            return;
+        }
+        Assert.Equal(110, probe.Wait!.Need);
+        var history = JsonNode.Parse((await rig.Files.ReadAsync(FilePath.Parse(Rig.Home + "/admission/costs.json")))!)!;
+        Assert.Equal(0.25, Assert.Single(history.AsObject()).Value![0]!["Processors"]!.GetValue<double>());
+    }
+
     [Fact]
     public async Task A_confirmation_in_the_inbox_precedes_compaction_and_never_requeues_the_message()
     {
