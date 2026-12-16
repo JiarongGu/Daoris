@@ -120,7 +120,7 @@ public sealed record Entry(int N, string Kind, string Text, string? Kept = null,
 public enum ActEnd { Done, Refused }
 
 /// <summary>What a run reports, in order. A later Ran supplies better evidence. Usage is the turn's totals so far.
-/// Fill gives the provider's live token count and window capacity together.</summary>
+/// Fill gives the provider's live token count and window capacity for the measured model.</summary>
 public abstract record Report
 {
     /// <summary>The driver's turn number routes the report in the inbox. The session facts keep their own identity.</summary>
@@ -130,11 +130,7 @@ public abstract record Report
     /// <summary>WindowsSandbox is the effective level, absent for providers without one.</summary>
     public sealed record Ready(string? Mark, string? Tree = null, bool Seeded = false, string? WindowsSandbox = null) : Report;
     /// <summary>Evidence from provider output that the turn input and any deferred seed reached the provider.</summary>
-    public sealed record Ran(int Turn, string Provider, string? Account, string? Model, string? Effort) : ForTurn(Turn)
-    {
-        /// <summary>A provider reroute can precede the first confirmed observation.</summary>
-        public string? ReroutedFrom { get; init; }
-    }
+    public sealed record Ran(int Turn, string Provider, string? Account, string? Model, string? Effort) : ForTurn(Turn);
     public sealed record Partial(int Turn, string Part) : ForTurn(Turn);
     public sealed record Text(int Turn, string Said, int? Tokens = null) : ForTurn(Turn);
     public sealed record Thought(int Turn, string Content, int? Tokens = null) : ForTurn(Turn);
@@ -145,7 +141,7 @@ public abstract record Report
     /// <summary>Turn totals so far. Cache reads and writes are not counted yet.</summary>
     public sealed record Usage(int Turn, long Input, long Output) : ForTurn(Turn);
     public sealed record Quota(string Status, DateTimeOffset? Resets = null, string? Overage = null, double? Utilization = null, string? Window = null) : Report;
-    public sealed record Fill(int Turn, long Tokens, int Window) : ForTurn(Turn);
+    public sealed record Fill(int Turn, long Tokens, int Window, string Model) : ForTurn(Turn);
     public sealed record ProviderCompacted : Report;
     public sealed record LimitHit(string? Account = null, DateTimeOffset? Resets = null) : Report;
     public sealed record Malformed(string Raw) : Report;

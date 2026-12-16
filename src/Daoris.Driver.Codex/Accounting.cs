@@ -48,7 +48,7 @@ public sealed partial class Codec
         {
             var window = usage.GetProperty("modelContextWindow").GetInt32();
             if (window <= 0 || last.Total < 0) throw new JsonException();
-            if (measured) reports.Add(new Fill(Current.Number, last.Total, window));
+            if (measured && state.Model is { } model) reports.Add(new Fill(Current.Number, last.Total, window, model));
         }
         // Overflow can overwrite even an earlier good snapshot. Only the end tells us whether to charge or diagnose.
         var total = ReadCounts(usage.GetProperty("total"));

@@ -235,7 +235,7 @@ public class CodecTests
             [Broken(Ts + "sdkcontrolinterruptresponse", receipt.Replace("start", "next"))]);
         yield return ("merged input", Turning, [Broken(Types + "2011", foreign.Replace("\"job\"", "\"start\",\"job\""))]);
         yield return ("live context and compaction", Running, [
-            new(Ts + "sdkcontextusage", """{"type":"assistant","message":{"model":"m","content":[]},"context_usage":{"total_tokens":310,"raw_max_tokens":1000}}""", new Fill(7, 310, 1000)),
+            new(Ts + "sdkcontextusage", """{"type":"assistant","message":{"model":"m","content":[]},"context_usage":{"total_tokens":310,"raw_max_tokens":1000}}""", new Fill(7, 310, 1000, "m")),
             new(Ts + "sdkcompactboundarymessage", """{"type":"system","subtype":"compact_boundary","compact_metadata":{"trigger":"auto","pre_tokens":310}}""", new ProviderCompacted())
         ]);
         const string finish = """{"type":"result","user_message_uuid":"start","uuid":"end","subtype":"success","is_error":false,"terminal_reason":"completed","result":"hello","usage":{"input_tokens":5,"output_tokens":2,"cache_read_input_tokens":100},"modelUsage":{"m":{"inputTokens":99,"contextWindow":1000}}}""";

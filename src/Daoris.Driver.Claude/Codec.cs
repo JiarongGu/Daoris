@@ -187,7 +187,7 @@ public sealed partial class Codec
             {
                 var window = context.GetProperty("raw_max_tokens").GetInt32();
                 if (window <= 0) throw new JsonException();
-                reports.Add(new Fill(Turn.Number, context.Count("total_tokens"), window));
+                reports.Add(new Fill(Turn.Number, context.Count("total_tokens"), window, model));
             }
         }
         foreach (var block in message.GetProperty("content").EnumerateArray().Skip(skip))

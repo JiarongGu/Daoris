@@ -396,7 +396,6 @@ export interface Ran {
   effort?: string;
   model?: string;
   provider: string;
-  reroutedFrom?: string;
 }
 
 export interface AccountUsed {
@@ -474,6 +473,7 @@ export interface Call {
 export type RunCause = "death" | "lost" | "runtime";
 
 export interface Fill {
+  model: string;
   tokens: number;
   window: number;
 }

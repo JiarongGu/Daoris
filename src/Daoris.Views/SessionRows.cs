@@ -58,10 +58,10 @@ sealed class SessionRows
 
         if (before?.ExitWaitRun is { } prior && prior != session.ExitWaitRun)
             Put(Run(prior) with { Wait = null });
-        if (before?.Live is not null && session.Live is null)
+        if (before?.Run == session.Run && before.Measurement != session.Measurement)
         {
-            var run = Run(before.Run);
-            Put(run with { Evidence = run.Evidence with { Fill = null } });
+            var measured = Run(session.Run);
+            Put(measured with { Evidence = measured.Evidence with { Fill = session.Measurement } });
         }
 
         void EntryRow(Entry entry, Evidence? source = null)
@@ -185,10 +185,6 @@ sealed class SessionRows
                 break;
             case F.LimitChanged policy:
                 Put(Limit("policy") with { Evidence = evidence with { Policy = policy } });
-                break;
-            case F.Filled fill when session.Live is not null:
-                var measured = Run(fill.Run);
-                Put(measured with { Evidence = measured.Evidence with { Fill = fill } });
                 break;
             case F.Compacted compacted:
                 Put(Item("compaction", $"{seq}") with { Evidence = evidence with { Compaction = compacted } });

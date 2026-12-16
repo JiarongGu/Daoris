@@ -74,14 +74,15 @@ public sealed class CompactionTests
     }
 
     [Fact]
-    public async Task A_first_report_resolves_an_alias_without_retiring_the_card_window()
+    public async Task An_unmeasured_model_off_the_card_leaves_the_next_turn_to_the_provider()
     {
-        var alias = new Scripted(Rig.Provider, new TaskCompletionSource().Task, model: "resolved-name");
-        await using var rig = await Rig.Open(Budget, alias);
-        var id = await Begin(rig);
-        Assert.Equal(500, (await View(rig, id))["limit"]?.GetValue<int>());
-        var next = await Queue(rig, id, alias, new string('x', 2400));
-        Assert.Equal(Closed, next[^1].Message.Kind);
+        await using var rig = await Rig.Open(Budget with { Retain = 1 }, driver);
+        var id = await WithHistory(rig, driver, 200);
+        driver.Current.Fill(450, 32_000);
+        driver.Current.Report(driver.Ran with { Turn = 2, Model = "unknown" });
+        var next = await Queue(rig, id, driver, new string('x', 2400));
+        Assert.Equal(TurnRan, next[^1].Message.Kind);
+        Assert.Single(driver.Starts);
     }
 
     [Fact]
@@ -90,7 +91,7 @@ public sealed class CompactionTests
         await using var rig = await Rig.Open(Budget, driver);
         var id = await Begin(rig);
         driver.Current.Report(driver.Ran with { Turn = 1, Model = "other" });
-        driver.Current.Fill(40, Budget.Reserve + 900);
+        driver.Current.Fill(40, Budget.Reserve + 900, "other");
         driver.Current.End("yielded");
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
         await rig.Call(Stop, id);
@@ -117,35 +118,34 @@ public sealed class CompactionTests
         Assert.Null(view["live"]);
         Assert.Equal(16_000 - policy.Reserve, view["limit"]?.GetValue<int>());
         await rig.Call(Say, id, new string('x', 2500));
-        await rig.Ran(id, 2);
-        driver.Current.Fill(12, policy.Reserve + 720);
+        var next = await rig.Ran(id, 2);
+        driver.Current.Report(driver.Ran with { Turn = 2, Model = "model-asked" });
+        driver.Current.Fill(12, policy.Reserve + 720, "model-asked");
         driver.Current.End("yielded");
-        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        await rig.Until(m => m.Seq > next.Seq && Rig.Became(id, SessionState.WaitingOnPerson)(m));
         Assert.Equal(720, (await View(rig, id))["limit"]!.GetValue<int>());
     }
 
     [Fact]
-    public void Without_a_catalogue_a_reroute_can_still_use_the_smallest_window_seen_on_this_cast()
-    {
-        var card = driver.Describe() with { Models = [], AcceptsNamedModels = true };
-        var cast = new Cast(Rig.Provider, "asked");
-        var session = Rig.Fold(new Session("s"), new SessionFact.RunOpened("s", 1, cast, null, Opening.Cold, card.Seeding, [], null, 0),
-            new SessionFact.TurnRan("s", 1, 1, Ran), new SessionFact.Filled("s", 1, new(1, 40, 500)),
-            new SessionFact.TurnRan("s", 1, 1, Ran with { Model = "larger" }), new SessionFact.Filled("s", 1, new(1, 80, 900)),
-            new SessionFact.TurnRan("s", 1, 1, Ran with { Model = "unknown" }));
-        Assert.Equal(490, RunPlan.Resolve(session, card, cast, 10)?.Limit);
-    }
-
-    [Fact]
-    public void A_limited_turn_rerouted_off_card_reopens_with_the_smallest_known_window()
+    public void A_measurement_follows_its_model_through_reordering_and_reopening()
     {
         var card = driver.Describe();
         var cast = new Cast(Rig.Provider, "asked");
-        var session = Rig.Fold(new Session("s"), new SessionFact.RunOpened("s", 1, cast, null, Opening.Cold, card.Seeding, [], 500, 0),
-            new SessionFact.TurnRan("s", 1, 1, Ran), new SessionFact.TurnRan("s", 1, 1, Ran with { Model = "unknown" }),
-            new SessionFact.TurnEnded("s", 1, 1, Ran with { Model = "unknown" }, "limited"),
-            new SessionFact.RunClosed("s", 1, "limit", RunCause.Runtime));
-        Assert.Equal(card.Models.Min(m => m.Window) - 1, RunPlan.Resolve(session, card, cast, 1)?.Limit);
+        var opened = new SessionFact.RunOpened("s", 1, cast, null, Opening.Cold, card.Seeding, [], 500, 0);
+        var actual = new SessionFact.TurnRan("s", 1, 1, Ran with { Model = "replacement" });
+        var reading = new SessionFact.Filled("s", 1, new(1, 80, 900, "replacement"));
+        int? Limit(Session s) => RunPlan.Resolve(s, card, cast, 10)?.Limit;
+        var before = Rig.Fold(new Session("s"), opened, new SessionFact.TurnRan("s", 1, 1, Ran), SessionFact.Read(reading.ToMessage()));
+        Assert.Null(before.Live);
+        var measured = Rig.Fold(before, actual, actual, new SessionFact.Filled("s", 1, new(1, 10, 100, "asked")));
+        Assert.Equal(890, Limit(measured));
+        Assert.Equal(80, measured.Live?.Tokens);
+        var other = Session.Fold(measured, actual with { Ran = Ran with { Model = "unknown" } });
+        Assert.Null(other.Live);
+        Assert.Null(Limit(other));
+        var again = Rig.Fold(other, actual, new SessionFact.RunClosed("s", 1, "limit", RunCause.Runtime), opened with { Run = 2 });
+        Assert.Equal(890, Limit(again));
+        Assert.Null(again.Live);
     }
 
     [Fact]
@@ -212,7 +212,7 @@ public sealed class CompactionTests
             new SessionFact.Entered("s", new(3, Entry.Thought, "idea", Tokens: thoughtTokens)),
             new SessionFact.TurnEnded("s", 1, 1, Ran, "yielded"),
             new SessionFact.Entered("s", new(4, Entry.Message, "next")),
-            new SessionFact.TurnStarted("s", 1, 2, 4));
+            new SessionFact.TurnStarted("s", 1, 2, 4), new SessionFact.TurnRan("s", 1, 2, Ran));
     }
 
     [Theory]
@@ -222,7 +222,7 @@ public sealed class CompactionTests
     public void A_head_and_its_reference_must_save_tokens_in_the_seed(Seeding seeding, string tail, bool shorter)
     {
         var budget = WindowLimit with { Seeding = seeding, Head = 2 };
-        var session = Session.Fold(WithOldResult("ab" + tail), new SessionFact.Filled("s", 1, new(2, 450, 32_000)));
+        var session = Session.Fold(WithOldResult("ab" + tail), new SessionFact.Filled("s", 1, new(2, 450, 32_000, "asked")));
         var plan = budget.Plan(session, session.Assemble(seeding));
         Assert.Equal(shorter, plan.Changes.Any(t => t.Step == "heads"));
     }
@@ -277,7 +277,7 @@ public sealed class CompactionTests
             new SessionFact.TurnEnded("s", 2, 2, Ran, "yielded"),
             new SessionFact.Entered("s", new(5, Entry.Message, "more")),
             new SessionFact.TurnStarted("s", 2, 3, 5),
-            new SessionFact.Filled("s", 2, new(3, 450, 32_000)));
+            new SessionFact.TurnRan("s", 2, 3, Ran), new SessionFact.Filled("s", 2, new(3, 450, 32_000, "asked")));
 
         var (changes, summary) = WindowLimit.Plan(session, session.Assemble());
         Assert.Empty(changes);
@@ -301,7 +301,7 @@ public sealed class CompactionTests
             new SessionFact.TurnEnded("s", 1, 1, Ran, "yielded"),
             new SessionFact.Entered("s", new(4, Entry.Message, "next")),
             new SessionFact.TurnStarted("s", 1, 2, 4),
-            new SessionFact.Filled("s", 1, new(2, 450, 32_000)));
+            new SessionFact.TurnRan("s", 1, 2, Ran), new SessionFact.Filled("s", 1, new(2, 450, 32_000, "asked")));
         var plan = WindowLimit.Plan(s, s.Assemble());
         Assert.Equal(new EntrySpan(3, 3), Assert.Single(plan.Summary!.Source));
     }

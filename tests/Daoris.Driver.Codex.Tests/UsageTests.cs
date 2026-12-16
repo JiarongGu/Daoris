@@ -74,7 +74,7 @@ public sealed class UsageTests : Rows
         var active = Reply(sent, new { turn = WireTurn("inProgress") }).State;
         if (replay == "after") active = Replayed(active);
         var first = Snapshot(active, Counts(60, 23, 14));
-        Assert.Equal(new Fill(7, 10, 99), Assert.Single(first.Reports));
+        Assert.Equal(new Fill(7, 10, 99, "actual"), Assert.Single(first.Reports));
         var last = Snapshot(first.State, Counts(80, 30, 20));
         var ended = End(last.State);
         if (replay == "missing") Assert.Equal(new TurnEnded(7, "yielded"), Assert.Single(ended.Reports));
@@ -171,16 +171,18 @@ public sealed class UsageTests : Rows
         Assert.IsType<Malformed>(End(bad.State).Reports.First());
         var live = Codec.Read(Begin().State, JsonSerializer.Serialize(new { method = "thread/tokenUsage/updated",
             @params = new { threadId, turnId, tokenUsage = new { total = new { }, last = Counts(8, 1, 2), modelContextWindow = 99 } } }));
-        Assert.Equal(new Fill(7, 10, 99), Assert.Single(live.Reports.OfType<Fill>()));
+        Assert.Equal(new Fill(7, 10, 99, "actual"), Assert.Single(live.Reports.OfType<Fill>()));
         Assert.Single(live.Reports.OfType<Malformed>());
     }
 
     [Fact]
     public void Overflow_overwrites_totals_and_leaves_the_whole_turn_unknown()
     {
-        var previous = Snapshot(Begin().State, Counts(50, 20, 12));
+        var route = Codec.Read(Begin().State, Event("ModelReroutedNotification",
+            new { threadId, turnId, fromModel = "actual", toModel = "other", reason = "highRiskCyberActivity" }));
+        var previous = Snapshot(route.State, Counts(50, 20, 12));
         var overwritten = Snapshot(previous.State, Counts(0, 0, 0, 99));
-        Assert.Equal(new Fill(7, 10, 99), Assert.Single(overwritten.Reports));
+        Assert.Equal(new Fill(7, 10, 99, "other"), Assert.Single(overwritten.Reports));
         var end = End(overwritten.State, "failed", Failure("contextWindowExceeded"));
         Assert.Equal(new TurnEnded(7, "overflow"), Assert.Single(end.Reports));
     }

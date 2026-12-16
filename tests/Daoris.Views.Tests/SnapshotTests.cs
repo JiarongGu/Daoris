@@ -279,7 +279,7 @@ public sealed class SnapshotTests
     }
 
     [Fact]
-    public void A_reroute_and_a_compaction_retire_the_previous_fill_in_paints_and_replay()
+    public void The_run_shows_its_models_fill_through_close_and_replay()
     {
         var (views, fold) = ReceiptWatch();
         void Send(SessionFact fact) => fold(fact.ToMessage());
@@ -289,15 +289,17 @@ public sealed class SnapshotTests
         Send(new TurnStarted("s", 1, 1, 1));
         Send(new TurnRan("s", 1, 1, new(1, "p", null, "first", null)));
         views.Open(new("session/s"));
-        foreach (SessionFact change in new SessionFact[] { new TurnRan("s", 1, 1, new(1, "p", null, "second", null)), new Compacted("s", 1, 1) })
-        {
-            Send(new Filled("s", 1, new(1, 20, 100)));
-            Assert.NotNull(views.Paint()!.Upsert.Single(r => r.Kind == "run").Evidence.Fill);
-            Send(change);
-            Assert.Null(views.Paint()!.Upsert.Single(r => r.Kind == "run").Evidence.Fill);
-            views.Open(new("home"));
-            Assert.Null(views.Open(new("session/s")).Rows.Single(r => r.Kind == "run").Evidence.Fill);
-        }
+        var fill = new Filled("s", 1, new(1, 20, 100, "second"));
+        Send(fill);
+        Assert.Null(views.Open(new("session/s")).Rows.Single(r => r.Kind == "run").Evidence.Fill);
+        Send(new TurnRan("s", 1, 1, new(1, "p", null, "second", null)));
+        Assert.Equal("second", views.Paint()!.Upsert.Single(r => r.Kind == "run").Evidence.Fill?.Live.Model);
+        Send(new Filled("s", 1, new(1, 40, 200, "first")));
+        Send(new TurnEnded("s", 1, 1, null, "yielded"));
+        Send(new RunClosed("s", 1, "park", RunCause.Runtime));
+        Assert.Equal(fill.Live.Tokens, views.Paint()!.Upsert.Single(r => r.Kind == "run").Evidence.Fill?.Live.Tokens);
+        views.Open(new("home"));
+        Assert.Equal(fill.Live.Tokens, views.Open(new("session/s")).Rows.Single(r => r.Kind == "run").Evidence.Fill?.Live.Tokens);
     }
 
     [Fact]

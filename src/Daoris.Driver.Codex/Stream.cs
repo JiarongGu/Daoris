@@ -37,7 +37,8 @@ public sealed partial class Codec
             if (Current.Id is not null) Bind(id);
             return;
         }
-        if (turnId != null && method is not ("turn/started" or "turn/completed"))
+        if (turnId != null && method is not ("turn/started" or "turn/completed")
+            && !(method == "model/rerouted" && state.Turn is null))
         {
             if (!Current.Accepted) throw new Broken("event before turn/start reply");
             Bind(turnId);
@@ -96,7 +97,6 @@ public sealed partial class Codec
                         break;
                     case "thread/compacted": Compacted(); break;
                     case "model/rerouted":
-                        Current = Current with { ReroutedFrom = p.Name("fromModel") };
                         Observe(p.Name("toModel"), state.Effort);
                         break;
                     case "error":
@@ -131,11 +131,7 @@ public sealed partial class Codec
         if (state.Turn is { Confirmed: true }) Evidence();
     }
 
-    void Evidence()
-    {
-        reports.Add(new Ran(Current.Number, "codex", null, state.Model, state.Effort) { ReroutedFrom = Current.ReroutedFrom });
-        Current = Current with { ReroutedFrom = null };
-    }
+    void Evidence() => reports.Add(new Ran(Current.Number, "codex", null, state.Model, state.Effort));
 
     void Compacted()
     {
@@ -217,13 +213,13 @@ public sealed partial class Codec
                 "failed" => TurnEnded.ProviderFailure(Current.Number, "failed"),
                 _ => throw new JsonException()
             };
-            end = Current.Failure ?? end;
         }
         catch (Exception e) when (InvalidData(e))
         {
             reports.Add(new Malformed(line));
             end = TurnEnded.ProviderFailure(Current.Number, "invalid turn/completed outcome");
         }
+        end = Current.Failure ?? end;
         Flush();
         Account(end.Reason == "overflow");
         state = state with { ReplayTurns = null };

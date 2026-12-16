@@ -224,7 +224,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
 
         public void Text(string text, int? tokens = null) => Report(new Report.Text(running, text, tokens));
         public void Thought(string text, int? tokens = null) => Report(new Report.Thought(running, text, tokens));
-        public void Fill(long tokens, int window) => Report(new Report.Fill(running, tokens, window));
+        public void Fill(long tokens, int window, string? model = null) => Report(new Report.Fill(running, tokens, window, model ?? driver.Ran.Model!));
         public void End(string reason, string? detail = null)
         {
             var end = new Report.TurnEnded(running, reason, detail);

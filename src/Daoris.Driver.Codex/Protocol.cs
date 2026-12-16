@@ -45,7 +45,6 @@ internal sealed record TurnState(int Number, string ClientId)
     internal bool Accepted { get; init; }
     internal bool InterruptRequested { get; init; }
     internal bool Confirmed { get; init; }
-    internal string? ReroutedFrom { get; init; }
     internal bool Compacted { get; init; }
     internal Report.TurnEnded? Failure { get; init; }
     internal Counts? Latest { get; init; }

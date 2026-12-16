@@ -104,22 +104,26 @@ public sealed record Session(string Id)
     internal bool NeedsConsumer => Serves || !Questions.IsEmpty || HasChildren || Limits.Wait is not null;
     internal bool CanRelease => !Resident && Listening && !NeedsConsumer && !Busy;
     public Report.Ran? Ran { get; init; }
-    public Report.Fill? Live { get; internal init; }
-    // Work evidence survives turn end and reopening the same cast. A summary has its own window.
+    // A measurement can precede confirmation. Capacity follows the model across runs,
+    // while the token count belongs to one run and expires on compaction.
+    ImmutableDictionary<string, (int Window, SessionFact.Filled? Reading)> Windows { get; init; }
+        = ImmutableDictionary<string, (int, SessionFact.Filled?)>.Empty;
     string? WorkModel { get; init; }
-    bool Rerouted { get; init; }
-    int? Capacity { get; init; }
-    int? SmallestWindow { get; init; }
+    public SessionFact.Filled? Measurement => WorkModel is { } model && Windows.GetValueOrDefault(model).Reading is { } reading
+        && reading.Run == Run ? reading : null;
+    public Report.Fill? Live => Measurement?.Live;
     internal SessionFact.RunOpened? LastWork => Runs.LastOrDefault(r => r.Summary is null);
     internal int? LimitFor(Cast cast, int reserve, Card? card)
     {
-        var same = LastWork?.Cast == cast;
-        if (same && Capacity is { } measured) return measured - reserve;
-        if (!same || !Rerouted) return card?.Resolve(cast.Model)?.Window - reserve;
-        var window = card?.Resolve(WorkModel)?.Window
-            ?? (card?.Models ?? []).Select(m => m.Window).Append(SmallestWindow).Min();
-        return window - reserve;
+        var model = LastWork?.Cast == cast ? WorkModel ?? cast.Model : cast.Model;
+        return (model is not null && Windows.TryGetValue(model, out var measured) ? measured.Window : card?.Resolve(model)?.Window) - reserve;
     }
+
+    Session Compacted() => this with
+    {
+        Windows = Windows.ToImmutableDictionary(p => p.Key, p => (p.Value.Window, (SessionFact.Filled?)null)),
+        Resume = null,
+    };
     public ImmutableList<string> Fragments { get; init; } = [];
     public ImmutableDictionary<ActId, OpenAct> Open { get; init; } = ImmutableDictionary<ActId, OpenAct>.Empty;
     public string? Result { get; init; }
@@ -166,11 +170,8 @@ public sealed record Session(string Id)
             Limits = s.Limits.Start(s.EntryAt(t.Input).Kind == Entry.Reset),
         },
         ({ } s, SessionFact.TurnRan r) => s.Observe(s.Refine(r.Ran, r.FullTier)),
-        ({ } s, SessionFact.Filled f) => s.Summarising ? s : s with
-        {
-            Live = f.Live, Capacity = f.Live.Window, SmallestWindow = Math.Min(s.SmallestWindow ?? f.Live.Window, f.Live.Window),
-        },
-        ({ } s, SessionFact.Compacted) => s with { Live = null, Resume = null, Covered = [] },
+        ({ } s, SessionFact.Filled f) => s.Summarising ? s : s with { Windows = s.Windows.SetItem(f.Live.Model, (f.Live.Window, f)) },
+        ({ } s, SessionFact.Compacted) => s.Compacted() with { Covered = [] },
         ({ } s, SessionFact.Trimmed t) => s.Trim(t),
         ({ } s, SessionFact.Limited hit) => s with { Limits = s.Limits with { Reported = hit } },
         ({ } s, SessionFact.Waiting wait) => s with { Limits = s.Limits with { Wait = wait } },
@@ -200,7 +201,7 @@ public sealed record Session(string Id)
         ({ } s, SessionFact.RunWaiting w) => s with { ExitWaitRun = w.Run },
         ({ } s, SessionFact.RunClosed c) => s.CloseOffers() with
         {
-            Resident = false, ExitWaitRun = null, Run = c.Run, Live = null,
+            Resident = false, ExitWaitRun = null, Run = c.Run,
             Launches = s.Launches.RemoveAll(l => l.Fact.Run == c.Run),
             Cuts = c.Cause switch { RunCause.Death => s.Cuts + 1, RunCause.Lost => 0, _ => s.Cuts },
         },
@@ -213,7 +214,7 @@ public sealed record Session(string Id)
     public static Session FoldStatus(Session? was, SessionFact fact, long seq)
     {
         if (was != null && fact is SessionFact.Streamed or SessionFact.Trimmed or SessionFact.Malformed
-            or SessionFact.Used or SessionFact.AccountUsed) return was;
+            or SessionFact.Used or SessionFact.AccountUsed or SessionFact.Filled) return was;
         var next = Fold(was, fact, seq);
         var entries = next.Entries;
         if (entries.Count > 1 && (entries != was?.Entries || next.Waiting != was.Waiting || next.Offers != was.Offers))
@@ -255,12 +256,10 @@ public sealed record Session(string Id)
     Session Opened(SessionFact.RunOpened opening)
     {
         var seed = opening.Window.SelectMany(span => span.Numbers()).ToImmutableList();
-        var keepWindow = opening.Summary is not null || LastWork?.Cast == opening.Cast;
         return this with
         {
-            Resident = true, Run = opening.Run, Runs = Runs.Add(opening), Live = null, OpeningWork = false, ExitWaitRun = null,
-            Capacity = keepWindow ? Capacity : null, WorkModel = keepWindow ? WorkModel : null,
-            Rerouted = keepWindow && Rerouted, SmallestWindow = keepWindow ? SmallestWindow : null,
+            Resident = true, Run = opening.Run, Runs = Runs.Add(opening), OpeningWork = false, ExitWaitRun = null,
+            WorkModel = opening.Summary is not null || LastWork?.Cast == opening.Cast ? WorkModel : opening.Cast.Model,
             Limits = Limits.Open(opening),
             Resume = opening.Summary is null ? opening : null,
             Covered = opening switch
@@ -289,9 +288,9 @@ public sealed record Session(string Id)
         int? RewriteNumber(int n) => replace.GetValueOrDefault(n, n);
         ImmutableList<int> Rewrite(ImmutableList<int> numbers) => [.. numbers.Select(RewriteNumber).OfType<int>().Distinct()];
         var delivered = Rewrite(Delivered);
-        return next with
+        return next.Compacted() with
         {
-            Entries = entries.ToImmutable(), Delivered = delivered, Resume = null, Live = null,
+            Entries = entries.ToImmutable(), Delivered = delivered,
             Covered = Covered == Delivered ? delivered : Rewrite(Covered),
             Offers = Offers.ToImmutableSortedDictionary(p => p.Key, p => p.Value.Input is { } input
                 ? p.Value with { Input = RewriteNumber(input) } : p.Value),
@@ -327,14 +326,10 @@ public sealed record Session(string Id)
         };
     }
 
-    Session Observe(Report.Ran ran)
+    Session Observe(Report.Ran ran) => this with
     {
-        var next = this with { Ran = ran };
-        if (Summarising || ran.Model is null) return next;
-        if (ran.ReroutedFrom is null && (WorkModel is null || WorkModel == ran.Model))
-            return next with { WorkModel = ran.Model };
-        return next with { WorkModel = ran.Model, Rerouted = true, Capacity = null, Live = null };
-    }
+        Ran = ran, WorkModel = Summarising ? WorkModel : ran.Model ?? WorkModel,
+    };
 
     Report.Ran Refine(Report.Ran evidence, bool fullTier) => evidence with
     {

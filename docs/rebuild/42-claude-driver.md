@@ -273,7 +273,7 @@ The first evidence of delivery produces `Ran`. Later evidence can refine the mod
 result ends the turn even without an input stamp, as on interruption or older CLIs.
 An unstamped result alone cannot confirm delivery. The turn totals come from `result.usage`.
 Malformed optional usage produces `Malformed` and no totals. A valid result still ends the turn.
-Only live `context_usage` supplies `Fill` with both the used tokens and the window size.
+Only live `context_usage` supplies `Fill` with the assistant message's model, used tokens and window size.
 
 Rate limits belong to the run and never start a turn. Each `rate_limit_event` reports
 `Quota` with its status and any reset, overage status, utilization and window type.

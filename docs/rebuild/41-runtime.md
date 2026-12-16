@@ -244,13 +244,13 @@ estimated and live fill, each opening's cast and sent ranges, and compactions.
 
 `RunPlan.cs` selects the named model or the first on the card. A driver can accept an
 explicit name for the provider to check at launch. An empty catalogue supplies no default.
-The latest work `Fill` for the same cast and observed model supplies capacity, including on reopen.
-The first observed work model resolves an alias only in the absence of a reroute.
-A reroute or a later change of model clears the live count and measured capacity.
-Until another `Fill`, use the card window of the observed model. If that window is
-unknown, use the smallest window on the card or measured for this cast, whichever
-is smaller. A summary has no part in that history. Without a known window let the
-provider judge overflow. Both pressure and the hard limit use capacity less
+Keep the last measured window per work model, even when `Fill` precedes `Ran`.
+The observed model selects the measurement, including on reopening the same cast.
+Until measured, use that model's window on the card. After a reroute to a model
+neither measured nor on the card, Daoris makes no admission or compaction judgment
+by guess. Until the first fill, the provider's own overflow or compaction is the
+truth for that turn. A summary has no part in the work measurements.
+Both pressure and the hard limit use capacity less
 `Policy.Reserve` (4,096 tokens). Native entries use reported counts where available and
 otherwise round each piece up at one token per four UTF-8 bytes. Plain seeds count the whole
 rendering including labels and separators. Calls stay paired with their result or cut-off.
@@ -332,14 +332,14 @@ Quota, limits, provider compaction and diagnostics belong to the run.
   | Report | Where it goes |
   |---|---|
   | `Ready(mark, tree?, seeded, windowsSandbox?)` | The opening with its mark, launched tree, seed confirmation and effective Windows sandbox level where applicable |
-  | `Ran(turn, provider, account, model, effort)` | Each observation in `turn.ran`. An explicit reroute names the previous model in `reroutedFrom`. A driver declaring `ReportsFullTier` replaces the model and effort together, even when a field becomes unknown. Other drivers can supply one field at a time. The fact carries this distinction through replay. |
+  | `Ran(turn, provider, account, model, effort)` | Each observation in `turn.ran` selects the reported work model without changing any measurement. A driver declaring `ReportsFullTier` replaces the model and effort together, even when a field becomes unknown. Other drivers can supply one field at a time. The fact carries this distinction through replay. |
   | `Partial(turn, part)`, `Text(turn, said, tokens?)`, `Thought(turn, content, tokens?)` | Live text to the stream, completed texts and thoughts to entries by the agent |
   | `SayTaken(entry)` | `context.taken` records the provider's confirmation of this offer |
-  | `SayNotTaken(entry)` | `context.deferred` puts that entry back among waiting inputs even if the turn has just ended |
+  | `SayNotTaken(entry)` | For an open offer, `context.deferred` puts that entry back among waiting inputs even if the turn has just ended |
   | `ActProposed`, `ActDone` | The intent and the provider's own outcome |
   | `Usage(turn, input, output)` | `turn.usage` with the turn's totals so far, excluding cache tokens |
   | `Quota(status, resets?, overage?, utilization?, window?)` | `account.usage` with the run's account and the reading |
-  | `Fill(turn, tokens, window)` | `context.fill` with the live count and capacity. Only work counts towards session fill, cleared on model change, compaction or close |
+  | `Fill(turn, tokens, window, model)` | `context.fill` with the measured model, live count and capacity. Only the selected work model's count applies to this run. Compaction retires the count and keeps the capacity. |
   | `ProviderCompacted` | `context.compacted` records where the provider compacted |
   | `LimitHit(account?, resets?)` | `account.limited` with the reported or cast account and any known reset |
   | `Malformed(raw)` | `run.malformed` keeps the line whole |

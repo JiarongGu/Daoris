@@ -55,7 +55,7 @@ public static partial class Machine
         if (after.Limits.Moving is not null && after.State == Starting)
             return new([.. facts], [new Do.Leave(), Prepare(after)]);
         if (after.State == Starting)
-            return Between(after with { Live = s.Live }, [.. facts], [], budget, admitted: true);
+            return Between(after, [.. facts], [], budget, admitted: true);
         if (after.State == WaitingOnPerson)
         {
             Do leave = after.Limits.Current is not null && after.CanRelease ? new Do.Release() : new Do.Leave();

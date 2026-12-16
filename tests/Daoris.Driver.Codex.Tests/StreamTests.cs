@@ -61,6 +61,16 @@ public sealed class StreamTests : Rows
     }
 
     [Fact]
+    public void A_reroute_without_a_live_turn_can_precede_the_next_confirmation()
+    {
+        var idle = Codec.Read(Open().State, Event("ModelReroutedNotification",
+            new { threadId, turnId, fromModel = "actual", toModel = "replacement", reason = "highRiskCyberActivity" }));
+        Assert.Empty(idle.Reports);
+        var user = Item(Begin(idle.State).State, new { type = "userMessage", id = "user", clientId = "client", content = Array.Empty<object>() });
+        Assert.Equal("replacement", Assert.IsType<Ran>(Assert.Single(user.Reports)).Model);
+    }
+
+    [Fact]
     public void A_reroute_before_the_user_echo_reopens_with_the_replacement_models_limit()
     {
         var route = Codec.Read(Begin().State, Event("ModelReroutedNotification",
@@ -96,7 +106,7 @@ public sealed class StreamTests : Rows
         Assert.Empty(Item(confirmed.State, User("client")).Reports);
         var routed = Codec.Read(confirmed.State, Event("ModelReroutedNotification",
             new { threadId, turnId, fromModel = "actual", toModel = "replacement", reason = "highRiskCyberActivity" }));
-        Assert.Equal(new Ran(7, "codex", null, "replacement", "medium") { ReroutedFrom = "actual" }, Assert.Single(routed.Reports));
+        Assert.Equal(new Ran(7, "codex", null, "replacement", "medium"), Assert.Single(routed.Reports));
         var next = Codec.Turn(End(routed.State).State, 8, new(2, Entry.Message, "again"), "next");
         Assert.Equal("again", Request(next, "TurnStartParams").GetProperty("input")[0].GetProperty("text").GetString());
         var late = Codec.Say(next.State, 7, new(3, Entry.Message, "late"), "late");
@@ -143,14 +153,20 @@ public sealed class StreamTests : Rows
         Assert.Equal(reason == "limited" ? 2 : 1, reports.Length);
     }
 
-    [Fact]
-    public void A_malformed_completion_for_the_bound_turn_ends_it_once_and_frees_the_next_turn()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_malformed_completion_ends_once_and_keeps_a_definitive_failure(bool limited)
     {
         var raw = JsonSerializer.Serialize(new { method = "turn/completed", @params = new { threadId, turn = WireTurn("unknown") } });
-        var result = Codec.Read(Begin().State, raw);
+        var state = Begin().State;
+        if (limited) state = Codec.Read(state, Event("ErrorNotification",
+            new { threadId, turnId, error = Failure("usageLimitExceeded"), willRetry = false })).State;
+        var result = Codec.Read(state, raw);
         Assert.Equal(new Malformed(raw), result.Reports.First());
         var end = Assert.IsType<TurnEnded>(result.Reports.Last());
-        Assert.Equal((7, "providerFailed"), (end.Turn, end.Reason));
+        Assert.Equal((7, limited ? "limited" : "providerFailed"), (end.Turn, end.Reason));
+        Assert.Equal(limited, result.Reports.OfType<LimitHit>().Any());
         Assert.Empty(Codec.Read(result.State, raw).Reports);
         Assert.Equal(new TurnEnded(8, "yielded"), Assert.Single(End(Begin(result.State, 8, "next").State, id: "next").Reports));
     }
