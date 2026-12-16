@@ -19,9 +19,16 @@ public sealed partial class Codec
         if (method == "item/tool/call")
         {
             if (p.Has("namespace") || !state.Launch.Doors.TryGetValue(p.Name("tool"), out var door)) throw new JsonException();
-            var input = state.Launch.Start.Doors[door].ReadInput(p.GetProperty("arguments"));
             var call = p.Name("callId");
             Identify(call, "dynamicToolCall");
+            var arguments = p.GetProperty("arguments");
+            string input;
+            try { input = state.Launch.Start.Doors[door].ReadInput(arguments); }
+            catch (JsonException error)
+            {
+                lines.Add(ToolResult(rpc, ActEnd.Refused, error.Message));
+                return;
+            }
             var act = Propose("door:" + call, ActClass.Door, input, door);
             Current = Current with { Pending = Current.Pending.Add(act, rpc) };
             return;
@@ -55,12 +62,13 @@ public sealed partial class Codec
     {
         if (state.Stage != Stage.Ready || state.Turn is not { } turn || !turn.Pending.TryGetValue(act, out var id))
             return new(state, [], []);
-        var line = JsonSerializer.Serialize(new
-        {
-            id, result = new { success = end == ActEnd.Done, contentItems = new[] { new { type = "inputText", text } } }
-        });
-        return new(state with { Turn = turn with { Pending = turn.Pending.Remove(act) } }, [], [line]);
+        return new(state with { Turn = turn with { Pending = turn.Pending.Remove(act) } }, [], [ToolResult(id, end, text)]);
     }
+
+    static string ToolResult(JsonElement id, ActEnd end, string text) => JsonSerializer.Serialize(new
+    {
+        id, result = new { success = end == ActEnd.Done, contentItems = new[] { new { type = "inputText", text } } }
+    });
 
     ActId Propose(string key, ActClass of, string input, string? door = null)
     {

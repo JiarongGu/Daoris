@@ -174,10 +174,14 @@ Promote `write` only at an enabled Windows sandbox level where a person-started 
 
 ### Doors
 
-Offer one `type: function` in `thread/start.dynamicTools` per `RunStart` door. Keep a reversible
+Offer one `type: function` in `thread/start.dynamicTools` per `RunStart` door with its
+`name`, `description` and `inputSchema`. Keep a reversible
 table of wire names. Keep names such as `ask` and `hand_back` intact and assign aliases outside
 the offered set to names that need one. The server request `item/tool/call` names the thread, `turnId`, `callId`,
-`tool` and `arguments`. Resolve the door and propose `ActProposed(Door)`. Hold the request for
+`tool` and `arguments`. Resolve the door and check the arguments through
+[`RunDoor.ReadInput`](41-runtime.md#the-driver-interface). A mismatch gets an immediate
+`success: false` with the reason as `inputText`, without proposing an act.
+For a valid call propose `ActProposed(Door)` with the returned body. Hold the request for
 `Result` and reply with `{success, contentItems: [{type: inputText, text}]}`. Retire outstanding
 requests on `serverRequest/resolved`.
 
@@ -243,7 +247,7 @@ provider changes. The window [shows the receipts](46-thin-window.md#delivery-rec
 
 Seed in plain text with the first input [as Claude does](42-claude-driver.md#the-window-and-its-mark),
 with `Ready.Seeded = false`. The mark pairs the thread id with a fingerprint of the offered
-doors and launch settings. Check the fingerprint before launching, then compare the recorded
+doors, including their descriptions and schemas, and launch settings. Check the fingerprint before launching, then compare the recorded
 sandbox level with the one from `config/read`. Refuse a change with `MarkRefusedException`
 because resume has no tools field. Otherwise send `thread/resume` with `threadId` and the matching
 settings. Only the current mark shape is read (D2). Older builds over a purged store are unsupported.
