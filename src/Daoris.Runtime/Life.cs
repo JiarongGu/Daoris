@@ -335,7 +335,7 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
 }
 
 record Receipt(Read Read, ITimer? Renewal);
-/// <summary>A verb the person asked, as its request was read, with the preparation it interrupted in this inbox.</summary>
+/// <summary>A verb as its request was read, with the preparation it interrupted in this inbox.</summary>
 sealed record Asked(Read Read, Verb Verb, ITimer? Renewal) : Receipt(Read, Renewal)
 {
     public Do? Interrupted { get; set; }

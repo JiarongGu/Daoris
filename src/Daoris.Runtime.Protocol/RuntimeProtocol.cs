@@ -13,8 +13,10 @@ public static class RuntimeProtocol
     /// A request the runtime's group takes and does not serve yet is answered refused, its text the sentence.</summary>
     public const string Start = "session.start@1", Started = "session.started@1", Refused = "runtime.refused@1";
     public const string Context = "session.context@1", ContextShown = "session.window@1";
-    /// <summary>The person's verbs, each about the session its subject names: a message said to it, its body; its running turn interrupted; the session
-    /// stopped; a stopped one resumed. Each is answered done once it is carried out, or refused with the sentence its session's state gives.</summary>
+    /// <summary>Say carries the words alone. The runtime attributes them to the window's person, a service or a session.</summary>
+    public const string Person = "person", ServicePrefix = "service:", SessionPrefix = "session:";
+    /// <summary>Each verb names the session as subject. The reply is done or a refusal with a reason.
+    /// A competing Start or Resume also names the writing session in holder.</summary>
     public const string Say = "session.say@1", Interrupt = "session.interrupt@1", Stop = "session.stop@1", Resume = "session.resume@1",
         CarriedOut = "runtime.done@1";
     public const string Requested = "session.requested@1", Opened = "session.opened@1", Entered = "context.entry@1",

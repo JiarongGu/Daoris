@@ -29,7 +29,8 @@ static class SessionContext
         Author = item.Entry.Kind switch
         {
             Entry.Instructions => "configuration",
-            Entry.Brief or Entry.Message => "person",
+            Entry.Brief => Protocol.RuntimeProtocol.Person,
+            Entry.Message => item.Entry.From,
             Entry.Said or Entry.Partial or Entry.Thought or Entry.Summary => "agent",
             Entry.ActResult => item.Entry.Call?.Door ?? "provider",
             _ => "runtime",

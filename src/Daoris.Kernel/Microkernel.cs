@@ -398,8 +398,15 @@ public sealed class Microkernel : IAsyncDisposable
         }
     }
 
-    Read Reading(Take take, CancellationToken ended, DateTimeOffset now) => new(store.Get(take.Seq)!, take.Pos, take.Receipt, take.Attempt,
-        attachments.ForRead(take.Receipt), take.Request, ended, take.Started, take.Group) { RenewAt = now + (take.Until - now) / 2 };
+    Read Reading(Take take, CancellationToken ended, DateTimeOffset now)
+    {
+        var message = store.Get(take.Seq)!;
+        return new(message, take.Pos, take.Receipt, take.Attempt, attachments.ForRead(take.Receipt), take.Request, ended, take.Started, take.Group)
+        {
+            Sender = message.From is { } id ? state.Consumers[id] : null,
+            RenewAt = now + (take.Until - now) / 2,
+        };
+    }
 
     /// <summary>One range per turn, even for a sparse watch. Later broadcasts already have
     /// higher positions in the same reading. Give renewals a turn before the next range.</summary>

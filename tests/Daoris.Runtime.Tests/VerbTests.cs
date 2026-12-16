@@ -369,8 +369,9 @@ public sealed class VerbTests
         var driver = new Scripted(Rig.Provider, hold.Task, handsBack: false, midTurn: midTurn);
         await using var rig = await Rig.Open(drivers: driver);
         var id = await rig.Running();
-        var sender = midTurn ? rig.HalHandle : (await rig.Service.AttemptAsync(id).WaitAsync(Patience.Token))!.Agent;
-        var from = midTurn ? "service:hal" : $"session:{id}";
+        var other = midTurn ? null : await rig.Running("other");
+        var sender = other is null ? rig.HalHandle : (await rig.Service.AttemptAsync(other).WaitAsync(Patience.Token))!.Agent;
+        var from = other is null ? "service:hal" : $"session:{other}";
         const string body = """{"from":"person","text":"test it"}""";
         var request = new Message(Say, id)
         {
@@ -385,7 +386,7 @@ public sealed class VerbTests
         var live = midTurn ? driver.Heard.Single() : driver.Turns.Last().Input;
         Assert.Contains(from, live.Text);
         var entry = Assert.IsType<SessionFact.Entered>(SessionFact.Read(fact.Message)).Entry;
-        Assert.Contains(from, Window.Assemble([entry], [1]).Plain());
+        Assert.Contains(from, Window.Assemble([entry with { N = 1 }], [1]).Plain());
         var context = Rig.Body((await rig.Call(Context, id)).Reply!)["entries"]!.AsArray();
         Assert.Equal(from, context.Single(e => e!["text"]?.ToString() == body)!["author"]?.ToString());
     }

@@ -57,7 +57,8 @@ public sealed record WindowChange(long Stream, ChangeMsg Change);
 public sealed record ContextRequest(string Session);
 public sealed record ContextEntry(int N, string Source, string Text, long Size, int? Reference)
 {
-    public Words Words => new($"views.entry.{Source}");
+    public string? Author { get; init; }
+    public Words Words => Words.Author(Source, Author);
     public Words? State { get; init; }
 }
 public sealed record ContextReply(IReadOnlyList<ContextEntry> Entries, IReadOnlyList<ContextEntry> Waiting,

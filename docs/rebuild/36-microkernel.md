@@ -107,7 +107,8 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   `Handle.ReadAsync` waits until the consumer may read something, the loop steps its take, and the reader has a `Read`
   once the batch commits. Cancelling the wait before the take returns no message. A racing committed
   take still reaches the reader, which must settle it. Direct takes of non-requests stay in memory. A read gives the message, its read position, group if any,
-  receipt (unique across runs for recorded takes), the how-many-th read it is, what its sender attached, whether it is the take of a request
+  receipt (unique across runs for recorded takes), the how-many-th read it is, the recorded sender
+  with its attributes at read time, what it attached, whether it is the take of a request
   (`Read.Request`; a watching group's read, which takes nothing and has no receipt, is not), and for that take a token.
   A taking group's limit counts both outstanding takes and given-back messages. A take still counts if
   its request ends first. At a limit of one a message given back holds the group until its time. The

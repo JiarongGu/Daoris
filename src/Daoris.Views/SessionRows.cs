@@ -66,7 +66,7 @@ sealed class SessionRows
 
         void EntryRow(Entry entry, Evidence? source = null)
         {
-            var row = Item("entry", $"{entry.N}", new($"views.entry.{entry.Kind}")) with
+            var row = Item("entry", $"{entry.N}", Words.Author(entry.Kind, entry.From)) with
             {
                 Text = entry.Text, Evidence = (source ?? evidence) with { Entry = entry },
             };

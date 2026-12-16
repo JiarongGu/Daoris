@@ -6,10 +6,10 @@ namespace Daoris.Runtime;
 
 public enum WorkTake { None, Direct, Role, Lost }
 
-/// <summary>What the person asks of a session (note 41): say, interrupt, stop, resume or change the limit policy.</summary>
+/// <summary>What a caller asks of a session (note 41).</summary>
 public abstract record Verb
 {
-    public sealed record Say(string Text, string? OperationId = null) : Verb;
+    public sealed record Say(string Text, string From = Protocol.RuntimeProtocol.Person, string? OperationId = null) : Verb;
     public sealed record Interrupt : Verb;
     public sealed record Stop : Verb;
     public sealed record Resume : Verb;

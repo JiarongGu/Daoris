@@ -20,6 +20,13 @@ public sealed record Words(string Key, IReadOnlyDictionary<string, string>? Args
 {
     internal static readonly Words ExitWait = new("state.waiting-for-exit");
     internal static readonly Words Queued = new("status.queued"), Offered = new("status.offered");
+    internal static Words Author(string kind, string? from)
+    {
+        if (kind == Entry.Message && from?.Split(':', 2) is [var sender, var name])
+            return new($"views.entry.{sender}", new Dictionary<string, string> { ["name"] = name });
+        return new($"views.entry.{kind}");
+    }
+
     internal static Words Waiting(SessionFact.Waiting wait) => new(wait.Probe ? "views.probe" : "views.reset");
     internal static Words Status<T>(T value) where T : struct, Enum =>
         new($"status.{System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(value.ToString())}");

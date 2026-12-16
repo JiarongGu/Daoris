@@ -72,6 +72,7 @@ export interface ChangeMsg {
 }
 
 export interface ContextEntry {
+  author?: string;
   n: number;
   reference?: number;
   size: number;
@@ -316,6 +317,7 @@ export interface TurnEnded {
 export interface Entry {
   act?: ActId;
   call?: Call;
+  from?: string;
   kept?: string;
   kind: string;
   n: number;

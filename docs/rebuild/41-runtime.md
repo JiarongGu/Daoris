@@ -34,7 +34,7 @@ Start in [Machine.cs](../../src/Daoris.Runtime/Machine.cs). `On` routes group pr
 of ordered facts and actions. `Vocabulary.cs` defines `Verb`, `Input` and `Do`.
 
 `Life.cs` gives each session one inbox across attempts. It orders admissions, calls, driver reports,
-timers and the person's verbs. One list holds deferred inputs in arrival order.
+timers and callers' verbs. One list holds deferred inputs in arrival order.
 The life takes the oldest eligible item. A verb in hand holds later verbs, a close
 holds replacement and a pending exit notice holds proof. Messages and outcomes
 can still reach the fold during cleanup.
@@ -97,7 +97,7 @@ A summary takes its own prompt and leaves this queue alone.
 | Input | How it arrives | When it runs |
 |---|---|---|
 | Brief | Pinned with instructions at opening or the first input, whichever comes first | First work turn after the instructions |
-| Message | `session.say` records the body and answers the person | Next eligible turn if no offer was made. For an offered message, follow the [mid-turn rules](#mid-turn-offers) |
+| Message | [Send](#the-persons-verbs) records the words and sender and answers the caller | Next eligible turn if no offer was made. For an offered message, follow the [mid-turn rules](#mid-turn-offers) |
 | Question | `Work.cs` accepts a role or direct request, keeping its sequence and group | A parked reader needs a place now for role work. Direct work can queue for admission |
 | Answer | `session.answered` carries `Answer to <id>` and the reply, refusal, timeout or interruption | Between turns, waking an idle reader |
 | Helper result | `Completion.cs` pairs the child's close with the parent's act and queues `Helper <id>` with the result or failure | Like an answer, including after a stopped parent resumes |
@@ -138,7 +138,12 @@ sessions refuse verbs. Stopping and stopped sessions can offer only Resume.
   bars it. The life holds it through settlement and checks again before preparing the next
   attempt from `Stopped`. It answers at opening. A preparation refusal leaves the session
   stopped. Resume adds no input.
-- **Send** uses `Verb.Say` (`session.say@1`). The message entry keeps the request key as
+- **Send** uses `Verb.Say` (`session.say@1`). The runtime stamps `from` on the verb and
+  entry from the [kernel read](36-microkernel.md#the-kernel). The window charter member
+  gives `person`, other members `service:<name>`, a session or helper `session:<id>`
+  and an unnamed consumer `consumer:<id>`. The request supplies only the words. Keep them
+  verbatim and label other senders for the agent on turns, offers and plain seeds.
+  The context reports the stamp as `author`. The entry keeps the request key as
   `operationId` so the [page](46-thin-window.md#presses) can confirm recording from the
   transcript. During a limit wait the message itself wakes the session and supplies the
   next input. Only the runtime supplies a reset or continuation.
@@ -169,7 +174,7 @@ with its own instructions and brief. [Note 44](44-limits.md#which-account-runs) 
 
 `Completion.cs` lets a helper yield its last completed text when no work, offer, question,
 door or child remains. A person's stop or interrupt during a turn holds that return until a
-person's message arrives or a queued one starts a turn. Other unsuccessful ends can fail the
+person's message arrives or a queued message from the person starts a turn. Other unsuccessful ends can fail the
 helper. Stopping the child leaves it resumable. A parent's stop, completion or failure ends
 unfinished descendants. If a helper is already stopping, settlement also records the
 parent's failure reason and returns the close so both stops can answer. A recorded
@@ -366,7 +371,8 @@ use `@1`. The planned `session.move` and `runtime.drain` currently receive a ref
 
 | Kinds | Made by | Read by |
 |---|---|---|
-| `session.start`, `resume`, `stop`, `interrupt`, `say`, `limit`, `move`, `context` | the window or sessions through doors | the runtime takes |
+| `session.start`, `resume`, `stop`, `interrupt`, `limit`, `move`, `context` | the window or sessions through doors | the runtime takes |
+| `session.say` | the window or a permitted bus caller. No agent door | the runtime takes |
 | `runtime.drain` | the updater | the runtime takes |
 | `session.requested`, `opened`, `state`, `closed`, `stream`, `asked`, `answered`, `run.opening`, `opened`, `waiting`, `closed`, `malformed`, `turn.started`, `ran`, `usage`, `ended` | the runtime | the window watches and the runtime folds |
 | `context.taken`, `context.deferred`, `context.unconfirmed` | the runtime settles [mid-turn offers](#mid-turn-offers) | the window watches and the runtime folds |

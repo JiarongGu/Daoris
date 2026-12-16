@@ -176,7 +176,7 @@ public static partial class Machine
             Verb.Resume => s.State == Stopping ? Nothing : new([], [Prepare(s)]),
             Verb.ChangeLimit change => ChangeLimit(s, change, choice),
             Verb.Say say => Number(s, Entry.Message, say.Text, (ready, entry) =>
-                Then(ready, verb, new SessionFact.Entered(s.Id, entry with { OperationId = say.OperationId },
+                Then(ready, verb, new SessionFact.Entered(s.Id, entry with { From = say.From, OperationId = say.OperationId },
                     midTurn && s.Turning && !s.Summarising ? s.Turn : null), attached)),
             Verb.Interrupt => new([], [new Do.Interrupt(s.Turn)]),
             Verb.Stop => Moved(s, Stopped),

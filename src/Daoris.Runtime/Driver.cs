@@ -97,13 +97,16 @@ public sealed record ActId(int Run, int Turn, string Id);
 /// <summary>The operation paired with its result or cut-off note. Only a result has a known end.</summary>
 public sealed record Call(ActClass Class, string? Door, string Input, ActEnd? End);
 
-/// <summary>One entry of a session's context, numbered when written: its kind (`instructions` or `brief`, each pinned, the agent's `text` or `thought`, the person's
+/// <summary>One entry of a session's context, numbered when written: its kind (`instructions` or `brief`, each pinned, the agent's `text` or `thought`, a caller's
 /// `message`, a `question`, `answer` or `reset`, unfinished `partial` text, `continue`, a summary request or summary, an act's `result`, or its `cutoff` note) and its text. A large result holds its
 /// head and where the whole is kept under Daoris's home or why it could not be kept.</summary>
 public sealed record Entry(int N, string Kind, string Text, string? Kept = null, string? NotKept = null, int? Tokens = null, ActId? Act = null)
 {
     public bool Pinned => Kind is Instructions or Brief;
     public Call? Call { get; init; }
+    public string? From { get; init; }
+    internal bool FromPerson => From == Protocol.RuntimeProtocol.Person;
+    internal Entry ForAgent() => From is null || FromPerson ? this : this with { Text = $"[from {From}]\n{Text}" };
     public string? OperationId { get; init; }
     public int? Reference { get; init; }
     internal long? QuestionId { get; init; }

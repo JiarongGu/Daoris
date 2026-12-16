@@ -79,7 +79,7 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since)
             Queue = [.. PendingInput.States(session).Select(input =>
             {
                 var entry = session.EntryAt(input.Number);
-                return new PendingInput(entry.N, entry.Text, new($"views.entry.{entry.Kind}"), input.State);
+                return new PendingInput(entry.N, entry.Text, Words.Author(entry.Kind, entry.From), input.State);
             })],
             Acts = [.. SessionActs.Offered(session)],
         };

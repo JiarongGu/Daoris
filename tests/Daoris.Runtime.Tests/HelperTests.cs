@@ -623,8 +623,14 @@ public sealed class HelperTests
 
         await using var again = await rig.Restart();
         Assert.DoesNotContain(again.Record(), m => m.Message.Kind == Closed);
+        await again.HalHandle.CallAsync(new Message(Say, helper)
+            { Request = true, Deadline = again.Clock.Now + Rig.Ending, Body = "status" }).WaitAsync(Patience.Token);
+        var turn = await again.Ran(helper, 2);
+        child.Current.End("yielded");
+        var idle = await again.Until(m => m.Seq > turn.Seq && (Rig.Written(Closed, helper)(m) || Rig.Became(helper, SessionState.WaitingOnPerson)(m)));
+        Assert.Equal(Became, idle[^1].Message.Kind);
         Assert.Equal(CarriedOut, (await again.Call(Say, helper, "finish")).Reply?.Message.Kind);
-        Assert.Equal("finish", (await again.Input(helper, 2, child)).Text);
+        Assert.Equal("finish", (await again.Input(helper, 3, child)).Text);
     }
 
     [Fact]

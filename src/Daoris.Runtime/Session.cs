@@ -166,7 +166,7 @@ public sealed record Session(string Id)
             Turn = t.Turn, Turning = true, EndReason = null, LastText = "", NeedsContinuation = false,
             Waiting = s.Waiting.Remove(t.Input), Delivered = s.Delivered.Add(t.Input),
             Inputs = s.Inputs.Add(t.Input),
-            HeldByPerson = s.HeldByPerson && s.EntryAt(t.Input).Kind != Entry.Message,
+            HeldByPerson = s.HeldByPerson && !s.EntryAt(t.Input).FromPerson,
             // An early question stays held while the brief takes its turn.
             TakenQuestion = s.QuestionQueued || s.Continuing || s.Limits.Wait is not null
                 || s.EntryAt(t.Input).Kind == Entry.Reset ? s.TakenQuestion : null,
@@ -368,7 +368,7 @@ public sealed record Session(string Id)
 
     Session Enter(Entry entry, int? turn = null)
     {
-        var next = this with { Entries = Entries.Add(entry), HeldByPerson = HeldByPerson && entry.Kind != Entry.Message };
+        var next = this with { Entries = Entries.Add(entry), HeldByPerson = HeldByPerson && !entry.FromPerson };
         return (entry.Kind, turn) switch
         {
             (Entry.Summarise, _) => next,

@@ -121,7 +121,7 @@ public sealed class Window
 
     internal static string Text(Entry entry)
     {
-        var text = entry.Text;
+        var text = entry.ForAgent().Text;
         if (entry.Reference is { } number) text += $"\n[entry] {number}";
         if (entry.Kept is { } path) text += $"\n[kept] {path}";
         if (entry.NotKept is { } why) text += $"\n[not kept] {why}";
