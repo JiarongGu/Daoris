@@ -45,9 +45,9 @@
         "tests/Daoris.Testing/"
       ],
       "ceiling": {
-        "production": 727,
-        "tests": 2734,
-        "ratio": 3.77
+        "production": 729,
+        "tests": 2740,
+        "ratio": 3.76
       }
     },
     {
@@ -62,8 +62,8 @@
         "tests/Daoris.Hal.Windows.Tests/"
       ],
       "ceiling": {
-        "production": 1872,
-        "tests": 1235,
+        "production": 1910,
+        "tests": 1255,
         "ratio": 0.66
       }
     },
@@ -77,7 +77,7 @@
       ],
       "tests": [],
       "ceiling": {
-        "production": 369,
+        "production": 371,
         "tests": 0,
         "ratio": 0
       }
@@ -283,9 +283,9 @@
         "tests/Daoris.Copies.Windows.Tests/"
       ],
       "ceiling": {
-        "production": 1939,
-        "tests": 71,
-        "ratio": 0.04
+        "production": 610,
+        "tests": 449,
+        "ratio": 0.74
       }
     },
     {
@@ -380,8 +380,8 @@
         "tests/Daoris.Host.Tests/"
       ],
       "ceiling": {
-        "production": 653,
-        "tests": 853,
+        "production": 662,
+        "tests": 862,
         "ratio": 1.31
       }
     },
@@ -497,9 +497,9 @@
         "tools/rebuild/"
       ],
       "ceiling": {
-        "production": 1192,
-        "tests": 1151,
-        "ratio": 0.97
+        "production": 1194,
+        "tests": 1162,
+        "ratio": 0.98
       }
     }
   ],
