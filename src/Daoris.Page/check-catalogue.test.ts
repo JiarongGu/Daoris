@@ -18,3 +18,8 @@ test("the page names a pending program exit in both languages", () => {
   assert.equal(en["state.waiting-for-exit"], "Waiting for program exit");
   assert.equal(zh["state.waiting-for-exit"], "等待程序退出");
 });
+
+test("an earlier grant can be hand-written without a recorded approval", () => {
+  assert.doesNotMatch(en["views.earlierGrant"], /\byou\b|approved/i);
+  assert.doesNotMatch(zh["views.earlierGrant"], /[你您]|批准/);
+});

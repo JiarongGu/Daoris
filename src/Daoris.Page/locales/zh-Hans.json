@@ -84,7 +84,7 @@
   "views.scheduled": "已排期",
   "views.unread": "无人可接收此请求",
   "views.declarationChanged": "权限声明已更改 · 未授予长期权限",
-  "views.earlierGrant": "先前的授权不再匹配。以下是当时批准的声明。",
+  "views.earlierGrant": "先前的授权不再匹配。以下是该授权对应的声明。",
   "views.declined": "已拒绝",
   "views.ended": "请求已结束",
   "views.superseded": "已由新请求取代",
