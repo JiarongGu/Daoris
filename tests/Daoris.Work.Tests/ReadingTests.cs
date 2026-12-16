@@ -225,7 +225,7 @@ public sealed class ReadingTests : IAsyncLifetime
         var folder = await LeaseCopy(false, "abc");
         rig.Store.FailOnce(Start, new Rig.Recorded.Busy());
         await Inspect(folder);
-        await rig.Until(Rig.Written("work.readRetry@1", task)).WaitAsync(until);
+        await rig.Until(Rig.Written("task.readRetry@1", task)).WaitAsync(until);
         if (stop)
         {
             await Ask("stop", new { task });

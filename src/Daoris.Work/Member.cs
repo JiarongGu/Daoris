@@ -13,7 +13,7 @@ public sealed partial class WorkService
         Offered = "task.offered@1", Cleared = "task.cleared@1", Retrying = "task.retrying@1",
         Released = "task.released@1", Returning = "task.returning@1", Returned = "task.returned@1";
     const string Due = "work.due@1";
-    internal const string ReadRetry = "work.readRetry@1";
+    internal const string ReadRetry = "task.readRetry@1";
     internal const string Checking = "task.checking@1";
 
     public static Service Member { get; } = new("work",

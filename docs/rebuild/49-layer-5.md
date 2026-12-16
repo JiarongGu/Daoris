@@ -334,7 +334,7 @@ The making session can never supply the verdict (D12). Staff sibling scopes in o
 Ask [Runtime](41-runtime.md#the-driver-interface) to avoid the previous reader's actual
 family. If only one family is ready, use another session and record that reason.
 The watch follows the start, run, turn, hand-back and exit even when they precede the
-start reply. A worker retries calls using the attempt recorded in `work.readRetry@1`.
+start reply. A worker retries calls using the attempt recorded in `task.readRetry@1`.
 Stop withdraws the start or stops the reader. Work reports the observation on
 `task.read@1` keyed by the proof id. A replacement recovers the observation by replay.
 
