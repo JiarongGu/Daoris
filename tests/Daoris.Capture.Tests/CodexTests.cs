@@ -97,8 +97,13 @@ namespace Daoris.Driver.Claude.Tests
             var provider = Command.Choose(["codex", home, "requested"]);
             Assert.NotNull(provider);
             IFiles storage = fault == "junction home" ? new ProbeFiles(server.Files) { ResolvedHome = resolved } : server.Files;
-            var result = await Capture.Run(provider, root, home, "requested", storage, server.Processes, ct,
-                fault == "output during hold" ? TimeSpan.FromMilliseconds(150) : TimeSpan.Zero).WaitAsync(ct);
+            var observed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var result = await Capture.Run(provider, root, home, "requested", storage, server.Processes, ct, TimeSpan.Zero, probe =>
+            {
+                if (fault != "output during hold") return;
+                probe.Received += line => { if (line.Contains("already ran")) observed.TrySetResult(); };
+                probe.BeforeAnswer = step => step == 3 ? observed.Task.WaitAsync(ct) : Task.CompletedTask;
+            }).WaitAsync(ct);
             server.Verify();
             Assert.Equal(0, server.Processes.Alive);
             Assert.Null(await server.Files.StatAsync(work));

@@ -16,7 +16,7 @@ public sealed partial class DesktopTests
         var server = new CodexServer(bound.Token);
         var file = home.Path / Scope.Machine.File(false);
         await server.Files.CreateFolderAsync(file.Parent!.Value);
-        await server.Files.CreateFolderAsync(FilePath.Parse("/garden"));
+        await server.Files.CreateFolderAsync(FilePath.Parse("/work/garden"));
         var guide = await File.ReadAllTextAsync(Path.Combine(Root(), "docs/rebuild/46-thin-window.md"), bound.Token);
         var settings = guide.Split("```json")[1].Split("```")[0].Replace("<signed-in home>", "/cast")
             .Replace("<tool directories>", "/tools").Replace("<available model id>", "requested");
@@ -39,7 +39,7 @@ public sealed partial class DesktopTests
         async Task<PressReply> Press(string row, string verb, object? payload = null, long version = 1)
         {
             var reply = await window.PressAsync(new(row, version, verb, JsonSerializer.SerializeToElement(payload),
-                Guid.NewGuid().ToString()), () => Task.FromResult<string?>("/garden")).WaitAsync(bound.Token);
+                Guid.NewGuid().ToString()), () => Task.FromResult<string?>("/work/garden")).WaitAsync(bound.Token);
             Assert.Null(reply.Refusal);
             return reply;
         }
@@ -71,13 +71,12 @@ public sealed partial class DesktopTests
                 window.Open(new(id)).Snapshot!.Rows.Where(r => r.Receipt != null).Select(r => (r.Receipt!.Card.Seq, r.Receipt.Outcome.Key)));
         }
 
+        await server.Files.WriteWholeAsync(file, System.Text.Encoding.UTF8.GetBytes(settings), bound.Token);
         await Visit(async () =>
         {
-            await server.Files.WriteWholeAsync(file, System.Text.Encoding.UTF8.GetBytes(settings), bound.Token);
             var folder = (await Press("home", "folder")).Folder;
             var draft = new { folder, role = "builder", text = "remember" };
-            RolePreview preview;
-            do { preview = (await Press("home", "preview", draft)).Preview!; } while (preview.Cast.Provider is null);
+            var preview = (await Press("home", "preview", draft)).Preview!;
             Assert.Equal("hand_back", Assert.Single(preview.Asking));
             Assert.Equal("day", preview.Cast.Account);
             id = "session/" + (await Press("home", "start", draft)).Session;
@@ -102,6 +101,7 @@ public sealed partial class DesktopTests
             await Press(id, "resume");
             await Press(id, "send", new { text = "recall" });
             await Until(r => r.Evidence.End?.Turn == 3);
+            await Until(r => r.Id == id && r.Acts.Contains("send") && r.Latest == "still violet");
         });
         server.Turns = async s =>
         {
@@ -119,7 +119,7 @@ public sealed partial class DesktopTests
             Assert.Equal((refused, "views.declined"), (older.Card.Seq, older.Outcome.Key));
             Assert.Empty(older.Card.Choices);
             Assert.Equal(1, server.Resumes);
-            Assert.Equal(("still violet", "/garden"), (header.Latest, header.Folder));
+            Assert.Equal(("still violet", "/work/garden"), (header.Latest, header.Folder));
             Assert.Contains("send", header.Acts);
             Assert.Equal("views.noReport", rows.Single(r => r.Evidence.End?.Reason == "interrupted").Detail?.Key);
             await Press(id, "send", new { text = "finish" });

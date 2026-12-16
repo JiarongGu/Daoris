@@ -38,21 +38,33 @@ sealed class Scratch : IDisposable
         Directory.EnumerateFiles(Path, "*", SearchOption.AllDirectories).Where(f => !f.Contains(".git" + System.IO.Path.DirectorySeparatorChar))
             .ToDictionary(f => f, f => (Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(f))), File.GetLastWriteTimeUtc(f)));
 
-    public void Git(params string[] args)
+    public async Task Git(params string[] args)
     {
         var info = new ProcessStartInfo("git") { WorkingDirectory = Path, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var a in args) info.ArgumentList.Add(a);
         using var process = Process.Start(info)!;
-        process.StandardOutput.ReadToEnd();
-        process.StandardError.ReadToEnd();
-        process.WaitForExit();
-        Assert.Equal(0, process.ExitCode);
+        using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        try
+        {
+            var output = process.StandardOutput.ReadToEndAsync(bound.Token);
+            var error = process.StandardError.ReadToEndAsync(bound.Token);
+            await Task.WhenAll(output, error, process.WaitForExitAsync(bound.Token));
+            Assert.True(process.ExitCode == 0, await error);
+        }
+        finally
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+                await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
+            }
+        }
     }
 
-    public void Track()
+    public async Task Track()
     {
-        Git("init", "-q");
-        Git("add", "-A");
+        await Git("init", "-q");
+        await Git("add", "-A");
     }
 
     public void Dispose()
@@ -283,7 +295,7 @@ public sealed class DoctrineTests
     }
 
     [Fact]
-    public void Check_names_fails_on_a_planted_machine_path_and_on_a_listed_term_passes_clean_and_fails_without_the_list()
+    public async Task Check_names_fails_on_a_planted_machine_path_and_on_a_listed_term_passes_clean_and_fails_without_the_list()
     {
         using var scratch = new Scratch();
         var canon = CanonIn(scratch, "canon");
@@ -291,12 +303,12 @@ public sealed class DoctrineTests
         scratch.Write("notes.md", "clean text\n");
         scratch.Write("local/names.txt", "# private terms\nacme-corp\n");
         scratch.Write(".gitignore", "local/\n");
-        scratch.Track();
+        await scratch.Track();
 
         Assert.Equal(0, Run(scratch, canon, "check", "names").Code);
 
         scratch.Write("path.md", "see " + "C:" + "\\Users\\" + "someone" + "\\work for it\n");
-        scratch.Git("add", "-A");
+        await scratch.Git("add", "-A");
         var machine = Run(scratch, canon, "check", "names");
         Assert.Equal(1, machine.Code);
         Assert.Contains("path.md", machine.Output);
@@ -304,21 +316,21 @@ public sealed class DoctrineTests
 
         File.Delete(scratch.At("path.md"));
         scratch.Write("term.md", "we work for Acme-Corp now\n");
-        scratch.Git("add", "-A");
+        await scratch.Git("add", "-A");
         var term = Run(scratch, canon, "check", "names");
         Assert.Equal(1, term.Code);
         Assert.Contains("term.md", term.Output);
 
         File.Delete(scratch.At("term.md"));
         File.Delete(scratch.At("local/names.txt"));
-        scratch.Git("add", "-A");
+        await scratch.Git("add", "-A");
         var missing = Run(scratch, canon, "check", "names");
         Assert.Equal(1, missing.Code);
         Assert.Contains("local/names.txt", missing.Output);
     }
 
     [Fact]
-    public void Check_links_fails_on_a_link_to_a_missing_file_and_check_budget_fails_over_the_ceiling()
+    public async Task Check_links_fails_on_a_link_to_a_missing_file_and_check_budget_fails_over_the_ceiling()
     {
         using var scratch = new Scratch();
         var canon = CanonIn(scratch, "canon");
@@ -326,14 +338,14 @@ public sealed class DoctrineTests
         scratch.Write("AGENTS.md", "one two three four five six seven\n");
         scratch.Write("docs/a.md", "[here](b.md) and [there](https://example.org/x) and `[code](nowhere.md)`\n");
         scratch.Write("docs/b.md", "text\n");
-        scratch.Track();
+        await scratch.Track();
 
         Assert.Equal(0, Run(scratch, canon, "check", "links").Code);
         Assert.Equal(0, Run(scratch, canon, "check", "budget").Code);
 
         scratch.Write("docs/a.md", "[gone](missing.md)\n");
         scratch.Write("AGENTS.md", "one two three four five six seven eight nine\n");
-        scratch.Git("add", "-A");
+        await scratch.Git("add", "-A");
         var links = Run(scratch, canon, "check", "links");
         var budget = Run(scratch, canon, "check", "budget");
 
@@ -347,7 +359,7 @@ public sealed class DoctrineTests
     [Theory]
     [InlineData("engine")]
     [InlineData("game")]
-    public void An_example_adopts_through_the_same_command_with_the_bundled_canon(string example)
+    public async Task An_example_adopts_through_the_same_command_with_the_bundled_canon(string example)
     {
         using var scratch = new Scratch();
         var from = Path.Combine(Scratch.RepositoryRoot, "examples", example);
@@ -357,11 +369,11 @@ public sealed class DoctrineTests
             Directory.CreateDirectory(Path.GetDirectoryName(to)!);
             File.Copy(file, to);
         }
-        scratch.Track();
+        await scratch.Track();
         var canon = Canon.Embedded();
 
         var applied = Run(scratch, canon, "apply");
-        scratch.Git("add", "-A");
+        await scratch.Git("add", "-A");
 
         Assert.Equal(0, applied.Code);
         Assert.Contains("<!-- daoris:begin -->", scratch.Read("AGENTS.md"));

@@ -62,12 +62,14 @@ public abstract class DesktopFixture : IDisposable
             await process.WaitForExitAsync(bound.Token);
             Assert.True(process.ExitCode == 0, $"Child exited with {process.ExitCode}. {output}");
         }
-        finally { End(process); }
+        finally { await End(process); }
     }
 
-    protected static void End(Process process)
+    protected static async Task End(Process process)
     {
-        if (!process.HasExited) { process.Kill(entireProcessTree: true); process.WaitForExit(3000); }
+        if (process.HasExited) return;
+        process.Kill(entireProcessTree: true);
+        await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
     }
 
     public void Dispose()

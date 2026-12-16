@@ -42,6 +42,9 @@ abstract class Probe(int number, string folder, string model, TimeSpan hold, IFi
     public string? Mark => Opening?.Mark;
     internal readonly List<Report> Reports = [];
 
+    internal event Action<string>? Received;
+    internal Func<int, Task>? BeforeAnswer { get; set; }
+
     public Action<string> Close { private get; set; } = null!;
     public Action<string> Release { protected get; set; } = null!;
 
@@ -60,7 +63,11 @@ abstract class Probe(int number, string folder, string model, TimeSpan hold, IFi
     void IStreamCapture.Received(string line, bool stdout)
     {
         Append(stdout ? Side.Out : Side.Error, line);
-        if (stdout) (Incoming, Automatic) = (lines.Count - 1, null);
+        if (stdout)
+        {
+            (Incoming, Automatic) = (lines.Count - 1, null);
+            Received?.Invoke(line);
+        }
     }
 
     static bool ObservationFailed(Exception error) => error is TimeoutException or IOException or UnauthorizedAccessException;
@@ -143,6 +150,7 @@ abstract class Probe(int number, string folder, string model, TimeSpan hold, IFi
                         matches = request.Value && trial.Reports.OfType<ActProposed>().Count() == 1
                             && step.Matches(act, files == null ? "$work" : folder);
                     }
+                    if (BeforeAnswer is not null) await BeforeAnswer(step.Number);
                     if (hold > TimeSpan.Zero) await Task.Delay(hold, ct);
                     if (act.Class == ActClass.Door)
                         await run.Result(act.Act, matches ? ActEnd.Done : ActEnd.Refused, matches ? ProbeStep.Answer : ProbeStep.Reason, ct);

@@ -69,15 +69,35 @@ public sealed class WindowTests : DesktopFixture
             Assert.True(File.Exists(home.WindowState));
             using var released = File.Open(Path.Combine(home.Folder, "host.lock"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
         }
-        finally { End(first); }
+        finally { await End(first); }
     }
 
     // A real Shenora message loop in each process. Only the first may reach a form.
-    [STAThread]
-    static int Main(string[] args)
+    // The compiler's entry point for async Main does not inherit STAThread.
+    static async Task<int> Main(string[] args)
+    {
+        var closed = new TaskCompletionSource<(int Code, Process? Browser)>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var ui = new Thread(() =>
+        {
+            try { closed.SetResult(RunWindow(args)); }
+            catch (Exception error) { closed.SetException(error); }
+        }) { IsBackground = true };
+        ui.SetApartmentState(ApartmentState.STA);
+        ui.Start();
+        var (code, browser) = await closed.Task.WaitAsync(TimeSpan.FromSeconds(38));
+        if (browser is null) return code;
+        using (browser)
+        {
+            try { await browser.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(8)); }
+            catch (TimeoutException) { await End(browser); return 3; }
+        }
+        return code;
+    }
+
+    static (int, Process?) RunWindow(string[] args)
     {
         var profile = Home.Resolve();
-        if (!profile.Folder.StartsWith(Path.Combine(Root(), "_fixtures") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return 2;
+        if (!profile.Folder.StartsWith(Path.Combine(Root(), "_fixtures") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return (2, null);
         bool verified = false, opened = false, reported = false;
         Process? browser = null;
         Application.Idle += Inspect;
@@ -87,10 +107,8 @@ public sealed class WindowTests : DesktopFixture
             reported = error is IOException && error.Message.Contains("Another host");
             if (!reported) Console.WriteLine(error);
         }
-        using (browser)
-            if (browser is not null && !browser.WaitForExit(8000)) return 3;
-        if (args is ["fault"]) return reported ? 0 : 4;
-        return args is ["second"] ? opened ? 1 : 0 : verified ? 0 : 1;
+        if (args is ["fault"]) return (reported ? 0 : 4, browser);
+        return (args is ["second"] ? opened ? 1 : 0 : verified ? 0 : 1, browser);
 
         async void Inspect(object? sender, EventArgs e)
         {
