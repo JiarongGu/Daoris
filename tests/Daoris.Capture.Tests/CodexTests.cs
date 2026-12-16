@@ -110,6 +110,7 @@ namespace Daoris.Driver.Claude.Tests
             Assert.True(result.Passed, string.Join('\n', result.Report));
             Assert.Equal(1, server.Resumes);
             Assert.Equal(2, result.Runs.Length);
+            Assert.Contains(result.Report, line => line.StartsWith("PASS") && line.Contains("production accept"));
             foreach (var fact in new[] { "patch allow", "patch decline", "escalation allow", "escalation decline", "sandbox",
                 "hand_back", "replay before thread/resume", "steer", "interrupt", ":read-only", "turn/start reply" })
                 Assert.Contains(result.Report, line => line.StartsWith("PASS") && line.Contains(fact));
@@ -165,7 +166,7 @@ namespace Daoris.Driver.Codex.Tests
                 else
                 {
                     var stop = await Request("turn/interrupt");
-                    Assert.NotEqual(id, stop.Field("params").Name("turnId"));
+                    Assert.Equal(("interrupt:7", "t7"), (stop.Name("id"), stop.Field("params").Name("turnId")));
                     await Send(fault == "accepted" ? JsonSerializer.Serialize(new { id = stop.Field("id"), result = new { } })
                         : JsonSerializer.Serialize(new { id = stop.Field("id"), error = new { code = -1, message = "private-canary" } }));
                 }

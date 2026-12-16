@@ -13,7 +13,7 @@ sealed class CodexCapture() : Provider("Codex", new CodexFindings())
     public override Scrub Scrubber(string work, string home, Func<string, bool> scan) => new CodexScrub(work, home, scan);
     public override Probe Scenario(int number, string home, string work, string model, TimeSpan hold, IFiles files)
     {
-        var scenario = new Scenario(number, work, model, hold, files);
+        var scenario = new Scenario(number, work, model, hold, files, (CodexFindings)Findings);
         if (number == 1) cold = scenario;
         return scenario;
     }
@@ -130,10 +130,13 @@ sealed record Step(int Number, string Tool, string Prompt, string? Target = null
     }
 }
 
-sealed class Scenario(int number, string folder, string model, TimeSpan hold, IFiles files)
+sealed class Scenario(int number, string folder, string model, TimeSpan hold, IFiles files, CodexFindings findings)
     : Probe(number, folder, model, hold, files)
 {
-    protected override IDriver Driver => new CodexDriver([], TimeProvider.System) { Capture = this };
+    protected override IDriver Driver => new CodexDriver([], TimeProvider.System)
+    {
+        CreateRun = (launch, machine, program) => new ProbeRun(launch, machine, program, this, findings)
+    };
     protected override string[] Targets { get; } = [.. Step.Cold.Select(s => s.Target!)];
     protected override IEnumerable<ProbeStep> Steps() => Number == 1 ? Step.Cold : Step.Warm;
 
@@ -163,10 +166,7 @@ sealed class Scenario(int number, string folder, string model, TimeSpan hold, IF
 
     protected override async Task Interrupt(IRun run, int turn, CancellationToken ct)
     {
-        string? completed;
-        lock (gate) completed = Rpc.Read(WireFrame.Read(lines)).LastOrDefault(f => f.Method == "turn/completed")?.Turn;
-        if (completed == null) return;
-        try { await ((CodexRun)run).ProbeInterrupt(completed, ct); }
+        try { await ((ProbeRun)run).StaleInterrupt(turn, ct); }
         catch (TimeoutException) { } // The tape will show an unacknowledged request.
     }
 }

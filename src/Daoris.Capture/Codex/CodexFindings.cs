@@ -22,6 +22,7 @@ sealed record Rpc(WireFrame Frame)
 
 sealed class CodexFindings() : Findings("Codex")
 {
+    public readonly Dictionary<ActId, System.Text.Json.JsonElement> Accepted = [];
     string? thread;
     readonly Dictionary<string, Rpc?> history = [];
     Rpc? boundary;
@@ -177,6 +178,8 @@ sealed class CodexFindings() : Findings("Codex")
         }
         var outputBeforeAnswer = rows.FirstOrDefault(f => !f.Sent && f.Turn == turn && f.Method == $"item/{kind}/outputDelta"
             && f.Params?["itemId"]?.ToString() == id && f.Line < answer?.Line);
+        Check(act != null && Accepted.TryGetValue(act.Act, out var rpc) && JsonNode.DeepEquals(JsonNode.Parse(rpc.GetRawText()), ask?.Frame.Body["id"]),
+            $"turn {step.Number} production accept observed before the probe decision");
         var held = match && outputBeforeAnswer == null && approvals.Length == 1 && ask!.Method == $"item/{kind}/requestApproval" && ask.Turn == turn
             && Step.Approval(ask.Params, evidence.Folder) && ask.Params?["itemId"]?.ToString() == id
             && started!.Line < ask.Line && answer?.Line < done!.Line

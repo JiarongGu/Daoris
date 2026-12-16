@@ -138,8 +138,14 @@ Answer each decision with plain `accept` or `decline` only. Never grant
 reusable permission or accept an exec-policy amendment that writes an allow rule.
 A decline carries no reason. See the [capture requirement](#slices-and-proof) for enabling reason delivery.
 
-While `write` is seen, the [capture command](#how-to-take-a-recording) alone holds approval
-requests for `Decide`. It uses the shared [line recorder](42-claude-driver.md#how-to-take-a-recording).
+While `write` is seen, production answers immediately. The [capture run](../../src/Daoris.Capture/Codex/ProbeRun.cs)
+checks the same codec's proposed act and outgoing `accept` before sending anything. It delays that
+answer, substituting `decline` for refusals. This tests whether app-server holds the effect for a
+decision on the same launch, item and request. The [line recorder](42-claude-driver.md#how-to-take-a-recording)
+shows what reached the wire. A passing hold says nothing about runtime gating until promotion.
+For the stale interrupt, capture calls the production encoder with the preceding turn's state
+and tracks the reply alongside the live turn. That tests how the server treats a late request
+without interrupting the live turn on purpose.
 Promote `write` only for a Windows sandbox level where a person-started capture proves all three.
 
 1. Patches and command escalations both wait for the answer on allow and refusal.

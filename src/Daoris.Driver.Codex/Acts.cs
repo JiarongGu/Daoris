@@ -41,20 +41,11 @@ public sealed partial class Codec
         use = use with { Acts = use.Acts.Add(proposed) };
         if (approval != null) use = use with { Approvals = use.Approvals.Add(approval) };
         Save(item, use);
-        if (state.HoldApprovals) Current = Current with { Pending = Current.Pending.Add(proposed, rpc) };
-        else lines.Add(Decision(rpc, true));
+        lines.Add(Decision(rpc, true));
     }
 
-    static string Decision(JsonElement id, bool allow) =>
+    internal static string Decision(JsonElement id, bool allow) =>
         JsonSerializer.Serialize(new { id, result = new { decision = allow ? "accept" : "decline" } });
-
-    internal static Reading Decide(Protocol state, ActId act, bool allow)
-    {
-        if (state.Stage != Stage.Ready || !state.HoldApprovals || state.Turn is not { } turn ||
-            act.Id.StartsWith("door:", StringComparison.Ordinal) || !turn.Pending.TryGetValue(act, out var id))
-            return new(state, [], []);
-        return new(state with { Turn = turn with { Pending = turn.Pending.Remove(act) } }, [], [Decision(id, allow)]);
-    }
 
     void Resolved(JsonElement rpc)
     {
