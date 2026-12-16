@@ -27,8 +27,8 @@ const out = join(scratch, values.to);
 const ids = positionals.length > 0 ? positionals : known;
 
 const started = new Set<ChildProcess>();
-function start(cmd: string, args: string[]): ChildProcess {
-  const child = spawn(cmd, args, { cwd: page, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+function start(cmd: string, args: string[], env = process.env): ChildProcess {
+  const child = spawn(cmd, args, { cwd: page, env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
   started.add(child);
   return child;
 }
@@ -251,13 +251,14 @@ const shots = ids.flatMap((id) => frames.map((frame) => ({ id, frame, file: join
 const taken: string[] = [];
 const missed: string[] = [];
 mkdirSync(scratch, { recursive: true });
-const profile = mkdtempSync(join(scratch, ".edge-"));
+const run = mkdtempSync(join(scratch, ".run-"));
 try {
   const port = await within(startMs, freePort());
-  const server = start(process.execPath, [join(page, "node_modules", "vite", "bin", "vite.js"), "--host", "127.0.0.1", "--port", String(port), "--strictPort", "--clearScreen", "false"]);
+  const server = start(process.execPath, [join(page, "node_modules", "vite", "bin", "vite.js"), "--host", "127.0.0.1", "--port", String(port), "--strictPort", "--clearScreen", "false"],
+    { ...process.env, DAORIS_VITE_CACHE: join(run, "vite") });
   if (!(await heard(server, /ready in/i, startMs))) throw new Error(`the dev server did not say it was ready within ${startMs / 1000} s`);
   const browser = start(edge(), ["--headless", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync",
-    "--force-device-scale-factor=1", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"]);
+    "--force-device-scale-factor=1", "--remote-debugging-port=0", `--user-data-dir=${join(run, "edge")}`, "about:blank"]);
   const socket = await heard(browser, /DevTools listening on (ws:\/\/\S+)/, startMs);
   if (!socket) throw new Error(`Edge did not open its DevTools within ${startMs / 1000} s`);
   const tools = devtools(socket[1]!);
@@ -283,7 +284,7 @@ try {
 } finally {
   for (const child of [...started].reverse()) stop(child);   // Edge, then the dev server
 }
-try { rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); } catch (fault) { console.log(`left the profile folder ${relative(process.cwd(), profile)}: ${(fault as Error).message}`); }
+try { rmSync(run, { recursive: true, force: true, maxRetries: 5 }); } catch (fault) { console.log(`left the run folder ${relative(process.cwd(), run)}: ${(fault as Error).message}`); }
 for (const line of missed) console.log(`not captured: ${line}`);
 console.log(`gallery: ${taken.length} of ${shots.length} pictures in ${relative(process.cwd(), out) || "."}`);
 process.exit(taken.length === shots.length && missed.length === 0 ? 0 : 1);

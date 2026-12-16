@@ -5,6 +5,7 @@ import { defineConfig } from "vite";
 export default defineConfig({
   root: "src",
   base: "./",
+  cacheDir: process.env.DAORIS_VITE_CACHE,
   plugins: [react()],
   server: { port: 3920, strictPort: true },   // the desktop's DevUrl; unique among the owner's apps
   build: { outDir: "../dist", emptyOutDir: true },
