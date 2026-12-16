@@ -4,11 +4,10 @@ using static Daoris.Runtime.Report;
 
 namespace Daoris.Driver.Claude;
 
-sealed class ClaudeRun(Protocol initial, string? seed, bool warm, Card card, IRunSink sink, IMachine machine,
-    ProgramStarted program, TimeProvider clock, ICapture? capture) : StreamRun(sink, machine, program, clock, warm, capture)
+class ClaudeRun(Protocol initial, string? seed, bool warm, Card card, IRunSink sink, IMachine machine,
+    ProgramStarted program, TimeProvider clock, IStreamCapture? capture = null) : StreamRun(sink, machine, program, clock, warm, capture)
 {
     Protocol state = initial;
-    readonly ICapture? tap = capture;
     bool interrupted;
 
     protected override void Initialize()
@@ -68,12 +67,16 @@ sealed class ClaudeRun(Protocol initial, string? seed, bool warm, Card card, IRu
         if (!request.MustRefuse && request.Kind == RequestKind.Permission)
         {
             var use = state.Turn!.Open[request.ToolUseId!];
-            var hold = use.Class != ActClass.Door && (tap?.Hold(request, use.Name) ?? card.Caught(use.Class) == Catch.Decided);
-            if (!hold)
-                Answer(request, Codec.Permission(request, use, true, null));
+            if (use.Class == ActClass.Door) Answer(request, Codec.Permission(request, use, true, null));
+            else Native(request, use.Name, card.Caught(use.Class) == Catch.Decided ? null : Codec.Permission(request, use, true, null));
             return;
         }
         Answer(request, Codec.Answer(request, state.Doors));
+    }
+
+    protected virtual void Native(Request request, string tool, string? answer)
+    {
+        if (answer != null) Answer(request, answer);
     }
 
     protected override void Read(string? line, string loss)
@@ -84,5 +87,19 @@ sealed class ClaudeRun(Protocol initial, string? seed, bool warm, Card card, IRu
         if (read.Request is { } request) Request(request);
         foreach (var report in read.Reports) Publish(report);
         if (read.EndOfStream || read.ControlError != null) Lost(read.ControlError ?? loss);
+    }
+}
+
+// Observe the card's hold or the actual automatic answer. Leave the request pending for the probe's Decide.
+sealed class ProbeRun(Protocol initial, string? seed, bool warm, Card card, IRunSink sink, IMachine machine,
+    ProgramStarted program, TimeProvider clock, IClaudeProbe probe)
+    : ClaudeRun(initial, seed, warm, card, sink, machine, program, clock, probe)
+{
+    protected override void Native(Request request, string tool, string? answer)
+    {
+        if (answer != null && System.Text.Json.JsonElement.Parse(answer).GetProperty("response")
+            .GetProperty("response").GetProperty("behavior").GetString() != "allow")
+            throw new InvalidDataException("Unexpected production permission answer.");
+        probe.Permission(request.ToolUseId!, tool, answer == null);
     }
 }

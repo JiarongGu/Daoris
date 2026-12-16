@@ -144,13 +144,15 @@ sealed class ClaudeFindings() : Findings("Claude Code")
             return;
         }
         var reply = Answer(ask);
-        var waited = matches && reply != null && result?.Index > reply.Index
+        var heldByDriver = step.Permission?.Held;
+        var production = heldByDriver switch { true => "held", false => "allowed", null => "unknown" };
+        var waited = matches && heldByDriver == (act!.Class == ActClass.Write) && reply != null && result?.Index > reply.Index
             && reply.Response?["response"]?["behavior"]?.ToString() == (step.Allow ? "allow" : "deny");
         var seen = appeared.TryGetValue(step.Target!, out var after);
         if (seen && act != null) effects.Add(new(after, act.Act));
         var ok = waited && trial.Verified && (step.Allow ? seen && after > reply!.Index && after <= result!.Index && done != null && !error
             : done == null && error);
-        Check(ok, $"turn {n} {step.Tool} use/ask/answer/result lines {use?.Index + 1}/{ask?.Index + 1}/{reply?.Index + 1}/{result?.Index + 1}, "
+        Check(ok, $"turn {n} {step.Tool} production {production}, use/ask/answer/result lines {use?.Index + 1}/{ask?.Index + 1}/{reply?.Index + 1}/{result?.Index + 1}, "
             + (step.Allow ? "waited, wrote expected contents before result" : "waited, denial left target untouched through exit"));
         if (ok && step.Allow) allowed.Add(step.Tool);
         if (ok && !step.Allow && allowed.Contains(step.Tool)) held.Add(step.Tool);
@@ -167,8 +169,8 @@ sealed class ClaudeFindings() : Findings("Claude Code")
                 : missing.Length != 0 ? $"unproven, still need both outcomes for {string.Join(", ", missing)}"
                 : tools.Any(held.Contains) ? "held" : "unproven, no tool exercised"));
         }
-        Class("write", Codec.Writes);
-        Class("run", Codec.Executions);
+        Class("write", IClaudeProbe.Writes);
+        Class("run", IClaudeProbe.Executions);
         report.Add("Fetch, helper, other and unobserved inferred rows remain unproven.");
     }
 }

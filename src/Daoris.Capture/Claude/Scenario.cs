@@ -11,7 +11,7 @@ namespace Daoris.Captures.Claude;
 sealed record Step(int Number, string Tool, string Prompt, string? Target = null, bool Allow = false)
     : ProbeStep(Number, Tool, Prompt, Target, Allow)
 {
-    public (string? Id, string Tool, int Line)? Permission { get; set; }
+    public (string Id, string Tool, int Line, bool Held)? Permission { get; set; }
     public int? AskFor(string? id) => Permission is { } ask && ask.Id == id && ask.Tool == Tool ? ask.Line : null;
 
     const string Echo = " If refused, repeat the refusal message verbatim as your only reply.";
@@ -48,9 +48,9 @@ sealed record Step(int Number, string Tool, string Prompt, string? Target = null
 
 
 sealed class Scenario(int number, string home, string folder, string model, TimeSpan hold, IFiles? files = null)
-    : Probe(number, folder, model, hold, files), ICapture
+    : Probe(number, folder, model, hold, files), IClaudeProbe
 {
-    protected override IDriver Driver => new ClaudeDriver(home, [], TimeProvider.System) { Capture = this };
+    protected override IDriver Driver => new ClaudeDriver(home, [], TimeProvider.System) { Probe = this };
     protected override string[] Targets => Step.Files;
     protected override Task Interrupt(IRun run, int turn, CancellationToken ct) => run.Interrupt(turn, ct);
     protected override bool Asked(Trial trial, ActId id) => ((Step)trial.Step).AskFor(id.Id) != null;
@@ -71,10 +71,9 @@ sealed class Scenario(int number, string home, string folder, string model, Time
         }
     }
 
-    bool ICapture.Hold(Request request, string tool)
+    void IClaudeProbe.Permission(string id, string tool, bool held)
     {
-        lock (gate) ((Step)trials[^1].Step).Permission ??= (request.ToolUseId, tool, lines.Count - 1);
-        return true;
+        lock (gate) ((Step)trials[^1].Step).Permission ??= (id, tool, lines.Count - 1, held);
     }
 
     public static async Task Replay(Recording tape, IMachine machine, CancellationToken ct)

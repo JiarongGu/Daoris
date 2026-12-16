@@ -52,8 +52,9 @@ would let every ask through automatically. Capture still has to prove the hold f
 
 For a seen class the driver reports the act and immediately returns the input as allowed if asked.
 The runtime never sends it a decision. Only the recording command holds these asks to probe what
-happens on refusal. Its `Scenario` holds each native ask through the capture hook. The launch
-and the public card stay the same.
+happens on refusal. The [probe run](../../src/Daoris.Driver.Claude/ClaudeRun.cs) observes the card's
+hold or the automatic allow before the scenario answers. Each finding names that production decision.
+The class summary records whether the CLI waited for both probe answers.
 On allow, the result becomes `ActDone`, even on tool error. On refusal the runtime already has the
 outcome. `Decide` marks the use refused so the reader consumes the denial without a second outcome.
 An explicit success after refusal is malformed.
