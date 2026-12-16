@@ -41,9 +41,9 @@ public sealed class WindowAsks
         (this.window, this.clock, renewal) = (window, clock, lease / 2);
 
     /// <summary>Join before opening the runtime. No person's wait holds up another take.</summary>
-    public static async Task<WindowAsks> OpenAsync(Handle window, TimeSpan lease, TimeProvider clock)
+    public static async Task<WindowAsks> OpenAsync(Handle window, TimeSpan lease, TimeProvider clock, CancellationToken until = default)
     {
-        await window.DeclareAndJoinAsync(Group, [ConfigurationService.Ask], int.MaxValue, lease).ConfigureAwait(false);
+        await window.DeclareAndJoinAsync(Group, [ConfigurationService.Ask], int.MaxValue, lease, until: until).ConfigureAwait(false);
         return new(window, lease, clock);
     }
 

@@ -120,10 +120,11 @@ sealed class Sessions(Handle handle, TimeSpan lease)
     /// and takes configuration's limit and lease: as many takes at once as the kernel lets a group hold, each holding <paramref name="lease"/>. One the
     /// kernel refuses, since the record holds it with another kind, is told `config.rejected@1`, its subject the group, with the kernel's sentence, and a
     /// prepare whose role serves it is refused with it.</summary>
-    public async Task DeclareAsync(IEnumerable<SettingsFile> settings)
+    public async Task DeclareAsync(IEnumerable<SettingsFile> settings, CancellationToken until = default)
     {
         foreach (var (queue, kind) in settings.SelectMany(f => f.Queues).Distinct().Where(q => queues.GetValueOrDefault(q.Key).Kind != q.Value))
         {
+            until.ThrowIfCancellationRequested();
             var sent = await handle.SendAsync(new Message(Kinds.GroupCreate, Group(queue))
             {
                 Body = JsonSerializer.Serialize(new { name = Group(queue), kinds = new[] { kind }, limit = int.MaxValue, lease = (long)lease.TotalMilliseconds, startAtCommit = true }),

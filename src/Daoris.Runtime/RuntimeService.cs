@@ -91,11 +91,7 @@ public sealed partial class RuntimeService
         var claim = new Claim(service, boot, quit);
         try
         {
-            // Resume calculates Until from the declared group. Change it before the first take
-            // so that the first midpoint and all later renewals use the same lease.
-            await writes.RetryAsync(() => handle.DeclareAndJoinAsync(Requests, Served, int.MaxValue, leases.Runtime, startAtCommit: true),
-                claim.Starting).WaitAsync(claim.Starting).ConfigureAwait(false);
-            await claim.ResumeAsync(held).ConfigureAwait(false);
+            await writes.RetryAsync(() => claim.ResumeAsync(held), claim.Starting).ConfigureAwait(false);
             foreach (var driver in drivers)
             {
                 var card = driver.Describe();
@@ -118,7 +114,7 @@ public sealed partial class RuntimeService
         readonly RuntimeService service;
         readonly long boot;
         readonly CancellationTokenSource expiry, starting;
-        Receipt?[] verbs = [];
+        readonly List<Receipt> verbs = [];
 
         internal Claim(RuntimeService service, long boot, CancellationToken quit)
         {
@@ -134,13 +130,22 @@ public sealed partial class RuntimeService
 
         internal async Task ResumeAsync(IEnumerable<HeldRequest> held)
         {
-            async Task<Receipt?> Resume(HeldRequest request)
+            // No intervening tick can expire a shorter hold from the last run.
+            Starting.ThrowIfCancellationRequested();
+            using var unit = service.handle.BeginUnit();
+            unit.DeclareAndJoin(Requests, Served, int.MaxValue, service.leases.Runtime, startAtCommit: true);
+            var calls = held.Select(r => unit.Call(ResumeTake(Requests, new(r.Seq, Requests)), cancel: Starting).Answer).ToArray();
+            var commit = unit.CommitAsync();
+            await Task.WhenAll([commit, .. calls]).WaitAsync(Starting).ConfigureAwait(false);
+            if (commit.Result.FirstOrDefault(s => s.Verdict is not (Verdict.Admitted or Verdict.Undone)) is { } refused)
+                throw new InvalidOperationException($"runtime claim refused: {refused.Reason}");
+            foreach (var call in calls)
             {
-                var receipt = await service.ResumeAsync(service.handle, Requests, new(request.Seq, Requests), Starting).ConfigureAwait(false);
-                if (receipt?.Renewal is { } timer) Starting.Register(timer.Dispose);
-                return receipt;
+                if (call.Result.Resumed is not { } read) continue;
+                var timer = service.Renewing(service.handle, read);
+                if (timer is not null) Starting.Register(timer.Dispose);
+                verbs.Add(new(read, timer));
             }
-            verbs = await Task.WhenAll(held.Select(Resume)).WaitAsync(Starting).ConfigureAwait(false);
         }
 
         /// <summary>After the other services have started, acquire the results lease and replay.
@@ -165,7 +170,7 @@ public sealed partial class RuntimeService
             try
             {
                 Starting.ThrowIfCancellationRequested();
-                await service.ReplayAsync(boot, verbs.OfType<Receipt>(), Starting).ConfigureAwait(false);
+                await service.ReplayAsync(boot, verbs, Starting).ConfigureAwait(false);
                 return service;
             }
             catch

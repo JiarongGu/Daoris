@@ -88,24 +88,34 @@ public sealed class ConfigurationService
     public static async Task<ConfigurationService> OpenAsync(Handle handle, string home, TimeSpan lease, TimeProvider clock, CancellationToken until = default,
         Func<Given, LaunchCheck?>? checkLaunch = null)
     {
-        await handle.DeclareAndJoinAsync(Requests, Served, 1, lease).ConfigureAwait(false);
-        await handle.DeclareAndJoinAsync(Asks, [Kinds.Ask], int.MaxValue, lease).ConfigureAwait(false);
+        await handle.DeclareAndJoinAsync(Requests, Served, 1, lease, until: until).ConfigureAwait(false);
+        await handle.DeclareAndJoinAsync(Asks, [Kinds.Ask], int.MaxValue, lease, until: until).ConfigureAwait(false);
         var sessions = new Sessions(handle, lease);
         await sessions.RegisterStandingAsync().ConfigureAwait(false);
+        until.ThrowIfCancellationRequested();
         var (hal, folder) = (new HalClient(handle), $"{home.TrimEnd('/')}/{Scope.Folder}");
-        var opened = await hal.OpenLeaseAsync(folder, clock.GetUtcNow() + lease, write: true, cancel: until).ConfigureAwait(false);
-        var held = opened.Value ?? throw new InvalidOperationException($"configuration's lease on {folder} was not given: {opened.Fault}, {opened.Reason}");
+        T Require<T>(CallResult<T> result, string name) where T : class
+        {
+            if (result.Value is { } value) return value;
+            until.ThrowIfCancellationRequested();
+            throw new InvalidOperationException($"configuration's {name} on {folder} was not given: {result.Fault}, {result.Reason}");
+        }
+        var held = Require(await hal.OpenLeaseAsync(folder, clock.GetUtcNow() + lease, write: true, cancel: until).ConfigureAwait(false), "lease");
         FolderWatch? watch = null;
         try
         {
+            until.ThrowIfCancellationRequested();
             if (await held.StatAsync("").ConfigureAwait(false) is null) await held.CreateFolderAsync().ConfigureAwait(false);
-            var watched = await hal.WatchAsync(folder, 1, clock.GetUtcNow() + lease, cancel: until).ConfigureAwait(false);
-            watch = watched.Value ?? throw new InvalidOperationException($"configuration's watch on {folder} was not given: {watched.Fault}, {watched.Reason}");
+            until.ThrowIfCancellationRequested();
+            watch = Require(await hal.WatchAsync(folder, 1, clock.GetUtcNow() + lease, cancel: until).ConfigureAwait(false), "watch");
+            until.ThrowIfCancellationRequested();
             var settings = new Folder(handle, held);
             await settings.ReadAsync(until).ConfigureAwait(false);
             until.ThrowIfCancellationRequested();
-            await sessions.DeclareAsync(settings.Files).ConfigureAwait(false);
+            await sessions.DeclareAsync(settings.Files, until).ConfigureAwait(false);
+            until.ThrowIfCancellationRequested();
             await settings.TellLoadedAsync().ConfigureAwait(false);
+            until.ThrowIfCancellationRequested();
             return new ConfigurationService(handle, held, watch, settings, sessions, lease / 2, clock) { CheckLaunch = checkLaunch };
         }
         catch

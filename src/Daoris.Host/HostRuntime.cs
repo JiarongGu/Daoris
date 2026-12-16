@@ -58,22 +58,14 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
             quit.ThrowIfCancellationRequested();
             using var claim = await RuntimeService.ClaimAsync(runtime, home.Path.Text, kernel.Attach, drivers, policy, leases, clock, quit).ConfigureAwait(false);
             var until = claim.Starting;
-            // A service can finish on the same commit that signalled quit or expiry.
-            // Check the claim again before starting its reader or the next service.
-            async Task<T> Starting<T>(Task<T> opening)
-            {
-                var service = await opening.WaitAsync(until).ConfigureAwait(false);
-                until.ThrowIfCancellationRequested();
-                return service;
-            }
-
-            var platform = await Starting(HalService.OpenAsync(hal, files, programs, policy.Resident, leases.Runtime, clock)).ConfigureAwait(false);
+            // Each open owns cancellation and cleanup through its last commit.
+            var platform = await HalService.OpenAsync(hal, files, programs, policy.Resident, leases.Runtime, clock, until).ConfigureAwait(false);
             serving = platform.RunAsync();
             readers.Add(serving);
-            var configuration = await Starting(ConfigurationService.OpenAsync(config, home.Path.Text, leases.Queue, clock, until, claim.CheckLaunch)).ConfigureAwait(false);
+            var configuration = await ConfigurationService.OpenAsync(config, home.Path.Text, leases.Queue, clock, until, claim.CheckLaunch).ConfigureAwait(false);
             configuring = configuration.RunAsync();
             readers.Add(configuring);
-            stream = await Starting(HostWindow.JoinAsync(window, leases.Runtime, clock, closing.Token, picker)).ConfigureAwait(false);
+            stream = await HostWindow.JoinAsync(window, leases.Runtime, clock, closing.Token, picker, until).ConfigureAwait(false);
             readers.Add(stream.ReadAsync(recovered.Task, Watch));
             return await claim.OpenAsync().ConfigureAwait(false);
         }

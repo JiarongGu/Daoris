@@ -521,22 +521,36 @@ public sealed class Handle : IAsyncDisposable
     }
 
     /// <summary>Declares and joins a taking group. Work starts at take unless the group returns lost takes until <see cref="Unit.Start"/> commits.</summary>
-    public Task DeclareAndJoinAsync(string group, IEnumerable<string> kinds, int limit, TimeSpan lease, bool startAtCommit = false)
+    public Task DeclareAndJoinAsync(string group, IEnumerable<string> kinds, int limit, TimeSpan lease, bool startAtCommit = false,
+        CancellationToken until = default) =>
+        DeclareAndJoinAsync(group, TakingGroup(group, kinds, limit, lease, startAtCommit), until);
+
+    internal static Message TakingGroup(string group, IEnumerable<string> kinds, int limit, TimeSpan lease, bool startAtCommit)
     {
         var milliseconds = (long)lease.TotalMilliseconds;
-        return DeclareAndJoinAsync(group, startAtCommit
+        return Create(group, startAtCommit
             ? new { name = group, kinds, limit, lease = milliseconds, startAtCommit }
             : new { name = group, kinds, limit, lease = milliseconds });
     }
 
     /// <summary>Declares and joins a watch. Returns the record's last read position at the reset, or zero for an ordinary watch.</summary>
-    public Task<long> DeclareAndJoinAsync(string group, IEnumerable<string> kinds, bool fromStart) =>
-        DeclareAndJoinAsync(group, new { name = group, kinds, watches = true, fromStart });
+    public Task<long> DeclareAndJoinAsync(string group, IEnumerable<string> kinds, bool fromStart, CancellationToken until = default) =>
+        DeclareAndJoinAsync(group, Create(group, new { name = group, kinds, watches = true, fromStart }), until);
 
-    async Task<long> DeclareAndJoinAsync(string group, object declaration)
+    static Message Create(string group, object declaration) =>
+        new(Kinds.GroupCreate, group) { Body = JsonSerializer.Serialize(declaration) };
+
+    internal Message Join(string group) =>
+        new(Kinds.GroupJoin, group) { Body = JsonSerializer.Serialize(new { group, consumer = Consumer }) };
+
+    async Task<long> DeclareAndJoinAsync(string group, Message declaration, CancellationToken until)
     {
-        var created = await SendAdmittedAsync(new Message(Kinds.GroupCreate, group) { Body = JsonSerializer.Serialize(declaration) }).ConfigureAwait(false);
-        await SendAdmittedAsync(new Message(Kinds.GroupJoin, group) { Body = JsonSerializer.Serialize(new { group, consumer = Consumer }) }).ConfigureAwait(false);
+        // A commit already submitted runs to completion. Cancellation bars the next one.
+        until.ThrowIfCancellationRequested();
+        var created = await SendAdmittedAsync(declaration).ConfigureAwait(false);
+        until.ThrowIfCancellationRequested();
+        await SendAdmittedAsync(Join(group)).ConfigureAwait(false);
+        until.ThrowIfCancellationRequested();
         return created.Made ?? 0;
     }
 

@@ -29,7 +29,8 @@ defaults to five minutes.
    ([D2](../decisions/D2.md), [build policy](../entries/compatible-builds.md)).
 3. Attach [the charter members](39-configuration.md#rules-and-the-charter) in order. The runtime
    claims and renews outstanding receipts before registering drivers. Its write deadline covers
-   starting Hal, configuration and the window. Join `window.asks` and start taking cards **before**
+   starting Hal, configuration and the window. Each open observes the claim's cancellation
+   between commits and releases its resources on failure. Join `window.asks` and start taking cards **before**
    [runtime recovery](41-runtime.md#failures), which can itself ask permission. The runtime sets a
    separate write deadline to acquire the [results lease](../../src/Daoris.Runtime/RuntimeService.cs).
    It clears that deadline before replay, which can span many renewals. Start the history watch when
@@ -91,7 +92,8 @@ Views shares `SessionFact.Watched`, `SessionFact.Read` and [the runtime fold](..
 with replay. The record is the only session database. Open returns shell, list and current page together.
 A missing place consumes no sequence. The default tail holds 50 transcript rows. *Earlier* reports
 the omitted count and asks for a longer tail. The [Host feed](../../src/Daoris.Host/WindowFeed.cs)
-waits for a change, gathers 16 ms of facts and joins visible fragments once. An empty paint costs no sequence.
+waits for a change, gathers 16 ms of facts and joins visible fragments once. It checks the window's
+closing token immediately before sending. An empty paint costs no sequence.
 
 Sparse watch positions version rows, even when they return to the tail. Evidence names the original
 kernel sequence. The [page store](../../src/Daoris.Page/src/core/store.ts) buffers changes during each open,

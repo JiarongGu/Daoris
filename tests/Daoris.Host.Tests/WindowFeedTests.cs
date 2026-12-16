@@ -18,13 +18,16 @@ public sealed class WindowFeedTests
     }
 
     [Fact]
-    public void Closing_during_paint_discards_the_change()
+    public void Closing_during_paint_discards_the_change_even_before_listener_cancellation()
     {
         using var closing = new CancellationTokenSource();
+        using var listener = CancellationTokenSource.CreateLinkedTokenSource(closing.Token);
         var change = new ChangeMsg(2, [], []);
         var sent = new List<ChangeMsg>();
-        Listener.Paint(closing.Token, () => change, sent.Add);
-        Listener.Paint(closing.Token, () =>
+        void Paint() => Listener.Paint(listener.Token, closing.Token, () => change, sent.Add);
+        Paint();
+        using var later = closing.Token.Register(Paint);
+        Listener.Paint(listener.Token, closing.Token, () =>
         {
             closing.Cancel();
             return change;

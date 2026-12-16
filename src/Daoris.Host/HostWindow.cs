@@ -56,9 +56,9 @@ public sealed class HostWindow
     }
 
     internal static async Task<HostWindow> JoinAsync(Handle window, TimeSpan lease, TimeProvider clock,
-        CancellationToken closing, FolderPicker picker)
+        CancellationToken closing, FolderPicker picker, CancellationToken until)
     {
-        var asks = await WindowAsks.OpenAsync(window, lease, clock).ConfigureAwait(false);
+        var asks = await WindowAsks.OpenAsync(window, lease, clock, until).ConfigureAwait(false);
         return new HostWindow(window, asks, closing, clock, lease, picker);
     }
 

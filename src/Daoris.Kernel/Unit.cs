@@ -1,6 +1,6 @@
 namespace Daoris.Kernel;
 
-/// <summary>One handling (note 43). Each member returns its index in the results. By default it uses the handle that began the unit.</summary>
+/// <summary>One handling (note 43). Single commands return their index in the results. By default they use the handle that began the unit.</summary>
 public sealed class Unit : IDisposable
 {
     readonly Handle owner;
@@ -9,6 +9,13 @@ public sealed class Unit : IDisposable
     bool closed;
 
     internal Unit(Handle owner) => (this.owner, kernel) = (owner, owner.Attached());
+
+    /// <summary>Declare and join before subsequent members reclaim takes under this lease, all at one kernel time.</summary>
+    public void DeclareAndJoin(string group, IEnumerable<string> kinds, int limit, TimeSpan lease, bool startAtCommit = false)
+    {
+        Send(Handle.TakingGroup(group, kinds, limit, lease, startAtCommit));
+        Send(owner.Join(group));
+    }
 
     /// <summary>Send a message, including a request. To follow an earlier member of this unit, pass its index as re.</summary>
     public int Send(Message message, Handle? by = null, int? re = null)

@@ -67,15 +67,16 @@ public sealed class VerbTests
     [Theory, ClassData(typeof(Both))]
     public async Task A_committed_stop_is_renewed_while_replay_reads_history(bool slowResume)
     {
-        await using var rig = await Rig.Open(drivers: deaf);
+        await using var rig = await Rig.Open(new Rig.Recorded(), Rig.Machine(), null, [deaf], runtimeLease: FakeClock.Lease / 8);
         var id = await rig.Running("work");
         var stop = await rig.Window.SendAdmittedAsync(new Message(Stop, id)
             { Request = true, Key = "halt", Deadline = rig.Clock.Now + Rig.Ending });
         await deaf.Interrupted.WaitAsync(Patience.Token);
         var spent = slowResume ? FakeClock.Lease / 4 : TimeSpan.Zero;
-        rig.Store.Taken = take => { if (take.Seq == stop.Seq) rig.Clock.Now += spent; };
         rig.Store.Wrote = row =>
         {
+            // Committing the new declaration can take longer than the previous hold.
+            if (row.Message is { Subject: Requests, Kind: Kinds.GroupCreate }) rig.Clock.Now += spent;
             if (row.Message is { Subject: "runtime.facts", Kind: Kinds.GroupCreate or Kinds.GroupLeave })
                 rig.Clock.Now += FakeClock.Lease / 2 - (row.Message.Kind == Kinds.GroupCreate ? spent : TimeSpan.Zero);
         };

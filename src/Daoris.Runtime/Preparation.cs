@@ -124,9 +124,12 @@ public sealed partial class RuntimeService
         return (session.Parent is null ? given : life.Given!.WithCastFrom(given), agent, null, prepared.Seq);
     }
 
+    static Message ResumeTake(string id, WorkItem work) =>
+        new(Kinds.TakeResume, id) { Body = JsonSerializer.Serialize(work, SessionFact.Wire) };
+
     async Task<Receipt?> ResumeAsync(Handle reader, string id, WorkItem work, CancellationToken ct = default)
     {
-        var resume = new Message(Kinds.TakeResume, id) { Body = JsonSerializer.Serialize(work, SessionFact.Wire) };
+        var resume = ResumeTake(id, work);
         var answer = await writes.RetryAsync(() => reader.CallAsync(resume, cancel: ct), ct).ConfigureAwait(false);
         return answer.Resumed is { } read ? new(read, Renewing(reader, read)) : null;
     }

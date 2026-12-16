@@ -27,7 +27,7 @@ public sealed class LifetimeTests : IAsyncLifetime
     readonly Policy policy = new(4, FakeClock.Retry);
     long? recovering;
     bool claimed, early, quitOnLeave;
-    Action? loaded;
+    Action<Message>? committed;
     Answer? recovered;
     CancellationTokenSource quit = new();
     Task running = Task.CompletedTask;
@@ -93,7 +93,7 @@ public sealed class LifetimeTests : IAsyncLifetime
                 throw new IOException("busy");
             }
             store.Commit(changes);
-            if (changes.Messages.Any(m => m.Message.Kind == ConfigurationService.Loaded)) test.loaded?.Invoke();
+            foreach (var row in changes.Messages) test.committed?.Invoke(row.Message);
             if (test.recovering is not null && !test.replay.IsSet &&
                 changes.Messages.Any(m => m.Message.Kind is "lease.open@1" or ConfigurationService.Loaded))
             {
@@ -308,15 +308,24 @@ public sealed class LifetimeTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Quit_or_the_start_deadline_prevents_opening_the_window(bool quitting)
+    [InlineData(false, "hal")]
+    [InlineData(false, WindowAsks.Group)]
+    [InlineData(false, null)]
+    [InlineData(true, null)]
+    public async Task Quit_or_the_start_deadline_stops_the_open_in_progress(bool quitting, string? declaring)
     {
-        loaded = () => { if (quitting) quit.Cancel(); else clock.Now += policy.Backoff; };
+        committed = message =>
+        {
+            if (declaring is null ? message.Kind != ConfigurationService.Loaded :
+                message.Kind != Kinds.GroupCreate || message.Subject != declaring) return;
+            if (quitting) quit.Cancel(); else clock.Now += policy.Backoff;
+        };
         var start = host.RunAsync(_ => quit.Cancel(), faults.Add, quit.Token);
         if (quitting) await start.WaitAsync(bound.Token);
         else await Assert.ThrowsAnyAsync<TimeoutException>(() => start.WaitAsync(bound.Token));
-        while (writes.Reader.TryRead(out var row)) Assert.NotEqual(WindowAsks.Group, row.Message.Subject);
+        while (writes.Reader.TryRead(out var row))
+            if (declaring is null || row.Message.Kind == Kinds.GroupJoin)
+                Assert.NotEqual(declaring ?? WindowAsks.Group, row.Message.Subject);
     }
 
     [Theory]

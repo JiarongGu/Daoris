@@ -29,12 +29,13 @@ public sealed class HalService
     /// <summary>The service at its start: it declares its groups, as at every start, and joins them. <paramref name="many"/>, how many acts it carries out at
     /// once, and <paramref name="lease"/>, how long a take holds unrenewed, are its opener's to give; below one, or no time, is refused, as is a declaration or
     /// a join the gate refuses. <paramref name="clock"/>, the kernel's, times lease renewal and process cleanup.</summary>
-    public static async Task<HalService> OpenAsync(Handle handle, IFiles files, IProcesses processes, int many, TimeSpan lease, TimeProvider clock)
+    public static async Task<HalService> OpenAsync(Handle handle, IFiles files, IProcesses processes, int many, TimeSpan lease, TimeProvider clock,
+        CancellationToken until = default)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(many, 1);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(lease, TimeSpan.Zero);
-        await handle.DeclareAndJoinAsync(Acts, ["file.*", "group.*", "proc.*", "lease.*", "watch.*"], many, lease).ConfigureAwait(false);
-        await handle.DeclareAndJoinAsync(Ends, [Kinds.ConsumerEnded], many, lease).ConfigureAwait(false);
+        await handle.DeclareAndJoinAsync(Acts, ["file.*", "group.*", "proc.*", "lease.*", "watch.*"], many, lease, until: until).ConfigureAwait(false);
+        await handle.DeclareAndJoinAsync(Ends, [Kinds.ConsumerEnded], many, lease, until: until).ConfigureAwait(false);
         return new HalService(handle, files, processes, lease, clock);
     }
 

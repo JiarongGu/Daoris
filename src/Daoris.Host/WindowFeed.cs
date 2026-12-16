@@ -132,10 +132,11 @@ sealed class Listener(HostWindow window, Action<Permission[]?> update, Action<Ch
         }
     }
 
-    internal static void Paint(CancellationToken token, Func<ChangeMsg?> paint, Action<ChangeMsg> send)
+    internal static void Paint(CancellationToken token, CancellationToken closing, Func<ChangeMsg?> paint, Action<ChangeMsg> send)
     {
         if (token.IsCancellationRequested) return;
-        if (paint() is { } change && !token.IsCancellationRequested) send(change);
+        // A newer callback can delay propagation to the listener's linked token.
+        if (paint() is { } change && !token.IsCancellationRequested && !closing.IsCancellationRequested) send(change);
     }
 
     async Task PaintsAsync(CancellationToken token)
@@ -150,7 +151,7 @@ sealed class Listener(HostWindow window, Action<Permission[]?> update, Action<Ch
             // The first fragment wakes the pump. Join the current text once
             // after a frame's worth of facts, with no timer while idle.
             await Task.Delay(TimeSpan.FromMilliseconds(16), token).ConfigureAwait(false);
-            Paint(token, paint, send);
+            Paint(token, window.Closing, paint, send);
         }
     }
 }
