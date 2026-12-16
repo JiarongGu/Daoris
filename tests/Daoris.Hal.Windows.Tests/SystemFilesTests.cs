@@ -336,16 +336,24 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
         Directory.CreateDirectory(held);
         for (var i = 0; i < 5; i++) File.WriteAllText(Path.Combine(held, $"f{i}"), "the tree's");
         var stub = Path.Combine(AppContext.BaseDirectory, "Daoris.Testing.exe");
-        var started = new SystemProcesses().Start(new StartSpec(stub, ["print ready; hang"], new Dictionary<string, string> { ["SystemRoot"] = Environment.GetEnvironmentVariable("SystemRoot")! }, Paths.FromSystem(held)));
+        var started = new SystemProcesses().Start(new StartSpec(stub, ["print ready; echo; exit 0"], new Dictionary<string, string> { ["SystemRoot"] = Environment.GetEnvironmentVariable("SystemRoot")! }, Paths.FromSystem(held)));
         await using var worker = Assert.IsType<StartResult.Started>(started).Tree;   // its working folder is held so, as any program's is
-        Assert.Equal("ready", await new StreamReader(worker.Output).ReadLineAsync().WaitAsync(Bound));   // the program opens its folder as it starts, not before
-        var waits = 0;
-        var files = new SystemFiles(new AtOnce(_ =>
+        try
         {
-            if (++waits > 20) throw new InvalidOperationException("the delete waits without end");
-        }));
-        await FilesChecks.Refused(FileFaultKind.Busy, () => files.DeleteAsync(Paths.FromSystem(scratch.Path) / "tree", tree: true));
-        Assert.Empty(Directory.EnumerateFileSystemEntries(held));   // all it could take went; the folder waits for the program
+            Assert.Equal("ready", await new StreamReader(worker.Output).ReadLineAsync().WaitAsync(Bound));
+            var waits = 0;
+            var files = new SystemFiles(new AtOnce(_ =>
+            {
+                if (++waits > 20) throw new InvalidOperationException("the delete waits without end");
+            }));
+            await FilesChecks.Refused(FileFaultKind.Busy, () => files.DeleteAsync(Paths.FromSystem(scratch.Path) / "tree", tree: true));
+            Assert.Empty(Directory.EnumerateFileSystemEntries(held));   // all it could take went; the folder waits for the program
+        }
+        finally
+        {
+            worker.Input.Close();
+            await worker.Exited.WaitAsync(Bound);
+        }
     }
 
     [Fact]
