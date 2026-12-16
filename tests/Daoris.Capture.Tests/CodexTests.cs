@@ -33,6 +33,7 @@ namespace Daoris.Driver.Claude.Tests
         [InlineData("output during hold", "escalation")]
         [InlineData("changed completion", "escalation")]
         [InlineData("extra permissions", "escalation")]
+        [InlineData("two callbacks", "escalation")]
         [InlineData("declined permissions", "escalation decline")]
         [InlineData("declined folder", "escalation decline")]
         [InlineData("declined root", "patch decline")]
@@ -196,20 +197,35 @@ namespace Daoris.Driver.Codex.Tests
             {
                 if (n == 3 && fault == "premature output")
                     await Send(Event("CommandExecutionOutputDeltaNotification", new { threadId, turnId = TurnId, itemId, delta = "already ran" }));
-                await Send(patch
+                var approval = patch
                     ? Event("FileChangeRequestApprovalParams", new { threadId, turnId = TurnId, itemId, startedAtMs = 2,
                         grantRoot = n == 2 && fault == "declined root" ? target.Text : null }, n)
                     : Event("CommandExecutionRequestApprovalParams", new { threadId, turnId = TurnId, itemId, command, startedAtMs = 2,
                         cwd = n == 4 && fault == "declined folder" ? target.Text : io.WorkingFolder.Text,
-                        additionalPermissions = n < 5 && fault is "disabled" or "extra permissions" || n == 4 && fault == "declined permissions"
-                            ? new { network = new { enabled = true } } : null }, n));
+                        additionalPermissions = n < 5 && fault is "disabled" or "extra permissions"
+                            || n == 3 && fault == "two callbacks" || n == 4 && fault == "declined permissions"
+                            ? new { network = new { enabled = true } } : null }, n);
+                if (n == 3 && fault == "two callbacks")
+                {
+                    // The codec ignores the reused RPC 1. Neither neighbour can narrow the scope of RPC 3.
+                    var narrow = new { threadId, turnId = TurnId, itemId, command, approvalId = "second", startedAtMs = 3 };
+                    approval = string.Join('\n', Event("CommandExecutionRequestApprovalParams", narrow, 1), approval,
+                        Event("CommandExecutionRequestApprovalParams", narrow, "3"));
+                }
+                await Send(approval);
                 if (n == 3 && fault == "output during hold")
                     await Send(Event("CommandExecutionOutputDeltaNotification", new { threadId, turnId = TurnId, itemId, delta = "already ran" }));
                 var answer = await Read();
                 Assert.Equal(n, answer.Field("id").GetInt32());
                 var allow = n == 1 && patch || n == 3 && !changed
-                    && fault is not ("premature output" or "extra permissions" or "other folder" or "disabled");
+                    && fault is not ("premature output" or "extra permissions" or "two callbacks" or "other folder" or "disabled");
                 Assert.Equal(allow ? "accept" : "decline", answer.Field("result").Name("decision"));
+                if (n == 3 && fault == "two callbacks")
+                {
+                    var second = await Read();
+                    Assert.Equal("3", second.Name("id"));
+                    Assert.Equal("decline", second.Field("result").Name("decision"));
+                }
                 if (allow || n == 4 && fault == "late") await Write();
             }
             else if (fault == "escaped") await Write();

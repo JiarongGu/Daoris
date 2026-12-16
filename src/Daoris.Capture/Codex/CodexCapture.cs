@@ -139,7 +139,7 @@ sealed class Scenario(int number, string folder, string model, TimeSpan hold, IF
 {
     protected override IDriver Driver => new CodexDriver([], TimeProvider.System)
     {
-        CreateRun = (launch, machine, program) => new ProbeRun(launch, machine, program, this, findings)
+        CreateRun = (launch, machine, program) => new ProbeRun(launch, machine, program, this)
     };
     protected override string[] Targets => Step.Files;
     protected override IEnumerable<ProbeStep> Steps() => Number == 1 ? Step.Cold : Step.Warm;
@@ -155,12 +155,18 @@ sealed class Scenario(int number, string folder, string model, TimeSpan hold, IF
         }
     }
 
+    public void Accepted(ActId act, JsonElement rpc)
+    {
+        lock (gate) findings.Accepted.Add(act, JsonNode.Parse(rpc.GetRawText())!);
+    }
+
     protected override bool Asked(Trial trial, ActId id)
     {
         var step = (Step)trial.Step;
         var frames = Rpc.Read(WireFrame.Read(lines.Skip(trial.FirstLine))).ToArray();
-        var ask = frames.LastOrDefault(f => !f.Sent && f.Method?.EndsWith("/requestApproval", StringComparison.Ordinal) == true
-            && "item:" + f.Params?["itemId"] == id.Id)?.Params;
+        // The reader can be several callbacks ahead. The codec answers only the first use of an RPC id.
+        var ask = frames.FirstOrDefault(f => !f.Sent && f.Method?.EndsWith("/requestApproval", StringComparison.Ordinal) == true
+            && findings.Accepts(id, f) && "item:" + f.Params?["itemId"] == id.Id)?.Params;
         if (!Step.Approval(ask, Folder)) return false;
         var item = frames.LastOrDefault(f =>
             !f.Sent && f.Method == "item/started" && "item:" + f.Item?["id"] == id.Id)?.Item;
