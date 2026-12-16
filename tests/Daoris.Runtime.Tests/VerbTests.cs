@@ -76,7 +76,7 @@ public sealed class VerbTests
     {
         var clock = new FakeClock();
         using var store = new Rig.Recorded();
-        var charter = Services.Charter;
+        var charter = Host.Wiring.Core.Charter;
         Microkernel Boot() => Microkernel.Open(store, clock, charter, FakeClock.Retry, FakeClock.Lease);
         long old, live;
         await using (var first = Boot()) old = await StartedStop(first, clock, FakeClock.Retry, "old");
@@ -109,7 +109,7 @@ public sealed class VerbTests
         var clock = new FakeClock();
         var lease = FakeClock.Retry;
         using var store = new SqliteStore(":memory:");
-        Microkernel Boot() => Microkernel.Open(store, clock, Services.Charter, FakeClock.Retry, FakeClock.Lease);
+        Microkernel Boot() => Microkernel.Open(store, clock, Host.Wiring.Core.Charter, FakeClock.Retry, FakeClock.Lease);
         long seq;
         await using (var first = Boot()) seq = await StartedStop(first, clock, lease, "stop");
         await using var next = Boot();

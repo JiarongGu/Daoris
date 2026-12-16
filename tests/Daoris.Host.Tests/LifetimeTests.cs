@@ -332,7 +332,7 @@ public sealed class LifetimeTests : IAsyncLifetime
     {
         using (home.TakeLock())
         using (var store = new SqliteStore(Path.Combine(home.Folder, "record.db")))
-        await using (var kernel = Microkernel.Open(store, clock, Services.Charter, FakeClock.Retry, FakeClock.Lease))
+        await using (var kernel = Microkernel.Open(store, clock, Wiring.Core.Charter, FakeClock.Retry, FakeClock.Lease))
         {
             var config = kernel.Attach(kernel.Members[1]);
             await WindowAsks.OpenAsync(kernel.Attach(kernel.Members[3]), policy.Backoff, clock).WaitAsync(bound.Token);

@@ -16,7 +16,7 @@ public sealed class WindowReaderTests : IAsyncLifetime
 
     public WindowReaderTests()
     {
-        kernel = Microkernel.Open(store, clock, Services.Charter, FakeClock.Retry, FakeClock.Lease);
+        kernel = Microkernel.Open(store, clock, Wiring.Core.Charter, FakeClock.Retry, FakeClock.Lease);
         (window, config) = (kernel.Attach(kernel.Members[3]), kernel.Attach(kernel.Members[1]));
     }
 

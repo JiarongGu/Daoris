@@ -95,21 +95,21 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
     static readonly UTF8Encoding Strict = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
     /// <summary>A file's bytes, read as its text is: a UTF-8 BOM dropped first, and bytes that are not UTF-8 refused with one sentence naming the file.</summary>
-    public static SettingsFile Read(byte[] content, Scope scope, bool grants = false)
+    public static SettingsFile Read(byte[] content, Scope scope, bool grants = false, Services? services = null)
     {
         var bytes = content.AsSpan();
         if (bytes.StartsWith(Encoding.UTF8.Preamble)) bytes = bytes[Encoding.UTF8.Preamble.Length..];
         string text;
         try { text = Strict.GetString(bytes); }
         catch (DecoderFallbackException) { throw new Reader(scope.File(grants), grants).Refused("it holds bytes that are not UTF-8", "UTF-8"); }
-        return Read(text, scope, grants);
+        return Read(text, scope, grants, services);
     }
 
     /// <summary>A file's text in its shape. A grants file holds approved declarations by role and door. A version other than 1, a key the shape does
     /// not hold or a value of the wrong kind is refused with one sentence naming the file, the key's path and what was expected.</summary>
-    public static SettingsFile Read(string text, Scope scope, bool grants = false)
+    public static SettingsFile Read(string text, Scope scope, bool grants = false, Services? services = null)
     {
-        var reader = new Reader(scope.File(grants), grants);
+        var reader = new Reader(scope.File(grants), grants, services);
         JsonDocument json;
         try { json = JsonDocument.Parse(text); }
         catch (JsonException e) { throw reader.Refused($"it does not parse at line {e.LineNumber + 1}", "JSON"); }
@@ -141,14 +141,14 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
 
     /// <summary>A write's text for a file, by its name under Daoris's home, as the file will be read, checked against the file's bytes now (none where there
     /// is no file): refused where the hash it replaces is not theirs (empty for no file), with a sentence naming theirs, then where it does not read.</summary>
-    public static void Replacing(string text, string file, string replaces, byte[]? now)
+    public static void Replacing(string text, string file, string replaces, byte[]? now, Services? services = null)
     {
         var current = now is null ? "" : Hashes.Of(now);
         if (replaces != current)
             throw new InvalidOperationException($"{file} is refused: it replaces {(replaces == "" ? "no file" : replaces)}, where {(current == ""
                 ? "there is no file now" : $"the file's hash now is {current}")}");
         var (scope, grants) = Scope.Of(file)!.Value;
-        Read(Encoding.UTF8.GetBytes(text), scope, grants);
+        Read(Encoding.UTF8.GetBytes(text), scope, grants, services);
     }
 
     /// <summary>Why the file is refused beside the others, none where it is not: a queue it declares that one of them declares with another kind, since a
@@ -156,7 +156,7 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
     public string? Clash(IEnumerable<SettingsFile> others) => others.SelectMany(o => o.Queues.Where(q => Queues.GetValueOrDefault(q.Key) is { } mine && mine != q.Value)
         .Select(q => $"{Name} is refused: queues.{q.Key} is \"{Queues[q.Key]}\", where \"{q.Value}\", as {o.Name} declares it, is expected")).FirstOrDefault();
 
-    sealed class Reader(string file, bool grants)
+    sealed class Reader(string file, bool grants, Services? services = null)
     {
         static readonly (string Json, Harness Value)[] Harnesses = [("\"full\"", Harness.Full), ("\"restricted\"", Harness.Restricted)];
         static readonly (string Json, Cell Value)[] Cells = [("false", Cell.Refused), ("\"ask\"", Cell.Ask), ("\"allow\"", Cell.Allow)];
@@ -277,7 +277,7 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
         string Queue(JsonElement e, string at)
         {
             var kind = Kind(e, at);
-            return Services.Conflict(kind) is { } service
+            return services?.Conflict(kind) is { } service
                 ? throw Refused($"{at} matches {service}", "a kind outside the services") : kind;
         }
 

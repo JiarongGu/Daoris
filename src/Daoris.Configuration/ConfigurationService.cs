@@ -43,6 +43,7 @@ public sealed class ConfigurationService
     /// Its answer's `answer` is `once`, `refuse` or `always`, an always's `scope` one of those
     /// names, and its text the person's sentence.</summary>
     public const string Ask = "config.ask@1";
+    public static Service Member { get; } = new(Requests, [Ask, Grant, Loaded, Changed, Rejected], [.. Served], []);
 
     public static Cast? RequestedCast(Message m)
     {
@@ -89,7 +90,7 @@ public sealed class ConfigurationService
     /// <paramref name="clock"/> is the kernel's.
     /// A declaration, a join, a rule or a tell the gate refuses,
     /// or a lease or a watch Hal does not give, is refused.</summary>
-    public static async Task<ConfigurationService> OpenAsync(Handle handle, string home, TimeSpan lease, TimeProvider clock,
+    public static async Task<ConfigurationService> OpenAsync(Handle handle, Services services, string home, TimeSpan lease, TimeProvider clock,
         CancellationToken until = default, Func<Given, LaunchCheck?>? checkLaunch = null)
     {
         await handle.DeclareAndJoinAsync(Requests, Served, 1, lease, until: until).ConfigureAwait(false);
@@ -114,7 +115,7 @@ public sealed class ConfigurationService
             until.ThrowIfCancellationRequested();
             watch = Require(await hal.WatchAsync(folder, 1, clock.GetUtcNow() + lease, cancel: until).ConfigureAwait(false), "watch");
             until.ThrowIfCancellationRequested();
-            var settings = new Folder(handle, held);
+            var settings = new Folder(handle, held, services);
             await settings.ReadAsync(until).ConfigureAwait(false);
             until.ThrowIfCancellationRequested();
             await sessions.DeclareAsync(settings.Files, until).ConfigureAwait(false);
@@ -203,7 +204,7 @@ public sealed class ConfigurationService
         try
         {
             name = Scope.Named(Sessions.Text(m, "scope"));
-            SettingsFile.Replacing(m.Body, name, Sessions.Text(m, "replaces") ?? "", await settings.OnDiskAsync(name).ConfigureAwait(false));
+            SettingsFile.Replacing(m.Body, name, Sessions.Text(m, "replaces") ?? "", await settings.OnDiskAsync(name).ConfigureAwait(false), settings.Services);
             await settings.WriteAsync(name, m.Body).ConfigureAwait(false);
         }
         catch (Exception e)
@@ -233,7 +234,7 @@ public sealed class ConfigurationService
             var explanation = given with
             {
                 Origins = profile.Origins, Files = settings.Hashed, Launch = CheckLaunch?.Invoke(given),
-                Asking = Plans.Questions(given, profile, role, place),
+                Asking = Plans.Questions(given, profile, role, place, settings.Services),
             };
             answer = new(Explained, m.Subject) { Body = explanation.ToBody() };
         }

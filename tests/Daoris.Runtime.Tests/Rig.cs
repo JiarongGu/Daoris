@@ -55,7 +55,7 @@ sealed class Rig : IAsyncDisposable
         Store = store;
         Files = files;
         Processes = new(Files);
-        var charter = Services.Charter;
+        var charter = Host.Wiring.Core.Charter;
         if (store.Deny is { } kind) charter = charter with { Rules = charter.Rules.Add(new(0, Effect.Deny, new(kind, [.. store.DenyWhen]))) };
         kernel = Microkernel.Open(Store, clock, charter, FakeClock.Retry, DirectLease);
         (hal, config, runtime, Window) = (kernel.Attach(kernel.Members[0]), kernel.Attach(kernel.Members[1]), kernel.Attach(kernel.Members[2]),
@@ -150,7 +150,7 @@ sealed class Rig : IAsyncDisposable
             await Files.WriteWholeAsync(settings, Encoding.UTF8.GetBytes(machine));
         }
         runs.Add((await HalService.OpenAsync(hal, Files, Processes, 1, FakeClock.Lease, clock)).RunAsync());
-        runs.Add((await ConfigurationService.OpenAsync(config, Home, QueueLease, clock)).RunAsync());
+        runs.Add((await ConfigurationService.OpenAsync(config, Host.Wiring.Core, Home, QueueLease, clock)).RunAsync());
         asks = await WindowAsks.OpenAsync(Window, FakeClock.Lease, clock);
         Action<Read>? observe = null;
         if (history is null) await Replay(Window, History, _ => { });

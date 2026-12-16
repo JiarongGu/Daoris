@@ -123,15 +123,14 @@ static class Plans
 
     // Model the prepared child and its charter parent. Every offered door publishes a concrete kind,
     // so an overlapping own rule can veto an ask even when its name differs.
-    static readonly Conditions Charter = new(Services.Charter.Rules);
-    public static string[] Questions(Given given, Profile profile, string role, Place place)
+    public static string[] Questions(Given given, Profile profile, string role, Place place, Services services)
     {
         if (NeverAsk(given)) return [];
         const string id = "preview";
-        var parent = new Consumer(1, null, Services.Charter.Members.Single(a => a[Services.Attr] == Value.Of(Services.Config)), default);
+        var parent = new Consumer(1, null, services.Charter.Members.Single(a => a[Services.Attr] == Value.Of(Services.Config)), default);
         var agent = new Consumer(2, parent.Id, Agent(given, id, role, place), default);
         var rules = Compiler.Compile(profile).Select((r, i) => r with { Id = i + 1, SetBy = parent.Id });
-        var authority = new Authority(Charter, new(rules), _ => [parent]);
+        var authority = new Authority(services.Firm, new(rules), _ => [parent]);
         return [.. from door in given.OfferedDoors()
                    let request = new Request([agent, parent], door.Value.Kind, id, Attrs.None, default)
                    where Gate.Decide(request, authority).Judged == Judged.Asked

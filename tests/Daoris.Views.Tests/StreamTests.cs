@@ -221,7 +221,7 @@ public sealed class ReplayTests
     {
         var until = Patience.Token;
         using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, new FakeClock(), Services.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Microkernel.Open(store, new FakeClock(), Host.Wiring.Core.Charter, FakeClock.Retry, FakeClock.Lease);
         await using var runtime = kernel.Attach(kernel.Members[2]);
         await using var window = kernel.Attach(kernel.Members[3]);
         var views = new ViewService(store.Broadcasts);

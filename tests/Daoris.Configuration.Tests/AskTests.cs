@@ -108,7 +108,7 @@ public sealed class AskTests
         Assert.Equal(Cell.Allow, profile.Doors["k"].Cell);
         Assert.Null(rig.Store.Ending(card.Message.Message.Re!.Value));
         Assert.DoesNotContain(rig.Record(), m => m.Message.Kind == Grant);
-        var restart = Core.Open(State.From(rig.Store.Load()), Services.Charter, FakeClock.Lease, rig.Clock.Now);
+        var restart = Core.Open(State.From(rig.Store.Load()), Host.Wiring.Core.Charter, FakeClock.Lease, rig.Clock.Now);
         Assert.Equal(Kinds.Interrupted, restart.Closed[card.Message.Message.Re.Value].Word);
         Assert.Contains(restart.Messages, m => m.Message.Kind == Kinds.RequestClosed && m.Message.Re == card.Message.Message.Re
             && m.Message.Body == Kinds.Interrupted);
@@ -120,7 +120,7 @@ public sealed class AskTests
     {
         var expires = new FakeClock().Now + FakeClock.Retry;
         var deny = new Condition(0, Effect.Deny, new(Grant, [])) { Expires = expires };
-        var charter = Services.Charter with { Rules = Services.Charter.Rules.Add(deny) };
+        var charter = Host.Wiring.Core.Charter with { Rules = Host.Wiring.Core.Charter.Rules.Add(deny) };
         await using var rig = await Rig.Open(await Rig.Holding((Machine, Encoding.UTF8.GetBytes(Asking))), charter: charter);
         await using var agent = await Session(rig);
         await agent.SendAsync(Act);

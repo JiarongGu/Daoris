@@ -11,6 +11,7 @@
   <!-- The start as the surface makes it (notes 41 and 46). The kernel uses the fixed charter, an in-memory record and the fake clock.
        Hal and configuration use the platform's stand-ins and the runtime uses the scripted driver. -->
   <ItemGroup>
+    <Compile Include="..\..\src\Daoris.Host\Wiring.cs" Link="Wiring.cs" />
     <Compile Include="..\Daoris.Kernel.Tests\CommitStore.cs" Link="CommitStore.cs" />
     <Compile Include="..\Daoris.Kernel.Tests\Patience.cs" Link="Patience.cs" />
     <Using Include="Xunit" />

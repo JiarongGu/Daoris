@@ -11,6 +11,7 @@
   <!-- The start as the surface makes it (note 39): the kernel on an in-memory record with the fake clock, opened with the fixed charter, the Hal service over
        the platform's stand-ins, and configuration over Daoris's home in them. -->
   <ItemGroup>
+    <Compile Include="..\..\src\Daoris.Host\Wiring.cs" Link="Wiring.cs" />
     <Compile Include="..\Daoris.Kernel.Tests\CommitStore.cs" Link="CommitStore.cs" />
     <Compile Include="..\Daoris.Kernel.Tests\Patience.cs" Link="Patience.cs" />
     <Using Include="Daoris.Kernel.Tests" />

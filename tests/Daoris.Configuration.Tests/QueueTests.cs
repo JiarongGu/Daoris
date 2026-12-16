@@ -29,7 +29,7 @@ public sealed class QueueTests
     [InlineData(RuntimeProtocol.Park)]
     public void A_role_queue_cannot_take_a_services_kind(string kind)
     {
-        var why = Assert.Throws<FormatException>(() => SettingsFile.Read(Reviews.Replace(Work, kind), Scope.Machine));
+        var why = Assert.Throws<FormatException>(() => SettingsFile.Read(Reviews.Replace(Work, kind), Scope.Machine, services: Host.Wiring.Core));
         Assert.Contains("queues.reviews", why.Message);
     }
 

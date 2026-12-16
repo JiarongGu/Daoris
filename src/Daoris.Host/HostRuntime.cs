@@ -28,7 +28,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
         Action<RuntimeService.RestartRequired> report, CancellationToken quit)
     {
         using var store = OpenStore(Path.Combine(home.Folder, "record.db"));
-        await using var kernel = Microkernel.Open(store, clock, Services.Charter, retry, leases.Direct);
+        await using var kernel = Microkernel.Open(store, clock, Wiring.Core.Charter, retry, leases.Direct);
         var hal = kernel.Attach(kernel.Members[0]);
         var config = kernel.Attach(kernel.Members[1]);
         var runtime = kernel.Attach(kernel.Members[2]);
@@ -68,7 +68,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
             var platform = await HalService.OpenAsync(hal, files, programs, policy.Resident, leases.Runtime, clock, until).ConfigureAwait(false);
             serving = platform.RunAsync();
             readers.Add(serving);
-            var configuration = await ConfigurationService.OpenAsync(config, home.Path.Text, leases.Queue, clock, until, claim.CheckLaunch)
+            var configuration = await ConfigurationService.OpenAsync(config, Wiring.Core, home.Path.Text, leases.Queue, clock, until, claim.CheckLaunch)
                 .ConfigureAwait(false);
             configuring = configuration.RunAsync();
             readers.Add(configuring);
@@ -87,7 +87,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
             var finished = await ended.WaitAsync(quit).ConfigureAwait(false);
             if (finished.IsCompletedSuccessfully && !quit.IsCancellationRequested)
             {
-                var name = finished == serving ? Services.Hal : finished == configuring ? Services.Config
+                var name = finished == serving ? HalService.Acts : finished == configuring ? Services.Config
                     : finished == running ? Services.Runtime : Services.Window;
                 throw new InvalidOperationException($"{name} stopped before quit");
             }

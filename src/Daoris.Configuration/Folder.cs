@@ -11,8 +11,9 @@ namespace Daoris.Configuration;
 /// name's order, is in force where it parses and declares no queue a file already in force declares with another kind, and otherwise is told
 /// `config.rejected@1` (its subject the file, its text the sentence) and keeps its last good in force where that clashes with none, none at a start; and
 /// one no longer there leaves. A read that fails changes nothing. What is in force is told against what was last told.</summary>
-sealed class Folder(Handle handle, ILease lease)
+sealed class Folder(Handle handle, ILease lease, Services services)
 {
+    public Services Services { get; } = services;
     SortedDictionary<string, (SettingsFile File, string Hash, string Text)> inForce = new(StringComparer.Ordinal);
 
     /// <summary>Each file as last told, by the SHA-256 of its bytes.</summary>
@@ -41,7 +42,7 @@ sealed class Folder(Handle handle, ILease lease)
         {
             var ((scope, grants), was, others) = (Scope.Of(name)!.Value, inForce.GetValueOrDefault(name), next.Values.Select(f => f.File).ToList());
             var (file, why) = ((SettingsFile?)null, (string?)null);
-            try { why = (file = SettingsFile.Read(bytes, scope, grants)).Clash(others); }
+            try { why = (file = SettingsFile.Read(bytes, scope, grants, Services)).Clash(others); }
             catch (FormatException e) { why = e.Message; }
             if (why is null) next[name] = (file!, Hashes.Of(bytes), Encoding.UTF8.GetString(bytes));
             else

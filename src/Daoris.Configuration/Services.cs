@@ -1,44 +1,37 @@
+using System.Collections.Immutable;
 using Daoris.Kernel;
 using Daoris.Runtime.Protocol;
-using Protocol = Daoris.Hal.Protocol.HalProtocol;
 
 namespace Daoris.Configuration;
 
-/// <summary>Daoris's own services and the kernel's charter (note 39), fixed and built from no file: its members are the services, each given by its
-/// attributes, in this order. Only configuration replaces consumer attributes.</summary>
-public static class Services
+/// <summary>The service alone publishes its facts and direct notices. Others can call the requests it serves.</summary>
+public sealed record Service(string Name, ImmutableArray<string> Publications, ImmutableArray<string> Served, ImmutableArray<string> Direct);
+
+/// <summary>Compile the host's ordered members into the kernel's charter and the queue reservations (note 39).</summary>
+public sealed class Services(params Service[] members)
 {
-    /// <summary>The attribute a service is given by, and the services in the charter's order.</summary>
-    public const string Attr = "service", Hal = "hal", Config = "config", Runtime = "runtime", Window = "window";
+    // Identities used by the attribute, continuation and withdrawal rules below.
+    public const string Attr = "service", Config = ConfigurationService.Requests, Runtime = RuntimeProtocol.Requests, Window = "window";
 
-    // The charter owns the wire names. A caller may ask a service to do work,
-    // but only the service publishes its facts, notices and private requests.
-    static readonly Dictionary<string, string[]> Publications = new()
-    {
-        [Config] = [ConfigurationService.Ask, ConfigurationService.Grant, ConfigurationService.Loaded, ConfigurationService.Changed, ConfigurationService.Rejected],
-        [Hal] = [Protocol.ProcEnded, Protocol.GroupReached, Protocol.LeaseEnded, Protocol.WatchEnded],
-        [Runtime] = [.. RuntimeProtocol.Facts, .. RuntimeProtocol.DirectNotices],
-    };
-
-    static readonly string[] Reserved = [
-        .. Publications.Values.SelectMany(kinds => kinds).Except(RuntimeProtocol.DirectNotices), Kinds.Ask, Kinds.ConsumerEnded, Kinds.Opened,
-        Kinds.RequestClosed, Kinds.RequestLate, .. ConfigurationService.Served,
-        .. Protocol.FileActs, .. Protocol.ProgramActs, .. Protocol.LeaseAndWatchActs, .. RuntimeProtocol.Served,
+    readonly HashSet<string> direct = [.. members.SelectMany(m => m.Direct)];
+    readonly string[] reserved = [
+        Kinds.Ask, Kinds.ConsumerEnded, Kinds.Opened, Kinds.RequestClosed, Kinds.RequestLate,
+        .. members.SelectMany(m => m.Publications.Concat(m.Served)),
     ];
 
     // A direct notice never competes with a group. An exact queue kind also
     // becomes a role question's publication, which the charter reserves.
-    internal static string? Conflict(string pattern) => RuntimeProtocol.DirectNotices.Contains(pattern)
-        ? pattern : Reserved.FirstOrDefault(kind => Glob.Word(pattern, kind));
+    internal string? Conflict(string pattern) => direct.Contains(pattern)
+        ? pattern : reserved.FirstOrDefault(kind => Glob.Word(pattern, kind));
 
-    public static Charter Charter { get; } = Of([Hal, Config, Runtime, Window]);
+    internal Conditions Firm => field ??= new(Charter.Rules);
 
-    static Charter Of(string[] services) => new([.. services.Select(name => Attrs.None.With(Attr, name))], [
-        .. services.Select(name => new Condition(0, Effect.Allow, new Match("*",
-            [new("consumer.charter", Op.Eq, Value.Of("true")), new($"consumer.{Attr}", Op.Eq, Value.Of(name))]))),
-        .. from service in Publications
-           from kind in service.Value
-           from test in NotService("consumer", service.Key)
+    public Charter Charter { get; } = new([.. members.Select(m => Attrs.None.With(Attr, m.Name))], [
+        .. members.Select(m => new Condition(0, Effect.Allow, new Match("*",
+            [new("consumer.charter", Op.Eq, Value.Of("true")), new($"consumer.{Attr}", Op.Eq, Value.Of(m.Name))]))),
+        .. from service in members
+           from kind in service.Publications.Concat(service.Direct)
+           from test in NotService("consumer", service.Name)
            select new Condition(0, Effect.Deny, new(kind, [test])),
         .. NotService("consumer", Config).Select(test => new Condition(0, Effect.Deny, new(Kinds.ConsumerAttrs, [test]))),
         .. NotService("consumer", Runtime).Select(test => new Condition(0, Effect.Deny,

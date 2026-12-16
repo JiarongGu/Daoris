@@ -30,7 +30,7 @@ public sealed class SnapshotTests
     public async Task A_window_cannot_publish_runtime_facts_or_direct_wakes_or_configuration_cards_and_loads()
     {
         using var store = new SqliteStore(":memory:");
-        await using var kernel = Microkernel.Open(store, new FakeClock(), Services.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Microkernel.Open(store, new FakeClock(), Host.Wiring.Core.Charter, FakeClock.Retry, FakeClock.Lease);
         await using var window = kernel.Attach(kernel.Members[3]);
         foreach (var kind in SessionFact.Watched.Concat([RuntimeProtocol.Park, RuntimeProtocol.WorkReady, RuntimeProtocol.Reset,
                      ConfigurationService.Loaded, ConfigurationService.Ask, ConfigurationService.Grant]))
@@ -51,7 +51,7 @@ public sealed class SnapshotTests
     {
         using var store = new SqliteStore(":memory:");
         var clock = new FakeClock();
-        var charter = Services.Charter;
+        var charter = Host.Wiring.Core.Charter;
         if (!timer) charter = charter with { Rules = charter.Rules.Add(new(0, Effect.Ask, new(ConfigurationService.Ask, []))) };
         await using var kernel = Microkernel.Open(store, clock, charter, FakeClock.Retry, FakeClock.Lease);
         await using var config = kernel.Attach(kernel.Members[1]);
@@ -382,7 +382,7 @@ public sealed class SnapshotTests
     {
         using var store = new SqliteStore(":memory:");
         var clock = new FakeClock();
-        await using var kernel = Microkernel.Open(store, clock, Services.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Microkernel.Open(store, clock, Host.Wiring.Core.Charter, FakeClock.Retry, FakeClock.Lease);
         await using var runtime = kernel.Attach(kernel.Members[2]);
         await using var window = kernel.Attach(kernel.Members[3]);
         var views = new ViewService(store.Broadcasts);

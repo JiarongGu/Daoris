@@ -25,7 +25,7 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   Configuration resolves [helper and summary casts](44-limits.md#which-account-runs) from the attempt's
   givens and, for a different provider, the settings. Only configuration reads the settings.
 - **Pure pieces beside it.** The settings (their shape, the merge of scopes, a profile resolved for a place and a
-  role, each key's origin), the compiler (a profile into one rule set), the charter (fixed) and the sessions' plans
+  role, each key's origin), the compiler (a profile into one rule set), the charter built from the wiring and the sessions' plans
   are functions with no bus, tested alone. A plan (`Plans`) says, from the sessions' state (the attempts live, the sets
   registered, the queues declared), what a prepare, a release, a reply refused late and a reload's switch are to do,
   its steps in order: the set to register or retire, the consumer to open, switch or end, the queues to join, the
@@ -284,7 +284,10 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   ends with its setter, at the open too, so the last run's sets ended with configuration's consumer of that run. At a
   start no session is live, since every consumer lives one run: a set is registered at the first prepare whose profile
   no live session carries.
-- **The charter is fixed**, built from no file. A service's firm wildcard allow requires both membership
+- **The host composes the charter** at open. [Wiring.Compose](../../src/Daoris.Host/Wiring.cs)
+  takes each member's name, exclusive publications, served requests and exclusive direct notices.
+  The same composition supplies the kernel, the settings reader's queue reservations and the
+  gate rules for explain. A service's firm wildcard allow requires both membership
   and the matching `service` attribute. [Services](../../src/Daoris.Configuration/Services.cs) reserves each
   service's publications with firm denies. Only configuration publishes cards and settings facts, only Hal
   publishes its notices and only the runtime publishes session facts and its wake and timer messages.
@@ -300,8 +303,8 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   attaches in the charter's order (`Microkernel.Members`); it has no fallback, since every ask is one `gate.ask`, which
   configuration's group `config.asks` reads. The charter names no actor (Actors, above).
   The kernel's retry span is a default the surface gives at the open.
-- **Start.** The surface opens the kernel with the charter (`kernel.opened` first). The kernel creates
-  `hal`, `config`, `runtime` and [`window`](46-thin-window.md#opening-and-quitting) in that order.
+- **Start.** The surface opens the kernel with the charter (`kernel.opened` first). The desktop wires
+  `hal`, `config`, `runtime` and [`window`](46-thin-window.md#opening-and-quitting) first, in that order.
   Each member declares and joins its own groups (Hal's
   `hal` and `hal.ends`, in `HalService.OpenAsync`; configuration's `config`, a taking group on the kinds it serves,
   and `config.asks`, a taking group on `gate.ask`, its limit as Asks and "always" says). Configuration

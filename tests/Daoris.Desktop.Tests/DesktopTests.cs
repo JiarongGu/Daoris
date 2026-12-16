@@ -39,7 +39,7 @@ public sealed partial class DesktopTests : IDisposable
     async Task Seed()
     {
         using var store = new SqliteStore(Path.Combine(home.Folder, "record.db"));
-        await using var kernel = Microkernel.Open(store, new FakeClock(), Services.Charter, FakeClock.Retry, FakeClock.Lease);
+        await using var kernel = Microkernel.Open(store, new FakeClock(), Host.Wiring.Core.Charter, FakeClock.Retry, FakeClock.Lease);
         var writer = kernel.Attach(kernel.Members[2]);
         SessionFact[] facts = [
             new SessionFact.Requested("7", "builder", new(), "/garden", "Plant bulbs", null),

@@ -128,7 +128,7 @@ public sealed class SessionTests
         await rig.Served(Prepare, Builder);
         var session = Assert.Single(rig.Opened());
         var helper = new Consumer(100, session.Id, Attrs.None.With("kind", "helper").With("session", "child"), rig.Clock.Now);
-        var rules = new Authority(new(Services.Charter.Rules), new(rig.Store.Load().Conditions), _ => [new Consumer(rig.Config.Consumer, null,
+        var rules = new Authority(new(Host.Wiring.Core.Charter.Rules), new(rig.Store.Load().Conditions), _ => [new Consumer(rig.Config.Consumer, null,
             Attrs.None.With(Services.Attr, Services.Config), rig.Clock.Now)]);
         Judged Decide(string? previous, params Consumer[] chain) =>
             Gate.Decide(new([.. chain], kind, "work", previous is null ? Attrs.None : Attrs.None.With("previous.session", previous), rig.Clock.Now), rules).Judged;
