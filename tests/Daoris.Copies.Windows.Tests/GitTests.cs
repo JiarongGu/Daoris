@@ -1,4 +1,5 @@
 using Daoris.Hal;
+using Daoris.Hal.Protocol;
 using Daoris.Hal.Service;
 using Daoris.Hal.Windows;
 using Daoris.Kernel;
@@ -23,6 +24,7 @@ public sealed class GitTests
     [Theory]
     [InlineData("save")]
     [InlineData("linked root")]
+    [InlineData("held deletion")]
     [InlineData("setup")]
     [InlineData("submodule")]
     public async Task Real_worktrees_keep_the_candidate_and_the_work_they_hold(string scenario)
@@ -77,13 +79,31 @@ public sealed class GitTests
             var serving = copies.RunAsync();
             try
             {
-                var client = new CopyClient(kernel.Attach(kernel.Members[2]));
+                var caller = kernel.Attach(kernel.Members[2]);
+                var client = new CopyClient(caller);
                 async Task<CopyReturn> Return(string id)
                 {
                     await client.ReturnAsync(id, by, ct);
                     return await client.ReturnAsync(id, by, ct);
                 }
                 var ask = new CopyRequest(repo.Text, "test", "main");
+                if (scenario == "held deletion")
+                {
+                    var trash = root / "checkout.trash";
+                    await files.CreateFolderAsync(trash);
+                    await File.WriteAllTextAsync($"{trash}/held", "saved", ct);
+                    var identity = (await files.StatAsync(trash))!.Value.Identity!;
+                    using var heldFile = File.OpenRead($"{trash}/held");
+                    holds.Release = heldFile.Dispose;
+                    var answer = await caller.CallAsync(new(HalProtocol.Delete, trash.Text)
+                    {
+                        Request = true, Deadline = by,
+                        Attrs = Attrs.None.With("path", trash.Text).With("recursive", "true").With("identity", identity),
+                    }, cancel: ct);
+                    Assert.Equal(HalProtocol.Fault, answer.Reply?.Message.Kind);
+                    Assert.True(File.Exists($"{trash}/held"));
+                    return;
+                }
                 if (scenario == "linked root")
                 {
                     Directory.CreateSymbolicLink(scratch.Sub("copies"), repo.Text);

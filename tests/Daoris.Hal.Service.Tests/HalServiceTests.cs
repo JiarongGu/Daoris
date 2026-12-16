@@ -121,6 +121,24 @@ public sealed class HalServiceTests
     }
 
     [Fact]
+    public async Task A_tree_delete_bound_to_an_identity_spares_a_replacement()
+    {
+        await using var rig = await Rig.Open();
+        const string path = "/work/copy";
+        var hal = rig.Hal;
+        await hal.CreateFolderAsync(path, rig.Until);
+        var identity = (await hal.StatAsync(path, rig.Until)).Value!.Identity!;
+        await hal.MoveAsync(path, "/work/aside", rig.Until);
+        await hal.CreateFolderAsync(path, rig.Until);
+        var delete = new Message(HalProtocol.Delete, path)
+        {
+            Attrs = Attrs.None.With("path", path).With("recursive", "true").With("identity", identity),
+        };
+        Assert.Equal("Taken", await rig.Raw(delete, Content("")));
+        Assert.NotNull((await hal.StatAsync(path, rig.Until)).Value);
+    }
+
+    [Fact]
     public void The_client_reads_the_platforms_faults_by_their_names() =>
         Assert.Equal(Enum.GetNames<FileFaultKind>().Union(Enum.GetNames<StartFailure>()), Enum.GetNames<Fault>().TakeWhile(f => f != nameof(Fault.Refused)));
 
