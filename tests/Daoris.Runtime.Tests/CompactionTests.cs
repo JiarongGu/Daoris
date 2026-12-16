@@ -7,7 +7,7 @@ namespace Daoris.Runtime.Tests;
 
 public sealed class CompactionTests
 {
-    static readonly Policy Budget = new(1, Rig.Ending) { Reserve = 32_000 - 500 };
+    static readonly Policy Budget = new(Rig.Ending) { Reserve = 32_000 - 500 };
     static Scripted Held(bool plain = false) => new(Rig.Provider, new TaskCompletionSource().Task, resumes: true, plain: plain, model: "asked");
 
     static async Task<List<Stored>> Next(Rig rig, string id, long after = 0) =>
@@ -93,7 +93,7 @@ public sealed class CompactionTests
     [InlineData("asked", 1)]
     public async Task Resume_neither_rejects_nor_trims_a_fitting_seed_on_the_closed_runs_count(string model, int retain)
     {
-        await using var first = await Rig.Open(new Policy(1, Rig.Ending) { Retain = retain }, driver);
+        await using var first = await Rig.Open(new Policy(Rig.Ending) { Retain = retain }, driver);
         var id = await first.Running();
         driver.Current.Thought("keep");
         await Queue(first, id, driver, "second");

@@ -460,7 +460,7 @@ public sealed class HelperTests
     [Theory, ClassData(typeof(Both))]
     public async Task A_door_settled_during_a_summary_returns_the_helper_unless_interrupted(bool interrupt)
     {
-        await using var rig = await Rig.Open(Settings, new Policy(2, Rig.Ending) { Retain = 1 }, parent, child);
+        await using var rig = await Rig.Open(Settings, new Policy(Rig.Ending) { Retain = 1 }, parent, child);
         var (id, helper) = await StartHelper(rig);
         var door = await rig.Build(child, helper);
         child.Current.Text("earlier");
@@ -583,7 +583,7 @@ public sealed class HelperTests
     [Fact]
     public async Task A_failed_delete_still_retries_the_helper_outcome_after_a_withdrawn_stop()
     {
-        await using var rig = await Rig.Open(new Rig.Recorded { Deny = HalProtocol.Delete }, Settings, new(2, Rig.Ending, Whole: 1), [parent, child]);
+        await using var rig = await Rig.Open(new Rig.Recorded { Deny = HalProtocol.Delete }, Settings, new(Rig.Ending, Whole: 1), [parent, child]);
         var (id, helper) = await StartHelper(rig, running: true);
         rig.Clock.Now += rig.Park;
         await rig.Until(Rig.Written(RunClosed, id));
@@ -712,8 +712,9 @@ public sealed class HelperTests
     [Fact]
     public async Task A_queued_helper_gets_the_parked_parents_place_and_its_close_wakes_the_parent_with_one_late_outcome()
     {
-        var policy = new Policy(1, Rig.Ending, Whole: 12);
+        var policy = new Policy(Rig.Ending, Whole: 12);
         await using var rig = await Rig.Open(Settings, policy, parent, new Scripted("second"));
+        rig.Load.MemoryAvailable = 0;
         var (id, helper) = await StartHelper(rig);
         await rig.Until(Rig.Became(helper, SessionState.Queued));
         await rig.Call(Interrupt, id);

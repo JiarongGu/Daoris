@@ -33,7 +33,7 @@ public sealed class SessionTests
     {
         var settings = Settings();
         var clock = new FakeClock();
-        await using var first = await Rig.Open(new Rig.Recorded(), settings.ToJsonString(), new Policy(1, Rig.Ending, Retries: 0),
+        await using var first = await Rig.Open(new Rig.Recorded(), settings.ToJsonString(), new Policy(Rig.Ending, Retries: 0),
             [new Scripted(Rig.Provider), Server.Driver(clock)], clock: clock).WaitAsync(Patience.Token);
         var server = new Server
         {
@@ -108,7 +108,7 @@ public sealed class SessionTests
     public async Task A_continuation_that_dies_opening_without_an_exit_code_still_gets_its_retry(string opening)
     {
         var clock = new FakeClock();
-        var policy = new Policy(1, Rig.Ending, Retries: 2);
+        var policy = new Policy(Rig.Ending, Retries: 2);
         var server = new Server { Exit = 17, Turns = s => s.BeginTurn("[instructions]\n\n\ngo") };
         await using var machine = server.Machine;
         await using var rig = await Rig.Open(new Rig.Recorded(), Settings().ToJsonString(), policy,
@@ -149,7 +149,7 @@ public sealed class SessionTests
     {
         var settings = Settings();
         var clock = new FakeClock();
-        await using var rig = await Rig.Open(new Rig.Recorded(), settings.ToJsonString(), new Policy(1, Rig.Ending, Retries: 0),
+        await using var rig = await Rig.Open(new Rig.Recorded(), settings.ToJsonString(), new Policy(Rig.Ending, Retries: 0),
             [new Scripted(Rig.Provider), Server.Driver(clock)], clock: clock).WaitAsync(Patience.Token);
         var rules = FilePath.Parse("/work/w/.codex/rules");
         await rig.Files.CreateFolderAsync(rules);

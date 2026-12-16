@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Daoris.Admission;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
 
@@ -70,7 +71,7 @@ sealed class RunExits
 }
 
 sealed class RunMachine(Handle agent, RunExits routes, CancellationToken detached, RecordWrites writes,
-    Action<object> send, Func<string, Task> end) : IMachine
+    Action<object> send, Func<string, Task> end, Ticket? place = null) : IMachine
 {
     readonly HalClient hal = new(agent);
     readonly ConcurrentDictionary<string, RunExits.Exit> exits = new();
@@ -148,6 +149,7 @@ sealed class RunMachine(Handle agent, RunExits routes, CancellationToken detache
         var group = await writes.RetryAsync(() => hal.OpenGroupAsync(name, writes.Deadline, cancel: token), token).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
         if (!group.Done) return new(group.Fault, group.Reason);
+        place?.Track(name);
         var exit = routes.Expect(agent.Consumer, name);
         ProgramStarted? started = null;
         try
@@ -181,11 +183,11 @@ sealed class RunMachine(Handle agent, RunExits routes, CancellationToken detache
 
 public sealed partial class RuntimeService
 {
-    async Task EndLaunchAsync(string name, CancellationToken until, DateTimeOffset? recovery = null)
+    async Task EndLaunchAsync(string name, CancellationToken until, DateTimeOffset? recovery = null, Ticket? place = null)
     {
         var hal = new HalClient(handle);
         var deadline = recovery ?? writes.Deadline;
-        async Task<CallResult> End()
+        async Task<CallResult<GroupUsage>> End()
         {
             until.ThrowIfCancellationRequested();
             using var bound = new CancellationTokenSource(policy.Ending, clock);
@@ -197,5 +199,6 @@ public sealed partial class RuntimeService
         var result = await writes.RetryAsync(End, until, deadline,
             repeat: r => !r.Done && r.Fault is not (Fault.Refused or Fault.Denied or Fault.BadName)).ConfigureAwait(false);
         if (!result.Done) throw new FactRefused(result.Reason);
+        place?.Finished(name, result.Value);
     }
 }

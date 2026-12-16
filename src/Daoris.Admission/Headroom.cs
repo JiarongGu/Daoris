@@ -43,6 +43,9 @@ sealed class Headroom(Costs costs, TimeProvider clock, Action<string, RoomWait?>
 
     public async Task LookAsync(HalClient hal, DateTimeOffset deadline, CancellationToken until)
     {
+        // A release with nobody in line needs no Hal call. In particular it cannot
+        // share a failed record batch with the releasing session's next prepare.
+        if (!Waiting) return;
         var reading = (await hal.LoadAsync(deadline, until).ConfigureAwait(false)).Value;
         if (reading is not null && (previous is null || reading.ProcessorTime > previous.ProcessorTime))
         {
@@ -55,8 +58,6 @@ sealed class Headroom(Costs costs, TimeProvider clock, Action<string, RoomWait?>
             previous = reading;
             fresh.Clear();
         }
-        if (!Waiting) return;
-
         double memory = reading?.MemoryAvailable ?? long.MaxValue;
         var processors = reading is null ? double.MaxValue : idle - fresh.Sum(t => held[t].Processors);
         foreach (var (ticket, cost) in held)

@@ -43,7 +43,7 @@ public sealed class LifetimeTests : IAsyncLifetime
     readonly CancellationTokenSource bound = new(TimeSpan.FromSeconds(20));
     readonly ManualResetEventSlim replay = new(true);
     TaskCompletionSource folding = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    readonly Policy policy = new(4, FakeClock.Retry);
+    readonly Policy policy = new(FakeClock.Retry);
     long? recovering;
     bool claimed, early, quitOnLeave;
     Action<Message>? committed;

@@ -13,7 +13,7 @@ namespace Daoris.Driver.Claude.Tests;
 
 public sealed class SessionTests
 {
-    static readonly Policy Policy = new(1, Rig.Ending);
+    static readonly Policy Policy = new(Rig.Ending);
 
     static async Task<Rig> Open(bool accounts = false, bool spare = false)
     {

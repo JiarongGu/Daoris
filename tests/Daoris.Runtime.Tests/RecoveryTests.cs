@@ -1,26 +1,29 @@
 using System.Text.Json;
+using Daoris.Admission;
 using static Daoris.Runtime.Protocol.RuntimeProtocol;
 
 namespace Daoris.Runtime.Tests;
 
 public sealed class RecoveryTests
 {
-    static readonly Policy Policy = new(4, Rig.Ending, Retries: 2);
+    static readonly Policy Policy = new(Rig.Ending, Retries: 2);
 
     [Fact]
     public async Task Promotion_during_an_inbox_swap_reaches_the_replacement_for_the_queued_attempt()
     {
         using var queued = new Life(default) { Prepared = 2 };
         using var replacement = new Life(default, queued);
-        var current = queued;
-        var places = new Admission(1, new Lock(), (id, item) => id == "queued" && current.Post(item));
-        places.Admit("first", 1);
-        places.Admit("queued", queued.Prepared);
+        await using var rig = await Rig.Open();
+        rig.Load.MemoryAvailable = 0;
+        Task<Ticket> Ask(string id) => AdmissionService.AskAsync(rig.RuntimeHandle, new("session", "p", "r", id),
+            rig.Clock.Now + Rig.Ending, Patience.Token);
+        using var first = await Ask("first");
+        queued.Place = await Ask("queued");
+        Assert.False(queued.Admission().Given);
         queued.Left(new Session("queued"), replacement);
-        current = replacement;
-        places.Leave("first");
-        replacement.Post(new Life.Lookup());
-        Assert.Equal(new Input.Admission(queued.Prepared, true), await replacement.Next().WaitAsync(Patience.Token));
+        first.Dispose();
+        await first.Released.WaitAsync(Patience.Token);
+        Assert.Equal(new Input.Admission(queued.Prepared, true), replacement.Admission());
     }
 
     [Theory]
@@ -171,8 +174,9 @@ public sealed class RecoveryTests
     [Fact]
     public async Task A_stalled_recovery_launch_holds_its_place_but_neither_requests_nor_shutdown()
     {
-        var policy = new Policy(1, Rig.Ending);
+        var policy = new Policy(Rig.Ending);
         await using var first = await Rig.Open(policy, new Scripted(Rig.Provider, new TaskCompletionSource().Task));
+        first.Load.MemoryAvailable = 0;
         var (id, _) = await first.Start("first");
         await first.Until(Rig.Written(TurnRan, id));
         var (second, _) = await first.Start("second", until: SessionState.Queued);

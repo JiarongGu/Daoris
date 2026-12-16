@@ -185,7 +185,7 @@ public sealed class TurnTests
     public async Task Provider_events_survive_replay_and_a_cut_keeps_the_usage_and_exit_evidence()
     {
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task);
-        await using var rig = await Rig.Open(new Policy(1, Rig.Ending, Retries: 0), driver);
+        await using var rig = await Rig.Open(new Policy(Rig.Ending, Retries: 0), driver);
         var id = await rig.Running();
         var sink = driver.Current;
         sink.Report(new Report.Malformed("{?"));

@@ -18,6 +18,18 @@ Dispose withdraws a wait or releases a place without learning. Complete releases
 a successful run. The service also releases a consumer's tickets when that consumer
 ends. A restart loses all tickets. Owners ask again from their own records.
 
+## Session tickets
+
+The [runtime](41-runtime.md#following-one-session) asks on a prepared start or
+resume. It names the repository, falling back to workspace for an unscoped start,
+and uses the provider as cost key. Recovery asks again in record order using
+the known cast or the role if no provider is known yet. A parked reader returns
+role work if it cannot get a grant immediately. Direct work can wait.
+
+The life keeps its ticket through a cold fallback or compaction. A stop,
+hand-back or park can teach the cost once the run has opened and settled.
+Failures, unexpected deaths and lost lives release without a sample.
+
 ## What fits
 
 [Headroom](../../src/Daoris.Admission/Headroom.cs) looks at each ask and release.

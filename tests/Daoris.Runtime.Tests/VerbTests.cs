@@ -21,7 +21,8 @@ public sealed class VerbTests
     public async Task A_queued_writer_survives_replay_and_a_stopped_writer_must_claim_again(bool foldsCase)
     {
         var store = new Rig.Recorded { Folders = foldsCase ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal };
-        await using var rig = await Rig.Open(store, Rig.Machine(), new Policy(1, Rig.Ending), [WaitFixture.Held()]);
+        await using var rig = await Rig.Open(store, Rig.Machine(), new Policy(Rig.Ending), [WaitFixture.Held()]);
+        rig.Load.MemoryAvailable = 0;
         await rig.Start("occupy the place", folder: foldsCase ? "/work/other" : "/work/Copy", until: SessionState.Working);
         var (first, _) = await rig.Start("build", folder: "/work/copy", until: SessionState.Queued);
         await using var next = await rig.Restart();
@@ -91,7 +92,7 @@ public sealed class VerbTests
         if (denied) store.Wrote = m => { if (m.Message.Kind == Kinds.TakeResume) clock.Now += FakeClock.Retry; };
         else clock.Now += FakeClock.Retry;
         var lease = FakeClock.Lease / 2;
-        var start = RuntimeService.ClaimAsync(reader, Rig.Home, (id, _) => new(next.Attach(id)), [], new(1, Rig.Ending), new(lease, lease, lease), clock);
+        var start = RuntimeService.ClaimAsync(reader, Rig.Home, (id, _) => new(next.Attach(id)), [], new(Rig.Ending), new(lease, lease, lease), clock);
         if (denied)
         {
             await Assert.ThrowsAsync<InvalidOperationException>(() => start.WaitAsync(Patience.Token));
@@ -116,7 +117,7 @@ public sealed class VerbTests
         var reader = next.Attach(next.Members[2]);
         var duplicate = new Scripted(Rig.Provider);
         var start = RuntimeService.ClaimAsync(reader, Rig.Home, (id, _) => new(next.Attach(id)), stalls ? [] : [duplicate, duplicate],
-            new(1, Rig.Ending), new(lease, lease, lease), clock);
+            new(Rig.Ending), new(lease, lease, lease), clock);
         if (!stalls) await Assert.ThrowsAsync<ArgumentException>(() => start);
         using var claim = stalls ? await start.WaitAsync(Patience.Token) : null;
         for (var i = 0; i < 5; i++)
@@ -176,9 +177,10 @@ public sealed class VerbTests
     [Fact]
     public async Task An_expired_close_recovers_the_stop_on_its_original_receipt_then_admits_the_queue()
     {
-        var policy = new Policy(1, Rig.Ending);
+        var policy = new Policy(Rig.Ending);
         await using var rig = await Rig.Open(new Rig.Recorded(), Rig.Machine(), policy, [WaitFixture.Held()],
             runtimeLease: policy.Backoff * 1.5);
+        rig.Load.MemoryAvailable = 0;
         var id = await rig.Running("first");
         var (next, _) = await rig.Start("next", until: SessionState.Queued);
         var attempts = 0;
@@ -198,7 +200,7 @@ public sealed class VerbTests
     [Fact]
     public async Task A_second_loss_without_progress_ends_the_runtime()
     {
-        var policy = new Policy(1, Rig.Ending);
+        var policy = new Policy(Rig.Ending);
         await using var rig = await Rig.Open(new Rig.Recorded(), Rig.Machine(), policy, [], runtimeLease: policy.Backoff);
         var attempts = 0;
         rig.Store.Writing = changes =>
@@ -424,7 +426,8 @@ public sealed class VerbTests
         var opening = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var launch = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var driver = new Scripted("held", breaks: late ? Scripted.Late : null, opened: (_, _) => opening.SetResult(), launch: launch.Task);
-        await using var rig = await Rig.Open(new Policy(1, Rig.Ending), driver, new Scripted(Rig.Provider));
+        await using var rig = await Rig.Open(new Policy(Rig.Ending), driver, new Scripted(Rig.Provider));
+        rig.Load.MemoryAvailable = 0;
         var (id, _) = await rig.Start("first", new Cast("held"));
         await opening.Task.WaitAsync(Patience.Token);
         var (next, _) = await rig.Start("next", until: SessionState.Queued);
@@ -508,7 +511,7 @@ public sealed class VerbTests
     [Theory, ClassData(typeof(Both))]
     public async Task A_stop_waits_behind_the_interrupt_and_both_keep_their_takes(bool pastLease)
     {
-        await using var rig = await Rig.Open(new Policy(1, pastLease ? FakeClock.Lease * 2 : Rig.Ending), deaf);
+        await using var rig = await Rig.Open(new Policy(pastLease ? FakeClock.Lease * 2 : Rig.Ending), deaf);
         var (id, interrupt) = await Holding(rig, Interrupt);
         var stop = rig.Call(Stop, id);
         await rig.Call(Context, id);
@@ -552,7 +555,8 @@ public sealed class VerbTests
     public async Task A_throwing_close_preserves_the_stop_or_park_and_releases_the_place(bool park)
     {
         var driver = new Scripted("held", breaks: Scripted.CloseThrows, handsBack: false);
-        await using var rig = await Rig.Open(new Policy(1, Rig.Ending), driver, new Scripted(Rig.Provider));
+        await using var rig = await Rig.Open(new Policy(Rig.Ending), driver, new Scripted(Rig.Provider));
+        rig.Load.MemoryAvailable = 0;
         var (id, _) = await rig.Start("first", new Cast("held"), until: SessionState.WaitingOnPerson);
         var (next, _) = await rig.Start("next", until: SessionState.Queued);
 
@@ -629,7 +633,8 @@ public sealed class VerbTests
     public async Task Equal_holders_keep_arrival_order_even_when_a_stopped_session_queues_again_on_resume(bool resume)
     {
         var hold = new TaskCompletionSource();
-        await using var rig = await Rig.Open(new Policy(1, Rig.Ending), new Scripted("held", hold.Task), new Scripted(Rig.Provider));
+        await using var rig = await Rig.Open(new Policy(Rig.Ending), new Scripted("held", hold.Task), new Scripted(Rig.Provider));
+        rig.Load.MemoryAvailable = 0;
         var (first, _) = await rig.Start("first", new Cast("held"));
         await rig.Until(Rig.Written(TurnStarted, first));
         var (second, _) = await rig.Start("second", until: SessionState.Queued);

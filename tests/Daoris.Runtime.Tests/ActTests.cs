@@ -56,7 +56,7 @@ public sealed class ActTests
     public async Task A_denied_act_keeps_the_reason_and_reporting_it_done_breaks_the_card(bool defies)
     {
         var driver = new Scripted(Rig.Provider, breaks: defies ? Scripted.Defies : null, handsBack: false, acts: [ActClass.Run]);
-        await using var rig = await Rig.Open(Rig.Machine(doors: (ActClass.Run, "false")), new(1, Rig.Ending, Whole: defies ? 5 : Policy.WholeResult), driver);
+        await using var rig = await Rig.Open(Rig.Machine(doors: (ActClass.Run, "false")), new(Rig.Ending, Whole: defies ? 5 : Policy.WholeResult), driver);
         var (id, _) = await rig.Start("build it");
         var read = await rig.Until(Rig.Became(id, defies ? SessionState.Failed : SessionState.WaitingOnPerson));
         var outcome = Rig.Body(read.Single(Rig.Written(ActOutcome, id)));
@@ -84,7 +84,7 @@ public sealed class ActTests
     public async Task A_refused_outcome_removes_the_whole_result_it_staged()
     {
         var driver = new Scripted(Rig.Provider, handsBack: false, acts: [ActClass.Run]);
-        await using var rig = await Rig.Open(new Rig.Recorded { Deny = ActOutcome }, Rig.Machine(), new(1, Rig.Ending, Whole: 1), [driver]);
+        await using var rig = await Rig.Open(new Rig.Recorded { Deny = ActOutcome }, Rig.Machine(), new(Rig.Ending, Whole: 1), [driver]);
         var (id, _) = await rig.Start("build");
         var record = await rig.Until(Rig.Became(id, SessionState.Failed));
         var intent = record.Single(Rig.Written(ActIntent, id));
@@ -95,7 +95,7 @@ public sealed class ActTests
     public async Task A_result_longer_than_the_policy_holds_whole_is_kept_in_a_file_and_its_entry_holds_its_head_and_where_it_is_kept()
     {
         const string whole = "a result longer than its entry holds";
-        await using var rig = await Rig.Open(new Policy(4, Rig.Ending, Whole: 8), new Scripted(Rig.Provider, handsBack: false, acts: [ActClass.Run], output: whole));
+        await using var rig = await Rig.Open(new Policy(Rig.Ending, Whole: 8), new Scripted(Rig.Provider, handsBack: false, acts: [ActClass.Run], output: whole));
         var (id, _) = await rig.Start("build it");
 
         var read = await rig.Until(Rig.Written(ActOutcome, id));
@@ -113,7 +113,7 @@ public sealed class ActTests
     public async Task A_door_finishes_after_the_run_dies_and_its_outcome_lands_before_release_even_if_the_file_write_fails(bool stopping, bool blocked)
     {
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, Scripted.Deaf);
-        await using var rig = await Rig.Open(new Policy(1, Rig.Ending, Whole: 5, Retries: 0), driver);
+        await using var rig = await Rig.Open(new Policy(Rig.Ending, Whole: 5, Retries: 0), driver);
         var (id, _) = await rig.Start("build it");
         var door = await rig.Build(driver, id);
         var stop = stopping ? rig.Call(Stop, id) : null;

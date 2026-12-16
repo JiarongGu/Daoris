@@ -178,7 +178,7 @@ public sealed class ContextTests
     public async Task A_brief_past_the_limit_fails_before_the_driver_opens()
     {
         var driver = new Scripted(Rig.Provider);
-        await using var rig = await Rig.Open(new Policy(1, Rig.Ending) { Reserve = 11 }, driver);
+        await using var rig = await Rig.Open(new Policy(Rig.Ending) { Reserve = 11 }, driver);
         var (id, _) = await rig.Start("build it", new Cast(Rig.Provider, "small"));
 
         var read = await rig.Until(Rig.Written(Closed, id));
@@ -248,7 +248,7 @@ public sealed class ContextTests
     public async Task Session_context_reports_the_entries_and_each_opening_across_restart(bool plain, string how)
     {
         var driver = new Scripted(Rig.Provider, handsBack: false, resumes: true, plain: plain, model: "asked", breaks: plain ? Scripted.RefusesMark : null);
-        var policy = new Policy(1, Rig.Ending) { Reserve = 10 };
+        var policy = new Policy(Rig.Ending) { Reserve = 10 };
         await using var first = await Rig.Open(policy, driver);
         var (id, _) = await first.Start("build it", new Cast(Rig.Provider, "asked"), until: SessionState.WaitingOnPerson);
         await first.Call(Stop, id);

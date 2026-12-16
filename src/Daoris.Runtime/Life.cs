@@ -1,4 +1,5 @@
 using System.Threading.Channels;
+using Daoris.Admission;
 using Daoris.Configuration;
 using Daoris.Kernel;
 
@@ -25,6 +26,27 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
     /// <summary>The attempt's consumer, givens with the cast in force, and driver.</summary>
     public Handle? Agent { get; set; } = previous?.Agent;
     public int Prepared { get; set; } = previous?.Prepared ?? 0;
+    public Ticket? Place { get; set; }
+    public bool Learn { get; set; }
+
+    // A late grant can belong to a withdrawn question in this same attempt.
+    sealed record Promotion(Ticket Ticket, int Attempt);
+
+    public Input.Admission Admission()
+    {
+        var place = Place!;
+        var granted = place.Granted.IsCompletedSuccessfully;
+        if (!granted) After(new Promotion(place, Prepared), place.Granted);
+        return new(Prepared, granted);
+    }
+
+    public void Leave(bool successful = false)
+    {
+        if (successful && Learn) Place?.Complete();
+        else Place?.Dispose();
+        Place = null;
+        Learn = false;
+    }
     public Task<Receipt?>? Reading { get; set; }
     public DirectReads Direct { get; } = previous?.Direct ?? new();
     public (Input.Park Timer, DateTimeOffset Due)? Park { get; set; }
@@ -167,7 +189,7 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
         {
             FromRun { What: Proved } => retryingNotice is not null,
             Asked ask => holdVerbs |= closing && ask.Verb is Verb.Resume or Verb.Interrupt,
-            Input.Admission or Input.Retry => closing,
+            Promotion or Input.Retry => closing,
             _ => false,
         };
 
@@ -192,6 +214,11 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
             if (next is Input.Wake && !ReferenceEquals(next, paused)) continue;
             if (next is Input.Wake) ResumePull();
             if (next is Input.Withdrawn lost && lost.Receipt != Work?.Receipt) continue;
+            if (next is Promotion promotion)
+            {
+                if (promotion.Ticket != Place) continue;
+                return new Input.Admission(promotion.Attempt, true);
+            }
             if (next is not FromAttempt attempt) return next;
             if (attempt.From == Agent) return attempt.What;
         }
@@ -201,6 +228,7 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
     public Asked[] Left(Session? session = null, Life? replacement = null)
     {
         inbox.Writer.TryComplete();
+        if (replacement is not null) (replacement.Place, Place) = (Place, null);
         if (lookup is { Task.IsCompleted: false }) deferred.AddFirst(lookup);
         if (InHand is { } held) deferred.AddFirst(held);
         while (inbox.Reader.TryRead(out var incoming)) deferred.AddLast(incoming);
@@ -215,6 +243,7 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
 
     public void Dispose()
     {
+        Leave();
         withdrawn.Dispose();
         if (Work is not { Started: true }) HeldWork?.Renewal?.Dispose();
         ended.Dispose();

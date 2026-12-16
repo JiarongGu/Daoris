@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Daoris.Admission;
 using Daoris.Configuration;
 using Daoris.Kernel;
 using static Daoris.Runtime.Protocol.RuntimeProtocol;
@@ -218,7 +219,11 @@ public sealed partial class RuntimeService
             life.Answered();
             return;
         }
-        if (input is Input.Settled) life.Detach();
+        if (input is Input.Settled settled)
+        {
+            life.Learn = settled.Request is { Failure: null, Unexpected: false } && s.Resident && s.EndReason != "providerFailed";
+            life.Detach();
+        }
         if (start is not null) life.StartWork();
         if (park is not null) life.Park = park;
         // A returned offer may have paused the reader until the old reset.
@@ -241,6 +246,16 @@ public sealed partial class RuntimeService
         foreach (var action in step.Then) await CarryAsync(s.Id, life, action).ConfigureAwait(false);
     }
 
+    async Task<Ticket> PlaceAsync(Session session, Life life, CancellationToken until)
+    {
+        if (life.Place is { } held) return held;
+        var place = session.Place;
+        var key = life.Given?.Cast.Provider ?? session.Selected?.Cast.Provider ?? session.LastWork?.Provider ?? session.Asked?.Provider;
+        var ask = new Demand(Demand.SessionKind, key ?? session.Role, place.Repository ?? place.Workspace ?? "", session.Id);
+        var by = writes.Deadline;
+        return life.Place = await writes.RetryAsync(() => AdmissionService.AskAsync(handle, ask, by, until), until, by).ConfigureAwait(false);
+    }
+
     async Task CarryAsync(string id, Life life, Do action)
     {
         switch (action)
@@ -250,14 +265,22 @@ public sealed partial class RuntimeService
                 break;
             case Do.Admit:
                 life.Token.ThrowIfCancellationRequested();
-                await StepAsync(id, life, RunPlan.Unavailable(life.Given!, life.Provider.Card) is { } unavailable
-                    ? new Input.Failed(unavailable) : admission.Admit(id, life.Prepared)).ConfigureAwait(false);
+                if (RunPlan.Unavailable(life.Given!, life.Provider.Card) is { } unavailable)
+                    await StepAsync(id, life, new Input.Failed(unavailable)).ConfigureAwait(false);
+                else
+                {
+                    await PlaceAsync(Table()[id], life, life.Token).ConfigureAwait(false);
+                    await StepAsync(id, life, life.Admission()).ConfigureAwait(false);
+                }
                 break;
             case Do.Open opening:
                 await OpenRunAsync(id, life, opening).ConfigureAwait(false);
                 break;
             case Do.Reserve reserve:
-                await StepAsync(id, life, reserve.Offer with { Reserved = admission.Reserve(id, wait: false) }).ConfigureAwait(false);
+                var place = await PlaceAsync(Table()[id], life, life.Token).ConfigureAwait(false);
+                var ready = place.Granted.IsCompletedSuccessfully;
+                if (!ready) life.Leave();
+                await StepAsync(id, life, reserve.Offer with { Reserved = ready }).ConfigureAwait(false);
                 break;
             case Do.GiveBack or Do.Reply:
                 life.EndWork();
@@ -296,7 +319,7 @@ public sealed partial class RuntimeService
                 life.After(new Input.Retry(b.Attempt, b.Run), Task.Delay(policy.Backoff, clock, life.Token));
                 break;
             case Do.Leave or Do.Release:
-                admission.Leave(id);
+                life.Leave(Table()[id].State != SessionState.Failed);
                 if (action is Do.Leave || life.Agent is not { } releasing) break;
                 if (life.Direct.HasLeases && Table()[id].Listening) break;
                 if (life.Reading is { } reading && (action is Do.Release { Drain: true } || reading.IsCompletedSuccessfully)

@@ -29,7 +29,7 @@ public sealed class QuestionTests
     [Theory, ClassData(typeof(Both))]
     public async Task A_second_direct_question_survives_loss_during_give_back_at_a_limit(bool restart)
     {
-        var policy = new Policy(2, Rig.Ending) { Park = TimeSpan.FromHours(2) };
+        var policy = new Policy(Rig.Ending) { Park = TimeSpan.FromHours(2) };
         if (!restart) policy = policy with { Backoff = FakeClock.Lease - Rig.Ending };
         await using var rig = await Rig.Open(restart ? ResumeApproval : Settings, policy, builder, reviewer);
         var (_, question, target) = await Reviewing(rig, Direct);
@@ -442,7 +442,7 @@ public sealed class QuestionTests
     [Fact]
     public async Task A_death_during_a_question_spends_one_retry_and_only_the_next_message_runs_after_backoff()
     {
-        var policy = new Policy(2, Rig.Ending, Retries: 1);
+        var policy = new Policy(Rig.Ending, Retries: 1);
         await using var rig = await Rig.Open(Settings, policy, builder, reviewer);
         var (id, q, target) = await Reviewing(rig);
         await rig.Call(Say, target, "next");
@@ -459,7 +459,7 @@ public sealed class QuestionTests
     [Fact]
     public async Task Shutdown_overtaking_a_question_death_leaves_the_question_for_one_continuation()
     {
-        await using var rig = await Rig.Open(Settings, new Policy(2, Rig.Ending, Retries: 0), builder, reviewer);
+        await using var rig = await Rig.Open(Settings, new Policy(Rig.Ending, Retries: 0), builder, reviewer);
         var (id, q, target) = await Reviewing(rig);
         rig.Store.FailOnce(RunClosed, new Rig.Recorded.Busy());
         reviewer.Current.Report(new Report.RunEnded("death"));
@@ -488,7 +488,7 @@ public sealed class QuestionTests
     [Theory, ClassData(typeof(Both))]
     public async Task A_limited_question_keeps_its_lease_across_park_and_answers_after_reset(bool restart)
     {
-        var policy = new Policy(4, Rig.Ending);
+        var policy = new Policy(Rig.Ending);
         await using var rig = await Rig.Open(Settings, policy, builder, reviewer);
         var (id, q, target) = await Reviewing(rig);
         Limit(reviewer, rig.Clock.Now + rig.Park + 3 * Rig.QueueLease);
@@ -782,6 +782,7 @@ public sealed class QuestionTests
 
     async Task<(string Target, string Busy)> ParkAndFill(Rig rig)
     {
+        rig.Load.MemoryAvailable = 0;
         var target = await Reviewer(rig);
         await Park(rig, target);
         var busy = await rig.Running("busy", new(Rig.Provider), role: "reviewer");
@@ -791,7 +792,7 @@ public sealed class QuestionTests
     [Fact]
     public async Task Stop_retries_when_withdrawal_wins_the_queued_question_reply()
     {
-        await using var rig = await Rig.Open(Settings, new Policy(1, Rig.Ending), builder, reviewer);
+        await using var rig = await Rig.Open(Settings, new Policy(Rig.Ending), builder, reviewer);
         var (target, _) = await ParkAndFill(rig);
         var consumer = Consumer(rig, target);
         using var withdraw = new CancellationTokenSource();
@@ -818,7 +819,7 @@ public sealed class QuestionTests
     [Theory, ClassData(typeof(Both))]
     public async Task A_parked_reader_without_a_place_returns_the_request_for_another_member_or_timeout(bool available)
     {
-        var policy = new Policy(1, Rig.Ending);
+        var policy = new Policy(Rig.Ending);
         await using var rig = await Rig.Open(Settings, policy, builder, reviewer);
         var (target, busy) = await ParkAndFill(rig);
         var request = rig.Window.CallAsync(new Message(Role, "reviewer")

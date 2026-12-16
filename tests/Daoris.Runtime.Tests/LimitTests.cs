@@ -166,7 +166,7 @@ public sealed class LimitTests
     [InlineData("stopped")]
     public async Task One_reset_turn_answers_both_waiters_on_the_same_account(string outcome)
     {
-        await using var rig = await Rig.Open(new Policy(2, Rig.Ending) { Park = TimeSpan.FromHours(1) }, builder);
+        await using var rig = await Rig.Open(new Policy(Rig.Ending) { Park = TimeSpan.FromHours(1) }, builder);
         var first = await WaitingSession(rig);
         var other = await WaitingSession(rig);
         // Deliver the two matching resets in a known order. The lookup follows the second
@@ -408,7 +408,7 @@ public sealed class LimitTests
         {
             if (start.Run == 2) sink.Report(new Report.RunEnded("died opening"));
         });
-        var policy = new Policy(1, Rig.Ending, Retries: retries);
+        var policy = new Policy(Rig.Ending, Retries: retries);
         await using var rig = await Rig.Open(Accounts, policy, driver);
         var id = await rig.Running();
         Limit(driver, null);
@@ -562,8 +562,9 @@ public sealed class LimitTests
     public async Task Parking_gives_the_place_to_the_next_session_and_a_message_or_reset_reopens_from_the_mark(bool reset)
     {
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, handsBack: false, resumes: true);
-        var policy = new Policy(1, Rig.Ending) { Park = Rig.Ending * 3 };
+        var policy = new Policy(Rig.Ending) { Park = Rig.Ending * 3 };
         await using var rig = await Rig.Open(policy, driver, new Scripted("short"));
+        rig.Load.MemoryAvailable = 0;
         var id = await rig.Running();
         var until = rig.Clock.Now + policy.Park + Rig.Ending;
         if (reset) driver.Current.Report(new Report.LimitHit(Resets: until));
@@ -725,7 +726,8 @@ public sealed class LimitTests
     [Fact]
     public async Task A_reset_already_queued_for_admission_survives_restart_without_another_timer()
     {
-        await using var rig = await Rig.Open(new Policy(1, Rig.Ending), builder, reviewer);
+        await using var rig = await Rig.Open(new Policy(Rig.Ending), builder, reviewer);
+        rig.Load.MemoryAvailable = 0;
         var id = await rig.Running();
         builder.Current.End("limited");
         await Park(rig, id);

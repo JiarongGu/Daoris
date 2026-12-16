@@ -9,7 +9,7 @@ namespace Daoris.Runtime.Tests;
 
 public sealed class LaunchTests : IDisposable
 {
-    static readonly Policy Policy = new(1, Rig.Ending);
+    static readonly Policy Policy = new(Rig.Ending);
 
     // The driver can report an exit or refuse a mark while Hal still holds a live program.
     sealed class Launching(Scripted script) : IDriver, IDisposable
@@ -689,7 +689,7 @@ public sealed class LaunchTests : IDisposable
     [Theory, ClassData(typeof(Both))]
     public async Task Replay_dispatches_across_sessions_before_retry_and_shares_one_deadline(bool shortLease)
     {
-        await using var rig = await Launch(policy: Policy with { Resident = 2 });
+        await using var rig = await Launch();
         var id = await StartWithFailedKill(rig);
         await rig.Files.CreateFolderAsync(Hal.FilePath.Parse("/work/other"));
         var (other, _) = await rig.Start("other", folder: "/work/other");

@@ -62,7 +62,8 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
             using var claim = await RuntimeService.ClaimAsync(members[RuntimeService.Member.Name], home.Path.Text, Attach, drivers, policy, leases, clock, quit).ConfigureAwait(false);
             var until = claim.Starting;
             // Each open owns cancellation and cleanup through its last commit.
-            var platform = await HalService.OpenAsync(members[HalService.Member.Name], files, programs, load, policy.Resident, leases.Runtime, clock, until).ConfigureAwait(false);
+            // Hal's independent act limit bounds concurrent file and process calls.
+            var platform = await HalService.OpenAsync(members[HalService.Member.Name], files, programs, load, 4, leases.Runtime, clock, until).ConfigureAwait(false);
             readers.Add(HalService.Member.Name, platform.RunAsync());
             var configuration = await ConfigurationService.OpenAsync(members[ConfigurationService.Member.Name], Wiring.Core, home.Path.Text, leases.Queue, clock, until, claim.CheckLaunch)
                 .ConfigureAwait(false);

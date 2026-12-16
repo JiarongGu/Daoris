@@ -10,9 +10,9 @@ namespace Daoris.Runtime;
 
 public sealed record TakeLeases(TimeSpan Runtime, TimeSpan Queue, TimeSpan Direct);
 
-/// <summary>The runtime's numbers (note 41), given when it opens: how many runs may be resident at once, admission's stand-in (D27), how long to wait for
+/// <summary>The runtime's numbers (note 41), given when it opens: how long to wait for
 /// any interrupted turn and for close, whole results, retries, the window reserve, compaction and parking.</summary>
-public sealed record Policy(int Resident, TimeSpan Ending, int Whole = Policy.WholeResult, int Retries = 2)
+public sealed record Policy(TimeSpan Ending, int Whole = Policy.WholeResult, int Retries = 2)
 {
     public const int WholeResult = 16384;
     public int Reserve { get; init; } = 4096;
@@ -43,7 +43,6 @@ public sealed partial class RuntimeService
     readonly TakeLeases leases;
     readonly TimeProvider clock;
     readonly Lock gate = new();
-    readonly Admission admission;
     readonly ConcurrentDictionary<string, Life> living = new();
     readonly RunExits exits = new();
     readonly CancellationTokenSource stop = new();
@@ -65,7 +64,6 @@ public sealed partial class RuntimeService
         this.policy = policy;
         this.leases = leases;
         clock = writes.Clock;
-        admission = new Admission(policy.Resident, gate, Post);
     }
 
     /// <summary>Claim the runtime group's committed requests before any service reads history or opens files.

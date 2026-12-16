@@ -122,8 +122,9 @@ public sealed partial class RuntimeService
 
     void StartRun(Life life, RunPlan.Seed seed, IDriver driver, Card card)
     {
+        var place = life.Place;
         life.Open(seed, driver, card,
-            send => new RunMachine(life.Agent!, exits, life.Token, writes, send, name => EndLaunchAsync(name, life.Token)));
+            send => new RunMachine(life.Agent!, exits, life.Token, writes, send, name => EndLaunchAsync(name, life.Token, place: place), place));
         if (seed.Opened.Summary is not null)
             life.Current!.Bound(new Life.SummaryDue(), policy.SummaryTimeout, clock);
     }

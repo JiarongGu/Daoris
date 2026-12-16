@@ -51,7 +51,7 @@ sealed class Rig : IAsyncDisposable
     Rig(Recorded store, FakeClock clock, MemoryFiles files, Policy? policy, IDriver[] drivers)
     {
         this.clock = clock;
-        this.policy = policy ?? new(4, Ending);
+        this.policy = policy ?? new(Ending);
         this.drivers = drivers.Length > 0 ? drivers : [new Scripted(Provider)];
         Store = store;
         Files = files;

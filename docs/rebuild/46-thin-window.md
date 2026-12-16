@@ -14,7 +14,7 @@
 runs Shenora and embeds the React page. [Desktop](../../src/Daoris.Desktop/ViewsModule.cs) maps the three
 routes and emits the two events. [Host](../../src/Daoris.Host/HostRuntime.cs) runs the services,
 so the [lifetime tests](../../tests/Daoris.Host.Tests/LifetimeTests.cs) can use SQLite, fake programs and a
-controlled clock. The desktop registers [Codex](45-codex-driver.md) with four resident slots, a five-second
+controlled clock. The desktop registers [Codex](45-codex-driver.md) with [measured admission](50-admission.md), a five-second
 ending bound, thirty-second service leases and a 100 ms retry. The [answer time](39-configuration.md#asks-and-always)
 defaults to five minutes.
 

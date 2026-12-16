@@ -35,7 +35,7 @@ static class Program
     {
         var lease = TimeSpan.FromSeconds(30);
         var codex = new CodexDriver([], clock);
-        return new(home, files, programs, load, [codex], new(4, TimeSpan.FromSeconds(5)),
+        return new(home, files, programs, load, [codex], new(TimeSpan.FromSeconds(5)),
             new(lease, lease, lease), clock, TimeSpan.FromMilliseconds(100));
     }
 

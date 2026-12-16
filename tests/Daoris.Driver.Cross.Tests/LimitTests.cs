@@ -34,7 +34,7 @@ public sealed class LimitTests
         var clock = new FakeClock { Now = ClaudeReset.AddMinutes(-10) };
         var claude = new ClaudeDriver("/account", [new("first", 200_000), new("return", 200_000)], clock);
         var codex = new CodexDriver([new("middle", 200_000)], clock);
-        var rig = await Rig.Open(new Rig.Recorded(), settings.ToJsonString(), new Policy(1, Rig.Ending),
+        var rig = await Rig.Open(new Rig.Recorded(), settings.ToJsonString(), new Policy(Rig.Ending),
             [new Scripted(Rig.Provider), claude, codex], clock: clock).WaitAsync(Patience.Token);
         await rig.Files.CreateFolderAsync(FilePath.Parse("/work/w"));
         return rig;

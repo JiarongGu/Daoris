@@ -84,8 +84,10 @@ Only `session.state` changes its state. `Resident` separately says whether it ho
    its instructions from the parent's entry 1 at its own first preparation. Resume,
    replay and moves keep the recorded text even if settings changed. The opening's given hash
    covers that effective text. Run and turn numbers continue across openings.
-3. **Admit.** `Admission.cs` queues prepared sessions in arrival order once `Policy.Resident`
-   places are taken. An admission belongs to one attempt. A stop gives up even a reserved place.
+3. **Admit.** [Measured admission](50-admission.md) gives the life a ticket for the
+   session. A queued life keeps handling verbs. A grant reaches only the attempt and
+   ticket that asked. Stop withdraws a wait. A resident run holds its grant through
+   group settlement and gives it up on parking, moving, retry or end.
 4. **Open.** `RunPlan.cs` selects the driver, plans the launch and assembles the window for the selected driver. The life holds the
    [logical run](47-run-settlement.md#2-one-owner-and-one-way-to-start) (D33) before calling the driver.
    Each launch commits `run.opening` with the run number, attempt and Hal group name before dispatch.
@@ -236,8 +238,9 @@ wait and when a run can be replaced or the session ended.
   recovering keys and receipts, including unstarted role work and a committed move.
 
 Replay visits parents first to end orphaned children, then supplies missing outcomes from
-descendants up, in close order among siblings. Active sessions reserve places before queued
-sessions, which keep their original queue order. Recovery precedes new verbs in each inbox.
+descendants up, in close order among siblings. Active sessions ask for admission before queued
+sessions, which ask again in recorded queue order. The service orders grants by holdings
+and age. Recovery precedes new verbs in each inbox.
 A listener serving queues, awaiting answers, holding children, waiting for a reset or holding
 [direct takes without entries](47-run-settlement.md#5-shutdown-and-restart-checks) prepares a
 consumer without a run. Other idle sessions prepare on a message

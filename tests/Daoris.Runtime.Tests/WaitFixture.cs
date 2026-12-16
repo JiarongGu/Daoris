@@ -45,7 +45,7 @@ static class WaitFixture
     {
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
         var before = await rig.Call(Interrupt, id);
-        if (expected is { } due) Assert.Equal(due, rig.Clock.NextDue);
+        if (expected is { } due) await rig.Clock.UntilWaiting(due, Patience.Token);
         rig.Clock.Now += rig.Park;
         await rig.Until(m => m.Seq > before.Seq && Rig.Written(RunClosed, id)(m));
     }

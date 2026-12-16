@@ -63,8 +63,8 @@ public sealed partial class RuntimeService
             if (previous is null && s.Ended && !s.Busy) continue;
             var life = previous is null ? living[s.Id] = new Life(stop.Token) : living[s.Id];
             var active = !s.Inactive && !s.Listening;
-            if (active) admission.Reserve(s.Id);
-            else if (previous is not null) admission.Leave(s.Id);
+            if (active) await PlaceAsync(s, life, until).ConfigureAwait(false);
+            else life.Leave();
             if (s.Inactive) life.Direct.Release();
             else if (direct is not null && direct.Contains(Value.Of(s.Id)))
                 life.Direct.Recover(s, handle, direct[Value.Of(s.Id)]);
