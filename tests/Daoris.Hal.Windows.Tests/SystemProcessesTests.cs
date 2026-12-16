@@ -91,11 +91,20 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
                     inner.Cap(new Caps(Processors: 0.5));
                 }
             }
+            catch (OperationCanceledException) when (bound.IsCancellationRequested) { }
             finally { opened.Writer.Complete(); }
         });
-        await foreach (var round in opened.Reader.ReadAllAsync(bound.Token))
-            outer.Cap(new Caps(Processors: round % 2 == 0 ? 2 : 3));
-        await churn.WaitAsync(bound.Token);
+        try
+        {
+            await foreach (var round in opened.Reader.ReadAllAsync(bound.Token))
+                outer.Cap(new Caps(Processors: round % 2 == 0 ? 2 : 3));
+            bound.Token.ThrowIfCancellationRequested();
+        }
+        finally
+        {
+            bound.Cancel();
+            await churn.WaitAsync(Bound);
+        }
     }
 
     [Theory]
@@ -198,13 +207,12 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
     public async Task A_quiet_job_releases_a_signalled_handle_without_another_join()
     {
         using var signal = new Signal();
-        var handle = signal.SafeWaitHandle;
         using var exits = new SystemProcesses.JobExits(_ => signal);
         exits.Joined(1);
-        Assert.False(handle.IsClosed);
+        Assert.False(signal.Released.Task.IsCompleted);
         signal.Set();
+        // The pool can still own a reference after JobExits disposes its wait handle.
         await signal.Released.Task.WaitAsync(Bound);
-        Assert.True(handle.IsClosed);
     }
 
     [Fact]
@@ -244,10 +252,10 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
         Assert.Equal("holding", holding[0]);
         using var grandchild = System.Diagnostics.Process.GetProcessById(int.Parse(holding[1]));
         _ = grandchild.SafeHandle;   // keep the same process across the end
-        Assert.False(grandchild.HasExited);
+        Assert.False(grandchild.WaitForExit(0));
 
         await group.DisposeAsync().AsTask().WaitAsync(Bound);
-        var gone = grandchild.HasExited;
+        var gone = grandchild.WaitForExit(0);
         await grandchild.WaitForExitAsync().WaitAsync(Bound);   // clean up even on an early answer
         Assert.Equal((true, 0), (gone, group.Measure().Processes));
     }

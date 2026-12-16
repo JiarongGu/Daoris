@@ -1004,7 +1004,8 @@ public sealed class MicrokernelTests : IDisposable
             kernel.Run(tester, new Command.Send(tester.Consumer, Verb(Kinds.ConsumerOpen, new { }), Call: true), caller: immediate),
         ])).WaitAsync(Patience.Token);
         await Task.WhenAll(batch).WaitAsync(Patience.Token);
-        Assert.Equal((await held.WaitAsync(Patience.Token)).Made, attached?.Consumer);
+        Assert.NotNull(attached);
+        Assert.Equal((await held.WaitAsync(Patience.Token)).Made, attached.Consumer);
         kernel.Attach((await immediate.Done.Task.WaitAsync(Patience.Token)).Made!.Value);
     }
 

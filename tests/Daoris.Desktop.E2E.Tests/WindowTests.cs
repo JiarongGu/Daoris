@@ -113,6 +113,7 @@ public sealed class WindowTests : DesktopFixture
         // Host failure can close the form before Application.Idle first runs. Subscribe before Load.
         void Created(MainForm form)
         {
+            opened = true;
             if (args is not ["fault"]) return;
             var view = form.Controls.OfType<WebView2>().Single();
             view.CoreWebView2InitializationCompleted += (_, e) =>
@@ -125,7 +126,6 @@ public sealed class WindowTests : DesktopFixture
         {
             if (Application.OpenForms.OfType<MainForm>().FirstOrDefault() is not { } form) return;
             Application.Idle -= Inspect;
-            opened = true;
             if (args is not ["first" or "picker"]) { form.Close(); return; }
             using var until = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             var view = form.Controls.OfType<WebView2>().Single();

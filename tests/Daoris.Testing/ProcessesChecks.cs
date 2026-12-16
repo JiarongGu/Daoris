@@ -309,7 +309,7 @@ public abstract class ProcessesChecks
     public async Task A_kill_after_the_program_ended_by_itself_changes_nothing()
     {
         await using var tree = Start("exit 4");
-        Assert.Null(await Line(tree.Output));   // its output ended: the program has
+        Assert.Equal(new Exit(ExitKind.Finished, 4), await tree.Exited.WaitAsync(Bound));
         tree.Kill();
         Assert.Equal(new Exit(ExitKind.Finished, 4), await tree.Exited.WaitAsync(Bound));
     }

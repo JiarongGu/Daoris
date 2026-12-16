@@ -46,14 +46,65 @@ public sealed class FakeProcessesTests : ProcessesChecks
 /// <summary>The stand-in's own rules beside the contract's.</summary>
 public sealed class FakeProcessesOwnTests
 {
-    [Fact]
-    public async Task A_killed_program_that_still_writes_output_nobody_reads_ends_as_a_killed_one_does()
+    static ITree Start(FakeProgram program)
     {
         var files = new MemoryFiles();
         var folder = FilePath.Parse("C:/work");
-        await files.CreateFolderAsync(folder);
+        files.CreateFolder(folder);
         var processes = new FakeProcesses(files);
-        processes.Register("late", async (io, killed) =>
+        processes.Register("stub", program);
+        return Assert.IsType<StartResult.Started>(processes.Start(new("stub", [], new Dictionary<string, string>(), folder))).Tree;
+    }
+
+    [Fact]
+    public async Task Killing_a_program_unblocks_a_synchronous_write_and_refuses_its_final_flush()
+    {
+        using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var cancelled = false;
+        await using var tree = Start((io, _) =>
+        {
+            try { io.Output.Write(new byte[1 << 20]); }
+            catch (OperationCanceledException)
+            {
+                try { io.Output.Flush(); }
+                catch (OperationCanceledException) { cancelled = true; }
+            }
+            return Task.FromResult(0);
+        });
+        try
+        {
+            // One byte proves the write started and leaves far more than the pipe's resume threshold.
+            await tree.Output.ReadExactlyAsync(new byte[1], bound.Token);
+            tree.Kill();
+            Assert.Equal(ExitKind.Killed, (await tree.Exited.WaitAsync(bound.Token)).Kind);
+            Assert.True(cancelled);
+        }
+        finally { tree.Output.Dispose(); }   // unblock even a broken writer before disposing the tree
+    }
+
+    [Fact]
+    public async Task Closing_input_breaks_a_synchronous_write_while_the_program_still_runs()
+    {
+        using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var read = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var tree = Start(async (io, killed) =>
+        {
+            await io.Input.ReadExactlyAsync(new byte[1], killed);
+            read.SetResult();
+            await Task.Delay(Timeout.Infinite, killed);
+            return 0;
+        });
+        var write = Task.Run(() => tree.Input.Write(new byte[1 << 20]));
+        await read.Task.WaitAsync(bound.Token);
+        tree.Input.Dispose();
+        await Assert.ThrowsAsync<IOException>(() => write.WaitAsync(bound.Token));
+        Assert.False(tree.Exited.IsCompleted);
+    }
+
+    [Fact]
+    public async Task A_killed_program_that_still_writes_output_nobody_reads_ends_as_a_killed_one_does()
+    {
+        await using var tree = Start(async (io, killed) =>
         {
             try { await Task.Delay(Timeout.Infinite, killed); }
             catch (OperationCanceledException) { }
@@ -64,7 +115,6 @@ public sealed class FakeProcessesOwnTests
             await io.Output.WriteAsync(new byte[1 << 20]);
             return 0;
         });
-        var tree = Assert.IsType<StartResult.Started>(processes.Start(new StartSpec("late", [], new Dictionary<string, string>(), folder))).Tree;
         tree.Kill();
         Assert.Equal(ExitKind.Killed, (await tree.Exited.WaitAsync(TimeSpan.FromSeconds(20))).Kind);
     }
@@ -72,18 +122,13 @@ public sealed class FakeProcessesOwnTests
     [Fact]
     public async Task A_program_that_closes_its_output_ends_it_for_the_reader_while_it_runs_on()
     {
-        var files = new MemoryFiles();
-        var folder = FilePath.Parse("C:/work");
-        await files.CreateFolderAsync(folder);
-        var processes = new FakeProcesses(files);
-        processes.Register("closes", async (io, killed) =>
+        await using var tree = Start(async (io, killed) =>
         {
             await io.Output.WriteAsync("x\n"u8.ToArray());
             await io.Output.DisposeAsync();   // as a program closes its standard output and goes on
             await Task.Delay(Timeout.Infinite, killed);
             return 0;
         });
-        await using var tree = Assert.IsType<StartResult.Started>(processes.Start(new StartSpec("closes", [], new Dictionary<string, string>(), folder))).Tree;
         var output = new StreamReader(tree.Output);
         Assert.Equal("x", await output.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(20)));
         Assert.Null(await output.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(20)));   // its end, though the program runs
