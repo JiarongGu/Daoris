@@ -170,6 +170,8 @@ public sealed class CoreTests
         var b = new Bench();
         var parent = b.Start();
         b.Policy(Rule(Effect.Allow, "*"), Rule(Effect.Ask, "note@1"));
+        var ask = b.S.Conditions.All.Single(c => c.Effect == Effect.Ask);
+        Assert.Equal(Verdict.Denied, b.Register(parent, "mine", Rule(Effect.Allow, "note@1") with { Answers = ask.Id }).Verdict);
         var helper = b.Start(from: parent);
         b.Send(parent, Note(parent));
         b.Answer(b.Tester, b.Asks.Single().Seq, "always");
@@ -494,8 +496,6 @@ public sealed class CoreTests
         b.Register(a, "policy", Rule(Effect.Deny, "note@1"));   // under the tester's origin: a set of its own
         b.Register(a, "policy", Rule(Effect.Ask, "note@1"));
         Assert.Equal([(Effect.Allow, b.Tester), (Effect.Allow, b.Tester), (Effect.Ask, a)], b.S.Conditions.All.Select(c => (c.Effect, c.SetBy!.Value)));
-        var ask = b.S.Conditions.All.Single(c => c.Effect == Effect.Ask);
-        Assert.Equal(Verdict.Denied, b.Register(a, "mine", Rule(Effect.Allow, "note@1") with { Answers = ask.Id }).Verdict);
         Assert.Contains("charter", b.Send(a, Verb(Kinds.ConsumerEnd, new { consumer = b.Tester })).Reason);
     }
 
