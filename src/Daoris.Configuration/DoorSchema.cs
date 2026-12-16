@@ -7,9 +7,13 @@ using Kind = System.Text.Json.JsonValueKind;
 namespace Daoris.Configuration;
 
 /// <summary>Keep the provider's schema and its local validator together across a settings read or prepare reply.</summary>
-sealed class DoorSchema
+sealed record DoorSchema
 {
     public JsonElement Source { get; }
+
+    // JsonElement equality includes the document that owns it. A door can be read again from a fresh document.
+    public bool Equals(DoorSchema? other) => other is not null && Source.GetRawText() == other.Source.GetRawText();
+    public override int GetHashCode() => Source.GetRawText().GetHashCode(StringComparison.Ordinal);
 
     public DoorSchema(JsonElement source)
     {

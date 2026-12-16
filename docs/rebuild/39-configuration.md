@@ -76,7 +76,8 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   tool does. Optional `input` gives the JSON Schema for its argument object.
   MCP requires an object input schema. Configuration supplies `"type":"object"` at
   the root when omitted and refuses any other root type. The given hash and both
-  drivers use this same schema. Nested schemas can leave the type open.
+  drivers use this same schema. Nested schemas can leave the type open. Door equality
+  compares the resulting schema text across reads. Grant matching compares only `kind` and `is`.
   [DoorSchema](../../src/Daoris.Configuration/DoorSchema.cs) checks the declaration and
   the arguments locally. The platform exports JSON schemas but has no validator.
   The JsonSchema.Net source is MIT. Its binary package requires acceptance of the

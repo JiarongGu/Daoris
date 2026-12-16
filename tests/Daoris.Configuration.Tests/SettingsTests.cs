@@ -187,6 +187,20 @@ public sealed class SettingsTests
     }
 
     [Fact]
+    public void A_door_compares_by_its_schema_across_independent_reads()
+    {
+        var text = Text(""" "doors":{"d":{"kind":"act.*","is":"tool","input":{"required":["brief"]}}} """);
+        static Door Read(string file) => SettingsFile.Read(file, Scope.Machine).Doors["d"];
+        var first = Read(text);
+        var again = Read(text);
+        Assert.True(first == again);
+        Assert.Equal(first.GetHashCode(), again.GetHashCode());
+        var changed = Read(text.Replace("brief", "task"));
+        Assert.NotEqual(first, changed);
+        Assert.Equal(first.Permission, changed.Permission);
+    }
+
+    [Fact]
     public void An_implicit_object_type_reaches_the_provider_and_only_defaults_at_the_root()
     {
         var text = Text(""" "doors":{"d":{"kind":"act.*","is":"tool","input":{"properties":{"x":{"enum":[1]}}}}} """);
