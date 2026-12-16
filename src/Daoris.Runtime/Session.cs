@@ -112,8 +112,9 @@ public sealed record Session(string Id)
     public SessionFact.Filled? Measurement => WorkModel is { } model
         && Windows.GetValueOrDefault((LastWork?.Provider, model)) is { Reading: { } reading } measured
         && reading.Run == Run && measured.Turn >= (Turning ? Turn - 1 : Turn) ? reading : null;
-    // A move selects the next run before it opens. The old run keeps its evidence.
-    public Report.Fill? Live => Limits.Moving is null ? Measurement?.Live : null;
+    public Report.Fill? Live => LiveFor(LogicalRun, LastWork?.Cast);
+    internal Report.Fill? LiveFor(int run, Cast? cast) =>
+        Limits.Moving is null && run == Run && cast == LastWork?.Cast ? Measurement?.Live : null;
     internal SessionFact.RunOpened? LastWork => Runs.LastOrDefault(r => r.Summary is null);
     internal int? LimitFor(Cast cast, int reserve, Card? card)
     {

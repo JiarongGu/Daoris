@@ -87,6 +87,30 @@ public sealed class CompactionTests
         Assert.Equal(510, view["limit"]!.GetValue<int>());
     }
 
+    [Theory]
+    [InlineData("model-asked", 2)]
+    [InlineData("model-asked", 1)]
+    [InlineData("asked", 1)]
+    public async Task Resume_neither_rejects_nor_trims_a_fitting_seed_on_the_closed_runs_count(string model, int retain)
+    {
+        await using var first = await Rig.Open(new Policy(1, Rig.Ending) { Retain = retain }, driver);
+        var id = await first.Running();
+        driver.Current.Thought("keep");
+        await Queue(first, id, driver, "second");
+        driver.Current.Fill(26_000, 32_000);
+        await first.Until(Rig.Written(Filled, id));
+        await first.Call(Stop, id);
+
+        var settings = JsonNode.Parse(Rig.Machine())!;
+        settings["defaults"]!["cast"]!["model"] = model;
+        await using var rig = await first.Restart(machine: settings.ToJsonString());
+        await rig.Call(Resume, id);
+        var read = await rig.Until(m => Rig.Written(RunOpened, id)(m) || Rig.Written(Closed, id)(m));
+        Assert.Equal(RunOpened, read[^1].Message.Kind);
+        Assert.Equal(model, driver.Starts.Last().Cast.Model);
+        Assert.DoesNotContain(read, Rig.Written(Trimmed, id).Invoke);
+    }
+
     [Fact]
     public async Task An_unmeasured_model_off_the_card_leaves_the_next_turn_to_the_provider()
     {
@@ -171,7 +195,10 @@ public sealed class CompactionTests
         var other = Session.Fold(measured, actual with { Ran = Ran with { Model = "unknown" } });
         Assert.Null(other.Live);
         Assert.Null(Limit(other));
-        var again = Rig.Fold(other, actual, new SessionFact.RunClosed("s", 1, "limit", RunCause.Runtime), opened with { Run = 2 });
+        var closed = Rig.Fold(other, actual, new SessionFact.RunClosed("s", 1, "limit", RunCause.Runtime));
+        Assert.Null(closed.Live);
+        Assert.Equal(measured.Measurement, closed.Measurement);
+        var again = Session.Fold(closed, opened with { Run = 2 });
         Assert.Equal(890, Limit(again));
         Assert.Null(again.Live);
     }

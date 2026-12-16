@@ -8,18 +8,26 @@ public sealed record Pressure(long Fill, long Next, long Threshold, long? Live);
 
 public sealed record WindowBudget(int Limit, Seeding Seeding, int Threshold, int Retain, int Head)
 {
+    // Settlement finishes the resident run's compaction after folding its close.
+    // A fresh admission already targets the next run, even on the same cast.
+    (int Run, Cast Cast)? Target { get; init; }
+    internal Report.Fill? Live(Session s) => Target is { } target ? s.LiveFor(target.Run, target.Cast) : s.Live;
+
     internal static WindowBudget? For(Session session, Card? card, Given? given, Policy policy)
     {
-        if (card is null || given is null || RunPlan.Resolve(session, card, given.Cast, policy.Reserve)?.Limit is not { } limit) return null;
+        if (card is null || given is null ||
+            RunPlan.Resolve(session, card, given.Cast, policy.Reserve) is not { Cast: var cast, Limit: { } limit }) return null;
         var settings = given.Compaction;
-        return new(limit, card.Seeding, settings?.Threshold ?? policy.Threshold, settings?.Retain ?? policy.Retain, policy.Head);
+        return new(limit, card.Seeding, settings?.Threshold ?? policy.Threshold, settings?.Retain ?? policy.Retain, policy.Head)
+            { Target = (session.LogicalRun, cast) };
     }
 
     Pressure? Measure(Session s, Window window)
     {
-        var (fill, next) = window.Cost(s.NextInput, s.Live);
+        var live = Live(s);
+        var (fill, next) = window.Cost(s.NextInput, live);
         var threshold = (long)Limit * Threshold / 100;
-        return fill > threshold - next ? new(window.Fill, next, threshold, s.Live?.Tokens) : null;
+        return fill > threshold - next ? new(window.Fill, next, threshold, live?.Tokens) : null;
     }
 
     internal (ImmutableArray<SessionFact.Trimmed> Changes, Do.Open? Summary) Plan(Session session, Window window)
@@ -88,7 +96,7 @@ public static partial class Machine
         if (summary is not null || !changes.IsEmpty)
             return s.Resident ? Write(s, facts, Starting, [.. then, new Do.Close()])
                 : Write(s, [.. facts, .. changes], Starting, [.. then, summary ?? new Do.Open()]);
-        if (RunPlan.Excess(window, s.NextInput, budget.Limit, s.Live) is not { } why) return null;
+        if (RunPlan.Excess(window, s.NextInput, budget.Limit, budget.Live(s)) is not { } why) return null;
         var failure = Fail(s, null, why, before: facts);
         return failure with { Then = [.. then, .. failure.Then] };
     }
