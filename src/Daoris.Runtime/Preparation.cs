@@ -194,7 +194,7 @@ public sealed partial class RuntimeService
         var attempt = new SessionFact.Opened(id, p.Attempt, p.Role, p.Place, p.Asked, agent.Consumer, !given.Queues.IsEmpty)
         {
             Re = opened.Prepare,
-            Hashes = opened.Prepare is null ? null : new(given.ProfileHash, given.GivenHash),
+            Hashes = opened.Prepare is null ? null : new(given.ProfileHash, given.GivenHash, given.Revision),
             Resolved = given.Cast, SingleFamily = opened.SingleFamily,
         };
         await StepAsync(id, life, new Input.Prepared(attempt, session.PendingBrief is null ? null : pin)).ConfigureAwait(false);

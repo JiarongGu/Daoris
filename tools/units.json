@@ -293,6 +293,7 @@
       "id": "delivery",
       "references": [
         "kernel",
+        "configuration",
         "hal-protocol",
         "hal-service",
         "admission",

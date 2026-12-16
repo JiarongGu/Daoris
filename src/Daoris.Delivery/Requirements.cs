@@ -137,9 +137,7 @@ public sealed partial class DeliveryService
                 return await ResultAsync(job, pending with
                     { State = "notRun", Reason = "Interrupted during launch or execution.", Interrupted = true });
             }
-            var inputs = check.Role is null ? null : Inputs(job, check, readers.Avoid).Hash;
-            if (evidence.TryGetValue((job.Id, pending.Commit, pending.Tree, check, inputs), out var known) &&
-                (check.Role is null || readers.Accepts(known.Review?.Session)))
+            if (check.Role is null && evidence.TryGetValue(KeyOf(job.Id, pending), out var known))
             {
                 await RecordAsync(job, Checked, known, until: ct);
                 return known;

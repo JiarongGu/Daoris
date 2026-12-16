@@ -48,6 +48,13 @@ public static partial class Machine
     static Step Settled(Session s, Verb? held, SessionFact fact, Do[] then, bool recovery = false)
     {
         var after = Session.Fold(s, fact);
+        // A reader has no more work once its verdict is in. End the turn in the
+        // hand-back commit, even if the provider never yields after the reply.
+        if (after.ReadOnly && after.Turning && s.Result is null && after.Result is not null)
+        {
+            var end = MarkInterrupt(after.EndTurn("yielded"), held, withdrawn: false);
+            return new([fact, .. TurnEnd(after, end)], [.. then, new Do.Close()]);
+        }
         if (!after.Turning && s.Result is null && HandBack(after) is { } close)
             return HandedBack(after, held, [fact], close);
         if (recovery && after.State is Starting or Queued && !after.Busy) then = [.. then, new Do.Admit()];

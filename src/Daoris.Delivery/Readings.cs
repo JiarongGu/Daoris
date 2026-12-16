@@ -7,9 +7,9 @@ namespace Daoris.Delivery;
 
 public sealed record ReadingRequest(Check Check, CopyLease Copy, string Brief, string? AvoidFamily, DateTimeOffset Deadline);
 public sealed record ReadReport(string Session, string? Result, string? Reason, string? Provider = null, string? Model = null,
-    string? Effort = null, string? Family = null, bool SingleFamily = false, bool Expired = false);
+    string? Effort = null, string? Family = null, bool SingleFamily = false, bool Expired = false, string? Revision = null);
 public sealed record Review(string Session, string Provider, string Model, string? Effort, string Family, bool Fallback,
-    string Patch, string Verdict, string Findings);
+    string Revision, string Patch, string Verdict, string Findings);
 
 public sealed partial class DeliveryService
 {
@@ -36,7 +36,7 @@ public sealed partial class DeliveryService
             Call hand_back with result set to JSON text containing verdict ("pass" or "fix")
             and findings (a string, required and nonblank for a fix). Do not change files.
             """;
-        return (brief, Digest(JsonSerializer.Serialize(new { brief, avoid, candidate.Checks, job.Source.Revision }, Wire)));
+        return (brief, Digest(JsonSerializer.Serialize(new { brief, avoid, candidate.Checks }, Wire)));
     }
 
     static (string Verdict, string Findings)? VerdictOf(string? text)
@@ -47,12 +47,13 @@ public sealed partial class DeliveryService
             var value = JsonElement.Parse(text, new JsonDocumentOptions { AllowDuplicateProperties = false });
             if (value.ValueKind == JsonValueKind.Object &&
                 value.TryGetProperty("verdict", out var v) && v.ValueKind == JsonValueKind.String &&
-                v.GetString() is "pass" or "fix" &&
+                v.GetString() is string verdict && verdict is "pass" or "fix" &&
                 value.TryGetProperty("findings", out var f) && f.ValueKind == JsonValueKind.String &&
-                (v.GetString() == "pass" || !string.IsNullOrWhiteSpace(f.GetString())))
-                return (v.GetString()!, f.GetString()!);
+                f.GetString() is string findings && (verdict == "pass" || !string.IsNullOrWhiteSpace(findings)))
+                return (verdict, findings);
         }
-        catch (JsonException) { }
+        // Parse can reject the input text and GetString decodes escaped UTF-16 lazily.
+        catch (Exception e) when (e is JsonException or ArgumentException or InvalidOperationException) { }
         return null;
     }
 
@@ -68,6 +69,13 @@ public sealed partial class DeliveryService
         var avoid = readers.Avoid;
         var (brief, hash) = Inputs(job, pending.Check, avoid);
         pending = pending with { Inputs = hash };
+        var patch = Digest(before.Patch);
+        if (revision is { } current && evidence.TryGetValue(KeyOf(job.Id, pending, current, patch), out var known) &&
+            readers.Accepts(known.Review?.Session))
+        {
+            await RecordAsync(job, Checked, known, until: ct);
+            return known;
+        }
         var request = new ReadingRequest(pending.Check, proof, brief + "\n\n" + before.Patch, avoid,
             writes.Clock.GetUtcNow().AddMinutes(pending.Check.Minutes));
         var reply = job.Readers[proof.Id] = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -80,13 +88,14 @@ public sealed partial class DeliveryService
         if (!after.Clean || after.Patch != before.Patch) return await Miss(after.Reason ?? "The proof changed.");
         if (report.Expired) return await ResultAsync(job, pending with { State = "notRun", Reason = report.Reason });
         if (report.Reason is not null) return await Miss(report.Reason);
+        if (string.IsNullOrWhiteSpace(report.Revision)) return await Miss("Missing reader configuration revision.");
         if (!readers.Accepts(report.Session) ||
             string.IsNullOrWhiteSpace(report.Model) || string.IsNullOrWhiteSpace(report.Provider) ||
             string.IsNullOrWhiteSpace(report.Family) || report.Family == avoid && !report.SingleFamily)
             return await Miss("The reader, model or family did not satisfy the reading.");
         if (VerdictOf(report.Result) is not { } verdict) return await Miss("Missing or invalid verdict.");
         var review = new Review(report.Session, report.Provider, report.Model, report.Effort, report.Family,
-            report.Family == avoid, Digest(before.Patch), verdict.Verdict, verdict.Findings);
+            report.Family == avoid, report.Revision, patch, verdict.Verdict, verdict.Findings);
         var result = pending with { State = verdict.Verdict == "pass" ? "passed" : "failed", Review = review };
         await RecordAsync(job, Checked, result, until: ct);
         return result;

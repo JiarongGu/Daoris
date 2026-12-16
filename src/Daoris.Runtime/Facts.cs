@@ -17,7 +17,7 @@ public enum RunCause { Death, Lost, Runtime }
 
 public sealed record WorkItem(long Seq, string? Group);
 
-public sealed record AttemptHashes(string ProfileHash, string GivenHash);
+public sealed record AttemptHashes(string ProfileHash, string GivenHash, string Revision);
 
 /// <summary>What the runtime writes about a session (note 41), each a broadcast whose subject is the session's id and whose body is the fact: the kinds the
 /// window watches and the runtime folds into its table.</summary>

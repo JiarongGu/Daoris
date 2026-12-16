@@ -1,13 +1,13 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using Daoris.Configuration;
 using Daoris.Copies;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
 
 namespace Daoris.Delivery;
 
-public sealed record Submission(string Repository, string Folder, string Branch, string Line, string Session,
-    string? Brief = null, string? Revision = null);
+public sealed record Submission(string Repository, string Folder, string Branch, string Line, string Session, string? Brief = null);
 public sealed record Candidate(string Commit, string Tree, string Head, Check[] Checks, int Tries);
 public sealed record Requirement(string Commit, string Tree, Check Check, string State, string? Reason = null,
     string? Output = null, bool Interrupted = false, Review? Review = null, string? Inputs = null, int Round = 1);
@@ -59,7 +59,11 @@ public sealed partial class DeliveryService
     readonly HashSet<long> accepted = [];
     readonly HashSet<long> withdrawn = [];
     readonly HashSet<string> sentCopies = [];
-    readonly ConcurrentDictionary<(string Task, string Commit, string Tree, Check Check, string? Inputs), Requirement> evidence = [];
+    readonly record struct EvidenceKey(string Task, string Commit, string Tree, Check Check, string? Inputs, string? Revision, string? Patch);
+    static EvidenceKey KeyOf(string task, Requirement r, string? revision = null, string? patch = null) =>
+        new(task, r.Commit, r.Tree, r.Check, r.Inputs, revision, patch);
+    readonly ConcurrentDictionary<EvidenceKey, Requirement> evidence = [];
+    volatile string? revision;
     readonly Dictionary<long, Task> running = [];
     static JsonSerializerOptions Wire => JsonSerializerOptions.Web;
     Handle Handle => writes.Handle;
@@ -78,7 +82,8 @@ public sealed partial class DeliveryService
         var service = new DeliveryService(new(handle, clock, lease, TimeSpan.FromMilliseconds(100)), path);
         const string watch = "delivery.facts";
         var through = await handle.DeclareAndJoinAsync(watch,
-            [.. Member.Publications, Cancelled, ReadBack, CopiesService.Candidate, CopiesService.Proof], true, until);
+            [.. Member.Publications, Cancelled, ReadBack, CopiesService.Candidate, CopiesService.Proof,
+                ConfigurationService.Loaded, ConfigurationService.Changed], true, until);
         while (await handle.ReadThroughAsync(watch, through).WaitAsync(until) is { } read)
             service.Fold(read.Message, true);
         await handle.DeclareAndJoinAsync(Member.Name, Member.Served, 1, lease, startAtCommit: true, until: until);
@@ -89,6 +94,11 @@ public sealed partial class DeliveryService
     void Fold(Stored row, bool replay)
     {
         var message = row.Message;
+        if (message.Kind is ConfigurationService.Loaded or ConfigurationService.Changed)
+        {
+            revision = JsonElement.Parse(message.Body).GetProperty("revision").GetString();
+            return;
+        }
         if (message.Kind is CopiesService.Candidate or CopiesService.Proof)
         {
             if (replay && row.From == Handle.Consumer && message.Key is { } key) sentCopies.Add(key);
@@ -147,7 +157,7 @@ public sealed partial class DeliveryService
                 }
                 if (result.Check.Run is not null) job.Programs[result.Check.Name] = result;
                 if (result.State is "passed" or "failed" && !result.Interrupted && !job.Stop.IsCancellationRequested)
-                    evidence[(id, result.Commit, result.Tree, result.Check, result.Inputs)] = result;
+                    evidence[KeyOf(id, result, result.Review?.Revision, result.Review?.Patch)] = result;
                 break;
             case Finished:
                 if (message.Body is "fix" or "abandoned") failures[id] = job.Attempt;

@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Daoris.Configuration;
 using Daoris.Delivery;
 using Daoris.Kernel;
 using Daoris.Runtime;
@@ -10,13 +9,11 @@ namespace Daoris.Work;
 public sealed partial class WorkService
 {
     static readonly string[] ReaderFacts = [DeliveryService.Reading, DeliveryService.ReadBack, ReadRetry,
-        ConfigurationService.Loaded, ConfigurationService.Changed,
         Requested, Runtime.Protocol.RuntimeProtocol.Opened, RunOpened, TurnStarted, TurnRan, TurnEnded, RunClosed, Closed, Became, ActIntent, ActOutcome];
 
     readonly Dictionary<string, Reading> readings = [];
     readonly Dictionary<string, Reading> sessions = [];
     readonly CancellationTokenSource closing = new();
-    string? revision;
 
     // The watch owns the observation. A short session can finish before the
     // continuation of the start call even learns its id.
@@ -26,15 +23,18 @@ public sealed partial class WorkService
         internal readonly long Claim = claim;
         internal readonly ReadingRequest Request = request;
         internal readonly CancellationTokenSource Stop = new();
+        internal readonly CancellationTokenSource HandedBack = new();
+        internal bool Returned => HandedBack.IsCancellationRequested;
         internal readonly TaskCompletionSource<ReadReport> End = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal int Starts, Stops;
         internal bool Sent;
         internal string? Session;
         internal string Id => Request.Copy.Id;
 
-        bool prepared, resident, observed, returned, singleFamily;
+        SessionFact.Opened? prepared;
+        bool resident, observed, singleFamily;
         int run, turn;
-        string? failure, result;
+        string? failure, result, revision;
         ActId? handBack;
         Report.Ran? tier;
         bool closed;
@@ -52,12 +52,13 @@ public sealed partial class WorkService
                         Session == Task.Builder) failure = "Wrong reader or proof.";
                     break;
                 case SessionFact.Opened attempt:
-                    prepared = true;
-                    singleFamily = attempt.SingleFamily;
+                    prepared = attempt;
                     break;
                 case SessionFact.RunOpened opened:
                     resident = true;
                     run = opened.Run;
+                    revision = prepared?.Hashes?.Revision;
+                    singleFamily = prepared?.SingleFamily == true;
                     break;
                 case SessionFact.TurnStarted started when started.Run == run && resident:
                     turn = started.Turn;
@@ -69,11 +70,11 @@ public sealed partial class WorkService
                 case SessionFact.ActIntended { Door: HandBackDoor } act when (act.Act.Run, act.Act.Turn) == (run, turn):
                     handBack = act.Act;
                     break;
-                case SessionFact.ActEnded act when act.Act == handBack:
-                    returned = act.End == ActEnd.Done;
+                case SessionFact.ActEnded { End: ActEnd.Done } act when act.Act == handBack:
+                    HandedBack.Cancel();
                     break;
                 case SessionFact.TurnEnded ended:
-                    if (ended.Reason != "yielded" || !observed || (ended.Run, ended.Turn) != (run, turn))
+                    if (ended.InterruptedBy is not null || ended.Reason != "yielded" || !observed || (ended.Run, ended.Turn) != (run, turn))
                         failure = "The reading turn was interrupted.";
                     if (handBack?.Turn == ended.Turn && handBack.Run == ended.Run) tier = ended.Ran;
                     break;
@@ -91,14 +92,14 @@ public sealed partial class WorkService
                     closed = true;
                     failure = "The reader stopped.";
                     break;
-                case SessionFact.Became { State: SessionState.WaitingOnPerson } when !returned:
+                case SessionFact.Became { State: SessionState.WaitingOnPerson } when !Returned:
                     Stop.Cancel();
                     break;
             }
             if (!closed || resident) return;
-            if (!prepared || !returned || tier is null) failure ??= "Incomplete reading.";
+            if (revision is null || !Returned || tier is null) failure ??= "Incomplete reading.";
             End.TrySetResult(new(fact.Session, result, failure, tier?.Provider, tier?.Model, tier?.Effort,
-                tier?.Family, singleFamily));
+                tier?.Family, singleFamily, Revision: revision));
         }
     }
 
@@ -107,9 +108,6 @@ public sealed partial class WorkService
         var m = row.Message;
         switch (m.Kind)
         {
-            case ConfigurationService.Loaded or ConfigurationService.Changed:
-                revision = JsonElement.Parse(m.Body).GetProperty("revision").GetString();
-                return true;
             case DeliveryService.Reading:
                 var request = JsonSerializer.Deserialize<ReadingRequest>(m.Body, Wire)!;
                 var task = board[m.Subject];
@@ -125,6 +123,7 @@ public sealed partial class WorkService
                 {
                     if (done.Session is not null) sessions.Remove(done.Session);
                     done.Stop.Dispose();
+                    done.HandedBack.Dispose();
                 }
                 return true;
             case ReadRetry:
@@ -177,15 +176,22 @@ public sealed partial class WorkService
             }
             ct.ThrowIfCancellationRequested();
             report = await seat.End.Task.WaitAsync(ct);
-            if (report.Session != session || session == task.Builder) report = new(session!, null, "Wrong reader session.");
         }
         catch (OperationCanceledException) when (!closing.IsCancellationRequested)
         {
-            if (session is not null && session != task.Builder && !seat.End.Task.IsCompleted)
-                await CallAsync(new(Stop, session), seat.Stops, closing.Token);
-            report = new(session ?? "", null, expiry.IsCancellationRequested ? $"Reader deadline expired. {reason}" : reason,
-                Expired: expiry.IsCancellationRequested);
+            // Hand-back transfers cleanup to Runtime. It can win while Stop is
+            // in flight or backing off, and its exit still decides the proof.
+            if (session is not null && session != task.Builder && !seat.Returned)
+            {
+                using var owed = CancellationTokenSource.CreateLinkedTokenSource(seat.HandedBack.Token, closing.Token);
+                try { await CallAsync(new(Stop, session), seat.Stops, owed.Token); }
+                catch (OperationCanceledException) when (seat.Returned) { }
+            }
+            report = seat.Returned ? await seat.End.Task.WaitAsync(closing.Token)
+                : new(session ?? "", null, expiry.IsCancellationRequested ? $"Reader deadline expired. {reason}" : reason,
+                    Expired: expiry.IsCancellationRequested);
         }
+        if (report.Session != (session ?? "") || session == task.Builder) report = new(session ?? "", null, "Wrong reader session.");
         await Publish(DeliveryService.ReadBack, JsonSerializer.Serialize(report, Wire));
 
         Task Publish(string kind, string body) => writes.RetryAsync(() => Handle.SendAdmittedAsync(

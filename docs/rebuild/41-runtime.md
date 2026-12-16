@@ -77,8 +77,8 @@ Only `session.state` changes its state. `Resident` separately says whether it ho
    A stopped session reopened only to settle a door has no live assignment.
    `session.opened` identifies the attempt,
    role, place, consumer, requested and resolved casts and whether it serves queues.
-   When configuration prepared the attempt, the opening includes its effective profile
-   and given hashes and `Re` links to its prepare request. A helper opened directly by
+   When configuration prepared the attempt, the opening includes its revision and
+   effective profile and given hashes. `Re` links to its prepare request. A helper opened directly by
    its parent has no such request. A helper move takes the new cast, pin and environment
    from the reply. Its opening records the effective profile and given hashes after the
    runtime combines these with the helper's retained settings. Only the first successful
@@ -109,7 +109,9 @@ Only `session.state` changes its state. `Resident` separately says whether it ho
    `turn.ended` gives the reason and best evidence of what ran. A yield, overflow, interruption or
    provider failure can leave the run ready for more input.
 6. **Finish or wait.** A successful `hand_back(result)` requests close at turn end, or
-   immediately if the turn has already ended. The owner's settlement writes `run.closed`
+   immediately if the turn has already ended. For a read-only proof the runtime ends
+   the turn with the successful hand-back, preserving any interrupt in progress.
+   The owner's settlement writes `run.closed`
    before `session.closed`. A pending hand-back holds input and compaction until settlement. Hand-back and stop precede a [limit decision](44-limits.md) (D30). Otherwise
    the session can work again or enter `WaitingOnPerson`. A parked session keeps that state.
 
@@ -362,7 +364,8 @@ read-only Work start. Resolve the role's cast and next choices through configura
 excluding unavailable accounts and drivers that cannot run read-only or restricted.
 Prefer a ready family different from the previous reader's. Record when only one
 family is ready. Retry a vacancy under Work's deadline. Offer only `hand_back` to the
-reader. Derive family from the model that ran, using the driver's family for a
+reader. A terminal protocol failure invalidates the reading even if the driver exits
+with zero during a runtime close. Derive family from the model that ran, using the driver's family for a
 single-family card and the model name when neither declares one.
 
 `Open` receives `RunStart` with cast, harness, read-only flag, folder, environment, seed, mark and offered

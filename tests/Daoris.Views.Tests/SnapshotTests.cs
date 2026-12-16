@@ -28,7 +28,7 @@ public sealed class SnapshotTests
         {
             commit = "abc", tree = "def", check = Scope("close"), state = "failed",
             review = new { session = "73", provider = "east", family = "oak", model = "oak-4", effort = "high",
-                fallback = true, patch = "p", verdict = "fix", findings = "Keep {枝}" },
+                fallback = true, revision = "settings", patch = "p", verdict = "fix", findings = "Keep {枝}" },
         }) });
         var checks = views.Open(new("home")).Rows.Single(r => r.Kind == "task").Task!.Requirements!;
         Assert.Equal("views.check.pending", checks[0].State.Key);

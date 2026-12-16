@@ -246,8 +246,7 @@ No merge, push or land command runs here.
 
 Work sends a keyed `delivery.prove@1` request with the task id as subject and the claim
 sequence as `re`. The body gives logical `repository`, main checkout `folder`, task copy
-`branch`, source branch as destination `line`, builder `session`, task `brief` and
-configuration `revision`. Delivery accepts only
+`branch`, source branch as destination `line`, builder `session` and task `brief`. Delivery accepts only
 Work. It commits `delivery.opened@1` with `delivery.accepted@1`, or answers
 `delivery.refused@1`. A second claim on that task waits for the previous submission
 to finish cleanup. Other tasks can proceed. Acceptance transfers the obligation. Work and Home follow the
@@ -263,7 +262,7 @@ subsequent facts on the same task and claim.
    23,860 so even the longest squeezed grant fits the timer.
 2. Commit `delivery.candidate@1` with both commits, the tree and all requirements.
    Start independent proofs together. Reuse completed program passes and failures within a
-   task for the same commit, tree, name, command and minutes. A reused check needs no
+   task for the same commit, tree, name, command and minutes. A reused program check needs no
    copy or admission request. A moved destination head alone leaves the evidence valid.
    A fresh submission always reads the destination again.
 3. Take a separate detached proof for each missing program check. Ask
@@ -326,7 +325,8 @@ Copies verifies the directory identity, lock, detached commit, index and working
 including untracked files. Send the patch, task, commits, role, scope, available program
 outcomes and verdict format. The only offered door is `hand_back`. Its `result` is JSON
 text such as `{"verdict":"fix","findings":"The retry drops the claim."}`. Require
-`pass` or `fix` and a findings string, nonblank for a fix.
+`pass` or `fix` and a findings string, nonblank for a fix. Unreadable JSON or invalid
+Unicode in either string makes the reading invalid.
 
 The running check and `delivery.reading@1` on the task and claim authorize
 [Work](../../src/Daoris.Work/Readings.cs) to start the role with the proof lease.
@@ -335,15 +335,20 @@ Ask [Runtime](41-runtime.md#the-driver-interface) to avoid the previous reader's
 family. If only one family is ready, use another session and record that reason.
 The watch follows the start, run, turn, hand-back and exit even when they precede the
 start reply. A worker retries calls using the attempt recorded in `task.readRetry@1`.
-Stop withdraws the start or stops the reader. Work reports the observation on
+Until hand-back, Stop withdraws the start or stops the reader. A successful hand-back
+ends the reading. Runtime ends the turn itself. Work owes no further Stop and waits
+for exit proof even if the reading deadline passes during cleanup. Work reports the
+observation and the revision from the running attempt's `session.opened` on
 `task.read@1` keyed by the proof id. A replacement recovers the observation by replay.
 
-Require a whole turn with a completed hand-back, its actual model, a clean runtime exit
-and session close. Inspect the proof again and require the same patch on a clean copy.
-Record the verdict, findings, session, provider, model, effort, family, fallback and
-SHA-256 of the patch on `delivery.check@1`. Reuse a verdict only for that task, commit,
-tree, role, scope and bound with the same brief, declaration of checks, configuration
-revision and family constraint. The brief includes the destination head and the check
+Require an uninterrupted turn with a completed hand-back, its actual model, a clean
+runtime exit and session close. An interrupt disqualifies even a yield. Inspect the
+proof again and require the same patch on a clean copy. Record the verdict, findings,
+session, provider, model, effort, family, fallback, preparation revision and SHA-256
+of the patch on `delivery.check@1`. Before reuse inspect a clean proof and match its
+patch digest and the configuration revision now in force against the reading. Require
+the same task, commit, tree, role, scope, bound, brief, declaration of checks and family
+constraint. The brief includes the destination head and the check
 outcomes available at dispatch. A wide verdict satisfies only the wide reading.
 
 Ask again on a fresh proof up to three times for an incomplete or invalid verdict.

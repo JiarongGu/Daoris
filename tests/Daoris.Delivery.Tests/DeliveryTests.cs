@@ -187,7 +187,7 @@ public sealed class DeliveryTests : IAsyncLifetime
     async Task Report(long claim, ReadingRequest reading, string author, bool single = false,
         string patch = "patch", string result = Pass, string revision = "initial")
     {
-        var report = new { session = author, result, provider = "agent", model = "actual", family = "family", singleFamily = single, revision };
+        var report = new ReadReport(author, result, null, "agent", "actual", null, "family", single, Revision: revision);
         await work.SendAdmittedAsync(new(DeliveryService.ReadBack, "1")
             { Re = claim, Text = reading.Copy.Id, Body = JsonSerializer.Serialize(report, Wire) }).WaitAsync(Until);
         await Answer(await Take(CopiesService.Inspect), new Inspection(true, patch, null));
