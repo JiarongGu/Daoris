@@ -36,9 +36,11 @@ public sealed class CopyClient(Handle caller)
             Body = JsonSerializer.Serialize(body, JsonSerializerOptions.Web),
         }, cancel: until);
         answer.Attachment?.Dispose();
-        until.ThrowIfCancellationRequested();
-        if (answer.Reply?.Message is { Kind: CopiesService.Done } reply)
+        // A committed handoff belongs to the caller even if its token fired on the way back.
+        if (answer.Reply?.Message is { Kind: CopiesService.Done } reply &&
+            (kind is CopiesService.Take or CopiesService.Proof || !until.IsCancellationRequested))
             return JsonSerializer.Deserialize<T>(reply.Body, JsonSerializerOptions.Web)!;
+        until.ThrowIfCancellationRequested();
         throw new CopyRefusedException(answer.Reply?.Message.Text ?? answer.Reason ?? answer.Word ?? "Copies did not answer");
     }
 }

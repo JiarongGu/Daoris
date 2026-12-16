@@ -8,6 +8,6 @@ public sealed partial class CopiesService
     public const string Take = "copies.take@1", Proof = "copies.proof@1", Return = "copies.return@1", Usage = "copies.usage@1";
     internal const string Done = "copies.done@1", Refused = "copies.refused@1";
     const string Reserved = "copies.reserved@1", Held = "copies.held@1", Returning = "copies.returning@1",
-        Saved = "copies.saved@1", Removed = "copies.removed@1";
-    public static Service Member { get; } = new("copies", [Reserved, Held, Returning, Saved, Removed], [Take, Proof, Return, Usage], []);
+        Saved = "copies.saved@1", Deleting = "copies.deleting@1", Removed = "copies.removed@1";
+    public static Service Member { get; } = new("copies", [Reserved, Held, Returning, Saved, Deleting, Removed], [Take, Proof, Return, Usage], []);
 }

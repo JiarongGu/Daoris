@@ -79,7 +79,10 @@ checkout's committed `daoris.json`. Copy only relative files through no link on 
 that Git ignores and leaves untracked in the new checkout. Run optional `copies.setup`
 (an array of program name and arguments) there through [Hal](38-hal-service.md). Verify
 branch and commit again. A proof must still be detached with both index and tracked
-files matching the candidate. Commit the held fact and answer together.
+files matching the candidate. Commit the held fact, including the caller's consumer id,
+and the answer together. A successful handoff takes precedence over late cancellation.
+Return the copy through the usual path when its holder ends. A kernel restart ends all
+previous holders. Reopening Copies alone preserves leases held by live consumers.
 
 Accept every return. Record and answer the release immediately. **Delete only what a
 verified save covers.** Pending means Work and Delivery can release their claims and
@@ -87,20 +90,29 @@ continue. Copies keeps the remaining files against its budget, records the reaso
 retries on another return or restart. Cleanup has its own deadline, including after a
 cancelled take. Delete a task branch only once its change is proved on the line (Land, slice 10).
 
-Save changes, deletions and untracked files through a private index. Create each
+Give each save of changes, deletions and untracked files a fresh private index. Remove it
+after the attempt and clear abandoned private indexes and their locks in that worktree's
+registration at the next save. Create each
 `refs/daoris/saves/<id>/<save>` only if absent and verify its commit. The first parent
 keeps the tip and a second keeps a distinct staged tree. Pin a moved clean tip directly.
 Even a clean status needs a check for nested repositories and submodules. An incomplete
-scan, unresolved conflict or uncertain identity leaves the copy pending.
+scan, unresolved conflict or uncertain identity leaves the copy pending. Keep cleanup
+pending if the registration contains a `modules` directory. It can hold commits outside
+the save even after the submodule is deinitialized.
 
 Follow [Orca](../entries/orca-index.md) on ignored files, identity and removal. Expand
 ignored directories apart from regenerable output. Skip links and byte-identical files
 in the main checkout. Keep the copy pending for ignored files at risk, including uncertain
 comparisons. Record the report and save before moving the checkout aside. Recheck directory
 identity, registration in both directions and the lock reason. After the move, including
-any Windows hold, scan again and save any change before one deletion pass on that identity.
-Reopen resumes unfinished returns and abandoned reservations from Copies' facts. Every
-retry scans the remaining checkout afresh, even in trash.
+any Windows hold, scan again and save any change. Verify the checkout and record
+`copies.deleting@1` with the save and directory identity before the first deletion pass.
+Reopen resumes unfinished returns and abandoned reservations from Copies' facts. Until
+deletion starts, retry the scan even in trash. Once it starts, Hal checks the recorded
+directory identity on each pass. Cleanup can finish even if a previous pass removed `.git`.
+
+- An ignored file added with `git add -N -f` escapes the scans.
+- A returned copy has no session. The save does not cover files written after return begins.
 
 Git runs through Hal's process door. Keep the long-path option, clean environment and
 concurrent pipe reads from the old runner to handle Windows paths, prevent inherited

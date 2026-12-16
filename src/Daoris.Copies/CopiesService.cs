@@ -10,7 +10,8 @@ public sealed partial class CopiesService
 {
     sealed record Request(string Repository, string Task, string Branch, string? Commit);
     sealed record Release(string Id);
-    sealed record Occupant(CopyLease Copy, string? Identity = null, CopyReturn? Return = null, TimeSpan? Creation = null);
+    sealed record Occupant(CopyLease Copy, string? Identity = null, CopyReturn? Return = null, TimeSpan? Creation = null,
+        long? Holder = null);
 
     readonly Dictionary<string, (string Kind, Occupant State)> occupants = [];
     readonly RecordWrites writes;
@@ -35,11 +36,15 @@ public sealed partial class CopiesService
         ArgumentOutOfRangeException.ThrowIfNegative(budget);
         var service = new CopiesService(new(handle, clock, lease, TimeSpan.FromMilliseconds(100)), home, budget, path);
         const string watch = "copies.facts";
+        var boot = handle.AtOpen(new(Member.Name)).Through;
         var through = await handle.DeclareAndJoinAsync(watch, Member.Publications, fromStart: true, until);
         while (await handle.ReadThroughAsync(watch, through).WaitAsync(until) is { } read)
         {
             var message = read.Message.Message;
-            service.Fold(message.Kind, JsonSerializer.Deserialize<Occupant>(message.Body, Wire)!);
+            var state = JsonSerializer.Deserialize<Occupant>(message.Body, Wire)!;
+            // Kernel open ends every earlier consumer. Reopening Copies alone leaves current holders alive.
+            if (message.Kind == Held && read.Message.Seq <= boot) state = state with { Holder = null };
+            service.Fold(message.Kind, state);
         }
         await handle.SendAdmittedAsync(new(Kinds.GroupLeave, watch)
         {
@@ -48,11 +53,11 @@ public sealed partial class CopiesService
         // No other request can arrive during recovery. A failed external act stays owed.
         foreach (var (kind, state) in service.occupants.Values.ToArray())
         {
-            if (kind is Held or Removed) continue;
+            if (kind == Removed || state.Holder is not null) continue;
             until.ThrowIfCancellationRequested();
             await service.CleanupAsync(state.Copy.Id);
         }
-        await handle.DeclareAndJoinAsync(Member.Name, Member.Served, 1, lease, until: until);
+        await handle.DeclareAndJoinAsync(Member.Name, [.. Member.Served, Kinds.ConsumerEnded], 1, lease, until: until);
         return service;
     }
 
@@ -62,7 +67,15 @@ public sealed partial class CopiesService
         {
             while (await programs.NextAsync() is { } read)
             {
-                if (!read.Request || read.Group is null) { await programs.Notice(read); continue; }
+                if (!read.Request || read.Group is null)
+                {
+                    if (read.Message is { From: null, Message.Kind: Kinds.ConsumerEnded } ended &&
+                        ended.Message.Attrs["consumer"] is Value.Number holder)
+                        foreach (var (_, state) in occupants.Values.Where(o => o.State.Holder == (long)holder.V).ToArray())
+                            await CleanupAsync(state.Copy.Id);
+                    await programs.Notice(read);
+                    continue;
+                }
                 using var attachment = read.Attachment;
                 using var bound = new CancellationTokenSource(writes.Lease * 0.9, writes.Clock);
                 using var working = CancellationTokenSource.CreateLinkedTokenSource(read.Ended, bound.Token);
@@ -152,7 +165,7 @@ public sealed partial class CopiesService
             await trees.PrepareAsync(copy, identity, ct);
             await CheckBudgetAsync(ct);
             ct.ThrowIfCancellationRequested();
-            await RecordAsync(Held, state with { Creation = writes.Clock.GetElapsedTime(began) }, read);
+            await RecordAsync(Held, state with { Creation = writes.Clock.GetElapsedTime(began), Holder = read.Message.From }, read);
         }
         catch
         {
@@ -166,12 +179,13 @@ public sealed partial class CopiesService
         if (!occupants.TryGetValue(id, out var entry)) return new(id, null, []);
         if (entry.State.Return is { } report) return report;
         var pending = new CopyReturn(id, null, [], "Cleanup scheduled");
-        await RecordAsync(Returning, entry.State with { Return = pending });
+        await RecordAsync(Returning, entry.State with { Return = pending, Holder = null });
         return pending;
     }
 
     async Task CleanupAsync(string id)
     {
+        if (occupants[id].Kind == Held) await ReleaseAsync(id);
         using var expiry = new CancellationTokenSource(writes.Lease * 0.9, writes.Clock);
         var ct = expiry.Token;
         var (kind, state) = occupants[id];
@@ -180,8 +194,9 @@ public sealed partial class CopiesService
         var trash = Worktrees.Trash(copy);
         try
         {
+            var started = kind == Deleting;
             Worktrees.Save? before = null;
-            if (await trees.PresentAsync(copy.Path, ct))
+            if (!started && await trees.PresentAsync(copy.Path, ct))
             {
                 var identity = await trees.VerifyAsync(copy, state.Identity, ct);
                 state = state with { Identity = identity };
@@ -189,17 +204,23 @@ public sealed partial class CopiesService
                 if (!await KeepAsync(before)) return;
                 await trees.MoveAsync(copy, identity, ct);
             }
-            // A writer can finish during the move. Even on replay, only a fresh snapshot
-            // of the directory that actually moved can authorize deletion.
-            if (before is not null || await trees.PresentAsync(trash, ct))
+            if (started || before is not null || await trees.PresentAsync(trash, ct))
             {
                 var identity = state.Identity ?? throw new IOException($"Unknown directory at {trash}");
-                await trees.VerifyAsync(copy, identity, ct, aside: true);
-                var after = await trees.SaveAsync(copy with { Path = trash }, ct, before);
-                if (!await KeepAsync(after)) return;
+                if (!started)
+                {
+                    // A writer can finish during the move. Only the final save of the moved checkout authorizes deletion.
+                    await trees.VerifyAsync(copy, identity, ct, aside: true);
+                    var after = await trees.SaveAsync(copy with { Path = trash }, ct, before);
+                    if (!await KeepAsync(after)) return;
+                    await trees.VerifyAsync(copy, identity, ct, aside: true);
+                    await RecordAsync(Deleting, state);
+                    kind = Deleting;
+                }
+                // A partial pass can remove .git. Hal still binds every pass to the recorded directory.
                 await trees.DeleteAsync(copy, identity, ct);
             }
-            else if (kind != Saved && (state.Identity is not null || state.Creation is not null))
+            else if (state.Identity is not null || state.Creation is not null)
                 throw new IOException($"Missing checkout at {copy.Path} before a verified save");
             await trees.UnregisterAsync(copy, ct);
             if (state.Creation is null) await trees.UndoReservationAsync(copy, ct);

@@ -86,7 +86,7 @@ sealed class Programs(RecordWrites writes, string? path)
     {
         while (await writes.Handle.ReadAsync(ct) is { } read)
         {
-            if (read.Group is not null && read.Request) { waiting.Enqueue(read); continue; }
+            if (read.Group is not null) { waiting.Enqueue(read); continue; }
             var message = read.Message.Message;
             await Notice(read);
             if (message.Kind == HalProtocol.ProcEnded && message.Subject == tree &&

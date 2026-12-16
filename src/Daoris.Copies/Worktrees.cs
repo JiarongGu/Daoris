@@ -78,6 +78,7 @@ sealed class Worktrees(Programs programs, RecordWrites writes)
             await Read(admin, "locked", ct) != Reason(copy))
             throw new IOException($"Checkout identity changed at {path}");
         if (await admin.StatAsync("index.lock") is not null) throw new IOException($"Git lock at {Admin(copy)}/index.lock");
+        if (aside) await CheckModulesAsync(copy, admin);
         return id;
     }
 
@@ -104,9 +105,34 @@ sealed class Worktrees(Programs programs, RecordWrites writes)
 
     public sealed record Save(string Head, string? Staged, string? Tree, string Commit, CopyReturn Result);
 
+    // Deinit empties the checkout but leaves the submodule's object database in the registration.
+    static async Task CheckModulesAsync(CopyLease copy, ILease admin)
+    {
+        if (await admin.StatAsync("modules") is { Folder: true })
+            throw new IOException($"A save cannot keep submodule commits in {Admin(copy)}/modules");
+    }
+
+    const string IndexPrefix = "daoris-index-";
+
+    // Saves are serialized. Even a clean retry can follow a crash during read-tree or add.
+    async Task ClearIndexesAsync(CopyLease copy, ILease admin, CancellationToken ct)
+    {
+        foreach (var (name, entry) in await admin.ListAsync())
+        {
+            if (entry.Folder || entry.Link || !name.StartsWith(IndexPrefix, StringComparison.Ordinal)) continue;
+            var id = name[IndexPrefix.Length..];
+            if (id.EndsWith(".lock", StringComparison.Ordinal)) id = id[..^5];
+            if (Guid.TryParseExact(id, "N", out _))
+                Programs.Check(await programs.Hal.DeleteAsync($"{Admin(copy)}/{name}", writes.Deadline, cancel: ct));
+        }
+    }
+
     public async Task<Save> SaveAsync(CopyLease copy, CancellationToken ct, Save? before = null)
     {
         var path = copy.Path;
+        using var admin = await programs.OpenAsync(Admin(copy), ct);
+        await CheckModulesAsync(copy, admin);
+        await ClearIndexesAsync(copy, admin, ct);
         using var work = await programs.OpenAsync(path, ct);
         await CheckoutFiles.CheckNestedAsync(work, ct);
         await CheckIndexAsync(path, ct);
@@ -114,11 +140,15 @@ sealed class Worktrees(Programs programs, RecordWrites writes)
         string? staged = null, tree = null;
         if ((await Status(path, "all", ct)).Length > 0)
         {
-            var index = $"{Admin(copy)}/daoris-index";
             staged = await programs.Git(path, ct, "write-tree");
-            await programs.WithIndex(path, index, ct, "read-tree", staged);
-            await programs.WithIndex(path, index, ct, "add", "-A", "--", ".");
-            tree = await programs.WithIndex(path, index, ct, "write-tree");
+            var index = $"{Admin(copy)}/{IndexPrefix}{Guid.NewGuid():N}";
+            try
+            {
+                await programs.WithIndex(path, index, ct, "read-tree", staged);
+                await programs.WithIndex(path, index, ct, "add", "-A", "--", ".");
+                tree = await programs.WithIndex(path, index, ct, "write-tree");
+            }
+            finally { await ClearIndexesAsync(copy, admin, CancellationToken.None); }
         }
 
         string? reference = null;
@@ -154,7 +184,6 @@ sealed class Worktrees(Programs programs, RecordWrites writes)
 
     public async Task DeleteAsync(CopyLease copy, string identity, CancellationToken ct)
     {
-        await VerifyAsync(copy, identity, ct, aside: true);
         Programs.Check(await programs.Hal.DeleteAsync(Trash(copy), writes.Deadline, recursive: true, cancel: ct, identity: identity));
     }
 
@@ -166,6 +195,7 @@ sealed class Worktrees(Programs programs, RecordWrites writes)
         if (await PresentAsync(Admin(copy), ct))
         {
             using var admin = await programs.OpenAsync(Admin(copy), ct);
+            await CheckModulesAsync(copy, admin);
             var reason = await Read(admin, "locked", ct);
             if (await admin.StatAsync("index.lock") is not null) throw new IOException($"Git lock at {Admin(copy)}/index.lock");
             if (await Read(admin, "gitdir", ct) != $"{path}/.git" || reason != "" && reason != Reason(copy) || await PresentAsync(path, ct))
