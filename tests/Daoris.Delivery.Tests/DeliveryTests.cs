@@ -27,6 +27,8 @@ public sealed class DeliveryTests : IAsyncLifetime
     static readonly JsonSerializerOptions Wire = JsonSerializerOptions.Web;
     static readonly TimeSpan Lease = FakeClock.Lease;
     const string One = """{"checks":[{"name":"test","run":"verify","minutes":1}]}""";
+    const string Review = """{"checks":[{"name":"design","role":"lead","readings":["wide"]}]}""";
+    const string Pass = """{"verdict":"pass","findings":""}""";
 
     sealed class Record : CommitStore
     {
@@ -176,19 +178,36 @@ public sealed class DeliveryTests : IAsyncLifetime
         Assert.Equal("readyToLand", (await Fact()).Body);
     }
 
-    async Task<ReadingRequest> Reading()
+    async Task<ReadingRequest> Reading(string patch = "patch")
     {
-        await Answer(await Take(CopiesService.Inspect), new Inspection(true, "patch", null));
+        await Answer(await Take(CopiesService.Inspect), new Inspection(true, patch, null));
         return JsonSerializer.Deserialize<ReadingRequest>((await work.ReadAsync(Until))!.Message.Message.Body, Wire)!;
     }
 
-    async Task Report(long claim, ReadingRequest reading, string author, bool single = false)
+    async Task Report(long claim, ReadingRequest reading, string author, bool single = false,
+        string patch = "patch", string result = Pass, string revision = "initial")
     {
-        var report = new ReadReport(author, """{"verdict":"pass","findings":""}""", null, "agent", "actual", null, "family", single);
+        var report = new { session = author, result, provider = "agent", model = "actual", family = "family", singleFamily = single, revision };
         await work.SendAdmittedAsync(new(DeliveryService.ReadBack, "1")
             { Re = claim, Text = reading.Copy.Id, Body = JsonSerializer.Serialize(report, Wire) }).WaitAsync(Until);
-        await Answer(await Take(CopiesService.Inspect), new Inspection(true, "patch", null));
+        await Answer(await Take(CopiesService.Inspect), new Inspection(true, patch, null));
         Assert.Equal(reading.Copy.Path, await Return());
+    }
+
+    [Theory]
+    [InlineData("""{"verdict":"pass","findings":"\uD800"}""")]
+    [InlineData("""{"verdict":"\uDC00","findings":"ok"}""")]
+    public async Task Unreadable_verdict_text_needs_a_fresh_reading(string result)
+    {
+        await work.DeclareAndJoinAsync("readings", [DeliveryService.Reading], false, Until);
+        await Submit(11);
+        await Pin(Review);
+        var proof = await Proof();
+        await Report(11, await Reading(), "first", result: result);
+        await Fact("notRun");
+        Assert.NotEqual(proof, await Proof());
+        await Report(11, await Reading(), "second");
+        Assert.Equal("readyToLand", (await Fact()).Body);
     }
 
     [Fact]
@@ -208,25 +227,56 @@ public sealed class DeliveryTests : IAsyncLifetime
         Assert.Equal("readyToLand", (await Fact()).Body);
     }
 
-    [Fact]
-    public async Task A_maker_cannot_pass_and_only_a_matching_scope_and_role_can_reuse_the_replacement()
+    [Theory]
+    [InlineData("wide", "close")]
+    [InlineData("lead", "critic")]
+    public async Task A_maker_cannot_pass_and_only_a_matching_scope_and_role_can_reuse_the_replacement(string from, string to)
     {
-        const string rule = """{"checks":[{"name":"design","role":"lead","readings":["wide"]}]}""";
         await work.DeclareAndJoinAsync("readings", [DeliveryService.Reading], false, Until);
+        await work.SendAdmittedAsync(new("config.loaded@1", "settings") { Body = """{"revision":"initial"}""" });
         await Submit(11);
-        await Pin(rule);
+        await Pin(Review);
         await Proof();
         await Report(11, await Reading(), "builder");
         await Proof();
         await Report(11, await Reading(), "other");
         Assert.Equal("readyToLand", (await Fact()).Body);
         await Submit(12);
-        await Pin(rule);
-        Assert.Equal("readyToLand", (await Fact()).Body);
-        await Submit(13);
-        await Pin(rule.Replace("wide", "close"));
+        await Pin(Review.Replace(from, to));
         await Proof();
-        await Report(13, await Reading(), "third");
+        await Report(12, await Reading(), "third");
+        Assert.Equal("readyToLand", (await Fact()).Body);
+    }
+
+    [Theory]
+    [InlineData("patch", "initial", "initial", true)]
+    [InlineData("changed diff", "initial", "initial", false)]
+    [InlineData("patch", "changed", "initial", false)]
+    [InlineData("patch", "initial", "changed", false)]
+    [InlineData("patch", "changed", "changed", true)]
+    public async Task Reuse_checks_the_inspected_patch_and_the_revision_that_ran(string patch, string ran, string current, bool reuse)
+    {
+        await work.DeclareAndJoinAsync("readings", [DeliveryService.Reading], false, Until);
+        await work.SendAdmittedAsync(new("config.loaded@1", "settings") { Body = """{"revision":"initial"}""" });
+        await Submit(11);
+        await Pin(Review);
+        await Proof();
+        await Report(11, await Reading(), "first", revision: ran);
+        Assert.Equal("readyToLand", (await Fact()).Body);
+        await copies.DeclareAndJoinAsync("reuse", [DeliveryService.Finished], false, Until);
+        await Submit(12);
+        if (current != "initial")
+            await work.SendAdmittedAsync(new("config.changed@1", "settings") { Body = JsonSerializer.Serialize(new { revision = current }) });
+        await Pin(Review);
+        var path = await Proof();
+        if (reuse)
+        {
+            await Answer(await Take(CopiesService.Inspect), new Inspection(true, patch, null));
+            Assert.Equal(path, await Return());
+        }
+        else await Report(12, await Reading(patch), "second", patch: patch, revision: current);
+        var evidence = JsonSerializer.Deserialize<Requirement>((await Fact("passed")).Body, Wire)!;
+        Assert.Equal(reuse ? "first" : "second", evidence.Review!.Session);
         Assert.Equal("readyToLand", (await Fact()).Body);
     }
 

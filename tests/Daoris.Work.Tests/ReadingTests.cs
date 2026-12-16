@@ -1,4 +1,6 @@
+using System.Text;
 using System.Text.Json;
+using Daoris.Configuration;
 using Daoris.Copies;
 using Daoris.Delivery;
 using Daoris.Hal;
@@ -124,6 +126,18 @@ public sealed class ReadingTests : IAsyncLifetime
         return folder;
     }
 
+    async Task<(string Path, string Session)> HoldReader()
+    {
+        first.BeforeTurn = new TaskCompletionSource().Task;
+        var path = await LeaseCopy(false, "abc");
+        await Inspect(path);
+        var request = (await rig.Until(m => m.Message.Kind == Requested &&
+            SessionFact.Read(m.Message) is SessionFact.Requested { Role: "critic" }).WaitAsync(until))[^1];
+        await rig.Ran(request.Message.Subject, 1).WaitAsync(until);
+        first.BeforeTurn = null;
+        return (path, request.Message.Subject);
+    }
+
     async Task<JsonElement> Settled(string outcome)
     {
         var seen = await rig.Until(Rig.Written("delivery.finished@1", task)).WaitAsync(until);
@@ -203,6 +217,75 @@ public sealed class ReadingTests : IAsyncLifetime
         var result = await Settled("blocked");
         Assert.Equal("notRun", result.GetProperty("requirements")[0].GetProperty("state").GetString());
         Assert.Equal(4, first.Starts.Select(s => s.Folder).Distinct().Count());
+    }
+
+    [Fact]
+    public async Task A_hand_back_ends_the_reading_without_a_provider_yield_or_a_stop_at_the_deadline()
+    {
+        first = new("first", breaks: Scripted.NoYield);
+        var maker = await Submit(One.Replace("\"critic\"", "\"critic\",\"minutes\":1"));
+        var reader = await HoldReader();
+        var deadline = rig.Clock.Now.AddMinutes(1);
+        rig.Clock.Now = deadline - Rig.Ending / 2;
+        var closing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        first.BeforeDispose = closing.Task;
+        try
+        {
+            first.Current.Report(new Report.ActProposed(new(1, 1, "read"), ActClass.Door, HandBackDoor, Pass));
+            await rig.Until(Rig.Written(ActOutcome, reader.Session)).WaitAsync(until);
+            await Ask("status", new { task });
+            rig.Clock.Now = deadline;
+        }
+        finally { closing.SetResult(); }
+        var end = (await rig.Until(m => m.Message.Subject == reader.Session && m.Message.Kind is Stop or RunClosed).WaitAsync(until))[^1];
+        Assert.Equal(RunClosed, end.Message.Kind);
+        await Inspect(reader.Path);
+        await Return(reader.Path);
+        await Return(maker.Folder);
+        await Settled("readyToLand");
+        Assert.DoesNotContain(rig.Record(), m => m.Message.Kind == Stop && m.Message.Subject == reader.Session);
+    }
+
+    [Fact]
+    public async Task A_yield_with_a_person_interrupt_cannot_supply_the_verdict()
+    {
+        first = new("first", breaks: Scripted.Deaf);
+        var maker = await Submit(One);
+        var reader = await HoldReader();
+        first.Interrupting = () =>
+        {
+            first.Current.Report(new Report.ActProposed(new(1, 1, "read"), ActClass.Door, HandBackDoor, Pass));
+            return Task.CompletedTask;
+        };
+        await rig.Call(Interrupt, reader.Session).WaitAsync(until);
+        var end = (await rig.Until(Rig.Written(TurnEnded, reader.Session)).WaitAsync(until))[^1];
+        Assert.True(SessionFact.Read(end.Message) is SessionFact.TurnEnded { Reason: "yielded", InterruptedBy: InterruptSource.Person });
+        await Inspect(reader.Path);
+        await Return(reader.Path);
+        await ReadProof();
+        await Return(maker.Folder);
+        await Settled("readyToLand");
+    }
+
+    [Fact]
+    public async Task A_settings_edit_between_submission_and_preparation_binds_the_attempt_even_after_restore()
+    {
+        var maker = await Submit(One);
+        await rig.Window.DeclareAndJoinAsync("reload", [ConfigurationService.Changed], false, until);
+        async Task<Stored> Reload(string settings, long after = 0)
+        {
+            await rig.Files.WriteWholeAsync(FilePath.Parse(Rig.Home) / Scope.Machine.File(grants: false), Encoding.UTF8.GetBytes(settings));
+            return (await rig.Until(m => m.Seq > after && m.Message.Kind == ConfigurationService.Changed).WaitAsync(until))[^1];
+        }
+        var changed = await Reload(Settings.Replace("Read carefully.", "Check the new contract."));
+        var reader = await HoldReader();
+        await Reload(Settings, changed.Seq);
+        first.Current.Report(new Report.ActProposed(new(1, 1, "read"), ActClass.Door, HandBackDoor, Pass));
+        await Inspect(reader.Path);
+        await Return(reader.Path);
+        await Return(maker.Folder);
+        var review = (await Settled("readyToLand")).GetProperty("requirements")[0].GetProperty("review");
+        Assert.Equal(Rig.Body(changed)["revision"]!.GetValue<string>(), review.GetProperty("revision").GetString());
     }
 
     [Fact]
@@ -297,16 +380,10 @@ public sealed class ReadingTests : IAsyncLifetime
     public async Task Stop_reaches_the_reader_and_waits_for_its_exit_before_returning_the_proof()
     {
         await Submit(One);
-        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        first.BeforeTurn = held.Task;
-        var folder = await LeaseCopy(false, "abc");
-        await Inspect(folder);
-        var request = (await rig.Until(m => m.Message.Kind == Requested &&
-            SessionFact.Read(m.Message) is SessionFact.Requested { Role: "critic" }).WaitAsync(until))[^1];
-        await rig.Ran(request.Message.Subject, 1).WaitAsync(until);
+        var reader = await HoldReader();
         await Ask("stop", new { task });
         await first.Interrupted.WaitAsync(until);
-        await Return(folder);
+        await Return(reader.Path);
         var board = await Settled("stopped");
         Assert.Equal("ready", board.GetProperty("status").GetString());
         Assert.Equal("notRun", board.GetProperty("requirements")[0].GetProperty("state").GetString());

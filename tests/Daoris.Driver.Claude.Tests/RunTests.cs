@@ -38,6 +38,31 @@ public sealed class RunTests : IRunSink
         Assert.Equal("Read,Glob,Grep", args[args.IndexOf("--tools") + 1]);
     }
 
+    [Theory]
+    [InlineData("permission")]
+    [InlineData("tool_use")]
+    [InlineData("server_tool_use")]
+    [InlineData("stream")]
+    public async Task A_reader_ends_on_an_unoffered_tool_even_without_a_permission_request(string source)
+    {
+        var forbidden = source switch
+        {
+            "permission" => Ask("q", "a", "Bash", "{}"),
+            "stream" => Out("""{"type":"stream_event","event":{"type":"content_block_start","content_block":{"type":"tool_use","id":"a","name":"Bash","input":{}}}}"""),
+            _ => Out($$$"""{"type":"assistant","message":{"model":"actual","content":[{"type":"{{{source}}}","id":"a","name":"Edit","input":{}}]}}"""),
+        };
+        var machine = new Replay(Tape(Initialize, Recordings.Ready, User(), Recordings.Ran,
+            Ask("read", "r", "Read", "{}"), Reply("read", """{"behavior":"allow","updatedInput":{}}"""),
+            forbidden, Recordings.Yield));
+        await using var run = await Open(machine, Start with { ReadOnly = true });
+        await run.Turn(1, new(1, Entry.Brief, "go"), ct).WaitAsync(ct);
+        await Next<Report.Ran>();
+        Assert.Equal(ActClass.Read, (await Next<ActProposed>()).Class);
+        Assert.Equal(forbidden.Wire, (await Next<Malformed>()).Raw);
+        await Next<RunEnded>();
+        Finished(machine);
+    }
+
     readonly FakeClock clock = new();
     internal static IDriver CreateDriver(TimeProvider clock) => new ClaudeDriver("/account", [new("requested", 200_000)], clock);
     IDriver Driver => CreateDriver(clock);

@@ -107,6 +107,18 @@ public sealed class ActTests : Rows
         new { threadId, turnId, itemId = "shell", approvalId, startedAtMs = 1, command = "list",
             additionalPermissions = escalation ? new { network = new { enabled = true } } : null }, id));
 
+    [Fact]
+    public void A_reader_approval_ends_the_run_before_a_later_completion_can_pass()
+    {
+        var launch = Launch.For(Start with { ReadOnly = true }, Launching.Environment);
+        var ready = Reply(Thread(Checked(launch: launch), policy: "never"), new { data = Array.Empty<object>() });
+        var command = Item(Begin(ready.State).State, Command("inProgress"), true);
+        var request = Ask(command.State, escalation: true);
+        Assert.Contains(request.Reports, r => r is RunEnded);
+        Assert.Empty(request.Lines);
+        Assert.Empty(End(request.State).Reports);
+    }
+
     static ActProposed Accepted(Reading read, object id, ActClass expected, string type = "CommandExecutionRequestApprovalResponse")
     {
         var act = Assert.IsType<ActProposed>(Assert.Single(read.Reports));

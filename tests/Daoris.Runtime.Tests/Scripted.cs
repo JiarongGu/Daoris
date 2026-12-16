@@ -22,6 +22,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
     public static readonly string[] Parts = [Said[..6], Said[6..]];
     public const string CloseThrows = "close throws";
     public const string NoExit = "exit unconfirmed";
+    public const string NoYield = "stalled after hand-back";
     public const string OpenThrows = "dies before open throws";
     public const string Late = "opens after cancellation";
 
@@ -221,7 +222,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
                 if (driver.Describe().Caught(act.Class) == Catch.Decided) return;
                 driver.Did(sink, act.Act);
             }
-            End("yielded");
+            if (breaks != NoYield) End("yielded");
         }
 
         public void Text(string text, int? tokens = null) => Report(new Report.Text(running, text, tokens));
