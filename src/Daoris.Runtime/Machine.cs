@@ -80,6 +80,13 @@ public static partial class Machine
         if (input is Input.FromRun r)
         {
             if (r.Run != s.LogicalRun) return Nothing;
+            // Settlement alone can start more work or hand back while the run is closing.
+            if (closing && r.What is SessionFact receipt && receipt switch
+            {
+                SessionFact.Taken t => s.Offered.Contains(t.Entry),
+                SessionFact.Deferred d => s.Offered.Contains(d.Entry),
+                _ => false,
+            }) return new([receipt], []);
             if (r.What is Report.RunEnded && s.Turning && s.TakenQuestion is not null && take == WorkTake.None && !s.Summarising)
                 return new([], [new Do.Close()]);
         }

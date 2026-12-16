@@ -34,6 +34,33 @@ public sealed class CompactionTests
 
     static async Task<JsonNode> View(Rig rig, string id) => Rig.Body((await rig.Call(Context, id)).Reply!);
 
+    [Fact]
+    public async Task A_confirmation_in_the_inbox_precedes_compaction_and_never_requeues_the_message()
+    {
+        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, midTurn: true, model: "asked");
+        await using var rig = await Rig.Open(Budget with { Retain = 1 }, driver);
+        var id = await Begin(rig);
+        driver.Current.Thought("old", 300);
+        driver.Current.End("yielded");
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        await rig.Call(Say, id, "second");
+        await rig.Ran(id, 2);
+        driver.Current.Fill(450, 32_000);
+        var offered = new TaskCompletionSource<Entry>(TaskCreationOptions.RunContinuationsAsynchronously);
+        driver.Offering = offered.SetResult;
+        await rig.Call(Say, id, "only once");
+        var entry = await offered.Task.WaitAsync(Patience.Token);
+        rig.Store.Wrote = m =>
+        {
+            if (m.Message.Kind == TurnEnded) driver.Current.Report(new Report.SayTaken(entry.N));
+        };
+        driver.Current.End("yielded");
+        var read = await rig.Until(m => Rig.Written(RunOpened, id)(m) && Rig.Body(m)["run"]!.GetValue<int>() == 2);
+        Assert.True(Assert.Single(read, m => Rig.Written(Taken, id)(m)).Seq < read.Single(Rig.Written(RunClosed, id)).Seq);
+        Assert.Empty((await View(rig, id))["waiting"]!.AsArray());
+        Assert.Single(driver.Starts.Last().Window, e => e.N == entry.N);
+    }
+
     [Theory]
     [InlineData(600, 550, TurnRan)]
     [InlineData(300, 310, Closed)]

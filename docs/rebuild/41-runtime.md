@@ -226,7 +226,8 @@ or direct question.
 
 `Window.Assemble` in `Window.cs` reads entries in delivery order. Mid-turn messages join only
 on confirmation. A miss restores the original entry to the queue. A cut or close returns
-outstanding offers in message order. A confirmation or miss without an offer breaks the card.
+outstanding offers in message order. Before closing, settle receipts already in the inbox
+ahead of the run's exit proof. A confirmation or miss without an offer breaks the card.
 
 **Context** (`session.context@1`) reads the window even for an ended session.
 `SessionContext.cs` returns `session.window@1` showing the entries, waiting inputs, the

@@ -186,7 +186,9 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
             // The timer posts the original item. Preparation may already have
             // buffered it, so release its place only when it is actually taken.
             if (ReferenceEquals(next, retryingNotice)) retryingNotice = null;
-            if (next is FromRun sent && (sent.From != Current || sent.From.Closing is not null && sent.What is not (Proved or SessionFact.RunWaiting))) continue;
+            // The run detaches its sink before posting proof. Settle receipts ahead of that fence.
+            if (next is FromRun sent && (sent.From != Current || sent.From.Closing is not null
+                && sent.What is not (Proved or SessionFact.RunWaiting or Report.SayTaken or Report.SayNotTaken))) continue;
             if (next is Input.Wake && !ReferenceEquals(next, paused)) continue;
             if (next is Input.Wake) ResumePull();
             if (next is Input.Withdrawn lost && lost.Receipt != Work?.Receipt) continue;

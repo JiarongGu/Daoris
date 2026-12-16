@@ -57,6 +57,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
     public Task? BeforeReady { get; set; } = launch;
     public Task? BeforeDispose { get; set; }
     public Func<Task>? Interrupting { get; set; }
+    public Action<Entry>? Offering { get; set; }
 
     /// <summary>An act of its own happened, and is reported done with its output.</summary>
     void Did(IRunSink sink, ActId act)
@@ -155,7 +156,8 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
             if (number == running && breaks != Missed)
             {
                 driver.Heard.Enqueue(message);
-                sink.Report(new Report.SayTaken(message.N));
+                if (driver.Offering is { } offer) offer(message);
+                else sink.Report(new Report.SayTaken(message.N));
             }
             else sink.Report(new Report.SayNotTaken(message.N));
             return Task.CompletedTask;
