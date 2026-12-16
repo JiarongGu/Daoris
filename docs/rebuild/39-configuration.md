@@ -364,7 +364,8 @@ offered answer and scope pairs to draw buttons and judge a press. An absent choi
   in `grant` and the result of that check in `inForce`. A later reload leaves the receipt intact.
   If Daoris crashes between the grants-file write and the unit, the next start loads the grant from disk.
   The [kernel](../../src/Daoris.Kernel/Takes.cs) interrupts the started gate take and refuses the held act.
-  The receipt shows Always without the effect. No new card appears for that ask.
+  No new card appears for that ask. The [window receipt](46-thin-window.md#permission-answers)
+  uses the recorded answer and gate ending.
   What always stores is the grant in the settings, the one place a permission
   lives. Rejected: the kernel's own `always`, a rule for that exact act which would allow it for the run whatever the
   settings say after.
