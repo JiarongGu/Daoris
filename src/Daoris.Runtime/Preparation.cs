@@ -69,20 +69,20 @@ public sealed partial class RuntimeService
             return choice;
         }, ct);
 
-    async Task<T> SerializedAsync<T>(SemaphoreSlim mutex, Func<CancellationToken, Task<T>> act, CancellationToken ct)
+    internal async Task<T> SerializedAsync<T>(SemaphoreSlim mutex, Func<CancellationToken, Task<T>> act, CancellationToken ct)
     {
-        using var expiry = new CancellationTokenSource(leases.Runtime, clock);
-        using var until = CancellationTokenSource.CreateLinkedTokenSource(ct, expiry.Token);
+        await mutex.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            await mutex.WaitAsync(until.Token).ConfigureAwait(false);
+            using var expiry = new CancellationTokenSource(leases.Runtime, clock);
+            using var until = CancellationTokenSource.CreateLinkedTokenSource(ct, expiry.Token);
             try { return await act(until.Token).ConfigureAwait(false); }
-            finally { mutex.Release(); }
+            catch (OperationCanceledException) when (expiry.IsCancellationRequested && !ct.IsCancellationRequested)
+            {
+                throw new RecordWrites.Expired();
+            }
         }
-        catch (OperationCanceledException) when (expiry.IsCancellationRequested && !ct.IsCancellationRequested)
-        {
-            throw new RecordWrites.Expired();
-        }
+        finally { mutex.Release(); }
     }
 
     string LoadExcept(string id)

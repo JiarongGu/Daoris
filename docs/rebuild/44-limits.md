@@ -43,8 +43,8 @@ active session counts once, including helpers, queued, parked and waiting sessio
 A summary keeps the work assignment. Stopping releases it. Reopening to settle a door
 on recovery leaves a stopped session out of the counts until it resumes.
 [Preparation](../../src/Daoris.Runtime/Preparation.cs) serializes starts, resumes and
-moves through the choice and reservation. Waiting for that turn and choosing share one
-runtime lease. Retrying a prepare keeps its original deadline. The table counts the
+moves through the choice and reservation. Each choice gets one runtime lease starting
+when it acquires the semaphore. Retrying a prepare keeps its original deadline. The table counts the
 reserved destination in place of the departing account until the opening or move
 commits. A failed choice or commit releases the reservation.
 The runtime sends these counts by provider and account in prepare and explain. A caller
