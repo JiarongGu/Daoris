@@ -258,9 +258,9 @@ public sealed class AdmissionTests : IAsyncLifetime
         public override long GetTimestamp() => time.GetTimestamp();
         public override DateTimeOffset GetUtcNow() => time.Now;
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan due, TimeSpan period) =>
-            new Timer(time.CreateTimer(callback, state, due, period));
+            new FaultingTimer(time.CreateTimer(callback, state, due, period));
 
-        sealed class Timer(ITimer inner) : ITimer
+        sealed class FaultingTimer(ITimer inner) : ITimer
         {
             bool failed;
             public bool Change(TimeSpan due, TimeSpan period)
