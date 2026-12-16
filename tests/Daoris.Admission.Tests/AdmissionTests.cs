@@ -46,7 +46,7 @@ public sealed class AdmissionTests : IAsyncLifetime
         programs = new(files) { Clock = clock };
         var platform = await HalService.OpenAsync(hal, files, programs, source, 2, FakeClock.Lease, clock, bound.Token);
         var running = platform.RunAsync();
-        var service = await AdmissionService.OpenAsync(kernel.Attach(kernel.Members[2]), "/home", FakeClock.Lease, clock, bound.Token,
+        var service = await AdmissionService.OpenAsync(kernel.Attach(kernel.Members[2]), "/agent-home", FakeClock.Lease, clock, bound.Token,
             (id, why) => { if (why is not null) waits.Add(id); });
         services = Task.WhenAll(running, service.RunAsync());
     }
@@ -97,7 +97,7 @@ public sealed class AdmissionTests : IAsyncLifetime
         var sender = bus.Attach(bus.Members[1]);
         var member = bus.Attach(bus.Members[2]);
         await hal.DeclareAndJoinAsync("hal", [HalProtocol.OpenLease], 1, FakeClock.Lease, until: bound.Token);
-        var service = await AdmissionService.OpenAsync(member, "/home", FakeClock.Lease, clock, bound.Token);
+        var service = await AdmissionService.OpenAsync(member, "/agent-home", FakeClock.Lease, clock, bound.Token);
         var running = service.RunAsync();
         var ask = AdmissionService.AskAsync(sender, new("session", "driver", "repo", "s"), clock.Now + FakeClock.Lease, bound.Token);
         Assert.Equal(HalProtocol.OpenLease, (await hal.ReadAsync(bound.Token))!.Message.Message.Kind);
@@ -232,7 +232,7 @@ public sealed class AdmissionTests : IAsyncLifetime
     public async Task A_failed_cost_write_keeps_the_sample_and_the_service()
     {
         using var place = await Ask("one");
-        await files.CreateFolderAsync(FilePath.Parse("/home/admission/costs.json"));
+        await files.CreateFolderAsync(FilePath.Parse("/agent-home/admission/costs.json"));
         place.Learn(place.Ask.Key, new(100, 0));
         place.Dispose();
         using var held = await Ask("two", key: "other");
