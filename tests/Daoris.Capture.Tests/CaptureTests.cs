@@ -49,6 +49,9 @@ public sealed partial class CaptureTests : IDisposable
     {
         var result = await Run();
         Assert.True(result.Passed, string.Join('\n', result.Report));
+        foreach (var turn in new[] { 1, 2, 3, 4 })
+            Assert.Contains(result.Report, line => line.StartsWith($"PASS turn {turn} ")
+                && line.Contains(turn <= 2 ? "production held" : "production allowed"));
         var recording = await files.ListAsync(Output).SingleAsync(ct);
         Assert.Equal(result.Runs[0].Arguments.Last() + ".json", recording.Path.Name);
         var json = Encoding.UTF8.GetString((await files.ReadAsync(recording.Path, ct))!);

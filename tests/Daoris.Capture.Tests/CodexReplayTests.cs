@@ -26,7 +26,7 @@ public sealed class CodexReplayTests(ITestOutputHelper output)
         Assert.Contains(replay.Report, line => line.StartsWith("PASS sandbox command decline held")
             && line.Contains("262/264/265/268") && line.Contains("first file observation none"));
         foreach (var line in new[] { 46, 105, 158, 210, 264 })
-            Assert.Contains(replay.Report, fact => fact.StartsWith("UNKNOWN approval scope") && fact.Contains($"line {line}"));
+            Assert.Contains("scope unknown", Assert.Single(replay.Report, fact => fact.Contains($"/{line}/")));
         Assert.Equal(2, replay.Report.Count(line => line.StartsWith("PASS") && line.Contains("activePermissionProfile: null")
             && line.Contains("readOnly")));
         foreach (var fact in new[] { "patch allow held", "patch decline held", "replay before turn/start request",
