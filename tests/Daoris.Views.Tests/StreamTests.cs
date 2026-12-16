@@ -104,7 +104,7 @@ public sealed class StreamTests : IAsyncLifetime
         Assert.Null(cold.Evidence.Opening);
         var transcript = views.Open(new("session/s")).Rows;
         Assert.Single(transcript, r => r.Evidence.Opening?.Run == 1);
-        Assert.Equal(["status.taken", "status.queued"], transcript.Where(r => r.Evidence.OfferedTo == 1).Select(r => r.State?.Key));
+        Assert.Equal(["status.steered", "status.queued"], transcript.Where(r => r.Evidence.OfferedTo == 1).Select(r => r.State?.Key));
     }
 
     [Theory]

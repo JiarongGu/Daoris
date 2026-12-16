@@ -47,6 +47,51 @@ public sealed class RunTests : Rows, IRunSink, IAsyncLifetime
     }
 
     [Fact]
+    public async Task Steering_keeps_each_receipt_with_its_offer_across_a_turn_boundary()
+    {
+        Assert.True(Server.Driver(clock).Describe().MidTurn);
+        var run = await Turn(async s =>
+        {
+            await s.BeginTurn("seed\n\ngo");
+            var one = await s.Request("turn/steer");
+            var two = await s.Request("turn/steer");
+            var three = await s.Request("turn/steer");
+            string Client(JsonElement call, string text)
+            {
+                var p = call.Field("params");
+                Assert.Equal((threadId, turnId, text), (p.Name("threadId"), p.Name("expectedTurnId"), p.Field("input")[0].Text("text")));
+                return p.Name("clientUserMessageId");
+            }
+            var client = Client(two, "two");
+            Assert.Distinct([Client(one, "one"), client, Client(three, "three")]);
+            var message = new { type = "userMessage", id = "steer", clientId = client, content = Array.Empty<object>() };
+            await s.Send(Event("ItemStartedNotification", new { threadId, turnId, item = message, startedAtMs = 1 }));
+            await s.Send(JsonSerializer.Serialize(new { id = two.Field("id"), result = new { turnId } }));
+            await s.Finish();
+            s.TurnId = "next";
+            await s.BeginTurn("next");
+            await s.Send(Event("ItemCompletedNotification", new { threadId, turnId, item = message, completedAtMs = 2 }));
+            await s.Send(JsonSerializer.Serialize(new { id = three.Field("id"), error = new { code = -1, message = "finished" } }));
+            await s.Send(JsonSerializer.Serialize(new { id = one.Field("id"), result = new { turnId } }));
+            await s.Finish();
+        });
+        await Next<Ran>();
+        await run.Say(6, new(2, Entry.Message, "wrong turn"), ct);
+        Assert.Equal(new SayNotTaken(2), await Next<SayNotTaken>());
+        await run.Say(7, new(3, Entry.Message, "one"), ct);
+        await run.Say(7, new(4, Entry.Message, "two"), ct);
+        await run.Say(7, new(5, Entry.Message, "three"), ct);
+        Assert.Equal(new SayTaken(4), await Next<SayTaken>());
+        await Next<TurnEnded>();
+        await run.Turn(8, new(6, Entry.Message, "next"), ct);
+        Assert.Equal(8, (await Next<Ran>()).Turn);
+        Assert.Equal(new SayNotTaken(5), await Next<SayNotTaken>());
+        Assert.Equal(new SayTaken(3), await Next<SayTaken>());
+        Assert.Equal(8, (await Next<TurnEnded>()).Turn);
+        await Ended(run);
+    }
+
+    [Fact]
     public async Task A_home_reached_through_a_junction_can_resume_the_same_thread()
     {
         var warm = await Marked();

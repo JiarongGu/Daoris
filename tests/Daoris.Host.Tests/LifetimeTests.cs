@@ -15,6 +15,16 @@ namespace Daoris.Host.Tests;
 
 public sealed class LifetimeTests : IAsyncLifetime
 {
+    [Fact]
+    public void A_refused_send_names_the_message_and_keeps_the_runtime_reason()
+    {
+        var reply = Presses.Reply(new("session/s", 2, "send", null, "op"),
+            new(9, new(10, null, default, new(Refused, "s") { Text = "closed" }), null, null, null));
+        Assert.Equal("views.messageRefused", reply.Refusal?.Words.Key);
+        Assert.Equal("closed", reply.Refusal?.Text);
+        Assert.Equal(9, reply.Sequence);
+    }
+
     readonly FakeClock clock = new();
     readonly MemoryFiles files = new();
     Scripted driver = new("scripted", new TaskCompletionSource().Task, Scripted.Deaf, probe: true);

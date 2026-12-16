@@ -47,6 +47,26 @@ public sealed class CompactionTests
     }
 
     [Fact]
+    public async Task A_reroute_retires_the_old_fill_and_limit_until_the_new_model_reports_its_own()
+    {
+        await using var rig = await Rig.Open(Budget, driver);
+        var id = await Begin(rig);
+        driver.Current.Fill(600, Budget.Reserve + 610);
+        driver.Current.Report(driver.Ran with { Turn = 1, Model = "rerouted" });
+        driver.Current.End("yielded");
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        var view = await View(rig, id);
+        Assert.Null(view["live"]);
+        Assert.Null(view["limit"]);
+        await rig.Call(Say, id, new string('x', 2500));
+        await rig.Ran(id, 2);
+        driver.Current.Fill(12, Budget.Reserve + 720);
+        driver.Current.End("yielded");
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        Assert.Equal(720, (await View(rig, id))["limit"]!.GetValue<int>());
+    }
+
+    [Fact]
     public async Task A_summary_launch_keeps_its_own_home_even_if_work_spent_that_account()
     {
         var second = new Scripted("second", new TaskCompletionSource().Task);

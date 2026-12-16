@@ -30,6 +30,8 @@ sealed partial class Server : Rows
     public Func<Server, Task>? Turns;
     public bool Silent { get; set; }
     public bool RejectHome { get; set; }
+    public Func<ProgramIo, object?>? Profile { get; set; }
+    public bool SkipReplay { get; set; }
     public Func<CancellationToken, Task>? Reading { get; set; }
     public Action<CancellationToken>? Preparing { get; set; }
     public int? Exit { get; set; }
@@ -95,7 +97,7 @@ sealed partial class Server : Rows
             Launched.TrySetResult();
             if (!Silent)
             {
-                await Send(ReplyLine(init, new { codexHome = RejectHome ? "/other" : "/cast", platformFamily = "windows",
+                await Send(ReplyLine(init, new { codexHome = RejectHome ? "/other" : Profile == null ? "/cast" : io.Environment["CODEX_HOME"], platformFamily = "windows",
                     platformOs = "windows", userAgent = "codex" }));
                 if (!RejectHome) await Handshake();
             }
@@ -121,7 +123,8 @@ sealed partial class Server : Rows
         Check("ClientRequest", start);
         var settings = start.Field("params");
         var cwd = io.WorkingFolder.Text;
-        var reply = ThreadResult("user", null, "readOnly", cwd, cwd, null, []);
+        var reply = ThreadResult("user", null, "readOnly", cwd, cwd, Profile?.Invoke(io), [],
+            Profile != null && start.Name("method") == "thread/resume" ? [WireTurn("completed", id: "previous")] : []);
         if (start.Name("method") == "thread/resume")
         {
             Resumes++;
@@ -149,7 +152,7 @@ sealed partial class Server : Rows
                 await Send(ReplyLine(start, changed));
                 return;
             }
-            await Usage("previous", 50, 20, 12);
+            if (!SkipReplay) await Usage("previous", 50, 20, 12);
         }
         else
         {

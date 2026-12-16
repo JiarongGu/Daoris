@@ -481,6 +481,17 @@ for (const lang of ["en", "zh-Hans"]) {
     for (const words of ["my draft", "edited", ...zh ? ["允许一次", "迟到", "下次尝试", "停止", "发送"] :
       ["Allowed once", "Late", "Next attempt", "Stop", "Send"]]) assert.ok(approved.includes(words), words);
   });
+  test(lang + " message receipts distinguish steering, waiting and refusal", async () => {
+    const inputs = ["status.steered", "status.queued", "views.messageRefused"].map((key, i) =>
+      row("input" + i, "entry", { words: { key: "views.entry.message" }, state: { key } }));
+    const rows = [list, session, row(page, "page", { children: inputs.map(r => r.id) }), ...inputs];
+    const store = new Store(async () => ({ status, snapshot: { place: id, seq: 1, rows } }), f => f(), context);
+    await store.open({ place: id });
+    const words = await render(store, lang);
+    for (const phrase of zh ? ["本轮已接收", "已排队，等待下一轮", "消息被拒绝"] :
+      ["Accepted by the current turn", "Queued for the next turn", "Message refused"]) assert.ok(words.includes(phrase), phrase);
+  });
+
   test(lang + " a limit wait never asks the reader for a reply, and receipts and summary tiers are readable", async () => {
     const limited = { ...session, detail: { key: "views.reset" },
       evidence: { ...session.evidence, waiting: { session: "7", next: at, probe: false, reason: "limit", attempt: 1 } } };

@@ -171,6 +171,34 @@ public sealed class SnapshotTests
     }
 
     [Fact]
+    public void Switching_transcripts_rebuilds_late_receipts_and_preserves_untouched_headers()
+    {
+        var views = new ViewService();
+        views.Watch.CaughtUp(0);
+        long seq = 0;
+        void Send(SessionFact fact) => views.Watch.Row(new(new(++seq, null, default, fact.ToMessage()), seq, 0, 0, null, false, default, false));
+        Send(new Requested("a", "builder", new(), "work", "ask", null));
+        Send(new Entered("a", new(1, Entry.Brief, "ask")));
+        Send(new RunOpened("a", 1, new("p"), null, Opening.Cold, Seeding.Native, [], 100, 0));
+        Send(new TurnStarted("a", 1, 1, 1));
+        Send(new Entered("a", new(2, Entry.Message, "first"), 1));
+        Send(new Entered("a", new(3, Entry.Message, "second"), 1));
+        Send(new Requested("b", "reader", new(), "work", "read", null));
+        var opened = views.Open(new("session/a")).Rows;
+        var header = opened.Single(r => r.Id == "session/b");
+        Assert.DoesNotContain(views.Open(new("session/b")).Rows, r => r.Kind == "entry");
+        Send(new TurnEnded("a", 1, 1, null, "yielded"));
+        Send(new Deferred("a", 3));
+        Send(new Taken("a", 2));
+        var change = views.Paint()!;
+        Assert.DoesNotContain(change.Upsert, r => r.Kind == "entry" || r.Id == header.Id);
+        var rows = views.Open(new("session/a", 2)).Rows;
+        Assert.Same(header, rows.Single(r => r.Id == header.Id));
+        Assert.Equal(["status.steered", "status.queued"], rows.Where(r => r.Kind == "entry").Select(r => r.State?.Key));
+        Assert.Equal(1, rows.Single(r => r.Text == "first").Evidence.OfferedTo);
+    }
+
+    [Fact]
     public void Closing_refuses_the_outstanding_inputs_and_preserves_the_taken_one()
     {
         var views = new ViewService();

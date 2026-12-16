@@ -11,6 +11,10 @@
     <Using Include="Daoris.Kernel.Tests" />
     <Compile Include="..\Daoris.Driver.Claude.Tests\Replay.cs" Link="Replay.cs" />
     <Compile Include="..\Daoris.Driver.Claude.Tests\Captured.cs" Link="Captured.cs" />
+    <Compile Include="..\Daoris.Driver.Codex.Tests\Rows.cs" Link="Rows.cs" />
+    <Compile Include="..\Daoris.Driver.Codex.Tests\Server.cs" Link="Server.cs" />
+    <Content Include="..\Daoris.Driver.Codex.Tests\Schema\**\*.json" Link="Schema\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <ProjectReference Include="..\..\src\Daoris.Driver.Codex\Daoris.Driver.Codex.csproj" />
     <Content Include="..\Daoris.Driver.Claude.Tests\Captures\*.json" Link="Captures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="..\Daoris.Testing\Daoris.Testing.csproj" />
     <ProjectReference Include="..\..\src\Daoris.Claude.Capture\Daoris.Claude.Capture.csproj" />

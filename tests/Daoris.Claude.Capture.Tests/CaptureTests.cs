@@ -8,7 +8,7 @@ using Xunit;
 
 namespace Daoris.Driver.Claude.Tests;
 
-public sealed class CaptureTests : IDisposable
+public sealed partial class CaptureTests : IDisposable
 {
     readonly CancellationToken ct = Patience.Token;
     readonly MemoryFiles files = new();

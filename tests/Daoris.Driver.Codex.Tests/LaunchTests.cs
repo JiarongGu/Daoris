@@ -24,7 +24,7 @@ public sealed class LaunchTests : Rows
         Assert.Contains("hooks.PermissionRequest=[]", settings);
         Assert.Contains("hooks.PreToolUse=[]", settings);
         var card = Launch.Describe([new("m", 2048)]);
-        Assert.Equal(("codex", Seeding.Plain, false, false), (card.Provider, card.Seeding, card.DeliversRefusalReason, card.MidTurn));
+        Assert.Equal(("codex", Seeding.Plain, false, true), (card.Provider, card.Seeding, card.DeliversRefusalReason, card.MidTurn));
         foreach (var act in Enum.GetValues<ActClass>()) Assert.Equal(act == ActClass.Door ? Catch.Decided : Catch.Seen, card.Caught(act));
     }
 
