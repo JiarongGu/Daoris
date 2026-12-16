@@ -27,7 +27,7 @@ review of a design before it was built.
 |---|---|
 |`rebuild/00-loop-kit.md`|How a slice is built, checked and landed
 |`rebuild/02-agents.md`|Drivers (was Agents): the ACP transport, accounts, inquiry, the toolchain
-|`rebuild/03-copies.md`|Copies: repositories, slots, proof by merge
+|`rebuild/03-copies.md`|Historical slots and merge proof. [Note 49](rebuild/49-layer-5.md#copies) covers the current Copies service
 |`rebuild/04-delivery.md`|Delivery: build, prove, land, return
 |`rebuild/05-lines.md`|Sessions (was Lines): facts, decisions, moves, permissions
 |`rebuild/06-work.md`|Work: asks, quests, the risk judge, questions, casting

@@ -2,6 +2,7 @@ using Daoris.Hal;
 using Daoris.Hal.Service;
 using Daoris.Hal.Windows;
 using Daoris.Kernel;
+using Daoris.Testing;
 using Xunit;
 
 namespace Daoris.Copies.Windows.Tests;
@@ -11,9 +12,8 @@ public sealed class GitTests
     [Fact]
     public async Task Real_worktrees_save_both_index_and_disk_keep_the_candidate_and_leave_only_the_main_checkout()
     {
-        var at = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(at, "Daoris.Rebuild.slnx"))) at = Path.GetDirectoryName(at)!;
-        var root = new WindowsPaths().FromSystem(Path.Combine(at, "_fixtures", $"git {Guid.NewGuid():N}"));
+        using var scratch = new Scratch("git ");
+        var root = new WindowsPaths().FromSystem(scratch.Path);
         var repo = root / "main";
         var system = new SystemProcesses();
         var files = new SystemFiles();
@@ -65,6 +65,7 @@ public sealed class GitTests
                 var ask = new CopyRequest(repo.Text, "test", "main");
                 var held = await client.TakeAsync(ask, "build", by, ct);
                 var work = FilePath.Parse(held.Path);
+                Assert.NotNull(held.Branch);
                 Assert.Equal("daoris/test", await Git(work, "branch", "--show-current"));
                 Assert.Equal("base\r\n", await File.ReadAllTextAsync($"{work}/{name}", ct));
                 Assert.Equal("same", await File.ReadAllTextAsync($"{work}/.env", ct));
@@ -90,7 +91,7 @@ public sealed class GitTests
                 Assert.Equal("untracked", await Git(repo, "show", $"{returned.Save}:new file"));
                 Assert.Equal(candidate, await Git(repo, "rev-parse", $"{returned.Save}^"));
                 Assert.Equal("", await Git(repo, "branch", "--list", held.Branch));
-                Assert.DoesNotContain("daoris/", await Git(repo, "worktree", "list", "--porcelain"));
+                Assert.Single((await Git(repo, "worktree", "list", "--porcelain")).Split('\n'), row => row.StartsWith("worktree "));
                 Assert.False(Directory.Exists(work.Text) || Directory.Exists(proof.Path));
                 Assert.Equal(0, (await client.UsageAsync(by, ct)).Bytes);
             }

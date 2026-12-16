@@ -1,0 +1,117 @@
+using System.Text.Json;
+using Daoris.Hal.Protocol;
+
+namespace Daoris.Copies;
+
+/// <summary>All walks use Hal's entries. A link occupies no bytes of its target and is never a source of carried data.</summary>
+static class CheckoutFiles
+{
+    public static async Task<long> BytesAsync(ILease files, CancellationToken ct)
+    {
+        if (await files.StatAsync("") is null) return 0;
+        var folders = new Stack<string>();
+        folders.Push("");
+        long total = 0;
+        while (folders.TryPop(out var folder))
+        {
+            ct.ThrowIfCancellationRequested();
+            foreach (var (path, entry) in await files.ListAsync(folder))
+            {
+                if (entry.Link) continue;
+                if (entry.Folder) folders.Push(path);
+                else total = checked(total + entry.Length);
+            }
+        }
+        return total;
+    }
+
+    sealed record Declaration(Settings? Copies);
+    sealed record Settings(string[]? Carry, string[]? Setup);
+
+    public static async Task PrepareAsync(Programs programs, CopyLease copy, CancellationToken ct)
+    {
+        var repo = copy.Repository;
+        if ((await programs.Git(repo, ct, "ls-tree", "--name-only", "HEAD", "--", "daoris.json")).Length == 0) return;
+        var text = await programs.Git(repo, ct, "show", "HEAD:daoris.json");
+        var settings = JsonSerializer.Deserialize<Declaration>(text.TrimStart('\uFEFF'), JsonSerializerOptions.Web)?.Copies;
+        if (settings?.Carry is { Length: > 0 } carry)
+        {
+            using var source = await programs.OpenAsync(repo, ct);
+            using var target = await programs.OpenAsync(copy.Path, ct, write: true);
+            foreach (var path in carry)
+            {
+                if (string.IsNullOrEmpty(path) || path.Contains('\\') || path.Contains(':') ||
+                    path.Split('/').Any(part => part is "" or "." or ".." || part.Equals(".git", StringComparison.OrdinalIgnoreCase))) continue;
+                if (!await Plain(source, path) || !await Plain(target, path)) continue;
+                // check-ignore omits tracked files, even if a pattern would otherwise match.
+                if (!await programs.Matches(copy.Path, ct, "check-ignore", "-q", "--", path)) continue;
+                if (await source.ReadAsync(path, ct) is not { } content) continue;
+                if (path.LastIndexOf('/') is var slash and > 0) await target.CreateFolderAsync(path[..slash]);
+                await target.WriteWholeAsync(path, content, ct);
+            }
+        }
+        if (settings?.Setup is { Length: > 0 } setup) await programs.Setup(copy.Path, setup, ct);
+    }
+
+    static async Task<bool> Plain(ILease files, string path)
+    {
+        for (var slash = path.IndexOf('/'); slash >= 0; slash = path.IndexOf('/', slash + 1))
+            if (await files.StatAsync(path[..slash]) is { Link: true } or { Folder: false }) return false;
+        return await files.StatAsync(path) is not ({ Link: true } or { Folder: true });
+    }
+
+    // Regenerable output costs disk, but removing it does not lose a local setting.
+    static readonly HashSet<string> Output = [
+        "node_modules", "bower_components", ".pnpm-store", ".yarn", "dist", "build", "out", ".next", ".nuxt", ".svelte-kit",
+        ".angular", ".expo", ".output", ".vite", ".turbo", ".parcel-cache", ".cache", "target", ".gradle", ".dart_tool",
+        "Pods", "vendor", "_build", ".terraform", "DerivedData", ".build", ".venv", "venv", "__pycache__", ".pytest_cache",
+        ".mypy_cache", ".ruff_cache", ".tox", "coverage", ".nyc_output",
+    ];
+
+    static bool Regenerable(string path)
+    {
+        var parts = path.Split('/');
+        return parts[..^1].Any(Output.Contains) || parts[^1] is ".DS_Store" or "Thumbs.db" or "desktop.ini" or ".eslintcache"
+            || parts[^1].EndsWith(".log", StringComparison.Ordinal) || parts[^1].EndsWith(".pyc", StringComparison.Ordinal)
+            || parts[^1].EndsWith(".pyo", StringComparison.Ordinal) || parts[^1].EndsWith(".tsbuildinfo", StringComparison.Ordinal);
+    }
+
+    public static async Task<string[]> AtRiskAsync(Programs programs, CopyLease copy, CancellationToken ct)
+    {
+        var paths = await programs.Git(copy.Path, ct, "ls-files", "-z", "--others", "--ignored", "--exclude-standard",
+            "--directory", "--no-empty-directory");
+        if (paths.Length == 0) return [];
+        using var source = await programs.OpenAsync(copy.Repository, ct);
+        using var work = await programs.OpenAsync(copy.Path, ct);
+        var risks = new SortedSet<string>(StringComparer.Ordinal);
+        var pending = new Stack<string>(paths.Split('\0', StringSplitOptions.RemoveEmptyEntries));
+        long remaining = 32 << 20;
+        while (pending.TryPop(out var path))
+        {
+            ct.ThrowIfCancellationRequested();
+            if (Regenerable(path)) continue;
+            try
+            {
+                var file = await work.StatAsync(path);
+                if (file is { Link: true }) continue;
+                if (file is { Folder: true })
+                {
+                    foreach (var (child, entry) in await work.ListAsync(path))
+                        if (!entry.Link) pending.Push(entry.Folder ? child + "/" : child);
+                    continue;
+                }
+                if (file is { Length: <= 4 << 20 } && await Plain(source, path) &&
+                    await source.StatAsync(path) is { } original && file.Length == original.Length &&
+                    2 * file.Length <= remaining)
+                {
+                    remaining -= 2 * file.Length;
+                    if (await source.ReadAsync(path, ct) is { } before && await work.ReadAsync(path, ct) is { } after &&
+                        before.AsSpan().SequenceEqual(after)) continue;
+                }
+            }
+            catch (HalFault) { } // A comparison that failed cannot certify a surviving copy.
+            risks.Add(path);
+        }
+        return [.. risks];
+    }
+}

@@ -69,7 +69,7 @@ function throughLink(root, path) {
   return false;
 }
 
-/** Copies each carried file from the main checkout into the tree, by the rule the product's copies keep (`docs/rebuild/03-copies.md`):
+/** Copies each carried file from the main checkout into the tree, by the rule the product's copies keep (`docs/rebuild/49-layer-5.md`):
  * inside the repository, through no link on either side, ignored and untracked in the tree, so a carried file is never a change. */
 export function copyCarried(home, tree) {
   const said = [];

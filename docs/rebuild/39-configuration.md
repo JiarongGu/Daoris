@@ -312,8 +312,8 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   configuration's group `config.asks` reads. The charter names no actor (Actors, above).
   The kernel's retry span is a default the surface gives at the open.
 - **Start.** The surface opens the kernel with the charter (`kernel.opened` first). The desktop wires
-  `hal`, `config`, `runtime`, [`window`](46-thin-window.md#opening-and-quitting) and
-  [`admission`](50-admission.md) in that order.
+  `hal`, `config`, `runtime`, [`window`](46-thin-window.md#opening-and-quitting),
+  [`admission`](50-admission.md) and [`copies`](49-layer-5.md#copies) in that order.
   Each member declares and joins its own groups (Hal's
   `hal` and `hal.ends`, in `HalService.OpenAsync`; configuration's `config`, a taking group on the kinds it serves,
   and `config.asks`, a taking group on `gate.ask`, its limit as Asks and "always" says). Configuration

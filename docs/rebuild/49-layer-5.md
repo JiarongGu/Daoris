@@ -52,25 +52,56 @@ wakes each waiter when idle. Another limit gives them one next probe time.
 
 ## Copies
 
-Copies owns every git act through [Hal](38-hal-service.md), the assignment of copies to work,
-the disk budget, saves, removal, the merge rule and proof of landing. Follow Orca's design
-in the order the person needs each operation.
+[Copies](../../src/Daoris.Copies/CopiesService.cs) owns worktrees, saves and the disk
+budget. Use [CopyClient](../../src/Daoris.Copies/CopyClient.cs) on the caller's handle.
+The four requests take JSON bodies and answer `copies.done@1` with the result or
+`copies.refused@1` with the reason. A creation key identifies one attempt across restarts.
 
-1. Distinguish the project, the checkout and the occupant. A new occupant at an old path
-   cannot inherit a removal meant for the old one. Reserve before creation, record lineage,
-   create `daoris/<task id>`, carry the declared files and run setup. Lock a held worktree.
-   A request that fails for a reason of its own leaves the queue so the next can proceed.
-   Measure creation time before considering a preparation pool.
-2. Accept every return. Before any clean, save leftovers under `refs/daoris/saves/<id>`
-   and list ignored files the ref cannot keep (`worktree-at-risk-local-files.ts`).
-   Check identity again before removal (`worktree-removal-path-identity.ts`). Move the
-   checkout aside for deletion that can resume after a crash (`worktree-trash.ts`).
-   Delete a branch only once its change is proved on the line.
-3. At a merge take the line's copy for declared generated globs. Merge records by row id.
+| Request | Input | Result |
+|---|---|---|
+| `copies.take@1` | Main checkout in Hal's path form, task id and local source branch | A locked worktree on a new `daoris/<task id>` branch at the resolved tip |
+| `copies.proof@1` | Same fields plus the full commit id on the named branch | A separate locked worktree detached at that commit. Returning it leaves the source branch alone |
+| `copies.return@1` | Occupant id from either lease | The save ref if needed, ignored paths at risk and any pending cleanup reason. A repeated return reports what happened |
+| `copies.usage@1` | `{}` | Bytes held and the budget in bytes |
 
-On Windows enable git long paths, clear the `GIT_*` variables that locate a repository or
-checkout and set `GIT_OPTIONAL_LOCKS=0` on reads. Report a stale `index.lock` by path.
-Never delete it.
+One taking group serializes changes to the budget. Measure file lengths under the home's
+`copies` directory, including ignored output and trash, skipping links. The repository owns
+its object database. The host supplies the budget (10 GiB by default). Measure before creation
+and again after setup. Over budget, report both numbers and release any new worktree.
+A failed request leaves the queue. The held fact records creation time for the later decision
+on a preparation pool (D34).
+
+Record the reservation, source commit, branch and unique path before creation. Git creates
+the worktree with the occupant id in its lock reason. Read `copies.carry` from the main
+checkout's committed `daoris.json`. Copy only relative files through no link on either side
+that Git ignores and leaves untracked in the new checkout. Run optional `copies.setup`
+(an array of program name and arguments) there through [Hal](38-hal-service.md). Verify
+branch and commit again. Commit the held fact and answer together.
+
+Accept every return. Record the release before cleanup. Save changed files, deletions and
+untracked files through a private index under `refs/daoris/saves/<id>`. The first parent
+keeps the tip and a second keeps a distinct staged tree. A clean checkout whose tip moved
+gets its tip pinned directly. This keeps unlanded commits reachable when the temporary
+task branch goes. Delete only that branch at its expected tip after checking for another
+checkout. Landing proof belongs to slice 10.
+
+Follow [Orca](../entries/orca-index.md) on ignored files, identity and removal. Expand
+ignored directories apart from regenerable output. Skip links and byte-identical files
+in the main checkout. Report uncertain comparisons as at risk. Record the report and save
+before moving the checkout aside. Check the directory identity, registration in both
+directions and lock reason again before the move. Hal waits out passing Windows holds on
+rename and deletion. Reopen resumes unfinished returns and abandoned reservations from
+Copies' facts. A copy still in place gets a fresh save. Only the recorded directory can be
+deleted from trash. A failed save, doubtful identity or a nested repository that a Git
+entry cannot preserve leaves cleanup pending with its reason.
+
+Git runs through Hal's process door. Keep the long-path option, clean environment and
+concurrent pipe reads from the old runner to handle Windows paths, prevent inherited
+`GIT_*` settings from redirecting work and avoid a blocked pipe. Set `GIT_OPTIONAL_LOCKS=0`
+on reads. Leave line endings to the repository. Report `index.lock` by path and leave it
+in place. The old keeper's intent and completion records now use the bus so a crash leaves
+one history. Its reusable slots, local Git library, network operations, builder tools,
+snapshot readers and window rows have no job in this slice.
 
 ## Delivery
 
@@ -105,6 +136,9 @@ A fix starts a fresh session in the same copy with the task, its notes and the f
 After the declared tries the task gives up and reports what was tried.
 
 ### Land after all pass
+
+Slice 10 owns both merge rules. Take the line's copy for declared generated globs
+and merge records by row id. Neither rule runs when Copies makes or returns a checkout.
 
 Only one landing can hold a destination at a time. Put a change to `daoris.json` or
 `daoris.lock` to the person. If the line moves after checks, read the requirements at its
@@ -151,12 +185,12 @@ repositories and the code that briefs need.
 2. Typed doors and instructions.
 3. The charter from the wiring and the spread across accounts.
 4. Measured admission.
-5. Copies.
+5. Copies (built). Task and proof worktrees, return with saves and an at-risk report, measured disk budget.
 6. Work's board.
 7. Split and wait with steering.
 8. Delivery's `run` requirements.
 9. Role requirements.
-10. Land.
+10. Land, including generated globs, records by row id and proof of landing.
 11. The record reader and the retrospective.
 12. Plugins with outside rules.
 13. Map.

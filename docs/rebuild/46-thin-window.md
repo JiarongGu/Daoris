@@ -15,7 +15,7 @@ runs Shenora and embeds the React page. [Desktop](../../src/Daoris.Desktop/Views
 routes and emits the two events. [Host](../../src/Daoris.Host/HostRuntime.cs) runs the services,
 so the [lifetime tests](../../tests/Daoris.Host.Tests/LifetimeTests.cs) can use SQLite, fake programs and a
 controlled clock. The desktop registers [Codex](45-codex-driver.md) with [measured admission](50-admission.md), a five-second
-ending bound, thirty-second service leases and a 100 ms retry. The [answer time](39-configuration.md#asks-and-always)
+ending bound, thirty-second service leases (ten minutes for Copies) and a 100 ms retry. The [answer time](39-configuration.md#asks-and-always)
 defaults to five minutes.
 
 1. [Resolve the home](../../src/Daoris.Host/Home.cs) from `DAORIS_HOME`, defaulting to
@@ -34,8 +34,9 @@ defaults to five minutes.
    between commits and releases its resources on failure. Join `window.asks` and start taking cards **before**
    [runtime recovery](41-runtime.md#failures), which can itself ask permission. The runtime sets a
    separate write deadline to acquire the [results lease](../../src/Daoris.Runtime/RuntimeService.cs).
-   It clears that deadline before replay, which can span many renewals. Start the history watch when
-   recovery finishes. Startup failure, expiry or quit releases the claim.
+   It clears that deadline before replay, which can span many renewals. Once the runtime is running,
+   [Copies](49-layer-5.md#copies) replays its own facts and resumes cleanup. Start the window history
+   watch when recovery finishes. Startup failure, expiry or quit releases the claim.
 4. A service returning before quit faults the host. On
    [`RestartRequired`](47-run-settlement.md#5-shutdown-and-restart-checks), report the session
    and cause, drain as below and reopen unless quitting. A loss discovered during explicit quit
@@ -44,7 +45,7 @@ defaults to five minutes.
 
 **Drain in this order.** Stop accepting presses. Interrupted callers hear *quitting* or *restarting*.
 Committed replies stand. Keep Hal reporting exits and the window taking and renewing cards while
-the runtime stops. Detach the window, configuration, admission and Hal, then join their readers. Keep the runtime
+the runtime stops. Detach the window, configuration, Copies, admission and Hal, then join their readers. Keep the runtime
 and started-work handles attached until kernel shutdown so their receipts survive. Close the store last.
 Quitting sends no Stop.
 

@@ -180,8 +180,9 @@ carries it, by topic; *rejected* gives the reason. Notes like `05-lines.md` are 
 - **Copies: creation, removal, cleanup.** `src/main/workspaces/removal/worktree-trash.ts`,
   `src/main/git/worktrees/removal/worktree-at-risk-local-files.ts`, `src/main/workspaces/creation/preparation/worktree-create-preparation-pool.ts`,
   `src/shared/workspace-cleanup/workspace-cleanup-policy.ts`. Rename aside, delete in the background, resume after a
-  crash; list ignored files the checkout lacks before returning a copy. Daoris: to take in Copies (the at-risk check
-  and the removal; the pool later).
+  crash and list ignored files the checkout lacks before returning a copy. Daoris took the at-risk comparison,
+  identity check (`worktree-removal-path-identity.ts`) and move aside in [Copies](../rebuild/49-layer-5.md#copies).
+  Measure creation before considering a pool. Automatic cleanup policies wait for a use.
 - **Notes on diff lines sent to the agent; failed checks with log tails.** `src/shared/file-review/diff-comments-format.ts`,
   `src/shared/source-control/checks/pr-checks-fix-prompt.ts`. Daoris: to take later (Delivery's findings gain a log tail).
 - **Rejected:** worktree cards and their template language, tabs and splits, the forge-centred PR page, model-drafted

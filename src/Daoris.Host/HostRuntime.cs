@@ -1,5 +1,6 @@
 using Daoris.Admission;
 using Daoris.Configuration;
+using Daoris.Copies;
 using Daoris.Hal;
 using Daoris.Hal.Service;
 using Daoris.Kernel;
@@ -15,6 +16,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
 {
     internal Func<string, IStore> OpenStore { get; init; } = path => new SqliteStore(path);
     internal Func<RecordWatch, RecordWatch>? Watch { get; init; }
+    public long CopyBudgetBytes { get; init; } = 10L << 30;
 
     /// <summary>Publish a fresh stream for each replay. A restart is reported with its
     /// original cause. A failed open or failed drain ends the host instead of racing a retry.</summary>
@@ -82,6 +84,10 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
             var sessions = await StartAsync().ConfigureAwait(false);
             running = sessions.RunAsync(stop.Token);
             readers.Add(RuntimeService.Member.Name, running);
+            // History can span many renewals. Claim stopped sessions and waiting window asks before another replay.
+            var copies = await CopiesService.OpenAsync(members[CopiesService.Member.Name], home.Path.Text, CopyBudgetBytes,
+                TimeSpan.FromMinutes(10), clock, quit, Environment.GetEnvironmentVariable("PATH")).ConfigureAwait(false);
+            readers.Add(CopiesService.Member.Name, copies.RunAsync());
             recovered.SetResult();
             var ended = Task.WhenAny(readers.Values);
             if (!ended.IsCompleted && !quit.IsCancellationRequested) opened(stream!);
@@ -115,6 +121,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
                 // Hal reports exits through runtime shutdown and drains the programs here.
                 // Runtime and started work stay attached until kernel disposal, before store disposal.
                 await members[ConfigurationService.Member.Name].DisposeAsync().ConfigureAwait(false);
+                await members[CopiesService.Member.Name].DisposeAsync().ConfigureAwait(false);
                 await members[AdmissionService.Member.Name].DisposeAsync().ConfigureAwait(false);
                 await members[HalService.Member.Name].DisposeAsync().ConfigureAwait(false);
                 readers.Remove(RuntimeService.Member.Name); // RuntimeClosed observes the restart.

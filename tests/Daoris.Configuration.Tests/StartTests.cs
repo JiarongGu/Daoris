@@ -28,7 +28,7 @@ public sealed class StartTests
     [Fact]
     public async Task The_window_can_publish_without_settings_and_the_wiring_reserves_admission()
     {
-        Assert.Equal(["hal", "config", "runtime", "window", "admission"],
+        Assert.Equal(["hal", "config", "runtime", "window", "admission", "copies"],
             Host.Wiring.Core.Charter.Members.Select(m => (m["service"] as Value.Text)?.V));
         Assert.Equal("admission.ask@1", Host.Wiring.Core.Conflict("admission.*"));
         await using var rig = await Rig.Open();

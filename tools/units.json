@@ -271,13 +271,16 @@
     {
       "id": "copies",
       "references": [
-        "kernel"
+        "kernel",
+        "hal-protocol",
+        "hal-service"
       ],
       "paths": [
         "src/Daoris.Copies/"
       ],
       "tests": [
-        "tests/Daoris.Copies.Tests/"
+        "tests/Daoris.Copies.Tests/",
+        "tests/Daoris.Copies.Windows.Tests/"
       ],
       "ceiling": {
         "production": 1939,
@@ -361,6 +364,7 @@
       "id": "host",
       "references": [
         "kernel",
+        "copies",
         "hal",
         "hal-windows",
         "hal-service",

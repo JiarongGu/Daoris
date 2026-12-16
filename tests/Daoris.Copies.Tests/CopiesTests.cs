@@ -19,10 +19,10 @@ public sealed class CopiesTests : IAsyncLifetime
     Microkernel kernel = null!;
     Task services = null!;
     CopyClient client = null!;
-    string? fail, setup;
+    string? fail, setup, switched;
     string ignored = "";
-    bool dirty;
-    Action? beforeMove;
+    bool dirty, branchGone;
+    Func<Task>? beforeMove;
     FilePath admin;
     CancellationToken Until => bound.Token;
     DateTimeOffset By => clock.Now + FakeClock.Lease;
@@ -79,7 +79,7 @@ public sealed class CopiesTests : IAsyncLifetime
         var copy = await Take();
         Assert.Equal(("daoris/T1", Tip, "carried"), (copy.Branch, copy.Commit, setup));
         Assert.Equal(copy, await Take());
-        var add = Assert.Single(runs.Where(r => r.Arguments.Contains("add") && r.Arguments.Contains("worktree")));
+        var add = Assert.Single(runs, r => r.Arguments.Contains("add") && r.Arguments.Contains("worktree"));
         Assert.Contains("--lock", add.Arguments);
         Assert.Contains(copy.Branch, add.Arguments);
         Assert.Contains(Tip, add.Arguments);
@@ -141,14 +141,114 @@ public sealed class CopiesTests : IAsyncLifetime
         Assert.NotNull(await files.StatAsync(indexLock));
         await files.DeleteAsync(indexLock);
         var path = FilePath.Parse(copy.Path);
-        beforeMove = () =>
+        beforeMove = async () =>
         {
-            files.MoveAsync(path, FilePath.Parse("/agent-home/aside")).GetAwaiter().GetResult();
+            await files.MoveAsync(path, FilePath.Parse("/agent-home/aside"));
             files.CreateFolder(path);
         };
         Assert.NotNull((await Give(copy)).Pending);
         Assert.NotNull(await files.StatAsync(path));
         Assert.DoesNotContain(runs, r => r.Arguments.Contains("remove"));
+    }
+
+    [Fact]
+    public async Task A_nested_repository_cannot_be_deleted_on_the_strength_of_a_gitlink()
+    {
+        var copy = await Take();
+        dirty = true;
+        var nested = FilePath.Parse(copy.Path) / "nested/.git";
+        files.CreateFolder(nested);
+        var result = await Give(copy);
+        Assert.Contains("nested", result.Pending);
+        Assert.NotNull(await files.StatAsync(nested));
+    }
+
+    [Fact]
+    public async Task A_subfolder_of_a_checkout_cannot_leave_a_worktree_registered_against_its_parent()
+    {
+        files.CreateFolder(FilePath.Parse("/work/sub"));
+        await Assert.ThrowsAsync<CopyRefusedException>(() => client.TakeAsync(Ask with { Repository = "/work/sub" }, "sub", By, Until));
+        Assert.DoesNotContain(runs, r => r.Arguments.Contains("add"));
+    }
+
+    [Fact]
+    public async Task A_setup_that_switches_branches_at_the_same_commit_cannot_hand_out_the_wrong_checkout()
+    {
+        switched = "other";
+        var why = await Assert.ThrowsAsync<CopyRefusedException>(() => Take());
+        Assert.Contains("branch", why.Message);
+        Assert.Equal(0, (await client.UsageAsync(By, Until)).Bytes);
+    }
+
+    [Fact]
+    public async Task An_ignored_folder_is_compared_file_by_file_without_counting_generated_output()
+    {
+        var copy = await Take();
+        var path = FilePath.Parse(copy.Path);
+        files.CreateFolder(path / "config/node_modules");
+        files.CreateFolder(FilePath.Parse("/work/config"));
+        await Write("/work/config/same", "abc");
+        await Write("/work/config/different", "abc");
+        await Write(copy.Path + "/config/same", "abc");
+        await Write(copy.Path + "/config/different", "def");
+        await Write(copy.Path + "/config/node_modules/dep", "generated");
+        ignored = "config/\0";
+        var done = await Give(copy);
+        Assert.Null(done.Pending);
+        Assert.Equal(["config/different"], done.AtRisk);
+    }
+
+    [Fact]
+    public async Task A_blocked_move_cannot_let_a_stale_snapshot_destroy_later_edits()
+    {
+        var copy = await Take();
+        var blocked = FilePath.Parse(copy.Path + ".trash");
+        files.CreateFolder(blocked);
+        Assert.NotNull((await Give(copy)).Pending);
+        dirty = true;
+        await Write(copy.Path + "/file", "added during the hold");
+        await files.DeleteAsync(blocked);
+        var done = await Give(copy);
+        Assert.Null(done.Pending);
+        Assert.Equal($"refs/daoris/saves/{copy.Id}", done.Save);
+    }
+
+    [Fact]
+    public async Task Restart_after_move_only_retires_the_original_registration_and_keeps_the_return_report()
+    {
+        var copy = await Take();
+        ignored = ".env\0";
+        await Write(copy.Path + "/.env", "local");
+        fail = "remove";
+        var first = await Give(copy);
+        Assert.NotNull(first.Pending);
+        Assert.Null(await files.StatAsync(FilePath.Parse(copy.Path)));
+        await Close();
+        fail = null;
+        await Open();
+        var done = await Give(copy);
+        Assert.Null(done.Pending);
+        Assert.Equal([".env"], done.AtRisk);
+        Assert.Null(await files.StatAsync(admin));
+    }
+
+    [Fact]
+    public async Task An_interrupted_branch_delete_needs_no_second_delete_when_the_ref_is_already_gone()
+    {
+        var copy = await Take();
+        fail = "-d";
+        Assert.NotNull((await Give(copy)).Pending);
+        branchGone = true;
+        Assert.Null((await Give(copy)).Pending);
+        Assert.Single(runs, r => r.Arguments.Contains("-d"));
+    }
+
+    [Fact]
+    public async Task A_proof_must_name_a_commit_reachable_from_its_source_branch()
+    {
+        fail = "merge-base";
+        await Assert.ThrowsAsync<CopyRefusedException>(() => client.ProofAsync(Ask, Earlier, "other", By, Until));
+        Assert.DoesNotContain(runs, r => r.Arguments.Contains("add"));
     }
 
     [Fact]
@@ -208,6 +308,10 @@ public sealed class CopiesTests : IAsyncLifetime
             case ["worktree", "remove", ..]:
                 await files.DeleteAsync(admin, true, killed);
                 break;
+            case ["rev-parse", "--abbrev-ref", "HEAD"]:
+                var made = runs.Last(r => r.Arguments.Contains("worktree") && r.Arguments.Contains("add")).Arguments;
+                output = switched ?? (made.Contains("--detach") ? "HEAD" : made[^3]);
+                break;
             case ["rev-parse", ..]:
                 output = args.Contains("HEAD") && runs.Any(r => r.Arguments.Contains("--detach")) ? Earlier : Tip;
                 break;
@@ -216,8 +320,16 @@ public sealed class CopiesTests : IAsyncLifetime
                 output = """{"copies":{"carry":["settings","source","../outside"],"setup":["prepare"]}}""";
                 break;
             case ["check-ignore", ..]: return args[^1] == "settings" ? 0 : 1;
-            case ["ls-files", ..] when args.Contains("--ignored"): output = ignored; beforeMove?.Invoke(); break;
+            case ["ls-files", ..] when args.Contains("--ignored"):
+                output = ignored;
+                if (beforeMove is not null) await beforeMove();
+                break;
+            case ["ls-files", ..] when args.Contains("--stage"):
+                if (await files.StatAsync(io.WorkingFolder / "nested/.git") is not null)
+                    output = $"160000 {Tip} 0\tnested\0";
+                break;
             case ["status", ..]: output = dirty ? "?? file\0" : ""; break;
+            case ["show-ref", "--verify", "--quiet", ..]: return branchGone ? 1 : 0;
             case ["write-tree", ..] or ["commit-tree", ..]: output = Earlier; break;
             case ["merge-base", ..] or ["worktree", "list" or "unlock", ..] or ["update-ref", ..] or
                  ["ls-files", ..] or ["add", ..] or ["read-tree", ..] or ["check-ref-format", ..]: break;

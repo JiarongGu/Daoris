@@ -1,0 +1,98 @@
+using System.Text;
+using Daoris.Hal.Protocol;
+using Daoris.Kernel;
+
+namespace Daoris.Copies;
+
+/// <summary>One Git invocation or setup program at a time. The only active group take occupies
+/// its place through the answer. Only direct notices can arrive while waiting for the tree.</summary>
+sealed class Programs(RecordWrites writes, string? path)
+{
+    public HalClient Hal { get; } = new(writes.Handle);
+    Dictionary<string, string>? environment;
+
+    public static void Check(CallResult result)
+    {
+        if (result.Fault is { } fault) throw new HalFault(fault, $"{fault}: {result.Reason}");
+    }
+
+    static T Required<T>(CallResult<T> result) where T : class
+    {
+        Check(result);
+        return result.Value ?? throw new IOException($"Hal returned no {typeof(T).Name}");
+    }
+
+    public async Task<ILease> OpenAsync(string folder, CancellationToken ct, bool write = false) =>
+        Required(await Hal.OpenLeaseAsync(folder, writes.Deadline, write, cancel: ct));
+
+    public async Task<string> Git(string folder, CancellationToken ct, params string[] args) =>
+        (await Invoke("git", folder, args, ct)).Output;
+
+    public async Task<bool> Matches(string folder, CancellationToken ct, params string[] args) =>
+        (await Invoke("git", folder, args, ct, predicate: true)).Code == 0;
+
+    public async Task<string> WithIndex(string folder, string index, CancellationToken ct, params string[] args) =>
+        (await Invoke("git", folder, args, ct, index: index)).Output;
+
+    public Task Setup(string folder, string[] argv, CancellationToken ct) => Invoke(argv[0], folder, argv[1..], ct, setup: true);
+
+    async Task<(int Code, string Output)> Invoke(string program, string cwd, string[] arguments, CancellationToken ct,
+        bool predicate = false, string? index = null, bool setup = false)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (environment is null)
+        {
+            var inherited = Required(await Hal.EnvironmentAsync(writes.Deadline, ct));
+            environment = new(inherited.Where(e => !e.Key.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)), StringComparer.OrdinalIgnoreCase);
+            if (path is not null) environment["PATH"] = path;
+        }
+        var env = new Dictionary<string, string>(environment, StringComparer.OrdinalIgnoreCase)
+        {
+            ["GIT_TERMINAL_PROMPT"] = "0", ["GIT_NO_LAZY_FETCH"] = "1",
+        };
+        if (index is not null) env["GIT_INDEX_FILE"] = index;
+        if (!setup)
+        {
+            if (arguments[0] is "rev-parse" or "status" or "ls-files" or "ls-tree" or "check-ignore" or "check-ref-format" or "merge-base" or "show" or "show-ref"
+                || arguments is ["worktree", "list", ..]) env["GIT_OPTIONAL_LOCKS"] = "0";
+            arguments = ["-c", "core.longpaths=true", .. arguments];
+        }
+
+        var start = Required(await Hal.StartAsync(program, arguments, cwd, env, writes.Deadline, cancel: ct));
+        using var streams = start.Streams!;
+        streams.Input.Close();
+        var output = Drain(streams.Output, ct);
+        var error = Drain(streams.Error, ct);
+        var exit = Exit(start.Tree, ct);
+        await Task.WhenAll(output, error, exit);
+        if (exit.Result != 0 && !(predicate && exit.Result == 1))
+            throw new IOException($"{program} {string.Join(' ', arguments)} exited {exit.Result}. {error.Result}");
+        return (exit.Result, output.Result.TrimEnd('\r', '\n'));
+    }
+
+    static async Task<string> Drain(Stream stream, CancellationToken ct)
+    {
+        using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, leaveOpen: true);
+        return await reader.ReadToEndAsync(ct);
+    }
+
+    async Task<int> Exit(string tree, CancellationToken ct)
+    {
+        while (await writes.Handle.ReadAsync(ct) is { } read)
+        {
+            var message = read.Message.Message;
+            await Notice(read);
+            if (message.Kind == HalProtocol.ProcEnded && message.Subject == tree &&
+                message.Attrs[HalProtocol.AttrNames.For] == Value.Of(writes.Handle.Consumer) &&
+                message.Attrs[HalProtocol.AttrNames.Code] is Value.Number code) return (int)code.V;
+        }
+        throw new OperationCanceledException(ct);
+    }
+
+    public Task Notice(Read read)
+    {
+        read.Attachment?.Dispose();
+        var answer = read.Request ? new Message(CopiesService.Refused, read.Message.Message.Subject) { Text = "Send a broadcast to Copies" } : null;
+        return writes.RetryAsync(() => writes.Handle.Acknowledge(read.Receipt, answer));
+    }
+}

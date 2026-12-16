@@ -12,6 +12,7 @@
        Hal and configuration use the platform's stand-ins and the runtime uses the scripted driver. -->
   <ItemGroup>
     <Compile Include="..\..\src\Daoris.Host\Wiring.cs" Link="Wiring.cs" />
+    <Compile Include="..\..\src\Daoris.Copies\Member.cs" Link="CopiesMember.cs" />
     <Compile Include="..\Daoris.Kernel.Tests\CommitStore.cs" Link="CommitStore.cs" />
     <Compile Include="..\Daoris.Kernel.Tests\Patience.cs" Link="Patience.cs" />
     <Using Include="Xunit" />

@@ -1,12 +1,17 @@
 namespace Daoris.Testing;
 
-/// <summary>A folder of a test's own under the test output's `scratch`, removed with it as far as it will go (a repository's objects are read-only, and a
-/// process still in one holds it).</summary>
+/// <summary>A folder of a test's own in the worktree's ignored fixtures.</summary>
 public sealed class Scratch : IDisposable
 {
-    public string Path { get; } = System.IO.Path.Combine(AppContext.BaseDirectory, "scratch", Guid.NewGuid().ToString("N"));
+    public string Path { get; }
 
-    public Scratch() => Directory.CreateDirectory(Path);
+    public Scratch(string prefix = "")
+    {
+        var root = AppContext.BaseDirectory;
+        while (!File.Exists(System.IO.Path.Combine(root, "Daoris.Rebuild.slnx")))
+            root = System.IO.Path.GetDirectoryName(root) ?? throw new DirectoryNotFoundException("No worktree above test output");
+        Path = Directory.CreateDirectory(System.IO.Path.Combine(root, "_fixtures", $"{prefix}{Guid.NewGuid():N}")).FullName;
+    }
 
     public string Sub(string name) => System.IO.Path.Combine(Path, name);
 
