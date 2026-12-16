@@ -339,6 +339,8 @@ the driver reports `ProviderCompacted` and the runtime retires the mark. The run
 doors. [RunDoor](../../src/Daoris.Runtime/RunDoor.cs) supplies the declaration's description
 and argument schema, with a default description when omitted. `ReadInput` checks a typed
 door's arguments against its schema and returns the raw JSON object for the act body.
+A driver answers a mismatch with the reason before any proposal, so no intent or
+service request is recorded for that call.
 Without a schema a text door takes just the string field `input`. Hand-back takes `result`
 and questions and helpers take their own checked objects. The driver's only route to Hal is the machine
 the life supplies for this opening. `RunMachine.cs` settles launches through Hal, opens each registered group and starts

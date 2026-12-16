@@ -76,8 +76,9 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   tool does. Optional `input` gives the JSON Schema for its argument object.
   [DoorSchema](../../src/Daoris.Configuration/DoorSchema.cs) builds the schema locally
   with JsonSchema.Net, using draft 2020-12 by default and a separate registry per door.
-  Keep references inside the schema. An invalid schema refuses the file at that door's
-  `input`. The runtime defines the argument shapes of `ask`, `helper.start` and `hand_back`
+  Keep references inside the schema. An invalid schema or an unresolved `$ref` refuses
+  the file at that door's `input`. A dynamic reference that cannot resolve during
+  evaluation refuses the call. The runtime defines the argument shapes of `ask`, `helper.start` and `hand_back`
   and the settings reader refuses an `input` override on those names.
   The runtime publishes an offered door as
   `act.<name>@1` using its whole name. The file reader requires a tool, MCP or plugin

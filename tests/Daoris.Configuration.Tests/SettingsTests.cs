@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using Daoris.Runtime.Protocol;
 using Xunit;
 
@@ -181,7 +182,7 @@ public sealed class SettingsTests
         var given = Given.FromBody(body);
         Assert.Equal(Cell.Allow, given.Doors["d"].Cell);
         Assert.Equal("roles.builder.instructions", profile.Origins["instructions"].Path);
-        Assert.Equal("build\nthen test", System.Text.Json.JsonElement.Parse(body).GetProperty("instructions").GetString());
+        Assert.Equal("build\nthen test", JsonElement.Parse(body).GetProperty("instructions").GetString());
         Assert.Equal(profile.GivenHash, given.GivenHash);
     }
 
@@ -190,6 +191,9 @@ public sealed class SettingsTests
     [InlineData("""{"type":"string"}""")]
     [InlineData("""{"type":"object","properties":{"count":{"type":"bogus"}}}""")]
     [InlineData("""{"type":"object","required":"count"}""")]
+    [InlineData("""{"type":"object","properties":{"parts":{"$ref":"#/$defs/missing"}}}""")]
+    [InlineData("""{"type":"object","properties":{"parts":{"$ref":"urn:missing"}}}""")]
+    [InlineData("""{"type":"object","examples":[{"brief":"\uD800"}]}""")]
     [InlineData("""{"type":"object","properties":{"count":{},"count":{}}}""")]
     public void Invalid_argument_schemas_are_refused_at_the_declaration(string schema)
     {
@@ -197,6 +201,14 @@ public sealed class SettingsTests
         var why = Assert.Throws<FormatException>(() => SettingsFile.Read(text, Scope.Machine));
         Assert.Contains("doors.d.input", why.Message);
         Assert.Contains("schema", why.Message);
+    }
+
+    [Fact]
+    public void An_unresolved_dynamic_reference_refuses_the_call_when_evaluated()
+    {
+        var input = JsonElement.Parse("""{"type":"object","properties":{"parts":{"$dynamicRef":"#missing"}}}""");
+        var door = new Door("act.split@1", DoorIs.Tool, Cell.Allow) { Input = input };
+        Assert.Throws<JsonException>(() => door.ValidateInput(JsonElement.Parse("""{"parts":1}""")));
     }
 
     [Theory]
