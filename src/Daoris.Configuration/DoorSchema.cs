@@ -53,8 +53,7 @@ sealed record DoorSchema
                 "required" => v.ValueKind == Kind.Array && v.EnumerateArray().All(e => e.ValueKind == Kind.String)
                     && v.EnumerateArray().Select(e => e.GetString()).Distinct().Count() == v.GetArrayLength(),
                 "additionalProperties" => v.ValueKind is Kind.True or Kind.False,
-                "enum" => v.ValueKind == Kind.Array && v.GetArrayLength() > 0
-                    && v.EnumerateArray().Distinct(EqualityComparer<JsonElement>.Create(Equal, EnumHash)).Count() == v.GetArrayLength(),
+                "enum" => v.ValueKind == Kind.Array && v.GetArrayLength() > 0,
                 "minLength" or "maxLength" => v.ValueKind == Kind.Number && Exact.Of(v) is { Sign: >= 0, Integer: true },
                 "minimum" or "maximum" => v.ValueKind == Kind.Number,
                 "description" => v.ValueKind == Kind.String,
@@ -87,10 +86,8 @@ sealed record DoorSchema
             }
             var closed = Has("additionalProperties", out var extra) && !extra.GetBoolean();
             Has("properties", out var fields);
-            var seen = new HashSet<string>();
             foreach (var p in value.EnumerateObject())
             {
-                if (!seen.Add(p.Name)) throw new JsonException($"{at}.{p.Name} occurs twice");
                 if (fields.ValueKind == Kind.Object && fields.TryGetProperty(p.Name, out var field)) Validate(field, p.Value, $"{at}.{p.Name}");
                 else if (closed) throw new JsonException($"{at}.{p.Name} is not allowed");
             }
@@ -114,13 +111,6 @@ sealed record DoorSchema
                 throw new JsonException($"{what} must be at most {max}");
         }
     }
-
-    static int EnumHash(JsonElement value) => value.ValueKind switch
-    {
-        Kind.Number => Exact.Of(value).GetHashCode(),
-        Kind.String => value.GetString()!.GetHashCode(),
-        _ => (int)value.ValueKind,
-    };
 
     static bool Equal(JsonElement a, JsonElement b) => a.ValueKind == b.ValueKind && a.ValueKind switch
     {

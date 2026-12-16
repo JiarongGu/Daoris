@@ -88,13 +88,14 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   - `type` names one of `object`, `array`, `string`, `integer`, `number`, `boolean` or `null`.
   - `properties` maps names to schemas. `required` lists distinct names. `additionalProperties`
     takes a boolean and defaults to true. `items` gives one schema for every array element.
-  - `enum` lists one or more distinct JSON values. `description` holds text.
+  - `enum` lists one or more JSON values. Equivalent alternatives are allowed. `description` holds text.
   - `minLength` and `maxLength` count Unicode code points and take nonnegative integers.
     `minimum` and `maximum` give inclusive numeric bounds. All number comparisons use
     the exact JSON digits and exponent. Thus `10e-1` is an integer and `15.0e-1` is fractional.
 
   An unknown keyword, including any reference, or an invalid value refuses the file
   with a sentence naming the door's `input` and the offending part of the schema.
+  Each occurrence of a field in an argument object must satisfy its schema.
   The runtime defines the argument shapes of `ask`, `helper.start` and `hand_back`
   and the settings reader refuses an `input` override on those names.
   The runtime publishes an offered door as
