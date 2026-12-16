@@ -710,22 +710,44 @@ public sealed class LaunchTests : IDisposable
         return id;
     }
 
+    // The failed end can arm its retry while Hal is still draining the other group.
+    // Advancing two seconds then would expire that group's one-second deadline.
+    static async Task OtherGroupEnded(Rig rig, string name)
+    {
+        var reply = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var end = Rig.Written(HalProtocol.EndGroup, name);
+        long? request = null;
+        rig.Store.Wrote = row =>
+        {
+            if (end(row)) request = row.Seq;
+            if (row.Message.Re is { } sent && sent == request && row.Message.Kind is HalProtocol.Done or HalProtocol.Fault)
+                reply.TrySetResult(row.Message.Kind);
+        };
+        Assert.Equal(HalProtocol.Done, await reply.Task.WaitAsync(Patience.Token));
+    }
+
     [Fact]
     public async Task A_failed_end_holds_the_retry_even_with_a_root_exit()
     {
         await using var rig = await Launch();
         var id = await StartWithFailedKill(rig);
         var other = await driver.Machines.Single().StartAsync("probe", [], "/work/w", new Dictionary<string, string>(), Patience.Token);
-        using var streams = StreamRun.Value(other).Streams;
+        var second = StreamRun.Value(other);
+        using var streams = second.Streams;
+        var group = second.Tree.Split('/')[0];
+        var drained = OtherGroupEnded(rig, group);
+        var exited = driver.Machines.Single().EndedAsync(driver.Programs.Single().Tree, Patience.Token);
         held.Current.Report(new Report.RunEnded("death", 1));
-        await rig.Advance(Policy.Backoff);
+        await Task.WhenAll(drained, exited, rig.Clock.UntilWaiting(rig.Clock.Now + Policy.Backoff, Patience.Token));
         var record = rig.Record();
         Assert.Contains(record, m => m.Message.Kind == HalProtocol.Fault);
+        Assert.DoesNotContain(record, Rig.Written(RunClosed, id).Invoke);
+        rig.Clock.Now += Policy.Backoff;
         await rig.Until(Rig.Written(RunClosed, id));
         var settled = rig.Record();
         var name = settled.First(m => m.Message.Kind == HalProtocol.OpenGroup).Message.Subject;
         var names = settled.Where(m => m.Message.Kind == HalProtocol.EndGroup).Select(m => m.Message.Subject).ToArray();
-        Assert.Equal([name, other.Value!.Tree.Split('/')[0], name], names);
+        Assert.Equal([name, group, name], names);
         Assert.True(Proof(settled, name) < settled.Single(Rig.Written(RunClosed, id)).Seq);
     }
 
@@ -739,8 +761,10 @@ public sealed class LaunchTests : IDisposable
         await rig.Ran(other, 1);
         var groups = rig.Record().Where(m => m.Message.Kind == HalProtocol.OpenGroup).Select(m => m.Message.Subject).ToArray();
         await rig.DropRuntime();
+        var drained = OtherGroupEnded(rig, groups[1]);
         var recovery = rig.RestartRuntime(shortLease ? Policy.Backoff * 1.5 : null, store =>
             store.FailOnce(RunClosed, new SqliteException("busy after proof", SQLITE_LOCKED)));
+        await drained;
         await rig.Advance(Policy.Backoff, recovery);
         if (shortLease)
         {
