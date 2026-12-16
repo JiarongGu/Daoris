@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.Json.Nodes;
+using Daoris.Captures.Codex;
 using Daoris.Configuration;
 using Daoris.Driver.Codex;
 using Daoris.Runtime;
@@ -8,7 +9,6 @@ using static Daoris.Runtime.Report;
 
 namespace Daoris.Captures.Tests;
 
-// Preserve the original lines for findings. Only the codec needs the client's RPC ids restored.
 sealed class Captured(Recording tape)
 {
     public Recording Tape => tape;
@@ -81,14 +81,7 @@ sealed class Captured(Recording tape)
                 }
                 continue;
             }
-            // The scrubber erased notification names, layer sources and all quota buckets.
-            if (method == "[redacted]" && frame["id"] == null) continue;
-            if (method == null) frame["id"] = ids[frame["id"]!.ToString()];
-            if (frame["id"]?.ToString() == "config/read")
-                foreach (var layer in frame["result"]!["layers"]!.AsArray())
-                    if (layer!["name"]!["type"]!.ToString() == "[redacted]") layer["name"]!["type"] = "sessionFlags";
-            if (frame["id"]?.ToString() == "account/rateLimits/read") frame["result"]!["rateLimits"] ??= new JsonObject();
-            if (method == "account/rateLimits/updated") p!["rateLimits"] ??= new JsonObject();
+            if (!CodexScrub.Restore(frame, ids)) continue;
             // Reserve the preceding turn's interrupt while its state is live. The tape sends it in the next turn.
             if (method == "turn/completed" && p!["turn"]!["id"]!.ToString() == stop)
             {

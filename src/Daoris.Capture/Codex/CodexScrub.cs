@@ -26,6 +26,20 @@ sealed class CodexScrub(string work, string home, Func<string, bool> scan) : Scr
     ];
     readonly Dictionary<string, string> ids = [];
 
+    // Restore only the shape the codec needs on its replay copy. The tape remains the evidence.
+    public static bool Restore(JsonNode frame, IReadOnlyDictionary<string, string> ids)
+    {
+        var method = frame["method"]?.ToString();
+        if (method == "[redacted]" && frame["id"] == null) return false;
+        if (method == null) frame["id"] = ids[frame["id"]!.ToString()];
+        if (frame["id"]?.ToString() == "config/read")
+            foreach (var layer in frame["result"]!["layers"]!.AsArray())
+                if (layer!["name"]!["type"]!.ToString() == "[redacted]") layer["name"]!["type"] = "sessionFlags";
+        if (frame["id"]?.ToString() == "account/rateLimits/read") frame["result"]!["rateLimits"] ??= new JsonObject();
+        if (method == "account/rateLimits/updated") frame["params"]!["rateLimits"] ??= new JsonObject();
+        return true;
+    }
+
     protected override bool Known(string key) => Fields.Contains(key) || key is "account" or "capabilities" or "clientInfo" or "version";
     protected override bool Target(string name) => Step.Files.Contains(name);
     string Alias(string id) => ids.TryGetValue(id, out var value) ? value : ids[id] = $"ref{ids.Count + 1}";
