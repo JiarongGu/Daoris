@@ -1,0 +1,91 @@
+using Daoris.Kernel;
+using Daoris.Runtime;
+
+namespace Daoris.Work;
+
+public sealed partial class WorkService
+{
+    // A session can even close before Work records the accepted start. The root
+    // determines the outcome. Descendants only delay access to the folder.
+    sealed class Family(string root)
+    {
+        internal readonly string Root = root;
+        internal string? Task;
+        internal int Writers = 1;
+        internal bool Successful;
+        internal long? End;
+    }
+
+    readonly Dictionary<string, Family> families = [];
+    readonly Dictionary<string, Family> writers = [];
+    readonly Dictionary<string, (Family Family, long End)> history = [];
+    long replayThrough;
+
+    Family Root(string id) => families.TryGetValue(id, out var family) ? family : families[id] = new(id);
+
+    void Fold(Message change, long version)
+    {
+        var task = board.Fold(change, version);
+        if (change.Kind == Claimed)
+        {
+            var family = Root(task.Holder!);
+            family.Task = task.Id;
+            writers[task.Id] = family;
+        }
+    }
+
+    string? Observe(SessionFact fact, long pos)
+    {
+        if (fact is SessionFact.Requested request)
+        {
+            if (request.Parent is { } parent && families.TryGetValue(parent.Session, out var tree))
+            {
+                families.Add(request.Session, tree);
+                tree.Writers++;
+            }
+            else if (request.Lease is not null) Root(request.Session);
+            return null;
+        }
+        if (!families.TryGetValue(fact.Session, out var family)) return null;
+        if (family.Root == fact.Session)
+        {
+            if (family.End is not null || fact is not (SessionFact.Closed or SessionFact.Became { State: SessionState.Stopped })) return null;
+            family.Successful = fact is SessionFact.Closed { Failed: null };
+            family.End = pos;
+        }
+        else if (fact is not SessionFact.Closed) return null;
+        family.Writers--;
+        if (pos <= replayThrough) history[fact.Session] = (family, pos);
+        if (family.Task is not null || fact.Session != family.Root) families.Remove(fact.Session);
+        return family.Task;
+    }
+
+    // The first live request past replay has passed all the queued door calls.
+    // Earlier calls may still name a writer or helper whose close we have folded.
+    Family? Own(string session, long pos)
+    {
+        if (pos > replayThrough) history.Clear();
+        var family = families.GetValueOrDefault(session);
+        if (history.TryGetValue(session, out var past) && pos < past.End) family = past.Family;
+        return family?.End <= pos ? null : family;
+    }
+
+    async Task SettleAsync(string id)
+    {
+        var task = board.Find(id)!;
+        if (writers.TryGetValue(id, out var family))
+        {
+            if (family.End is null) return;
+            families.Remove(family.Root);
+            if (task.Holder == family.Root)
+            {
+                var finished = task.Status == "abandoned" || task.Status == "done" && family.Successful;
+                await RecordAsync(finished ? new(Returning, id) { Body = task.Status } : new(Released, id));
+                task = board.Find(id)!;
+            }
+            if (family.Writers != 0) return;
+            writers.Remove(id);
+        }
+        if (task.ReturnTo is not null) await ReturnAsync(task);
+    }
+}

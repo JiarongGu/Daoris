@@ -27,7 +27,7 @@ public abstract record SessionFact(string Session)
     public sealed record Requested(string Session, string Role, Place Place, [property: JsonRequired] string Folder,
         string Brief, Cast? Asked, Parent? Parent = null, ImmutableArray<LimitStep>? OnLimit = null) : SessionFact(Session)
     {
-        /// <summary>An optional folder lease expires at stop or kernel shutdown.</summary>
+        /// <summary>Work's copy id. The session loses access at stop or kernel shutdown.</summary>
         public string? Lease { get; init; }
     }
     /// <summary>The session opened at an attempt, with the consumer configuration or its parent opened for it.</summary>

@@ -1,22 +1,23 @@
 using System.Collections.Immutable;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Daoris.Copies;
 using Daoris.Kernel;
 using static Daoris.Work.WorkService;
 
 namespace Daoris.Work;
 
 public sealed record Note(string Author, string Text);
-internal sealed record Claim(string Holder, string Copy);
 
 public sealed record BoardItem(string Repository, string Folder, string Branch, string Title, string Brief, string Role,
     string? Workspace = null)
 {
     public string Id { get; internal init; } = "";
     public string Status { get; internal init; } = "ready";
-    public string? Holder => Occupant?.Holder;
+    public string? Holder { get; internal init; }
     public ImmutableList<Note> Notes { get; internal init; } = [];
-    internal Claim? Occupant { get; init; }
+    internal CopyLease? Copy { get; init; }
+    internal string? ReturnTo { get; init; }
     [JsonIgnore] public long Version { get; internal init; }
 }
 
@@ -35,10 +36,14 @@ public sealed class Board
         var task = items[id];
         return change.Kind switch
         {
-            Claimed => task with { Occupant = Read<Claim>(), Status = "working" },
+            Staffing => task with { Status = "staffing" },
+            Copied => task with { Copy = Read<CopyLease>() },
+            Claimed => task with { Holder = change.Body, Status = "working" },
             Noted => task with { Notes = task.Notes.Insert(0, Read<Note>()) },
             Changed => task with { Status = change.Body },
-            Released => task with { Occupant = null, Status = change.Body },
+            Released => task with { Holder = null, Status = "ready" },
+            Returning => task with { Holder = null, Status = "returning", ReturnTo = change.Body },
+            Returned => task with { Copy = null, Status = task.ReturnTo!, ReturnTo = null },
             _ => throw new ArgumentException(change.Kind),
         };
     }

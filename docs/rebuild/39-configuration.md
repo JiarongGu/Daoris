@@ -231,7 +231,7 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   replacement requires the composition, including a grant preview. A refusal names the first
   matching kernel kind in declaration order, then the first service kind in ordinal order.
   It also rejects
-  exact runtime wake, reset and park kinds and Work's return retry because a role question can publish an exact kind.
+  exact runtime wake, reset and park kinds because a role question can publish an exact kind.
   A glob such as `work.*` can cover those spellings safely. Direct notices bypass groups.
   Two role queues can still overlap. [Each group can take the request](40-bus.md#requests-answers-and-notices),
   but only the first ending wins.

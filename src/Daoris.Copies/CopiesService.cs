@@ -11,7 +11,7 @@ public sealed partial class CopiesService
     sealed record Request(string Repository, string Task, string Branch, string? Commit);
     sealed record Release(string Id);
     sealed record Occupant(CopyLease Copy, string? Identity = null, CopyReturn? Return = null, TimeSpan? Creation = null,
-        long? Holder = null);
+        long? Holder = null, bool TaskOwned = false);
 
     readonly Dictionary<string, (string Kind, Occupant State)> occupants = [];
     readonly RecordWrites writes;
@@ -42,7 +42,7 @@ public sealed partial class CopiesService
         {
             var message = read.Message.Message;
             var state = JsonSerializer.Deserialize<Occupant>(message.Body, Wire)!;
-            // Kernel open ends every earlier consumer. Reopening Copies alone leaves current holders alive.
+            // A new kernel ends consumer leases. Work returns a task copy explicitly.
             if (message.Kind == Held && read.Message.Seq <= boot) state = state with { Holder = null };
             service.Fold(message.Kind, state);
         }
@@ -53,7 +53,7 @@ public sealed partial class CopiesService
         // No other request can arrive during recovery. A failed external act stays owed.
         foreach (var (kind, state) in service.occupants.Values.ToArray())
         {
-            if (kind == Removed || state.Holder is not null) continue;
+            if (kind == Removed || kind == Held && (state.TaskOwned || state.Holder is not null)) continue;
             until.ThrowIfCancellationRequested();
             await service.CleanupAsync(state.Copy.Id);
         }
@@ -168,7 +168,11 @@ public sealed partial class CopiesService
             await trees.PrepareAsync(copy, identity, ct);
             await CheckBudgetAsync(ct);
             ct.ThrowIfCancellationRequested();
-            await RecordAsync(Held, state with { Creation = writes.Clock.GetElapsedTime(began), Holder = read.Message.From }, read);
+            var task = message.Kind == Take && read.Sender is { Parent: null } sender && sender.Attrs["service"] is Value.Text("work");
+            await RecordAsync(Held, state with
+            {
+                Creation = writes.Clock.GetElapsedTime(began), TaskOwned = task, Holder = task ? null : read.Message.From,
+            }, read);
         }
         catch
         {

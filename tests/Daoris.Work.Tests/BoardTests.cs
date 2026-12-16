@@ -327,6 +327,11 @@ public sealed class BoardTests : IAsyncLifetime
     async Task Returned(string lease)
     {
         var back = await Take(copies, CopiesService.Return);
+        await AcceptReturn(back, lease);
+    }
+
+    async Task AcceptReturn(Read back, string lease)
+    {
         Assert.Equal(lease, JsonElement.Parse(back.Message.Message.Body).GetProperty("id").GetString());
         await Answer(copies, back, new("copies.done@1", lease)
             { Body = JsonSerializer.Serialize(new CopyReturn(lease, null, ["ignored"], "pending"), Wire) });
@@ -392,8 +397,10 @@ public sealed class BoardTests : IAsyncLifetime
         await Answer(runtime, await StartIn("one"), new(Refused, task) { Text = "busy" });
         await retry;
         await Ask("status", new { task, status = "abandoned" });
+        var back = await Take(copies, CopiesService.Return);
+        await window.SendAdmittedAsync(new("copies.done@1", "one") { About = work.Consumer, Re = back.Message.Seq });
         await Unheld(task, "returning");
-        await Returned("one");
+        await AcceptReturn(back, "one");
         await Unheld(task, "abandoned");
     }
 }

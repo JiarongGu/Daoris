@@ -46,6 +46,19 @@ public sealed partial class RuntimeService
         var place = new Place(Text(m, "workspace"), Text(m, "repository"), Text(m, "room"));
         var start = new SessionFact.Requested(id, Text(m, "role")!, place, folder, m.Body, ConfigurationService.RequestedCast(m), OnLimit: onLimit)
         { Lease = Text(m, "lease") };
+        // The managed tree includes setup, idle copies and trash, even with no writer.
+        // Only Work can present a lease, and only for that exact checkout.
+        var root = $"{home}/copies";
+        var names = table.Writers.KeyComparer;
+        var managed = folder.Length >= root.Length && names.Equals(folder[..root.Length], root)
+            && (folder.Length == root.Length || folder[root.Length] == '/');
+        if ((managed || start.Lease is not null) &&
+            (start.Lease is not { Length: > 0 } lease || lease.Contains('/') ||
+             !names.Equals(folder, $"{root}/{lease}") || From(read.Sender!) != ServicePrefix + "work"))
+        {
+            await AnswerAsync(read, Refusal(m, "a managed checkout needs its task lease from Work")).ConfigureAwait(false);
+            return;
+        }
         if (start.Lease is not null && read.Message.Seq <= handle.AtOpen(new(Requests)).Through)
         {
             await AnswerAsync(read, Refusal(m, "the folder lease ended at restart")).ConfigureAwait(false);

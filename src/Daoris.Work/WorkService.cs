@@ -12,6 +12,7 @@ public sealed partial class WorkService
 {
     readonly RecordWrites writes;
     readonly Board board = new();
+    Attempt? interrupted;
     Handle Handle => writes.Handle;
     static JsonSerializerOptions Wire => JsonSerializerOptions.Web;
     WorkService(RecordWrites writes) => this.writes = writes;
@@ -27,19 +28,25 @@ public sealed partial class WorkService
     {
         var service = new WorkService(new(handle, clock, lease, TimeSpan.FromMilliseconds(100)));
         const string watch = "work.facts";
-        var through = await handle.DeclareAndJoinAsync(watch,
-            [.. Member.Publications, Requested, Closed, Became, CopiesService.Take, Start], fromStart: true, until);
-        while (await handle.ReadThroughAsync(watch, through).WaitAsync(until) is { } read)
+        service.replayThrough = await service.writes.RetryAsync(() => handle.DeclareAndJoinAsync(watch,
+            [.. Member.Publications, Requested, Closed, Became, CopiesService.Take, Start], fromStart: true, until), until);
+        while (await handle.ReadThroughAsync(watch, service.replayThrough).WaitAsync(until) is { } read)
         {
             var message = read.Message.Message;
             if (message.Kind is CopiesService.Take or Start)
             {
-                if (read.Message.From == handle.Consumer) service.pending = message;
+                if (service.interrupted is { } attempt && read.Message.From == attempt.Sender) attempt.Request = message;
             }
-            else if (Member.Publications.Contains(message.Kind)) service.Fold(message, read.Message.Seq);
-            else service.Observe(SessionFact.Read(message));
+            else if (Member.Publications.Contains(message.Kind))
+            {
+                if (message.Kind == Staffing) service.interrupted = new(service.board.Find(message.Subject)!, read.Message.From);
+                if (message.Kind is Claimed or Released or Returning && service.interrupted?.Before.Id == message.Subject)
+                    service.interrupted = null;
+                service.Fold(message, read.Message.Seq);
+            }
+            else service.Observe(SessionFact.Read(message), read.Pos);
         }
-        await handle.DeclareAndJoinAsync(Member.Name, Member.Served, 1, lease, until: until);
+        await service.writes.RetryAsync(() => handle.DeclareAndJoinAsync(Member.Name, Member.Served, 1, lease, until: until), until);
         return service;
     }
 
@@ -49,23 +56,19 @@ public sealed partial class WorkService
     {
         try
         {
-            if (pending is { } attempt) await RecoverAsync(attempt);
-            foreach (var tree in families.Values.Distinct().ToArray()) await SettleAsync(tree);
+            if (interrupted is { } attempt) await RecoverAsync(attempt);
+            interrupted = null;
+            foreach (var task in board.Latest) await SettleAsync(task.Id);
             while (await Handle.ReadAsync() is { } read)
             {
                 using var attachment = read.Attachment;
                 var message = read.Message.Message;
                 if (read.Receipt == 0)
                 {
-                    if (message.Kind is Requested or Closed or Became && Observe(SessionFact.Read(message)) is { } tree)
-                        await SettleAsync(tree);
+                    if (message.Kind is Requested or Closed or Became && Observe(SessionFact.Read(message), read.Pos) is { } id)
+                        await SettleAsync(id);
                 }
-                else if (!read.Request)
-                {
-                    if (message.Kind == Retry && read.Message.From == Handle.Consumer)
-                        await ReturnAsync(message.Subject, message.Body.Length == 0 ? null : message.Body);
-                    await writes.RetryAsync(() => Handle.Acknowledge(read.Receipt));
-                }
+                else if (!read.Request) await NoticeAsync(read);
                 else
                 {
                     try { await ServeAsync(read); }
@@ -106,7 +109,7 @@ public sealed partial class WorkService
         else
         {
             var session = author.StartsWith(SessionPrefix, StringComparison.Ordinal) ? author[SessionPrefix.Length..] : null;
-            var own = session is null ? null : families.GetValueOrDefault(session);
+            var own = session is null ? null : Own(session, read.Pos);
             id = input.TryGetProperty("task", out _) ? Field("task") : own?.Task ?? throw new Refusal("Name a task.");
             var task = board.Find(id) ?? throw new Refusal($"No task {id}.");
             switch (name)
@@ -117,14 +120,16 @@ public sealed partial class WorkService
                 case "status" when !input.TryGetProperty("status", out _):
                     await AnswerAsync(read, task);
                     return;
+                case "status" when Field("status") == "abandoned" && task.Status == "ready" && session is null:
+                    change = new(task.Copy is null ? Changed : Returning, id) { Body = "abandoned" };
+                    break;
                 case "status":
-                    if (task.Holder is null || families[task.Holder].Ended || session is not null && own?.Root != task.Holder)
+                    if (task.Holder is null || session is not null && own?.Root != task.Holder)
                         throw new Refusal("Report progress on a live claim of your own.");
                     change = new(Changed, id) { Body = Field("status") };
                     break;
-                case "claim" when task.Status == "ready" && task.Holder is null:
-                    var claim = await StaffAsync(read, task);
-                    change = new(Claimed, id) { Body = JsonSerializer.Serialize(claim, Wire) };
+                case "claim" when task.Status == "ready" && !writers.ContainsKey(id):
+                    change = new(Claimed, id) { Body = await StaffAsync(read, task) };
                     break;
                 default:
                     throw new Refusal($"Task {id} is already {task.Status}.");
@@ -132,6 +137,7 @@ public sealed partial class WorkService
         }
         change = change with { Re = seq, Attrs = Attrs.None.With("author", author) };
         await AnswerAsync(read, board.After(change), change);
+        if (change.Kind == Returning) await SettleAsync(id);
     }
 
     async Task AnswerAsync(Read read, object result, Message? change = null)

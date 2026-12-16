@@ -15,8 +15,8 @@ alone. Its requests stay callable under the caller's permissions.
 ## Work
 
 [Work](../../src/Daoris.Work/WorkService.cs) owns each repository's tasks and starts their
-[sessions](41-runtime.md). Home also keeps its direct start for a session in a folder
-the person chose. The [board](../../src/Daoris.Work/Board.cs) folds the same task facts on
+[sessions](41-runtime.md). Home can start a session directly outside the home's managed
+`copies` tree. The [board](../../src/Daoris.Work/Board.cs) folds the same task facts on
 the service and in [Home](46-thin-window.md#one-stream-of-rows). The latest change comes
 first, including when several changes have the same clock reading. Expand a task for its
 brief and notes, newest first.
@@ -33,33 +33,33 @@ a fresh key per operation and the JSON object as the body. Retry with the same k
 |---|---|---|
 | `act.open@1` | Logical `repository`, main checkout `folder` in Hal form, local source `branch`, `title`, `brief`, `role` and optional `workspace` | A ready task. Its id is the opening request's sequence as text. Equal titles are independent. |
 | `act.board@1` | `repository` | That repository's tasks with status, holder and attributed notes |
-| `act.claim@1` | `task` id | Starts the task's role in a fresh copy. The new session holds the task. |
-| `act.status@1` | `task` and optional `status` | Read the task, or report `working` or `done` on a live claim. A session can report only on its own claim. |
+| `act.claim@1` | `task` id | Starts the task's role in its copy. The new session holds the task. |
+| `act.status@1` | `task` and optional `status` | Read the task, or report `working`, `done` or `abandoned`. Sessions report on their own live claim. The owner can also abandon a ready task. |
 | `act.note@1` | `task` and `text` | Append the words verbatim. The runtime's sender stamp identifies the author. |
 
 On `status` and `note`, writers and helpers can omit `task` for their own claim.
 `status({})` therefore finds the task even when another one has the same brief.
-The sender comes from the kernel's take. A caller cannot supply an author.
+The kernel stamps the sender. A note admitted during the claim keeps that association
+even if Work replays the writer's end before taking the note.
 
-One taking group orders staffing against other edits. Take a copy with an attempt name
-formed from the task id and claim request sequence. Copies retains the previous
-branch until landing, so a second attempt needs its own branch. Start the session
-with the copy path and occupant id as its folder and lease. The accepted start is the
-claim. A refused start returns the unused copy. No separate lock outlives the session.
-A helper shares the writer's claim. [The runtime](41-runtime.md#following-one-session)
-bars a second writer even when a session has given up its place on the machine.
+- **Copy per task.** First staffing takes a checkout. Later sessions, including fixes,
+  reuse it across stops, failures and restarts. A refused first start returns its unused copy.
+- **Claim per session.** An accepted start holds the task until that session closes or
+  stops. Helpers can delay the next writer or the return, never the release of the claim.
+- **Return per task.** A successful hand-back marked `done` or abandonment leaves the task
+  `returning` without a holder. Copies' first acceptance suffices even with cleanup pending.
 
-Mark the task `done` before handing back. Status alone never releases a claim.
-Once the writer and its last helper have ended, return the occupant through Copies.
-The first accepted return suffices even with cleanup pending. Failure, Stop or a close
-without a finish sends the task back to ready. A successful finish leaves it done.
-An unanswered return remains owed. Work retries it on a timer or on replay.
+One taking group orders staffing against other edits. Key each attempt by task id and
+claim request sequence. A new checkout needs that distinct branch name because Copies
+retains returned branches. Record the copy before starting with its path and occupant id
+as folder and lease. Only Work can start a root there. Failure, Stop or a close without
+a finish leaves the task ready. A refused later start keeps the existing copy.
 
-Commit a change with its answer. If the caller withdraws after the session started,
-keep the claim. Reopening Work in the same kernel rejoins an interrupted take or
-start by key before accepting another claim. On kernel restart the runtime ends
-unfinished leased sessions before Copies recovers their worktrees. Both services
-refuse queued requests for expired leases.
+Commit a change with its answer. Withdrawal cannot undo an accepted start. Replay
+rejoins an interrupted take or start by key. Work keeps reading the board while waiting
+for returns, retries unanswered requests and resumes every return from its task record.
+An unused copy's return leaves the task ready. A new kernel ends unfinished leased
+sessions and refuses stale starts. Task copies stay with their tasks.
 
 Put standing repository and role instructions in the [settings block](39-configuration.md#the-settings).
 Work sends only the task's brief at start. The first successful preparation pins the
@@ -123,10 +123,11 @@ checkout's committed `daoris.json`. Copy only relative files through no link on 
 that Git ignores and leaves untracked in the new checkout. Run optional `copies.setup`
 (an array of program name and arguments) there through [Hal](38-hal-service.md). Verify
 branch and commit again. A proof must still be detached with both index and tracked
-files matching the candidate. Commit the held fact, including the caller's consumer id,
-and the answer together. A successful handoff takes precedence over late cancellation.
-Return the copy through the usual path when its holder ends. A kernel restart ends all
-previous holders. Reopening Copies alone preserves leases held by live consumers.
+files matching the candidate. Commit the held fact and the answer together. A successful
+handoff takes precedence over late cancellation. Work's task checkouts survive a kernel
+restart until Work returns them. Other leases record their caller's consumer id and
+return when that consumer ends, including at kernel restart. Reopening Copies alone
+preserves live leases.
 
 Accept every return. Record and answer the release immediately. **Delete only what a
 verified save covers.** Pending means Work and Delivery can release their claims and

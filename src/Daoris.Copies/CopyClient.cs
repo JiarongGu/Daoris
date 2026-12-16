@@ -15,30 +15,36 @@ public sealed class CopyRefusedException(string reason) : Exception(reason);
 public sealed class CopyClient(Handle caller)
 {
     public Task<CopyLease> TakeAsync(CopyRequest ask, string key, DateTimeOffset by, CancellationToken until) =>
-        Call<CopyLease>(CopiesService.Take, ask.Task, ask, key, by, until);
+        Call<CopyLease>(Request(CopiesService.Take, ask.Task, ask, key, by), until);
 
     public Task<CopyLease> ProofAsync(CopyRequest ask, string commit, string key, DateTimeOffset by, CancellationToken until) =>
-        Call<CopyLease>(CopiesService.Proof, ask.Task, new { ask.Repository, ask.Task, ask.Branch, commit }, key, by, until);
+        Call<CopyLease>(Request(CopiesService.Proof, ask.Task, new { ask.Repository, ask.Task, ask.Branch, commit }, key, by), until);
 
     /// <summary>The first answer releases the occupant before cleanup. Another call reports
     /// the last outcome and starts a new attempt if cleanup remains pending.</summary>
     public Task<CopyReturn> ReturnAsync(string id, DateTimeOffset by, CancellationToken until) =>
-        Call<CopyReturn>(CopiesService.Return, id, new { id }, null, by, until);
+        Call<CopyReturn>(ReturnRequest(id, by), until);
+
+    /// <summary>Send this directly to receive the answer in the caller's usual read loop.</summary>
+    public static Message ReturnRequest(string id, DateTimeOffset by) =>
+        Request(CopiesService.Return, id, new { id }, null, by);
 
     public Task<CopyUsage> UsageAsync(DateTimeOffset by, CancellationToken until) =>
-        Call<CopyUsage>(CopiesService.Usage, "copies", new { }, null, by, until);
+        Call<CopyUsage>(Request(CopiesService.Usage, "copies", new { }, null, by), until);
 
-    async Task<T> Call<T>(string kind, string subject, object body, string? key, DateTimeOffset by, CancellationToken until)
+    static Message Request(string kind, string subject, object body, string? key, DateTimeOffset by) => new(kind, subject)
     {
-        var answer = await caller.CallAsync(new(kind, subject)
-        {
-            Request = true, Deadline = by, Key = key is null ? null : $"{kind}/{key}",
-            Body = JsonSerializer.Serialize(body, JsonSerializerOptions.Web),
-        }, cancel: until);
+        Request = true, Deadline = by, Key = key is null ? null : $"{kind}/{key}",
+        Body = JsonSerializer.Serialize(body, JsonSerializerOptions.Web),
+    };
+
+    async Task<T> Call<T>(Message request, CancellationToken until)
+    {
+        var answer = await caller.CallAsync(request, cancel: until);
         answer.Attachment?.Dispose();
         // A committed handoff belongs to the caller even if its token fired on the way back.
         if (answer.Reply?.Message is { Kind: CopiesService.Done } reply &&
-            (kind is CopiesService.Take or CopiesService.Proof || !until.IsCancellationRequested))
+            (request.Kind is CopiesService.Take or CopiesService.Proof || !until.IsCancellationRequested))
             return JsonSerializer.Deserialize<T>(reply.Body, JsonSerializerOptions.Web)!;
         until.ThrowIfCancellationRequested();
         throw new CopyRefusedException(answer.Reply?.Message.Text ?? answer.Reason ?? answer.Word ?? "Copies did not answer");

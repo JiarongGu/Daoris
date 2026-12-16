@@ -22,6 +22,7 @@ public sealed class SnapshotTests
                 """ });
         Assert.Equal(["task/b", "task/a"], views.Open(new("home")).Rows.Single(r => r.Id == "board").Children);
         fold(new("task.claimed@1", "a") { Body = "12" });
+        Assert.Equal(["task/a", "task/b"], views.Paint()!.Upsert.Single(r => r.Id == "board").Children);
         fold(new("task.noted@1", "b") { Body = """{"author":"person","text":"intervening"}""" });
         Assert.Equal(["task/b", "task/a"], views.Paint()!.Upsert.Single(r => r.Id == "board").Children);
         fold(new("task.noted@1", "a") { Body = """{"author":"session:14","text":"check {this}"}""" });
