@@ -9,7 +9,7 @@ using Daoris.Hal.Windows;
 /// the stop signal's verb, it is the helper (<see cref="Daoris.Hal.Windows.Breaker"/>), as a host composing the platform is.</summary>
 static class Program
 {
-    static int Main(string[] args)
+    static async Task<int> Main(string[] args)
     {
         if (Breaker.Asked(args)) return Breaker.Run(args);   // started again as the stop signal's helper
         if (args is not [var mode, var program, .. var arguments]) return 2;
@@ -22,21 +22,25 @@ static class Program
             var inner = group.OpenGroup();
             foreach (var scope in new IProcesses[] { processes, processes, group, group, inner, inner })
                 Console.WriteLine(((StartResult.Started)scope.Start(spec)).Tree.Id);
-            Console.In.ReadLine();
+            await Console.In.ReadLineAsync().WaitAsync(TimeSpan.FromMinutes(2));
             return 0;
         }
         if (mode == "starts")
         {
             var group = processes.OpenGroup();
             IProcesses[] places = [processes, group, group.OpenGroup(), processes];
-            using var each = new CountdownEvent(places.Length);
+            var first = new List<Task>();
             foreach (var place in places)
+            {
+                var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                first.Add(started.Task);
                 new Thread(() =>
                 {
-                    for (var started = 0; ; )
-                        if (place.Start(spec) is StartResult.Started && ++started == 1) each.Signal();
+                    for (; ; )
+                        if (place.Start(spec) is StartResult.Started) started.TrySetResult();
                 }) { IsBackground = true }.Start();
-            each.Wait();
+            }
+            await Task.WhenAll(first).WaitAsync(TimeSpan.FromMinutes(2));
             Environment.Exit(0);
         }
         return 2;

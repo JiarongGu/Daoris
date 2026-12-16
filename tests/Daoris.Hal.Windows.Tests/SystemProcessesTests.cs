@@ -151,16 +151,27 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
         await grandchild.WaitForExitAsync().WaitAsync(Bound);   // the system ends it as the program ends
     }
 
-    [Fact]
-    public void A_quiet_job_releases_a_signalled_handle_without_another_join()
+    sealed class Signal() : EventWaitHandle(false, EventResetMode.ManualReset)
     {
-        using var signal = new ManualResetEvent(false);
+        public TaskCompletionSource Released { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+            if (disposing) Released.TrySetResult();
+        }
+    }
+
+    [Fact]
+    public async Task A_quiet_job_releases_a_signalled_handle_without_another_join()
+    {
+        using var signal = new Signal();
         var handle = signal.SafeWaitHandle;
         using var exits = new SystemProcesses.JobExits(_ => signal);
         exits.Joined(1);
         Assert.False(handle.IsClosed);
         signal.Set();
-        Assert.True(SpinWait.SpinUntil(() => handle.IsClosed, TimeSpan.FromSeconds(3)));
+        await signal.Released.Task.WaitAsync(Bound);
+        Assert.True(handle.IsClosed);
     }
 
     [Fact]
@@ -203,7 +214,7 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
         Assert.False(grandchild.HasExited);
 
         await group.DisposeAsync().AsTask().WaitAsync(Bound);
-        var gone = grandchild.WaitForExit(0);
+        var gone = grandchild.HasExited;
         await grandchild.WaitForExitAsync().WaitAsync(Bound);   // clean up even on an early answer
         Assert.Equal((true, 0), (gone, group.Measure().Processes));
     }

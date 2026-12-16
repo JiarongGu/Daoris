@@ -281,59 +281,43 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
     [Fact]
     public async Task A_folder_swapped_for_a_link_while_its_tree_is_deleted_leads_the_delete_nowhere_outside()
     {
-        const int many = 500;
-        var outside = scratch.Sub("outside");   // what a program in the tree would have Daoris delete for it
-        Directory.CreateDirectory(outside);
-        var inside = Path.Combine(scratch.Sub("tree"), "a");
-        Directory.CreateDirectory(inside);
-        for (var i = 0; i < many; i++)
+        var outside = Directory.CreateDirectory(scratch.Sub("outside")).FullName;
+        var inside = Directory.CreateDirectory(Path.Combine(scratch.Sub("tree"), "a")).FullName;
+        File.WriteAllText(Path.Combine(outside, "same"), "outside");
+        File.WriteAllText(Path.Combine(inside, "same"), "inside");
+        var moved = scratch.Sub("moved");
+        var swapped = false;
+        var files = new SystemFiles
         {
-            File.WriteAllText(Path.Combine(outside, $"f{i}"), "not the tree's");
-            File.WriteAllText(Path.Combine(inside, $"f{i}"), "the tree's");   // the same names
-        }
-        var swapped = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var swapper = new Thread(() =>   // a thread of its own, so the swap comes the moment the walk is inside `a`
-        {
-            try
+            Listed = name =>
             {
-                var (first, until) = (Path.Combine(inside, "f0"), DateTime.UtcNow + Bound);
-                while (File.Exists(first) && DateTime.UtcNow < until) { }
-                while (DateTime.UtcNow < until)
-                {
-                    try { Directory.Move(inside, inside + "-moved"); }
-                    catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
-                    Directory.CreateSymbolicLink(inside, outside);   // where the walk saw a folder, a link now (needs developer mode)
-                    var left = Directory.EnumerateFiles(inside + "-moved").Count();   // what the walk still had to take
-                    swapped.SetResult(left);
-                    return;
-                }
-                swapped.SetResult(-1);
-            }
-            catch (Exception e) { swapped.TrySetException(e); }   // told to the test, never left to end the host
-        }) { IsBackground = true };
-        swapper.Start();
-        var deleting = new SystemFiles().DeleteAsync(Paths.FromSystem(scratch.Path) / "tree", tree: true).AsTask();
-        await Task.WhenAll(deleting, swapped.Task).WaitAsync(Bound);   // both ended, either's fault told, before the scratch goes
-        Assert.True(await swapped.Task > 0, "the swap came while the walk still had files of `a` to take");
-        Assert.Equal(many, Directory.EnumerateFiles(outside).Count());   // CVE-2022-21658's race: nothing outside is reached
+                if (name != "a") return;
+                Directory.Move(inside, moved);
+                Directory.CreateSymbolicLink(inside, outside);
+                swapped = true;
+            },
+        };
+        await files.DeleteAsync(Paths.FromSystem(scratch.Path) / "tree", tree: true).AsTask().WaitAsync(Bound);
+        Assert.True(swapped);
+        Assert.False(Directory.Exists(moved));   // the open folder and its listed file went by handle
+        Assert.Equal("outside", File.ReadAllText(Path.Combine(outside, "same")));
         Assert.False(Directory.Exists(scratch.Sub("tree")));
     }
 
     [Fact]
-    public void A_tree_deleted_on_a_thread_of_small_stack_costs_no_frame_a_level()
+    public async Task A_tree_deleted_on_a_thread_of_small_stack_costs_no_frame_a_level()
     {
         // 500 folders deep: a walk costing a frame a level overflows a 64 KiB thread by 300 levels (measured, a minimal
         // frame) and takes the host down; the walk keeps its own stack.
         Directory.CreateDirectory(@"\\?\" + scratch.Sub("tree") + string.Concat(Enumerable.Repeat(@"\a", 499)));
-        Exception? refused = null;
+        var deletion = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
         var deleting = new Thread(() =>
         {
-            try { new SystemFiles().DeleteAsync(Paths.FromSystem(scratch.Path) / "tree", tree: true).AsTask().GetAwaiter().GetResult(); }
-            catch (Exception e) { refused = e; }
-        }, maxStackSize: 64 * 1024);
+            try { deletion.SetResult(new SystemFiles().DeleteAsync(Paths.FromSystem(scratch.Path) / "tree", tree: true).AsTask()); }
+            catch (Exception error) { deletion.SetException(error); }
+        }, maxStackSize: 64 * 1024) { IsBackground = true };
         deleting.Start();
-        Assert.True(deleting.Join(Bound));
-        Assert.Null(refused);
+        await deletion.Task.Unwrap().WaitAsync(Bound);
         Assert.False(Directory.Exists(scratch.Sub("tree")));
     }
 

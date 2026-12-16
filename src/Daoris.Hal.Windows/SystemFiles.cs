@@ -12,6 +12,9 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
 
     public SystemFiles() : this(TimeProvider.System) { }
 
+    /// <summary>Raised after a child folder has been listed by handle, before any of its entries are taken.</summary>
+    internal Action<string>? Listed { get; init; }
+
     internal static string Native(FilePath path)
     {
         try { return WindowsPaths.Verbatim(path); }
@@ -186,7 +189,7 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         {
             if (Attributes(path, native) is not { } now) return 0;   // gone meanwhile
             if (now.HasFlag(FileAttributes.Directory) != folder) return Unlinking.Changed;
-            return folder && tree ? Unlinking.Pass(native, ct) : Unlinking.Entry(native, ignoreReadOnly: false, folder);
+            return folder && tree ? Unlinking.Pass(native, ct, Listed) : Unlinking.Entry(native, ignoreReadOnly: false, folder);
         }, code => code != Unlinking.Changed && (folder && tree
             ? Attributes(path, native) is not null
             : code is SharingViolation or AccessDenied && Attributes(path, native) is { } held && !held.HasFlag(FileAttributes.ReadOnly)), ct);

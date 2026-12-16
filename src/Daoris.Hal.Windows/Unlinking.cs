@@ -7,7 +7,7 @@ namespace Daoris.Hal.Windows;
 static class Unlinking
 {
     /// <summary>Zero once the tree is gone, else the first refusal that tells why; a root that is no folder now is <see cref="Changed"/> and stays.</summary>
-    public static int Pass(string tree, CancellationToken ct = default)
+    public static int Pass(string tree, CancellationToken ct = default, Action<string>? listedFolder = null)
     {
         ct.ThrowIfCancellationRequested();   // before the root, which a link as itself would lose at once
         var cause = 0;
@@ -36,7 +36,7 @@ static class Unlinking
                         entry.Dispose();
                         Note(error);
                     }
-                    else if (listed) Visit(entry);
+                    else if (listed) Visit(entry, next.Name);
                     else   // one listed as a file is never walked, whatever it has become
                         using (entry) Note(Unlink(entry, ignoreReadOnly: true));
                 }
@@ -55,10 +55,11 @@ static class Unlinking
             if (cause == 0 && error is not (0 or NotFound or PathNotFound or DirNotEmpty)) cause = error;
         }
 
-        void Visit(SafeFileHandle folder)
+        void Visit(SafeFileHandle folder, string? name = null)
         {
-            if (Walkable(folder, Note)) walking.Push((folder, new Queue<(string, FileAttributes)>(Names(folder, Note))));
-            else Finish(folder);
+            if (!Walkable(folder, Note)) { Finish(folder); return; }
+            walking.Push((folder, new Queue<(string, FileAttributes)>(Names(folder, Note))));
+            if (name is not null) listedFolder?.Invoke(name);
         }
 
         void Finish(SafeFileHandle folder)
