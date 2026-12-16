@@ -423,29 +423,50 @@ public sealed class DeliveryTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("running")]
-    [InlineData("passed")]
-    public async Task An_expired_grant_cannot_certify_a_run_across_a_rolled_back_write(string state)
+    [InlineData("running", false)]
+    [InlineData("passed", false)]
+    [InlineData("passed", true)]
+    public async Task A_stop_or_expiry_prevents_certification_across_a_rolled_back_write(string state, bool stop)
     {
         programs.Register("verify", (_, _) => Task.FromResult(0));
-        store.RollBack = m => m.Kind == DeliveryService.Checked && JsonElement.Parse(m.Body).GetProperty("state").GetString() == state;
+        var retry = TimeSpan.FromMilliseconds(100);
+        store.RollBack = m =>
+        {
+            if (m.Kind != DeliveryService.Checked || JsonElement.Parse(m.Body).GetProperty("state").GetString() != state) return false;
+            // Make expiry precede the retry, regardless of when its continuation runs.
+            if (!stop) clock.Now += TimeSpan.FromMinutes(1) - retry / 2;
+            return true;
+        };
         await Submit(11);
         await Pin();
         var path = await Proof();
-        await clock.UntilWaiting(clock.Now + TimeSpan.FromMilliseconds(100), Until);
+        await store.Lost.Task.WaitAsync(Until);
+        await clock.UntilWaiting(clock.Now + retry, Until);
         if (state == "running") Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), row => row.Kind == HalProtocol.Start);
-        clock.Now += TimeSpan.FromMinutes(1);
+        if (stop)
+        {
+            await work.SendAdmittedAsync(new("task.cancelled@1", "1") { Re = 11 });
+            await Submit(12, refused: true); // The reader has processed the stop. Copies still owes the return.
+        }
+        clock.Now += retry;
         Assert.Equal(path, await Return());
         Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), row => row.Kind == DeliveryService.Checked &&
             JsonElement.Parse(store.Get(row.Seq)!.Message.Body).GetProperty("state").GetString() == "passed");
-        await Fresh(path);
+        if (stop)
+        {
+            Assert.True(JsonElement.Parse((await Fact("notRun")).Body).GetProperty("interrupted").GetBoolean());
+            Assert.Equal("stopped", (await Fact()).Body);
+        }
+        else await Fresh(path);
     }
 
     [Fact]
     public async Task Replay_returns_an_interrupted_run_and_proves_the_requirement_in_a_fresh_copy()
     {
+        var launched = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         programs.Register("verify", async (_, killed) =>
         {
+            launched.SetResult();
             await new TaskCompletionSource().Task.WaitAsync(killed);
             return 0;
         });
@@ -453,6 +474,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         await Pin();
         var path = await Proof();
         await Fact("running");
+        await launched.Task.WaitAsync(Until);
         await Close();
         await InitializeAsync();
         Assert.Equal(path, await Return());
@@ -481,8 +503,11 @@ public sealed class DeliveryTests : IAsyncLifetime
         await serving.WaitAsync(Until);
         await work.SendAdmittedAsync(new("task.cancelled@1", "1") { Re = 11 });
         await Start(kernel.Attach(delivery.Consumer));
-        Assert.Equal("stopped", (await Fact()).Body);
+        var outcome = await Fact();
+        Assert.Equal("stopped", outcome.Body);
         Assert.True(take.Ended.IsCancellationRequested);
+        Assert.Contains("interrupted", outcome.Text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("not run", outcome.Text, StringComparison.OrdinalIgnoreCase);
     }
 
     [Theory]
