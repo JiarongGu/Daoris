@@ -210,9 +210,10 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   A queue is one name across the settings: one the machine declares is shared by the sessions of every
   workspace whose role serves it, and the runtime is given no work filtered by place. A queue's kind is fixed under its
   name for as long as the record keeps the group, since the kernel refuses a group made again with other kinds (a new
-  subscription is a new group): a declaration the kernel refuses is told `config.rejected@1`, its subject the group,
-  with the kernel's sentence, and a prepare whose role serves that queue is refused with it; to read another kind a
-  setting names a new queue. Its takes hold configuration's lease, which the session's
+  subscription is a new group). Configuration reports a refusal as `config.rejected@1` with the group and
+  the kernel's sentence unless startup was cancelled during the declaration. A prepare whose role serves that
+  queue is refused with that sentence. To read another kind a setting names a new queue.
+  Its takes hold configuration's lease, which the session's
   runtime renews, and it lets as many be taken at once as the kernel lets a group hold: each member takes only when it
   reads, and how many sessions read at once is bounded where sessions are admitted. Rejected: a limit of one, under
   which one session of the role would work at a time. Who may put work into a queue is the gate's to judge, by the

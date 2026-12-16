@@ -130,7 +130,11 @@ sealed class Sessions(Handle handle, TimeSpan lease)
                 Body = JsonSerializer.Serialize(new { name = Group(queue), kinds = new[] { kind }, limit = int.MaxValue, lease = (long)lease.TotalMilliseconds, startAtCommit = true }),
             }).ConfigureAwait(false);
             queues[queue] = (kind, sent.Verdict == Verdict.Admitted ? null : $"queue {queue} is not declared: {sent.Reason}");
-            if (queues[queue].Refused is { } why) await handle.SendAdmittedAsync(new Message(ConfigurationService.Rejected, Group(queue)) { Text = why }).ConfigureAwait(false);
+            if (queues[queue].Refused is { } why)
+            {
+                until.ThrowIfCancellationRequested();
+                await handle.SendAdmittedAsync(new Message(ConfigurationService.Rejected, Group(queue)) { Text = why }).ConfigureAwait(false);
+            }
         }
     }
 

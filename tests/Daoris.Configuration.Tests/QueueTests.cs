@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Daoris.Kernel;
 using Daoris.Runtime.Protocol;
+using Daoris.Testing;
 using Xunit;
 using static Daoris.Configuration.ConfigurationService;
 
@@ -51,6 +52,26 @@ public sealed class QueueTests
 
         Assert.Null(rig.Store.Ending(work.Seq));
         Assert.Equal(work.Seq, (await session.ReadAsync().WaitAsync(Patience.Token))!.Message.Seq);
+    }
+
+    [Fact]
+    public async Task Cancellation_during_a_refused_declaration_prevents_a_rejection_commit()
+    {
+        await using var rig = await Running();
+        var sessions = new Sessions(rig.Config, FakeClock.Lease);
+        using var until = new CancellationTokenSource();
+        var declaring = rig.Store.Hold(c => c.Messages.Any(m => m.Message.Kind == Kinds.GroupCreate));
+        var changed = SettingsFile.Read(Reviews.Replace(Work, "work.other@1"), Scope.Machine);
+        var opening = sessions.DeclareAsync([changed], until.Token);
+        try
+        {
+            await declaring;
+            until.Cancel();
+        }
+        finally { rig.Store.Go(); }
+        var failure = await Record.ExceptionAsync(() => opening.WaitAsync(Patience.Token));
+        Assert.DoesNotContain(rig.Record(), m => m.Message.Kind == Rejected);
+        Assert.IsAssignableFrom<OperationCanceledException>(failure);
     }
 
     [Fact]
