@@ -214,6 +214,7 @@ sealed class SessionRows(F.Requested start, DateTimeOffset since)
         {
             if (!rows.TryGetValue($"{id}/entry/{n}", out var row)) continue;
             Words? state = queued.Contains(n) ? new("status.queued") : offered.Contains(n) ? new("status.offered")
+                : fact is F.Taken taken && taken.Entry == n ? new("status.steered")
                 : session.Delivered.Contains(n) ? new("status.taken") : fact is F.Closed ? new("status.notDelivered") : null;
             if (row.State != state) Put(Touch(row) with { State = state });
         }

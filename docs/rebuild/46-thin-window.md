@@ -106,7 +106,7 @@ timeout or refusal needs another open before changes can apply. Coalesce renders
 | Attempt and run | Effective hashes on [opening](41-runtime.md#following-one-session), cast, pin, launch and exit. A directly opened helper has no separate hashes. A move shows the combined settings. Parking clears the resident opening from the header. |
 | Turn | Requested cast and [observed provider, model, effort and usage](45-codex-driver.md#reading-the-stream). Missing observations read *Unreported*. |
 | Conversation | First appearance orders entries. Completed or partial text replaces the first fragment in place. A stopped summary drops its stream. Trimming [context](41-runtime.md#context) leaves the transcript intact. |
-| Delivery | Queued, offered, taken or undelivered at close. A returned offer keeps its turn number and reads queued again. Compaction preserves receipts. |
+| Delivery | A [mid-turn receipt](45-codex-driver.md#steering) distinguishes acceptance by the running turn from ordinary delivery. A returned offer keeps its turn number and reads queued for the next turn. Closing marks outstanding inputs undelivered. Compaction preserves receipts. |
 | Act | Intent and outcome by session, run, turn and act id. Show input, result, kept reference or *Effect unknown*. A helper start links parent act and child together. A seen act offers no approval. |
 | Limit | [Account readings, wait and move](44-limits.md#moving-and-measuring). Exit wait takes priority on the session and named run. Hide the next attempt until settlement and keep the limit in evidence. |
 
@@ -145,7 +145,8 @@ another. Send and Interrupt wait independently.
   when its row arrives. Another Start supersedes that destination. Leaving Home cancels the visit,
   including on a later retry.
 - **Session controls** come from [the runtime's refusal rule](41-runtime.md#the-persons-verbs).
-  Keep Stop or Resume in the header when an ask replaces the draft. Send wakes a
+  The host dispatches by reply kind. Send confirms recording or shows the refusal and reason.
+  The entry carries the separate delivery receipt. Keep Stop or Resume in the header when an ask replaces the draft. Send wakes a
   [limit wait](44-limits.md#hold-and-wake-once). A pending hand-back bars Send, Stop and Interrupt.
 
 ### Permission answers

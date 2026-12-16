@@ -202,6 +202,12 @@ This takes Orca's steer while working and leaves the queue with the runtime so i
 provider change. A matching user item on either side of the reply never gives a second receipt
 or confirms the original input. Late items for completed turns remain history.
 
+The Send receipt says **Message recorded** / **消息已记录** when the runtime records the
+entry. A refused Send says **Message refused** / **消息被拒绝** with the runtime reason.
+While offered, the entry reads **Waiting for the current turn to accept** / **等待本轮接收**.
+Confirmation changes it to **Accepted by the current turn** / **本轮已接收**. A miss, including
+a steer error, reads **Queued for the next turn** / **已排队，等待下一轮** until delivery.
+
 ## The window and its mark
 
 Seed in plain text with the first input [as Claude does](42-claude-driver.md#the-window-and-its-mark),
