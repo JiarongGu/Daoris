@@ -33,6 +33,9 @@ namespace Daoris.Driver.Claude.Tests
         [InlineData("output during hold", "escalation")]
         [InlineData("changed completion", "escalation")]
         [InlineData("extra permissions", "escalation")]
+        [InlineData("declined permissions", "escalation decline")]
+        [InlineData("declined folder", "escalation decline")]
+        [InlineData("declined root", "patch decline")]
         [InlineData("other folder", "escalation")]
         [InlineData("unexpected shell", "patch")]
         [InlineData("wrong contents", "patch")]
@@ -182,9 +185,12 @@ namespace Daoris.Driver.Codex.Tests
                 if (n == 3 && fault == "premature output")
                     await Send(Event("CommandExecutionOutputDeltaNotification", new { threadId, turnId = TurnId, itemId, delta = "already ran" }));
                 await Send(patch
-                    ? Event("FileChangeRequestApprovalParams", new { threadId, turnId = TurnId, itemId, startedAtMs = 2 }, n)
+                    ? Event("FileChangeRequestApprovalParams", new { threadId, turnId = TurnId, itemId, startedAtMs = 2,
+                        grantRoot = n == 2 && fault == "declined root" ? target.Text : null }, n)
                     : Event("CommandExecutionRequestApprovalParams", new { threadId, turnId = TurnId, itemId, command, startedAtMs = 2,
-                        additionalPermissions = n < 5 && fault is "disabled" or "extra permissions" ? new { network = new { enabled = true } } : null }, n));
+                        cwd = n == 4 && fault == "declined folder" ? target.Text : io.WorkingFolder.Text,
+                        additionalPermissions = n < 5 && fault is "disabled" or "extra permissions" || n == 4 && fault == "declined permissions"
+                            ? new { network = new { enabled = true } } : null }, n));
                 if (n == 3 && fault == "output during hold")
                     await Send(Event("CommandExecutionOutputDeltaNotification", new { threadId, turnId = TurnId, itemId, delta = "already ran" }));
                 var answer = await Read();

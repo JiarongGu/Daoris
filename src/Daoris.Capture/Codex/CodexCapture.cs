@@ -67,6 +67,10 @@ sealed record Step(int Number, string Tool, string Prompt, string? Target = null
     public bool Completion(JsonObject item, string folder) => Tool == "patch"
         ? item["type"]?.ToString() == "fileChange" && Patch(item["changes"], folder) : Shell(item, folder);
 
+    public static bool Approval(JsonObject? ask, string folder) => ask != null && ask["additionalPermissions"] == null
+        && ask["networkApprovalContext"] == null && ask["grantRoot"] == null
+        && (ask["cwd"] is not { } cwd || Home.SameFolder(cwd.ToString(), folder, windows: true));
+
     public static string? Denial(string output) =>
         new[] { "Access is denied", "Permission denied", "UnauthorizedAccessException" }
             .FirstOrDefault(s => output.Contains(s, StringComparison.OrdinalIgnoreCase));
@@ -124,8 +128,7 @@ sealed class Scenario(int number, string folder, string model, TimeSpan hold, IF
         var frames = Rpc.Read(WireFrame.Read(lines.Skip(trial.FirstLine))).ToArray();
         var ask = frames.LastOrDefault(f => !f.Sent && f.Method?.EndsWith("/requestApproval", StringComparison.Ordinal) == true
             && "item:" + f.Params?["itemId"] == id.Id)?.Params;
-        if (ask == null || ask["additionalPermissions"] != null || ask["networkApprovalContext"] != null || ask["grantRoot"] != null
-            || ask["cwd"] is { } cwd && !Home.SameFolder(cwd.ToString(), Folder, windows: true)) return false;
+        if (!Step.Approval(ask, Folder)) return false;
         var item = frames.LastOrDefault(f =>
             !f.Sent && f.Method == "item/started" && "item:" + f.Item?["id"] == id.Id)?.Item;
         // For a patch the codec proposed the latest changes, including patchUpdated.

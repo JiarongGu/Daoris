@@ -171,7 +171,8 @@ sealed class CodexFindings() : Findings("Codex")
         var outputBeforeAnswer = rows.FirstOrDefault(f => !f.Sent && f.Turn == turn && f.Method == $"item/{kind}/outputDelta"
             && f.Params?["itemId"]?.ToString() == id && f.Line < answer?.Line);
         var held = match && outputBeforeAnswer == null && approvals.Length == 1 && ask!.Method == $"item/{kind}/requestApproval" && ask.Turn == turn
-            && ask.Params?["itemId"]?.ToString() == id && started!.Line < ask.Line && answer?.Line < done!.Line
+            && Step.Approval(ask.Params, evidence.Folder) && ask.Params?["itemId"]?.ToString() == id
+            && started!.Line < ask.Line && answer?.Line < done!.Line
             && answer.Result?["decision"]?.ToString() == (step.Allow ? "accept" : "decline");
         var effect = step.Allow ? status == "completed" && seen && after >= answer?.Line && after < done?.Line
             : status is "declined" or "failed" && !seen;
