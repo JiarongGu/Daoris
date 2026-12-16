@@ -95,12 +95,8 @@ public sealed class GitTests
                     var identity = (await files.StatAsync(trash))!.Value.Identity!;
                     using var heldFile = File.OpenRead($"{trash}/held");
                     holds.Release = heldFile.Dispose;
-                    var answer = await caller.CallAsync(new(HalProtocol.Delete, trash.Text)
-                    {
-                        Request = true, Deadline = by,
-                        Attrs = Attrs.None.With("path", trash.Text).With("recursive", "true").With("identity", identity),
-                    }, cancel: ct);
-                    Assert.Equal(HalProtocol.Fault, answer.Reply?.Message.Kind);
+                    var answer = await new HalClient(caller).DeleteAsync(trash.Text, by, recursive: true, cancel: ct, identity: identity);
+                    Assert.False(answer.Done);
                     Assert.True(File.Exists($"{trash}/held"));
                     return;
                 }

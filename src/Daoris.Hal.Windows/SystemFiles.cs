@@ -123,7 +123,7 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
     }
 
     // FILE_ID_INFO combines the volume serial and the 128-bit file id.
-    static string? FolderId(SafeFileHandle folder)
+    internal static string? FolderId(SafeFileHandle folder)
     {
         const int fileIdInfo = 18;
         var bytes = new byte[24];
@@ -217,11 +217,18 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
 
     /// <summary>A passing hold is waited out as a whole write's is, and a cancel stops the wait; a read-only file is refused at once;
     /// a tree goes in whole passes, the last refusal told, the tree perhaps part gone.</summary>
-    public async ValueTask DeleteAsync(FilePath path, bool tree = false, CancellationToken ct = default)
+    public async ValueTask DeleteAsync(FilePath path, bool tree = false, CancellationToken ct = default, string? identity = null)
     {
         var native = Native(path);
         if (Attributes(path, native) is not { } first) return;
         var folder = first.HasFlag(FileAttributes.Directory);
+        if (identity is not null)
+        {
+            var pass = tree && folder ? Unlinking.Pass(native, ct, Listed, identity) : Unlinking.Changed;
+            if (pass == Unlinking.Changed) throw new FileFault(FileFaultKind.Taken, path, $"Different directory at '{path}'");
+            if (pass != 0) throw Failure(path, pass);
+            return;
+        }
         var id = folder && tree ? DirectoryId(native) : null;
         var error = await Patiently(() =>
         {

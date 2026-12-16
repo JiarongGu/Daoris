@@ -104,7 +104,9 @@ the right travels, never the bytes.
 - **The acts.** Each is a request with a deadline, a broadcast of Hal's kinds that its group `hal` reads:
   `file.stat@1`, `file.write@1`, `file.folder@1`, `file.move@1`, `file.delete@1` (a file or an empty folder; with
   `recursive`, a folder and all it holds). The subject and the attribute `path` are the path; a move adds `target`, a
-  tree delete `recursive` as the text `true` (absent is false). The gate reads them, and the service acts on the
+  tree delete `recursive` as the text `true` (absent is false). A tree delete may supply the directory's
+  `identity` from stat for one pass only. A replacement is refused as `Taken`. After a hold the caller
+  must check the contents again before requesting another pass. The gate reads the attributes, and the service acts on the
   attributes alone, never on a body: it
   parses each path and acts on the parsed form, and refuses `BadName` one that does not parse or an attribute of
   another kind.

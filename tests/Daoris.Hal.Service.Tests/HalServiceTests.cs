@@ -130,11 +130,8 @@ public sealed class HalServiceTests
         var identity = (await hal.StatAsync(path, rig.Until)).Value!.Identity!;
         await hal.MoveAsync(path, "/work/aside", rig.Until);
         await hal.CreateFolderAsync(path, rig.Until);
-        var delete = new Message(HalProtocol.Delete, path)
-        {
-            Attrs = Attrs.None.With("path", path).With("recursive", "true").With("identity", identity),
-        };
-        Assert.Equal("Taken", await rig.Raw(delete, Content("")));
+        var delete = await hal.DeleteAsync(path, rig.Until, recursive: true, identity: identity);
+        Assert.Equal(Fault.Taken, delete.Fault);
         Assert.NotNull((await hal.StatAsync(path, rig.Until)).Value);
     }
 
@@ -978,7 +975,7 @@ public sealed class HalServiceTests
     {
         public MemoryFiles Files => inner;
         public virtual ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default) => inner.WriteWholeAsync(path, content, ct);
-        public virtual ValueTask DeleteAsync(FilePath path, bool tree = false, CancellationToken ct = default) => inner.DeleteAsync(path, tree, ct);
+        public virtual ValueTask DeleteAsync(FilePath path, bool tree = false, CancellationToken ct = default, string? identity = null) => inner.DeleteAsync(path, tree, ct, identity);
         public ValueTask<byte[]?> ReadAsync(FilePath path, CancellationToken ct = default) => inner.ReadAsync(path, ct);
         public Stream OpenRead(FilePath path) => inner.OpenRead(path);
         public ValueTask<Entry?> StatAsync(FilePath path) => inner.StatAsync(path);
@@ -1013,10 +1010,10 @@ public sealed class HalServiceTests
             await base.WriteWholeAsync(path, content, ct);
         }
 
-        public override async ValueTask DeleteAsync(FilePath path, bool tree = false, CancellationToken ct = default)
+        public override async ValueTask DeleteAsync(FilePath path, bool tree = false, CancellationToken ct = default, string? identity = null)
         {
             await Holding(path, tree, ct);
-            await base.DeleteAsync(path, tree, ct);
+            await base.DeleteAsync(path, tree, ct, identity);
         }
 
         public override IWatch Watch(FilePath folder, int most) => new Releasing(base.Watch(folder, most), () => Holding(folder, false, CancellationToken.None));

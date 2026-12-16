@@ -366,7 +366,7 @@ public sealed partial class CaptureTests : IDisposable
         public IAsyncEnumerable<Daoris.Hal.Entry> ListAsync(FilePath folder) => inner.ListAsync(folder);
         public ValueTask CreateFolderAsync(FilePath folder) => inner.CreateFolderAsync(folder);
         public ValueTask MoveAsync(FilePath from, FilePath to) => inner.MoveAsync(from, to);
-        public ValueTask DeleteAsync(FilePath path, bool tree, CancellationToken ct) => inner.DeleteAsync(path, tree, ct);
+        public ValueTask DeleteAsync(FilePath path, bool tree, CancellationToken ct, string? identity = null) => inner.DeleteAsync(path, tree, ct, identity);
         public IWatch Watch(FilePath folder, int most) => inner.Watch(folder, most);
     }
 

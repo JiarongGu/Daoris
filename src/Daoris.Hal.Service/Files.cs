@@ -24,7 +24,14 @@ sealed class Files(IFiles files)
         FilePath path;
         FilePath? target;
         bool recursive;
-        try { ((path, target), recursive) = (Places(m), m.Kind == HalProtocol.Delete && Text(m, HalProtocol.AttrNames.Recursive) == "true"); }
+        string? identity;
+        try
+        {
+            (path, target) = Places(m);
+            recursive = m.Kind == HalProtocol.Delete && Text(m, HalProtocol.AttrNames.Recursive) == "true";
+            identity = m.Kind == HalProtocol.Delete ? Text(m, HalProtocol.AttrNames.Identity) : null;
+            if (identity is not null && !recursive) throw new ArgumentException("An identity requires a tree delete");
+        }
         catch (ArgumentException e) { return Reply.Failed(FileFaultKind.BadName, e.Message); }
         try
         {
@@ -38,7 +45,7 @@ sealed class Files(IFiles files)
                     break;
                 case HalProtocol.Folder: await files.CreateFolderAsync(path).ConfigureAwait(false); break;
                 case HalProtocol.Move: await files.MoveAsync(path, target!.Value).ConfigureAwait(false); break;
-                case HalProtocol.Delete: await files.DeleteAsync(path, recursive, ended).ConfigureAwait(false); break;
+                case HalProtocol.Delete: await files.DeleteAsync(path, recursive, ended, identity).ConfigureAwait(false); break;
                 default: throw new UnreachableException($"{m.Kind} passed the service's kinds");
             }
             return new(null, "");

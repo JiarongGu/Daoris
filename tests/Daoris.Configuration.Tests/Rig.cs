@@ -263,5 +263,5 @@ sealed class Platform(MemoryFiles inner) : IFiles
     public IAsyncEnumerable<Entry> ListAsync(FilePath folder) => inner.ListAsync(folder);
     public ValueTask CreateFolderAsync(FilePath folder) => inner.CreateFolderAsync(folder);
     public ValueTask MoveAsync(FilePath from, FilePath to) => inner.MoveAsync(from, to);
-    public ValueTask DeleteAsync(FilePath path, bool tree = false, CancellationToken ct = default) => inner.DeleteAsync(path, tree, ct);
+    public ValueTask DeleteAsync(FilePath path, bool tree = false, CancellationToken ct = default, string? identity = null) => inner.DeleteAsync(path, tree, ct, identity);
 }

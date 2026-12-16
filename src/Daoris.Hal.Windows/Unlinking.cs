@@ -7,7 +7,7 @@ namespace Daoris.Hal.Windows;
 static class Unlinking
 {
     /// <summary>Zero once the tree is gone, else the first refusal that tells why; a root that is no folder now is <see cref="Changed"/> and stays.</summary>
-    public static int Pass(string tree, CancellationToken ct = default, Action<string>? listedFolder = null)
+    public static int Pass(string tree, CancellationToken ct = default, Action<string>? listedFolder = null, string? identity = null)
     {
         ct.ThrowIfCancellationRequested();   // before the root, which a link as itself would lose at once
         var cause = 0;
@@ -16,6 +16,7 @@ static class Unlinking
         using (root)
         {
             if (root.IsInvalid) Note(Marshal.GetLastPInvokeError());
+            else if (identity is not null && SystemFiles.FolderId(root) != identity) return Changed;
             else if (Kind(root, out _) is { } kind && !kind.Attributes.HasFlag(FileAttributes.Directory)) return Changed;
             else Visit(root);
             try

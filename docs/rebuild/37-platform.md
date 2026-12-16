@@ -31,7 +31,9 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   whatever drive is current or climbing above its root; written for a program, a name a program would read as another
   place is refused.
   Entries flag links even in a listing. On Windows a folder stat gives the volume and file id where available.
-  A folder move and a tree delete check that identity again on each retry.
+  A folder move and an ordinary tree delete check that identity again on each retry.
+  When a caller supplies the directory identity for a tree delete, check it on the opened
+  root and make one pass. The caller must check the remaining contents before another pass.
   A whole write lands as one step (a temp beside the file, flushed, renamed over it), so a crash leaves the old content
   or the new; the next whole write of a file removes what a dead writer left of it, and only that (a temp's name is the
   file's and 32 hex digits). A reader of Daoris's never blocks a write or a move: on Windows the rename is by handle with POSIX
@@ -52,8 +54,8 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   `ReOpenFile` cannot reopen a folder. Each entry under the root is opened with `OBJ_DONT_REPARSE`, asked again without
   it where a system answers invalid parameter (the entry is still opened as itself, so a link is never followed). An
   entry under the root whose delete is already pending answers as a hold (a sharing violation), as another's delete
-  waiting on a holder is one, so out of patience it is told `Busy`, not `Denied`. It runs in whole passes while any of
-  the tree remains, as Orca's does; a single read-only file is refused at once. The walk reads its cancel token before
+  waiting on a holder is one, so out of patience it is told `Busy`, not `Denied`. Ordinary deletion runs in whole passes
+  while any of the tree remains, as Orca's does. A single read-only file is refused at once. The walk reads its cancel token before
   each entry and, cancelled, throws `OperationCanceledException`, the tree perhaps part gone, as the stand-in reads it at
   its one step, so a caller can stop a long one.
   A move is one step on one volume, and one to
@@ -65,7 +67,7 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   safe to send again unchanged, though not at once (a whole write leaves the old content, a tree delete goes on where it
   stopped), and a stream `OpenRead` gave fails later as streams do. Windows absorbs what another program's hold refuses
   for a moment (a scanner or an indexer holds what was just written without sharing its deletion, for up to about a
-  second) in a whole write's rename, a folder move and a delete. Ten waits double from 1 ms to 512 ms.
+  second) in a whole write's rename, a folder move and a delete without a supplied identity. Ten waits double from 1 ms to 512 ms.
   A whole write or delete can be cancelled during the wait,
   then a sharing hold is told `Busy` and a denial `Denied`.
 - **Folders** (`Folders`): config, state, cache, logs and run, where each system expects an application's files, or all

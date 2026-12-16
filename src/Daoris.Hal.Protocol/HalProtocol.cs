@@ -26,7 +26,7 @@ public static class HalProtocol
     public static class AttrNames
     {
         public const string Path = "path", Target = "target", Recursive = "recursive", Fault = "fault", Write = "write", Most = "most", Lease = "lease",
-            Watch = "watch";
+            Watch = "watch", Identity = "identity";
         public const string In = "in", Tell = "tell", Group = "group", Tree = "tree", Program = "program", Args = "args", Cwd = "cwd", Env = "env",
             MemoryNotice = "memory_notice", Processors = "processors", Processes = "processes", End = "end", Code = "code", For = "for", Cap = "cap";
     }

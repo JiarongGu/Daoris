@@ -50,8 +50,9 @@ public interface IFiles
     ValueTask MoveAsync(FilePath from, FilePath to);
 
     /// <summary>Removes a file, or a folder: one that holds anything only as a <paramref name="tree"/>, which takes all of it,
-    /// read-only entries too. Nothing there is nothing to do. A cancel stops its waits, and a tree before each entry, the first included: the tree perhaps part gone.</summary>
-    ValueTask DeleteAsync(FilePath path, bool tree = false, CancellationToken ct = default);
+    /// read-only entries too. Nothing there is nothing to do. A cancel stops its waits, and a tree before each entry, the first included: the tree perhaps part gone.
+    /// With an identity, only one pass over that directory is authorized. Another pass needs the caller's own checks again.</summary>
+    ValueTask DeleteAsync(FilePath path, bool tree = false, CancellationToken ct = default, string? identity = null);
 
     /// <summary>At most <paramref name="most"/> changes wait untaken, more are told as one rescan; a file is refused as taken.</summary>
     IWatch Watch(FilePath folder, int most);

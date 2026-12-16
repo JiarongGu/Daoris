@@ -21,8 +21,11 @@ public sealed class HalClient(Handle handle)
     public Task<CallResult> MoveAsync(string path, string target, DateTimeOffset deadline, DateTimeOffset? due = null, CancellationToken cancel = default) =>
         Plain(File(HalProtocol.Move, path, (HalProtocol.AttrNames.Target, Value.Of(target))), deadline, due, null, cancel);
 
-    public Task<CallResult> DeleteAsync(string path, DateTimeOffset deadline, bool recursive = false, DateTimeOffset? due = null, CancellationToken cancel = default) =>
-        Plain(File(HalProtocol.Delete, path, (HalProtocol.AttrNames.Recursive, recursive ? Value.Of("true") : null)), deadline, due, null, cancel);
+    /// <summary>With a directory identity, delete that tree in one pass. The caller decides when a retry is safe.</summary>
+    public Task<CallResult> DeleteAsync(string path, DateTimeOffset deadline, bool recursive = false, DateTimeOffset? due = null,
+        CancellationToken cancel = default, string? identity = null) =>
+        Plain(File(HalProtocol.Delete, path, (HalProtocol.AttrNames.Recursive, recursive ? Value.Of("true") : null),
+            (HalProtocol.AttrNames.Identity, Of(identity))), deadline, due, null, cancel);
 
     /// <summary>Open once in this Hal. Append one nonempty component without a leading '~' to the parent, separated by '/'. A cap reached
     /// is told the consumer `tell` names, or the caller.</summary>
