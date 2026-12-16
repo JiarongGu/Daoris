@@ -102,7 +102,8 @@ admission, moves, retries, compaction and resume wait. Settlement chooses the ne
 step from that fold. A recorded result already bars Say. The bounded stdout drain
 still accepts [steer receipts](45-codex-driver.md#steering) before the sink seals.
 Folding a cut, run close or session close marks open offers unconfirmed. Only a late
-acceptance can change that outcome. Stop keeps queued messages
+acceptance can change that outcome. Acceptance leaves any earlier gap in the
+[covered prefix](41-runtime.md#context) open through settlement. Stop keeps queued messages
 for Resume. Final session close marks those still queued as undelivered.
 The [store](../../src/Daoris.Kernel/Store.cs) classifies
 only exceptions from its own commit through the kernel handle. SQLite includes busy and locked.

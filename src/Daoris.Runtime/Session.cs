@@ -317,7 +317,8 @@ public sealed record Session(string Id)
         var index = anchor < 0 ? Delivered.Count : anchor + 1;
         while (index < Delivered.Count && Delivered[index] < number && EntryAt(Delivered[index]).Kind == Entry.Message
             && !Inputs.Contains(Delivered[index])) index++;
-        ImmutableList<int> Insert(ImmutableList<int> prefix) => prefix.Insert(Math.Min(index, prefix.Count), number);
+        // The offer records acceptance even when a gap still precedes the steer.
+        ImmutableList<int> Insert(ImmutableList<int> prefix) => index <= prefix.Count ? prefix.Insert(index, number) : prefix;
         return next with
         {
             Delivered = Insert(Delivered), Covered = Insert(Covered),

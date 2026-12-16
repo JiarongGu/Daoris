@@ -70,10 +70,31 @@ public sealed class SessionTests
                 Assert.Equal(taken ? OfferOutcome.Taken : first is Deferred ? OfferOutcome.Deferred : OfferOutcome.Unconfirmed,
                     after.Offers[3].Outcome);
                 Assert.Equal(taken ? [1, 2, 3] : [1, 2], after.Delivered);
-                Assert.Equal(taken, after.Covered.Contains(3));
+                Assert.Empty(after.Covered); // Neither the seed nor the turn input was confirmed.
                 Assert.Equal(first is Deferred && end is not Closed ? [3] : [], after.Waiting);
             }
         }
+    }
+
+    [Theory, ClassData(typeof(Both))]
+    public void A_taken_steer_cannot_cover_an_unsent_door_result(bool late)
+    {
+        var act = new ActId(1, 1, "a");
+        var ran = new Report.Ran(1, "p", null, "model", null);
+        var work = Rig.Fold(Running, new ActIntended("s", act, ActClass.Door, "build", "", Catch.Decided),
+            new TurnEnded("s", 1, 1, ran, "yielded"), new ActEnded("s", act, ActEnd.Done, new(3, Entry.ActResult, "built")),
+            new Entered("s", new(4, Entry.Message, "next")), new TurnStarted("s", 1, 2, 4),
+            new Entered("s", new(5, Entry.Message, "extra"), 2));
+        var end = new TurnEnded("s", 1, 2, ran with { Turn = 2 }, "yielded");
+        var taken = new Taken("s", 5);
+        var after = late ? Rig.Fold(work, end, taken) : Rig.Fold(work, taken, end);
+        Assert.Equal(OfferOutcome.Taken, after.Offers[5].Outcome);
+        Assert.Equal([1, 2, 3, 4, 5], after.Delivered);
+        var budget = new WindowBudget(1, Seeding.Native, 80, 1, 256);
+        Assert.Null(budget.Plan(after, after.Assemble()).Summary);
+        Assert.Equal([1, 2], after.Covered);
+        var reopened = Session.Fold(after, after.Runs[0] with { Run = 2, Seeded = true, Window = after.Assemble().Spans });
+        Assert.Equal(after.Delivered, reopened.Covered);
     }
 
     [Theory]

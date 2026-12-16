@@ -229,7 +229,8 @@ or direct question.
 `Window.Assemble` in `Window.cs` reads entries in delivery order. Each mid-turn offer
 keeps its turn's input and a single outcome. Confirmation inserts the message after that
 input and before the turn's output, in offer order even when replies cross turns. The
-receipt also covers the message for resume. A trim updates the input reference along with
+offer records acceptance immediately. The message joins the covered prefix only when
+the provider holds every entry ahead of it. A trim updates the input reference along with
 the window. If the input disappeared, append the confirmed message.
 Only an explicit miss on an open offer queues the message. A receipt without an offer breaks the card.
 
