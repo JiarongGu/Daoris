@@ -51,6 +51,8 @@ public sealed record Session(string Id)
     internal bool OpeningWork { get; private init; }
     internal Entry? Summary { get; init; }
     public ImmutableList<Entry> Entries { get; init; } = [];
+    bool StatusOnly { get; init; }
+    public Entry EntryAt(int n) => StatusOnly ? Entries.First(e => e.N == n) : Entries[n - 1];
     public ImmutableList<int> Delivered { get; init; } = [];
     internal ImmutableList<int> Inputs { get; init; } = [];
     internal ImmutableList<int> Covered { get; init; } = [];
@@ -63,8 +65,8 @@ public sealed record Session(string Id)
         get
         {
             if (Waiting.IsEmpty) return null;
-            if (Limits.Wait is null) return Entries[Waiting[0] - 1];
-            return Waiting.Select(n => Entries[n - 1]).FirstOrDefault(e => e.Kind is Entry.Message or Entry.Reset);
+            if (Limits.Wait is null) return EntryAt(Waiting[0]);
+            return Waiting.Select(EntryAt).FirstOrDefault(e => e.Kind is Entry.Message or Entry.Reset);
         }
     }
     public int Run { get; init; }
@@ -109,7 +111,7 @@ public sealed record Session(string Id)
     internal string? PendingBrief { get; init; }
     // Machine projects both pins before accepting input. Run output, trims
     // and results folded into a parent share the same numbering invariant.
-    internal int NextNumber => PendingBrief is null ? Entries.Count + 1
+    internal int NextNumber => PendingBrief is null ? (StatusOnly && !Entries.IsEmpty ? Entries[^1].N : Entries.Count) + 1
         : throw new InvalidOperationException("The session's instructions and brief must come first.");
     internal long QueuedAt { get; init; }
     internal int Cuts { get; init; }
@@ -142,11 +144,11 @@ public sealed record Session(string Id)
             Turn = t.Turn, Turning = true, EndReason = null, LastText = "", NeedsContinuation = false,
             Waiting = s.Waiting.Remove(t.Input), Delivered = s.Delivered.Add(t.Input),
             Inputs = s.Inputs.Add(t.Input),
-            HeldByPerson = s.HeldByPerson && s.Entries[t.Input - 1].Kind != Entry.Message,
+            HeldByPerson = s.HeldByPerson && s.EntryAt(t.Input).Kind != Entry.Message,
             // An early question stays held while the brief takes its turn.
             TakenQuestion = s.QuestionQueued || s.Continuing || s.Limits.Wait is not null
-                || s.Entries[t.Input - 1].Kind == Entry.Reset ? s.TakenQuestion : null,
-            Limits = s.Limits.Start(s.Entries[t.Input - 1].Kind == Entry.Reset),
+                || s.EntryAt(t.Input).Kind == Entry.Reset ? s.TakenQuestion : null,
+            Limits = s.Limits.Start(s.EntryAt(t.Input).Kind == Entry.Reset),
         },
         ({ } s, SessionFact.TurnRan r) => s.Observe(s.Refine(r.Ran, r.FullTier)),
         ({ } s, SessionFact.Filled f) => s.Summarising ? s : s with { Live = f.Live, Capacity = f.Live.Window },
@@ -188,6 +190,27 @@ public sealed record Session(string Id)
         _ => throw new InvalidOperationException($"{fact.Kind} needs a session started before it"),
     };
 
+    /// <summary>Run the same queue and verb transitions for a session list. Keep the preview,
+    /// pending inputs and current opening. Only a full fold can assemble the model window.</summary>
+    public static Session FoldStatus(Session? was, SessionFact fact, long seq)
+    {
+        if (was != null && (fact is SessionFact.Streamed or SessionFact.Trimmed or SessionFact.Malformed
+            or SessionFact.Used or SessionFact.AccountUsed || fact is SessionFact.Deferred d && !was.Offered.Contains(d.Entry))) return was;
+        var next = Fold(was, fact, seq);
+        var entries = next.Entries;
+        if (entries.Count > 1 && (entries != was?.Entries || next.Waiting != was.Waiting || next.Offered != was.Offered))
+        {
+            var keep = next.Waiting.Concat(next.Offered).Append(entries[^1].N).ToHashSet();
+            entries = entries.RemoveAll(e => !keep.Contains(e.N));
+        }
+        return next with
+        {
+            StatusOnly = true, Entries = entries, Runs = next.Resident ? [next.Runs[^1]] : [],
+            Delivered = [], Covered = [], Inputs = [], BeforeGap = null, BeforeDoor = null,
+            LastText = "", Summary = null, Resume = null,
+        };
+    }
+
     Session Move(SessionFact.Became change, long seq)
     {
         var next = this with
@@ -201,7 +224,7 @@ public sealed record Session(string Id)
             next = next with { Limits = next.Limits.Cancel(), RefusedKeys = [], NeedsContinuation = false };
         if (next.Limits.Wait is not null && State is SessionState.Working or SessionState.Acting) return next;
         if (change.State == SessionState.Stopped)
-            next = next with { Waiting = Waiting.RemoveAll(n => Entries[n - 1].Kind is Entry.Continue or Entry.Reset) };
+            next = next with { Waiting = Waiting.RemoveAll(n => EntryAt(n).Kind is Entry.Continue or Entry.Reset) };
         if (change.State is SessionState.WaitingOnPerson or SessionState.Stopped && TakenQuestion is { } question)
             return next with
             {
@@ -310,7 +333,7 @@ public sealed record Session(string Id)
     // Misses can arrive out of order, even after the turn ends.
     Session Defer(int number)
     {
-        var before = Waiting.FindIndex(n => n > number && Entries[n - 1].Kind == Entry.Message);
+        var before = Waiting.FindIndex(n => n > number && EntryAt(n).Kind == Entry.Message);
         return this with
         {
             Offered = Offered.Remove(number),
@@ -365,5 +388,5 @@ public sealed record Session(string Id)
     internal SessionFact.TurnEnded EndTurn(string reason, string? detail = null) =>
         new(Id, Run, Turn, Ran, reason) { Detail = detail };
 
-    internal bool Continuing => !Waiting.IsEmpty && Entries[Waiting[0] - 1].Kind == Entry.Continue;
+    internal bool Continuing => !Waiting.IsEmpty && EntryAt(Waiting[0]).Kind == Entry.Continue;
 }

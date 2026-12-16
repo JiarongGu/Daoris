@@ -1,5 +1,6 @@
 using Daoris.Kernel;
 using Daoris.Runtime;
+using Daoris.Runtime.Protocol;
 
 namespace Daoris.Views;
 
@@ -15,40 +16,38 @@ public sealed class ViewService
 {
     readonly Lock gate = new();
     readonly TaskCompletionSource<long> ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    sealed class History(SessionFact.Requested start, DateTimeOffset since)
-    {
-        public readonly SessionHeader Header = new(start, since);
-        public readonly LinkedListNode<string> Link = new(start.Session);
-        public readonly List<Observation> Facts = [];
-
-        public SessionRows Transcript()
-        {
-            var rows = new SessionRows();
-            Session? session = null;
-            foreach (var read in Facts)
-            {
-                var prior = session;
-                session = Session.Fold(prior, read.Fact, read.Seq);
-                rows.Apply(prior, session, read);
-            }
-            return rows;
-        }
-    }
-
-    readonly Dictionary<string, History> histories = [];
+    public delegate IEnumerable<(long Pos, Stored Message)> Broadcasts(string subject, string links, long through);
+    readonly Broadcasts record;
+    readonly Dictionary<string, SessionHeader> headers = [];
     readonly LinkedList<string> recent = [];
     readonly HashSet<SessionHeader> dirty = [];
     string[]? order;
     SessionRows? transcript;
     readonly PermissionReceipts receipts = new();
-    SessionTable table = new();
     OpenRequest? shown;
     Dictionary<string, Row> sent = [];
     TaskCompletionSource changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
     long position, painted, seq;
     DateTimeOffset at;
 
-    public ViewService() => Watch = new([.. SessionFact.Watched, .. PermissionReceipts.Watched], Apply, CaughtUp);
+    public ViewService(Broadcasts record)
+    {
+        this.record = record;
+        Watch = new([.. SessionFact.Watched, .. PermissionReceipts.Watched], Apply, CaughtUp);
+    }
+
+    SessionRows Transcript(string id)
+    {
+        var rows = new SessionRows();
+        foreach (var (pos, stored) in record(id, RuntimeProtocol.Requested, position))
+        {
+            if (!SessionFact.Watched.Contains(stored.Message.Kind)) continue;
+            var fact = SessionFact.Read(stored.Message);
+            if (fact.Session == id || fact is SessionFact.Requested start && start.Parent?.Session == id)
+                rows.Apply(new(fact, pos, stored.Seq, stored.Message.Re, stored.At));
+        }
+        return rows;
+    }
 
     public RecordWatch Watch { get; }
     public Task<long> Ready => ready.Task;
@@ -75,27 +74,24 @@ public sealed class ViewService
                 return;
             }
             var fact = SessionFact.Read(read.Message.Message);
-            var after = table.Fold(fact, read.Message.Seq);
             var observation = new Observation(fact, position, read.Message.Seq, read.Message.Message.Re, at);
             void Update(string id)
             {
-                if (!histories.TryGetValue(id, out var history))
-                    histories[id] = history = new((SessionFact.Requested)fact, read.Message.At);
-                history.Facts.Add(observation);
-                history.Header.Observe(after.Sessions[id], observation);
-                dirty.Add(history.Header);
-                if (recent.First != history.Link)
+                if (!headers.TryGetValue(id, out var header))
+                    headers[id] = header = new((SessionFact.Requested)fact, read.Message.At);
+                header.Observe(observation);
+                dirty.Add(header);
+                if (recent.First != header.Link)
                 {
-                    if (history.Link.List != null) recent.Remove(history.Link);
-                    recent.AddFirst(history.Link);
+                    if (header.Link.List != null) recent.Remove(header.Link);
+                    recent.AddFirst(header.Link);
                     order = null;
                 }
                 if (shown?.Place == $"session/{id}")
-                    transcript!.Apply(table.Sessions.GetValueOrDefault(id), after.Sessions[id], observation);
+                    transcript!.Apply(observation);
             }
             Update(fact.Session);
             if (fact is SessionFact.Requested { Parent: { } parent }) Update(parent.Session);
-            table = after;
             if (shown is not null) changed.TrySetResult();
         }
     }
@@ -109,13 +105,13 @@ public sealed class ViewService
             {
                 const string prefix = "session/";
                 if (request.Place == "home") transcript = null;
-                else if (request.Place.StartsWith(prefix, StringComparison.Ordinal) && histories.TryGetValue(request.Place[prefix.Length..], out var history))
-                    transcript = history.Transcript();
+                else if (request.Place.StartsWith(prefix, StringComparison.Ordinal) && headers.ContainsKey(request.Place[prefix.Length..]))
+                    transcript = Transcript(request.Place[prefix.Length..]);
                 else throw new ArgumentException("Unknown place.", nameof(request));
             }
             var rows = Compose(request);
             sent = rows.ToDictionary(r => r.Id);
-            rows.AddRange(recent.Select(id => histories[id].Header.Row));
+            rows.AddRange(recent.Select(id => headers[id].Row));
             dirty.Clear();
             shown = request;
             painted = position;
@@ -190,7 +186,7 @@ public sealed class ViewService
                 rows.Add(earlier);
                 children.Add(earlier.Id);
             }
-            foreach (var row in history.Tail(tail, table.Sessions[request.Place["session/".Length..]]))
+            foreach (var row in history.Tail(tail))
             {
                 children.Add(row.Id);
                 rows.Add(row);

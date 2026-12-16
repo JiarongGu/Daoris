@@ -25,7 +25,7 @@ public sealed class StreamTests : IAsyncLifetime
     {
         kernel = Microkernel.Open(store, clock, Services.Charter, FakeClock.Retry, FakeClock.Lease);
         (runtime, window) = (kernel.Attach(kernel.Members[2]), kernel.Attach(kernel.Members[3]));
-        views = new();
+        views = new(store.Broadcasts);
     }
 
     public async Task InitializeAsync() => reader = await WindowAsks.OpenAsync(window, FakeClock.Lease, clock).WaitAsync(until);

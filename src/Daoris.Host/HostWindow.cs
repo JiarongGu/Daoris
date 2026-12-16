@@ -35,7 +35,7 @@ public sealed class HostWindow
     readonly Handle window;
     readonly WindowAsks asks;
     readonly FolderPicker picker;
-    readonly ViewService views = new();
+    readonly ViewService views;
     readonly TimeProvider clock;
     readonly TimeSpan lease;
     readonly Channel<WindowAsk> cards = Channel.CreateUnbounded<WindowAsk>();
@@ -43,11 +43,12 @@ public sealed class HostWindow
     string ClosingAction => Restarting ? "restarting" : "quitting";
     string CloseReason => $"the window is {ClosingAction}";
 
-    HostWindow(Handle window, WindowAsks asks, CancellationToken closing,
+    HostWindow(Handle window, ViewService views, WindowAsks asks, CancellationToken closing,
         TimeProvider clock, TimeSpan lease, FolderPicker picker)
     {
         this.picker = picker;
         this.window = window;
+        this.views = views;
         this.asks = asks;
         this.clock = clock;
         this.lease = lease;
@@ -55,11 +56,11 @@ public sealed class HostWindow
         Ready = views.Ready.WaitAsync(closing);
     }
 
-    internal static async Task<HostWindow> JoinAsync(Handle window, TimeSpan lease, TimeProvider clock,
+    internal static async Task<HostWindow> JoinAsync(Handle window, ViewService views, TimeSpan lease, TimeProvider clock,
         CancellationToken closing, FolderPicker picker, CancellationToken until)
     {
         var asks = await WindowAsks.OpenAsync(window, lease, clock, until).ConfigureAwait(false);
-        return new HostWindow(window, asks, closing, clock, lease, picker);
+        return new HostWindow(window, views, asks, closing, clock, lease, picker);
     }
 
     /// <summary>Ends this listener on quit or restart. Pass this token when waiting for Changed or a card.</summary>

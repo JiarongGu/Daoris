@@ -66,7 +66,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
                 .ConfigureAwait(false);
             configuring = configuration.RunAsync();
             readers.Add(configuring);
-            stream = await HostWindow.JoinAsync(window, leases.Runtime, clock, closing.Token, picker, until).ConfigureAwait(false);
+            stream = await HostWindow.JoinAsync(window, new ViewService(store.Broadcasts), leases.Runtime, clock, closing.Token, picker, until).ConfigureAwait(false);
             readers.Add(stream.ReadAsync(recovered.Task, Watch));
             return await claim.OpenAsync().ConfigureAwait(false);
         }

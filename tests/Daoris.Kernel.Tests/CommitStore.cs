@@ -10,6 +10,8 @@ abstract class CommitStore : IStore
     public Sent? Find(string key) => store.Find(key);
     public Answer? Ending(long seq) => store.Ending(seq);
     public IRequestHistory History => store.History;
+    public IReadOnlyList<(long Pos, Stored Message)> Broadcasts(string subject, string links, long through) =>
+        store.Broadcasts(subject, links, through);
     public IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(long after, long through) => store.Broadcasts(after, through);
     public Stored? Get(long seq) => store.Get(seq);
     public void Dispose() => store.Dispose();

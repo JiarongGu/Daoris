@@ -87,6 +87,8 @@ public interface IStore : IDisposable
     Loaded Load();
     /// <summary>Admitted broadcasts in (after, through] in read order, including ended requests.</summary>
     IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(long after, long through);
+    /// <summary>One subject through the watch boundary, including a kind whose body can link other subjects.</summary>
+    IReadOnlyList<(long Pos, Stored Message)> Broadcasts(string subject, string links, long through);
     /// <summary>Writes the whole batch, or throws and writes nothing.</summary>
     void Commit(Changes changes);
     Sent? Find(string key);
@@ -214,6 +216,13 @@ public sealed partial class SqliteStore : IStore
     }
 
     public IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(long after, long through) => Broadcasts(after, through, taking: false);
+
+    public IReadOnlyList<(long Pos, Stored Message)> Broadcasts(string subject, string links, long through)
+    {
+        lock (use) return Rows($"SELECT {Prefixed}, d.pos FROM decisions d JOIN messages m ON m.seq=d.seq "
+            + "WHERE d.pos <= $through AND m.about IS NULL AND (m.subject=$subject OR m.kind=$links) ORDER BY d.pos",
+            r => (r.GetInt64(14), ReadStored(r)), ("$through", through), ("$subject", subject), ("$links", links));
+    }
 
     List<(long Pos, long Seq, string Kind)> Broadcasts(long after, long through, bool taking)
     {

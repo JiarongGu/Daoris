@@ -132,6 +132,8 @@ public sealed class LifetimeTests : IAsyncLifetime
         }
         public Stored? Get(long seq) => store.Get(seq);
         public IRequestHistory History => store.History;
+        public IReadOnlyList<(long Pos, Stored Message)> Broadcasts(string subject, string links, long through) =>
+            store.Broadcasts(subject, links, through);
         public void Dispose() { store.Dispose(); Assert.Equal(0, test.programs.Alive); }
     }
 

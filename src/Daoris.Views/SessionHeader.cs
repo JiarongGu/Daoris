@@ -34,9 +34,12 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since)
     AttemptHashes? hashes;
     Row? painted;
 
-    public void Observe(Session session, Observation read)
+    public readonly LinkedListNode<string> Link = new(start.Session);
+
+    public void Observe(Observation read)
     {
         var (fact, version, seq, re, at) = read;
+        var session = Session.FoldStatus(latest.Session, fact, seq);
         latest = (session, version, at, new(seq, re));
         if (fact is SessionFact.Opened opened) (hashes, resolved) = (opened.Hashes, opened.Resolved);
         if (fact is SessionFact.Closed closed) close = closed;
@@ -75,7 +78,7 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since)
             Limit = wait,
             Queue = [.. session.Waiting.Concat(session.Offered).Select(n =>
             {
-                var entry = session.Entries[n - 1];
+                var entry = session.EntryAt(n);
                 return new PendingInput(n, entry.Text, new($"views.entry.{entry.Kind}"),
                     new(session.Offered.Contains(n) ? "status.offered" : "status.queued"));
             })],

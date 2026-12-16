@@ -88,11 +88,12 @@ continues live. A separate read on the same handle takes cards. A failed callbac
 and drains its holds. Give each reader a fresh [ViewService](../../src/Daoris.Views/ViewService.cs).
 Its `Ready` signals the caught-up position. No snapshot is built until the page requests one.
 
-Views shares `SessionFact.Watched`, `SessionFact.Read` and [the runtime fold](../../src/Daoris.Runtime/SessionTable.cs)
+Views shares `SessionFact.Watched`, `SessionFact.Read` and [the runtime fold](../../src/Daoris.Runtime/Session.cs)
 with replay. The record is the only session database. Open returns shell, list and current page together.
-Keep a header and the ordered facts with their watch positions for each session. Materialise
-transcript rows only for the open session. Switching sessions replays that session's facts,
-including helper starts that affected the parent. A longer tail reuses the open transcript.
+Keep the current header, latest entry and pending inputs per session. Leave fragments and
+transcript history in the record. Switching sessions reads admitted broadcasts in position
+order through the watch boundary, including helper starts that affected the parent. Fold those
+facts and then live changes into the open transcript. A longer tail reuses it.
 Move changed headers to the front at fold time and paint only headers touched since the last picture.
 A missing place consumes no sequence. The default tail holds 50 transcript rows. *Earlier* reports
 the omitted count and asks for a longer tail. The [Host feed](../../src/Daoris.Host/WindowFeed.cs)

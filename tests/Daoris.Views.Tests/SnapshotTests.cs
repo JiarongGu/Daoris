@@ -15,7 +15,7 @@ public sealed class SnapshotTests
     [Fact]
     public void Home_names_the_latest_session_only_after_replay_and_supplies_its_own_empty_words()
     {
-        var views = new ViewService();
+        var views = new ViewService((_, _, _) => throw new InvalidOperationException());
         views.Watch.CaughtUp(0);
         var empty = views.Open(new("home")).Rows.Single(r => r.Kind == "page");
         Assert.Equal("empty", empty.Detail?.Key);
@@ -70,7 +70,7 @@ public sealed class SnapshotTests
         clock.Now = question.Deadline!.Value;
         await config.SendAdmittedAsync(new("tick", "work"));
         Assert.Equal(Kinds.TimedOut, store.Ending(sent.Seq)?.Word);
-        var views = new ViewService();
+        var views = new ViewService(store.Broadcasts);
         views.Watch.CaughtUp(await Rig.Replay(window, views.Watch.Kinds, views.Watch.Row));
         var run = reader.TakeCardsAsync(_ => Assert.Fail(), _ => { });
         await reader.CloseAsync(Task.CompletedTask);
@@ -80,10 +80,16 @@ public sealed class SnapshotTests
 
     static (ViewService Views, Action<Message> Fold) ReceiptWatch()
     {
-        var views = new ViewService();
+        var record = new List<(long Pos, Stored Message)>();
+        var views = new ViewService((_, _, through) => record.Where(row => row.Pos <= through));
         views.Watch.CaughtUp(0);
         long pos = 0;
-        void Fold(Message message) => views.Watch.Row(new(new(++pos, null, default, message), pos, 0, 0, null, false, default, false));
+        void Fold(Message message)
+        {
+            var stored = new Stored(++pos, null, default, message);
+            record.Add((pos, stored));
+            views.Watch.Row(new(stored, pos, 0, 0, null, false, default, false));
+        }
         return (views, Fold);
     }
 
@@ -171,12 +177,59 @@ public sealed class SnapshotTests
     }
 
     [Fact]
+    public void Home_releases_superseded_entry_text()
+    {
+        var (views, send) = ReceiptWatch();
+        send(new Requested("s", "builder", new(), "work", "build", null).ToMessage());
+        send(new Entered("s", new(1, Entry.Said, "old output")).ToMessage());
+        var previous = Latest(views);
+        send(new Entered("s", new(2, Entry.Said, "new output")).ToMessage());
+        views.Paint();
+        GC.Collect();
+        Assert.False(previous.TryGetTarget(out _));
+        GC.KeepAlive(views);
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    static WeakReference<string> Latest(ViewService views) =>
+        new(views.Open(new("home")).Rows.Single(r => r.Kind == "session").Latest!);
+
+    [Fact]
+    public void Only_switching_sessions_reads_the_record_and_stops_at_the_watch_position()
+    {
+        var reads = new List<(string Session, long Position)>();
+        var record = new List<(long Pos, Stored Message)>();
+        var views = new ViewService((id, _, through) =>
+        {
+            reads.Add((id, through));
+            return record.Where(r => r.Pos <= through);
+        });
+        void Append(long pos, SessionFact fact, bool observed = true)
+        {
+            var message = new Stored(pos + 1, null, default, fact.ToMessage());
+            record.Add((pos, message));
+            if (observed) views.Watch.Row(new(message, pos, 0, 0, null, false, default, false));
+        }
+        Append(2, new Requested("a", "builder", new(), "work", "ask", null));
+        Append(4, new Streamed("a", "draft"));
+        Append(7, new Requested("b", "reader", new(), "work", "read", null));
+        views.Watch.CaughtUp(8);
+        Append(10, new Streamed("a", " later"), observed: false);
+        views.Open(new("home"));
+        Assert.Empty(reads);
+        Assert.Equal("draft", views.Open(new("session/a")).Rows.Single(r => r.Kind == "stream").Text);
+        views.Open(new("session/a", 200));
+        views.Open(new("session/b"));
+        views.Watch.Row(new(record[^1].Message, 10, 0, 0, null, false, default, false));
+        Assert.Equal("draft later", views.Open(new("session/a")).Rows.Single(r => r.Kind == "stream").Text);
+        Assert.Equal([("a", 8L), ("b", 8L), ("a", 10L)], reads);
+    }
+
+    [Fact]
     public void Switching_transcripts_rebuilds_late_receipts_and_preserves_untouched_headers()
     {
-        var views = new ViewService();
-        views.Watch.CaughtUp(0);
-        long seq = 0;
-        void Send(SessionFact fact) => views.Watch.Row(new(new(++seq, null, default, fact.ToMessage()), seq, 0, 0, null, false, default, false));
+        var (views, fold) = ReceiptWatch();
+        void Send(SessionFact fact) => fold(fact.ToMessage());
         Send(new Requested("a", "builder", new(), "work", "ask", null));
         Send(new Entered("a", new(1, Entry.Brief, "ask")));
         Send(new RunOpened("a", 1, new("p"), null, Opening.Cold, Seeding.Native, [], 100, 0));
@@ -203,8 +256,7 @@ public sealed class SnapshotTests
     [Fact]
     public void Closing_refuses_the_outstanding_inputs_and_preserves_the_taken_one()
     {
-        var views = new ViewService();
-        views.Watch.CaughtUp(0);
+        var (views, fold) = ReceiptWatch();
         SessionFact[] facts = [
             new Requested("s", "builder", new(), "work", "build", null),
             new Entered("s", new(1, Entry.Brief, "build")),
@@ -213,8 +265,7 @@ public sealed class SnapshotTests
             new Entered("s", new(3, Entry.Message, "offered"), 1), new TurnEnded("s", 1, 1, null, "yielded"),
             new RunClosed("s", 1, "finished", RunCause.Runtime), new Closed("s", "built"), new Became("s", SessionState.Done),
         ];
-        foreach (var (n, fact) in facts.Index())
-            views.Watch.Row(new(new(n + 1, null, default, fact.ToMessage()), n + 1, 0, 0, null, false, default, false));
+        foreach (var fact in facts) fold(fact.ToMessage());
         var rows = views.Open(new("session/s")).Rows;
         Assert.Equal(["status.taken", "status.notDelivered", "status.notDelivered"], rows.Where(r => r.Kind == "entry").Select(r => r.State?.Key));
         Assert.Empty(rows.Single(r => r.Kind == "session").Queue!);
@@ -223,8 +274,7 @@ public sealed class SnapshotTests
     [Fact]
     public void Only_protocol_reasons_get_catalogue_words()
     {
-        var views = new ViewService();
-        views.Watch.CaughtUp(0);
+        var (views, fold) = ReceiptWatch();
         SessionFact[] facts = [
             new Requested("s", "builder", new(), "work", "build", null),
             new Entered("s", new(1, Entry.Brief, "build")),
@@ -232,8 +282,7 @@ public sealed class SnapshotTests
             new TurnStarted("s", 1, 1, 1), new TurnEnded("s", 1, 1, null, "yielded"),
             new RunClosed("s", 1, "stop", RunCause.Death),
         ];
-        foreach (var (n, fact) in facts.Index())
-            views.Watch.Row(new(new(n + 1, null, default, fact.ToMessage()), n + 1, 0, 0, null, false, default, false));
+        foreach (var fact in facts) fold(fact.ToMessage());
         var rows = views.Open(new("session/s")).Rows;
         Assert.Equal("status.yielded", rows.Single(r => r.Kind == "turn").State?.Key);
         Assert.Equal("views.noReport", rows.Single(r => r.Kind == "turn").Detail?.Key);
@@ -247,8 +296,7 @@ public sealed class SnapshotTests
     [Fact]
     public void The_session_row_offers_exactly_the_verbs_the_machine_accepts_after_each_fact()
     {
-        var views = new ViewService();
-        views.Watch.CaughtUp(0);
+        var (views, fold) = ReceiptWatch();
         var act = new ActId(1, 1, "return");
         (string Name, Verb Verb)[] presses = [
             ("send", new Verb.Say("wake")), ("interrupt", new Verb.Interrupt()), ("stop", new Verb.Stop()), ("resume", new Verb.Resume()),
@@ -272,7 +320,7 @@ public sealed class SnapshotTests
         foreach (var (index, fact) in facts.Index())
         {
             var seq = index + 1;
-            views.Watch.Row(new(new(seq, null, default, fact.ToMessage()), seq, 0, 0, null, false, default, false));
+            fold(fact.ToMessage());
             table = table.Fold(fact, seq);
             var session = table.Sessions[fact.Session];
             var row = views.Open(new("home")).Rows.Single(r => r.Id == $"session/{session.Id}");
@@ -308,7 +356,7 @@ public sealed class SnapshotTests
         await using var kernel = Microkernel.Open(store, clock, Services.Charter, FakeClock.Retry, FakeClock.Lease);
         await using var runtime = kernel.Attach(kernel.Members[2]);
         await using var window = kernel.Attach(kernel.Members[3]);
-        var views = new ViewService();
+        var views = new ViewService(store.Broadcasts);
         var act = new ActId(1, 1, "same");
         var ask = new Cast("provider", "requested", "low");
         SessionFact[] facts = [

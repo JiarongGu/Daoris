@@ -1596,6 +1596,8 @@ public sealed class MicrokernelTests : IDisposable
         public Sent? Find(string key) => Found ?? inner.Find(key);
         public Answer? Ending(long seq) => inner.Ending(seq);
         public IRequestHistory History => inner.History;
+        public IReadOnlyList<(long Pos, Stored Message)> Broadcasts(string subject, string links, long through) =>
+            inner.Broadcasts(subject, links, through);
         public Action<long, long>? Scanned { get; set; }
         public Action<Changes>? Committed { get; set; }
         public IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(long after, long through)

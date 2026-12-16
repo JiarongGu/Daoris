@@ -11,21 +11,24 @@ sealed class SessionRows
     readonly Dictionary<string, Row> rows = [];
     readonly Dictionary<long, string> questions = [];
     string? stream;
+    Session? current;
 
     public int Count => order.Count;
 
-    public IEnumerable<Row> Tail(int count, Session session)
+    public IEnumerable<Row> Tail(int count)
     {
         for (int i = Math.Max(0, order.Count - count); i < order.Count; i++)
         {
             var row = rows[order[i]];
-            yield return row.Id == stream ? row with { Text = string.Concat(session.Fragments) } : row;
+            yield return row.Id == stream ? row with { Text = string.Concat(current!.Fragments) } : row;
         }
     }
 
-    public void Apply(Session? before, Session session, Observation read)
+    public void Apply(Observation read)
     {
         var (fact, _, seq, re, at) = read;
+        var before = current;
+        var session = current = Session.Fold(before, fact, seq);
         var evidence = new Evidence(seq, re);
         var id = $"session/{session.Id}";
         Row New(string key, string kind, Words? words = null) =>

@@ -25,7 +25,7 @@ public sealed class RestartTests
     public async Task A_timed_out_offer_stays_unconfirmed_even_if_the_old_reply_arrives()
     {
         var store = new Rig.Recorded();
-        var views = new ViewService();
+        var views = new ViewService(store.Broadcasts);
         var offered = new TaskCompletionSource<Entry>(TaskCreationOptions.RunContinuationsAsynchronously);
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, midTurn: true) { Offering = offered.SetResult };
         await using var rig = await Rig.Open(store, Rig.Machine(), null, [driver], history: Follow(views.Watch));
@@ -51,7 +51,7 @@ public sealed class RestartTests
               "defaults": { "cast": { "provider": "scripted" }, "queues": { "build": true } } }
             """;
         var store = new Rig.Recorded();
-        var views = new ViewService();
+        var views = new ViewService(store.Broadcasts);
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task);
         await using var rig = await Rig.Open(store, settings, null, [driver], history: Follow(views.Watch)).WaitAsync(Patience.Token);
         const string folder = "/work/chosen folder";
@@ -73,13 +73,15 @@ public sealed class RestartTests
         Assert.All(driver.Starts, start => Assert.Equal(rows.Single(r => r.Evidence.Request?.Session == start.Session).Folder, start.Folder));
         var attempt = rows.Single(r => r.Evidence.Attempt?.Attempt == 2);
         Assert.Equal(effective.GivenHash, attempt.Evidence.GivenHash);
+        var parent = views.Open(new($"session/{id}")).Rows;
+        Assert.Equal(child, parent.Single(r => r.Kind == "act").Evidence.Child);
     }
 
     [Fact]
     public async Task A_runtime_restart_under_an_open_window_cuts_once_and_live_rows_match_a_fresh_replay()
     {
         var store = new Rig.Recorded();
-        var views = new ViewService();
+        var views = new ViewService(store.Broadcasts);
         var changes = new ConcurrentQueue<ChangeMsg>();
         void Paint(Kernel.Read read)
         {
@@ -128,7 +130,7 @@ public sealed class RestartTests
 
         // A new kernel assigns the watch a different replay boundary. Only the layout rows
         // are measured there. Compare the evidence, versions and order from the record.
-        var replay = new ViewService();
+        var replay = new ViewService(store.Broadcasts);
         SnapshotMsg snapshot = null!;
         void CaughtUp(long pos)
         {
