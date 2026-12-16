@@ -24,7 +24,9 @@ public sealed class AdmissionTests : IAsyncLifetime
         var hal = kernel.Attach(kernel.Members[0]);
         caller = kernel.Attach(kernel.Members[1]);
         load = new(files, clock) { MemoryAvailable = 0, Busy = 0 };
-        var platform = await HalService.OpenAsync(hal, files, new FakeProcesses(files), load, 2, FakeClock.Lease, clock, bound.Token);
+        var programs = new FakeProcesses(files) { Clock = clock };
+        programs.Register("work", Behaviour.Run);
+        var platform = await HalService.OpenAsync(hal, files, programs, load, 2, FakeClock.Lease, clock, bound.Token);
         var running = platform.RunAsync();
         var service = await AdmissionService.OpenAsync(kernel.Attach(kernel.Members[2]), "/home", FakeClock.Lease, clock, bound.Token);
         services = Task.WhenAll(running, service.RunAsync());
@@ -115,6 +117,7 @@ public sealed class AdmissionTests : IAsyncLifetime
             ticket.Track("job");
             clock.Now += TimeSpan.FromSeconds(2);
             ticket.Finished("job", new GroupUsage(0, peak, TimeSpan.FromSeconds(1), 0));
+            clock.Now += TimeSpan.FromSeconds(2); // A slow settlement is outside the measured group lifetime.
             if (peak == 800) ticket.Dispose();
             else ticket.Complete();
             await ticket.Released.WaitAsync(bound.Token);
@@ -133,7 +136,28 @@ public sealed class AdmissionTests : IAsyncLifetime
         load.Busy = 0.95;
         clock.Now += TimeSpan.FromSeconds(1);
         using var small = await Ask("five", key: "lint");
-        Assert.Equal(0.55, learned.Wait!.Need, 6);
+        Assert.Equal(0.55, Assert.IsType<RoomWait>(learned.Wait).Need, 6);
         Assert.True(small.Granted.IsCompletedSuccessfully);
+    }
+
+    [Fact]
+    public async Task Memory_already_in_a_live_group_is_not_charged_twice()
+    {
+        const long mib = 1L << 20;
+        using var held = await Ask("one", memory: 10 * mib);
+        var hal = new HalClient(caller);
+        var deadline = clock.Now + FakeClock.Lease;
+        var group = (await hal.OpenGroupAsync("job", deadline, cancel: bound.Token)).Value!.Group;
+        held.Track(group);
+        var started = await hal.StartAsync("work", ["alloc 7; print ready; hang"], "/", new Dictionary<string, string>(),
+            deadline, group: group, cancel: bound.Token);
+        using var streams = started.Value!.Streams!;
+        Assert.Equal("ready", await new StreamReader(streams.Output).ReadLineAsync(bound.Token));
+        load.MemoryAvailable = 13 * mib;
+        using var large = await Ask("large", memory: 11 * mib);
+        Assert.Equal(10 * mib, large.Wait!.Available);
+        using var fits = await Ask("fits", memory: 10 * mib);
+        Assert.True(fits.Granted.IsCompletedSuccessfully);
+        held.Finished(group, (await hal.EndGroupAsync(group, deadline, bound.Token)).Value);
     }
 }

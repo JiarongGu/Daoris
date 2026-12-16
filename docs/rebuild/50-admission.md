@@ -61,8 +61,9 @@ wait already in progress. A new stream starts with no old readings.
 
 Track a Hal group as it opens. Supply its final usage from `group.end@1` at
 settlement. For work with several launch groups add their peaks and processor times.
-Divide processor seconds by wall seconds measured on the host clock since the
-first group. Skip incomplete readings, zero elapsed time and empty runs.
+Divide processor seconds by wall seconds from the first group opening through
+the last group end on the host clock. Later settlement writes take no part in the
+measurement. Skip incomplete readings, zero elapsed time and empty runs.
 
 [Costs](../../src/Daoris.Admission/Costs.cs) keeps only the last three successful
 samples per family and key in `admission/costs.json` under the home. The first ask

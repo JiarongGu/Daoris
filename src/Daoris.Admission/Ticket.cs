@@ -24,6 +24,7 @@ public sealed class Ticket : IDisposable
     readonly TaskCompletionSource<Grant> granted = new(TaskCreationOptions.RunContinuationsAsynchronously);
     readonly TaskCompletionSource released = new(TaskCreationOptions.RunContinuationsAsynchronously);
     long? start;
+    double seconds;
     int ended;
 
     internal Ticket(Demand demand, long owner, TimeProvider clock, Action<Ticket> release)
@@ -58,7 +59,12 @@ public sealed class Ticket : IDisposable
 
     public void Finished(string group, GroupUsage? usage)
     {
-        lock (groups) groups[group] = usage;
+        lock (groups)
+        {
+            if (!groups.ContainsKey(group)) return;
+            groups[group] = usage;
+            seconds = clock.GetElapsedTime(start!.Value).TotalSeconds;
+        }
     }
 
     internal string[] Running()
@@ -75,7 +81,7 @@ public sealed class Ticket : IDisposable
         if (success && Granted.IsCompletedSuccessfully)
             lock (groups)
             {
-                if (start is { } at && clock.GetElapsedTime(at).TotalSeconds is > 0 and var seconds && !groups.ContainsValue(null))
+                if (seconds > 0 && !groups.ContainsValue(null))
                 {
                     var peak = groups.Values.Sum(g => g!.MemoryPeak);
                     var cpu = groups.Values.Sum(g => g!.Processor.TotalSeconds);
