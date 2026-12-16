@@ -63,11 +63,20 @@ sealed record DoorSchema
         }
     }
 
-    public void Validate(JsonElement arguments) => Validate(Source, arguments, "arguments");
+    public void Validate(JsonElement arguments)
+    {
+        // JsonElement defers decoding escaped names and strings until they are read.
+        try { Validate(Source, arguments, "arguments"); }
+        catch (InvalidOperationException e) { throw new JsonException("the arguments need valid Unicode", e); }
+    }
 
     static void Validate(JsonElement schema, JsonElement value, string at)
     {
-        bool Has(string name, out JsonElement rule) => schema.TryGetProperty(name, out rule);
+        bool Has(string name, out JsonElement rule)
+        {
+            rule = default;
+            return schema.ValueKind == Kind.Object && schema.TryGetProperty(name, out rule);
+        }
         var kind = value.ValueKind;
         if (Has("type", out var type) && !(type.GetString() switch
         {
@@ -88,22 +97,27 @@ sealed record DoorSchema
             Has("properties", out var fields);
             foreach (var p in value.EnumerateObject())
             {
-                if (fields.ValueKind == Kind.Object && fields.TryGetProperty(p.Name, out var field)) Validate(field, p.Value, $"{at}.{p.Name}");
-                else if (closed) throw new JsonException($"{at}.{p.Name} is not allowed");
+                var name = p.Name;
+                JsonElement field = default;
+                if ((fields.ValueKind != Kind.Object || !fields.TryGetProperty(name, out field)) && closed)
+                    throw new JsonException($"{at}.{name} is not allowed");
+                Validate(field, p.Value, $"{at}.{name}");
             }
         }
-        if (kind == Kind.Array && Has("items", out var items))
+        if (kind == Kind.Array)
         {
+            Has("items", out var items);
             var i = 0;
             foreach (var item in value.EnumerateArray()) Validate(items, item, $"{at}[{i++}]");
         }
         if (kind is Kind.String or Kind.Number)
         {
             var length = kind == Kind.String;
+            var text = length ? value.GetString() : null;
             Has(length ? "minLength" : "minimum", out var min);
             Has(length ? "maxLength" : "maximum", out var max);
             if (min.ValueKind == Kind.Undefined && max.ValueKind == Kind.Undefined) return;
-            var n = length ? Exact.Parse(value.GetString()!.EnumerateRunes().Count().ToString(CultureInfo.InvariantCulture)) : Exact.Of(value);
+            var n = length ? Exact.Parse(text!.EnumerateRunes().Count().ToString(CultureInfo.InvariantCulture)) : Exact.Of(value);
             var what = length ? $"{at} length" : at;
             if (min.ValueKind == Kind.Number && n.CompareTo(Exact.Of(min)) < 0)
                 throw new JsonException($"{what} must be at least {min}");

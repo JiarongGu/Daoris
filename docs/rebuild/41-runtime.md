@@ -343,6 +343,8 @@ doors. [RunDoor](../../src/Daoris.Runtime/RunDoor.cs) supplies the declaration's
 and argument schema, with a default description when omitted. Both drivers supply
 `{}` for omitted arguments and preserve an explicit `null`. `ReadInput` checks every
 door through [configuration's schema subset](39-configuration.md#the-settings).
+Validation decodes strings even without length bounds or a field schema. Invalid Unicode
+raises the same `JsonException` as other argument errors before the driver reads the body.
 The runtime also checks that a question has one target and an absolute deadline
 and that a helper's model, effort or account comes with a provider.
 For a typed door the raw JSON object becomes the act body.
