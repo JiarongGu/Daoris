@@ -147,6 +147,9 @@ public sealed class SettingsTests
 
     [Theory]
     [InlineData("\"m1\"", "\"m2\"", false, true)]
+    [InlineData("\"cast\":", "\"instructions\": \"Read the plan.\", \"cast\":", false, true)]
+    [InlineData("\"is\": \"tool\"", "\"is\": \"tool\", \"description\": \"Read the plan.\"", false, true)]
+    [InlineData("\"is\": \"tool\"", "\"is\": \"tool\", \"input\": {\"type\":\"object\"}", false, true)]
     [InlineData("\"cast\":", "\"onLimit\": [\"wait\", \"account\"], \"cast\":", false, true)]
     [InlineData("\"model\":", "\"next\": [{\"provider\":\"q\"}], \"model\":", false, true)]
     [InlineData("\"cast\":", "\"compaction\": { \"retain\": 3 }, \"cast\":", false, true)]
@@ -165,6 +168,37 @@ public sealed class SettingsTests
         Assert.Equal((profileMoves, givenMoves), (before.ProfileHash != after.ProfileHash, before.GivenHash != after.GivenHash));
     }
 
+    [Fact]
+    public void The_role_replaces_default_instructions_and_a_grant_still_matches_the_kind_and_sort()
+    {
+        var settings = SettingsFile.Read(Text(
+            """ "doors": { "d": { "kind": "act.d@1", "is": "tool", "description": "Read", "input": { "type": "object" } } } """,
+            """ "defaults": { "instructions": "base", "doors": { "d": "ask" } } """,
+            """ "roles": { "builder": { "instructions": "build\nthen test" } } """), Scope.Machine);
+        var grant = SettingsFile.Read(Text($$""" "roles": { "builder": { {{Declares}} } } """), Scope.Machine, grants: true);
+        var profile = Profile.Resolve([settings, grant], new(), "builder");
+        var body = Given.Of(1, profile, "revision").ToBody();
+        var given = Given.FromBody(body);
+        Assert.Equal(Cell.Allow, given.Doors["d"].Cell);
+        Assert.Equal("roles.builder.instructions", profile.Origins["instructions"].Path);
+        Assert.Equal("build\nthen test", System.Text.Json.JsonElement.Parse(body).GetProperty("instructions").GetString());
+        Assert.Equal(profile.GivenHash, given.GivenHash);
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("""{"type":"string"}""")]
+    [InlineData("""{"type":"object","properties":{"count":{"type":"bogus"}}}""")]
+    [InlineData("""{"type":"object","required":"count"}""")]
+    [InlineData("""{"type":"object","properties":{"count":{},"count":{}}}""")]
+    public void Invalid_argument_schemas_are_refused_at_the_declaration(string schema)
+    {
+        var text = Text($$""" "doors": { "d": { "kind": "act.d@1", "is": "tool", "input": {{schema}} } } """);
+        var why = Assert.Throws<FormatException>(() => SettingsFile.Read(text, Scope.Machine));
+        Assert.Contains("doors.d.input", why.Message);
+        Assert.Contains("schema", why.Message);
+    }
+
     [Theory]
     [InlineData("""[{"name":"day"}]""", "accounts.p[0].env")]
     [InlineData("""[{"env":{}}]""", "accounts.p[0].name")]
@@ -178,7 +212,9 @@ public sealed class SettingsTests
     [InlineData("""{ "version": 1, "defaults": { "harness": "full", "harness": "restricted" } }""", false,
         "settings/workspaces/w.json is refused: it holds defaults.harness twice, where each key once is expected")]
     [InlineData("""{ "version": 1, "defaults": { "shell": "bash" } }""", false,
-        "settings/workspaces/w.json is refused: it holds defaults.shell, where harness, doors, askSeconds, env, cast, compaction, queues or onLimit is expected")]
+        "settings/workspaces/w.json is refused: it holds defaults.shell, where harness, doors, askSeconds, env, cast, compaction, queues, onLimit or instructions is expected")]
+    [InlineData("""{ "version": 1, "defaults": { "instructions": false } }""", false,
+        "settings/workspaces/w.json is refused: defaults.instructions is false, where a text is expected")]
     [InlineData("""{ "version": 1, "accounts": { "p": [] } }""", false,
         "settings/workspaces/w.json is refused: it holds accounts, where version, defaults, roles, doors or queues is expected")]
     [InlineData("""{ "version": 1, "defaults": { "onLimit": ["wait", "retry"] } }""", false,
@@ -201,7 +237,9 @@ public sealed class SettingsTests
         "settings/workspaces/w.grants.json is refused: it holds roles.builder.harness, where doors is expected")]
     [InlineData("{ \"version\": 1,\n  \"defaults\": }", false, "settings/workspaces/w.json is refused: it does not parse at line 2, where JSON is expected")]
     [InlineData("""{ "version": 1, "doors": { "d": { "address": "tools", "kind": "tool.*", "is": "tool" } } }""", false,
-        "settings/workspaces/w.json is refused: it holds doors.d.address, where kind or is is expected")]
+        "settings/workspaces/w.json is refused: it holds doors.d.address, where kind, is, description or input is expected")]
+    [InlineData("""{ "version": 1, "doors": { "d": { "kind":"act.d@1", "is":"tool", "description":3 } } }""", false,
+        "settings/workspaces/w.json is refused: doors.d.description is 3, where a text is expected")]
     [InlineData("""{ "version": 1, "doors": { "d": { "kind": "", "is": "tool" } } }""", false,
         "settings/workspaces/w.json is refused: doors.d.kind is \"\", where a kind or a glob is expected")]
     [InlineData("""{ "version": 1, "queues": { "q": "" } }""", false, "settings/workspaces/w.json is refused: queues.q is \"\", where a kind or a glob is expected")]

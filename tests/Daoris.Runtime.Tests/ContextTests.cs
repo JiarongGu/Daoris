@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using static Daoris.Runtime.Protocol.RuntimeProtocol;
 
@@ -7,6 +8,56 @@ namespace Daoris.Runtime.Tests;
 
 public sealed class ContextTests
 {
+    [Fact]
+    public async Task The_first_pin_survives_a_restart_and_resume_with_new_settings_apart_from_the_brief()
+    {
+        var settings = JsonNode.Parse(Rig.Machine())!;
+        const string instructions = " Read the plan.\nThen test. ";
+        settings["defaults"]!["instructions"] = instructions;
+        var driver = WaitFixture.Held();
+        await using var rig = await Rig.Open(settings.ToJsonString(), drivers: driver);
+        var id = await rig.Running("build");
+        var pin = Assert.Single(Assert.Single(driver.Starts).Window);
+        Assert.Equal((Entry.Instructions, instructions), (pin.Kind, pin.Text));
+        Assert.Equal("build", Assert.Single(driver.Turns).Input.Text);
+        await rig.Call(Stop, id);
+        settings["defaults"]!["instructions"] = "changed";
+        await using var next = await rig.Restart(machine: settings.ToJsonString());
+        await next.Call(Resume, id);
+        await next.Call(Say, id, "more");
+        await next.Ran(id, 2);
+        Assert.Equal(pin, Assert.Single(driver.Starts.Last().Window, e => e.Kind == Entry.Instructions));
+        var entries = Rig.Body((await next.Call(Context, id)).Reply!)["entries"]!.AsArray();
+        Assert.Equal(instructions, entries.Single(e => e!["source"]!.ToString() == Entry.Instructions)!["text"]!.ToString());
+    }
+
+    [Fact]
+    public async Task A_typed_call_reaches_the_concrete_door_with_its_original_argument_object()
+    {
+        var driver = WaitFixture.Held();
+        await using var rig = await Rig.Open(DriverContract.SplitSettings, drivers: driver);
+        await rig.Window.DeclareAndJoinAsync("split", [Act("split")], 1, Rig.QueueLease).WaitAsync(Patience.Token);
+        var id = await rig.Running();
+        var door = Assert.Single(driver.Starts).Doors["split"];
+        const string raw = """{ "parts": [1, 2], "brief": "build" }""";
+        var input = door.ReadInput(JsonElement.Parse(raw));
+        driver.Current.Report(new Report.ActProposed(new(1, 1, "call"), ActClass.Door, "split", input));
+        var request = await rig.Asked(Act("split"));
+        Assert.Equal(raw, request.Message.Message.Body);
+        await rig.Window.Acknowledge(request.Receipt, new Message(Done, id)).WaitAsync(Patience.Token);
+    }
+
+    [Theory]
+    [InlineData("""{"brief":"a"}""", "parts")]
+    [InlineData("""{"brief":"a","parts":[1,0]}""", "parts")]
+    [InlineData("""{"brief":"a","parts":[],"extra":true}""", "extra")]
+    public void The_schema_explains_the_offending_argument(string raw, string field)
+    {
+        var door = DriverContract.Split();
+        var error = Assert.Throws<JsonException>(() => door.ReadInput(JsonElement.Parse(raw)));
+        Assert.Contains(field, error.Message);
+    }
+
     [Fact]
     public void Assembly_puts_the_pins_first_and_counts_the_delivered_entries()
     {

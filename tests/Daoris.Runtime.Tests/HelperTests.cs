@@ -21,12 +21,39 @@ public sealed class HelperTests
             .Fold(new SessionFact.ActIntended("s", act, ActClass.Door, Door, "", Catch.Decided), 4)
             .Fold(root with { Session = "h", Parent = new("s", act) }, 5)
             .Fold(new SessionFact.Became("s", SessionState.Stopped), 6);
+        var resume = new Verb.Resume();
+        Assert.Null(Machine.Refusal(table.Sessions[root.Session], resume));
         var refusal = Assert.IsType<Do.Refuse>(Machine.Refusal(table, root.Folder, root.Session));
         Assert.True(refusal.Settling);
         Assert.Contains("still settling", refusal.Why);
         Assert.False(Machine.Refusal(table, root.Folder, "other")?.Settling);
         table = table.Fold(new SessionFact.Became("h", SessionState.Done), 7);
         Assert.Null(Machine.Refusal(table, root.Folder, root.Session));
+    }
+
+    [Fact]
+    public async Task Resume_reports_a_limit_stopped_root_still_settling_until_the_helper_returns()
+    {
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        child.BeforeDispose = release.Task;
+        var settings = Settings.Replace("\"defaults\": {", """ "defaults": { "onLimit":["stop"], """);
+        await using var rig = await Rig.Open(settings, null, parent, child);
+        var (id, _) = await StartHelper(rig, running: true);
+        try
+        {
+            await rig.Call(Say, id, "continue");
+            await rig.Ran(id, 2);
+            WaitFixture.Limit(parent, null);
+            await rig.Until(Rig.Became(id, SessionState.Stopped));
+            await child.Closing.Task.WaitAsync(Patience.Token);
+            var answer = (await rig.Call(Resume, id)).Reply!.Message;
+            Assert.Equal(Refused, answer.Kind);
+            Assert.Contains("still settling", answer.Text);
+            Assert.Equal(Value.Of(id), answer.Attrs["settling"]);
+        }
+        finally { release.TrySetResult(); }
+        await rig.Until(Rig.Written(ActOutcome, id));
+        Assert.Equal(CarriedOut, (await rig.Call(Resume, id)).Reply?.Message.Kind);
     }
 
     const string Settings = """
@@ -302,7 +329,8 @@ public sealed class HelperTests
     [Fact]
     public async Task The_parent_opens_the_consumer_and_its_rules_still_judge_the_child_on_another_driver()
     {
-        await using var rig = await Rig.Open(Settings.Replace("\"allow\"", "\"ask\""), null, parent, child);
+        var settings = Settings.Replace("\"allow\"", "\"ask\"").Replace("\"defaults\": {", """ "defaults": { "instructions":"Follow the plan.", """);
+        await using var rig = await Rig.Open(settings, null, parent, child);
         await rig.Window.DeclareAndJoinAsync("gate.watch", [Kinds.Ask], fromStart: false);
         var id = await rig.Running();
         parent.Current.Text("only in the parent");
@@ -322,6 +350,7 @@ public sealed class HelperTests
         Assert.Equal(original.Env, start.Env);
         Assert.Equal(original.Doors.Keys, start.Doors.Keys);
         Assert.Equal(Entry.Instructions, Assert.Single(start.Window).Kind);
+        Assert.Equal("Follow the plan.", start.Window.Single().Text);
         Assert.Equal("review", Assert.Single(child.Turns).Input.Text);
         child.Current.Report(new Report.ActProposed(new(1, 1, "write"), ActClass.Write, null, "edit"));
         var denied = (await rig.Until(Rig.Written(ActOutcome, helper)))[^1];

@@ -404,6 +404,20 @@ public sealed class VerbTests
         Assert.Equal(from, context.Single(e => e!["text"]?.ToString() == body)!["author"]?.ToString());
     }
 
+    [Fact]
+    public async Task A_permitted_sender_with_an_empty_session_is_named_by_consumer()
+    {
+        await using var rig = await Rig.Open(drivers: WaitFixture.Held());
+        var id = await rig.Running();
+        var open = ConfigurationService.OpenConsumer("sender", Attrs.None.With("kind", "helper").With("session", ""));
+        var made = await rig.Window.CallAsync(open).WaitAsync(Patience.Token);
+        await using var sender = rig.Attach(made.Made!.Value);
+        var say = new Message(Say, id) { Request = true, Deadline = rig.Clock.Now + Rig.Ending, Body = "check" };
+        Assert.Equal(CarriedOut, (await sender.CallAsync(say).WaitAsync(Patience.Token)).Reply?.Message.Kind);
+        var waiting = Rig.Body((await rig.Call(Context, id)).Reply!)["waiting"]!.AsArray();
+        Assert.Equal($"consumer:{sender.Consumer}", Assert.Single(waiting)!["author"]?.ToString());
+    }
+
     [Theory, ClassData(typeof(Both))]
     public async Task Stop_cancels_an_open_in_the_same_life_and_gives_its_place_to_the_queue(bool late)
     {

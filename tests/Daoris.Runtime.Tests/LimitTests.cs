@@ -55,7 +55,8 @@ public sealed class LimitTests
     public async Task An_account_move_commits_once_and_reopens_cold_even_across_a_restart(string? cut)
     {
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, resumes: true);
-        await using var rig = await Rig.Open(Accounts, drivers: driver);
+        var settings = Accounts.Replace("\"defaults\": {", """ "defaults": { "instructions":"Use the plan.", """);
+        await using var rig = await Rig.Open(settings, drivers: driver);
         var id = await rig.Running();
         var original = Consumer(rig, id);
         if (cut is not null) rig.Store.Wrote = m => { if (Rig.Written(cut, id)(m)) _ = rig.DropRuntime(); };
@@ -75,7 +76,7 @@ public sealed class LimitTests
         Assert.Equal(("day", "spare", "account"), (move["from"]!["account"]!.ToString(), move["to"]!["account"]!.ToString(), move["why"]!.ToString()));
         var start = driver.Starts.Last();
         Assert.Null(start.Mark);
-        Assert.Equal(["", "build", "progress"], start.Window.Select(e => e.Text));
+        Assert.Equal(["Use the plan.", "build", "progress"], start.Window.Select(e => e.Text));
         Assert.Equal(("spare", "/spare", Entry.Continue), (start.Cast.Account, start.Env["WORK_HOME"], driver.Turns.Last().Input.Kind));
         var prepare = record.Last(m => m.Message.Kind == ConfigurationService.Prepare);
         Assert.Equal(Value.List("day"), prepare.Message.Attrs["except"]);

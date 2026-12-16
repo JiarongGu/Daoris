@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Daoris.Runtime;
+using Daoris.Runtime.Tests;
 using Xunit;
 using static Daoris.Runtime.Report;
 
@@ -40,6 +42,28 @@ public class CodecTests
     static readonly Protocol Running = Turning with { Turn = Turning.Turn! with { Evidence = Model } };
     static readonly ActId A = new(2, 7, "a");
     static readonly ActId B = new(2, 7, "b");
+
+    [Fact]
+    public void The_served_schema_describes_and_checks_calls_before_proposing_them()
+    {
+        var state = Running with { Doors = Running.Doors.Add("split", DriverContract.Split()) };
+        JsonElement Answer(Reading read) => JsonElement.Parse(Codec.Answer(read.Request!, state.Doors))
+            .GetProperty("response").GetProperty("response").GetProperty("mcp_response").GetProperty("result");
+        var list = Codec.Read(state, Recordings.List.Wire);
+        DriverContract.CheckSplit(Assert.Single(Answer(list).GetProperty("tools").EnumerateArray()));
+        Reading Call(string args) => Codec.Read(state, Recordings.Mcp("call", $$$$"""
+            {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"split",
+             "arguments":{{{{args}}}},"_meta":{"claudecode/toolUseId":"a"}}}
+            """).Wire);
+        var bad = Call("""{"brief":"build","parts":["one"]}""");
+        Assert.Empty(bad.Reports);
+        Assert.True(bad.Request!.MustRefuse);
+        var result = Answer(bad);
+        Assert.True(result.GetProperty("isError").GetBoolean());
+        Assert.Contains("parts", result.GetProperty("content")[0].GetProperty("text").GetString());
+        const string raw = """{"brief":"build", "parts":[1,2]}""";
+        Assert.Equal(raw, Assert.IsType<ActProposed>(Assert.Single(Call(raw).Reports)).Input);
+    }
 
     static IEnumerable<(string Name, Protocol Start, Line[] Lines)> Cases()
     {

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Daoris.Runtime;
+using Daoris.Runtime.Tests;
 using Xunit;
 using static Daoris.Runtime.Report;
 
@@ -7,6 +8,24 @@ namespace Daoris.Driver.Codex.Tests;
 
 public sealed class ActTests : Rows
 {
+    [Fact]
+    public void The_dynamic_schema_describes_and_checks_calls_before_proposing_them()
+    {
+        var launch = Launch.For(Start with { Doors = Start.Doors.Clear().Add("split", DriverContract.Split()) }, Launching.Environment);
+        var tools = Request(Checked(launch: launch), "ThreadStartParams").GetProperty("dynamicTools");
+        DriverContract.CheckSplit(Assert.Single(tools.EnumerateArray()));
+        string Call(int id, object parts) => Event("DynamicToolCallParams",
+            new { threadId, turnId, callId = $"call{id}", tool = "split", arguments = new { brief = "build", parts } }, id);
+        var bad = Codec.Read(Begin(Open(launch: launch).State).State, Call(1, new[] { "one" }));
+        Assert.Empty(bad.Reports);
+        var result = Answer(bad, "DynamicToolCallResponse").GetProperty("result");
+        Assert.False(result.GetProperty("success").GetBoolean());
+        Assert.Contains("parts", result.GetProperty("contentItems")[0].GetProperty("text").GetString());
+        var valid = Call(2, new[] { 1, 2 });
+        var act = Assert.IsType<ActProposed>(Assert.Single(Codec.Read(bad.State, valid).Reports));
+        Assert.Equal(JsonElement.Parse(valid).GetProperty("params").GetProperty("arguments").GetRawText(), act.Input);
+    }
+
     [Theory]
     [InlineData(ActEnd.Done)]
     [InlineData(ActEnd.Refused)]

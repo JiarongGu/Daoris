@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.Json;
 using System.Threading.Channels;
 using Daoris.Configuration;
 using Daoris.Runtime.Protocol;
@@ -10,6 +11,29 @@ namespace Daoris.Runtime.Tests;
 public abstract class DriverContract : IRunSink
 {
     public const string HandBackResult = "built, and the checks pass";
+    public const string SplitSchema = """
+        {"type":"object","required":["brief","parts"],"additionalProperties":false,
+         "properties":{"brief":{"type":"string"},"parts":{"type":"array","items":{"type":"integer","minimum":1}}}}
+        """;
+    public static readonly string SplitSettings = $$"""
+        {"version":1,"defaults":{"cast":{"provider":"scripted"} }, "doors":{
+          "split":{"kind":"act.*","is":"tool","description":"Split a task.","input":{{SplitSchema}}}
+        } }
+        """;
+
+    public static RunDoor Split()
+    {
+        var profile = Profile.Resolve([SettingsFile.Read(SplitSettings, Scope.Machine)], new(), "builder");
+        return RunDoor.Of("split", profile.Doors["split"]);
+    }
+
+    public static void CheckSplit(JsonElement tool)
+    {
+        Assert.Equal("split", tool.GetProperty("name").GetString());
+        Assert.Equal("Split a task.", tool.GetProperty("description").GetString());
+        Assert.True(JsonElement.DeepEquals(JsonElement.Parse(SplitSchema), tool.GetProperty("inputSchema")));
+    }
+
     public enum Scene { Acts, Interrupt, Broken, RefusedMark, Restricted, Cancel }
     protected sealed record Trial(IDriver Driver, IMachine Machine, Func<IEnumerable<string>> Doors, Func<IEnumerable<ActId>> Happened,
         Func<string?> Refusal, Func<int> Launches, Task Launched, Func<bool> Live, string RefusedMark = "missing",

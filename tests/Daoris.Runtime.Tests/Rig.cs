@@ -64,6 +64,7 @@ sealed class Rig : IAsyncDisposable
 
     /// <summary>The window's entry, which starts sessions and watches.</summary>
     public Handle Window { get; }
+    public Handle Attach(long consumer) => kernel.Attach(consumer);
 
     public long Runtime => runtime.Consumer;
     public Handle HalHandle => hal;
