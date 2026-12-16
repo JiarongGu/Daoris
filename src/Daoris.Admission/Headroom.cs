@@ -2,26 +2,16 @@ using Daoris.Hal.Protocol;
 
 namespace Daoris.Admission;
 
-/// <summary>One reading can grant several tickets. A new counter interval absorbs the
-/// last grants' processor use. Available memory already excludes live allocations.</summary>
 sealed class Headroom(Costs costs, TimeProvider clock, Action<string, RoomWait?>? show)
 {
-    readonly List<Ticket> waiting = [];
-    readonly Dictionary<Ticket, Cost> held = [];
-    readonly HashSet<Ticket> fresh = [];
-    MachineReading? previous;
-    double idle;
-
-    public bool Waiting => waiting.Count != 0;
-    public IEnumerable<Ticket> All => held.Keys.Concat(waiting);
-
-    public void Add(Ticket ticket) => waiting.Add(ticket);
-
+    readonly List<Ticket> tickets = [];
+    Reading? previous;
+    public IEnumerable<Ticket> All => tickets;
+    public void Add(Ticket ticket) => tickets.Add(ticket);
     public void Remove(Ticket ticket)
     {
-        held.Remove(ticket);
-        fresh.Remove(ticket);
-        waiting.Remove(ticket);
+        tickets.Remove(ticket);
+        ticket.Retire();
         Explain(ticket, null);
     }
 
@@ -32,77 +22,110 @@ sealed class Headroom(Costs costs, TimeProvider clock, Action<string, RoomWait?>
         if (ticket.Ask.Kind == Demand.SessionKind) show?.Invoke(ticket.Ask.Session, why);
     }
 
-    // The list retains ask order for ties. Recompute the counts after each grant.
-    IEnumerable<Ticket> Order()
+    public TimeSpan Now => clock.GetElapsedTime(0);
+    TimeSpan looked;
+    public TimeSpan? Next(TimeSpan now) => tickets.Where(t => t.Estimate is null)
+        .Min(t => (TimeSpan?)(t.Due > looked && t.Due < now + AdmissionService.Beat ? t.Due : now + AdmissionService.Beat));
+
+    // Keep the interval's rates when another ask sees the same counters. A group
+    // opened since the baseline started at zero, and total time counts every processor.
+    sealed record Reading(MachineReading Baseline, long Memory, double Idle, Dictionary<string, Cost> Live)
     {
-        var repositories = held.Keys.CountBy(t => t.Ask.Repository).ToDictionary();
-        var sessions = held.Keys.CountBy(t => t.Ask.Session).ToDictionary();
-        return waiting.OrderBy(t => repositories.GetValueOrDefault(t.Ask.Repository))
-            .ThenBy(t => sessions.GetValueOrDefault(t.Ask.Session));
+        public static Reading? From(MachineReading? m, Reading? last)
+        {
+            if (m is null) return null;
+            var before = last?.Baseline ?? m;
+            var elapsed = m.ProcessorTime - before.ProcessorTime;
+            var idle = elapsed <= TimeSpan.Zero ? last?.Idle ?? m.Processors
+                : m.Processors * Math.Clamp(1 - (m.ProcessorBusy - before.ProcessorBusy) / elapsed, 0, 1);
+            double Rate(string name, GroupUsage usage) => elapsed <= TimeSpan.Zero ? last?.Live.GetValueOrDefault(name)?.Processors ?? 0
+                : (usage.Processor - (before.Groups.GetValueOrDefault(name)?.Processor ?? default)) / elapsed * m.Processors;
+            return new(elapsed > TimeSpan.Zero ? m : before, m.MemoryAvailable, idle,
+                m.Groups.ToDictionary(g => g.Key, g => new Cost(g.Value.Memory, Rate(g.Key, g.Value))));
+        }
     }
 
-    public async Task LookAsync(HalClient hal, DateTimeOffset deadline, CancellationToken until)
+    // Null groups means waiting. An idle holder has an empty set and pays its whole estimate.
+    sealed record Entry(Ticket Place, Cost Cost, string[]? Groups)
     {
-        // A release with nobody in line needs no Hal call. In particular it cannot
-        // share a failed record batch with the releasing session's next prepare.
-        if (!Waiting) return;
-        var reading = (await hal.LoadAsync(deadline, until).ConfigureAwait(false)).Value;
-        if (reading is not null && (previous is null || reading.ProcessorTime > previous.ProcessorTime))
+        public Demand Ask => Place.Ask;
+    }
+
+    sealed record Decision(Entry Entry, Grant? Grant, RoomWait? Wait);
+
+    static List<Decision> Judge(Reading? reading, Entry[] tickets, TimeSpan now)
+    {
+        var held = tickets.Where(t => t.Groups is not null).ToList();
+        var waiting = tickets.Where(t => t.Groups is null).ToList();
+        double memory = double.PositiveInfinity, processors = double.PositiveInfinity;
+        if (reading is not null)
         {
-            idle = reading.Processors;
-            if (previous is not null)
+            memory = reading.Memory;
+            processors = reading.Idle;
+            foreach (var t in held)
             {
-                var elapsed = reading.ProcessorTime - previous.ProcessorTime;
-                idle *= Math.Clamp(1 - (reading.ProcessorBusy - previous.ProcessorBusy) / elapsed, 0, 1);
+                var live = t.Groups!.Select(g => reading.Live.GetValueOrDefault(g)).OfType<Cost>().ToArray();
+                memory -= Math.Max(0, t.Cost.Memory - live.Sum(g => g.Memory));
+                processors -= Math.Max(0, t.Cost.Processors - live.Sum(g => g.Processors));
             }
-            previous = reading;
-            fresh.Clear();
-        }
-        double memory = reading?.MemoryAvailable ?? long.MaxValue;
-        var processors = reading is null ? double.MaxValue : idle - fresh.Sum(t => held[t].Processors);
-        foreach (var (ticket, cost) in held)
-        {
-            long current = 0;
-            foreach (var group in ticket.Running())
-                current += (await hal.MeasureAsync(group, deadline, until).ConfigureAwait(false)).Value?.Memory ?? 0;
-            memory -= Math.Max(0, cost.Memory - current);
         }
 
-        var grants = new List<(Ticket Ticket, Grant Grant)>();
-        while (Waiting)
+        var decisions = new List<Decision>();
+        while (waiting.Count > 0)
         {
-            var ahead = held.Keys.Select(t => t.Ask.Session).ToList();
-            Ticket? winner = null;
-            foreach (var ticket in Order())
+            // Cut in ask order before ranking the eligible prefix. Re-rank after every grant.
+            var barrier = waiting.FindIndex(t => t.Ask.Kind == Demand.SessionKind && t.Place.Due <= now);
+            var eligible = barrier < 0 ? waiting.Count : barrier + 1;
+            var repositories = held.CountBy(t => t.Ask.Repository).ToDictionary();
+            var sessions = held.CountBy(t => t.Ask.Session).ToDictionary();
+            var order = waiting.Take(eligible)
+                .OrderBy(t => repositories.GetValueOrDefault(t.Ask.Repository))
+                .ThenBy(t => sessions.GetValueOrDefault(t.Ask.Session));
+            bool Fits(Entry t) => memory >= t.Cost.Memory && processors >= t.Cost.Processors;
+            var winner = order.FirstOrDefault(t => Fits(t) || !held.Any(h => h.Ask.Kind == t.Ask.Kind)
+                || t.Ask.Kind == Demand.ProgramKind && t.Place.Due <= now);
+            if (winner is null)
             {
-                if (ticket.Ended) continue;
-                var ask = ticket.Ask;
-                var cost = costs.Estimate(ask);
-                var shortMemory = memory < cost.Memory;
-                var shortCpu = processors < cost.Processors;
-                var squeezed = shortMemory || shortCpu;
-                if (squeezed && held.Keys.Any(t => t.Ask.Kind == ask.Kind)
-                    && !(ask.Span is { } span && clock.GetElapsedTime(ticket.Since) >= span))
+                var ahead = held.Select(t => t.Ask.Session).ToList();
+                foreach (var (position, t) in order.Concat(waiting.Skip(eligible)).Index())
                 {
-                    Explain(ticket, new(shortMemory ? "memory" : "processors",
-                        Math.Max(0, shortMemory ? memory : processors), shortMemory ? cost.Memory : cost.Processors,
-                        string.Join(", ", ahead.Distinct())));
-                    ahead.Add(ask.Session);
-                    continue;
+                    if (t.Ask.NoWait) continue;
+                    // Behind a barrier the missing room is the older session's.
+                    var cost = position < eligible ? t.Cost : waiting[barrier].Cost;
+                    var behind = string.Join(", ", ahead.Distinct());
+                    var wait = memory < cost.Memory
+                        ? new RoomWait("memory", Math.Max(0, memory), cost.Memory, behind)
+                        : new RoomWait("processors", Math.Max(0, processors), cost.Processors, behind);
+                    decisions.Add(new(t, null, wait));
+                    ahead.Add(t.Ask.Session);
                 }
-                var factor = !shortCpu ? 1 : processors <= 0 ? 3 : Math.Min(3, cost.Processors / processors);
-                winner = ticket;
-                grants.Add((ticket, new(squeezed, ask.Span * factor)));
-                held.Add(ticket, cost);
-                fresh.Add(ticket);
-                memory -= cost.Memory;
-                processors -= cost.Processors;
                 break;
             }
-            if (winner is null) break;
+            var need = winner.Cost;
+            var factor = processors >= need.Processors ? 1 : processors <= 0 ? 3 : Math.Min(3, need.Processors / processors);
+            decisions.Add(new(winner, new(!Fits(winner), winner.Ask.Kind == Demand.ProgramKind ? winner.Ask.Span * factor : null), null));
             waiting.Remove(winner);
-            Explain(winner, null);
+            held.Add(winner);
+            memory -= need.Memory;
+            processors -= need.Processors;
         }
-        foreach (var (ticket, grant) in grants) ticket.Give(grant);
+        return decisions;
+    }
+
+    public async Task LookAsync(HalClient hal, DateTimeOffset deadline, CancellationToken until, Ticket? arriving = null)
+    {
+        // A release with nobody waiting must not put a load in the next prepare's write batch.
+        if (arriving is null && tickets.All(t => t.Estimate is not null)) return;
+        var all = arriving is null ? tickets : tickets.Append(arriving);
+        var entries = all.Select(t => new Entry(t, t.Estimate ?? costs.Estimate(t.Ask), t.Estimate is null ? null : t.Running())).ToArray();
+        CallResult<MachineReading> result;
+        try { result = await hal.LoadAsync(entries.SelectMany(t => t.Groups ?? []), deadline, until).ConfigureAwait(false); }
+        finally { looked = Now; }
+        if (!result.Done) throw new HalFault(result.Fault!.Value, result.Reason);
+        previous = Reading.From(result.Value, previous);
+        var decisions = Judge(previous, [.. entries.Where(t => !t.Place.Ended)], looked);
+        foreach (var d in decisions) Explain(d.Entry.Place, d.Wait);
+        foreach (var d in decisions)
+            if (d.Grant is { } grant) d.Entry.Place.Give(d.Entry.Cost, grant);
     }
 }

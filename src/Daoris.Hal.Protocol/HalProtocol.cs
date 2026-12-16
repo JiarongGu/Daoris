@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using System.Collections.Immutable;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -13,7 +14,7 @@ public static class HalProtocol
 {
     /// <summary>The subject of an act in the machine's place.</summary>
     public const string Machine = "hal";
-    public const string Load = "proc.load@1", Measure = "group.measure@1";
+    public const string Load = "proc.load@1";
     public const string Stat = "file.stat@1", Write = "file.write@1", Folder = "file.folder@1", Move = "file.move@1", Delete = "file.delete@1";
     public const string OpenGroup = "group.open@1", CapGroup = "group.cap@1", StopGroup = "group.stop@1", KillGroup = "group.kill@1", EndGroup = "group.end@1",
         Start = "proc.start@1", StopTree = "proc.stop@1", KillTree = "proc.kill@1", Environment = "proc.environment@1";
@@ -32,7 +33,7 @@ public static class HalProtocol
 
     public static readonly FrozenSet<string> FileActs = new[] { Stat, Write, Folder, Move, Delete }.ToFrozenSet(StringComparer.Ordinal);
     public static readonly FrozenSet<string> ProgramActs =
-        new[] { OpenGroup, CapGroup, StopGroup, KillGroup, EndGroup, Measure, Start, StopTree, KillTree, Environment, Load }.ToFrozenSet(StringComparer.Ordinal);
+        new[] { OpenGroup, CapGroup, StopGroup, KillGroup, EndGroup, Start, StopTree, KillTree, Environment, Load }.ToFrozenSet(StringComparer.Ordinal);
     public static readonly FrozenSet<string> LeaseAndWatchActs = new[] { OpenLease, OpenWatch }.ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>A done's body, as the service writes it and the client reads it.</summary>
@@ -81,7 +82,17 @@ public sealed record GroupCaps(long? MemoryNotice = null, double? Processors = n
 /// <summary>A group opened: its name and the caps it holds.</summary>
 public sealed record GroupOpened(string Group, GroupCaps Caps);
 
-public sealed record MachineReading(long MemoryTotal, long MemoryAvailable, TimeSpan ProcessorBusy, TimeSpan ProcessorTime, int Processors);
+// Both halves travel beside the call. The kernel can drop either attachment without closing a resource.
+public sealed record LoadGroups(ImmutableArray<string> Names) : IDisposable
+{
+    public void Dispose() { }
+}
+
+public sealed record MachineReading(long MemoryTotal, long MemoryAvailable, TimeSpan ProcessorBusy, TimeSpan ProcessorTime,
+    int Processors, IReadOnlyDictionary<string, GroupUsage> Groups) : IDisposable
+{
+    public void Dispose() { }
+}
 
 public sealed record GroupUsage(long Memory, long MemoryPeak, TimeSpan Processor, int Processes);
 

@@ -41,7 +41,8 @@ memory and idle processors through Hal, allowing for work still growing. It lear
 bytes and processor time per wall second from successful runs. For each measure it takes
 the largest of that key's last three samples plus a tenth. Among requests that fit, prefer
 the repository holding least, then the session holding least, then the oldest request (D16).
-With none of its family held, the first goes even under pressure.
+Once a session has waited its span, later requests wait behind it (D36). Among eligible
+requests, the first of a family goes even under pressure.
 
 Automatic starts, resumes and moves count active sessions and pending destinations once
 each and take the least busy eligible account in configured tie order. Sessions waiting on

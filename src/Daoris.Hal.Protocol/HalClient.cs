@@ -43,11 +43,15 @@ public sealed class HalClient(Handle handle)
     public Task<CallResult> KillGroupAsync(string group, DateTimeOffset deadline, CancellationToken cancel = default) =>
         Plain(On(HalProtocol.KillGroup, HalProtocol.AttrNames.Group, group), deadline, null, null, cancel);
 
-    public Task<CallResult<MachineReading>> LoadAsync(DateTimeOffset deadline, CancellationToken cancel = default) =>
-        Call<MachineReading>(Act(HalProtocol.Load, HalProtocol.Machine, []), deadline, null, null, cancel, HalProtocol.FromBody<MachineReading>);
-
-    public Task<CallResult<GroupUsage>> MeasureAsync(string group, DateTimeOffset deadline, CancellationToken cancel = default) =>
-        Call<GroupUsage>(On(HalProtocol.Measure, HalProtocol.AttrNames.Group, group), deadline, null, null, cancel, HalProtocol.FromBody<GroupUsage>);
+    /// <summary>Only a platform without a load port answers done without a reading.</summary>
+    public async Task<CallResult<MachineReading>> LoadAsync(IEnumerable<string> groups, DateTimeOffset deadline, CancellationToken cancel = default)
+    {
+        var answer = await Ask(Act(HalProtocol.Load, HalProtocol.Machine, []), deadline, null, new LoadGroups([.. groups]), cancel).ConfigureAwait(false);
+        var result = Read(answer, _ => answer.Attachment as MachineReading);
+        if (result.Value is not null || answer.Attachment is null) return result;
+        answer.Attachment.Dispose();
+        return result.Done ? new(Fault.Other, "unexpected load attachment") : result;
+    }
 
     /// <summary>Prove the group gone, bar its name and return its final reading. An absent group gives no reading.</summary>
     public Task<CallResult<GroupUsage>> EndGroupAsync(string group, DateTimeOffset deadline, CancellationToken cancel = default) =>

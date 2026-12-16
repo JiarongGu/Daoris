@@ -27,25 +27,32 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
     public Handle? Agent { get; set; } = previous?.Agent;
     public int Prepared { get; set; } = previous?.Prepared ?? 0;
     public Ticket? Place { get; set; }
-    public bool Learn { get; set; }
 
     // A late grant can belong to a withdrawn question in this same attempt.
-    sealed record Promotion(Ticket Ticket, int Attempt);
+    sealed record Promotion(Ticket Ticket, Input Result);
 
     public Input.Admission Admission()
     {
         var place = Place!;
         var granted = place.Granted.IsCompletedSuccessfully;
-        if (!granted) After(new Promotion(place, Prepared), place.Granted);
+        if (!granted) _ = AwaitGrant(place, Prepared);
         return new(Prepared, granted);
     }
 
-    public void Leave(bool successful = false)
+    async Task AwaitGrant(Ticket place, int attempt)
     {
-        if (successful && Learn) Place?.Complete();
-        else Place?.Dispose();
+        try
+        {
+            await place.Granted.ConfigureAwait(false);
+            Post(new Promotion(place, new Input.Admission(attempt, true)));
+        }
+        catch (OperationCanceledException) { Post(new Promotion(place, new Input.Failed("admission ended while waiting"))); }
+    }
+
+    public void Leave()
+    {
+        Place?.Dispose();
         Place = null;
-        Learn = false;
     }
     public Task<Receipt?>? Reading { get; set; }
     public DirectReads Direct { get; } = previous?.Direct ?? new();
@@ -217,7 +224,7 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
             if (next is Promotion promotion)
             {
                 if (promotion.Ticket != Place) continue;
-                return new Input.Admission(promotion.Attempt, true);
+                return promotion.Result;
             }
             if (next is not FromAttempt attempt) return next;
             if (attempt.From == Agent) return attempt.What;

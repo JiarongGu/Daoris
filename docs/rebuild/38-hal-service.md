@@ -189,10 +189,12 @@ end, the service waits for the acts in flight, then ends all it holds (sections 
     this Hal's lifetime in either case. Done carries the group's final usage, or null if
     already absent. A generated name answers `BadName` even when unheld.
     A failed end keeps the group for another end and starts are refused as `GroupEnded`.
-  - `group.measure@1` reads a named group's current and peak committed bytes, processor
-    time and live process count. `proc.load@1` reads the machine's total and available
-    bytes, cumulative busy and total processor times and processor count. Both are
-    fresh [Hal measurements](37-platform.md#the-parts) made after the gate allows the request.
+  - `proc.load@1` reaches the group names attached to the request. After the gate allows
+    the call, Hal reads each live group's current and peak committed bytes, processor
+    time and process count. An ended group is absent. Hal then reads the machine's total
+    and available bytes, cumulative busy and total processor times and processor count.
+    The [measurements](37-platform.md#the-parts) travel together beside done. Both
+    bodies stay empty. Only a platform without a load port answers done without a reading.
   - `proc.start@1`: its subject and `program` the program as the platform takes it (a bare name found on the
     environment's PATH, or a path in the system's spelling); `args` (a list of texts), `cwd` (a path, as a file act's),
     `env` (a list of `NAME=value` texts, as a process's environment block, which the service splits at the first `=`),

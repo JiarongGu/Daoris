@@ -23,7 +23,7 @@ public sealed class HalService
     readonly TimeSpan lease;
     readonly TimeProvider clock;
 
-    HalService(Handle handle, IFiles files, IProcesses processes, ILoad load, TimeSpan lease, TimeProvider clock)
+    HalService(Handle handle, IFiles files, IProcesses processes, ILoad? load, TimeSpan lease, TimeProvider clock)
     {
         (this.handle, this.files, this.lease, this.clock, table) = (handle, new Files(files), lease, clock, new Table(handle, clock));
         (programs, leases) = (new Programs(table, processes, load), new Leases(files, table));
@@ -32,7 +32,7 @@ public sealed class HalService
     /// <summary>The service at its start: it declares its groups, as at every start, and joins them. <paramref name="many"/>, how many acts it carries out at
     /// once, and <paramref name="lease"/>, how long a take holds unrenewed, are its opener's to give; below one, or no time, is refused, as is a declaration or
     /// a join the gate refuses. <paramref name="clock"/>, the kernel's, times lease renewal and process cleanup.</summary>
-    public static async Task<HalService> OpenAsync(Handle handle, IFiles files, IProcesses processes, ILoad load, int many, TimeSpan lease, TimeProvider clock,
+    public static async Task<HalService> OpenAsync(Handle handle, IFiles files, IProcesses processes, ILoad? load, int many, TimeSpan lease, TimeProvider clock,
         CancellationToken until = default)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(many, 1);
@@ -55,7 +55,8 @@ public sealed class HalService
                 flight.Add(([], End(holder, read)));
                 continue;
             }
-            var reach = Reach(read.Message.Message);
+            var reach = read.Attachment is LoadGroups groups && read.Message.Message.Kind == HalProtocol.Load
+                ? groups.Names.ToArray() : Reach(read.Message.Message);
             Task[] earlier = [.. flight.Where(a => a.Reach.Any(p => reach.Any(q => Overlap(p, q)))).Select(a => a.Finished)];
             flight.Add((reach, Carry(read, earlier)));
         }

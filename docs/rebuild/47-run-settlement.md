@@ -99,6 +99,9 @@ the destination awaits admission. The destination can die even before reporting 
 The close covers every launch of that run and precedes `session.closed` even for a
 resident hand-back. A stop with a run records `Stopping` until settlement can write
 `run.closed` before `Stopped`. The opening already says whether the run was a summary.
+The settlement input also carries the run's measured usage and wall time in memory.
+Only after commit can a clean run [teach admission](50-admission.md#what-survives)
+under the provider in its opening, including a summary's own provider.
 
 The inbox stays open during cleanup. Messages and outcomes join the fold while
 admission, moves, retries, compaction and resume wait. Settlement chooses the next

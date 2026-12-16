@@ -87,7 +87,9 @@ Only `session.state` changes its state. `Resident` separately says whether it ho
 3. **Admit.** [Measured admission](50-admission.md) gives the life a ticket for the
    session. A queued life keeps handling verbs. A grant reaches only the attempt and
    ticket that asked. Stop withdraws a wait. A resident run holds its grant through
-   group settlement and gives it up on parking, moving, retry or end.
+   group settlement and gives it up on parking, moving, retry or end. A cancelled
+   grant fails the waiting attempt. In-place recovery inherits the ticket. A change
+   of work provider gives it up and asks afresh.
 4. **Open.** `RunPlan.cs` selects the driver, plans the launch and assembles the window for the selected driver. The life holds the
    [logical run](47-run-settlement.md#2-one-owner-and-one-way-to-start) (D33) before calling the driver.
    Each launch commits `run.opening` with the run number, attempt and Hal group name before dispatch.
@@ -129,7 +131,8 @@ covers the deadline, receipt, reply and withdrawal.
 
 Once its opening commits, an idle consumer keeps one read across its queues and direct work. `work.ready` puts a local
 wake on that read. A racing offer goes back if another input is ready or the run is closing.
-Without a place a parked reader returns role work and pauses its own read for `Policy.Backoff`
+For role work a parked reader tries once without queuing. Without a place it returns
+the work and pauses its own read for `Policy.Backoff`
 or until notified. A stop settles the read before detaching. With no eligible input, pending
 offer or unsettled act other than a started helper, an idle run can park. After `Policy.Park`
 (positive, five minutes by default), only the same idle run and turn accept `runtime.park`.

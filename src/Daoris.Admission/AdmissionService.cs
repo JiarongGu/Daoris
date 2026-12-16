@@ -13,7 +13,7 @@ public sealed class AdmissionService
     const string Given = "admission.ticket@1", Refused = "admission.refused@1";
     public static Service Member { get; } = new("admission", [], [Ask], []);
     public static readonly TimeSpan Beat = TimeSpan.FromSeconds(1);
-    readonly Channel<Ticket?> changes = Channel.CreateUnbounded<Ticket?>();
+    readonly Channel<Func<CancellationToken, Task>?> changes = Channel.CreateUnbounded<Func<CancellationToken, Task>?>();
     readonly Handle handle;
     readonly TimeProvider clock;
     readonly TimeSpan lease;
@@ -58,32 +58,33 @@ public sealed class AdmissionService
         try
         {
             var reading = handle.ReadAsync();
-            var changed = changes.Reader.ReadAsync(stopping.Token).AsTask();
-            var armed = false;
+            Task Changed() => changes.Reader.WaitToReadAsync(stopping.Token).AsTask();
+            var changed = Changed();
+            TimeSpan? armed = null;
             while (true)
             {
                 await Task.WhenAny(changed, reading).ConfigureAwait(false);
                 using var bound = new CancellationTokenSource(lease, clock);
-                if (changed.IsCompleted)
+                // Learn and release in posting order, before an ask sent after them.
+                if (changes.Reader.TryRead(out var change))
                 {
-                    var ticket = await changed.ConfigureAwait(false);
-                    changed = changes.Reader.ReadAsync(stopping.Token).AsTask();
-                    if (ticket is not null) await ReleaseAsync(ticket, bound.Token).ConfigureAwait(false);
-                    else
-                    {
-                        armed = false;
-                        await LookAsync(bound.Token).ConfigureAwait(false);
-                    }
+                    changed = Changed();
+                    if (change is null) armed = null;
+                    try { await (change ?? LookAsync)(bound.Token).ConfigureAwait(false); }
+                    catch (Exception error) { Report(error); }
                 }
                 else
                 {
                     if (await reading.ConfigureAwait(false) is not { } read) break;
-                    await ServeAsync(read, bound.Token).ConfigureAwait(false);
+                    try { await ServeAsync(read, bound.Token).ConfigureAwait(false); }
+                    catch (Exception error) { Report(error); }
                     reading = handle.ReadAsync();
                 }
-                if (armed == room.Waiting) continue;
-                armed = room.Waiting;
-                timer.Change(armed ? Beat : Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+                var now = room.Now;
+                var next = room.Next(now);
+                if (armed == next || armed < next) continue;
+                armed = next;
+                timer.Change(next is null ? Timeout.InfiniteTimeSpan : next <= now ? TimeSpan.Zero : next.Value - now, Timeout.InfiniteTimeSpan);
             }
         }
         catch (ObjectDisposedException) { }
@@ -96,18 +97,15 @@ public sealed class AdmissionService
         }
     }
 
+    static void Report(Exception error) => System.Diagnostics.Trace.TraceError($"admission: {error}");
+
     Task LookAsync(CancellationToken until) => room.LookAsync(hal, clock.GetUtcNow() + lease, until);
 
-    async Task ReleaseAsync(Ticket ticket, CancellationToken until)
+    void Release(Ticket ticket) => changes.Writer.TryWrite(until =>
     {
         room.Remove(ticket);
-        try
-        {
-            await costs.LearnAsync(ticket, until).ConfigureAwait(false);
-            await LookAsync(until).ConfigureAwait(false);
-        }
-        finally { ticket.Retire(); }
-    }
+        return LookAsync(until);
+    });
 
     async Task ServeAsync(Read read, CancellationToken until)
     {
@@ -132,14 +130,21 @@ public sealed class AdmissionService
             return;
         }
 
-        if (await costs.OpenAsync(hal, clock.GetUtcNow() + lease, until).ConfigureAwait(false) is { } why)
+        string? why;
+        try { why = await costs.OpenAsync(hal, clock.GetUtcNow() + lease, until).ConfigureAwait(false); }
+        catch (Exception error) { Report(error); why = "could not open admission costs"; }
+        if (why is not null)
         {
             await handle.Acknowledge(read.Receipt, new Message(Refused, message.Subject) { Text = why }).ConfigureAwait(false);
             return;
         }
-        var place = new Ticket(ask, read.Message.From!.Value, clock, t => changes.Writer.TryWrite(t));
-        room.Add(place);
-        await LookAsync(until).ConfigureAwait(false);
+        var place = new Ticket(ask, read.Message.From!.Value, room.Now, Release,
+            (key, cost) => changes.Writer.TryWrite(ct => costs.LearnAsync(key, cost, ct)));
+        // A failed look still returns a waiting ticket. A try never enters the queue.
+        try { await room.LookAsync(hal, clock.GetUtcNow() + lease, until, place).ConfigureAwait(false); }
+        catch (Exception error) { Report(error); }
+        if (ask.NoWait && place.Estimate is null) place.Retire();
+        else room.Add(place);
         var sent = await handle.Acknowledge(read.Receipt, new Message(Given, ask.Session), place).ConfigureAwait(false);
         if (sent.Verdict != Verdict.Admitted) place.Dispose();
     }

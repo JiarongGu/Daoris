@@ -71,12 +71,14 @@ sealed class RunExits
 }
 
 sealed class RunMachine(Handle agent, RunExits routes, CancellationToken detached, RecordWrites writes,
-    Action<object> send, Func<string, Task> end, Ticket? place = null) : IMachine
+    Action<object> send, Func<string, Task<GroupUsage?>> end, Ticket? place = null) : IMachine
 {
     readonly HalClient hal = new(agent);
     readonly ConcurrentDictionary<string, RunExits.Exit> exits = new();
     readonly CancellationTokenSource retired = new();
     readonly List<string> launches = [];
+    long? opened;
+    public RunUsage? Usage { get; private set; }
 
     // Only the life registers or settles launches. A cancelled waiter cannot
     // take its name back, even if it withdraws before Hal answers the start.
@@ -95,13 +97,20 @@ sealed class RunMachine(Handle agent, RunExits routes, CancellationToken detache
         request.SetResult(name);
     }
 
-    public void Seal() => retired.Cancel();
+    // Seal and adding the live name must agree on which went first, even on abandonment.
+    public void Seal() { lock (launches) retired.Cancel(); }
     public bool Sealed => retired.IsCancellationRequested;
 
     public async Task SettleAsync()
     {
         Seal();
-        try { await Task.WhenAll(launches.Select(end)).ConfigureAwait(false); }
+        try
+        {
+            var groups = await Task.WhenAll(launches.Select(end)).ConfigureAwait(false);
+            if (opened is { } first && groups.All(g => g is not null))
+                Usage = new(groups.Sum(g => g!.MemoryPeak), TimeSpan.FromTicks(groups.Sum(g => g!.Processor.Ticks)),
+                    writes.Clock.GetElapsedTime(first));
+        }
         finally { foreach (var name in launches) routes.Forget(agent.Consumer, name); }
     }
 
@@ -149,7 +158,12 @@ sealed class RunMachine(Handle agent, RunExits routes, CancellationToken detache
         var group = await writes.RetryAsync(() => hal.OpenGroupAsync(name, writes.Deadline, cancel: token), token).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
         if (!group.Done) return new(group.Fault, group.Reason);
-        place?.Track(name);
+        lock (launches)
+        {
+            token.ThrowIfCancellationRequested();
+            opened ??= writes.Clock.GetTimestamp();
+            place?.Track(name);
+        }
         var exit = routes.Expect(agent.Consumer, name);
         ProgramStarted? started = null;
         try
@@ -183,7 +197,7 @@ sealed class RunMachine(Handle agent, RunExits routes, CancellationToken detache
 
 public sealed partial class RuntimeService
 {
-    async Task EndLaunchAsync(string name, CancellationToken until, DateTimeOffset? recovery = null, Ticket? place = null)
+    async Task<GroupUsage?> EndLaunchAsync(string name, CancellationToken until, DateTimeOffset? recovery = null, Ticket? place = null)
     {
         var hal = new HalClient(handle);
         var deadline = recovery ?? writes.Deadline;
@@ -199,6 +213,7 @@ public sealed partial class RuntimeService
         var result = await writes.RetryAsync(End, until, deadline,
             repeat: r => !r.Done && r.Fault is not (Fault.Refused or Fault.Denied or Fault.BadName)).ConfigureAwait(false);
         if (!result.Done) throw new FactRefused(result.Reason);
-        place?.Finished(name, result.Value);
+        place?.Finished(name);
+        return result.Value;
     }
 }

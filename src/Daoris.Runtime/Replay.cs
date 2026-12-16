@@ -30,7 +30,8 @@ public sealed partial class RuntimeService
 
         // Only a new kernel proves the previous Hal drained or died.
         var pending = ids.SelectMany(id => Table()[id].Launches).Where(l => l.Seq > boot);
-        await Task.WhenAll(pending.Select(l => EndLaunchAsync(l.Fact.Launch, until, deadline))).ConfigureAwait(false);
+        await Task.WhenAll(pending.Select(l => EndLaunchAsync(l.Fact.Launch, until, deadline,
+            previous is null ? null : living[l.Fact.Session].Place))).ConfigureAwait(false);
         foreach (var id in ids)
         {
             var sessions = Table();

@@ -6,6 +6,8 @@ namespace Daoris.Runtime;
 
 public enum WorkTake { None, Direct, Role, Lost }
 
+public sealed record RunUsage(long MemoryPeak, TimeSpan Processor, TimeSpan Wall);
+
 /// <summary>What a caller asks of a session (note 41).</summary>
 public abstract record Verb
 {
@@ -27,7 +29,7 @@ public abstract record Input
     public sealed record Admission(int Attempt, bool Given) : Input;
     public sealed record Failed(string Why) : Input;
     public sealed record NoSummary(Pressure Pressure, Cast Cast, string Why, int? Run = null) : Input;
-    public sealed record Settled(int Run, Do.Close? Request, Report.RunEnded? End = null, int Retries = 0) : Input;
+    public sealed record Settled(int Run, Do.Close? Request, Report.RunEnded? End = null, int Retries = 0, RunUsage? Usage = null) : Input;
     public sealed record Overdue(SessionFact.TurnEnded Ended) : Input;
     public sealed record FromRun(int Run, object What) : Input;
     internal sealed record LimitDecided(object Cause, MovePlan.Decision Choice, ImmutableArray<LimitStep> Steps = default) : Input;

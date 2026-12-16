@@ -443,7 +443,7 @@ public sealed partial class RuntimeService
                 StartRun(life, seed, life.Provider.Driver!, run.Card);
                 return;
             }
-            item = new Input.Settled(run.Opened.Run, run.Request, run.End, policy.Retries);
+            item = new Input.Settled(run.Opened.Run, run.Request, run.End, policy.Retries, run.Machine.Usage);
         }
         if (item is Life.Lookup ready)
         {

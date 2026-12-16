@@ -7,7 +7,7 @@ namespace Daoris.Hal.Service;
 
 /// <summary>The groups the Hal service opened and the programs it started, and the acts on them (`38-hal-service.md`, section 6). Each is held in the
 /// table under its opener or starter, whose end ends it.</summary>
-sealed class Programs(Table table, IProcesses processes, ILoad load)
+sealed class Programs(Table table, IProcesses processes, ILoad? load)
 {
     public static bool Within(string name, string around) => name == around || name.StartsWith(around + "/", StringComparison.Ordinal);
 
@@ -25,8 +25,7 @@ sealed class Programs(Table table, IProcesses processes, ILoad load)
         {
             switch (m.Kind)
             {
-                case HalProtocol.Load: return new(null, HalProtocol.ToBody(load.Machine()));
-                case HalProtocol.Measure: return new(null, HalProtocol.ToBody(table.Find<IGroup>(GroupName(m)).Measure()));
+                case HalProtocol.Load: return Load(taken.Attachment as LoadGroups);
                 case HalProtocol.OpenGroup: return await Open(m, seq, asker).ConfigureAwait(false);
                 case HalProtocol.CapGroup:
                     var caps = CapsOf(m);
@@ -51,6 +50,20 @@ sealed class Programs(Table table, IProcesses processes, ILoad load)
     }
 
     static string GroupName(Message m) => Table.GroupName(Text(m, HalProtocol.AttrNames.Group));
+
+    Reply Load(LoadGroups? groups)
+    {
+        if (load is null) return new(null, "");
+        var live = new Dictionary<string, GroupUsage>();
+        foreach (var name in groups?.Names ?? [])
+            if (table.LiveGroup(Table.GroupName(name)) is { } group)
+            {
+                var usage = group.Measure();
+                live[name] = new(usage.Memory, usage.MemoryPeak, usage.Processor, usage.Processes);
+            }
+        var m = load.Machine();
+        return new(null, "", new MachineReading(m.MemoryTotal, m.MemoryAvailable, m.ProcessorBusy, m.ProcessorTime, m.Processors, live));
+    }
 
     async Task<Reply> Open(Message m, long seq, long asker)
     {
