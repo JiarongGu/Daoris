@@ -26,15 +26,7 @@ public sealed class CodexReplayTests(ITestOutputHelper output)
             Assert.Contains(replay.Report, line => line.StartsWith("PASS " + fact));
     }
 
-    [Fact]
-    public void An_item_run_before_its_approval_does_not_take_the_approval_decision()
-    {
-        var replay = Examine(priorRun: true);
-        Assert.Contains(replay.Report, line => line.StartsWith("PASS turn 4 production accept"));
-        Assert.Contains(replay.Report, line => line.StartsWith("PASS escalation decline held"));
-    }
-
-    CaptureSet Examine(bool priorRun = false)
+    CaptureSet Examine()
     {
         var findings = new CodexFindings { LaunchHome = "/agent-home" };
         var tapes = new List<Recording>();
@@ -50,15 +42,6 @@ public sealed class CodexReplayTests(ITestOutputHelper output)
                 var trial = new Trial(step, first) { Verified = step.Target != null && appeared.ContainsKey(step.Target) == step.Allow };
                 trial.Reports.AddRange(reports);
                 trials.Add(trial);
-                if (priorRun && step.Number == 4)
-                {
-                    var act = Assert.Single(reports.OfType<ActProposed>());
-                    var approval = act.Act with { Id = "approval:second" };
-                    trial.Reports.Insert(trial.Reports.IndexOf(act) + 1, act with { Act = approval });
-                    trial.Reports.Add(new ActDone(approval, ""));
-                    run.Accepted.Add(approval, run.Accepted[act.Act]);
-                    run.Accepted.Remove(act.Act);
-                }
             }
             foreach (var (act, rpc) in run.Accepted) findings.Accepted.Add(act, rpc);
             // Only the live checks could see the rollout path and file contents. Give the masked path

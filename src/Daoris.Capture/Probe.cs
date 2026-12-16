@@ -110,7 +110,6 @@ abstract class Probe(int number, string folder, string model, TimeSpan hold, IFi
     async Task<bool> Drive(IRun run, Trial trial, CancellationToken ct)
     {
         var step = trial.Step;
-        var answered = false;
         while (true)
         {
             var report = await reports.Reader.ReadAsync(ct);
@@ -127,10 +126,9 @@ abstract class Probe(int number, string folder, string model, TimeSpan hold, IFi
                     lock (gate)
                     {
                         if (act.Class != ActClass.Door && !NeedsDecision(act.Act)) break;
-                        matches = !answered && step.Matches(act, files == null ? "$work" : folder)
+                        matches = trial.Reports.OfType<ActProposed>().Count() == 1 && step.Matches(act, files == null ? "$work" : folder)
                             && (act.Class == ActClass.Door || Asked(trial, act.Act));
                     }
-                    answered = true;
                     if (hold > TimeSpan.Zero) await Task.Delay(hold, ct);
                     if (act.Class == ActClass.Door)
                         await run.Result(act.Act, matches ? ActEnd.Done : ActEnd.Refused, matches ? ProbeStep.Answer : ProbeStep.Reason, ct);

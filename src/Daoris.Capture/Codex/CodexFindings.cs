@@ -28,11 +28,6 @@ sealed class CodexFindings() : Findings("Codex")
     public readonly Dictionary<ActId, JsonNode> Accepted = [];
     public bool Accepts(ActId act, Rpc? ask) => Accepted.TryGetValue(act, out var id) && JsonNode.DeepEquals(id, ask?.Frame.Body["id"]);
 
-    // A command may already have a seen run. Only the callback has a production reply.
-    public bool OnlyExpectedActs(Trial trial, ActId decision, string? item) => trial.Reports.OfType<ActProposed>().All(a =>
-        a.Act == decision || trial.Step is Step { Tool: "escalation" } step && a.Class == ActClass.Run
-        && a.Act.Id == "item:" + item && !Accepted.ContainsKey(a.Act) && step.Command(a.Input));
-
     string? thread;
     public string? LaunchHome { private get; set; }
     FilePath? rollout;
@@ -208,7 +203,7 @@ sealed class CodexFindings() : Findings("Codex")
         var ask = approvals.FirstOrDefault();
         var answer = ask?.Reply(rows);
         var act = ask == null ? acts.FirstOrDefault(a => a.Act.Id == "item:" + id) : acts.FirstOrDefault(a => Accepts(a.Act, ask));
-        var match = act != null && OnlyExpectedActs(trial, act.Act, id) && step.Matches(act, evidence.Folder)
+        var match = acts.Length == 1 && act != null && act.Act.Id == "item:" + id && step.Matches(act, evidence.Folder)
             && trial.Reports.OfType<ActDone>().Any(d => d.Act == act.Act) && started?.Line < done?.Line
             && (patch || step.Shell(started.Item, evidence.Folder))
             && done.Item != null && step.Completion(done.Item, evidence.Folder);

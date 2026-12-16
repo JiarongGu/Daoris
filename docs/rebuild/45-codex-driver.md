@@ -144,7 +144,8 @@ A decline carries no reason. See the [capture requirement](#slices-and-proof) fo
 While `write` is seen, production answers immediately. The [capture run](../../src/Daoris.Capture/Codex/ProbeRun.cs)
 checks the same codec's proposed act and outgoing `accept` before sending anything. It joins
 that act to the approval by RPC id and the approval to the started item by turn and item id.
-An earlier seen `run` for the same command consumes no decision. The probe delays the approval
+Each hold requires a single proposal. Output before approval disqualifies a hold even if
+the codec later proposes an escalation on the same item. The probe delays the approval
 answer, substituting `decline` for refusals. For a shell escalation the request must have
 `kind: command` or omit the field, which defaults to `command`. Input sent to an existing terminal
 cannot prove a command hold. With the Windows sandbox disabled the probe can decide
@@ -310,7 +311,8 @@ the answer that reached the wire.
 The live report establishes that the Windows sandbox was `disabled`. The scrubber dropped
 `config.features` from run 1 line 6, so `windows: null` there cannot rule out the legacy flags.
 Lines 158, 210 and 264 all show the same `item/commandExecution/requestApproval` shape
-with `kind: command`. The codec reports all three as `run`.
+with `kind: command`. Each command had one proposal, a `run`. The probe used for this
+recording required a `write` for the allow trial, which is why it declined at line 160.
 
 The [driver replay](../../tests/Daoris.Driver.Codex.Tests/Captured.cs) restores client RPC ids,
 skips notifications whose method names were erased and supplies stand-ins for scrubbed

@@ -183,7 +183,7 @@ sealed class Scenario(int number, string folder, string model, TimeSpan hold, IF
         var frames = Rpc.Read(WireFrame.Read(lines.Skip(trial.FirstLine))).ToArray();
         // The reader can be several callbacks ahead. The codec answers only the first use of an RPC id.
         var ask = frames.FirstOrDefault(f => f.IsApproval && findings.Accepts(id, f));
-        if (ask?.Params?["itemId"]?.ToString() is not { } itemId || !findings.OnlyExpectedActs(trial, id, itemId)
+        if (ask?.Params?["itemId"]?.ToString() is not { } itemId || id.Id != "item:" + itemId
             || !step.Approval(ask.Params, Folder)) return false;
         var item = frames.LastOrDefault(f => !f.Sent && f.Method == "item/started" && f.Line < ask.Line
             && f.Turn == ask.Turn && f.Item?["id"]?.ToString() == itemId)?.Item;
