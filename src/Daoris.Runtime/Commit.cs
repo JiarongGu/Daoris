@@ -225,7 +225,7 @@ public sealed partial class RuntimeService
                 && (s.Summarising ? s.Compactions.LastOrDefault() is { Step: "summary", Failed: null } change && change.Run == s.Run
                     : s.EndReason != "providerFailed")
                 && settled.Usage is { } usage && usage.Wall > TimeSpan.Zero && (usage.MemoryPeak > 0 || usage.Processor > TimeSpan.Zero))
-                life.Place!.Learn(s.Runs[^1].Provider, new(usage.MemoryPeak, usage.Processor / usage.Wall));
+                life.Place?.Learn(s.Runs[^1].Provider, new(usage.MemoryPeak, usage.Processor / usage.Wall));
             life.Detach();
         }
         if (start is not null) life.StartWork();
@@ -250,7 +250,7 @@ public sealed partial class RuntimeService
         foreach (var action in step.Then) await CarryAsync(s.Id, life, action).ConfigureAwait(false);
     }
 
-    async Task<bool> PlaceAsync(Session session, Life life, CancellationToken until, bool noWait = false)
+    async Task<Ticket> PlaceAsync(Session session, Life life, CancellationToken until, bool noWait = false)
     {
         var place = session.Place;
         var key = life.Given?.Cast.Provider ?? session.Selected?.Cast.Provider;
@@ -258,15 +258,12 @@ public sealed partial class RuntimeService
         key ??= session.LastWork?.Provider ?? session.Asked?.Provider ?? session.Role;
         if (life.Place is { } held)
         {
-            if (held.Ask.Key == key) return held.Granted.IsCompletedSuccessfully;
+            if (held.Ask.Key == key) return held;
             life.Leave(); // Preparation after recovery resolved a different provider.
         }
         var ask = new Demand(Demand.SessionKind, key, place.Repository ?? place.Workspace ?? "", session.Id, NoWait: noWait);
         var by = writes.Deadline;
-        var ticket = await writes.RetryAsync(() => AdmissionService.AskAsync(handle, ask, by, until), until, by).ConfigureAwait(false);
-        var ready = ticket.Granted.IsCompletedSuccessfully;
-        if (ready || !noWait) life.Place = ticket;
-        return ready;
+        return life.Place = await writes.RetryAsync(() => AdmissionService.AskAsync(handle, ask, by, until), until, by).ConfigureAwait(false);
     }
 
     async Task CarryAsync(string id, Life life, Do action)
@@ -282,7 +279,8 @@ public sealed partial class RuntimeService
                     await StepAsync(id, life, new Input.Failed(unavailable)).ConfigureAwait(false);
                 else
                 {
-                    await PlaceAsync(Table()[id], life, life.Token).ConfigureAwait(false);
+                    var place = await PlaceAsync(Table()[id], life, life.Token).ConfigureAwait(false);
+                    await place.FirstLook.WaitAsync(life.Token).ConfigureAwait(false);
                     await StepAsync(id, life, life.Admission()).ConfigureAwait(false);
                 }
                 break;
@@ -290,7 +288,10 @@ public sealed partial class RuntimeService
                 await OpenRunAsync(id, life, opening).ConfigureAwait(false);
                 break;
             case Do.Reserve reserve:
-                var ready = await PlaceAsync(Table()[id], life, life.Token, noWait: true).ConfigureAwait(false);
+                var attempt = await PlaceAsync(Table()[id], life, life.Token, noWait: true).ConfigureAwait(false);
+                await attempt.FirstLook.WaitAsync(life.Token).ConfigureAwait(false);
+                var ready = attempt.Granted.IsCompletedSuccessfully;
+                if (!ready) life.Leave();
                 await StepAsync(id, life, reserve.Offer with { Reserved = ready }).ConfigureAwait(false);
                 break;
             case Do.GiveBack or Do.Reply:

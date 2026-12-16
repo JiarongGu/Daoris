@@ -55,8 +55,7 @@ public sealed class HalService
                 flight.Add(([], End(holder, read)));
                 continue;
             }
-            var reach = read.Attachment is LoadGroups groups && read.Message.Message.Kind == HalProtocol.Load
-                ? groups.Names.ToArray() : Reach(read.Message.Message);
+            var reach = Reach(read.Message.Message);
             Task[] earlier = [.. flight.Where(a => a.Reach.Any(p => reach.Any(q => Overlap(p, q)))).Select(a => a.Finished)];
             flight.Add((reach, Carry(read, earlier)));
         }

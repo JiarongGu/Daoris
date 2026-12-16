@@ -5,15 +5,20 @@ using Daoris.Kernel;
 
 namespace Daoris.Admission;
 
-/// <summary>One taking group for all measured work. The bus call returns a ticket
-/// immediately after the first look. No take or bus timer lives for the wait.</summary>
+/// <summary>One taking group for all measured work. The bus answers with a queued ticket.
+/// Looks run in posting order, outside the takes.</summary>
 public sealed class AdmissionService
 {
     public const string Ask = "admission.ask@1";
     const string Given = "admission.ticket@1", Refused = "admission.refused@1";
     public static Service Member { get; } = new("admission", [], [Ask], []);
     public static readonly TimeSpan Beat = TimeSpan.FromSeconds(1);
-    readonly Channel<Func<CancellationToken, Task>?> changes = Channel.CreateUnbounded<Func<CancellationToken, Task>?>();
+    abstract record Change;
+    sealed record Arrival(Ticket Ticket) : Change;
+    sealed record Release(Ticket Ticket) : Change;
+    sealed record Sample(string Key, Cost Cost) : Change;
+    sealed record Ended(long Owner) : Change;
+    readonly Channel<Change?> changes = Channel.CreateUnbounded<Change?>();
     readonly Handle handle;
     readonly TimeProvider clock;
     readonly TimeSpan lease;
@@ -53,45 +58,21 @@ public sealed class AdmissionService
 
     public async Task RunAsync()
     {
-        using var timer = clock.CreateTimer(_ => changes.Writer.TryWrite(null), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-        using var stopping = new CancellationTokenSource();
+        var judging = JudgeAsync();
         try
         {
-            var reading = handle.ReadAsync();
-            Task Changed() => changes.Reader.WaitToReadAsync(stopping.Token).AsTask();
-            var changed = Changed();
-            TimeSpan? armed = null;
-            while (true)
+            while (await handle.ReadAsync().ConfigureAwait(false) is { } read)
             {
-                await Task.WhenAny(changed, reading).ConfigureAwait(false);
                 using var bound = new CancellationTokenSource(lease, clock);
-                // Learn and release in posting order, before an ask sent after them.
-                if (changes.Reader.TryRead(out var change))
-                {
-                    changed = Changed();
-                    if (change is null) armed = null;
-                    try { await (change ?? LookAsync)(bound.Token).ConfigureAwait(false); }
-                    catch (Exception error) { Report(error); }
-                }
-                else
-                {
-                    if (await reading.ConfigureAwait(false) is not { } read) break;
-                    try { await ServeAsync(read, bound.Token).ConfigureAwait(false); }
-                    catch (Exception error) { Report(error); }
-                    reading = handle.ReadAsync();
-                }
-                var now = room.Now;
-                var next = room.Next(now);
-                if (armed == next || armed < next) continue;
-                armed = next;
-                timer.Change(next is null ? Timeout.InfiniteTimeSpan : next <= now ? TimeSpan.Zero : next.Value - now, Timeout.InfiniteTimeSpan);
+                try { await ServeAsync(read, bound.Token).ConfigureAwait(false); }
+                catch (Exception error) { Report(error); }
             }
         }
         catch (ObjectDisposedException) { }
         finally
         {
-            stopping.Cancel();
             changes.Writer.TryComplete();
+            await judging.ConfigureAwait(false);
             foreach (var ticket in room.All) ticket.Retire();
             costs.Dispose();
         }
@@ -99,13 +80,66 @@ public sealed class AdmissionService
 
     static void Report(Exception error) => System.Diagnostics.Trace.TraceError($"admission: {error}");
 
-    Task LookAsync(CancellationToken until) => room.LookAsync(hal, clock.GetUtcNow() + lease, until);
-
-    void Release(Ticket ticket) => changes.Writer.TryWrite(until =>
+    // One reader owns the queue and the learned costs. The taker can keep answering during a slow load.
+    async Task JudgeAsync()
     {
-        room.Remove(ticket);
-        return LookAsync(until);
-    });
+        using var timer = clock.CreateTimer(_ => changes.Writer.TryWrite(null), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        TimeSpan? armed = null;
+        await foreach (var change in changes.Reader.ReadAllAsync().ConfigureAwait(false))
+        {
+            if (change is null)
+            {
+                // A callback may already be queued when a fault moves the timer.
+                if (armed is null) continue;
+                var left = armed.Value - room.Now;
+                if (left > TimeSpan.Zero)
+                {
+                    timer.Change(left, Timeout.InfiniteTimeSpan);
+                    continue;
+                }
+                armed = null;
+            }
+            using var bound = new CancellationTokenSource(lease, clock);
+            var faulted = false;
+            try
+            {
+                switch (change)
+                {
+                    case Sample sample:
+                        await costs.LearnAsync(sample.Key, sample.Cost, bound.Token).ConfigureAwait(false);
+                        continue;
+                    case Ended ended:
+                        foreach (var ticket in room.All.Where(t => t.Owner == ended.Owner)) ticket.Dispose();
+                        continue;
+                    case Arrival arrival:
+                        if (arrival.Ticket.Ended) continue;
+                        room.Add(arrival.Ticket);
+                        break;
+                    case Release release:
+                        room.Remove(release.Ticket);
+                        break;
+                }
+                await room.LookAsync(hal, clock.GetUtcNow() + lease, bound.Token).ConfigureAwait(false);
+            }
+            catch (Exception error)
+            {
+                Report(error);
+                if (change is Sample) continue;
+                faulted = true;
+            }
+            var place = (change as Arrival)?.Ticket;
+            if (place is { Ask.NoWait: true, Estimate: null }) room.Remove(place);
+            var now = room.Now;
+            var next = room.Next(now, faulted);
+            if (!faulted && armed < next) next = armed;
+            if (armed != next)
+            {
+                armed = next;
+                timer.Change(next - now ?? Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+            }
+            place?.Looked();
+        }
+    }
 
     async Task ServeAsync(Read read, CancellationToken until)
     {
@@ -114,7 +148,7 @@ public sealed class AdmissionService
         if (!read.Request)
         {
             if (message.Kind == Kinds.ConsumerEnded && message.Attrs["consumer"] is Value.Number id)
-                foreach (var ticket in room.All.Where(t => t.Owner == id.V)) ticket.Dispose();
+                changes.Writer.TryWrite(new Ended((long)id.V));
             await handle.Acknowledge(read.Receipt).ConfigureAwait(false);
             return;
         }
@@ -138,14 +172,10 @@ public sealed class AdmissionService
             await handle.Acknowledge(read.Receipt, new Message(Refused, message.Subject) { Text = why }).ConfigureAwait(false);
             return;
         }
-        var place = new Ticket(ask, read.Message.From!.Value, room.Now, Release,
-            (key, cost) => changes.Writer.TryWrite(ct => costs.LearnAsync(key, cost, ct)));
-        // A failed look still returns a waiting ticket. A try never enters the queue.
-        try { await room.LookAsync(hal, clock.GetUtcNow() + lease, until, place).ConfigureAwait(false); }
-        catch (Exception error) { Report(error); }
-        if (ask.NoWait && place.Estimate is null) place.Retire();
-        else room.Add(place);
+        var place = new Ticket(ask, read.Message.From!.Value, room.Now, t => changes.Writer.TryWrite(new Release(t)),
+            (key, cost) => changes.Writer.TryWrite(new Sample(key, cost)));
         var sent = await handle.Acknowledge(read.Receipt, new Message(Given, ask.Session), place).ConfigureAwait(false);
-        if (sent.Verdict != Verdict.Admitted) place.Dispose();
+        if (sent.Verdict == Verdict.Admitted) changes.Writer.TryWrite(new Arrival(place));
+        else place.Retire();
     }
 }

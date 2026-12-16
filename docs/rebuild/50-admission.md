@@ -9,15 +9,18 @@ does not give permission to start a program.
 
 Send `admission.ask@1` through `AdmissionService.AskAsync` with the family
 (`session` or `program`), cost key, repository, session and optional first estimate
-and span. The request's deadline is for taking it. The reply carries a live
-[ticket](../../src/Daoris.Admission/Ticket.cs) beside it. The caller can keep doing
-other work while awaiting `Granted`. Each program check will use its own key and
-minutes. Its time to run starts at the grant.
+and span. The request's deadline is for taking it. Admission answers the take with
+a queued [ticket](../../src/Daoris.Admission/Ticket.cs) before asking Hal for load.
+One loop applies arrivals, releases, samples and beats in posting order while the
+taker keeps answering. A caller can await `FirstLook` for the initial decision or
+load fault, or keep doing other work while awaiting `Granted`. Each program check
+will use its own key and minutes. Its time to run starts at the grant.
 
 The ticket holds the demand, the estimate fixed at grant and the live group names.
-Dispose withdraws a wait or releases a place. The service also releases a consumer's
-tickets when that consumer ends. A restart loses all tickets. Owners ask again from
-their own records.
+Grant and withdrawal compete for the same pending ticket. If disposal wins,
+`Granted` is cancelled. If the grant wins, disposal releases the place and the
+grant stands. The service releases a consumer's tickets when that consumer ends.
+A restart loses all tickets. Owners ask again from their own records.
 
 ## Session tickets
 
@@ -27,23 +30,28 @@ and uses the provider as cost key. Recovery after restart asks again in record o
 the recorded assignment, including a queued session's, or the role if no provider
 is known yet. If preparation resolves a different provider the runtime releases
 the old ticket and asks under that provider's key, losing its age. A parked reader
-tries with `NoWait` for role work. A miss returns the work without ever entering
-or displaying a wait. Direct work can wait. Cancellation of a queued ticket's
-`Granted` posts a failure to the life still holding it.
+tries with `NoWait` for role work. A miss at the first look returns the work
+without keeping or displaying a wait. Direct work can wait. Cancellation of a
+queued ticket's `Granted` posts a failure to the life still holding it.
 
 The life keeps its place through a cold fallback or compaction. In-place recovery
-also keeps the session's place. Admission still measures the crashed run's live
-groups until recovery ends them. Only a well-settled run teaches.
+transfers the ticket to the replacement life. Admission still measures the crashed
+run's live groups until recovery ends them. If the ticket is still queued after
+preparation, the replacement listens for the grant in its own inbox.
 
 ## What fits
 
 [Headroom](../../src/Daoris.Admission/Headroom.cs) looks on each ask and on release
 if anyone waits. One in-memory timer wakes at the earlier of the next one-second
-beat and the first patience span due. Later traffic cannot postpone it.
+beat and the first patience span due. Later successful looks cannot postpone it.
 Each look makes one [Hal call](38-hal-service.md#6-groups-and-programs).
 Hal reads the named groups first, then the machine. An allocation made between
 the two reads can lower free memory before it earns credit. Reading the machine
 first could spend those bytes twice.
+
+A group gets credit for committed bytes while the machine reports
+available physical memory. A holder that commits memory without touching it can
+therefore let another ask in early. We accept that risk.
 
 `LookAsync` fetches the reading and applies the grants and waits from
 `Judge(reading, tickets, now)`. The judge is pure. It takes no further readings
@@ -51,23 +59,23 @@ and uses the same instant for every ask.
 
 1. Machine free is available physical bytes and idle processors. Divide the change
    in idle time (total less busy) by the change in total processor time and multiply
-   by processor count. Initially use the count. Keep the last rates until the
-   counters advance.
+   by processor count. Initially use the count. Keep one baseline for the machine
+   and all groups from the same Hal call. Advance it only when at least one beat
+   has passed and total processor time has advanced. Closer looks reuse the
+   previous rates and refresh the memory figures.
 2. For each ticket subtract `max(0, estimate − measured live usage)` in each
-   dimension. Sum the live groups' current bytes. For processors divide their
-   processor-time deltas by the same total-time delta and multiply by the
-   processor count. A new group starts at zero. Processor charges use the average
-   rate over that interval, not the peak. A new interval alone never clears a
-   charge. The unmeasured part stays reserved until usage covers it or the
-   ticket is released. An idle session reserves its estimate, so admission errs
-   towards fewer sessions.
+   dimension. Sum the live groups' current committed bytes. For processors use
+   the same pair of readings as machine idle. Divide the groups' processor-time
+   deltas by the same total-time delta and multiply by the processor count.
+   A new group starts at zero. Processor credit is the average over that interval
+   of at least one beat. A new interval alone never clears a charge.
+   The unmeasured part stays reserved until usage covers it or the ticket is
+   released. An idle session reserves its full estimate.
 3. Every ask has patience. A program uses its span. A session uses the 30 seconds
-   in `Demand`, also the fallback for an unbudgeted program. This gives small work
-   thirty ordinary beats to pass while bounding how long new arrivals can delay
-   a session. At expiry a waiting session blocks every later ask, even a first
-   program or one past its own span, until the session goes or withdraws. The
-   machine can sit partly idle behind this barrier.
-4. Within that prefix an ask fits if both measures cover its estimate. With none
+   in `Demand`, also the fallback for an unbudgeted program. Smaller sessions can
+   pass for thirty ordinary beats. Once a session's patience expires, later sessions
+   must wait for it to go or withdraw. Programs remain eligible throughout.
+4. An eligible ask fits if both measures cover its estimate. With none
    of its own family held it can go squeezed. A session larger than the machine
    therefore runs only when no session holds. A program past its span also goes
    squeezed if short. With too few idle processors multiply its run bound by
@@ -88,13 +96,16 @@ wait already in progress. A new stream starts with no old readings.
 
 [RunMachine](../../src/Daoris.Runtime/RunMachine.cs) tracks each group as it opens.
 It sums its own run's final peaks and processor times from `group.end@1` and
-measures wall time from first open through last group end on the host clock.
+measures wall time on the host clock from the first successful group open through
+the end of `SettleAsync`, including time spent collecting all group end replies.
 `Input.Settled` carries those totals. After the settlement commits,
 [Commit](../../src/Daoris.Runtime/Commit.cs) alone teaches the peak sum and
 processor seconds per wall second under the provider that ran. A successful
 compaction teaches its own provider even while the work ticket stays held.
 Skip failures, unexpected deaths, lost runs, incomplete readings, zero elapsed
-time and empty runs. Later writes take no part in the measured time.
+time and empty runs. Without a place there is no ticket to teach, so the run
+still settles and contributes no sample. The settlement commit and later writes
+take no part in the measured time.
 
 [Costs](../../src/Daoris.Admission/Costs.cs) keeps only the last three successful
 samples per family and key in `admission/costs.json` under the home. The first ask
@@ -106,8 +117,9 @@ session, 1 GiB and one processor for a program. There is no user setting.
 
 The service catches faults each turn and runs until its handle ends. A failed cost
 write is reported. The sample stays in memory for the next estimate and write.
-A load fault skips the look, with waiters kept and the beat armed. Only a done
-without a reading (no platform port) admits everyone.
+A faulted look keeps waiters and re-arms the timer one full beat ahead, even
+when a patience span has expired. Only a done without a reading (no platform
+port) admits everyone.
 
 The kernel has no unstored call. While something waits it still records one empty
 `proc.load@1` request and one empty done per successful beat. Group names and

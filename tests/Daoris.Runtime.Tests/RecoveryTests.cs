@@ -18,6 +18,7 @@ public sealed class RecoveryTests
             rig.Clock.Now + Rig.Ending, Patience.Token);
         using var first = await Ask("first");
         queued.Place = await Ask("queued");
+        await queued.Place.FirstLook.WaitAsync(Patience.Token);
         Assert.False(queued.Admission().Given);
         queued.Place.Dispose();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => queued.Place.Granted.WaitAsync(Patience.Token));

@@ -1,3 +1,4 @@
+using Daoris.Admission;
 using Daoris.Hal.Protocol;
 using Daoris.Runtime.Protocol;
 using Daoris.Testing;
@@ -69,7 +70,16 @@ public sealed class LaunchTests : IDisposable
         await rig.Service.AttemptAsync(id).WaitAsync(Patience.Token);
         Assert.Same(life, rig.Service.LifeOf(id));
         Assert.Null(life.Current);
-        Assert.Null(await rig.Files.ReadAsync(Hal.FilePath.Parse(Rig.Home + "/admission/costs.json")));
+
+        // The next estimate is read after any sample posted by settlement.
+        rig.Load.MemoryAvailable = 0;
+        Task<Ticket> Ask(string session) => AdmissionService.AskAsync(rig.RuntimeHandle,
+            new("session", Rig.Provider, "r", session, new(10, 0)), rig.Clock.Now + Rig.Ending, Patience.Token);
+        using var holder = await Ask("holder");
+        await holder.Granted.WaitAsync(Patience.Token);
+        using var probe = await Ask("probe");
+        await probe.FirstLook.WaitAsync(Patience.Token);
+        Assert.Equal(probe.Ask.Estimate!.Memory, Assert.IsType<RoomWait>(probe.Wait).Need);
     }
 
     [Fact]

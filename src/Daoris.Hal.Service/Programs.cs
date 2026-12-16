@@ -13,6 +13,7 @@ sealed class Programs(Table table, IProcesses processes, ILoad? load)
 
     public static object[] Reach(Message m)
     {
+        if (m.Kind == HalProtocol.Load) return [];
         var key = m.Kind is HalProtocol.StopTree or HalProtocol.KillTree ? HalProtocol.AttrNames.Tree : HalProtocol.AttrNames.Group;
         if (m.Attrs[key] is not Value.Text name) return [];
         return m.Kind == HalProtocol.OpenGroup && m.Attrs[HalProtocol.AttrNames.In] is Value.Text parent ? [name.V, parent.V] : [name.V];
@@ -56,11 +57,8 @@ sealed class Programs(Table table, IProcesses processes, ILoad? load)
         if (load is null) return new(null, "");
         var live = new Dictionary<string, GroupUsage>();
         foreach (var name in groups?.Names ?? [])
-            if (table.LiveGroup(Table.GroupName(name)) is { } group)
-            {
-                var usage = group.Measure();
+            if (table.LiveGroup(Table.GroupName(name)) is { } usage)
                 live[name] = new(usage.Memory, usage.MemoryPeak, usage.Processor, usage.Processes);
-            }
         var m = load.Machine();
         return new(null, "", new MachineReading(m.MemoryTotal, m.MemoryAvailable, m.ProcessorBusy, m.ProcessorTime, m.Processors, live));
     }

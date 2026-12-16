@@ -23,7 +23,9 @@ public sealed class Ticket : IDisposable
     readonly Action<string, Cost> learn;
     readonly HashSet<string> groups = [];
     readonly TaskCompletionSource<Grant> granted = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    int ended;
+    readonly TaskCompletionSource firstLook = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    const int Pending = 0, Held = 1, Closed = 2;
+    int state;
 
     internal Ticket(Demand demand, long owner, TimeSpan now, Action<Ticket> release, Action<string, Cost> learn)
     {
@@ -38,15 +40,19 @@ public sealed class Ticket : IDisposable
     internal long Owner { get; }
     internal TimeSpan Due { get; }
     internal Cost? Estimate { get; private set; }
-    internal bool Ended => Volatile.Read(ref ended) != 0;
+    internal bool Ended => Volatile.Read(ref state) == Closed;
+    /// <summary>The first decision, load fault or withdrawal. A NoWait ticket is then granted or cancelled.</summary>
+    public Task FirstLook => firstLook.Task;
+    internal void Looked() => firstLook.TrySetResult();
     public Task<Grant> Granted => granted.Task;
     volatile RoomWait? wait;
     public RoomWait? Wait => wait;
     internal void Waiting(RoomWait? why) => wait = why;
     internal void Give(Cost estimate, Grant grant)
     {
+        if (Interlocked.CompareExchange(ref state, Held, Pending) != Pending) return;
         Estimate = estimate;
-        granted.TrySetResult(grant);
+        granted.SetResult(grant);
     }
 
     public void Track(string group) { lock (groups) groups.Add(group); }
@@ -56,12 +62,17 @@ public sealed class Ticket : IDisposable
 
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref ended, 1) == 0) release(this);
+        if (Retire()) release(this);
     }
 
-    internal void Retire()
+    internal bool Retire()
     {
-        Interlocked.Exchange(ref ended, 1);
-        granted.TrySetCanceled();
+        var was = Interlocked.Exchange(ref state, Closed);
+        if (was == Pending)
+        {
+            granted.SetCanceled();
+            Looked();
+        }
+        return was != Closed;
     }
 }

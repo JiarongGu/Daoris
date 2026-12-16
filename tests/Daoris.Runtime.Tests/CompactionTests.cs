@@ -60,6 +60,7 @@ public sealed class CompactionTests
         rig.Load.MemoryAvailable = 0;
         using var probe = await Admission.AdmissionService.AskAsync(rig.RuntimeHandle, new("session", "recap", "r", "probe"),
             rig.Clock.Now + Rig.Ending, Patience.Token);
+        await probe.FirstLook.WaitAsync(Patience.Token);
         if (!success)
         {
             Assert.Null(await rig.Files.ReadAsync(FilePath.Parse(Rig.Home + "/admission/costs.json")));

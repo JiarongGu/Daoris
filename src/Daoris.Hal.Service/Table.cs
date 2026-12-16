@@ -41,10 +41,10 @@ sealed class Table(Handle handle, TimeProvider clock)
         lock (held) held.Add(entry.Name, entry);
     }
 
-    // A load can have been asked just before an end. An absent group earns no credit.
-    public IGroup? LiveGroup(string name)
+    // Measure under the same lock that starts release. A load never waits for the end.
+    public Usage? LiveGroup(string name)
     {
-        lock (held) return held.GetValueOrDefault(name) is { Releasing: null, Thing: IGroup group } ? group : null;
+        lock (held) return held.GetValueOrDefault(name) is { Releasing: null, Thing: IGroup group } ? group.Measure() : null;
     }
 
     /// <summary>A group or tree by its name: one unknown is NotFound.</summary>
