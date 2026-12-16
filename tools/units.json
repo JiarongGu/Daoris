@@ -46,8 +46,8 @@
       ],
       "ceiling": {
         "production": 730,
-        "tests": 2687,
-        "ratio": 3.69
+        "tests": 2694,
+        "ratio": 3.70
       }
     },
     {
@@ -402,7 +402,7 @@
       ],
       "ceiling": {
         "production": 287,
-        "tests": 492,
+        "tests": 493,
         "ratio": 1.72
       }
     },
@@ -499,7 +499,7 @@
       }
     }
   ],
-  "sleeps": 1,
+  "sleeps": 0,
   "cutOvers": [
     {
       "unit": "baseline",
