@@ -60,6 +60,7 @@ public sealed class ConfigurationService
             throw new InvalidOperationException($"consumer {consumer} did not end: {sent.Reason}");
     }
 
+    Func<Given, LaunchCheck?>? CheckLaunch { get; init; }
     readonly Handle handle;
     readonly ILease lease;
     readonly FolderWatch watch;
@@ -84,7 +85,8 @@ public sealed class ConfigurationService
     /// a person. <paramref name="lease"/> is how long a take of its groups holds unrenewed and how soon Hal must take its lease's and its watch's opens;
     /// <paramref name="clock"/> is the kernel's. A declaration, a join, a rule or a tell the gate refuses,
     /// or a lease or a watch Hal does not give, is refused.</summary>
-    public static async Task<ConfigurationService> OpenAsync(Handle handle, string home, TimeSpan lease, TimeProvider clock, CancellationToken until = default)
+    public static async Task<ConfigurationService> OpenAsync(Handle handle, string home, TimeSpan lease, TimeProvider clock, CancellationToken until = default,
+        Func<Given, LaunchCheck?>? checkLaunch = null)
     {
         await handle.DeclareAndJoinAsync(Requests, Served, 1, lease).ConfigureAwait(false);
         await handle.DeclareAndJoinAsync(Asks, [Kinds.Ask], int.MaxValue, lease).ConfigureAwait(false);
@@ -104,7 +106,7 @@ public sealed class ConfigurationService
             until.ThrowIfCancellationRequested();
             await sessions.DeclareAsync(settings.Files).ConfigureAwait(false);
             await settings.TellLoadedAsync().ConfigureAwait(false);
-            return new ConfigurationService(handle, held, watch, settings, sessions, lease / 2, clock);
+            return new ConfigurationService(handle, held, watch, settings, sessions, lease / 2, clock) { CheckLaunch = checkLaunch };
         }
         catch
         {
@@ -205,7 +207,13 @@ public sealed class ConfigurationService
         {
             var (role, place) = Sessions.Where(m);
             var profile = Profile.Resolve(settings.Files, place, role, RequestedCast(m), Sessions.Except(m), Sessions.Text(m, "selection") == "automatic");
-            answer = new(Explained, m.Subject) { Body = (Given.Of(null, profile, settings.Revision) with { Origins = profile.Origins, Files = settings.Hashed }).ToBody() };
+            var given = Given.Of(null, profile, settings.Revision);
+            var explanation = given with
+            {
+                Origins = profile.Origins, Files = settings.Hashed, Launch = CheckLaunch?.Invoke(given),
+                Asking = Plans.Questions(given, profile, role, place),
+            };
+            answer = new(Explained, m.Subject) { Body = explanation.ToBody() };
         }
         catch (Exception e)
         {

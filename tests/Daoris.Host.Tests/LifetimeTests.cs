@@ -46,7 +46,11 @@ public sealed class LifetimeTests : IAsyncLifetime
         await files.CreateFolderAsync(settings.Parent!.Value);
         await files.WriteWholeAsync(settings, Encoding.UTF8.GetBytes("""
             { "version": 1, "doors": { "resume": { "kind": "kernel.take.resume", "is": "own" },
+              "all": { "kind": "act.*", "is": "own" }, "send": { "kind": "act.send@1", "is": "tool" },
+              "stop": { "kind": "act.stop@1", "is": "tool" }, "deny": { "kind": "act.st*", "is": "own" },
               "edit": { "kind": "act.own.write@1", "is": "own" } },
+              "roles": { "limited": { "harness": "restricted", "doors": { "send": "ask" } }, "preview": {
+                "askSeconds": 45, "doors": { "all": "ask", "stop": "ask", "deny": false } } },
               "defaults": { "cast": { "provider": "scripted" }, "doors": { "resume": "ask", "edit": "ask" } } }
             """));
         await files.CreateFolderAsync(FilePath.Parse("/work"));
@@ -69,7 +73,7 @@ public sealed class LifetimeTests : IAsyncLifetime
 
     Task<HostWindow> Interactive()
     {
-        driver = new("scripted", new TaskCompletionSource().Task, Scripted.Deaf);
+        driver = new("scripted", new TaskCompletionSource().Task, Scripted.Deaf, restrictable: false);
         host = WithDriver(FakeClock.Lease);
         return Open();
     }
@@ -169,6 +173,22 @@ public sealed class LifetimeTests : IAsyncLifetime
     Task<Views.PressReply> Press(HostWindow window, string row, string verb, object? payload = null, string? key = null, long version = 1) =>
         window.PressAsync(new(row, version, verb, JsonSerializer.SerializeToElement(payload), key ?? Guid.NewGuid().ToString()),
             () => Task.FromResult<string?>("/work")).WaitAsync(bound.Token);
+
+    [Fact]
+    public async Task Preview_lists_all_doors_but_only_asks_for_allowed_publications_on_a_supported_harness()
+    {
+        var window = await Interactive();
+        async Task<Views.RolePreview> Preview(string role) => (await Press(window, "home", "preview", new { role })).Preview!;
+        var preview = await Preview("preview");
+        Assert.Equal(["all", "deny", "edit", "resume", "send", "stop"], preview.Doors);
+        Assert.Equal(["send"], preview.Asking);
+        var wire = JsonSerializer.SerializeToElement(preview, Views.Messages.Json);
+        Assert.Equal(45, wire.GetProperty("askSeconds").GetInt32());
+        Assert.Equal(preview.Steps.Count(), wire.GetProperty("steps").GetArrayLength());
+        var limited = await Preview("limited");
+        Assert.Empty(limited.Asking);
+        Assert.Equal("views.needFullHarness", limited.Missing?.Key);
+    }
 
     [Fact]
     public async Task Start_and_send_rejoin_their_original_replies_after_quit()

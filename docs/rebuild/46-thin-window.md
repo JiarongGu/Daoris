@@ -104,12 +104,9 @@ Whether other tools need `TEMP` or more remains open.
 ```
 
 Pick a folder, enter `builder`, preview the role and start with a brief. Configuration
-reloads saved edits. Preview again to see them. Views judges the offered publications
-through the kernel gate with the charter and compiled profile. It lists only doors
-that would put a question to a person. A deny wins over overlapping asks, and
-configuration refuses a restricted session's asks without a card. Views also
-checks the resolved model and environment against the runtime's driver card. It can
-flag a missing setting without opening a run or checking the account's credentials.
+reloads saved edits. Preview again to see them. [Configuration](39-configuration.md#the-settings) supplies every door, the ones that would
+ask and the driver's launch checks. The preview flags unsupported harnesses and missing settings
+without opening a run or checking credentials.
 A prepared attempt keeps its account
 and cast ([note 44](44-limits.md#which-account-runs)). The desktop supplies no
 catalogue. Codex checks the explicit name. The window shows fill alone until capacity
@@ -237,8 +234,8 @@ once and its handle makes the bus call. The page supplies no actor. Agents have 
 The gate judges their publications under the session consumer. Use the operation id as the
 [request key](43-once.md#one-key-for-the-life-of-a-request) for retryable presses. After a restart,
 retry with the same key to rejoin the window's open request or read its recorded ending.
-Return a changed row or refusal words inline, preserving a refused draft. Long operations return a
-pending row and complete through the stream.
+Return the receipt or refusal words inline, preserving a refused draft. Long operations
+complete through the stream.
 
 The [host's request builder](../../src/Daoris.Host/Presses.cs) uses the same vocabulary
 as the session header. It leaves state checks to the runtime so a retry can still reach an

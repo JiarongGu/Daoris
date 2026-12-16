@@ -130,6 +130,7 @@ public sealed partial class RuntimeService
         }
 
         public CancellationToken Starting { get; }
+        public LaunchCheck? CheckLaunch(Given given) => service.CheckLaunch(given);
 
         internal async Task ResumeAsync(IEnumerable<HeldRequest> held)
         {

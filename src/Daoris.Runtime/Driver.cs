@@ -56,6 +56,7 @@ public sealed record Card(string Provider)
     public bool Resumes { get; init; }
     public bool MidTurn { get; init; }
     public bool Restrictable { get; init; }
+    internal bool Supports(Harness harness) => harness != Harness.Restricted || Restrictable;
     public bool DeliversRefusalReason { get; init; }
     public ImmutableDictionary<ActClass, Catch> Catches { get; init; } = ImmutableDictionary<ActClass, Catch>.Empty;
 

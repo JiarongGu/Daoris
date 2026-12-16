@@ -74,7 +74,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
             var platform = await Starting(HalService.OpenAsync(hal, files, programs, policy.Resident, leases.Runtime, clock)).ConfigureAwait(false);
             serving = platform.RunAsync();
             readers.Add(serving);
-            var configuration = await Starting(ConfigurationService.OpenAsync(config, home.Path.Text, leases.Queue, clock, until)).ConfigureAwait(false);
+            var configuration = await Starting(ConfigurationService.OpenAsync(config, home.Path.Text, leases.Queue, clock, until, claim.CheckLaunch)).ConfigureAwait(false);
             configuring = configuration.RunAsync();
             readers.Add(configuring);
             stream = await Starting(HostWindow.JoinAsync(window, leases.Runtime, clock, place, closing.Token, picker)).ConfigureAwait(false);
@@ -85,11 +85,10 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
         try
         {
             var sessions = await StartAsync().ConfigureAwait(false);
-            stream!.Describe = sessions.Describe;
             running = sessions.RunAsync(stop.Token);
             recovered.SetResult();
             var ended = Task.WhenAny([running, .. readers]);
-            if (!ended.IsCompleted && !quit.IsCancellationRequested) opened(stream);
+            if (!ended.IsCompleted && !quit.IsCancellationRequested) opened(stream!);
             var finished = await ended.WaitAsync(quit).ConfigureAwait(false);
             if (finished.IsCompletedSuccessfully && !quit.IsCancellationRequested)
             {
@@ -98,7 +97,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
                 throw new InvalidOperationException($"{name} stopped before quit");
             }
             // Closing callbacks can press the old window before the drain reports the loss.
-            stream.Restarting = running.Exception?.InnerException is RuntimeService.RestartRequired;
+            stream!.Restarting = running.Exception?.InnerException is RuntimeService.RestartRequired;
         }
         catch (OperationCanceledException) when (quit.IsCancellationRequested) { }
         catch (OperationCanceledException e) when (!recovered.Task.IsCompleted)

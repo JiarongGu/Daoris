@@ -8,6 +8,8 @@ using Key = (string Session, double Attempt);
 
 namespace Daoris.Configuration;
 
+public sealed record LaunchCheck(bool HarnessSupported, bool ModelAvailable, string[] MissingVariables);
+
 /// <summary>What prepare gives a session, as its reply carries it: the consumer opened for the attempt, its harness mode, doors, environment, cast, limit policy, compaction and
 /// queues, the profile's two hashes, and the revision of the settings it was resolved from. Explain opens no consumer and includes the provider's own
 /// classes, each key's origin and the files in force by the SHA-256 of their bytes, as `config.loaded@1` tells them, so a writer knows the hash it replaces.</summary>
@@ -19,6 +21,8 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
     };
 
+    public string[]? Asking { get; init; }
+    public LaunchCheck? Launch { get; init; }
     public bool Pinned { get; init; }
     public int AskSeconds { get; init; } = Profile.DefaultAskSeconds;
     public string? Refusal { get; init; }

@@ -61,8 +61,7 @@ static class Plans
             var child = given.ConsumerAttrs("helper", key.Session);
             return new([new Step.Switch(child), new Step.Keep(new(at.Role, at.Place, child, false, given, profile.Selected))]);
         }
-        var attrs = given.ConsumerAttrs("agent", key.Session).With("role", at.Role).With("place", Value.List(at.Place.Names))
-            .With("profile", profile.ProfileHash);
+        var attrs = Agent(given, key.Session, at.Role, at.Place);
         var keep = new Step.Keep(new(at.Role, at.Place, attrs, !rules.IsEmpty, given, profile.Selected) { Doors = profile.Doors });
         var joins = profile.Queues.Keys.Select(q => new Step.Join(q, queues.GetValueOrDefault(q).Refused));
         if (reuse is not null)
@@ -108,6 +107,28 @@ static class Plans
     /// <summary>A prepare's reply refused late ends only a consumer the runtime has never held.</summary>
     public static Plan? Late(IReadOnlyDictionary<Key, Session> live, Key key) => live[key].Accepted ? null : End(live, key, "its prepare's reply was refused late");
 
+    static Attrs Agent(Given given, string id, string role, Place place) =>
+        given.ConsumerAttrs("agent", id).With("role", role).With("place", Value.List(place.Names)).With("profile", given.ProfileHash);
+
+    static bool NeverAsk(Given? given) => given?.Harness == Harness.Restricted;
+
+    // Model the prepared child and its charter parent. Every offered door publishes a concrete kind,
+    // so an overlapping own rule can veto an ask even when its name differs.
+    static readonly Conditions Charter = new(Services.Charter.Rules);
+    public static string[] Questions(Given given, Profile profile, string role, Place place)
+    {
+        if (NeverAsk(given)) return [];
+        const string id = "preview";
+        var parent = new Consumer(1, null, Services.Charter.Members.Single(a => a[Services.Attr] == Value.Of(Services.Config)), default);
+        var agent = new Consumer(2, parent.Id, Agent(given, id, role, place), default);
+        var rules = Compiler.Compile(profile).Select((r, i) => r with { Id = i + 1, SetBy = parent.Id });
+        var authority = new Authority(Charter, new(rules), _ => [parent]);
+        return [.. from door in given.OfferedDoors()
+                   let request = new Request([agent, parent], door.Value.Kind, id, Attrs.None, default)
+                   where Gate.Decide(request, authority).Judged == Judged.Asked
+                   select door.Key];
+    }
+
     /// <summary>An ask: the session of a level its `gate.ask` names (a rule asked there, or none allowing there), so a helper's is its session's, and the doors
     /// by its asked rules' places in that session's set; a restricted session's refused at once, any other offered each scope a grant would allow at.</summary>
     public static Asking Ask(IReadOnlyDictionary<Key, Session> live, IReadOnlyDictionary<string, (long First, ImmutableArray<string> Doors)> sets,
@@ -118,7 +139,7 @@ static class Plans
         var session = levels.Select(l => live.Values.FirstOrDefault(s => s.Consumer == l)).OfType<Session>().FirstOrDefault();
         ImmutableArray<string> doors = session is not null && sets.TryGetValue(session.Profile, out var set)
             ? [.. asked.Select(a => a.Rule - set.First).Where(i => i >= 0 && i < set.Doors.Length).Select(i => set.Doors[(int)i]).Distinct()] : [];
-        return session?.Given.Harness == Harness.Restricted ? new(session, doors, [], Never) : new(session, doors, Offered(session, doors, settings));
+        return NeverAsk(session?.Given) ? new(session, doors, [], Never) : new(session, doors, Offered(session, doors, settings));
     }
 
     /// <summary>The window's answer, or the kernel's word on the request where none came: the grant to write, and the kernel's ask answered `once` or

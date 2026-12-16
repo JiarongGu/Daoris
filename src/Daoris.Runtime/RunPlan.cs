@@ -15,7 +15,7 @@ public abstract record RunPlan
     internal static string? Unavailable(Given given, Card? card) => given.Refusal is { } why ? why
         : given.Cast.Provider is not { } provider ? "no provider is cast for it"
         : card is null ? $"no driver serves the provider {provider}"
-        : given.Harness == Harness.Restricted && !card.Restrictable
+        : !card.Supports(given.Harness)
             ? $"it is restricted, and the driver of {provider} cannot switch its provider's own tools off" : null;
 
     internal static string? Excess(Window window, Entry? next, int? limit, Report.Fill? live = null)
@@ -79,7 +79,16 @@ public sealed partial class RuntimeService
     (IDriver?, Card?) Provider(Cast cast) => cast.Provider is { } name ? drivers.GetValueOrDefault(name) : default;
 
     /// <summary>The same immutable card for preview, run planning and limit moves.</summary>
-    public Card? Describe(Cast cast) => Provider(cast).Item2;
+    Card? Describe(Cast cast) => Provider(cast).Item2;
+
+    LaunchCheck? CheckLaunch(Given given)
+    {
+        if (Describe(given.Cast) is not { } card) return null;
+        bool Missing(string name) => string.IsNullOrWhiteSpace(given.Env.LastOrDefault(
+            pair => name.Equals(pair.Key, StringComparison.OrdinalIgnoreCase)).Value);
+        return new(card.Supports(given.Harness), card.Resolve(given.Cast.Model) is not null,
+            [.. card.LaunchVariables.Where(Missing)]);
+    }
 
     async Task OpenRunAsync(string id, Life life, Do.Open opening)
     {

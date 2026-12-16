@@ -1,7 +1,5 @@
 using System.Text.Json;
 using Daoris.Configuration;
-using Daoris.Kernel;
-using Daoris.Runtime;
 
 namespace Daoris.Views;
 
@@ -10,37 +8,16 @@ public sealed record RoleSetting(string File, string Path, string? Value);
 /// <summary>Explain the draft's resolved settings without preparing a session,
 /// touching an account or probing a program on the person's machine.</summary>
 public sealed record RolePreview(Cast Cast, IReadOnlyDictionary<string, RoleSetting> Origins,
-    IReadOnlyList<string> Asking, int AskSeconds, Words Harness, bool Pinned,
+    IEnumerable<string> Doors, IReadOnlyList<string> Asking, int AskSeconds, Words Harness, bool Pinned,
     IEnumerable<Words> Steps, IReadOnlyList<Cast> Next, IEnumerable<string> Queues,
     CompactionSettings? Compaction, Words? Missing)
 {
     // Defaults such as the answer time have no file or key. Send the effective
     // values independently of the authored settings, as on a run or limit row.
-    public static RolePreview From(Given given, Card? driver)
-    {
-        return new(given.Cast, Settings(given), Questions(given), given.AskSeconds,
+    public static RolePreview From(Given given) =>
+        new(given.Cast, Settings(given), given.Doors.Keys, given.Asking!, given.AskSeconds,
             Words.Status(given.Harness), given.Pinned, given.OnLimit.Select(Words.Status),
-            given.Next, given.Queues.Keys, given.Compaction, Guidance(given, driver));
-    }
-
-    static readonly Conditions Charter = new(Services.Charter.Rules);
-
-    // Explain has every rule, including globs and own rules which can also
-    // match an offered door. Judge the same kind as the session will publish.
-    static string[] Questions(Given given)
-    {
-        if (given.Harness == Configuration.Harness.Restricted) return []; // Configuration refuses without showing a card.
-        const string session = "preview";
-        var attrs = given.ConsumerAttrs("agent", session).With("profile", given.ProfileHash);
-        // Like the prepared session this consumer has a parent. A parentless
-        // consumer would be a charter member in the kernel.
-        var agent = new Consumer(1, 0, attrs, default);
-        var rules = new Authority(Charter, new(Compiler.Compile(given)), _ => []);
-        return [.. from door in given.OfferedDoors()
-                   let request = new Request([agent], door.Value.Kind, session, Attrs.None, default)
-                   where Gate.Decide(request, rules).Judged == Judged.Asked
-                   select door.Key];
-    }
+            given.Next, given.Queues.Keys, given.Compaction, Guidance(given));
 
     // Keep each launch value next to its winning file and key. In particular
     // an account can replace a role's environment entry, including its spelling.
@@ -66,23 +43,15 @@ public sealed record RolePreview(Cast Cast, IReadOnlyDictionary<string, RoleSett
             pair => new RoleSetting(pair.Value.File, pair.Value.Path, values.GetValueOrDefault(pair.Key)));
     }
 
-    static Words? Guidance(Given given, Card? driver)
+    static Words? Guidance(Given given) => given.Launch switch
     {
-        // A failed account selection has its own explanation in the reply.
-        if (given.Refusal is not null) return null;
-        if (string.IsNullOrWhiteSpace(given.Cast.Provider)) return new("views.needProvider");
-        if (driver is null)
-            return new("views.needDriver", new Dictionary<string, string> { ["provider"] = given.Cast.Provider });
-        if (driver.Resolve(given.Cast.Model) is null) return new("views.needModel");
-
-        // Match the driver's case-insensitive launch environment.
-        bool Missing(string name)
-        {
-            var entry = given.Env.LastOrDefault(pair => name.Equals(pair.Key, StringComparison.OrdinalIgnoreCase));
-            return string.IsNullOrWhiteSpace(entry.Value);
-        }
-        var variables = driver.LaunchVariables.Where(Missing).ToArray();
-        return variables.Length == 0 ? null : new("views.needEnvironment",
-            new Dictionary<string, string> { ["variables"] = string.Join(", ", variables) });
-    }
+        _ when given.Refusal is not null => null,
+        _ when string.IsNullOrWhiteSpace(given.Cast.Provider) => new("views.needProvider"),
+        null => new("views.needDriver", new Dictionary<string, string> { ["provider"] = given.Cast.Provider }),
+        { HarnessSupported: false } => new("views.needFullHarness"),
+        { ModelAvailable: false } => new("views.needModel"),
+        { MissingVariables: { Length: > 0 } missing } => new("views.needEnvironment",
+            new Dictionary<string, string> { ["variables"] = string.Join(", ", missing) }),
+        _ => null,
+    };
 }

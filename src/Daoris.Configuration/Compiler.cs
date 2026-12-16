@@ -12,9 +12,6 @@ public static class Compiler
     public static ImmutableArray<Condition> Compile(Profile profile) =>
         Compile(profile.ProfileHash, profile.Harness, profile.Doors.Values, profile.AskSeconds);
 
-    public static ImmutableArray<Condition> Compile(Given explanation) =>
-        Compile(explanation.ProfileHash, explanation.Harness, explanation.Doors.Values, explanation.AskSeconds);
-
     static ImmutableArray<Condition> Compile(string hash, Harness harness, IEnumerable<Door> declarations, int askSeconds)
     {
         var carries = new Test("consumer.profile", Op.Eq, Value.Of(hash));

@@ -100,6 +100,7 @@
   "views.needText": "Write a message first.",
   "views.needProvider": "Set cast.provider for this role in settings/machine.json.",
   "views.needDriver": "This desktop has no driver for {provider}. Check cast.provider.",
+  "views.needFullHarness": "This driver cannot disable its own tools. Choose a driver that supports restricted mode or set harness to full.",
   "views.needModel": "Set cast.model to an available model ID for this provider.",
   "views.needEnvironment": "Set {variables} in the account or role environment in settings/machine.json.",
   "askBeforeUse": "Ask before use",

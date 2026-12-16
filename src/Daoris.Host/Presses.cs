@@ -50,20 +50,19 @@ static class Presses
         }, null);
     }
 
-    public static PressReply Reply(PressRequest press, Answer answer, Func<Cast, Card?> describe)
+    static readonly Dictionary<string, Func<Message, string, PressReply>> replies = new()
     {
-        var reply = answer.Reply?.Message;
-        if (reply?.Kind == ConfigurationService.Explained)
+        [ConfigurationService.Explained] = (message, _) =>
         {
-            var given = Given.FromBody(reply.Body);
-            var preview = RolePreview.From(given, describe(given.Cast));
-            return new(Preview: preview, Sequence: answer.Seq,
-                Refusal: given.Refusal is { } why ? new(new("views.denied"), why) : null);
-        }
-        if (reply?.Kind == RuntimeProtocol.Started)
-            return new(Session: reply.Subject, Sequence: answer.Seq, Outcome: new("views.started"));
-        if (reply?.Kind == RuntimeProtocol.CarriedOut)
-            return new(Sequence: answer.Seq, Outcome: new($"views.done.{press.Verb}"));
-        return new(Sequence: answer.Seq, Refusal: new(new("views.denied"), reply?.Text ?? answer.Reason ?? answer.Word));
-    }
+            var given = Given.FromBody(message.Body);
+            return new(Preview: RolePreview.From(given), Refusal: given.Refusal is { } why ? new(new("views.denied"), why) : null);
+        },
+        [RuntimeProtocol.Started] = (message, _) => new(Session: message.Subject, Outcome: new("views.started")),
+        [RuntimeProtocol.CarriedOut] = (_, verb) => new(Outcome: new($"views.done.{verb}")),
+    };
+
+    public static PressReply Reply(PressRequest press, Answer answer) =>
+        answer.Reply?.Message is { } message && replies.TryGetValue(message.Kind, out var read)
+            ? read(message, press.Verb) with { Sequence = answer.Seq }
+            : new(Sequence: answer.Seq, Refusal: new(new("views.denied"), answer.Reply?.Message.Text ?? answer.Reason ?? answer.Word));
 }

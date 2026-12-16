@@ -92,6 +92,7 @@ export interface RolePreview {
   asking: string[];
   cast: Cast;
   compaction?: CompactionSettings;
+  doors: string[];
   harness: Words;
   missing?: Words;
   next: Cast[];

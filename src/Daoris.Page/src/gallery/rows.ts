@@ -193,7 +193,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
       const complete = state !== "codex-incomplete";
       const file = "machine.json";
       return { ...ok, preview: {
-        ...policy, cast: resolved, asking: ["hand_back"], queues: [],
+        ...policy, cast: resolved, doors: ["hand_back"], asking: ["hand_back"], queues: [],
         origins: {
           "cast.account": { file, path: "accounts.codex[0].name", value: "day" },
           "cast.model": { file, path: "roles.builder.cast.model", value: resolved.model },
@@ -206,7 +206,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
       } };
     }
     if (verb === "preview") return { ...ok, preview: {
-      ...policy, asking: [], queues: ["garden"],
+      ...policy, doors: [], asking: [], queues: ["garden"],
       cast: state === "missing" ? {} : resolved,
       origins: { role: { file: "garden.json", path: "roles.reviewer" } },
       missing: state === "missing" ? { key: "views.needProvider" } : undefined,

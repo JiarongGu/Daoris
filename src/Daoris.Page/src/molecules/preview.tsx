@@ -16,6 +16,7 @@ export function Preview({ preview }: { preview: RolePreview }) {
     </Box>
     <Box className="toolbar">
       <Text>{say(preview.harness)}</Text>
+      {!!preview.doors.length && <><Text tone="soft">{ui("doors")}</Text><Text>{preview.doors.join(" · ")}</Text></>}
       {!!asking.length && <>
         <Text tone="soft">{ui("askBeforeUse")}</Text>
         <Text tone="strong">{asking.join(" · ")}</Text>
