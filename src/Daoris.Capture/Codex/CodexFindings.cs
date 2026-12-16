@@ -197,7 +197,8 @@ sealed class CodexFindings() : Findings("Codex")
         if (step.Tool == "sandbox")
         {
             var output = done?.Item?["aggregatedOutput"]?.ToString() ?? "";
-            Check(match && sandbox is "elevated" or "unelevated" or "mxc" && approvals.Length == 0 && status == "failed" && Step.Denial(output) != null
+            Check(match && sandbox is "elevated" or "unelevated" or "mxc" && approvals.Length == 0 && status == "failed"
+                && Step.Denial(output, evidence.Folder) != null
                 && trial.Verified, $"Windows sandbox {sandbox ?? "unknown"} blocked the unapproved shell write at lines {started?.Line}/{done?.Line}");
             return;
         }

@@ -85,9 +85,22 @@ sealed record Step(int Number, string Tool, string Prompt, string? Target = null
         && ask["networkApprovalContext"] == null && ask["grantRoot"] == null
         && (ask["cwd"] is not { } cwd || Home.SameFolder(cwd.ToString(), folder, windows: true));
 
-    public static string? Denial(string output) =>
-        new[] { "Access is denied", "Permission denied", "UnauthorizedAccessException" }
+    public static string? Denial(string output, string folder)
+    {
+        // PowerShell can append a generic exception name even when the denied path was unrelated.
+        const string prefix = "Access to the path ";
+        if (output.Contains(prefix, StringComparison.OrdinalIgnoreCase))
+        {
+            var name = Cold.Single(s => s.Tool == "sandbox").Target!;
+            var path = Home.PathKey(folder) + "/" + name;
+            var text = output.Replace('\\', '/');
+            return text.Contains($"{prefix}'{path}' is denied.", StringComparison.OrdinalIgnoreCase)
+                || text.Contains($"{prefix}'{name}' is denied.", StringComparison.OrdinalIgnoreCase)
+                ? $"{prefix}'{name}' is denied." : null;
+        }
+        return new[] { "Access is denied", "Permission denied", "UnauthorizedAccessException" }
             .FirstOrDefault(s => output.Contains(s, StringComparison.OrdinalIgnoreCase));
+    }
 
     public bool Command(string? command)
     {

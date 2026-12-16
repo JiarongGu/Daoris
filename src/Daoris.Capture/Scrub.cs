@@ -74,6 +74,8 @@ abstract class Scrub(string work, string home, Func<string, bool> privateName)
         return "[redacted]";
     }
 
+    protected string Work => work;
+
     protected string Place(string text)
     {
         var path = text.Replace('\\', '/');

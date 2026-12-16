@@ -85,7 +85,7 @@ sealed class CodexScrub(string work, string home, Func<string, bool> scan) : Scr
         "command" when Step.Cold.FirstOrDefault(s => s.Number >= 3 && s.Command(text)) is { } step => "echo amber > " + step.Target,
         "diff" when text.Trim() == "amber" => text,
         "text" when side == Side.In && Step.Cold.Concat(Step.Warm).Any(s => text == s.Prompt || text == s.Steer?.Text || text == Step.Seed + "\n\n" + s.Prompt) => text,
-        "aggregatedOutput" when Step.Denial(text) is { } denial => denial,
+        "aggregatedOutput" when Step.Denial(text, Work) is { } denial => denial,
         "text" or "result" or "content" => Evidence(text),
         _ => "[redacted]"
     };
