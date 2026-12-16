@@ -459,8 +459,9 @@ public sealed class BoardTests : IAsyncLifetime
         await HandOff(take, "unused");
         await Close();
         await InitializeAsync();
+        var back = await Take(copies, CopiesService.Return);
         await Unheld(task, "returning");
-        await Returned("unused");
+        await AcceptReturn(back, "unused");
         await Unheld(task, "ready");
     }
 
