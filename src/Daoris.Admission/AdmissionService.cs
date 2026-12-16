@@ -132,7 +132,11 @@ public sealed class AdmissionService
             return;
         }
 
-        await costs.OpenAsync(hal, clock.GetUtcNow() + lease, until).ConfigureAwait(false);
+        if (await costs.OpenAsync(hal, clock.GetUtcNow() + lease, until).ConfigureAwait(false) is { } why)
+        {
+            await handle.Acknowledge(read.Receipt, new Message(Refused, message.Subject) { Text = why }).ConfigureAwait(false);
+            return;
+        }
         var place = new Ticket(ask, read.Message.From!.Value, clock, t => changes.Writer.TryWrite(t));
         room.Add(place);
         await LookAsync(until).ConfigureAwait(false);

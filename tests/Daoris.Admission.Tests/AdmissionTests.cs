@@ -69,6 +69,26 @@ public sealed class AdmissionTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Detaching_during_the_first_lease_request_ends_the_service_cleanly()
+    {
+        using var record = new SqliteStore(":memory:");
+        await using var bus = Microkernel.Open(record, clock, new([Attrs.None, Attrs.None, Attrs.None],
+            [new(0, Effect.Allow, new("*", []))]), FakeClock.Retry, FakeClock.Lease);
+        var hal = bus.Attach(bus.Members[0]);
+        var sender = bus.Attach(bus.Members[1]);
+        var member = bus.Attach(bus.Members[2]);
+        await hal.DeclareAndJoinAsync("hal", [HalProtocol.OpenLease], 1, FakeClock.Lease, until: bound.Token);
+        var service = await AdmissionService.OpenAsync(member, "/home", FakeClock.Lease, clock, bound.Token);
+        var running = service.RunAsync();
+        var ask = AdmissionService.AskAsync(sender, new("session", "driver", "repo", "s"), clock.Now + FakeClock.Lease, bound.Token);
+        Assert.Equal(HalProtocol.OpenLease, (await hal.ReadAsync(bound.Token))!.Message.Message.Kind);
+        await member.DisposeAsync();
+        await sender.DisposeAsync();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => ask.WaitAsync(bound.Token));
+        await running.WaitAsync(bound.Token);
+    }
+
+    [Fact]
     public async Task Later_traffic_cannot_push_back_the_beat_of_an_existing_wait()
     {
         using var held = await Ask("1");
