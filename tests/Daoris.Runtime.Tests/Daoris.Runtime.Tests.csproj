@@ -17,9 +17,6 @@
     <Using Include="Daoris.Configuration" />
     <Using Include="Daoris.Kernel" />
     <Using Include="Daoris.Kernel.Tests" />
-    <!-- Exercise Host's portable watch without pulling the Windows platform into the core tests. -->
-    <Compile Include="..\..\src\Daoris.Host\WindowReader.cs" Link="WindowReader.cs" />
-    <Using Include="Daoris.Host" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Daoris.Runtime\Daoris.Runtime.csproj" />

@@ -11,6 +11,8 @@ using Xunit.Sdk;
 
 namespace Daoris.Runtime.Tests;
 
+using Watch = (IEnumerable<string> Kinds, Action<Read> Row, Action<long> CaughtUp);
+
 /// <summary>The kernel on an in-memory record with the fake clock and the fixed charter. Hal and configuration run on the
 /// platform's stand-ins. The window watches the runtime, acts and consumers' ends and takes configuration's asks.</summary>
 sealed class Rig : IAsyncDisposable
@@ -115,7 +117,7 @@ sealed class Rig : IAsyncDisposable
     public static Task<Rig> Open(string machine, Policy? policy = null, params IDriver[] drivers) => Open(new Recorded(), machine, policy, drivers);
 
     public async Task<Rig> Restart(IDriver? driver = null, string? machine = null, TimeSpan? runtimeLease = null, Action<long>? attached = null,
-        bool quit = false, RecordWatch? watch = null)
+        bool quit = false, Watch? watch = null)
     {
         await CloseAsync(quit).WaitAsync(Patience.Token);
         dropped = true;
@@ -124,10 +126,17 @@ sealed class Rig : IAsyncDisposable
     }
 
     internal static Task<Rig> Open(Recorded store, string machine, Policy? policy, IDriver[] drivers, Action<Rig>? opening = null, FakeClock? clock = null,
-        TimeSpan? runtimeLease = null, RecordWatch? watch = null) =>
+        TimeSpan? runtimeLease = null, Watch? watch = null) =>
         new Rig(store, clock ?? new(), new MemoryFiles(), policy, drivers).StartAsync(machine, opening, runtimeLease, watch);
 
-    async Task<Rig> StartAsync(string? machine, Action<Rig>? opening = null, TimeSpan? runtimeLease = null, RecordWatch? watch = null)
+    public static async Task<long> Replay(Handle window, IEnumerable<string> kinds, Action<Read> row)
+    {
+        var through = await window.DeclareAndJoinAsync("history", kinds, fromStart: true).WaitAsync(Patience.Token);
+        while (await window.ReadThroughAsync("history", through).WaitAsync(Patience.Token) is { } read) row(read);
+        return through;
+    }
+
+    async Task<Rig> StartAsync(string? machine, Action<Rig>? opening = null, TimeSpan? runtimeLease = null, Watch? watch = null)
     {
         if (machine is not null)
         {
@@ -138,17 +147,19 @@ sealed class Rig : IAsyncDisposable
         runs.Add((await HalService.OpenAsync(hal, Files, Processes, 1, FakeClock.Lease, clock)).RunAsync());
         runs.Add((await ConfigurationService.OpenAsync(config, Home, QueueLease, clock)).RunAsync());
         asks = await WindowAsks.OpenAsync(Window, FakeClock.Lease, clock);
-        var live = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        void SeenNow(Read read) => incoming.Writer.TryWrite(new(read.Message, Other: read));
         var followed = watch?.Kinds.ToHashSet();
-        var reading = asks.RunAsync(ask => incoming.Writer.TryWrite(new(ask.Message, ask)), SeenNow,
-            new(["session.*", "context.*", "run.*", "turn.*", "act.*", "work.*", Kinds.ConsumerEnded, .. followed ?? []], row =>
-            {
-                if (followed?.Contains(row.Message.Message.Kind) == true) watch!.Row(row);
-                if (live.Task.IsCompleted) SeenNow(row);
-            }, pos => { watch?.CaughtUp(pos); live.SetResult(); }));
-        runs.Add(reading);
-        await (await Task.WhenAny(live.Task, reading).WaitAsync(Patience.Token));
+        void Observe(Read read)
+        {
+            if (read.Group == "history" && followed?.Contains(read.Message.Message.Kind) == true) watch?.Row(read);
+        }
+        var through = await Replay(Window,
+            ["session.*", "context.*", "run.*", "turn.*", "act.*", "work.*", Kinds.ConsumerEnded, .. followed ?? []], Observe);
+        watch?.CaughtUp(through);
+        runs.Add(asks.TakeCardsAsync(ask => incoming.Writer.TryWrite(new(ask.Message, ask)), read =>
+        {
+            Observe(read);
+            incoming.Writer.TryWrite(new(read.Message, Other: read));
+        }));
         opening?.Invoke(this);
         await RunRuntime(runtimeLease);
         return this;

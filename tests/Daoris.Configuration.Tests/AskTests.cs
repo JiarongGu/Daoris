@@ -141,12 +141,11 @@ public sealed class AskTests
         await using var agent = await Session(rig);
         await agent.SendAsync(Act);
         await rig.Told();   // The ask is in the record before the window starts replay.
-        var replayed = new List<long>();
-        var caught = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        rig.ReadWindow(reader, new([Ask], row => { if (!caught.Task.IsCompleted) replayed.Add(row.Message.Seq); }, _ => caught.SetResult()));
+        await rig.Window.DeclareAndJoinAsync("history", [Ask], fromStart: true);
+        var replayed = new TaskCompletionSource<long>(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.ReadWindow(reader, row => replayed.TrySetResult(row.Message.Seq));
         var ask = await rig.Asked();
-        await caught.Task.WaitAsync(Patience.Token);
-        Assert.Equal(ask.Message.Seq, Assert.Single(replayed));
+        Assert.Equal(ask.Message.Seq, await replayed.Task.WaitAsync(Patience.Token));
         await agent.SendAsync(Act);
         var next = await rig.Asked();
         Assert.True(next.Message.Seq > ask.Message.Seq);

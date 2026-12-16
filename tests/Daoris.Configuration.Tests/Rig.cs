@@ -65,10 +65,10 @@ sealed class Rig : IAsyncDisposable
         return rig;
     }
 
-    public void ReadWindow(WindowAsks reader, RecordWatch? watch = null)
+    public void ReadWindow(WindowAsks reader, Action<Read>? other = null)
     {
         asks = reader;
-        runs.Add(asks.RunAsync(ask => offered.Writer.TryWrite(ask), _ => { }, watch));
+        runs.Add(asks.TakeCardsAsync(ask => offered.Writer.TryWrite(ask), other ?? (_ => { })));
     }
 
     /// <summary>The window's entry goes, holding what it took, and comes back: a new handle on its consumer, still in its group.</summary>

@@ -21,7 +21,8 @@ public sealed class RestartTests
         var store = new Rig.Recorded();
         var views = new ViewService();
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task);
-        await using var rig = await Rig.Open(store, settings, null, [driver], watch: views.Watch).WaitAsync(Patience.Token);
+        var watch = views.Watch;
+        await using var rig = await Rig.Open(store, settings, null, [driver], watch: (watch.Kinds, watch.Row, watch.CaughtUp)).WaitAsync(Patience.Token);
         const string folder = "/work/chosen folder";
         var (id, _) = await rig.Start("build", folder: $"  {folder}  ");
         await rig.Ran(id, 1);
@@ -49,16 +50,13 @@ public sealed class RestartTests
         var store = new Rig.Recorded();
         var views = new ViewService();
         var changes = new ConcurrentQueue<ChangeMsg>();
-        var watch = views.Watch with
+        void Paint(Kernel.Read read)
         {
-            Row = read =>
-            {
-                views.Watch.Row(read);
-                if (views.Paint() is { } change) changes.Enqueue(change);
-            },
-        };
+            views.Watch.Row(read);
+            if (views.Paint() is { } change) changes.Enqueue(change);
+        }
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, handsBack: false);
-        await using var rig = await Rig.Open(store, Rig.Machine(), null, [driver], watch: watch).WaitAsync(Patience.Token);
+        await using var rig = await Rig.Open(store, Rig.Machine(), null, [driver], watch: (views.Watch.Kinds, Paint, views.Watch.CaughtUp)).WaitAsync(Patience.Token);
         var (id, _) = await rig.Start("build", new(Rig.Provider, "asked"));
         await rig.Ran(id, 1);
         driver.Current.Report(new Report.Partial(1, "unfinished"));
@@ -101,14 +99,12 @@ public sealed class RestartTests
         // are measured there. Compare the evidence, versions and order from the record.
         var replay = new ViewService();
         SnapshotMsg snapshot = null!;
-        await using var reopened = await rig.Restart(quit: true, watch: replay.Watch with
+        void CaughtUp(long pos)
         {
-            CaughtUp = pos =>
-            {
-                replay.Watch.CaughtUp(pos);
-                snapshot = replay.Open(place);
-            },
-        });
+            replay.Watch.CaughtUp(pos);
+            snapshot = replay.Open(place);
+        }
+        await using var reopened = await rig.Restart(quit: true, watch: (replay.Watch.Kinds, replay.Watch.Row, CaughtUp));
         Assert.Equal(rows.Single(r => r.Kind == "session").Evidence.Seq, snapshot.Rows.Single(r => r.Kind == "session").Evidence.Seq);
         Assert.Equal(rows.Single(r => r.Kind == "page").Children, snapshot.Rows.Single(r => r.Kind == "page").Children);
         Assert.Equal(Image(rows.Where(r => r.Evidence.Seq != 0)), Image(snapshot.Rows.Where(r => r.Evidence.Seq != 0)));

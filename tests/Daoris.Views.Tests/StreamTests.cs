@@ -2,6 +2,7 @@ using System.Threading.Channels;
 using Daoris.Configuration;
 using Daoris.Kernel;
 using Daoris.Runtime;
+using Daoris.Runtime.Tests;
 using Daoris.Testing;
 using Xunit;
 using static Daoris.Runtime.SessionFact;
@@ -58,20 +59,21 @@ public sealed class StreamTests : IAsyncLifetime
         using var resume = new ManualResetEventSlim();
         var snapshot = new TaskCompletionSource<SnapshotMsg>(TaskCreationOptions.RunContinuationsAsynchronously);
         var watch = views.Watch;
-        reading = Task.Run(() => reader.RunAsync(_ => Assert.Fail(), _ => Assert.Fail(), watch with
+        reading = Task.Run(async () =>
         {
-            Row = row =>
+            var cut = await Rig.Replay(window, watch.Kinds, row =>
             {
                 watch.Row(row);
                 if (first.TrySetResult()) resume.Wait(until);
-                if (snapshot.Task.IsCompleted) live.Writer.TryWrite(row.Message.Seq);
-            },
-            CaughtUp = pos =>
+            });
+            watch.CaughtUp(cut);
+            snapshot.SetResult(views.Open(new("session/s", tail)));
+            await reader.TakeCardsAsync(_ => Assert.Fail(), row =>
             {
-                watch.CaughtUp(pos);
-                snapshot.SetResult(views.Open(new("session/s", tail)));
-            },
-        }));
+                watch.Row(row);
+                live.Writer.TryWrite(row.Message.Seq);
+            });
+        });
         await first.Task.WaitAsync(until);
         long seq;
         try { seq = await Send(racing); }

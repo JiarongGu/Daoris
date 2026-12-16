@@ -3,6 +3,10 @@ using Daoris.Runtime;
 
 namespace Daoris.Views;
 
+/// <summary>A from-start watch. Row receives the same watch in replay and live order. CaughtUp marks the last
+/// position covered by replay, even when no row of these kinds was at that position.</summary>
+public sealed record RecordWatch(IEnumerable<string> Kinds, Action<Read> Row, Action<long> CaughtUp);
+
 /// <summary>Single-use for one window watch. After a reader fault or stop, replay into a
 /// fresh service. A snapshot sees a whole step, including both sessions when a helper starts.</summary>
 public sealed class ViewService

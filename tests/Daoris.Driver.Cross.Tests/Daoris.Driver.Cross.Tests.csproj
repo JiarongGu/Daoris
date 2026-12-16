@@ -25,9 +25,6 @@
     <Compile Include="..\Daoris.Kernel.Tests\CommitStore.cs" Link="CommitStore.cs" />
     <Compile Include="..\Daoris.Kernel.Tests\Patience.cs" Link="Patience.cs" />
     <Using Include="Daoris.Kernel.Tests" />
-    <!-- Exercise Host's portable watch without pulling the Windows platform into the core tests. -->
-    <Compile Include="..\..\src\Daoris.Host\WindowReader.cs" Link="WindowReader.cs" />
-    <Using Include="Daoris.Host" />
     <ProjectReference Include="..\Daoris.Testing\Daoris.Testing.csproj" />
     <ProjectReference Include="..\..\src\Daoris.Hal.Service\Daoris.Hal.Service.csproj" />
     <ProjectReference Include="..\..\src\Daoris.Runtime\Daoris.Runtime.csproj" />

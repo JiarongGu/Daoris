@@ -1,8 +1,10 @@
+using Daoris.Configuration;
+using Daoris.Configuration.Tests;
 using Daoris.Kernel;
 using Daoris.Testing;
 using Xunit;
 
-namespace Daoris.Configuration.Tests;
+namespace Daoris.Host.Tests;
 
 public sealed class WindowReaderTests : IAsyncLifetime
 {

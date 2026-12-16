@@ -2,6 +2,7 @@ using System.Text.Json;
 using Daoris.Configuration;
 using Daoris.Kernel;
 using Daoris.Runtime;
+using Daoris.Runtime.Tests;
 using Daoris.Testing;
 using Xunit;
 using static Daoris.Runtime.SessionFact;
@@ -69,8 +70,8 @@ public sealed class SnapshotTests
         await config.SendAdmittedAsync(new("tick", "work"));
         Assert.Equal(Kinds.TimedOut, store.Ending(sent.Seq)?.Word);
         var views = new ViewService();
-        var run = reader.RunAsync(_ => Assert.Fail(), _ => { }, views.Watch);
-        await views.Ready.WaitAsync(Patience.Token);
+        views.Watch.CaughtUp(await Rig.Replay(window, views.Watch.Kinds, views.Watch.Row));
+        var run = reader.TakeCardsAsync(_ => Assert.Fail(), _ => { });
         await reader.CloseAsync(Task.CompletedTask);
         await run.WaitAsync(Patience.Token);
         Assert.Equal(sent.Seq, Assert.Single(views.Open(new("home")).Rows, r => r.Kind == "receipt").Receipt!.Card.Seq);
@@ -277,7 +278,6 @@ public sealed class SnapshotTests
         await using var runtime = kernel.Attach(kernel.Members[2]);
         await using var window = kernel.Attach(kernel.Members[3]);
         var views = new ViewService();
-        var reader = await WindowAsks.OpenAsync(window, FakeClock.Lease, clock).WaitAsync(Patience.Token);
         var act = new ActId(1, 1, "same");
         var ask = new Cast("provider", "requested", "low");
         SessionFact[] facts = [
@@ -301,10 +301,7 @@ public sealed class SnapshotTests
         ];
         foreach (var fact in facts) await runtime.SendAdmittedAsync(fact.ToMessage()).WaitAsync(Patience.Token);
         Assert.Throws<InvalidOperationException>(() => views.Open(new("home")));
-        var run = reader.RunAsync(_ => Assert.Fail(), _ => Assert.Fail(), views.Watch);
-        await (await Task.WhenAny(views.Ready, run).WaitAsync(Patience.Token));
-        await reader.CloseAsync(Task.CompletedTask);
-        await run.WaitAsync(Patience.Token);
+        views.Watch.CaughtUp(await Rig.Replay(window, views.Watch.Kinds, views.Watch.Row));
 
         var rows = views.Open(new("session/a")).Rows;
         Row Only(string kind) => Assert.Single(rows, r => r.Kind == kind);

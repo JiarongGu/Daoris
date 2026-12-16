@@ -1,5 +1,6 @@
 using Daoris.Configuration;
 using Daoris.Kernel;
+using Daoris.Views;
 
 namespace Daoris.Host;
 
