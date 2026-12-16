@@ -39,7 +39,7 @@ static class Program
             new(lease, lease, lease), clock, TimeSpan.FromMilliseconds(100));
     }
 
-    internal static void Run(Home home, HostRuntime host, string[] args)
+    internal static void Run(Home home, HostRuntime host, string[] args, Action<MainForm>? created = null)
     {
         var builder = ShenoraApplication.CreateBuilder(new ShenoraApplicationOptions
         {
@@ -84,7 +84,12 @@ static class Program
         builder.UseWindows(new WindowsHostOptions
         {
             SingleInstance = new SingleInstanceHostOptions { Scope = home.Instance },
-            MainForm = sp => sp.GetRequiredService<MainForm>(),
+            MainForm = sp =>
+            {
+                var form = sp.GetRequiredService<MainForm>();
+                created?.Invoke(form);
+                return form;
+            },
             WindowState = new WindowStateHostOptions { Store = _ => new JsonFileWindowStateStore(home.WindowState) },
         });
         using var app = builder.Build();

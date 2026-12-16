@@ -100,30 +100,32 @@ public sealed class WindowTests : DesktopFixture
         if (!profile.Folder.StartsWith(Path.Combine(Root(), "_fixtures") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return (2, null);
         bool verified = false, opened = false, reported = false;
         Process? browser = null;
-        Application.Idle += Inspect;
-        try { Program.Run(profile, Fake(profile), args); }
+        if (args is not ["fault"]) Application.Idle += Inspect;
+        try { Program.Run(profile, Fake(profile), args, Created); }
         catch (Exception error) when (args is ["fault"])
         {
             reported = error is IOException && error.Message.Contains("Another host");
             if (!reported) Console.WriteLine(error);
         }
-        if (args is ["fault"]) return (reported ? 0 : 4, browser);
+        if (args is ["fault"]) return (reported && browser is not null ? 0 : 4, browser);
         return (args is ["second"] ? opened ? 1 : 0 : verified ? 0 : 1, browser);
+
+        // Host failure can close the form before Application.Idle first runs. Subscribe before Load.
+        void Created(MainForm form)
+        {
+            if (args is not ["fault"]) return;
+            var view = form.Controls.OfType<WebView2>().Single();
+            view.CoreWebView2InitializationCompleted += (_, e) =>
+            {
+                if (e.IsSuccess) browser = Process.GetProcessById((int)view.CoreWebView2.BrowserProcessId);
+            };
+        }
 
         async void Inspect(object? sender, EventArgs e)
         {
             if (Application.OpenForms.OfType<MainForm>().FirstOrDefault() is not { } form) return;
             Application.Idle -= Inspect;
             opened = true;
-            if (args is ["fault"])
-            {
-                form.FormClosing += (_, _) =>
-                {
-                    if (form.Controls.OfType<WebView2>().Single().CoreWebView2 is { } core)
-                        browser = Process.GetProcessById((int)core.BrowserProcessId);
-                };
-                return;
-            }
             if (args is not ["first" or "picker"]) { form.Close(); return; }
             using var until = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             var view = form.Controls.OfType<WebView2>().Single();

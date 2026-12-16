@@ -1,4 +1,6 @@
+using System.Runtime.InteropServices;
 using Daoris.Testing;
+using Microsoft.Win32.SafeHandles;
 using Xunit;
 
 namespace Daoris.Hal.Windows.Tests;
@@ -28,29 +30,48 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
         var processes = new SystemProcesses(Helper);
         await using var outer = processes.OpenGroup();
         await using var inner = outer.OpenGroup();
-        outer.Cap(new Caps(Processors: 4));
+        var around = outer.Cap(new Caps(Processors: 4));
         inner.Cap(new Caps(Processors: 0.5));
-        Assert.InRange(await Share(inner), 0, 0.85);   // unheld: about 1.0
-        outer.Cap(new Caps(Processors: 0.5));
-        Assert.InRange(await Share(inner), 0.2, 0.85);   // left rated against the four: about 0.06
+        var started = inner.Start(new StartSpec(Stub, ["print ready; hang"], Least, Paths.FromSystem(scratch.Path)));
+        await using var tree = Assert.IsType<StartResult.Started>(started).Tree;
+        Assert.Equal("ready", await Line(tree.Output));
+        using var program = System.Diagnostics.Process.GetProcessById(tree.Id);
+        Check(4, around);
+        Check(0.5, outer.Cap(new Caps(Processors: 0.5)));
 
-        // The processors' worth a program busy on one thread had while it was busy (one, held by none), over a second of its
-        // own time: a hard rate lets a shorter burst run at full speed (design 56's spike-5, case I).
-        async Task<double> Share(IGroup group)
+        // A hard cap guarantees no minimum under contention. Read both actual rates from Windows
+        // while the same program runs in both jobs. The program's own job is a third, uncapped one.
+        void Check(double requested, Caps parent)
         {
-            // The stub times the work. Waiting for the test host to run after either line can distort the share.
-            var started = group.Start(new StartSpec(Stub, ["print ready; readline; busy 1000 timed; hang"], Least, Paths.FromSystem(scratch.Path)));
-            await using var tree = Assert.IsType<StartResult.Started>(started).Tree;
-            Assert.Equal("ready", await Line(tree.Output));
-            var before = group.Measure();
-            await Send(tree.Input, "go\n");
-            Assert.Equal("go", await Line(tree.Output));
-            var elapsed = TimeSpan.FromTicks(long.Parse((await Line(tree.Output))!));
-            var used = group.Measure().Processor - before.Processor;
-            Assert.True(used >= TimeSpan.FromSeconds(1));
-            return used / elapsed;
+            Assert.NotNull(parent.Processors);
+            var machine = SystemLoad.Processors();
+            Assert.Equal(JobRates.Rate(requested, null, machine), Rate(outer, program.SafeHandle));
+            Assert.Equal(JobRates.Rate(0.5, parent.Processors, machine), Rate(inner, program.SafeHandle));
         }
     }
+
+    static uint Rate(IGroup group, SafeProcessHandle program)
+    {
+        static object Field(object owner, string name) => owner.GetType().GetField(name,
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(owner)!;
+        var job = (SafeFileHandle)Field(Field(group, "place"), "job");
+        if (!IsProcessInJob(program, job, out var member)) throw new System.ComponentModel.Win32Exception();
+        Assert.True(member);
+        const int cpuRateControlInformation = 15;
+        if (!QueryInformationJobObject(job, cpuRateControlInformation, out var rate, 8, out _))
+            throw new System.ComponentModel.Win32Exception();
+        Assert.Equal(0x1u | 0x4u, rate.Flags);   // enabled, hard cap
+        return rate.Value;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct CpuRate { public uint Flags, Value; }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool QueryInformationJobObject(SafeFileHandle job, int kind, out CpuRate rate, uint length, out uint returned);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool IsProcessInJob(SafeProcessHandle process, SafeFileHandle job, out bool member);
 
     [Fact]
     public async Task A_share_set_around_while_groups_inside_open_and_end_is_set_without_a_fault()

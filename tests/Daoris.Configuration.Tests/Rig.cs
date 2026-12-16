@@ -167,10 +167,11 @@ sealed class Rig : IAsyncDisposable
             withdrawing = Runtime.SendAsync(new Message(Kinds.Withdraw, "kernel") { Body = JsonSerializer.Serialize(new { seq }) });
         });
         var call = Runtime.CallAsync(request).WaitAsync(Patience.Token);
-        if (await Task.WhenAny(taken, call) != taken) throw new XunitException($"{request.Kind} was answered {(await call).Word} before configuration took it");
-        await taken;
+        var changes = await taken;
         await withdrawing!.WaitAsync(Patience.Token);
-        return await call;
+        var answer = await call;
+        Assert.Contains(changes.Taken, t => t.Taker == Config.Consumer && t.Seq == answer.Seq);
+        return answer;
     }
 
     /// <summary>How the gate judges an act its maker sends: its verdict (`Admitted`, `Denied`), or where it is held, the text of the answer configuration gave
