@@ -123,11 +123,8 @@ sessions refuse verbs. Stopping and stopped sessions can offer only Resume.
 
 - **Interrupt** requires a running turn. A timely end can leave the work run warm. On expiry
   the runtime records the interruption and closes the run before answering the person.
-- **Stop** commits the [request sequence and key](47-run-settlement.md#4-answer-the-stop)
-  with `Stopping` while a run is held, interrupts a running turn and closes the run.
-  Settlement records `Stopped` after `run.closed`. Without a run the stop goes straight to
-  `Stopped`. Its answer waits for the required facts including started children's outcomes.
-  Resending the key joins that wait or retrieves its answer, even after a later state change.
+- **Stop** interrupts a running turn and closes the run. [Note 47](47-run-settlement.md#4-answer-the-stop)
+  defines when Stop answers and how a repeated request gets that answer.
   The turn, close and queue read can each take `Policy.Ending` before forced cleanup. Group proof
   can take longer. An open hand-back bars Stop, Interrupt and Say. Success bars Stop and Say
   even while the run awaits exit. A session close clears its undelivered inputs.
@@ -174,23 +171,13 @@ child close suffices to supply a missing return on replay.
 
 ## Failures
 
-**The life waits for Hal to prove every launch over before replacing a run.** The driver
-gets `Policy.Ending` for graceful close. At the bound the life seals its sink and reports
-`run.waiting` for the window. It asks Hal to end every outstanding group. Each end
-retries recoverable faults after `Policy.Backoff` within one runtime lease.
-A late answer wakes the inbox. Only
-[settlement](47-run-settlement.md#3-one-settlement-input) releases the place, admits
-a replacement or records the session's end. An exit code is optional evidence.
+[Run settlement](47-run-settlement.md#3-one-settlement-input) governs cleanup, the exit
+wait and when a run can be replaced or the session ended.
 
 - **Step or call failure.** The life feeds `Input.Failed` to the machine. A failed initial
   prepare, missing driver, broken card or unexpected call failure ends the session with a reason.
   If even the failure cannot be written, the runtime recovers the session in place.
-  A throwing disposal still leads to group cleanup. A settled run's late reports cannot reach its replacement.
-  The record's store decides which failed writes can retry after backoff. A transient
-  close failure reuses the same proof in the life and during replay. A permanent
-  refusal of the close hands the opening to recovery. A failed child-return commit
-  also goes to recovery, which can read the child's close again. Refusal of the `run.waiting`
-  notice alone leaves the life running through settlement.
+  Recovery also handles a [failed child return](47-run-settlement.md#4-answer-the-stop).
 - **Provider death.** Unexpected death at first launch or between turns fails the session.
   During work it cuts the turn and records the exit and last lines where known. A person's
   interrupt or withdrawal that ends the run spends no retry. A death during a question

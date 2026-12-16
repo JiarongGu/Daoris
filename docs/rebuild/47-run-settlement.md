@@ -85,9 +85,11 @@ A cut work turn can need a continuation independently of that count.
 
 The [owner](../../src/Daoris.Runtime/Life.cs) seals starts and gives disposal
 `Policy.Ending` before forcing group cleanup. The bound is armed before disposal
-can block. At expiry the sink seals and `run.waiting@1` gives the window “Waiting for
+can block. A throwing disposal still leads to group cleanup. At expiry the sink seals
+and `run.waiting@1` gives the window “Waiting for
 program exit” through the two catalogues. A late successful answer wakes the life.
-Elapsed time neither permits replacement nor fails a session.
+Elapsed time neither permits replacement nor fails a session. Only settlement releases
+the place or admits a replacement. Late reports cannot reach that replacement.
 
 After every launch has proof, [`Input.Settled`](../../src/Daoris.Runtime/Settlement.cs)
 alone writes `run.closed`. It keeps the cause set when cleanup began and any driver
