@@ -1,3 +1,4 @@
+using Daoris.Admission;
 using Daoris.Kernel;
 using Daoris.Runtime;
 using Daoris.Runtime.Protocol;
@@ -19,6 +20,7 @@ public sealed class ViewService
     public delegate IEnumerable<(long Pos, Stored Message)> Broadcasts(string subject, string links, long through);
     readonly Broadcasts record;
     readonly Dictionary<string, SessionHeader> headers = [];
+    readonly Dictionary<string, RoomWait> waiting = [];
     readonly LinkedList<string> recent = [];
     readonly HashSet<SessionHeader> dirty = [];
     string[]? order;
@@ -52,6 +54,19 @@ public sealed class ViewService
     public RecordWatch Watch { get; }
     public Task<long> Ready => ready.Task;
 
+    // Recovery can ask for room before the watch reaches the session's request.
+    public void Room(string session, RoomWait? reason)
+    {
+        lock (gate)
+        {
+            if (reason is null) waiting.Remove(session);
+            else waiting[session] = reason;
+            if (!headers.TryGetValue(session, out var header) || !header.RefreshRoom()) return;
+            dirty.Add(header);
+            if (shown is not null) changed.TrySetResult();
+        }
+    }
+
     void CaughtUp(long through)
     {
         lock (gate)
@@ -78,7 +93,7 @@ public sealed class ViewService
             void Update(string id)
             {
                 if (!headers.TryGetValue(id, out var header))
-                    headers[id] = header = new((SessionFact.Requested)fact, read.Message.At);
+                    headers[id] = header = new((SessionFact.Requested)fact, read.Message.At, waiting);
                 header.Observe(observation);
                 dirty.Add(header);
                 if (recent.First != header.Link)

@@ -1,3 +1,5 @@
+using System.Globalization;
+using Daoris.Admission;
 using Daoris.Configuration;
 using Daoris.Runtime;
 using Daoris.Runtime.Protocol;
@@ -26,7 +28,7 @@ public static class SessionActs
 
 /// <summary>The session list needs the latest fold even when its conversation is closed.
 /// Keep the original request across attempts and the close across later outcomes.</summary>
-sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since)
+sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IReadOnlyDictionary<string, RoomWait> waiting)
 {
     (Session Session, long Version, DateTimeOffset At, Evidence Evidence) latest;
     SessionFact.Closed? close;
@@ -40,7 +42,7 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since)
     {
         var (fact, version, seq, re, at) = read;
         var session = Session.FoldStatus(latest.Session, fact, seq);
-        latest = (session, version, at, new(seq, re));
+        latest = (session, Math.Max(version, latest.Version + 1), at, new(seq, re));
         if (fact is SessionFact.Opened opened) (hashes, resolved) = (opened.Hashes, opened.Resolved);
         if (fact is SessionFact.Closed closed) close = closed;
         if (fact is SessionFact.RunOpened { Summary: null } run) resolved = run.Cast;
@@ -51,6 +53,28 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since)
     // A burst of fragments can change the session many times before the next paint.
     // Read its preview and guards once for the version the person actually sees.
     public Row Row => painted ??= Compose();
+
+    public bool RefreshRoom()
+    {
+        if (latest.Session.State != SessionState.Queued) return false;
+        latest.Version++;
+        painted = null;
+        return true;
+    }
+
+    Words Detail(Session session, SessionFact.Waiting? limit)
+    {
+        if (session.ExitWait) return Words.ExitWait;
+        if (limit is not null) return Words.Waiting(limit);
+        if (session.State != SessionState.Queued || !waiting.TryGetValue(session.Id, out var room))
+            return new($"views.state.{session.State}");
+        var scale = room.Reading == "memory" ? 1 << 20 : 1;
+        string Number(double n) => (n / scale).ToString("0.##", CultureInfo.InvariantCulture);
+        return new($"views.room.{room.Reading}", new Dictionary<string, string>
+        {
+            ["behind"] = room.Behind, ["available"] = Number(room.Available), ["need"] = Number(room.Need),
+        });
+    }
 
     Row Compose()
     {
@@ -73,7 +97,7 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since)
                 SessionState.Done or SessionState.Failed or SessionState.Stopped => SessionSection.Earlier,
                 _ => SessionSection.Active,
             },
-            Detail = session.ExitWait ? Words.ExitWait : wait is not null ? Words.Waiting(wait) : new($"views.state.{session.State}"),
+            Detail = Detail(session, wait),
             Until = wait?.Next,
             Limit = wait,
             Queue = [.. PendingInput.States(session).Select(input =>

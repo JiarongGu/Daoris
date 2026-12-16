@@ -52,7 +52,10 @@ request. The [Hal calls](38-hal-service.md#6-groups-and-programs) give the numbe
 
 A waiting ticket reports the first short measure, available and needed amounts,
 holders and earlier waiters in that order. The order can change on the next look.
-These details live only with the wait.
+These details live only with the wait. The host passes changes to the window's
+`ViewService.Room`. Both session headings translate the wait and show session ids
+ahead, available and needed MiB or processors. A delayed history watch can join a
+wait already in progress. A new stream starts with no old readings.
 
 ## What survives
 

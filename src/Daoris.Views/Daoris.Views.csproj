@@ -2,6 +2,7 @@
   <Import Project="..\Rebuild.props" />
   <ItemGroup>
     <ProjectReference Include="..\Daoris.Runtime\Daoris.Runtime.csproj" />
+    <ProjectReference Include="..\Daoris.Admission\Daoris.Admission.csproj" />
     <ProjectReference Include="..\Daoris.Configuration\Daoris.Configuration.csproj" />
     <ProjectReference Include="..\Daoris.Kernel\Daoris.Kernel.csproj" />
   </ItemGroup>

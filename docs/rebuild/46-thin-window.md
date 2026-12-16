@@ -103,7 +103,9 @@ the omitted count and asks for a longer tail. The [Host feed](../../src/Daoris.H
 waits for a change, gathers 16 ms of facts and joins visible fragments once. It checks the window's
 closing token immediately before sending. An empty paint costs no sequence.
 
-Sparse watch positions version rows, even when they return to the tail. Evidence names the original
+Sparse watch positions version rows, even when they return to the tail. A queued session
+also advances its header version for a live [room reading](50-admission.md). The next
+fact advances past that version. Evidence names the original
 kernel sequence. The [page store](../../src/Daoris.Page/src/core/store.ts) buffers changes during each open,
 applies them in order after the snapshot and ignores superseded versions, including removals. A gap,
 timeout or refusal needs another open before changes can apply. Coalesce renders per animation frame.
