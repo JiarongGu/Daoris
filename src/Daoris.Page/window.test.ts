@@ -688,6 +688,22 @@ for (const lang of ["en", "zh-Hans"]) {
     for (const word of [task.repository, task.role, task.brief]) assert.ok(home.includes(word), word);
   });
 
+  test(lang + " Home nests waiting children in served order and credits steering in their own words", async () => {
+    const task = { repository: "garden", role: "grower", brief: "Grow", notes: [] };
+    const notes = ["redirect", "stop"].map((action, index) => ({ author: { key: "views.entry.message" },
+      action: { key: "views.task." + action }, text: index ? "" : "Keep {dates} 原样" }));
+    const rows = [row("sessions", "list"), row("place/home", "page"), row("board", "board", { children: ["a"] }),
+      row("a", "task", { text: "Garden", task, children: ["c", "b"] }),
+      row("b", "task", { text: "Water", task: { ...task, notes, after: { key: "views.task.after", args: { task: "Sow" } } },
+        state: { key: "views.task.waiting" }, wait: { key: "views.task.wait", args: { tasks: "Sow" } } }),
+      row("c", "task", { text: "Sow", task })];
+    const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows } }), f => f(), context);
+    await store.open({ place: "home" });
+    const home = await render(store, lang);
+    assert.match(home, zh ? /Garden.*Sow.*等待中.*Water.*排在.*Sow.*等待.*Sow.*调整方向.*你.*Keep \{dates\} 原样.*请求停止/s
+      : /Garden.*Sow.*Waiting.*Water.*After Sow.*Waiting for Sow.*Redirect.*You.*Keep \{dates\} 原样.*Stop requested/s);
+  });
+
   test(lang + " transcript paints a burst once, replaces it in place and reopens a longer tail across a gap", async () => {
     const calls: OpenRequest[] = [], paints: (() => void)[] = [];
     const stream = row("s", "stream", { text: "D" });

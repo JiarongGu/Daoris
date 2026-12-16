@@ -13,6 +13,30 @@ namespace Daoris.Views.Tests;
 public sealed class SnapshotTests
 {
     [Fact]
+    public void Home_grafts_children_in_order_and_clears_the_wait_on_the_wake()
+    {
+        var (views, fold) = Watch();
+        void Open(string id, string? parent = null, string? after = null) =>
+            fold(new("task.opened@1", id) { Body = JsonSerializer.Serialize(new
+                { repository = "lib", folder = "/work", branch = "line", title = $"Task {id}", brief = "keep", role = "builder", parent, after }) });
+        Open("a");
+        Open("b");
+        views.Open(new("home"));
+        Open("c", "a");
+        Open("d", "a", "c");
+        fold(new("task.waiting@1", "a") { Body = """["c","d"]""" });
+        var change = views.Paint()!.Upsert;
+        Assert.Equal(["task/a", "task/b"], change.Single(r => r.Id == "board").Children);
+        var parent = change.Single(r => r.Id == "task/a");
+        Assert.Equal(["task/c", "task/d"], parent.Children);
+        Assert.Contains("Task d", parent.Wait!.Args!["tasks"]);
+        Assert.Equal("views.task.waiting", change.Single(r => r.Id == "task/d").State!.Key);
+        fold(new("task.woken@1", "a"));
+        Assert.Null(views.Paint()!.Upsert.Single(r => r.Id == "task/a").Wait);
+        Assert.Equal(parent.Children, views.Open(new("home")).Rows.Single(r => r.Id == "task/a").Children);
+    }
+
+    [Fact]
     public void A_note_brings_its_task_to_the_front_and_keeps_the_author_in_the_change_and_snapshot()
     {
         var (views, fold) = Watch();

@@ -58,7 +58,7 @@ public sealed class BoardTests : IAsyncLifetime
         runtime = members[Services.Runtime];
         copies = members[CopiesService.Member.Name];
         await copies.DeclareAndJoinAsync("copies", CopiesService.Member.Served, 1, FakeClock.Lease, until: until);
-        await runtime.DeclareAndJoinAsync("runtime", [Start], 1, FakeClock.Lease, until: until);
+        await runtime.DeclareAndJoinAsync("runtime", [Start, Say, Stop], 1, FakeClock.Lease, until: until);
         await StartWork(members["work"]);
     }
 
@@ -88,6 +88,7 @@ public sealed class BoardTests : IAsyncLifetime
 
     async Task<JsonElement> Ask(string name, object args, string? key = null, Handle? from = null, bool refused = false)
     {
+        Assert.Contains(name, WorkService.Doors.Keys);
         var answer = await (from ?? window).CallAsync(new(Act(name), "caller")
         {
             Request = true, Key = key, Deadline = clock.Now + FakeClock.Lease, Body = JsonSerializer.Serialize(args),
@@ -115,7 +116,7 @@ public sealed class BoardTests : IAsyncLifetime
         {
             Assert.Contains(Act(name), WorkService.Member.Served);
             Assert.False(string.IsNullOrWhiteSpace(declaration.Description));
-            if (name != "status") Assert.Throws<JsonException>(() => RunDoor.Of(name, declaration).ReadInput(JsonElement.Parse("{}")));
+            if (name is not ("status" or "wait")) Assert.Throws<JsonException>(() => RunDoor.Of(name, declaration).ReadInput(JsonElement.Parse("{}")));
         }
         await Ask("open", new { title = "alone" }, refused: true);
         await Ask("note", new { task = "absent", text = "unknown" }, refused: true);
@@ -150,6 +151,153 @@ public sealed class BoardTests : IAsyncLifetime
     {
         var child = await runtime.SendAdmittedAsync(ConfigurationService.OpenConsumer("writer", Attrs.None.With("session", id)));
         return bus.Attach(child.Made!.Value);
+    }
+
+    static string Id(JsonElement task) => task.GetProperty("id").GetString()!;
+    static readonly object[] Parts = [
+        new { title = "First", brief = "  Count\n原样", role = "counter" },
+        new { title = "Second", brief = "Sum", role = "maker" },
+    ];
+
+    async Task<Message> Command(string kind, string session)
+    {
+        var read = await Take(runtime, kind);
+        var request = read.Message.Message;
+        Assert.Equal(session, request.Subject);
+        Assert.Equal("service:work", RuntimeService.From(read.Sender!));
+        Assert.NotNull(request.Key);
+        await Answer(runtime, read, new(CarriedOut, session));
+        return request;
+    }
+
+    [Fact]
+    public async Task Ordered_children_follow_the_parent_line_and_wake_the_writer_only_after_the_last_return()
+    {
+        var task = await Open();
+        var holder = await Staff(task, "parent");
+        var line = $"daoris/{branches.Single()}";
+        await using var writer = await Agent(holder);
+        var split = new { children = Parts, ordered = true };
+        var children = await Ask("split", split, "parts", writer);
+        var first = Id(children[0]);
+        var second = Id(children[1]);
+        Assert.NotEqual(first, second);
+        Assert.Equal(first, children[1].GetProperty("after").GetString());
+        Assert.All(children.EnumerateArray(), child => Assert.Equal(task, child.GetProperty("parent").GetString()));
+        var brief = children[0].GetProperty("brief").GetString()!;
+        Assert.Contains(Brief, brief);
+        Assert.Contains("  Count\n原样", brief);
+        await Ask("claim", new { task = second }, refused: true);
+        await Ask("wait", new { task = first, tasks = new[] { second } }, refused: true);
+        var waiting = await Ask("wait", new { }, from: writer);
+        Assert.Equal([first, second], waiting.GetProperty("waitingFor").EnumerateArray().Select(t => t.GetString()));
+        await Ask("status", new { status = "done" }, from: writer, refused: true);
+        var child = await Staff(first, "a", branch: line, brief: brief, role: "counter");
+        await Ask("status", new { task = first, status = "done" });
+        await Ask("claim", new { task = second }, refused: true);
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(child).ToMessage());
+        var back = await Take(copies, CopiesService.Return);
+        await Ask("claim", new { task = second }, refused: true);
+        await AcceptReturn(back, "a");
+        await Unheld(second, "ready");
+        await Detach();
+        await StartWork(bus.Attach(work.Consumer));
+        Assert.Equal(first, Id((await Ask("split", split, "parts", writer))[0]));
+        var last = await Staff(second, "b", branch: line, brief: children[1].GetProperty("brief").GetString()!);
+        await Ask("status", new { task = second, status = "abandoned" });
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(last).ToMessage());
+        var board = await Ask("board", new { repository = "lib" });
+        Assert.Equal([task, first, second], board.EnumerateArray().Select(Id));
+        Assert.Equal("waiting", board[0].GetProperty("status").GetString());
+        Assert.Equal(second, Assert.Single(board[0].GetProperty("waitingFor").EnumerateArray()).GetString());
+        await Returned("b");
+        Assert.Contains(second, (await Command(Say, holder)).Body);
+        Assert.Equal("working", (await Ask("status", new { }, from: writer)).GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task Named_waits_survive_claim_release_and_kernel_restart_and_refuse_cycles_and_other_boards()
+    {
+        var task = await Open();
+        var other = await Open();
+        var holder = await Staff(task, "writer");
+        foreach (var tasks in new[] { new[] { task }, new[] { other, await Open(repository: "elsewhere") }, new[] { "missing" }, Array.Empty<string>() })
+            await Ask("wait", new { task, tasks }, refused: true);
+        await Ask("wait", new { task, tasks = new[] { other } });
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
+        await Unheld(task, "waiting");
+        await Close();
+        await InitializeAsync();
+        await Ask("wait", new { task = other, tasks = new[] { task } }, refused: true);
+        await Ask("claim", new { task }, refused: true);
+        await window.DeclareAndJoinAsync("wakes", ["task.woken@1"], fromStart: true, until);
+        await Ask("status", new { task = other, status = "abandoned" });
+        Assert.Equal(task, (await Take(window, "task.woken@1")).Message.Message.Subject);
+        await Unheld(task, "ready");
+        await Staff(task, "writer", reuse: true);
+    }
+
+    [Fact]
+    public async Task Steering_reaches_only_the_selected_tree_including_helpers_and_later_starts()
+    {
+        var task = await Open();
+        var children = await Ask("split", new { task, children = Parts });
+        var first = Id(children[0]);
+        var second = Id(children[1]);
+        var leaf = (await Ask("split", new { task = second, children = Parts }))[0];
+        var child = await Staff(second, "child", brief: children[1].GetProperty("brief").GetString()!);
+        await runtime.SendAdmittedAsync(new SessionFact.Requested("helper", "maker", new(), "/agent-home/copies/child", "help", null,
+            new(child, new(1, 1, "help"))).ToMessage());
+        var root = await Staff(task, "root");
+        const string text = "  Keep {this}\n别改 ";
+        await using var writer = await Agent(child);
+        await Ask("redirect", new { task, text }, from: writer, refused: true);
+        await Ask("redirect", new { task, text });
+        Assert.Equal(text, (await Command(Say, root)).Body);
+        var steer = new { task = second, text, subtree = true };
+        await Ask("redirect", steer, "steer");
+        await Ask("redirect", steer, "steer");
+        foreach (var session in new[] { child, "helper" }) Assert.Equal(text, (await Command(Say, session)).Body);
+        var board = (await Ask("board", new { repository = "lib" })).EnumerateArray().ToDictionary(Id);
+        Assert.Empty(board[first].GetProperty("notes").EnumerateArray());
+        var note = Assert.Single(board[Id(leaf)].GetProperty("notes").EnumerateArray());
+        Assert.Equal(("person", text), (note.GetProperty("author").GetString(), note.GetProperty("text").GetString()));
+        var claim = Ask("claim", new { task = Id(leaf) }, refused: true);
+        await HandOff(await Take(copies, CopiesService.Take), "leaf");
+        var start = await Take(runtime, Start);
+        Assert.Contains(text, start.Message.Message.Body);
+        await Answer(runtime, start, new(Refused, "leaf") { Text = "busy" });
+        await claim;
+        await Returned("leaf");
+        await Ask("stop", new { task, subtree = true });
+        foreach (var session in new[] { root, child }) await Command(Stop, session);
+        await runtime.SendAdmittedAsync(new SessionFact.Became(root, SessionState.Stopped).ToMessage());
+        await Unheld(task, "ready");
+    }
+
+    [Fact]
+    public async Task Stop_during_a_take_prevents_a_late_start_and_returns_only_the_unused_copy()
+    {
+        var task = await Open();
+        var claim = Ask("claim", new { task }, refused: true);
+        var take = await Take(copies, CopiesService.Take);
+        await Ask("stop", new { task });
+        await HandOff(take, "unused");
+        await claim;
+        await Returned("unused");
+        await Unheld(task, "ready");
+    }
+
+    [Fact]
+    public async Task Split_validates_every_child_before_publishing_any_and_requires_the_session_to_hold_the_parent()
+    {
+        var task = await Open();
+        await using var stranger = await Agent("unrelated");
+        await Ask("split", new { task, children = Parts }, from: stranger, refused: true);
+        foreach (var bad in new object[] { new { title = "x", role = "a", brief = " " }, new { title = "x", brief = "x" },
+            new { title = "x", role = "a", brief = "x", folder = "/work/other" } })
+            await Ask("split", new { task, children = new[] { Parts[0], bad } }, refused: true);
+        Assert.Single((await Ask("board", new { repository = "lib" })).EnumerateArray());
     }
 
     [Fact]
@@ -323,32 +471,34 @@ public sealed class BoardTests : IAsyncLifetime
         return await StartIn(lease);
     }
 
-    async Task HandOff(Read take, string lease)
+    async Task HandOff(Read take, string lease, string branch = "line")
     {
         var request = JsonSerializer.Deserialize<CopyRequest>(take.Message.Message.Body, Wire)!;
-        Assert.Equal(("/work", "line"), (request.Repository, request.Branch));
+        Assert.Equal(("/work", branch), (request.Repository, request.Branch));
         Assert.True(branches.Add(request.Task), "A returned branch still exists");
-        var copy = new CopyLease(lease, "/work", request.Task, $"/agent-home/copies/{lease}", $"daoris/{request.Task}", "line", "tip");
+        var copy = new CopyLease(lease, "/work", request.Task, $"/agent-home/copies/{lease}", $"daoris/{request.Task}", branch, "tip");
         await Answer(copies, take, new("copies.done@1", request.Task) { Body = JsonSerializer.Serialize(copy, Wire) });
     }
 
-    async Task<Read> StartIn(string lease)
+    async Task<Read> StartIn(string lease, string brief = Brief, string role = "maker")
     {
         var start = await Take(runtime, Start);
         var m = start.Message.Message;
-        Assert.Equal(Brief, m.Body);
-        Assert.Equal([$"/agent-home/copies/{lease}", "maker", "lib", lease],
+        Assert.Equal(brief, m.Body);
+        Assert.Equal([$"/agent-home/copies/{lease}", role, "lib", lease],
             new[] { "folder", "role", "repository", "lease" }.Select(k => (m.Attrs[k] as Value.Text)?.V));
         return start;
     }
 
-    async Task<string> Staff(string task, string lease, bool competing = false, bool reuse = false)
+    async Task<string> Staff(string task, string lease, bool competing = false, bool reuse = false,
+        string branch = "line", string brief = Brief, string role = "maker")
     {
         var staffing = Ask("claim", new { task });
-        var start = reuse ? await StartIn(lease) : await OfferCopy(lease);
+        if (!reuse) await HandOff(await Take(copies, CopiesService.Take), lease, branch);
+        var start = await StartIn(lease, brief, role);
         var other = competing ? Ask("claim", new { task }, refused: true) : null;
         var id = $"s-{start.Message.Seq}";
-        await runtime.SendAdmittedAsync(new SessionFact.Requested(id, "maker", new(), $"/agent-home/copies/{lease}", Brief, null)
+        await runtime.SendAdmittedAsync(new SessionFact.Requested(id, role, new(), $"/agent-home/copies/{lease}", brief, null)
             { Lease = lease }.ToMessage());
         await Answer(runtime, start, new(Started, id) { Attrs = Attrs.None.With("session", id) });
         Assert.Equal(id, (await staffing).GetProperty("holder").GetString());
