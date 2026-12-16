@@ -169,6 +169,7 @@ public sealed class StreamTests : IAsyncLifetime
         var move = new Moved("s", new("p", Account: "day"), new("p", Account: "night"), LimitStep.Account, false, ["day"]);
         await OpenDuringReplay(new Waiting("s", "day", reset, false, 1, retry) { OnReset = move });
         var waiting = views.Paint()!.Upsert.Single(r => r.Kind == "limit");
+        Assert.Equal(move.To, waiting.Evidence.Move?.To);
         Assert.Equal((reset, retry), (waiting.Evidence.Waiting!.Until, waiting.Until));
         var idle = (await Change(new Became("s", SessionState.WaitingOnPerson))).Upsert.Single(r => r.Kind == "session");
         Assert.Equal(waiting.Wait, idle.Detail);

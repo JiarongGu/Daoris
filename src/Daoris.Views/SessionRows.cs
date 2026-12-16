@@ -11,7 +11,6 @@ sealed class SessionRows(F.Requested start, DateTimeOffset since)
     readonly SessionHeader header = new(start, since);
     readonly List<string> order = [];
     readonly Dictionary<string, Row> rows = [];
-    readonly Dictionary<long, string> questions = [];
     string? stream;
 
     public Row Header => header.Row;
@@ -139,7 +138,7 @@ sealed class SessionRows(F.Requested start, DateTimeOffset since)
                 Put(rows.TryGetValue(stream, out var previous) ? Touch(previous) : fragment);
                 break;
             case F.Entered e:
-                EntryRow(e.Entry, evidence with { OfferedTo = e.Turn, Work = e.Work });
+                EntryRow(e.Entry, evidence with { OfferedTo = e.Turn });
                 break;
             case F.ActIntended intent:
                 Put(Act(intent.Act) with { State = new("status.pending"), Evidence = evidence with { Intent = intent, IntentSeq = seq } });
@@ -155,15 +154,10 @@ sealed class SessionRows(F.Requested start, DateTimeOffset since)
                     State = Words.Status(outcome.End),
                     Evidence = act.Evidence with { Entry = act.Evidence.Entry ?? result, Question = outcome.Question },
                 });
-                if (outcome.Question is { } question) questions[question] = act.Id;
                 break;
             case F.CutOff cut:
                 var lost = Act(cut.Act);
                 Put(lost with { State = new("status.cutoff"), Detail = new("views.unknown"), Evidence = lost.Evidence with { Entry = session.Entries[^1] } });
-                break;
-            case F.QuestionSent sent:
-                var asked = Touch(rows[questions[sent.Question]]);
-                Put(asked with { Evidence = asked.Evidence with { Sent = sent } });
                 break;
             case F.Answered answer:
                 EntryRow(answer.Input, evidence with { Answer = answer, Question = answer.Question });

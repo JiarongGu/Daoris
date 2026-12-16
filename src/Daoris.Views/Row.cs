@@ -73,16 +73,14 @@ public sealed record Evidence(long Seq, long? Re = null)
     public SessionFact.RunOpened? Opening { get; init; }
     public SessionFact.RunClosed? Exit { get; init; }
     public SessionFact.TurnStarted? Turn { get; init; }
-    public Cast? Requested { get; init; }
+    public Cast? Requested { get => field ?? Attempt?.Asked ?? Trim?.Cast; init; }
     public Cast? Resolved { get; init; }
-    public Report.Ran? Ran { get; init; }
+    public Report.Ran? Ran { get => field ?? Trim?.Ran; init; }
     public Report.Usage? Usage { get; init; }
     public SessionFact.TurnEnded? End { get; init; }
     public Entry? Entry { get; init; }
-    public WorkItem? Work { get; init; }
     public int? OfferedTo { get; init; }
     public long? Question { get; init; }
-    public SessionFact.QuestionSent? Sent { get; init; }
     public SessionFact.Answered? Answer { get; init; }
     public SessionFact.ActIntended? Intent { get; init; }
     public long? IntentSeq { get; init; }
@@ -90,7 +88,7 @@ public sealed record Evidence(long Seq, long? Re = null)
     public SessionFact.AccountUsed? Reading { get; init; }
     public SessionFact.Limited? Hit { get; init; }
     public SessionFact.Waiting? Waiting { get; init; }
-    public SessionFact.Moved? Move { get; init; }
+    public SessionFact.Moved? Move { get => field ?? Waiting?.OnReset; init; }
     public SessionFact.LimitChanged? Policy { get; init; }
     public SessionFact.Trimmed? Trim { get; init; }
     public SessionFact.Compacted? Compaction { get; init; }
@@ -111,7 +109,7 @@ public sealed record Evidence(long Seq, long? Re = null)
         ? new($"status.{End.Reason}") : null;
     public Words? MissingProvider => Resolved?.Provider is null && (Request is not null || Attempt is not null)
         ? new("views.unreported") : null;
-    public Words? MissingRequest => (Requested ?? Attempt?.Asked ?? Trim?.Cast) is null && (Turn is not null || Attempt is not null)
+    public Words? MissingRequest => Requested is null && (Turn is not null || Attempt is not null)
         ? new("views.unreported") : null;
     public Words? InterruptedBy => End?.InterruptedBy is { } source ? Words.Status(source) : null;
     public Words? Action => Intent is null ? null : Words.Status(Intent.Class);
@@ -119,7 +117,7 @@ public sealed record Evidence(long Seq, long? Re = null)
     public Words? Delivery => Answer?.End is RuntimeProtocol.WorkAnswer or Kinds.TimedOut or Kinds.Interrupted or Kinds.Refused
         ? new($"status.{Answer.End}") : null;
     public Words? WaitReason => Waiting is null ? null : new("status.limit");
-    public Words? MoveReason => (Move ?? Waiting?.OnReset) is { } move ? Words.Status(move.Why) : null;
+    public Words? MoveReason => Move is { } move ? Words.Status(move.Why) : null;
     public IEnumerable<Words>? Steps => Policy?.OnLimit.Select(Words.Status);
     public Words? TrimStep => Trim?.Step is "thoughts" or "heads" or "summary" ? new($"status.{Trim.Step}") : null;
 }

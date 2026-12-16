@@ -468,7 +468,7 @@ for (const lang of ["en", "zh-Hans"]) {
     const receipt = row("a", "entry", { words: { key: "views.entry.answer" }, evidence: { seq: 9,
       entry: input, delivery: { key: "status.kernel.timed_out" }, answer: { session: "7", question: 3, end: "kernel.timed_out", input } } });
     const trim = row("c", "compaction", { evidence: { seq: 10, trim: { session: "7", turn: 3, step: "summary",
-      why: { fill: 90, threshold: 80, next: 10 }, dropped: [], cast: { model: "asked" }, ran: { provider: "orchard", model: "summary-model" } } } });
+      why: { fill: 90, threshold: 80, next: 10 }, dropped: [] }, requested: { model: "asked" }, ran: { provider: "orchard", model: "summary-model" } } });
     const rows = [list, limited, row(page, "page", { children: ["a", "c"] }), receipt, trim];
     const store = new Store(async () => ({ status, snapshot: { place: id, seq: 1, rows } }), f => f(), context);
     await store.open({ place: id });

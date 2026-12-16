@@ -7,9 +7,7 @@ import { cast, Facts, fill } from "./facts.tsx";
 // only one field. A missing effort never inherits the requested value.
 export function Evidence({ row }: { row: Row }) {
   const e = row.evidence, o = e.opening, i = e.intent, a = e.entry, w = e.waiting;
-  const move = e.move ?? w?.onReset;
-  const requested = e.requested ?? e.attempt?.asked ?? e.trim?.cast;
-  const ran = e.ran ?? e.trim?.ran;
+  const { move, requested, ran } = e;
   const facts: [string, ReactNode][] = [[ui("record"), e.seq], [ui("re"), e.re]];
   if (e.request) facts.push(
     [ui("sessionId"), e.request.session], [ui("role"), e.request.role], [ui("parent"), e.request.parent?.session],
@@ -25,7 +23,7 @@ export function Evidence({ row }: { row: Row }) {
     [ui("fill"), fill(e.fill?.live.tokens ?? o.fill, e.fill?.live.window ?? o.limit)]);
   if (e.exit) facts.push([ui("exit"), [label(e.cause), label(e.exitReason, e.exit.reason), e.exit.exit, ...e.exit.lastLines ?? []]
     .filter(value => value != null).join(" · ")]);
-  if (e.turn || ran || e.trim?.cast) {
+  if (e.turn || ran || e.trim && requested) {
     const missing = ui("views.unreported");
     facts.push([ui("actual"), [ran?.provider, ran?.account].filter(Boolean).join(" · ") || missing],
       [ui("model"), ran?.model?.trim() ? ran.model : missing],

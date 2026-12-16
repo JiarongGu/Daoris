@@ -293,7 +293,7 @@ public sealed class SnapshotTests
             new Entered("a", new(3, Entry.Thought, "thinking")),
             new Entered("a", new(4, Entry.Message, "next"), 1), new Deferred("a", 4),
             new Trimmed("a", 1, 1, "thoughts", new(90, 0, 80, null), [new(3, 3)]),
-            new Trimmed("a", 1, 1, "heads", new(90, 0, 80, null), [new(2, 2, 5)], Head: 3),
+            new Trimmed("a", 1, 1, "heads", new(90, 0, 80, null), [new(2, 2, 5)], Head: 3, Cast: ask, Ran: new(1, "provider", null, "trim", null)),
             new Deferred("a", 5), // Exercise a pending number with no transcript row.
             new Requested("b", "reviewer", new(), "other", "review", null),
         ];
@@ -314,6 +314,8 @@ public sealed class SnapshotTests
         Assert.Equal(["first", "retry"], Only("run").Evidence.Launches);
         Assert.Null(Only("run").Wait);
         Assert.True(Only("run").Evidence.Opening!.Pinned);
+        var trim = rows.Single(r => r.Evidence.Trim?.Step == "heads").Evidence;
+        Assert.Equal((ask, "trim"), (trim.Requested, trim.Ran?.Model));
         var turn = Only("turn").Evidence;
         Assert.Equal((ask, "actual", "high", 20L), (turn.Requested, turn.Ran!.Model, turn.Ran.Effort, turn.Usage!.Output));
         var report = Only("turn").Detail!;

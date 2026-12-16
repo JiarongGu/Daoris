@@ -42,7 +42,6 @@ export interface PressReply {
   preview?: RolePreview;
   refusal?: Refusal;
   retryable: boolean;
-  row?: Row;
   sequence?: number;
   session?: string;
 }
@@ -217,7 +216,6 @@ export interface Evidence {
   requested?: Cast;
   resolved?: Cast;
   run?: number;
-  sent?: QuestionSent;
   seq: number;
   steps?: Words[];
   trim?: Trimmed;
@@ -227,7 +225,6 @@ export interface Evidence {
   waitReason?: Words;
   waiting?: Waiting;
   why?: string;
-  work?: WorkItem;
 }
 
 export interface Waiting {
@@ -418,12 +415,6 @@ export interface Requested {
   session: string;
 }
 
-export interface QuestionSent {
-  key: string;
-  question: number;
-  session: string;
-}
-
 export interface Trimmed {
   cast?: Cast;
   dropped: EntrySpan[];
@@ -447,11 +438,6 @@ export interface TurnStarted {
 export interface Usage {
   input: number;
   output: number;
-}
-
-export interface WorkItem {
-  group?: string;
-  seq: number;
 }
 
 export type DoorIs = "tool" | "mcp" | "plugin" | "own";
