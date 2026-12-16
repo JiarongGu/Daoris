@@ -271,7 +271,9 @@ Rewriting the window or provider compaction retires the mark.
 ### Compaction
 
 `Compaction.cs` checks at work turn end, wake and admission, and again if launch changed
-the inputs. Add the next input to the larger of assembled fill and the live count. Above the
+the inputs. Add the next input to the larger of assembled fill and the live count.
+From a committed limit move, plan with the assembled fill alone until the destination
+run reports its own count. Above the
 threshold, trim in order and measure again after each step. Configuration can override
 `threshold`, `retain` and `cast` separately in the role or defaults.
 

@@ -10,6 +10,20 @@ public sealed class LimitTests
     readonly Scripted builder = Held(), reviewer = Held("second");
 
     [Fact]
+    public async Task A_move_to_a_smaller_model_admits_the_seed_without_the_departing_runs_count()
+    {
+        var settings = Accounts.Replace("\"provider\": \"scripted\"", """ "provider":"scripted","next":[{"provider":"second","model":"asked"}] """)
+            .Replace("\"defaults\": {", """ "defaults": { "onLimit":["agent","stop"],""");
+        await using var rig = await Rig.Open(settings, null, builder, reviewer);
+        var id = await rig.Running();
+        builder.Current.Fill(40_000, 100_000);
+        Limit(builder, null);
+        await Decision(rig, id, Moved);
+        await rig.Ran(id, 2);
+        Assert.Equal(Entry.Continue, Assert.Single(reviewer.Turns).Input.Kind);
+    }
+
+    [Fact]
     public async Task The_next_candidate_excludes_an_account_spent_while_explain_was_pending()
     {
         var settings = Accounts.Replace("\"provider\": \"scripted\"", """ "provider":"scripted","next":[{"provider":"second"}] """)
