@@ -22,6 +22,27 @@ public sealed class RestartTests
     };
 
     [Fact]
+    public async Task A_timed_out_offer_stays_unconfirmed_even_if_the_old_reply_arrives()
+    {
+        var store = new Rig.Recorded();
+        var views = new ViewService();
+        var offered = new TaskCompletionSource<Entry>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, midTurn: true) { Offering = offered.SetResult };
+        await using var rig = await Rig.Open(store, Rig.Machine(), null, [driver], history: Follow(views.Watch));
+        var id = await rig.Running();
+        await rig.Call(Say, id, "extra");
+        var entry = await offered.Task.WaitAsync(Patience.Token);
+        rig.Clock.Now += Rig.Ending;
+        await rig.Until(Rig.Written(Unconfirmed, id));
+        driver.Current.Report(new Report.SayTaken(entry.N));
+        driver.Current.End("yielded");
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        var rows = views.Open(new($"session/{id}")).Rows;
+        Assert.Empty(rows.Single(r => r.Kind == "session").Queue!);
+        Assert.Equal("status.unconfirmed", rows.Single(r => r.Text == "extra").State?.Key);
+    }
+
+    [Fact]
     public async Task A_moved_helper_shows_the_hash_of_its_new_account_without_its_parents_queues()
     {
         var settings = $$"""

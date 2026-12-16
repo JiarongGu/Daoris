@@ -262,7 +262,8 @@ public sealed partial class RuntimeService
                 life.Current!.Call((run, ct) => run.Turn(t.Number, t.Input, ct));
                 break;
             case Do.Say say:
-                life.Current!.Call((run, ct) => run.Say(say.Running, say.Message, ct));
+                life.Current!.Bound(new Life.OfferDue(say.Message.N), policy.Ending, clock);
+                life.Current.Call((run, ct) => run.Say(say.Running, say.Message, ct));
                 break;
             case Do.Interrupt i:
                 life.Current!.Bound(new Life.Due(i.Running), policy.Ending, clock);

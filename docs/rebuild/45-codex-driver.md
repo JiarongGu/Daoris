@@ -208,6 +208,8 @@ accepted turn gives `SayNotTaken`. Queue those inputs in the [runtime](41-runtim
 This takes Orca's steer while working and leaves the queue with the runtime so it survives a
 provider change. A matching user item on either side of the reply never gives a second receipt
 or confirms the original input. Late items for completed turns remain history.
+If the reply times out, the window shows **Delivery unconfirmed · reply timed out** /
+**送达未确认 · 等待回复超时**. The runtime leaves it out of the queue and the confirmed window.
 
 The Send receipt says **Message recorded** / **消息已记录** when the runtime records the
 entry. A refused Send says **Message refused** / **消息被拒绝** with the runtime reason.

@@ -58,6 +58,24 @@ public sealed class HelperTests
     static void Finish(Scripted driver, int turn = 1) =>
         driver.Current.Report(new Report.ActProposed(new(1, turn, "finish"), ActClass.Door, Session.HandBack, "reviewed"));
 
+    [Fact]
+    public async Task A_missing_steer_reply_cannot_block_a_helpers_hand_back_or_repeat_the_message()
+    {
+        var sent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var helper = new Scripted("second", new TaskCompletionSource().Task, midTurn: true) { Offering = _ => sent.TrySetResult() };
+        await using var rig = await Rig.Open(Settings, null, parent, helper);
+        var (id, session) = await StartHelper(rig, running: true);
+        await rig.Call(Say, session, "one more thing");
+        await sent.Task.WaitAsync(Patience.Token);
+        helper.Current.Text("reviewed");
+        helper.Current.End("yielded");
+        await rig.Until(Rig.Became(session, SessionState.WaitingOnPerson));
+        rig.Clock.Now += Rig.Ending;
+        var answer = await rig.Input(id, 2, parent).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal($"Helper {session}\nreviewed", answer.Text);
+        Assert.Single(helper.Turns);
+    }
+
     async Task FinishParent(Rig rig, string id)
     {
         await rig.Call(Say, id, "finish");

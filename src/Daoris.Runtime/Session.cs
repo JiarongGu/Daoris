@@ -132,6 +132,7 @@ public sealed record Session(string Id)
         ({ } s, SessionFact.Entered e) => s.Enter(e.Entry, e.Turn) with { TakenQuestion = e.Entry.Kind == Entry.Question ? e : s.TakenQuestion },
         ({ } s, SessionFact.Taken t) => s.Confirm(t.Entry),
         ({ } s, SessionFact.Deferred d) => s.Defer(d.Entry),
+        ({ } s, SessionFact.Unconfirmed u) => s with { Offered = s.Offered.Remove(u.Entry) },
         ({ } s, SessionFact.RunOpening r) => s with { Launches = s.Launches.Add((r, seq)) },
         ({ } s, SessionFact.RunOpened r) => s.Opened(r),
         ({ Summarising: true } s, SessionFact.TurnStarted t) => s with { Turn = t.Turn, Turning = true, Summary = null },

@@ -23,7 +23,7 @@ public static class RuntimeProtocol
         Became = "session.state@1", Streamed = "session.stream@1", TurnRan = "turn.ran@1";
     public const string Taken = "context.taken@1", Deferred = "context.deferred@1", Used = "turn.usage@1", Filled = "context.fill@1",
         Compacted = "context.compacted@1", Limited = "account.limited@1", Malformed = "run.malformed@1";
-    public const string Trimmed = "context.trimmed@1";
+    public const string Trimmed = "context.trimmed@1", Unconfirmed = "context.unconfirmed@1";
     public const string AccountUsed = "account.usage@1";
     public const string Moved = "session.moved@1";
     public const string Waiting = "session.waiting@1", ChangeLimit = "session.limit@1", LimitChanged = "session.limit.changed@1";
@@ -49,7 +49,7 @@ public static class RuntimeProtocol
     public static ImmutableArray<string> Facts { get; } = [
         Requested, Opened, Closed, Became, Streamed, QuestionSent, Answered, Waiting, Moved, LimitChanged,
         RunOpening, RunOpened, RunClosed, RunWaiting, Malformed, TurnStarted, TurnRan, Used, TurnEnded, AccountUsed, Limited,
-        ActIntent, ActOutcome, ActCutOff, Entered, Taken, Deferred, Filled, Compacted, Trimmed,
+        ActIntent, ActOutcome, ActCutOff, Entered, Taken, Deferred, Unconfirmed, Filled, Compacted, Trimmed,
     ];
 
     /// <summary>Only the runtime can publish these notices. About addresses them outside every taking group.</summary>

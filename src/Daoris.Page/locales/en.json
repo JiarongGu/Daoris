@@ -171,6 +171,7 @@
   "dismiss": "Dismiss",
   "status.queued": "Queued for the next turn",
   "status.offered": "Waiting for the current turn to accept",
+  "status.unconfirmed": "Delivery unconfirmed · reply timed out",
   "status.steered": "Accepted by the current turn",
   "status.nextTurn": "Delivered in a later turn",
   "status.taken": "Taken",

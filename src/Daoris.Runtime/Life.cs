@@ -235,6 +235,7 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
         public RunPlan.Seed? Cold { get; private set; }
         public RunMachine Machine { get; }
         public Card Card { get; }
+        public readonly HashSet<int> ExpiredOffers = [];
 
         public Running(Life life, RunPlan.Seed seed, IDriver driver, Card card, Func<Action<object>, RunMachine> machine)
         {
@@ -332,6 +333,7 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
     public sealed record Proved;
     public sealed record FromRun(Running From, object What, DateTimeOffset? Deadline = null);
     public sealed record Due(int Turn);
+    public sealed record OfferDue(int Entry);
     public sealed class SummaryDue() : TimeoutException("the summary timed out");
 }
 

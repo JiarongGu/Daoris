@@ -18,12 +18,16 @@ static class RunReports
         {
             Report.ForTurn t => !s.Turning || t.Turn != s.Turn,
             Report.ForAct a => a.Act.Run != run,
+            Life.OfferDue due => !s.Offered.Contains(due.Entry) || !sent.From.ExpiredOffers.Add(due.Entry),
+            Report.SayTaken taken => sent.From.ExpiredOffers.Remove(taken.Entry),
+            Report.SayNotTaken missed => sent.From.ExpiredOffers.Remove(missed.Entry),
             _ => false,
         }) return null;
         return new Input.FromRun(run, sent.What switch
         {
             Exception error => new Input.Failed(error.Message),
             Life.Due due => new Input.Overdue(s.EndTurn("interrupted") with { Turn = due.Turn }),
+            Life.OfferDue due => new SessionFact.Unconfirmed(s.Id, due.Entry),
             Report.Ready ready => opening with { Mark = ready.Mark, Tree = ready.Tree, Seeded = ready.Seeded },
             Report.RunEnded or Report.Text or Report.Thought or Report.ActDone => sent.What,
             Report.Ran ran => new SessionFact.TurnRan(s.Id, run, ran.Turn, ran) { FullTier = sent.From.Card.ReportsFullTier },

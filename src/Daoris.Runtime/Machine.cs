@@ -207,7 +207,7 @@ public static partial class Machine
         Do[] answering = held is Verb.Interrupt && fact is SessionFact.TurnEnded ? [new Do.Answer()] : [];
         return (s.State, fact) switch
         {
-            (_, SessionFact.TurnEnded) or (WaitingOnPerson, SessionFact.Taken) when HandBack(after) is { } close =>
+            (_, SessionFact.TurnEnded) or (WaitingOnPerson, SessionFact.Taken or SessionFact.Unconfirmed) when HandBack(after) is { } close =>
                 HandedBack(after, held, [.. facts], close),
             (Stopped or Stopping, SessionFact.TurnEnded) => new(facts, [new Do.Close()]),
             (_, SessionFact.TurnEnded { Reason: "limited" }) => AtLimit(after, [.. facts], answering, decision?.Choice, decision?.Steps ?? default),

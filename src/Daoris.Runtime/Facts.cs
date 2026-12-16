@@ -37,6 +37,7 @@ public abstract record SessionFact(string Session)
     public sealed record Taken(string Session, int Entry) : SessionFact(Session);
     /// <summary>A message offered mid-turn that the driver could not deliver. Its entry number stays the same.</summary>
     public sealed record Deferred(string Session, int Entry) : SessionFact(Session);
+    public sealed record Unconfirmed(string Session, int Entry) : SessionFact(Session);
     /// <summary>The group to end even if the start's answer or the driver's Ready never arrives.</summary>
     public sealed record RunOpening(string Session, int Run, int Attempt, string Launch) : SessionFact(Session);
     public sealed record RunOpened(string Session, int Run, Cast Cast, string? Mark, Opening How, Seeding Seeding,
@@ -121,6 +122,7 @@ public abstract record SessionFact(string Session)
         [typeof(Entered)] = RuntimeProtocol.Entered,
         [typeof(Taken)] = RuntimeProtocol.Taken,
         [typeof(Deferred)] = RuntimeProtocol.Deferred,
+        [typeof(Unconfirmed)] = RuntimeProtocol.Unconfirmed,
         [typeof(RunOpening)] = RuntimeProtocol.RunOpening,
         [typeof(RunOpened)] = RuntimeProtocol.RunOpened,
         [typeof(TurnStarted)] = RuntimeProtocol.TurnStarted,
