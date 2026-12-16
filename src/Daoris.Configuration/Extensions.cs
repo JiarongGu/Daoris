@@ -15,13 +15,13 @@ public sealed partial record SettingsFile
     internal ImmutableArray<string> Outside { get; init; } = [];
     internal ImmutableDictionary<string, string> Sources { get; init; } = ImmutableDictionary<string, string>.Empty;
     internal string? Refusal { get; init; }
+    internal bool Extended => RepositoryFolder is not null || !Outside.IsEmpty || !Additions.IsEmpty;
 
     // A file may add exact actions. It may never replace another declaration or use an
     // allow on a pattern to authorize unrelated acts. Rules have their own cells.
     internal void CheckExtensions(IEnumerable<SettingsFile> others)
     {
-        static bool Together(Scope a, Scope b) => a == b || a == Scope.Machine || b == Scope.Machine ||
-            a.Name.StartsWith("workspaces/", StringComparison.Ordinal) != b.Name.StartsWith("workspaces/", StringComparison.Ordinal);
+        static bool Together(Scope a, Scope b) => a == b || a.Depth != b.Depth;
         var files = others.Where(f => Together(f.Scope, Scope)).Append(this).ToList();
         foreach (var owner in files)
         foreach (var (name, addition) in owner.Additions)
@@ -49,7 +49,7 @@ public sealed partial record SettingsFile
         {
             var root = JsonElement.Parse(Content(bytes), new JsonDocumentOptions { AllowDuplicateProperties = false });
             var reader = new Reader(path, false, services);
-            return reader.Include(this, root, repository) with { Sources = Sources.SetItem(path, Hashes.Of(bytes)) };
+            return reader.Include(this, root, repository) with { Sources = Sources.SetItem($"outside/{Scope.Name}/{path}", Hashes.Of(bytes)) };
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or ArgumentException)
         {

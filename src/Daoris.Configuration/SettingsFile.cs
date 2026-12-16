@@ -48,6 +48,7 @@ public sealed record Scope
 
     /// <summary>The scope's name in the folder: `machine`, or `workspaces/w`, `repositories/r` or `rooms/m`.</summary>
     public string Name { get; }
+    internal int Depth => this == Machine ? 0 : Name.StartsWith(Workspaces + "/", StringComparison.Ordinal) ? 1 : 2;
     static bool Reserved(string name) => name.EndsWith(Grants, StringComparison.OrdinalIgnoreCase);
     Scope(string folder, string name) => Name = Reserved(name)
         ? throw new ArgumentException($"the name {name} is refused: it is a grants file's, where a name not ending .grants is expected")

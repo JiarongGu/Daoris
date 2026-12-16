@@ -134,8 +134,8 @@ public sealed record Entry(int N, string Kind, string Text, string? Kept = null,
     public const string Summarise = "summarise", Summary = "summary";
 }
 
-/// <summary>How an act ended: carried out, or refused, by the gate or by the door's service.</summary>
-public enum ActEnd { Done, Refused }
+/// <summary>How an act ended, including a plugin request withdrawn by a stop.</summary>
+public enum ActEnd { Done, Refused, Cancelled }
 
 /// <summary>What a run reports, in order. A later Ran supplies better evidence. Usage is the turn's totals so far.
 /// Fill gives the provider's live token count and window capacity for the measured model.</summary>

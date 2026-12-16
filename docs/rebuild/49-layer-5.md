@@ -320,7 +320,8 @@ without importing its pull request flow or fixed slots. Copies already owns Git.
 admission and Work own processes, capacity and sessions. The old Git library, setup
 editor, scheduler, step judge, file logs, builder check tool, reader, routes, landing
 loop, rows and catalogue leave with that program. Views and Page render the board.
-Record version 16 includes the Plugins charter member and the plugin declarations in a session's given.
+Record version 17 keeps the admitted revision on open requests alongside the Plugins charter
+member and the plugin declarations in a session's given.
 Purge an incompatible store. Opening a purged home with an older build is unsupported.
 
 ### Role requirements (slice 9, built)
@@ -601,15 +602,20 @@ settings and grants. An outside ask therefore offers no permanent approval.
 
 The driver sends the tool through the runtime as a keyed `act.plugin.<id>.<tool>@1` request
 from the session consumer, with the session as subject and the argument object as body.
-The gate judges that concrete kind before Plugins can take it. The `plugins` group serves
-`act.plugin.*@1`. It uses the stamped role and place with `config.explain@1`, checks the
-installation and validates the arguments again. A caller cannot choose a command in the request.
+The gate judges that concrete kind and stamps the request with the session's configuration
+revision. The `plugins` group serves `act.plugin.*@1`. It uses the stamped role and place with
+`config.explain@1` and requires the admitted revision before resolving the command, checking
+the installation and validating arguments. Admission and Hal start both require the original
+open receipt and revision. A reload that replaces the revision before launch gives
+`runtime.refused@1` with the reason. A new call with a new key goes through the gate again.
 
 The reader keeps taking requests and Hal exit notices while a worker renews the receipt, waits
 for program admission and runs one process in a tracked Hal group. The requested span is five
-minutes. A stop withdraws the request, cancelling waits and ending the group. Retry owed work
+minutes. Entering `Stopping` withdraws the request, cancelling waits and ending the group.
+The withdrawn act ends `cancelled` even while the driver is closing. Retry owed work
 before launch and the reply commit. An uncertain start or interrupted take cannot safely launch
-the tool again. A successful sample goes back to admission.
+the tool again. Cleanup retries stop at grant expiry and the worker sends the completed reply.
+Only a successful run with a final group reading teaches admission.
 
 The process gets one UTF-8 JSON line on standard input, followed by EOF. It contains `request`
 (the sequence as text), `key` (the request key), `tool` (the local tool name) and `arguments`.

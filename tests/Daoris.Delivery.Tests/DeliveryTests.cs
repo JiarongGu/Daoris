@@ -695,8 +695,10 @@ public sealed class DeliveryTests : IAsyncLifetime
         Assert.Equal(new Cost(1234, 0.05), sample);
     }
 
-    [Fact]
-    public async Task A_timeout_ends_the_group_and_keeps_partial_diagnostics_before_a_fresh_proof()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_timeout_ends_the_group_and_keeps_partial_diagnostics_before_a_fresh_proof(bool lostKill)
     {
         var running = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         programs.Register("verify", async (io, killed) =>
@@ -711,8 +713,10 @@ public sealed class DeliveryTests : IAsyncLifetime
         var path = await Proof();
         await running.Task.WaitAsync(Until);
         await Fact("running");
+        if (lostKill) store.RollBack = m => m.Kind == HalProtocol.KillGroup;
         clock.Now += TimeSpan.FromMinutes(1);
         var failed = await Fact("failed");
+        if (lostKill) Assert.True(store.Lost.Task.IsCompletedSuccessfully);
         Assert.Contains("started", failed.Body);
         Assert.True(JsonElement.Parse(failed.Body).GetProperty("interrupted").GetBoolean());
         Assert.Equal(path, await Return());

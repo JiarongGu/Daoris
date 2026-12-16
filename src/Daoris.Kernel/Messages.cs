@@ -51,6 +51,8 @@ public sealed record Read(Stored Message, long Pos, long Receipt, int Attempt, I
 {
     /// <summary>Only a take has the sender with its attributes at this read. A watch or kernel notice has none.</summary>
     public Consumer? Sender { get; internal init; }
+    /// <summary>The request's revision at admission, including after a wait or a restart.</summary>
+    public string? Revision { get; internal init; }
     internal DateTimeOffset RenewAt { get; init; }
 
     /// <summary>Time left to the midpoint of this take's lease, including a resumed take.

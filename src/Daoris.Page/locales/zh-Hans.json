@@ -274,6 +274,7 @@
   "status.cold": "冷启动",
   "status.warm": "已恢复",
   "status.refused": "已拒绝",
+  "status.cancelled": "已取消",
   "status.death": "意外退出",
   "status.lost": "失去连接",
   "status.runtime": "运行时",

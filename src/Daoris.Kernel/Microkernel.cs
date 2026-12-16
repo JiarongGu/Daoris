@@ -130,10 +130,10 @@ public sealed class Microkernel : IAsyncDisposable
         return await read.Done.Task.ConfigureAwait(false);
     }
 
-    internal async Task<Answer> Call(Handle handle, Message message, IDisposable? attachment, CancellationToken cancel)
+    internal async Task<Answer> Call(Handle handle, Message message, IDisposable? attachment, CancellationToken cancel, long? forReceipt)
     {
         var call = new Waits.Caller(handle, cancel);
-        await Run(handle, new Command.Send(handle.Consumer, message, Call: true, Attached: attachment is not null), attachment, call).ConfigureAwait(false);
+        await Run(handle, new Command.Send(handle.Consumer, message, Call: true, Attached: attachment is not null, ForReceipt: forReceipt), attachment, call).ConfigureAwait(false);
         return await call.Done.Task.ConfigureAwait(false);
     }
 
@@ -404,6 +404,7 @@ public sealed class Microkernel : IAsyncDisposable
         return new(message, take.Pos, take.Receipt, take.Attempt, attachments.ForRead(take.Receipt), take.Request, ended, take.Started, take.Group)
         {
             Sender = take.Receipt != 0 && message.From is { } id ? state.Consumers[id] : null,
+            Revision = take.Request ? state.Requests.GetValueOrDefault(take.Seq)?.Revision : null,
             RenewAt = now + (take.Until - now) / 2,
         };
     }
@@ -563,9 +564,10 @@ public sealed class Handle : IAsyncDisposable
 
     /// <summary>Sends as the consumer and awaits the answer or the kernel's word. A permitted resend joins the original wait or returns its recorded ending.
     /// Cancellation returns `kernel.ended` to this caller alone. Only the maker's last waiting caller cancelling sends a judged `kernel.withdraw`.
-    /// An explicit withdrawal still ends the request for everyone. It throws only where a send does.</summary>
-    public Task<Answer> CallAsync(Message message, IDisposable? attachment = null, CancellationToken cancel = default) =>
-        Attached(attachment).Call(this, message, attachment, cancel);
+    /// An explicit withdrawal still ends the request for everyone. With a receipt, send only while this consumer
+    /// holds that open request and its maker still carries the admitted revision.</summary>
+    public Task<Answer> CallAsync(Message message, IDisposable? attachment = null, CancellationToken cancel = default, long? forReceipt = null) =>
+        Attached(attachment).Call(this, message, attachment, cancel, forReceipt);
 
     /// <summary>Takes the next message the consumer may read, waiting until there is one, and hands it over once the take is in the record; a take the record
     /// refuses waits on. None once detached, ended, or cancelled before the take. A racing committed take still belongs to the reader.

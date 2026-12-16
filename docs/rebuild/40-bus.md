@@ -94,7 +94,7 @@ rebalancing. A taking group with no members keeps its cursor, so work for a role
 
 Each open makes a parentless consumer for each charter member and gives the opener their ids in order.
 [Daoris's charter](39-configuration.md#rules-and-the-charter) lists Hal, configuration, the runtime,
-the window, admission, Copies, Work, Delivery and Records.
+the window, admission, Copies, Work, Delivery, Records and Plugins.
 Only the [window's entry](46-thin-window.md#presses) carries root.
 
 ## Where the gate sits
@@ -140,6 +140,12 @@ acknowledge it with or without an answer, give it back or renew the lease. Until
 end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris's own code from itself.
 
 ## Requests, answers and notices
+- **Admission revision.** The charter can name a text attribute on the maker's chain.
+  The kernel saves its outermost value on the open request when it gets a read position,
+  including on release after an ask. A take carries that revision across reload and restart.
+  A service can bind a call to the take with `forReceipt`. The kernel checks that the request
+  is still open, the caller holds its take and the maker still has the admitted revision
+  in the same step that sends the call.
 - **A request** ends once: every ending is one conditional change of its state, so a second ending finds it over.
 - **The answer.** The taker acknowledges the request with its answer. The kernel ends the request answered and appends
   the answer about the request's maker, `re` the request. The ending records the answer's sequence.

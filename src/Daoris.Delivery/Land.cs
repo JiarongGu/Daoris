@@ -35,7 +35,7 @@ public sealed partial class DeliveryService
     async Task<IDisposable> ExcludeAsync(Submission source, string token, CancellationToken ct)
     {
         var directory = source.Folder.TrimEnd('/') + "/.git/daoris-checks";
-        using var files = Read(await hal.OpenLeaseAsync(directory, writes.Deadline, write: true, cancel: ct))
+        using var files = (await hal.OpenLeaseAsync(directory, writes.Deadline, write: true, cancel: ct)).OrThrow()
             ?? throw new IOException("Could not open the destination lock directory.");
         await files.CreateFolderAsync();
         var line = source.Line.ToUpperInvariant();

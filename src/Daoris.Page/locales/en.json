@@ -274,6 +274,7 @@
   "status.cold": "Cold start",
   "status.warm": "Resumed",
   "status.refused": "Refused",
+  "status.cancelled": "Cancelled",
   "status.death": "Unexpected exit",
   "status.lost": "Lost",
   "status.runtime": "Runtime",

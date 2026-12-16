@@ -25,6 +25,8 @@ public static partial class Machine
             var why = Why(answer);
             return Settled(s, held, Outcome(s, act, ActEnd.Refused, why), [new Do.Decide(act, false, why)]);
         }
+        if (answer.Word == Kinds.Ended && open.Intent.Door.StartsWith("plugin.", StringComparison.Ordinal))
+            return Settled(s, held, Outcome(s, act, ActEnd.Cancelled, "Plugin call cancelled."), [], recovery);
         var end = answer.Reply?.Message.Kind == RuntimeProtocol.Done ? ActEnd.Done : ActEnd.Refused;
         var text = answer.Reply?.Message.Text ?? Why(answer);
         Do[] then = s.Receives(act) ? [new Do.Result(act, end, text)] : [];

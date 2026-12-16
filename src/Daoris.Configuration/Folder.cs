@@ -7,7 +7,7 @@ using Daoris.Kernel;
 namespace Daoris.Configuration;
 
 /// <summary>Configuration's settings folder, read through its lease (note 39): every settings file in it and in each folder in it, a file named as no
-/// scope's left out. Keep unchanged self-contained settings and read the rest in name order, including all outside files.
+/// scope's left out. Check wider scopes first so a repository conflict stays with that repository.
 /// Refuse conflicts and keep the last good settings where they still fit. With no good snapshot a failed extension blocks
 /// that scope. Publish the whole read together and compare it with what was last told.</summary>
 sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites writes)
@@ -33,22 +33,28 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
 
     public async Task<Action> ReadAsync(CancellationToken until)
     {
-        var read = new SortedDictionary<string, byte[]>(StringComparer.Ordinal);
+        var read = new List<(string Name, Scope Scope, bool Grants, byte[] Bytes, string Hash, bool Unchanged)>();
         foreach (var path in await Listed().ConfigureAwait(false))
-            if (Scope.Of($"{Scope.Folder}/{path}") is not null && await lease.ReadAsync(path, until).ConfigureAwait(false) is { } bytes)
-                read[$"{Scope.Folder}/{path}"] = bytes;
-        var next = new SortedDictionary<string, (SettingsFile File, string Hash, string Text)>(StringComparer.Ordinal);
-        foreach (var (name, bytes) in read)
-            if (inForce.TryGetValue(name, out var was) && was.Hash == Hashes.Of(bytes) &&
-                was.File is { RepositoryFolder: null, Outside.IsEmpty: true, Refusal: null }) next[name] = was;
-        foreach (var (name, bytes) in read.Where(f => !next.ContainsKey(f.Key)))
         {
-            var ((scope, grants), was, others) = (Scope.Of(name)!.Value, inForce.GetValueOrDefault(name), next.Values.Select(f => f.File).ToList());
+            var name = $"{Scope.Folder}/{path}";
+            if (Scope.Of(name) is not ({ } scope, var grants) || await lease.ReadAsync(path, until).ConfigureAwait(false) is not { } bytes) continue;
+            var hash = Hashes.Of(bytes);
+            var unchanged = inForce.TryGetValue(name, out var was) && was.File.Refusal is null && was.Hash == hash;
+            read.Add((name, scope, grants, bytes, hash, unchanged));
+        }
+        var next = new SortedDictionary<string, (SettingsFile File, string Hash, string Text)>(StringComparer.Ordinal);
+        // A new or edited scope cannot take an unchanged peer's queue by sorting ahead of it.
+        foreach (var (name, scope, grants, bytes, hash, unchanged) in read.OrderBy(f => f.Scope.Depth)
+            .ThenByDescending(f => f.Unchanged).ThenBy(f => f.Name, StringComparer.Ordinal))
+        {
+            var was = inForce.GetValueOrDefault(name);
+            var others = next.Values.Select(f => f.File).ToList();
             var (file, why) = ((SettingsFile?)null, (string?)null);
             var extensionFailure = false;
             try
             {
-                file = SettingsFile.Read(Services, bytes, scope, grants);
+                file = unchanged && !was.File.Extended ? was.File : SettingsFile.Read(Services, bytes, scope, grants);
+                extensionFailure = file.Extended;
                 file = await ExtendAsync(file, others, until).ConfigureAwait(false);
                 why = file.Clash(others);
             }
@@ -56,9 +62,9 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
             {
                 why = e.Message;
                 // The conflict may come from another file's extension and this file's ordinary cells.
-                extensionFailure = file is not null || DeclaresExtensions(bytes) || was.File?.Additions.Count > 0 || was.File?.Refusal is not null;
+                extensionFailure = file is not null || DeclaresExtensions(bytes);
             }
-            if (why is null) next[name] = (file!, Hashes.Of(bytes), Encoding.UTF8.GetString(bytes));
+            if (why is null) next[name] = (file!, hash, Encoding.UTF8.GetString(bytes));
             else
             {
                 if (was.File is { Refusal: null } good && good.Clash(others) is null)
@@ -66,12 +72,12 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
                     try { good.CheckExtensions(others); next[name] = was; }
                     catch (FormatException conflict) { why = conflict.Message; }
                 }
-                if (!next.ContainsKey(name) && !grants && extensionFailure)
+                if (!next.ContainsKey(name) && !grants && (extensionFailure || was.File is { Extended: true } or { Refusal: not null }))
                 {
                     // No good snapshot exists. Losing a declared restriction must
                     // not silently make full-harness sessions possible here.
                     var blocked = SettingsFile.Read(Services, """{"version":1}""", scope) with { Refusal = why };
-                    next[name] = (blocked, Hashes.Of(bytes), Encoding.UTF8.GetString(bytes));
+                    next[name] = (blocked, hash, Encoding.UTF8.GetString(bytes));
                 }
                 await handle.SendAdmittedAsync(new Message(ConfigurationService.Rejected, name) { Text = why }).ConfigureAwait(false);
             }
@@ -102,16 +108,19 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
             var split = path.LastIndexOf('/');
             if (split < 0 || split == path.Length - 1) throw new FormatException($"{path} needs a folder and file name");
             var folder = path[..(split == 0 || path[split - 1] == ':' ? split + 1 : split)];
-            var opened = await writes.RetryAsync(() => hal.OpenLeaseAsync(folder, writes.Deadline, cancel: until), until,
-                repeat: result => result.Fault is Fault.Busy or Fault.Interrupted or Fault.TimedOut).ConfigureAwait(false);
-            using var source = opened.Value ?? throw new FormatException($"{path} cannot be read: {opened.Reason}");
             try
             {
+                var opened = await writes.RetryAsync(() => hal.OpenLeaseAsync(folder, writes.Deadline, cancel: until), until,
+                    repeat: result => result.Fault is Fault.Busy or Fault.Interrupted or Fault.TimedOut).ConfigureAwait(false);
+                using var source = opened.Value ?? throw new FormatException($"{path} cannot be read: {opened.Reason}");
                 var bytes = await source.ReadAsync(path[(split + 1)..], until).ConfigureAwait(false);
                 if (bytes is null) throw new FormatException($"{path} is missing");
                 file = file.Include(Services, path, bytes, repository);
             }
-            catch (HalFault e) { throw new FormatException($"{path} cannot be read: {e.Message}", e); }
+            catch (Exception e) when (e is HalFault or IOException or TimeoutException)
+            {
+                throw new FormatException($"{path} cannot be read: {e.Message}", e);
+            }
         }
         if (root is not null) await Include($"{root}/daoris.json", true).ConfigureAwait(false);
         foreach (var name in file.Outside)

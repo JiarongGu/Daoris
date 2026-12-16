@@ -19,6 +19,13 @@ load fault, or keep doing other work while awaiting `Granted`. Each [program che
 uses its declared name as cost key, the task repository and the builder session.
 Its run bound starts at the grant and uses the adjusted minutes.
 
+[ProgramRunner](../../src/Daoris.Admission/ProgramRunner.cs) owns that lifecycle for Delivery
+and Plugins. It takes the ticket, tracks one Hal group, correlates the exit with the tree
+and reports measured costs. A timeout still needs one group end. Retries stop at grant
+expiry so the ticket and reply can be released. Delivery records the proof before cleanup
+and recovers outstanding groups from its record. Plugins validates its JSON reply before
+reporting success. Both services use the same Hal client and forward their own exit notices.
+
 The ticket holds the demand, the estimate fixed at grant and the live group names.
 Grant and withdrawal compete for the same pending ticket. If disposal wins,
 `Granted` is cancelled. If the grant wins, disposal releases the place and the

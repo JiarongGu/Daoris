@@ -42,7 +42,7 @@ public sealed class Services(params Service[] members)
         .. NotService("consumer", Runtime).Concat([
             new("msg.previous.session", Op.Missing), new("msg.previous.session", Op.Ne, Other: "msg.subject"),
         ]).Select(test => new Condition(0, Effect.Deny, new(Kinds.WithdrawFor, [test]))),
-    ]) { RequestScope = "place" };
+    ]) { RequestScope = "place", RequestRevision = "revision" };
 
     // Gate.Read and Core.Previous both supply charter from parentage. Service is optional.
     static Test[] NotService(string who, string service) => [

@@ -126,6 +126,27 @@ public sealed class OutsideTests
     }
 
     [Fact]
+    public async Task A_changed_repository_cannot_displace_an_existing_queue_or_lose_its_own_last_good_rules()
+    {
+        const string changed = """{"version":1,"repositoryFolder":"/work","queues":{"q":"work.b@1"}}""";
+        var files = await Rig.Holding((Repo, Encoding.UTF8.GetBytes(Config)),
+            ("settings/repositories/studio.json", """{"version":1,"queues":{"q":"work.a@1"}}"""u8.ToArray()));
+        files.CreateFolder(FilePath.Parse("/work"));
+        var path = FilePath.Parse("/work/daoris.json");
+        await files.WriteWholeAsync(path, """{"rules":{"act.publish@1":false}}"""u8.ToArray());
+        await using var rig = await Rig.Open(files);
+        await files.WriteWholeAsync(path, "{}"u8.ToArray());
+        await rig.Edit(Repo, changed);
+        var rejected = await rig.Told();
+        Assert.Equal((Rejected, Repo), (rejected.Kind, rejected.Subject));
+        Assert.Equal(Written, (await rig.Served(Write, "scope=machine", Machine)).Kind);
+        var garden = await rig.Served(Prepare, "session=a attempt=1 role=writer repository=garden");
+        await using var agent = rig.Kernel.Attach(Given.FromBody(garden.Body).Consumer!.Value);
+        Assert.Equal("Denied", await rig.Judged(agent, new("act.publish@1", "a")));
+        Assert.Equal(Prepared, (await rig.Served(Prepare, "session=b attempt=1 role=writer repository=studio")).Kind);
+    }
+
+    [Fact]
     public async Task An_earlier_outside_ask_cannot_discard_a_later_repository_denial()
     {
         var files = await Rig.Holding(

@@ -609,4 +609,4 @@ export interface BoardReview {
   verdict: Words;
 }
 
-export type ActEnd = "done" | "refused";
+export type ActEnd = "done" | "refused" | "cancelled";

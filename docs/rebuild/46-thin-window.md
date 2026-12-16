@@ -23,8 +23,8 @@ defaults to five minutes.
    and window state. A second launch activates the first window. Following
    [Orca's profile lock](../entries/orca-index.md#instance-and-profile-locks), hold `host.lock`
    before opening `record.db` and across the gap between stores.
-2. **Store compatibility.** Record version 16 includes the Plugins charter member and plugin
-   declarations in the session's given. Purge a home from an incompatible build before use. Opening refuses
+2. **Store compatibility.** Record version 17 stores the configuration revision that admitted each
+   session request. Purge a home from an incompatible build before use. Opening refuses
    an earlier format before creating tables and the native dialog explains why in the system
    language. Returning to an older build on the new store is unsupported
    ([D2](../decisions/D2.md), [build policy](../entries/compatible-builds.md)).

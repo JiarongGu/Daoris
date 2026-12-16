@@ -1,5 +1,5 @@
-using System.Collections.Concurrent;
 using System.Text.Json;
+using Daoris.Admission;
 using Daoris.Configuration;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
@@ -12,13 +12,12 @@ namespace Daoris.Plugins;
 public sealed partial class PluginService
 {
     readonly RecordWrites writes;
-    readonly HalClient hal;
+    readonly ProgramRunner programs;
     readonly string? path;
     readonly CancellationTokenSource closing = new();
-    readonly ConcurrentDictionary<string, TaskCompletionSource<Message>> exits = [];
     Handle Handle => writes.Handle;
 
-    PluginService(RecordWrites writes, string? path) => (this.writes, hal, this.path) = (writes, new(writes.Handle), path);
+    PluginService(RecordWrites writes, string? path) => (this.writes, programs, this.path) = (writes, new(writes, closing.Token), path);
 
     public static async Task<PluginService> OpenAsync(Handle handle, TimeSpan lease, TimeProvider clock, CancellationToken until,
         string? path = null)
@@ -50,10 +49,7 @@ public sealed partial class PluginService
                 else
                 {
                     using var attachment = read.Attachment;
-                    var m = read.Message.Message;
-                    if (m.Kind == HalProtocol.ProcEnded && m.Subject.LastIndexOf('/') is > 0 and var split &&
-                        m.Attrs[HalProtocol.AttrNames.For] == Value.Of(Handle.Consumer))
-                        exits.GetValueOrDefault(m.Subject[..split])?.TrySetResult(m);
+                    programs.Exited(read.Message.Message);
                     await writes.RetryAsync(() => Handle.Acknowledge(read.Receipt), closing.Token);
                 }
             }
@@ -98,7 +94,7 @@ public sealed partial class PluginService
                 else if (named == Scope.Room(name)) attrs = attrs.With("room", name);
                 else throw new JsonException("Invalid scope.");
             }
-            var explained = await OwedAsync(async () =>
+            var explained = await programs.RetryAsync(ConfigurationService.Explain, async () =>
             {
                 var answer = await Handle.CallAsync(new(ConfigurationService.Explain, session.V)
                     { Request = true, Deadline = writes.Deadline, Attrs = attrs }, cancel: ct);
@@ -106,12 +102,17 @@ public sealed partial class PluginService
             }, ct);
             if (explained.Kind != ConfigurationService.Explained) throw new JsonException(explained.Text);
             var given = Given.FromBody(explained.Body);
+            if (read.Revision != given.Revision)
+                throw new JsonException("The configuration revision changed after admission. Send a new request.");
+            if (given.Refusal is { } why) throw new JsonException(why);
             var nameOfTool = message.Kind["act.".Length..^2];
             if (given.Doors.GetValueOrDefault(nameOfTool) is not { Plugin: { } plugin } door || door.Kind != message.Kind)
                 throw new JsonException("This tool is not installed here.");
+            if (given.Effective?.GetValueOrDefault(nameOfTool, Cell.Refused) is not (Cell.Allow or Cell.Ask))
+                throw new JsonException("This tool is refused here.");
             var input = JsonElement.Parse(message.Body, new JsonDocumentOptions { AllowDuplicateProperties = false });
             door.ValidateInput(input);
-            var text = await RunProgramAsync(plugin, repository, read.Message, input, ct);
+            var text = await RunProgramAsync(plugin, repository, read, input, ct);
             reply = new(Done, message.Subject) { Text = text };
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
@@ -146,21 +147,5 @@ public sealed partial class PluginService
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
         catch { stop.Cancel(); throw; }
-    }
-
-    // Only repeat an operation known to be safe. Once Hal may have started a
-    // program a missing answer is an interruption, never a second tool invocation.
-    async Task<T> OwedAsync<T>(Func<Task<T>> call, CancellationToken ct)
-    {
-        while (true)
-        {
-            ct.ThrowIfCancellationRequested();
-            try { return await call(); }
-            catch (Exception e) when (e is not ObjectDisposedException &&
-                (e is IOException or InvalidOperationException or HalFault || Handle.IsTransient(e)))
-            {
-                await Task.Delay(writes.Backoff, writes.Clock, ct);
-            }
-        }
     }
 }

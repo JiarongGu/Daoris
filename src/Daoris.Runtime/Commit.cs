@@ -54,7 +54,8 @@ public sealed partial class RuntimeService
     {
         var facts = step.Written.ToArray();
         for (var i = 0; i < facts.Length; i++) facts[i] = await Kept(facts[i]).ConfigureAwait(false);
-        var terminal = step.Terminal;
+        // The driver can take time to close. Stop and cancellation of plugin work must be one commit.
+        var terminal = step.Terminal ?? facts.OfType<SessionFact.Became>().FirstOrDefault(b => b.State == SessionState.Stopping)?.Session;
         var refusals = new List<(int Index, Func<Task> Handle)>();
         int lastWithdrawal = -1;
 
@@ -68,8 +69,10 @@ public sealed partial class RuntimeService
             lastWithdrawal = -1;
             if (terminal is { } id)
             {
-                foreach (var key in Table()[id].Withdrawals) lastWithdrawal = unit.Withdraw(key, agent, forSubject: id);
-                foreach (var act in Table()[id].Open.Values)
+                var session = Table()[id];
+                if (step.Terminal is not null)
+                    foreach (var key in session.Withdrawals) lastWithdrawal = unit.Withdraw(key, agent, forSubject: id);
+                foreach (var act in session.Open.Values)
                     if (act.Intent.Door?.StartsWith("plugin.", StringComparison.Ordinal) == true)
                         lastWithdrawal = unit.Withdraw(ActKey(act.Intent), agent, forSubject: id);
             }

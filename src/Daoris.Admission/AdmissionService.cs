@@ -43,16 +43,18 @@ public sealed class AdmissionService
         return new(handle, home, lease, clock, show);
     }
 
-    public static async Task<Ticket> AskAsync(Handle caller, Demand ask, DateTimeOffset deadline, CancellationToken until)
+    public static async Task<Ticket> AskAsync(Handle caller, Demand ask, DateTimeOffset deadline, CancellationToken until, long? forReceipt = null)
     {
         var answer = await caller.CallAsync(new Message(Ask, ask.Session)
         {
             Request = true, Deadline = deadline, Body = JsonSerializer.Serialize(ask, JsonSerializerOptions.Web),
             Attrs = Attrs.None.With("kind", ask.Kind).With("repository", ask.Repository).With("key", ask.Key),
-        }, cancel: until).ConfigureAwait(false);
+        }, cancel: until, forReceipt: forReceipt).ConfigureAwait(false);
         if (answer.Reply?.Message.Kind == Given && answer.Attachment is Ticket ticket) return ticket;
         answer.Attachment?.Dispose();
         until.ThrowIfCancellationRequested();
+        if (forReceipt is not null && answer is { Seq: 0, Word: Kinds.Refused })
+            throw new ArgumentException(answer.Reason);
         throw new InvalidOperationException($"admission refused: {answer.Reply?.Message.Text ?? answer.Reason ?? answer.Word}");
     }
 

@@ -70,7 +70,10 @@ public record CallResult(Fault? Fault, string Reason = "")
 
 /// <summary>A call whose done carries a value: a stat's entry (none where nothing is), a group opened, the caps a group holds, a program started, or the
 /// platform's required environment.</summary>
-public sealed record CallResult<T>(Fault? Fault, string Reason = "", T? Value = null) : CallResult(Fault, Reason) where T : class;
+public sealed record CallResult<T>(Fault? Fault, string Reason = "", T? Value = null) : CallResult(Fault, Reason) where T : class
+{
+    public T? OrThrow() => Fault is { } fault ? throw new HalFault(fault, $"{fault}: {Reason}") : Value;
+}
 
 /// <summary>A stat's entry, as the body of its `hal.done@1` carries it; a folder's length is 0.</summary>
 public sealed record FileEntry(bool Folder, long Length, DateTimeOffset Modified,

@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using Daoris.Admission;
 using Daoris.Configuration;
 using Daoris.Copies;
 using Daoris.Hal.Protocol;
@@ -63,6 +64,7 @@ public sealed partial class DeliveryService
     readonly RecordWrites writes;
     readonly CopyClient copies;
     readonly HalClient hal;
+    readonly ProgramRunner programs;
     readonly string? path;
     readonly CancellationTokenSource closing = new();
     readonly Dictionary<long, Job> jobs = [];
@@ -85,6 +87,7 @@ public sealed partial class DeliveryService
         this.path = path;
         copies = new(Handle);
         hal = new(Handle);
+        programs = new(writes, closing.Token);
     }
 
     public static async Task<DeliveryService> OpenAsync(Handle handle, TimeSpan lease, TimeProvider clock,
@@ -217,7 +220,7 @@ public sealed partial class DeliveryService
                     // Finish the notice before waking the writer. A rolled-back
                     // result must not put the reader of stops into the same retry.
                     await writes.RetryAsync(() => Handle.Acknowledge(read.Receipt));
-                    if (message.Kind == HalProtocol.ProcEnded) Exited(message);
+                    programs.Exited(message);
                 }
             }
         }

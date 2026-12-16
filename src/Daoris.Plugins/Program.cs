@@ -8,36 +8,20 @@ namespace Daoris.Plugins;
 
 public sealed partial class PluginService
 {
-    static T? Read<T>(CallResult<T> result) where T : class =>
-        result.Fault is { } fault ? throw new HalFault(fault, $"{fault}: {result.Reason}") : result.Value;
-
-    async Task<string> RunProgramAsync(Plugin plugin, string repository, Stored call, JsonElement input, CancellationToken ct)
+    async Task<string> RunProgramAsync(Plugin plugin, string repository, Read read, JsonElement input, CancellationToken ct)
     {
-        var env = await OwedAsync(async () => Read(await hal.EnvironmentAsync(writes.Deadline, ct)) ??
-            throw new IOException("No launch environment."), ct);
+        var call = read.Message;
+        var env = await programs.EnvironmentAsync(ct);
         var environment = new Dictionary<string, string>(env, StringComparer.OrdinalIgnoreCase);
         if (path is not null) environment["PATH"] = path;
         var span = TimeSpan.FromMinutes(5);
         var demand = new Demand(Demand.ProgramKind, $"plugin.{plugin.Id}.{plugin.Tool}", repository, call.Message.Subject, Span: span);
-        using var ticket = await OwedAsync(() => AdmissionService.AskAsync(Handle, demand, writes.Deadline, ct), ct);
-        var grant = await ticket.Granted.WaitAsync(ct);
-        using var deadline = new CancellationTokenSource(grant.Bound ?? span, writes.Clock);
-        using var stop = CancellationTokenSource.CreateLinkedTokenSource(deadline.Token, ct);
-        var until = stop.Token;
-        var group = $"plugin-{Guid.NewGuid():N}";
-        var exit = exits[group] = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        var began = writes.Clock.GetTimestamp();
-        string text;
-        GroupUsage? usage;
-        try
+        return await programs.RunAsync(demand, "plugin", async run =>
         {
-            await OwedAsync(async () => Read(await hal.OpenGroupAsync(group, writes.Deadline, cancel: until)), until);
-            ticket.Track(group);
-            until.ThrowIfCancellationRequested();
-            var argv = plugin.Command;
-            var launched = await writes.RetryAsync(() => hal.StartAsync(argv[0], argv[1..], plugin.Folder, environment,
-                writes.Deadline, group, cancel: until), until, repeat: r => r.Fault is Fault.Busy or Fault.AtCap or Fault.TimedOut);
-            if (Read(launched) is not { Streams: { } streams } program) throw new IOException("No plugin process.");
+            var until = run.Until;
+            var launched = await writes.RetryAsync(() => run.StartAsync([.. plugin.Command], plugin.Folder, environment),
+                until, repeat: r => r.Fault is Fault.Busy or Fault.AtCap or Fault.TimedOut);
+            if (launched.OrThrow() is not { Streams: { } streams } program) throw new IOException("No plugin process.");
             using (streams)
             {
                 var request = call.Seq.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -47,28 +31,13 @@ public sealed partial class PluginService
                 await streams.Input.WriteAsync(frame, until);
                 await streams.Input.WriteAsync("\n"u8.ToArray(), until);
                 streams.Input.Close();
-                await Task.WhenAll(output, error, exit.Task).WaitAsync(until);
-                var ended = await exit.Task;
-                if (ended.Subject != program.Tree || ended.Attrs["end"] != Value.Of("Finished") || ended.Attrs["code"] != Value.Of(0))
+                if (await run.ExitAsync(program, Task.WhenAll(output, error)) != 0)
                     throw new IOException($"Plugin {plugin.Id} did not exit successfully.");
-                text = Answer(await output, request);
-                until.ThrowIfCancellationRequested();
+                var text = Answer(await output, request);
+                run.Passed();
+                return text;
             }
-        }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-        {
-            throw new TimeoutException($"Plugin {plugin.Id} exceeded its grant.");
-        }
-        finally
-        {
-            stop.Cancel();
-            exits.TryRemove(group, out _);
-            usage = await OwedAsync(async () => Read(await hal.EndGroupAsync(group, writes.Deadline, closing.Token)), closing.Token);
-            ticket.Finished(group);
-        }
-        var elapsed = writes.Clock.GetElapsedTime(began);
-        if (usage is not null && elapsed > TimeSpan.Zero) ticket.Learn(demand.Key, new(usage.MemoryPeak, usage.Processor / elapsed));
-        return text;
+        }, ct, forReceipt: read.Receipt);
     }
 
     // Drain past the bound as well so a full output pipe cannot hide the exit.

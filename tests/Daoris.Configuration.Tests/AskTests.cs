@@ -473,12 +473,16 @@ public sealed class AskTests
         var gate = card.Message.Message.Re!.Value;
         // Withdraw at the profile switch so the ask has ended by the time reload reports the change.
         Task<Sent>? withdrawal = null;
-        var answered = rig.Store.Committed(c => during ? c.Consumers.Any(a => a.Id == agent.Consumer) : c.Closed.ContainsKey(gate),
-            _ => withdrawal = agent.SendAsync(new Message(Kinds.Withdraw, "work") { Body = $$"""{"seq":{{sent.Seq}}}""" }));
+        // An explain can finish before the editor records the grant and acknowledges the ask.
+        var answered = rig.Store.Committed(c =>
+        {
+            if (during ? c.Consumers.Any(a => a.Id == agent.Consumer) : c.Closed.ContainsKey(gate))
+                withdrawal ??= agent.SendAsync(new Message(Kinds.Withdraw, "work") { Body = $$"""{"seq":{{sent.Seq}}}""" });
+            return c.Untaken.Any(t => t.Seq == gate);
+        });
         await rig.Answer(card, "always", "machine");
         await answered;
         Assert.Equal(during ? Verdict.Admitted : Verdict.Denied, (await withdrawal!.WaitAsync(Patience.Token)).Verdict);
-        await rig.Served(Explain, "role=builder");
         var record = rig.Record();
         var grant = Assert.Single(record, m => m.Message.Kind == Grant && m.Message.Re == card.Message.Seq);
         var ack = Assert.Single(record, m => m.Message.Kind == ConfigurationService.Answer && m.Message.Re == gate);

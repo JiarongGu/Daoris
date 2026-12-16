@@ -86,8 +86,7 @@ static class Plans
         return new([.. register, new Step.Open(attrs, subject), .. joins, keep], register.OfType<Step.Register>().FirstOrDefault()?.Profile);
     }
 
-    /// <summary>A reload's switch, none for a session resolved from this revision: where its profile changed, the new set registered, its attributes set
-    /// with the new profile, the attempt kept and the old set retired, and otherwise only kept.</summary>
+    /// <summary>Switch revision even for a command-only change. Replace the rule set only where the profile changed.</summary>
     public static Plan? Switch(IReadOnlyDictionary<Key, Session> live, Key key, IReadOnlyList<SettingsFile> settings, string revision)
     {
         var was = live[key];
@@ -95,10 +94,10 @@ static class Plans
         var profile = Profile.Reload(settings, was);
         if (profile.Refusal is { } reason) throw new InvalidOperationException(reason);
         var rules = Compiler.Compile(profile);
-        var now = was with { Attrs = was.Attrs.With("profile", profile.ProfileHash), Ruled = !rules.IsEmpty,
+        var now = was with { Attrs = was.Attrs.With("profile", profile.ProfileHash).With("revision", revision), Ruled = !rules.IsEmpty,
             Given = ForRun(was.Consumer, profile, revision), Doors = profile.Doors };
         var switches = now.Profile != was.Profile;
-        return new([.. If(switches, [.. Registers(live, profile, rules), new Step.Switch(now.Attrs)]), new Step.Keep(now),
+        return new([.. Registers(live, profile, rules), new Step.Switch(now.Attrs), new Step.Keep(now),
             .. If(switches, Retires(live, key))]);
     }
 
@@ -118,7 +117,7 @@ static class Plans
     public static Plan? Late(IReadOnlyDictionary<Key, Session> live, Key key) => live[key].Accepted ? null : End(live, key, "its prepare's reply was refused late");
 
     static Attrs Agent(Given given, string id, string role, Place place) =>
-        given.ConsumerAttrs("agent", id, place).With("role", role).With("profile", given.ProfileHash);
+        given.ConsumerAttrs("agent", id, place).With("role", role).With("profile", given.ProfileHash).With("revision", given.Revision);
 
     static bool NeverAsk(Given? given) => given?.Harness == Harness.Restricted;
 

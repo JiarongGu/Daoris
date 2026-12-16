@@ -8,7 +8,7 @@ namespace Daoris.Kernel;
 /// starting, acknowledging, giving back or renewing a take by its receipt, the takes and calls of a handle that detached (the loop's own), and time passing.</summary>
 public abstract record Command
 {
-    public sealed record Send(long From, Message Message, bool Call = false, bool Attached = false) : Command;
+    public sealed record Send(long From, Message Message, bool Call = false, bool Attached = false, long? ForReceipt = null) : Command;
     internal sealed record Withdraw(long From, string Key, long Owner, string? ForSubject) : Command;
     public sealed record Read(long Consumer, (string Watch, long Through)? Replay = null, bool? Watches = null) : Command;
     public sealed record Start(long Consumer, long Receipt) : Command;
@@ -48,6 +48,7 @@ public sealed class State
     public Conditions Conditions { get; set; } = Conditions.None;
     public Conditions Firm { get; set; } = Conditions.None;
     internal string? RequestScope { get; set; }
+    internal string? RequestRevision { get; set; }
     /// <summary>How long a take of what is about one consumer holds unrenewed: the opener's. A group's takes hold the group's own.</summary>
     public TimeSpan Lease { get; set; }
     public ImmutableDictionary<string, Group> Groups { get; internal set; } = ImmutableDictionary<string, Group>.Empty;
@@ -217,6 +218,7 @@ public static partial class Core
     {
         s.Lease = lease;
         s.RequestScope = charter.RequestScope;
+        s.RequestRevision = charter.RequestRevision;
         var rules = charter.Rules.Select((c, i) => c with { Id = -1 - i, SetBy = null, Origin = "charter" }).ToList();
         if (rules.SelectMany(c => Gate.Validate(c)).ToList() is { Count: > 0 } wrong) throw new ArgumentException($"the charter's rules: {string.Join("; ", wrong)}");
         s.Firm = new Conditions(rules);
@@ -248,10 +250,31 @@ public static partial class Core
         return Admit(s, x, Record(s, x, send.From, send.Message, now), false, now, immediate: true);
     }
 
+    // A child acts under its ancestors' rules. It cannot replace their revision with its own.
+    static string? Revision(State s, long? maker)
+    {
+        if (s.RequestRevision is not { } name) return null;
+        string? revision = null;
+        while (maker is { } id)
+        {
+            var consumer = s.Consumers[id];
+            if (consumer.Attrs[name] is Value.Text value) revision = value.V;
+            maker = consumer.Parent;
+        }
+        return revision;
+    }
+
     static Sent Send(State s, Changes x, Command.Send send, DateTimeOffset now)
     {
         var (from, m) = (send.From, send.Message);
         if (!s.Live(from)) return new Sent(0, Verdict.Denied, "the sender is not a live consumer");
+        if (send.ForReceipt is { } receipt)
+        {
+            if (Current(s, from, receipt) is not { Request: true } take || !s.Requests.TryGetValue(take.Seq, out var request))
+                return new(0, Verdict.Denied, "the request is no longer open");
+            if (request.Revision != Revision(s, request.Maker))
+                return new(0, Verdict.Denied, "the admitted revision changed, send a new request");
+        }
         if (m.Key is { } key && s.Keys.TryGetValue(key, out var earlier))
         {
             if (Shape(m, now, resend: true) is { } error) return new Sent(0, Verdict.Denied, error);
@@ -491,7 +514,8 @@ public static partial class Core
         if (m.Request)
         {
             Keep(s, x, new OpenRequest(st.Seq, st.From, m.About, pos, m.Subject, m.Deadline!.Value, ask is null ? null : m.Re,
-                ask?.Rules ?? [], ask?.Lacking ?? [], Keyed: m.Key is not null, WatchEnd: m.Attrs["watchEnd"] is Value.Text("true")));
+                ask?.Rules ?? [], ask?.Lacking ?? [], Keyed: m.Key is not null, WatchEnd: m.Attrs["watchEnd"] is Value.Text("true"),
+                Revision: Revision(s, st.From)));
         }
         return Fact(x, st.Seq, now, outcome, Verdict.Admitted, by, pos: pos);
     }

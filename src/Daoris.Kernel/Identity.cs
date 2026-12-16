@@ -18,6 +18,8 @@ public sealed record Charter(ImmutableArray<Attrs> Members, ImmutableArray<Condi
 {
     /// <summary>When set, a consumer's value of this attribute binds its request keys for life and passes to its children.</summary>
     public string? RequestScope { get; init; }
+    /// <summary>The text attribute to capture from the outermost level carrying it when a request passes the gate.</summary>
+    public string? RequestRevision { get; init; }
 }
 
 /// <summary>A module's declaration for the opener to compile into a charter.</summary>

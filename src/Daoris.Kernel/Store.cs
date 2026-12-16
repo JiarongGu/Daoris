@@ -21,7 +21,7 @@ public sealed record Row(long Seq, int Attempts = 0, DateTimeOffset? NextAt = nu
 /// take holds it (its deadline stops until the last take goes back, whether or not work started).</summary>
 public sealed record OpenRequest(long Seq, long? Maker, long? About, long Pos, string Subject, DateTimeOffset Deadline, long? Holds = null,
     ImmutableArray<(long Rule, long Level)> Asking = default, ImmutableArray<long> Lacking = default, bool Taken = false, bool Keyed = false,
-    bool WatchEnd = false)
+    bool WatchEnd = false, string? Revision = null)
 {
     internal bool Watched => Holds is not null || WatchEnd;
 }
@@ -107,7 +107,7 @@ public sealed partial class SqliteStore : IStore
     public bool IsTransient(Exception failure) => failure is IOException or TimeoutException
         or SqliteException { SqliteErrorCode: SQLITE_BUSY or SQLITE_LOCKED };
 
-    const int Version = 16;
+    const int Version = 17;
     readonly SqliteConnection db;
     readonly Lock use = new();
     public IRequestHistory History { get; }
@@ -166,7 +166,7 @@ public sealed partial class SqliteStore : IStore
         CREATE TABLE IF NOT EXISTS groups (name TEXT PRIMARY KEY, kinds TEXT NOT NULL, watches INTEGER NOT NULL, from_start INTEGER NOT NULL,
           lim INTEGER NOT NULL, lease INTEGER NOT NULL, start_at_commit INTEGER NOT NULL, cursor INTEGER);
         CREATE TABLE IF NOT EXISTS requests (seq INTEGER PRIMARY KEY, asker INTEGER, about INTEGER, pos INTEGER NOT NULL, subject TEXT NOT NULL,
-          deadline INTEGER NOT NULL, holds INTEGER, asking TEXT NOT NULL, lacking TEXT NOT NULL, taken INTEGER NOT NULL);
+          deadline INTEGER NOT NULL, holds INTEGER, asking TEXT NOT NULL, lacking TEXT NOT NULL, taken INTEGER NOT NULL, revision TEXT);
         CREATE TABLE IF NOT EXISTS endings (seq INTEGER PRIMARY KEY, reply INTEGER, word TEXT, reason TEXT, made INTEGER,
           CHECK ((reply IS NULL) <> (word IS NULL)));
         CREATE TABLE IF NOT EXISTS takes (receipt INTEGER PRIMARY KEY, grp TEXT, pos INTEGER NOT NULL, seq INTEGER NOT NULL, attempt INTEGER NOT NULL,
@@ -195,10 +195,10 @@ public sealed partial class SqliteStore : IStore
             var groups = Rows("SELECT name, kinds, watches, from_start, lim, lease, start_at_commit, cursor FROM groups",
                 r => new Group(r.GetString(0), [.. JsonSerializer.Deserialize<string[]>(r.GetString(1))!], r.GetBoolean(2), r.GetBoolean(3),
                     r.GetInt32(4), TimeSpan.FromMilliseconds(r.GetInt64(5)), r.GetBoolean(6), N(r, 7) ?? 0));
-            var requests = Rows("SELECT r.seq, asker, r.about, pos, r.subject, r.deadline, holds, asking, lacking, taken, m.key IS NOT NULL, m.attrs "
+            var requests = Rows("SELECT r.seq, asker, r.about, pos, r.subject, r.deadline, holds, asking, lacking, taken, m.key IS NOT NULL, m.attrs, r.revision "
                 + "FROM requests r JOIN messages m ON m.seq = r.seq", r => new OpenRequest(r.GetInt64(0),
                 N(r, 1), N(r, 2), r.GetInt64(3), r.GetString(4), Time(r.GetInt64(5)), N(r, 6), [.. JsonSerializer.Deserialize<long[][]>(r.GetString(7))!.Select(p => (p[0], p[1]))],
-                [.. JsonSerializer.Deserialize<long[]>(r.GetString(8))!], r.GetBoolean(9), r.GetBoolean(10), Attrs.FromJson(r.GetString(11))["watchEnd"] is Value.Text("true")));
+                [.. JsonSerializer.Deserialize<long[]>(r.GetString(8))!], r.GetBoolean(9), r.GetBoolean(10), Attrs.FromJson(r.GetString(11))["watchEnd"] is Value.Text("true"), S(r, 12)));
             var takes = Rows("SELECT t.receipt, t.taker, t.grp, t.pos, t.seq, m.request, t.attempt, t.until, t.started "
                 + "FROM takes t JOIN messages m ON m.seq = t.seq",
                 r => new Take(r.GetInt64(0), r.GetInt64(1), S(r, 2), r.GetInt64(3), r.GetInt64(4), r.GetBoolean(5),
@@ -263,11 +263,11 @@ public sealed partial class SqliteStore : IStore
                     ("$name", g.Name), ("$kinds", JsonSerializer.Serialize(g.Kinds.ToArray())), ("$watches", g.Watches), ("$start", g.FromStart ? 1 : 0),
                     ("$lim", g.Limit), ("$lease", (long)g.Lease.TotalMilliseconds), ("$commit", g.StartAtCommit), ("$cursor", g.FromStart ? null : g.Cursor));
             foreach (var o in c.Opened)
-                Exec(tx, "INSERT OR REPLACE INTO requests(seq, asker, about, pos, subject, deadline, holds, asking, lacking, taken) "
-                    + "VALUES ($seq,$asker,$about,$pos,$subject,$deadline,$holds,$asking,$lacking,$taken)",
+                Exec(tx, "INSERT OR REPLACE INTO requests(seq, asker, about, pos, subject, deadline, holds, asking, lacking, taken, revision) "
+                    + "VALUES ($seq,$asker,$about,$pos,$subject,$deadline,$holds,$asking,$lacking,$taken,$revision)",
                     ("$seq", o.Seq), ("$asker", o.Maker), ("$about", o.About), ("$pos", o.Pos), ("$subject", o.Subject), ("$deadline", Ms(o.Deadline)),
                     ("$holds", o.Holds), ("$asking", JsonSerializer.Serialize((o.Asking.IsDefault ? [] : o.Asking).Select(p => new[] { p.Rule, p.Level }))),
-                    ("$lacking", JsonSerializer.Serialize(o.Lacking.IsDefault ? [] : o.Lacking.ToArray())), ("$taken", o.Taken ? 1 : 0));
+                    ("$lacking", JsonSerializer.Serialize(o.Lacking.IsDefault ? [] : o.Lacking.ToArray())), ("$taken", o.Taken ? 1 : 0), ("$revision", o.Revision));
             foreach (var (seq, ending) in c.Closed)
             {
                 Exec(tx, "DELETE FROM requests WHERE seq=$seq", ("$seq", seq));

@@ -66,7 +66,7 @@ public sealed class HalClient(Handle handle)
     /// the caller.
     /// A variable whose name holds `=` would arrive as another variable: it is Unrepresentable, and nothing is sent.</summary>
     public Task<CallResult<ProgramStarted>> StartAsync(string program, IReadOnlyList<string> args, string cwd, IReadOnlyDictionary<string, string> environment,
-        DateTimeOffset deadline, string? group = null, long? tell = null, DateTimeOffset? due = null, CancellationToken cancel = default)
+        DateTimeOffset deadline, string? group = null, long? tell = null, DateTimeOffset? due = null, CancellationToken cancel = default, long? forReceipt = null)
     {
         if (environment.Keys.FirstOrDefault(name => name.Contains('=')) is { } split)
             return Task.FromResult(new CallResult<ProgramStarted>(Fault.Unrepresentable, $"the variable name '{split}' holds '=' and cannot be carried"));
@@ -76,7 +76,7 @@ public sealed class HalClient(Handle handle)
             (HalProtocol.AttrNames.Group, Of(group)), (HalProtocol.AttrNames.Tell, Of(tell)),
         ]);
         return Beside<ProgramStarted, ProgramStreams>(act, deadline, due, cancel,
-            (body, streams) => HalProtocol.FromBody<ProgramStarted>(body) is { } started ? started with { Streams = streams } : null);
+            (body, streams) => HalProtocol.FromBody<ProgramStarted>(body) is { } started ? started with { Streams = streams } : null, forReceipt);
     }
 
     /// <summary>Asks the program and all it started to stop; killing it after, at the grace it chooses, is the caller's.</summary>
@@ -117,17 +117,17 @@ public sealed class HalClient(Handle handle)
     /// <summary>A call whose done brings what came beside its reply, read with its body; a done bringing none ends the call as Other, and what came beside
     /// any other answer is disposed.</summary>
     async Task<CallResult<T>> Beside<T, TBeside>(Message act, DateTimeOffset deadline, DateTimeOffset? due, CancellationToken cancel,
-        Func<string, TBeside, T?> read) where T : class where TBeside : class, IDisposable
+        Func<string, TBeside, T?> read, long? forReceipt = null) where T : class where TBeside : class, IDisposable
     {
-        var answer = await Ask(act, deadline, due, null, cancel).ConfigureAwait(false);
+        var answer = await Ask(act, deadline, due, null, cancel, forReceipt).ConfigureAwait(false);
         var result = Read(answer, body => answer.Attachment is TBeside beside ? read(body, beside) : null);
         if (result.Value is not null) return result;
         answer.Attachment?.Dispose();
         return result.Done ? new(Fault.Other, $"the reply carries no {typeof(TBeside).Name} beside it") : result;
     }
 
-    Task<Answer> Ask(Message act, DateTimeOffset deadline, DateTimeOffset? due, IDisposable? beside, CancellationToken cancel) =>
-        handle.CallAsync(act with { Request = true, Deadline = deadline, Due = due }, beside, cancel);
+    Task<Answer> Ask(Message act, DateTimeOffset deadline, DateTimeOffset? due, IDisposable? beside, CancellationToken cancel, long? forReceipt = null) =>
+        handle.CallAsync(act with { Request = true, Deadline = deadline, Due = due }, beside, cancel, forReceipt);
 
     static Message File(string kind, string path, params (string Name, Value? Value)[] more) => Act(kind, path, [(HalProtocol.AttrNames.Path, Value.Of(path)), .. more]);
 

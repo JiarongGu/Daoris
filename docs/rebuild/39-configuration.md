@@ -192,7 +192,7 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   of the same name that differs only in case. Explain gives the winning spelling and its machine file origin.
   Configuration registers the rule set if no live session carries that profile yet. It opens the session's
   consumer as its own child, living at most one kernel run. Its attributes are `kind=agent`, `role`,
-  `place` (the named scopes widest first, omitting the machine), `session`, `profile` (the profile hash)
+  `place` (the named scopes widest first, omitting the machine), `session`, `profile` (the profile hash), `revision`
   and `provider` and `account` where the resolved cast names them. Configuration joins the consumer to
   each queue the role serves (Queues, below). The `config.session.prepared@1` reply gives the consumer's
   id, harness mode, doors including their descriptions and input schemas, `askSeconds`,
@@ -342,14 +342,18 @@ actors. The kernel gives each consumer an id and records its parent and attribut
 A write (Who changes them), a grant (Asks and "always") or the watch reloads. Configuration's one loop
 (`ConfigurationService.RunAsync`) waits for whichever comes first, its handle's next read, its watch's next change
 or the window's answer to an ask. A single writer orders edits, grants and watch reloads.
-The reader serves the published snapshot while Hal reads files. Publishing the new snapshot
+The `config` group accepts concurrent takes so prepares and explains can read the published
+snapshot while a write or a watch reload waits on Hal. Publishing the new snapshot
 and switching live sessions serialize with prepares. Each watch change reads the folder again
 whole (`Folder`). With `most` one, a second change waiting becomes one rescan. Each reload
 rereads bound checkouts and outside files even if their settings file is unchanged. Only the
-settings folder is watched. A self-contained file with unchanged bytes stays as it was, one
-still broken is told again, and one no longer there leaves; the others are read in their names' order, and one that
-declares a queue a file already in force declares with another kind is refused as one that does not parse, keeping
-its last good where that clashes with none. A read the platform refuses (on Windows an editor often
+settings folder is watched. Check machine settings first, then workspaces, then repositories and rooms,
+putting unchanged declarations first at each level and breaking ties by name. Reuse the
+parsed text of an unchanged self-contained file but check
+it against its peers again. A repository extension that conflicts with a workspace denial belongs
+to the repository. On an unreadable or conflicting extension, including a queue clash in its
+settings, keep that scope's last good snapshot where it fits. Without one, refuse preparation
+there with the reason. A read of the settings folder the platform refuses (on Windows an editor often
 holds the file while it saves) changes nothing and is told `config.rejected@1`, its subject the folder, with its
 sentence; the save's end is a change of its own, which reads again, so nothing retries. A write's or a grant's reload
 so refused keeps its cause, and the next reload that brings a change into force (the watch's report of the write's own
@@ -359,10 +363,11 @@ and configuration serves on without a watch: an edit on disk no longer reloads u
 or a grant's reload still reads the folder whole.
 
 Then the queues new since the last read are declared (Sessions, Queues), and each live session not resolved from the
-revision now in force is resolved again, at its role and place. Where its profile hash changed, configuration
-registers the new set if no live session carries it, sets the session's `profile` attribute with `kernel.consumer.attrs`, its attributes whole as the open gave them (the one switch: the next
-message is judged by the new set, never by both or neither), and retires the set no one carries any more; sessions on
-one profile switch together, in one reload. Configuration keeps the updated given for a resend.
+revision now in force is resolved again, at its role and place. Configuration registers a new
+rule set where needed, then sets `profile` and `revision` together with `kernel.consumer.attrs`.
+Even a command edit that leaves the rules unchanged switches the revision. The next message
+is judged under the new settings. Configuration retires the set no one carries any more and
+keeps the updated given for a resend.
 A running harness keeps the settings it launched with. A reload keeps the
 [attempt's whole cast and home](44-limits.md#which-account-runs) while applying ordinary environment and permission changes.
 A root takes its instructions at its first successful preparation. Later attempts and
@@ -452,8 +457,9 @@ offered answer and scope pairs to draw buttons and judge a press. An absent choi
 
 ## What the record shows
 `config.loaded@1`, told at each start, carries each file in force by its name and the SHA-256 of its bytes (`files`),
-and the revision, the SHA-256 of `files` as told. It includes the files read from outside
-and scope files held in refusal at start. While running, a rejected change keeps the last good
+and the revision, the SHA-256 of `files` as told. Each outside hash is keyed by
+`outside/<scope>/<absolute path>` so two repositories can hold different snapshots of the
+same file. The listing also includes scope files held in refusal at start. A rejected change keeps the last good
 snapshot where it still fits. `config.changed@1` carries the same, the cause (`cause`, an object whose `is`
 names it: `edit`, an edit on disk; `write`, a write, with `by`, its sender's consumer id; `grant`, an "always", with
 `ask`, the `gate.ask`'s seq) and each file that differs from what was last told (`changed`, its text by its name

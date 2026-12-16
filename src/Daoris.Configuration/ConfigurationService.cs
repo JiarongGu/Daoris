@@ -94,7 +94,7 @@ public sealed class ConfigurationService
     public static async Task<ConfigurationService> OpenAsync(Handle handle, Services services, string home, TimeSpan lease, TimeProvider clock,
         CancellationToken until = default, Func<Given, LaunchCheck?>? checkLaunch = null)
     {
-        await handle.DeclareAndJoinAsync(Requests, Served, 1, lease, until: until).ConfigureAwait(false);
+        await handle.DeclareAndJoinAsync(Requests, Served, int.MaxValue, lease, until: until).ConfigureAwait(false);
         await handle.DeclareAndJoinAsync(Asks, [Kinds.Ask], int.MaxValue, lease, until: until).ConfigureAwait(false);
         until.ThrowIfCancellationRequested();
         var sessions = new Sessions(handle, lease);
@@ -226,7 +226,7 @@ public sealed class ConfigurationService
             name = Scope.Named(Sessions.Text(m, "scope"));
             var file = SettingsFile.Replacing(settings.Services, m.Body, name, Sessions.Text(m, "replaces") ?? "", await settings.OnDiskAsync(name).ConfigureAwait(false));
             using var cancel = CancellationTokenSource.CreateLinkedTokenSource(read.Ended, closing.Token);
-            await settings.ExtendAsync(file, settings.Files.Where(f => f.Name != name), cancel.Token).ConfigureAwait(false);
+            await settings.ExtendAsync(file, settings.Files.Where(f => f.Name != name && f.Scope.Depth <= file.Scope.Depth), cancel.Token).ConfigureAwait(false);
             cancel.Token.ThrowIfCancellationRequested();
             await settings.WriteAsync(name, m.Body).ConfigureAwait(false);
         }
