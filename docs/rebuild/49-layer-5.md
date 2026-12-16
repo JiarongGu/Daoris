@@ -35,7 +35,7 @@ a fresh key per operation and the JSON object as the body. Retry with the same k
 | `act.open@1` | Logical `repository`, main checkout `folder` in Hal form, local source `branch`, `title`, `brief`, `role` and optional `workspace` | A ready task. Its id is the opening request's sequence as text. Equal titles are independent. |
 | `act.board@1` | `repository` | That repository's trees as one list. Each task gives its `parent`, `children`, predecessor `after`, outstanding `waitingFor`, status, holder and notes. |
 | `act.claim@1` | `task` id | Starts the task's role in its copy. The new session holds the task. |
-| `act.status@1` | `task` and optional `status` | Read the task, or report `working`, `done` or `abandoned`. Sessions report on their own live claim. The person can also abandon a ready or waiting task without a holder. |
+| `act.status@1` | `task` and optional `status` | Read the task, or report `working`, `done` or `abandoned`. Sessions report on their own live claim. Abandonment is final for the holder. Completion requires every child to have settled. The person can also abandon a ready or waiting task without a holder. |
 | `act.note@1` | `task` and `text` | Append the words verbatim. The runtime's sender stamp identifies the author. |
 | `act.split@1` | `task`, nonempty `children` array of objects with `title`, `brief` and `role`, optional `ordered` boolean | Create the children together and return them in input order. Claim each separately. |
 | `act.wait@1` | `task` and optional nonempty array `tasks` of ids | Wait for the named tasks on the same board or, by default, all current direct children. Return the task immediately. |
@@ -48,27 +48,32 @@ The kernel stamps the sender. A note admitted during the claim keeps that associ
 even if Work replays the writer's end before taking the note.
 
 - **Copy per task.** First staffing takes a checkout. Later sessions, including fixes,
-  reuse it across stops, failures and restarts. A refused first start returns its unused copy.
+  reuse it across stops, failures and restarts. Cancelling the first claim before a start succeeds returns its unused copy.
 - **Claim per session.** An accepted start holds the task until that session closes or
   stops. Helpers can delay the next writer or the return, never the release of the claim.
 - **Return per task.** A successful hand-back marked `done` or abandonment leaves the task
   `returning` without a holder. Copies' first acceptance suffices even with cleanup pending.
 
 One reader orders staffing against other edits. A `staffing` task excludes a second
-claim while other tasks can proceed. Key each attempt by task id and claim request
+claim while other tasks can proceed. Name the checkout by task id and claim request
 sequence. A new checkout needs that distinct branch name because Copies
 retains returned branches. Record the copy before starting with its path and occupant id
 as folder and lease. Only Work can start a root there. Failure, Stop or a close without
 a finish releases the claim. The task stays waiting if dependencies remain and otherwise
-becomes ready. A refused later start keeps the existing copy.
+becomes ready. Cancelling a later claim keeps the existing copy.
 
-Commit a change with its answer. Withdrawal cannot undo an accepted start. Replay
-rejoins each interrupted take or start by key. Copy takes run beside the reader, which
-records their results and keeps processing stops, closes and edits. Returns arrive as
-replies. If a send fails before admission, a timer retries it with a fresh deadline.
-Only acceptance clears the return owed in the task record.
-An unused copy's return leaves the task ready. A new kernel ends unfinished leased
-sessions and refuses stale starts. Task copies stay with their tasks.
+Work's reader never awaits another service. The task records each [call](../../src/Daoris.Work/Calls.cs)
+it owes to Copies or Runtime. The watch orders dispatch behind earlier stops. The
+reader takes answers and kernel notices in bus order while the claim renews beside it.
+A refusal, timeout, unread request or failed send leaves the call owed. Work records
+the retry with a timer, then sends with a fresh deadline and key. The first failed
+offer to a session adds a note naming the session and reason.
+
+Commit a change with its answer. Replay rejoins an outstanding call by its recorded
+key so an accepted request keeps its answer. An interrupted claim can recover a take
+or start already sent. It cannot initiate a new one. A committed start owns the task
+even if the caller withdrew. An unused copy's return leaves the task ready. A new
+kernel ends unfinished leased sessions and refuses stale starts.
 
 Put standing repository and role instructions in the [settings block](39-configuration.md#the-settings).
 At start Work sends the task's brief followed by later directions in the order received.
@@ -101,20 +106,21 @@ would close a cycle through an ordered sibling is refused.
 
 A task settles when it is unheld and finally `done` or `abandoned`. A report, a
 failed attempt or a copy still returning cannot wake its dependents. A wait on
-already settled work returns immediately. Otherwise yield on the `waiting` reply.
+already settled work returns immediately. A partial wait names only unfinished tasks.
+Yield whenever the reply says `waiting`.
 The task cannot be claimed or marked done while waiting. Each settlement removes
-its id from outstanding waits. The last one commits `task.woken@1` and a keyed
-message to any current holder together with the settlement. An unheld waiter
-becomes ready, a held one returns to working. If the bus refuses the message,
-commit the settlement and wake with a note naming the session and reason.
-Replay folds these facts without polling or sending another wake.
+its id from outstanding waits. The last one commits `task.woken@1` with the settlement
+and records an offer for a live holder unless that holder is stopping. An unheld
+waiter becomes ready, a held one returns to working. Retrying the offer or replaying
+the board cannot create another wake.
 
 Only the person can stop or redirect. Both select one task unless `subtree: true`
 includes its current descendants. Skip tasks already settled or returning. Home
 credits the person on the steering notes. Work sends [`session.stop@1`](41-runtime.md#the-persons-verbs)
 to each selected root session, whose runtime ends the helpers. Stopping preserves
-the task, its dependencies and any used copy. A stop during an initial take prevents
-the start and returns an unused checkout.
+the task, its dependencies and any used copy. The stop withdraws outstanding offers,
+takes and starts in the same commit. If the checkout already arrived, return it unused.
+If the start already succeeded, send the stop to its new holder.
 
 For a redirect, Work sends the exact text to the holder and each live helper through
 `session.say@1`. The runtime credits `service:work` in the transcript and to the agent.

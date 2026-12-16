@@ -15,7 +15,10 @@ public sealed class CopyRefusedException(string reason) : Exception(reason);
 public sealed class CopyClient(Handle caller)
 {
     public Task<CopyLease> TakeAsync(CopyRequest ask, string key, DateTimeOffset by, CancellationToken until) =>
-        Call<CopyLease>(Request(CopiesService.Take, ask.Task, ask, key, by), until);
+        Call<CopyLease>(TakeRequest(ask, by, key), until);
+
+    public static Message TakeRequest(CopyRequest ask, DateTimeOffset by, string? key = null) =>
+        Request(CopiesService.Take, ask.Task, ask, key, by);
 
     public Task<CopyLease> ProofAsync(CopyRequest ask, string commit, string key, DateTimeOffset by, CancellationToken until) =>
         Call<CopyLease>(Request(CopiesService.Proof, ask.Task, new { ask.Repository, ask.Task, ask.Branch, commit }, key, by), until);

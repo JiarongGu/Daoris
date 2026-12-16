@@ -1,0 +1,155 @@
+using System.Text.Json;
+using Daoris.Copies;
+using Daoris.Kernel;
+using Daoris.Runtime;
+using static Daoris.Runtime.Protocol.RuntimeProtocol;
+
+namespace Daoris.Work;
+
+public sealed partial class WorkService
+{
+    // A keyed send puts the outcome in the same ordered inbox as stops.
+    // Only a rejoin needs a waiter, to collect an answer already on record.
+    sealed record Outcome(string Task, long Id, Message? Reply, string? Error = null, long? Rejoined = null);
+    readonly List<Task<Outcome>> pending = [];
+    readonly Dictionary<long, (string Task, Call Call)> active = [];
+    bool InFlight(Call call) => active.Values.Any(a => a.Call.Id == call.Id);
+
+    Message Request(BoardItem task, Call call)
+    {
+        // An untaken staffing request expires with room left on its claim.
+        var by = call.Staffing ? writes.Clock.GetUtcNow() + writes.Lease / 2 : writes.Deadline;
+        var request = call.Kind switch
+        {
+            CopiesService.Take => CopyClient.TakeRequest(new(task.Folder, task.Checkout, task.Branch), by),
+            CopiesService.Return => CopyClient.ReturnRequest(task.Copy!.Id, by),
+            Start => StartRequest(task, call),
+            _ => new Message(call.Kind, call.Session!) { Body = call.Text ?? "" },
+        };
+        return request with { Request = true, Key = call.Key, Deadline = by };
+    }
+
+    bool Cancelled(BoardItem task) => task.Stopping ||
+        !claims.TryGetValue(task.Id, out var claim) || claim.Read.Ended.IsCancellationRequested;
+
+    async Task DispatchAsync(string id, long attempt, bool replay = false)
+    {
+        var task = board[id];
+        if (task.Owed.Find(c => c.Id == attempt) is not { } call || InFlight(call)) return;
+        if (call.Kind == CopiesService.Return && writers.ContainsKey(id)) return;
+        var prior = replay ? interrupted.GetValueOrDefault(id) : null;
+        if (call.Staffing && prior is null && Cancelled(task))
+        {
+            await UnstaffedAsync(task);
+            return;
+        }
+        if (call.Session is { } session && !families.ContainsKey(session))
+        {
+            await RecordAsync(new(Cleared, id) { Re = attempt, Body = "closed" });
+            return;
+        }
+
+        var request = prior ?? Request(task, call);
+        Sent sent;
+        Task<Answer>? answer = null;
+        try
+        {
+            if (replay)
+            {
+                // A resend can have an answer already recorded, even under
+                // an earlier consumer. Await admission alone in either case.
+                using var unit = Handle.BeginUnit();
+                answer = unit.Call(request).Answer;
+                sent = (await unit.CommitAsync())[0];
+            }
+            else sent = await Handle.SendAsync(request);
+        }
+        catch (Exception error) when (error is not ObjectDisposedException)
+        {
+            await RetryAsync(task, call, error.Message);
+            return;
+        }
+        if (sent.Verdict is Verdict.Denied or Verdict.Unread)
+        {
+            await FinishAsync(new(id, call.Id, null, sent.Reason ?? sent.Verdict.ToString()));
+            return;
+        }
+        active.Add(sent.Seq, (id, call));
+        if (answer is null) return;
+        var waiting = RejoinAsync(id, call, answer);
+        if (waiting.IsCompleted) await FinishAsync(await waiting);
+        else pending.Add(waiting);
+    }
+
+    async Task NoticeAsync(Read read)
+    {
+        var reply = read.Message.Message;
+        if (reply.Kind == Due && read.Message.From == Handle.Consumer)
+            await DispatchAsync(reply.Subject, reply.Re!.Value);
+        else if (reply.Re is { } seq && active.TryGetValue(seq, out var sent) && reply.Kind != Kinds.Released)
+        {
+            var service = sent.Call.Kind is CopiesService.Take or CopiesService.Return ? CopiesService.Member : RuntimeService.Member;
+            if (read.Message.From is null || read.Sender is { } sender && RuntimeService.From(sender) == ServicePrefix + service.Name)
+            {
+                active.Remove(seq);
+                await FinishAsync(new(sent.Task, sent.Call.Id, reply));
+            }
+        }
+        await writes.RetryAsync(() => Handle.Acknowledge(read.Receipt));
+    }
+
+    async Task FinishAsync(Outcome outcome)
+    {
+        if (outcome.Rejoined is { } seq && !active.Remove(seq)) return;
+        var task = board[outcome.Task];
+        if (outcome.Id == task.Claim && claims.ContainsKey(task.Id))
+        {
+            await WithdrawAsync(task);
+            return;
+        }
+        if (task.Owed.Find(c => c.Id == outcome.Id) is not { } call) return;
+        var reply = outcome.Reply;
+        switch (call.Kind)
+        {
+            case CopiesService.Take when reply is { Kind: CopiesService.Done } && Handoff(task, reply):
+                await RecordAsync(new(Copied, task.Id) { Re = call.Id, Body = reply.Body });
+                return;
+            case Start when reply is { Kind: Started }:
+                await StartedAsync(task, reply.Subject);
+                return;
+            case CopiesService.Return when reply is { Kind: CopiesService.Done } && reply.Subject == task.Copy!.Id:
+                await RecordAsync(new(Returned, task.Id) { Re = call.Id });
+                return;
+            case Say or Stop when reply is { Kind: CarriedOut } && reply.Subject == call.Session:
+                await RecordAsync(new(Cleared, task.Id) { Re = call.Id, Body = "delivered" });
+                return;
+        }
+        if (call.Staffing && Cancelled(task))
+            await UnstaffedAsync(task);
+        else await RetryAsync(task, call, reply?.Text ?? reply?.Kind ?? outcome.Error!);
+    }
+
+    // Validate before committing. Every reader must be able to fold Copied.
+    static bool Handoff(BoardItem task, Message reply)
+    {
+        try
+        {
+            return reply.Subject == task.Checkout && JsonSerializer.Deserialize<CopyLease>(reply.Body, Wire)
+                is { Id.Length: > 0, Path.Length: > 0 } lease && lease.Task == task.Checkout;
+        }
+        catch (JsonException) { return false; }
+    }
+
+    // Back off even when the send itself fails. A stop removes the obligation,
+    // so a late timer cannot recreate a cancelled call.
+    async Task RetryAsync(BoardItem task, Call call, string error)
+    {
+        var retry = new Message(Retrying, task.Id) { Re = call.Id };
+        if (!call.Retried && call.Session is { } session)
+        {
+            var note = new Note(ServicePrefix + Member.Name, $"Retrying {call.Kind} for session {session}. {error}");
+            await CommitAsync([retry, new(Noted, task.Id) { Body = JsonSerializer.Serialize(note, Wire) }]);
+        }
+        else await RecordAsync(retry);
+    }
+}

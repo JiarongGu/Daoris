@@ -23,8 +23,8 @@ defaults to five minutes.
    and window state. A second launch activates the first window. Following
    [Orca's profile lock](../entries/orca-index.md#instance-and-profile-locks), hold `host.lock`
    before opening `record.db` and across the gap between stores.
-2. **Store compatibility.** Record version 8 adds Work's split, wait and steering doors and
-   the wait and wake facts to the stored subscriptions. Purge a home from an incompatible build before use. Opening refuses
+2. **Store compatibility.** Record version 9 adds Work's offer, delivery and retry facts
+   to the stored subscriptions. Purge a home from an incompatible build before use. Opening refuses
    an earlier format before creating tables and the native dialog explains why in the system
    language. Returning to an older build on the new store is unsupported
    ([D2](../decisions/D2.md), [build policy](../entries/compatible-builds.md)).
@@ -114,7 +114,7 @@ timeout or refusal needs another open before changes can apply. Coalesce renders
 
 | Row | What the person can inspect |
 |---|---|
-| Task | Home folds Work's changes into one board across repositories. A change brings the tree to the front. Children stay beneath their parent in split order. Each row names its repository, role, title, status, holding session, ordered predecessor and outstanding waits. Expand for the brief, attributed notes and steering. |
+| Task | Home folds Work's changes into one board across repositories. A change brings the tree to the front. Children stay beneath their parent in split order. Titles show the same task ids as predecessor and wait labels. Each row names its repository, role, status and holding session. Expand for the brief, attributed notes and steering. |
 | Session | Brief, folder, parent, state, latest entry and inputs beyond the tail. Ignore shortened copies made by compaction. A work run updates the cast. A summary leaves it alone. |
 | Attempt and run | Effective hashes on [opening](41-runtime.md#following-one-session), cast, pin, launch and exit. A work run keeps its last turn's fill across close. It shows the opening estimate when no measurement matches the model, after compaction or when a turn ends without a fresh fill. A directly opened helper has no separate hashes. A move shows the combined settings. Parking clears the resident opening from the header. |
 | Turn | Requested cast and [observed provider, model, effort and usage](45-codex-driver.md#reading-the-stream). Missing observations read *Unreported*. |

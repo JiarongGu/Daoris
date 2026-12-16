@@ -279,6 +279,42 @@ public sealed class BoardTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_stop_cancels_the_wake_even_if_the_wait_settles_while_Runtime_is_stopping()
+    {
+        var task = await Open();
+        var holder = await Staff(task, "root");
+        var other = await Open();
+        await Ask("wait", new { task, tasks = new[] { other } });
+        await Ask("stop", new { task });
+        await Command(Stop, holder);
+        await Ask("status", new { task = other, status = "abandoned" });
+        await runtime.SendAdmittedAsync(new SessionFact.Became(holder, SessionState.Stopped).ToMessage());
+        await Unheld(task, "ready");
+        Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), m => m.Kind == Say);
+    }
+
+    [Fact]
+    public async Task An_untaken_start_retries_in_the_same_copy_and_delivers_new_directions()
+    {
+        var task = await Open();
+        await window.DeclareAndJoinAsync("starts", [Start], fromStart: true, until);
+        var claim = Claim(task);
+        await HandOff(await Take(copies, CopiesService.Take), "one");
+        var missed = (await Take(window, Start)).Message.Message;
+        await Ask("redirect", new { task, text = "first change" });
+        clock.Now = missed.Deadline!.Value;
+        var retry = Retry();
+        Assert.Same(retry, await Task.WhenAny(retry, claim));
+        await retry;
+        var start = await StartIn("one", Brief + "\n\n[person]\nfirst change");
+        Assert.NotEqual(missed.Key, start.Message.Message.Key);
+        await Ask("redirect", new { task, text = "new direction" });
+        await Answer(runtime, start, new(Started, "writer"));
+        Assert.Equal(Done, (await claim).Reply?.Message.Kind);
+        Assert.Equal("new direction", (await Command(Say, "writer")).Body);
+    }
+
+    [Fact]
     public async Task A_held_start_cannot_block_another_redirect_or_a_stop_of_the_whole_tree()
     {
         var task = await Open();
@@ -555,10 +591,28 @@ public sealed class BoardTests : IAsyncLifetime
         await Answer(copies, back, new("copies.refused@1", lease) { Text = "lost" });
         var waiting = clock.UntilWaiting(clock.Now + TimeSpan.FromMilliseconds(100), until);
         Assert.Same(waiting, await Task.WhenAny(serving, waiting).WaitAsync(until));
+        // Reach the send while the gate still denies it (or the store faults).
+        clock.Now += TimeSpan.FromMilliseconds(100);
         await Unheld(task, "returning");
-        clock.Now += FakeClock.Retry;
+        await Retry();
         await Returned(lease);
         await Unheld(task, "done");
+    }
+
+    [Fact]
+    public async Task A_return_answered_offline_is_folded_once_even_after_a_new_kernel()
+    {
+        var task = await Open();
+        var holder = await Staff(task, "one");
+        await Ask("status", new { task, status = "done" });
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
+        var back = await Take(copies, CopiesService.Return);
+        await Detach();
+        await AcceptReturn(back, "one");
+        await Close();
+        await InitializeAsync();
+        await Unheld(task, "done");
+        Assert.Single(store.Broadcasts(0, long.MaxValue), m => m.Kind == CopiesService.Return);
     }
 
     [Fact]
@@ -572,12 +626,32 @@ public sealed class BoardTests : IAsyncLifetime
         await Detach();
         await Answer(copies, waiting, new("copies.refused@1", "one") { Text = "lost" });
         await StartWork(bus.Attach(work.Consumer));
+        await Retry();
         var again = await Take(copies, CopiesService.Return);
         await Answer(copies, again, new("copies.refused@1", "one") { Text = "lost again" });
         await Unheld(task, "returning");
         clock.Now += FakeClock.Retry;
         await Returned("one");
         await Unheld(task, "done");
+    }
+
+    [Fact]
+    public async Task An_unreadable_checkout_answer_cannot_poison_the_board_or_start_a_writer()
+    {
+        var task = await Open();
+        var claim = Ask("claim", new { task }, refused: true);
+        var take = await Take(copies, CopiesService.Take);
+        await Answer(copies, take, new("copies.done@1", take.Message.Message.Subject) { Body = "{" });
+        var again = Retry();
+        Assert.Same(again, await Task.WhenAny(serving, again));
+        await again;
+        var next = await Take(copies, CopiesService.Take);
+        Assert.NotEqual(take.Message.Message.Key, next.Message.Message.Key);
+        await Ask("stop", new { task });
+        await claim;
+        await Close();
+        await InitializeAsync();
+        await Unheld(task, "ready");
     }
 
     [Fact]
@@ -770,6 +844,7 @@ public sealed class BoardTests : IAsyncLifetime
         await Detach();
         await Answer(copies, retry, new("copies.refused@1", "unused") { Text = "lost again" });
         await StartWork(bus.Attach(work.Consumer));
+        await Retry();
         await Returned("unused");
         await Unheld(task, "ready");
         await Staff(task, "replacement");

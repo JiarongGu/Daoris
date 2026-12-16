@@ -28,7 +28,7 @@
     },
     "claim": {
       "kind": "act.claim@1", "is": "tool",
-      "description": "Start the requested role in a ready task's copy. The first session gets a new copy. Each session holds the claim while it lives.",
+      "description": "Start the requested role in a ready task's copy. Work retries until started or cancelled. The first session gets a new copy. Each session holds the claim while it lives.",
       "input": {
         "type": "object", "additionalProperties": false, "required": ["task"],
         "properties": { "task": { "type": "string", "minLength": 1 } }
@@ -36,7 +36,7 @@
     },
     "status": {
       "kind": "act.status@1", "is": "tool",
-      "description": "Read a task. Omit task for your own claim. Report progress or mark it done before handing back. Waits must clear before finishing. Abandon an idle task to return its copy.",
+      "description": "Read a task. Omit task for your own claim. Report progress or mark it done once waits clear and every child settles. Abandonment is final. Abandon an idle task to return its copy.",
       "input": {
         "type": "object", "additionalProperties": false,
         "properties": {
@@ -79,7 +79,7 @@
     },
     "stop": {
       "kind": "act.stop@1", "is": "tool",
-      "description": "For the person. Stop work on a task, including its descendants if subtree is true. Keep the task's copy for the next claim.",
+      "description": "For the person. Stop work and pending starts on a task, including its descendants if subtree is true. Keep used copies and return unused ones.",
       "input": {
         "type": "object", "additionalProperties": false, "required": ["task"],
         "properties": { "task": { "type": "string", "minLength": 1 }, "subtree": { "type": "boolean" } }

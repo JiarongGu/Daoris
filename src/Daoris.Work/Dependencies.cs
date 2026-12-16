@@ -63,26 +63,25 @@ public sealed partial class WorkService
         return AnswerAsync(read, changes.Select(board.After), changes);
     }
 
-    Message ToSession(string kind, string session, string key, string text = "") =>
-        new(kind, session) { Request = true, Key = $"work/{key}/{session}", Deadline = writes.Deadline, Body = text };
-
-    // A denied send undoes the whole unit. Replace only that offer, once,
-    // so a gate on Say cannot prevent even a copy return from settling.
-    bool ReplaceDeniedWake(Message[] messages, Sent[] sent)
-    {
-        var i = Array.FindIndex(sent, s => s.Verdict is Verdict.Denied or Verdict.Unread);
-        if (i < 0 || i == messages.Length || messages[i].Kind != Say) return false;
-        var session = messages[i].Subject;
-        var wake = messages.FirstOrDefault(m => m.Kind == Woken && board[m.Subject].Holder == session);
-        if (wake is null) return false;
-        var note = new Note(ServicePrefix + Member.Name, $"Could not notify session {session}. {sent[i].Reason}");
-        messages[i] = new(Noted, wake.Subject) { Body = JsonSerializer.Serialize(note, Wire) };
-        return true;
-    }
+    static Message Offer(string task, string session, string? text = null) =>
+        new(Offered, task) { Body = session, Text = text };
 
     IEnumerable<Message> Effects(Message change)
     {
         yield return change;
+        if (change.Kind == Claimed)
+        {
+            var before = board[change.Subject];
+            // The start may have won the race with withdrawal. A direction
+            // received after dispatch was not in the brief Runtime accepted.
+            if (before.Stopping) yield return Offer(before.Id, change.Body);
+            else
+            {
+                var later = before.Notes.Take(before.Notes.Count - before.Owed.Single().Notes);
+                foreach (var redirect in later.Reverse().Where(n => n.Action == "redirect"))
+                    yield return Offer(before.Id, change.Body, redirect.Text);
+            }
+        }
         if (change.Kind == Noted)
         {
             var task = board.After(change);
@@ -90,13 +89,13 @@ public sealed partial class WorkService
             if (note.Action is null || task.Holder is not { } holder) yield break;
             // Runtime ends the root's helpers on Stop. A Say reaches just its
             // addressee, so offer the words to each live member separately.
-            if (note.Action == "stop") yield return ToSession(Stop, holder, $"stop/{change.Re}");
-            else
+            if (note.Action == "stop") yield return Offer(task.Id, holder);
+            else if (!task.Stopping)
             {
-                yield return ToSession(Say, holder, $"redirect/{change.Re}", note.Text);
+                yield return Offer(task.Id, holder, note.Text);
                 foreach (var (session, family) in families)
                     if (family.Root == holder && session != holder)
-                        yield return ToSession(Say, session, $"redirect/{change.Re}", note.Text);
+                        yield return Offer(task.Id, session, note.Text);
             }
         }
         if (change.Kind is not (Changed or Returned) || board.After(change) is not { Settled: true } ended) yield break;
@@ -115,8 +114,8 @@ public sealed partial class WorkService
             else
             {
                 yield return new(Woken, waiter.Id) { Body = ended.Id };
-                if (waiter.Holder is { } session)
-                    yield return ToSession(Say, session, $"wake/{waiter.Id}/{ended.Id}",
+                if (!waiter.Stopping && waiter.Holder is { } session)
+                    yield return Offer(waiter.Id, session,
                         $"Task {ended.Id} ({ended.Title}) is {ended.Status}. All tasks you waited for have settled.");
             }
         }

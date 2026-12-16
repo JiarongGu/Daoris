@@ -9,9 +9,11 @@ public sealed partial class WorkService
     internal const string Opened = "task.opened@1", Staffing = "task.staffing@1", Copied = "task.copied@1",
         Claimed = "task.claimed@1", Noted = "task.noted@1", Changed = "task.status@1",
         Waiting = "task.waiting@1", Woken = "task.woken@1",
+        Offered = "task.offered@1", Cleared = "task.cleared@1", Retrying = "task.retrying@1",
         Released = "task.released@1", Returning = "task.returning@1", Returned = "task.returned@1";
+    const string Due = "work.due@1";
 
     public static Service Member { get; } = new("work",
-        [Opened, Staffing, Copied, Claimed, Noted, Changed, Released, Returning, Returned, Waiting, Woken],
-        [.. new[] { "open", "board", "claim", "status", "note", "split", "wait", "stop", "redirect" }.Select(RuntimeProtocol.Act)], []);
+        [Opened, Staffing, Copied, Claimed, Noted, Changed, Released, Returning, Returned, Waiting, Woken, Offered, Cleared, Retrying],
+        [.. new[] { "open", "board", "claim", "status", "note", "split", "wait", "stop", "redirect" }.Select(RuntimeProtocol.Act)], [Due]);
 }

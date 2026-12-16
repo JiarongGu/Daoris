@@ -122,7 +122,7 @@ public sealed class ViewService
 
     void ApplyTask(Stored fact)
     {
-        var task = board.Fold(fact.Message, position);
+        var task = board.Fold(fact.Message, fact.Seq);
         var id = $"task/{task.Id}";
         var prior = tasks.GetValueOrDefault(id);
         if (prior is null && task.Parent is { } parent)
@@ -138,7 +138,7 @@ public sealed class ViewService
         tasks[id] = new(id, "task", position, new("views.board"), prior?.Since ?? at, at, new(fact.Seq, fact.Message.Re))
         {
             Children = prior?.Children ?? [],
-            Text = task.Title,
+            Text = Name(task.Id),
             State = new($"views.task.{task.Status}"),
             Detail = task.Holder is { } holder ? Words.Author(Entry.Message, RuntimeProtocol.SessionPrefix + holder) : null,
             Wait = task.WaitingFor.IsEmpty ? null : new("views.task.wait", new Dictionary<string, string>

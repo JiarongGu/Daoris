@@ -70,7 +70,7 @@ public sealed partial class WorkService
         return family?.End <= pos ? null : family;
     }
 
-    async Task SettleAsync(string id)
+    async Task SettleAsync(string id, bool replay = false)
     {
         var task = board.Find(id)!;
         if (writers.TryGetValue(id, out var family))
@@ -86,6 +86,8 @@ public sealed partial class WorkService
             if (family.Writers != 0) return;
             writers.Remove(id);
         }
-        if (task.ReturnTo is not null) await ReturnAsync(task);
+        // The watch dispatches a new return. If it has already passed while
+        // helpers were writing, the last helper's close releases it here.
+        if (!replay && task.ReturnTo is not null) await DispatchAsync(id, task.Owed.Single().Id);
     }
 }

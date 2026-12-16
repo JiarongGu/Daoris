@@ -12,9 +12,6 @@ public sealed partial class WorkService
 {
     readonly RecordWrites writes;
     readonly Board board = new();
-    readonly Dictionary<string, Attempt> interrupted = [];
-    readonly List<Task<CopyFact>> pending = [];
-    readonly CancellationTokenSource stopping = new();
     Handle Handle => writes.Handle;
     static JsonSerializerOptions Wire => JsonSerializerOptions.Web;
     WorkService(RecordWrites writes) => this.writes = writes;
@@ -35,20 +32,15 @@ public sealed partial class WorkService
         while (await handle.ReadThroughAsync(watch, service.replayThrough).WaitAsync(until) is { } read)
         {
             var message = read.Message.Message;
-            if (message.Kind is CopiesService.Take or Start)
-            {
-                foreach (var attempt in service.interrupted.Values)
-                    if (attempt.Sent(read.Message)) attempt.Request = message;
-            }
+            if (message.Kind is CopiesService.Take or Start) service.Remember(read.Message);
             else if (Member.Publications.Contains(message.Kind))
             {
-                if (message.Kind == Staffing)
-                    service.interrupted.Add(message.Subject, new(service.board.Find(message.Subject)!, read.Message.From, message.Re!.Value));
-                if (message.Kind is Claimed or Released or Returning) service.interrupted.Remove(message.Subject);
                 service.Fold(message, read.Message.Seq);
+                service.Track(message, read.Message.From);
             }
             else service.Observe(SessionFact.Read(message), read.Pos);
         }
+        service.attempts.Clear();
         // A staffing receipt stays open until the start. The task's staffing state
         // excludes a second claim without blocking edits or notes on the group.
         await service.writes.RetryAsync(() => handle.DeclareAndJoinAsync(Member.Name, Member.Served, int.MaxValue, lease, until: until), until);
@@ -61,21 +53,15 @@ public sealed partial class WorkService
     {
         try
         {
-            foreach (var attempt in interrupted.Values) await RecoverAsync(attempt);
-            interrupted.Clear();
-            foreach (var task in board.All) await SettleAsync(task.Id);
+            foreach (var task in board.All) await RecoverAsync(task);
             Task<Read?>? next = null;
             while (true)
             {
                 next ??= Handle.ReadAsync();
-                if (pending.Count > 0 && await Task.WhenAny([.. pending, next]) is Task<CopyFact> completed)
+                if (pending.Count > 0 && await Task.WhenAny([next, .. pending]) is Task<Outcome> completed)
                 {
                     pending.Remove(completed);
-                    switch (await completed)
-                    {
-                        case Taken taken: await FinishAsync(taken); break;
-                        case Retry retry: await ReturnAsync(retry.Task); break;
-                    }
+                    await FinishAsync(await completed);
                     continue;
                 }
                 if (await next is not { } read) break;
@@ -86,6 +72,8 @@ public sealed partial class WorkService
                 {
                     if (message.Kind is Requested or Closed or Became && Observe(SessionFact.Read(message), read.Pos) is { } id)
                         await SettleAsync(id);
+                    else if (message.Kind is Staffing or Copied or Offered or Returning)
+                        await DispatchAsync(message.Subject, read.Message.Seq);
                 }
                 else if (!read.Request) await NoticeAsync(read);
                 else
@@ -101,11 +89,10 @@ public sealed partial class WorkService
         catch (ObjectDisposedException) { }
         finally
         {
-            stopping.Cancel();
+            foreach (var claim in claims.Values) claim.Stop();
             try { await Task.WhenAll(pending); }
             catch (OperationCanceledException) { }
             catch (ObjectDisposedException) { }
-            stopping.Dispose();
         }
     }
 
@@ -181,6 +168,9 @@ public sealed partial class WorkService
                     change = new(task.Copy is null ? Changed : Returning, id) { Body = "abandoned" };
                     break;
                 case "status":
+                    if (task.Status == "abandoned") throw new Refusal("Abandonment is final.");
+                    if (Field("status") == "done" && task.Children.Any(child => !board[child].Settled))
+                        throw new Refusal("The children have not all settled.");
                     if (!task.WaitingFor.IsEmpty && Field("status") != "abandoned") throw new Refusal("The task is still waiting.");
                     if (task.Holder is null || session is not null && own?.Root != task.Holder)
                         throw new Refusal("Report progress on a live claim of your own.");
@@ -188,7 +178,7 @@ public sealed partial class WorkService
                     break;
                 case "claim" when task.Status == "ready" && !writers.ContainsKey(id):
                     await RecordAsync(new(Staffing, id) { Re = seq });
-                    pending.Add(TakeAsync(task, AttemptName(task, seq), read));
+                    BeginClaim(id, read);
                     return;
                 default:
                     throw new Refusal($"Task {id} is already {task.Status}.");
@@ -206,29 +196,37 @@ public sealed partial class WorkService
 
     Task RecordAsync(Message change) => CommitAsync([change]);
 
-    // The last dependency, the wake and the message to the holder share one
-    // commit. Recovery can never see a settlement with a wake still to send.
+    // The last dependency, wake and obligation to notify the holder share
+    // one commit. The watch orders dispatch behind already admitted stops.
     async Task CommitAsync(Message[] changes, Read? read = null, Message? reply = null)
     {
         var messages = changes.SelectMany(Effects).ToArray();
+        var stopped = messages.Where(m => m.Kind == Noted && board.After(m).Notes[0].Action == "stop")
+            .Select(m => m.Subject).ToArray();
         Task<Sent[]> SendAsync()
         {
             using var unit = Handle.BeginUnit();
             foreach (var message in messages) unit.Send(message);
+            if (messages is [{ Kind: Retrying } retry, ..])
+                unit.Send(new(Due, retry.Subject) { About = Handle.Consumer, Due = writes.Clock.GetUtcNow() + writes.Backoff }, re: 0);
+            foreach (var id in stopped)
+                foreach (var call in board[id].Owed) unit.Withdraw(call.Key);
             if (read is not null) unit.Acknowledge(read.Receipt, reply);
             return unit.CommitAsync();
         }
-        Sent[] sent;
-        do { sent = await writes.RetryAsync(SendAsync); }
-        while (ReplaceDeniedWake(messages, sent));
-        for (var i = 0; i < messages.Length; i++)
+        var sent = await writes.RetryAsync(SendAsync);
+        if (sent.FirstOrDefault(s => s.Verdict is Verdict.Denied or Verdict.Unread) is { } refused)
         {
-            if (sent[i].Verdict is Verdict.Denied or Verdict.Unread)
-                throw new Refusal(sent[i].Reason ?? $"Cannot send {messages[i].Kind}.");
-            if (sent[i].Verdict == Verdict.Admitted && Member.Publications.Contains(messages[i].Kind))
-                Fold(messages[i], sent[i].Seq);
+            // Withdrawal can undo the reply but cannot undo an accepted start.
+            if (changes is [{ Kind: Claimed } claim] && sent[0].Verdict == Verdict.Undone)
+                await RecordAsync(claim);
+            else throw new Refusal(refused.Reason ?? "Could not commit the task.");
+            return;
         }
-        // Withdrawal can undo the reply but cannot undo an accepted start.
-        if (changes is [{ Kind: Claimed } claim] && sent[0].Verdict == Verdict.Undone) await RecordAsync(claim);
+        for (var i = 0; i < messages.Length; i++)
+            Fold(messages[i], sent[i].Seq);
+        foreach (var id in stopped)
+            if (board[id].Status == "staffing" && !InFlight(board[id].Owed.Single()))
+                await UnstaffedAsync(board[id]);
     }
 }

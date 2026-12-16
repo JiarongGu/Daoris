@@ -1,0 +1,42 @@
+using Daoris.Kernel;
+
+namespace Daoris.Work;
+
+public sealed partial class WorkService
+{
+    // A lost claim receipt cannot authorize a new take or start. Only rejoin
+    // one the same Work consumer actually sent before losing that receipt.
+    readonly Dictionary<string, (string Task, long? Sender)> attempts = [];
+    readonly Dictionary<string, Message> interrupted = [];
+
+    void Track(Message change, long? sender)
+    {
+        var task = board[change.Subject];
+        if (change.Kind is Claimed or Released or Returning or Copied or Retrying)
+            interrupted.Remove(task.Id);
+        if (task.Status == "staffing" && change.Kind is Staffing or Copied or Retrying)
+            attempts[task.Owed.Single().Key] = (task.Id, sender);
+    }
+
+    void Remember(Stored row)
+    {
+        if (row.Message.Key is { } key && attempts.TryGetValue(key, out var attempt) && row.From == attempt.Sender
+            && board[attempt.Task].Owed.Any(c => c.Key == key && c.Kind == row.Message.Kind))
+            interrupted[attempt.Task] = row.Message;
+    }
+
+    async Task RecoverAsync(BoardItem task)
+    {
+        await SettleAsync(task.Id, replay: true);
+        foreach (var call in task.Owed)
+            await DispatchAsync(task.Id, call.Id, replay: true);
+        interrupted.Remove(task.Id);
+    }
+
+    static async Task<Outcome> RejoinAsync(string id, Call call, Task<Answer> waiting)
+    {
+        var answer = await waiting;
+        answer.Attachment?.Dispose();
+        return new(id, call.Id, answer.Reply?.Message, answer.Reason ?? answer.Word, answer.Seq);
+    }
+}

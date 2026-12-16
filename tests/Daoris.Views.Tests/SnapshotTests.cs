@@ -66,6 +66,11 @@ public sealed class SnapshotTests
         var returning = views.Paint()!.Upsert.Single(r => r.Id == row.Id);
         Assert.Equal("views.task.returning", returning.State?.Key);
         Assert.Null(returning.Detail);
+        // A retry names the message sequence, even when the watch position differs.
+        var retry = new Message("task.retrying@1", "a") { Re = returning.Evidence.Seq };
+        views.Watch.Row(new(new(20, null, default, retry), 10, 0, 0, null, false, default, false));
+        views.Watch.Row(new(new(21, null, default, retry with { Re = 20 }), 11, 0, 0, null, false, default, false));
+        Assert.Equal(returning.State, views.Paint()!.Upsert.Single(r => r.Id == row.Id).State);
     }
 
     [Fact]

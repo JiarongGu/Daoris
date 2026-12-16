@@ -179,17 +179,17 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
       const task = { repository: "garden", role: "reviewer", notes: [] };
       const holder = { key: "views.entry.session", args: { name: "7" } };
       rows.push(row("board", "board", { children: ["task/2", "task/1"], words: { key: "views.board", args: { number: "4" } } }),
-        row("task/2", "task", { text: "Planting calendar", children: ["task/4", "task/3"],
-          state: { key: "views.task.waiting" }, wait: { key: "views.task.wait", args: { tasks: "Soil readings · 整理花园笔记" } }, detail: holder,
+        row("task/2", "task", { text: "Planting calendar (#2)", children: ["task/4", "task/3"],
+          state: { key: "views.task.waiting" }, wait: { key: "views.task.wait", args: { tasks: "Soil readings (#4) · 整理花园笔记 (#3)" } }, detail: holder,
           task: { ...task, brief: "Check the planting dates against the weather log.",
             notes: [{ action: { key: "views.task.redirect" }, author: { key: "views.entry.message" }, text: "Keep the greenhouse dates." },
               { author: holder, text: "The autumn dates have moved." }] } }),
-        row("task/4", "task", { text: "Soil readings", state: { key: "views.task.returning" },
+        row("task/4", "task", { text: "Soil readings (#4)", state: { key: "views.task.returning" },
           task: { ...task, brief: "Add the latest soil readings to the log." } }),
-        row("task/3", "task", { text: "整理花园笔记", state: { key: "views.task.waiting" },
-          wait: { key: "views.task.wait", args: { tasks: "Soil readings" } },
-          task: { ...task, brief: "请保留温室记录。", after: { key: "views.task.after", args: { task: "Soil readings" } } } }),
-        row("task/1", "task", { text: "Irrigation log", state: { key: "views.task.done" },
+        row("task/3", "task", { text: "整理花园笔记 (#3)", state: { key: "views.task.waiting" },
+          wait: { key: "views.task.wait", args: { tasks: "Soil readings (#4)" } },
+          task: { ...task, brief: "请保留温室记录。", after: { key: "views.task.after", args: { task: "Soil readings (#4)" } } } }),
+        row("task/1", "task", { text: "Irrigation log (#1)", state: { key: "views.task.done" },
           task: { ...task, brief: "Record the latest readings." } }));
     }
     for (const receipt of selected ? receipts.filter(r => r.card.session === session) : receipts.slice(0, 1))
