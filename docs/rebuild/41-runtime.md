@@ -336,8 +336,11 @@ them on. The driver suppresses automatic compaction where possible. When the pro
 the driver reports `ProviderCompacted` and the runtime retires the mark. The runtime owns retries and restarts.
 
 `Open` receives `RunStart` with cast, harness, folder, environment, seed, mark and offered
-doors. `RunDoor.cs` extracts `result` for hand-back, the argument object for questions and
-helpers, and `input` for other text doors. The driver's only route to Hal is the machine
+doors. [RunDoor](../../src/Daoris.Runtime/RunDoor.cs) supplies the declaration's description
+and argument schema, with a default description when omitted. `ReadInput` checks a typed
+door's arguments against its schema and returns the raw JSON object for the act body.
+Without a schema a text door takes just the string field `input`. Hand-back takes `result`
+and questions and helpers take their own checked objects. The driver's only route to Hal is the machine
 the life supplies for this opening. `RunMachine.cs` settles launches through Hal, opens each registered group and starts
 in it through the consumer. Closing bars more starts. The runtime can end the group
 through its own handle even when the consumer is gone. Program streams stay off the

@@ -59,6 +59,15 @@ public sealed class ContextTests
     }
 
     [Fact]
+    public void A_description_alone_keeps_the_single_text_argument_and_refuses_extra_fields()
+    {
+        var door = RunDoor.Of("note", new(Act("note"), DoorIs.Tool, Cell.Allow) { Description = "Record a note." });
+        Assert.Equal("Record a note.", door.Description);
+        Assert.Equal("go", door.ReadInput(JsonElement.Parse("""{"input":"go"}""")));
+        Assert.Throws<JsonException>(() => door.ReadInput(JsonElement.Parse("""{"input":"go","extra":false}""")));
+    }
+
+    [Fact]
     public void Assembly_puts_the_pins_first_and_counts_the_delivered_entries()
     {
         Entry[] entries = [new(1, Entry.Message, "道衍", From: Person), new(2, Entry.Said, "outside"), new(3, Entry.Brief, "build"),

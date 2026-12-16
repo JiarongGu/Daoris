@@ -4,37 +4,47 @@ using Daoris.Configuration;
 
 namespace Daoris.Runtime;
 
-/// <summary>Configuration declares the kind and rule. The runtime supplies the description and argument shape.</summary>
-public sealed record RunDoor(string Kind, string Description, string? InputField)
+/// <summary>The tool offered by both drivers and the reader for the same argument shape.</summary>
+public sealed record RunDoor
 {
-    bool StartsHelper { get; init; }
-    public JsonElement InputSchema => InputField is not null ? Text(InputField) : StartsHelper ? Helper.Schema : Question.Schema;
+    public string Kind { get; }
+    public string Description { get; }
+    public JsonElement InputSchema { get; }
+    readonly Func<JsonElement, string> read;
 
-    /// <summary>The driver puts this text in ActProposed.Input. The same text is the request body.</summary>
-    public string ReadInput(JsonElement arguments)
+    public RunDoor(string kind, string description, string field)
     {
-        if (InputField is null)
-        {
-            if (StartsHelper) Helper.Read(arguments);
-            else Question.Read(arguments);
-            return arguments.GetRawText();
-        }
-        if (arguments.ValueKind == JsonValueKind.Object && arguments.TryGetProperty(InputField, out var field)
-            && field.ValueKind == JsonValueKind.String)
-            return field.GetString()!;
-        throw new JsonException($"the call to {Kind} needs a string in {InputField}");
+        (Kind, Description, InputSchema) = (kind, description, Text(field));
+        read = args => args.ValueKind == JsonValueKind.Object && args.GetPropertyCount() == 1
+            && args.TryGetProperty(field, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()! : throw new JsonException($"the call to {kind} needs just one string field, {field}");
     }
+
+    RunDoor(string kind, string description, JsonElement schema, Action<JsonElement> validate)
+    {
+        (Kind, Description, InputSchema) = (kind, description, schema);
+        read = args =>
+        {
+            validate(args);
+            return args.GetRawText();
+        };
+    }
+
+    /// <summary>Return the act body or throw a JsonException for the driver to answer as a refusal.</summary>
+    public string ReadInput(JsonElement arguments) => read(arguments);
 
     internal static ImmutableSortedDictionary<string, RunDoor> Offered(Given given) => given.OfferedDoors()
         .ToImmutableSortedDictionary(pair => pair.Key, pair => Of(pair.Key, pair.Value), StringComparer.Ordinal);
 
     public static RunDoor Of(string name, Door door) => name switch
     {
-        Session.HandBack => new(door.Kind, "End the session and hand back the result.", "result"),
-        Session.Ask => new(door.Kind, "Ask a role or one session by a take-by deadline. Returns the question id immediately.", null),
-        Session.HelperStart => new(door.Kind, "Start a helper with its own brief. Returns its session id now and its result as later input.", null)
-            { StartsHelper = true },
-        _ => new(door.Kind, $"Send a text request to {name}.", "input"),
+        Session.HandBack => new(door.Kind, door.Description ?? "End the session and hand back the result.", "result"),
+        Session.Ask => new(door.Kind, door.Description ?? "Ask a role or one session by a take-by deadline. Returns the question id immediately.",
+            Question.Schema, args => Question.Read(args)),
+        Session.HelperStart => new(door.Kind, door.Description ?? "Start a helper with its own brief. Returns its session id now and its result as later input.",
+            Helper.Schema, args => Helper.Read(args)),
+        _ when door.Input is { } schema => new(door.Kind, door.Description ?? $"Call {name}.", schema, door.ValidateInput),
+        _ => new(door.Kind, door.Description ?? $"Send a text request to {name}.", "input"),
     };
 
     static JsonElement Text(string field) => JsonSerializer.SerializeToElement(new
