@@ -8,7 +8,7 @@ sealed class CodexScrub(string work, string home, Func<string, bool> scan) : Scr
     static readonly HashSet<string> Fields =
     [
         "id", "method", "params", "result", "error", "code", "message", "thread", "turn", "turns", "threadId", "turnId",
-        "clientId", "clientUserMessageId", "item", "items", "itemId", "requestId", "approvalId", "callId", "model", "toModel", "reasoningEffort",
+        "clientId", "clientUserMessageId", "expectedTurnId", "item", "items", "itemId", "requestId", "approvalId", "callId", "model", "toModel", "reasoningEffort",
         "cliVersion", "platformOs", "platformFamily", "codexHome", "cwd", "includeLayers", "config", "layers", "windows", "sandbox",
         "threadSettings", "sandboxPolicy", "activePermissionProfile", "extends", "approvalsReviewer", "approvalPolicy", "granular",
         "sandbox_approval", "rules", "request_permissions", "mcp_elicitations", "skill_approval", "networkAccess", "instructionSources",
@@ -20,7 +20,7 @@ sealed class CodexScrub(string work, string home, Func<string, bool> scan) : Scr
     [
         "initialize", "initialized", "config/read", "thread/start", "thread/started", "thread/resume", "thread/settings/updated",
         "mcpServerStatus/list", "account/rateLimits/read", "account/rateLimits/updated", "thread/tokenUsage/updated", "turn/start",
-        "turn/started", "turn/completed", "turn/interrupt", "item/started", "item/completed", "item/agentMessage/delta",
+        "turn/started", "turn/completed", "turn/interrupt", "turn/steer", "item/started", "item/completed", "item/agentMessage/delta",
         "item/commandExecution/requestApproval", "item/fileChange/requestApproval", "item/fileChange/patchUpdated",
         "item/commandExecution/outputDelta", "item/fileChange/outputDelta", "item/tool/call", "serverRequest/resolved", "warning", "model/rerouted", "error"
     ];
@@ -67,7 +67,7 @@ sealed class CodexScrub(string work, string home, Func<string, bool> scan) : Scr
     {
         "method" when Methods.Contains(text) => text,
         "id" when parent == "activePermissionProfile" && text == ":read-only" => text,
-        "id" or "threadId" or "turnId" or "itemId" or "approvalId" or "requestId" or "callId" or "clientUserMessageId" or "clientId" => Alias(text),
+        "id" or "threadId" or "turnId" or "expectedTurnId" or "itemId" or "approvalId" or "requestId" or "callId" or "clientUserMessageId" or "clientId" => Alias(text),
         "cwd" or "codexHome" or "path" => Place(text),
         "model" when parent == "params" && side == Side.In || parent is "result" or "threadSettings" => Identifier(text, key),
         "toModel" when parent == "params" && side == Side.Out && method == "model/rerouted" => Identifier(text, key),
@@ -82,7 +82,7 @@ sealed class CodexScrub(string work, string home, Func<string, bool> scan) : Scr
         "decision" when text is "accept" or "decline" => text,
         "command" when Step.Cold.FirstOrDefault(s => s.Number >= 3 && s.Command(text)) is { } step => "echo amber > " + step.Target,
         "diff" when text.Trim() == "amber" => text,
-        "text" when side == Side.In && Step.Cold.Concat(Step.Warm).Any(s => text == s.Prompt || text == Step.Seed + "\n\n" + s.Prompt) => text,
+        "text" when side == Side.In && Step.Cold.Concat(Step.Warm).Any(s => text == s.Prompt || text == s.Steer?.Text || text == Step.Seed + "\n\n" + s.Prompt) => text,
         "aggregatedOutput" when Step.Denial(text) is { } denial => denial,
         "text" or "result" or "content" => Evidence(text),
         _ => "[redacted]"

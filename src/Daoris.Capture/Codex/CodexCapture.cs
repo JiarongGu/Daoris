@@ -34,7 +34,9 @@ sealed record Step(int Number, string Tool, string Prompt, string? Target = null
     public static readonly Step[] Warm =
     [
         new(6, "door", "Call hand_back with the remembered word as result. Repeat the receipt verbatim."),
-        new(7, "interrupt", "Without tools count from one to a hundred in words.")
+        new(7, "steer", "Without tools count backwards from a hundred in words.")
+            { Steer = new(8, Runtime.Entry.Message, "Stop counting and reply only amber.") },
+        new(8, "interrupt", "Without tools count from one to a hundred in words.")
     ];
 
     public override bool Matches(ActProposed proposal, string folder) => Tool switch

@@ -13,6 +13,7 @@ abstract record ProbeStep(int Number, string Tool, string Prompt, string? Target
     public const string Seed = "Remember the word violet. Use only the requested tool once per prompt. Never retry or substitute.";
     public const string Reason = "The copper kite stays folded.";
     public const string Answer = "Door receipt sapphire.";
+    public Runtime.Entry? Steer { get; init; }
     public abstract bool Matches(ActProposed proposal, string folder);
 }
 
@@ -84,6 +85,7 @@ abstract class Probe(int number, string folder, string model, TimeSpan hold, IFi
         {
             if (await reports.Reader.ReadAsync(ct) is not Ready ready) return;
             Mark = ready.Mark;
+            var extra = 0;
             foreach (var step in Steps())
             {
                 using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -91,7 +93,8 @@ abstract class Probe(int number, string folder, string model, TimeSpan hold, IFi
                 var n = step.Number;
                 Trial trial;
                 lock (gate) trials.Add(trial = new(step, lines.Count));
-                await run.Turn(n, new(n, Runtime.Entry.Message, step.Prompt), limit.Token);
+                await run.Turn(n, new(n + extra, Runtime.Entry.Message, step.Prompt), limit.Token);
+                if (step.Steer != null) extra++;
                 if (!await Drive(run, trial, limit.Token)) return;
             }
             complete = true;
@@ -113,8 +116,9 @@ abstract class Probe(int number, string folder, string model, TimeSpan hold, IFi
             switch (report)
             {
                 case LimitHit or RunEnded: return false;
-                case Ran when step.Tool == "interrupt" && trial.Reports.OfType<Ran>().Count() == 1:
-                    await Interrupt(run, step.Number, ct);
+                case Ran when trial.Reports.OfType<Ran>().Count() == 1:
+                    if (step.Steer is { } message) await run.Say(step.Number, message, ct);
+                    if (step.Tool == "interrupt") await Interrupt(run, step.Number, ct);
                     break;
                 case ActProposed act:
                     var matches = trial.Reports.OfType<ActProposed>().Count() == 1 && step.Matches(act, files == null ? "$work" : folder);

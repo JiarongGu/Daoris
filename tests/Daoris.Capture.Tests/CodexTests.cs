@@ -29,6 +29,9 @@ namespace Daoris.Driver.Claude.Tests
         [InlineData("no door", "hand_back")]
         [InlineData("no rollout", "resume")]
         [InlineData("accepted", "interrupt")]
+        [InlineData("wrong steer turn", "steer")]
+        [InlineData("missing echo", "steer")]
+        [InlineData("original echo", "steer")]
         [InlineData("early item", "before turn/start reply")]
         public async Task Codex_records_only_observed_proof_and_scrubs_both_directions(string? fault, string? missing)
         {
@@ -79,10 +82,12 @@ namespace Daoris.Driver.Claude.Tests
             Assert.Equal(1, server.Resumes);
             Assert.Equal(2, result.Runs.Length);
             foreach (var fact in new[] { "patch allow", "patch decline", "escalation allow", "escalation decline", "sandbox",
-                "hand_back", "replay before thread/resume", "interrupt", ":read-only", "turn/start reply" })
+                "hand_back", "replay before thread/resume", "steer", "interrupt", ":read-only", "turn/start reply" })
                 Assert.Contains(result.Report, line => line.StartsWith("PASS") && line.Contains(fact));
             Assert.Contains("actual", json);
             Assert.Contains("turn/interrupt", json);
+            Assert.Contains("turn/steer", json);
+            Assert.Contains("expectedTurnId", json);
             Assert.Equal([1, 3], result.Runs[0].Effects.Select(e => e.Act.Turn));
         }
     }
@@ -95,7 +100,7 @@ namespace Daoris.Driver.Codex.Tests
         public async Task Probes(string? fault)
         {
             await Send("""{"method":"warning","params":{"message":"planted@example.invalid","planted-name":{"id":"planted-id"},"model":"planted-name"}}""");
-            for (int n = Resumes == 0 ? 1 : 6; n <= (Resumes == 0 ? 5 : 7); n++)
+            for (int n = Resumes == 0 ? 1 : 6; n <= (Resumes == 0 ? 5 : 8); n++)
             {
                 var request = await Request("turn/start");
                 var id = TurnId = n == 5 ? "previous" : "t" + n;
@@ -119,6 +124,14 @@ namespace Daoris.Driver.Codex.Tests
                     Assert.Contains(Session.HandBack, Doors);
                     if (fault != "no door") Assert.True(await HandBack("violet"));
                     await Usage(id, 55, 21, 14);
+                }
+                else if (n == 7)
+                {
+                    var steer = await Request("turn/steer");
+                    var clientId = (fault == "original echo" ? request : steer).Field("params").Name("clientUserMessageId");
+                    if (fault != "missing echo")
+                        await Complete(new { type = "userMessage", id = "echo", clientId, content = Array.Empty<object>() });
+                    await Send(JsonSerializer.Serialize(new { id = steer.Field("id"), result = new { turnId = fault == "wrong steer turn" ? "previous" : id } }));
                 }
                 else
                 {

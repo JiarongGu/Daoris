@@ -279,6 +279,7 @@ The [findings](../../src/Daoris.Capture/Codex/CodexFindings.cs) cite one-based w
 | Resumed tools | Offer `hand_back` only on cold start. Check the same thread, suffix alone and a successful call and answer using the word from the seed after resume. |
 | Replay | Identify a cold turn's cumulative usage by thread and historical turn id. Locate replay against the resume reply and first start request, reply and completion. Check the first resumed turn has a usage baseline. |
 | Turn ordering | Locate `turn/started`, the first item and the matching start reply for each turn. Flag a started turn and item both preceding the reply. A missing observation cannot establish the order. |
+| Steering | After the first `Ran`, send `Say`. Match the reply's `turnId` to the active turn, the user item's `clientId` to the fresh steer id and the single `SayTaken` to the entry. |
 | Interrupt | During the last turn deliberately name a completed turn on the same thread. Check for an error reply and record the running turn's outcome. This probes stale-id rejection. A rejection for the actual live id remains unproven. |
 
 Keep `thread.cliVersion`, the reported model, launch arguments, decisions, effects and wire order.

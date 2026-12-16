@@ -81,6 +81,7 @@ sealed class CodexFindings() : Findings("Codex")
             switch (trial.Step.Tool)
             {
                 case "door": Door(rows, trial, start); break;
+                case "steer": Steer(rows, trial, start, turn, end); break;
                 case "interrupt": Interrupt(rows, turn, end); break;
                 default: Write(rows, trial, evidence, sandbox, turn); break;
             }
@@ -116,6 +117,20 @@ sealed class CodexFindings() : Findings("Codex")
             && acts is [var act] && trial.Step.Matches(act, "") && call?.Params?["tool"]?.ToString() == Session.HandBack
             && answer?.Result?["success"]?.ToString() == "true" && answer.Result["contentItems"]?[0]?["text"]?.ToString() == Step.Answer;
         Check(ok, $"resumed hand_back recalled the seed with suffix alone, call/answer lines {call?.Line}/{answer?.Line}");
+    }
+
+    void Steer(Rpc[] rows, Trial trial, Rpc? start, string? turn, Rpc? end)
+    {
+        var call = rows.FirstOrDefault(f => f.Sent && f.Method == "turn/steer");
+        var reply = call?.Reply(rows);
+        var client = call?.Params?["clientUserMessageId"]?.ToString();
+        var echo = rows.FirstOrDefault(f => !f.Sent && f.Method is "item/started" or "item/completed"
+            && f.Turn == turn && f.Item?["type"]?.ToString() == "userMessage" && f.Item["clientId"]?.ToString() == client);
+        Check(turn != null && call?.Params?["expectedTurnId"]?.ToString() == turn && call.Params["threadId"]?.ToString() == thread
+            && client is { Length: > 0 } && client != start?.Params?["clientUserMessageId"]?.ToString()
+            && call.Line < echo?.Line && echo.Line < end?.Line && reply?.Result?["turnId"]?.ToString() == turn
+            && trial.Reports.OfType<SayTaken>().ToArray() is [var taken] && taken.Entry == trial.Step.Steer!.N,
+            $"steer reply names the live turn and echo matches the client, request/reply/echo lines {call?.Line}/{reply?.Line}/{echo?.Line}");
     }
 
     void Interrupt(Rpc[] rows, string? turn, Rpc? end)
