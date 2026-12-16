@@ -212,11 +212,16 @@ public sealed class SessionTests
     {
         await using var rig = await Rig.Open();
         await rig.Served(Prepare, Builder);
-        await using var session = rig.Kernel.Attach(Assert.Single(rig.Opened()).Id);
-        var replace = new Message(Kinds.ConsumerAttrs, "s") { Body = $$"""{"consumer":{{session.Consumer}},"attrs":{"session":"other"} }""" };
+        var consumer = Assert.Single(rig.Opened());
+        await using var session = rig.Kernel.Attach(consumer.Id);
+        var attrs = consumer.Attrs.With("session", "other");
+        var replace = new Message(Kinds.ConsumerAttrs, "s") { Body = $$"""{"consumer":{{consumer.Id}},"attrs":{{attrs.ToJson()}} }""" };
         Assert.Equal(Verdict.Denied, (await session.SendAsync(replace)).Verdict);
         Assert.Equal(Verdict.Denied, (await rig.Runtime.SendAsync(replace)).Verdict);
         Assert.Equal(Verdict.Admitted, (await rig.Config.SendAsync(replace)).Verdict);
+        var dropPlace = replace with { Body = $$"""{"consumer":{{consumer.Id}},"attrs":{"session":"other"} }""" };
+        Assert.Equal(Verdict.Denied, (await rig.Config.SendAsync(dropPlace)).Verdict);
+        Assert.Equal(attrs, Assert.Single(rig.Opened()).Attrs);
     }
 
     [Theory]

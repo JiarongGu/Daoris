@@ -434,6 +434,7 @@ export interface Requested {
   parent?: Parent;
   place: Place;
   readOnly: boolean;
+  readerDoors: string[];
   role: string;
   session: string;
 }

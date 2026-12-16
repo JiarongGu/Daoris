@@ -9,7 +9,7 @@ function row(id: string, kind: string, fields: Partial<Row> = {}): Row {
   return { id, kind, words: { key: "views." + kind }, version: 1, children: [], acts: [], at, since: at, evidence: { seq: 9 }, ...fields };
 }
 function session(session: string, brief: string, latest: string, section: SessionSection, state: string): Row {
-  const request = { session, role: "reviewer", brief, folder: "/work/garden", place: { names: [] }, readOnly: false };
+  const request = { session, role: "reviewer", brief, folder: "/work/garden", place: { names: [] }, readOnly: false, readerDoors: [] };
   return row("session/" + session, "session", {
     text: brief, latest, folder: request.folder, section, detail: { key: "views.state." + state },
     evidence: { seq: 14, request, resolved: orchard, attemptNumber: 1, profileHash: "e8c101", givenHash: "c615d7" },
