@@ -51,14 +51,9 @@ public sealed class AskTests
         await using var agent = await Session(rig);
         await agent.SendAsync(Act);
         var card = await rig.Asked();
-        var answering = rig.Store.Hold(c => c.Closed.ContainsKey(card.Message.Message.Re!.Value));
+        var answering = rig.Store.Committed(c => c.Closed.ContainsKey(card.Message.Message.Re!.Value));
         if (held) rig.Platform.FailNextRead("machine.json");
-        try
-        {
-            await rig.Answer(card, "always", "machine");
-            await answering;
-        }
-        finally { rig.Store.Go(); }
+        await rig.Answer(card, "always", "machine");
         Assert.Equal(Kinds.Released, (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Message.Kind);
         var reply = Assert.Single((await answering).Messages, m => m.Message.Kind == Grant && m.Message.Re == card.Message.Seq).Message;
         Assert.Null(reply.Key);
@@ -126,14 +121,9 @@ public sealed class AskTests
         await agent.SendAsync(Act);
         var card = await rig.Asked();
         var gate = card.Message.Message.Re!.Value;
-        var denied = rig.Store.Hold(c => c.Messages.Any(m => m.Message.Kind == Grant));
-        try
-        {
-            await rig.Answer(card, "always", "machine");
-            await denied;
-            rig.Clock.Now = expires;
-        }
-        finally { rig.Store.Go(); }
+        var denied = rig.Store.Committed(c => c.Messages.Any(m => m.Message.Kind == Grant), _ => rig.Clock.Now = expires);
+        await rig.Answer(card, "always", "machine");
+        await denied;
         Assert.Equal(Kinds.Released, (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Message.Kind);
         var answer = rig.Store.Ending(gate)!.Reply!;
         var grant = Assert.Single(rig.Store.Broadcasts(0, long.MaxValue), row => row.Kind == Grant);
@@ -294,13 +284,11 @@ public sealed class AskTests
         await using var rig = await Running(lease: lease);
         await using var agent = await Session(rig);
         var half = rig.Clock.Now + lease / 2;
-        var committing = rig.Store.Hold(c => c.Taken.Any(t => t.Group == group));
-        await agent.SendAsync(Act);
-        await committing;
-        rig.Clock.Now = half - FakeClock.Retry;
-        rig.Store.Go();
+        var taken = rig.Store.Committed(c => c.Taken.Any(t => t.Group == group), _ => rig.Clock.Now = half - FakeClock.Retry);
+        await agent.SendAsync(Act).WaitAsync(Patience.Token);
+        await taken;
         await rig.Asked();
-        await rig.Served(Explain, "role=builder");
+        await rig.Clock.UntilWaiting(half, Patience.Token);
         Assert.Equal(half, rig.Clock.NextDue);
     }
 
@@ -455,7 +443,7 @@ public sealed class AskTests
         var sent = await agent.SendAsync(Act);
         var card = (await rig.Window.ReadAsync().WaitAsync(Patience.Token))!;
         var gate = card.Message.Message.Re!.Value;
-        var released = rig.Store.Hold(c => c.Untaken.Any(t => t.Seq == gate));
+        var released = rig.Store.Committed(c => c.Untaken.Any(t => t.Seq == gate));
 
         // Commit in order before the cancellation callback can withdraw the window request.
         using var unit = agent.BeginUnit();
@@ -464,12 +452,8 @@ public sealed class AskTests
         {
             Attrs = Attrs.None.With("answer", "always").With("scope", "machine"),
         }, rig.Window);
-        try
-        {
-            Assert.All(await unit.CommitAsync().WaitAsync(Patience.Token), result => Assert.Equal(Verdict.Admitted, result.Verdict));
-            await released;
-        }
-        finally { rig.Store.Go(); }
+        Assert.All(await unit.CommitAsync().WaitAsync(Patience.Token), result => Assert.Equal(Verdict.Admitted, result.Verdict));
+        await released;
         await rig.Served(Explain, "role=builder");
         Assert.DoesNotContain(rig.Store.Load().Takes, t => t.Seq == gate);
         Assert.Null(await rig.Files.ReadAsync(FilePath.Parse(Rig.Home) / Scope.Machine.File(grants: true)));
@@ -488,16 +472,12 @@ public sealed class AskTests
         var card = await rig.Asked();
         var gate = card.Message.Message.Re!.Value;
         // Withdraw at the profile switch so the ask has ended by the time reload reports the change.
-        var answered = rig.Store.Hold(c => during ? c.Consumers.Any(a => a.Id == agent.Consumer) : c.Closed.ContainsKey(gate));
-        Task<Sent> withdrawal;
-        try
-        {
-            await rig.Answer(card, "always", "machine");
-            await answered;
-            withdrawal = agent.SendAsync(new Message(Kinds.Withdraw, "work") { Body = $$"""{"seq":{{sent.Seq}}}""" });
-        }
-        finally { rig.Store.Go(); }
-        Assert.Equal(during ? Verdict.Admitted : Verdict.Denied, (await withdrawal.WaitAsync(Patience.Token)).Verdict);
+        Task<Sent>? withdrawal = null;
+        var answered = rig.Store.Committed(c => during ? c.Consumers.Any(a => a.Id == agent.Consumer) : c.Closed.ContainsKey(gate),
+            _ => withdrawal = agent.SendAsync(new Message(Kinds.Withdraw, "work") { Body = $$"""{"seq":{{sent.Seq}}}""" }));
+        await rig.Answer(card, "always", "machine");
+        await answered;
+        Assert.Equal(during ? Verdict.Admitted : Verdict.Denied, (await withdrawal!.WaitAsync(Patience.Token)).Verdict);
         await rig.Served(Explain, "role=builder");
         var record = rig.Record();
         var grant = Assert.Single(record, m => m.Message.Kind == Grant && m.Message.Re == card.Message.Seq);

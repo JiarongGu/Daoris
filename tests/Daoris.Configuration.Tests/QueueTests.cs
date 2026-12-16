@@ -71,15 +71,10 @@ public sealed class QueueTests
         await using var rig = await Running();
         var sessions = new Sessions(rig.Config, FakeClock.Lease);
         using var until = new CancellationTokenSource();
-        var declaring = rig.Store.Hold(c => c.Messages.Any(m => m.Message.Kind == Kinds.GroupCreate));
+        var declaring = rig.Store.Committed(c => c.Messages.Any(m => m.Message.Kind == Kinds.GroupCreate), _ => until.Cancel());
         var changed = SettingsFile.Read(Host.Wiring.Core, Reviews.Replace(Work, "work.other@1"), Scope.Machine);
         var opening = sessions.DeclareAsync([changed], until.Token);
-        try
-        {
-            await declaring;
-            until.Cancel();
-        }
-        finally { rig.Store.Go(); }
+        await declaring;
         var failure = await Record.ExceptionAsync(() => opening.WaitAsync(Patience.Token));
         Assert.DoesNotContain(rig.Record(), m => m.Message.Kind == Rejected);
         Assert.IsAssignableFrom<OperationCanceledException>(failure);

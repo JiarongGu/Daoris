@@ -16,7 +16,7 @@ namespace Daoris.Configuration.Tests;
 /// platform's stand-ins. The tests make the runtime's calls and answer at the window.</summary>
 sealed class Rig : IAsyncDisposable
 {
-    public const string Home = "/daoris";
+    public const string Home = "/agent-home";
 
     readonly Channel<WindowAsk> offered = Channel.CreateUnbounded<WindowAsk>();
     WindowAsks? asks;
@@ -155,19 +155,21 @@ sealed class Rig : IAsyncDisposable
         return answer.Reply?.Message ?? throw new XunitException($"{kind} was answered {answer.Word}: {answer.Reason}");
     }
 
-    /// <summary>The runtime's call, withdrawn once configuration has taken it and before it answers: the take's commit is held while the withdrawal is asked,
-    /// so it is stepped first.</summary>
+    /// <summary>Queue the withdrawal as the take commits, before the kernel can wake configuration.</summary>
     public Task<Answer> Withdrawn(string kind, string attrs) => Withdrawn(Request(kind, attrs));
 
     public async Task<Answer> Withdrawn(Message request)
     {
-        var taken = Store.Hold(c => c.Taken.Any(t => t.Taker == Config.Consumer));
+        Task<Sent>? withdrawing = null;
+        var taken = Store.Committed(c => c.Taken.Any(t => t.Taker == Config.Consumer), changes =>
+        {
+            var seq = changes.Taken.First(t => t.Taker == Config.Consumer).Seq;
+            withdrawing = Runtime.SendAsync(new Message(Kinds.Withdraw, "kernel") { Body = JsonSerializer.Serialize(new { seq }) });
+        });
         var call = Runtime.CallAsync(request).WaitAsync(Patience.Token);
         if (await Task.WhenAny(taken, call) != taken) throw new XunitException($"{request.Kind} was answered {(await call).Word} before configuration took it");
-        var seq = (await taken).Taken.First(t => t.Taker == Config.Consumer).Seq;
-        var withdrawing = Runtime.SendAsync(new Message(Kinds.Withdraw, "kernel") { Body = JsonSerializer.Serialize(new { seq }) });
-        Store.Go();
-        await withdrawing;
+        await taken;
+        await withdrawing!.WaitAsync(Patience.Token);
         return await call;
     }
 
@@ -200,21 +202,24 @@ sealed class Rig : IAsyncDisposable
         if (ownsStore) Store.Dispose();
     }
 
-    /// <summary>The record, holding the first commit the one hold picks until the test lets it go, as a slow disk would (what is asked meanwhile is stepped
-    /// after it), and refusing the first commit the one refusal picks, as a full disk would.</summary>
+    /// <summary>Observe one commit before its readers wake, or refuse one as a full disk would.</summary>
     public sealed class Held : CommitStore
     {
-        readonly TaskCompletionSource<Changes> reached = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        readonly TaskCompletionSource go = new();
-        Func<Changes, bool>? which, refusing;
+        Func<Changes, bool>? refusing;
+        Action<Changes>? observe;
 
-        public Task<Changes> Hold(Func<Changes, bool> pick)
+        public Task<Changes> Committed(Func<Changes, bool> pick, Action<Changes>? during = null)
         {
-            Volatile.Write(ref which, pick);
+            var reached = new TaskCompletionSource<Changes>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Volatile.Write(ref observe, changes =>
+            {
+                if (!pick(changes)) return;
+                observe = null;
+                try { during?.Invoke(changes); reached.SetResult(changes); }
+                catch (Exception error) { reached.SetException(error); }
+            });
             return reached.Task.WaitAsync(Patience.Token);
         }
-
-        public void Go() => go.TrySetResult();
 
         public void Refuse(Func<Changes, bool> pick) => Volatile.Write(ref refusing, pick);
 
@@ -229,8 +234,8 @@ sealed class Rig : IAsyncDisposable
         {
             if (Volatile.Read(ref refusing) is { } refuse && refuse(changes) && Interlocked.CompareExchange(ref refusing, null, refuse) == refuse)
                 throw new IOException("the disk is full");
-            if (Volatile.Read(ref which) is { } pick && pick(changes) && reached.TrySetResult(changes)) go.Task.Wait(Patience.Span);
             base.Commit(changes);
+            Volatile.Read(ref observe)?.Invoke(changes);
         }
     }
 }
