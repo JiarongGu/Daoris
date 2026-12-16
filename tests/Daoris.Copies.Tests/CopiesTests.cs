@@ -566,7 +566,7 @@ public sealed class CopiesTests : IAsyncLifetime
     Func<CancellationToken, Task>? holdMerge;
 
     [Fact]
-    public async Task A_squash_already_on_the_line_differs_from_an_empty_task()
+    public async Task An_identical_result_before_launch_is_nothing_to_land_even_with_a_different_candidate()
     {
         await Close();
         await Open(work: true);
@@ -574,7 +574,9 @@ public sealed class CopiesTests : IAsyncLifetime
         changed = "src/a";
         merged = "landed";
         var proof = await new CopyClient(delivery).PrepareAsync(copy.Id, Change, Earlier, new([], []), "already", By, Until);
-        Assert.Equal("landed", proof.State);
+        Assert.Equal("notLanded", proof.State);
+        Assert.Null((await Give(copy)).Pending);
+        Assert.Contains("refs/heads/" + copy.Branch, branches.Keys);
     }
 
     [Theory]
@@ -641,6 +643,7 @@ public sealed class CopiesTests : IAsyncLifetime
                     value.Contains("refs/heads/main") ? merged is null ? Tip : Earlier :
                     value.StartsWith(Change, StringComparison.Ordinal) && changed != "" ? Content : Tip;
                 break;
+            case ["merge-base", "--is-ancestor", ..] when changed is not null: return 1;
             case ["merge-base", ..] when changed is not null: output = Tip; break;
             case ["diff", ..] when changed is not null: output = changed.Length == 0 ? "" : changed + "\0"; break;
             case ["merge-tree", ..]:

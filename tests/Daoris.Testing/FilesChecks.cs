@@ -34,6 +34,23 @@ public abstract class FilesChecks
     }
 
     [Fact]
+    public async Task Only_one_writer_can_hold_a_new_file_and_its_release_cannot_end_a_later_hold()
+    {
+        var (files, root) = Open();
+        var path = root / "land.lock";
+        using var first = files.TryHold(path, Bytes("first"));
+        Assert.NotNull(first);
+        Assert.Null(files.TryHold(path, Bytes("other")));
+        Assert.Equal(Bytes("first"), await files.ReadAsync(path));
+        first.Dispose();
+        Assert.Null(await files.StatAsync(path));
+        using var next = files.TryHold(path, Bytes("next"));
+        Assert.NotNull(next);
+        first.Dispose();
+        Assert.Equal(Bytes("next"), await files.ReadAsync(path));
+    }
+
+    [Fact]
     public async Task A_whole_write_reads_back_and_the_next_replaces_it()
     {
         var (files, root) = Open();

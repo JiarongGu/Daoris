@@ -10,8 +10,16 @@ namespace Daoris.Land.Windows.Tests;
 
 public sealed class LandingTest
 {
-    [Fact]
-    public async Task Only_the_resolved_tree_is_proved_after_a_squash_and_the_task_branch_is_then_retired()
+    [Theory]
+    [InlineData("squash")]
+    [InlineData("revert")]
+    [InlineData("resubmit")]
+    [InlineData("conflict")]
+    [InlineData("reorder")]
+    [InlineData("daoris.json")]
+    [InlineData("daoris.lock")]
+    [InlineData("generated.g")]
+    public async Task Landing_judges_the_result_against_the_line_and_retires_only_a_proven_tip(string scenario)
     {
         using var scratch = new Scratch("land ");
         var root = new WindowsPaths().FromSystem(scratch.Path);
@@ -33,19 +41,24 @@ public sealed class LandingTest
             Assert.True((await tree.Exited.WaitAsync(ct)).Code == 0, await errors);
             return (await output).TrimEnd('\r', '\n');
         }
+        async Task<string> Commit(FilePath folder, string label)
+        {
+            await Git(folder, "add", ".");
+            await Git(folder, "commit", "-m", label);
+            return await Git(folder, "rev-parse", "HEAD");
+        }
         async Task<string> Edit(FilePath folder, string label, string rows)
         {
             await File.WriteAllTextAsync($"{folder}/report.g", label, ct);
             await File.WriteAllTextAsync($"{folder}/board", "| Id | Name |\n|---|---|\n" + rows, ct);
-            await Git(folder, "add", ".");
-            await Git(folder, "commit", "-m", label);
-            return await Git(folder, "rev-parse", "HEAD");
+            return await Commit(folder, label);
         }
         await files.CreateFolderAsync(repo);
         await Git(repo, "init", "-b", "main");
         await Git(repo, "config", "user.name", "Test");
         await Git(repo, "config", "user.email", "test@example.invalid");
-        await Edit(repo, "base", "| a | first |\n| b | second |\n");
+        await File.WriteAllTextAsync($"{repo}/template", "original\n", ct);
+        var basis = await Edit(repo, "base", "| a | first |\n| b | second |\n");
         using var store = new SqliteStore(":memory:");
         var clock = TimeProvider.System;
         await using var bus = Microkernel.Open(store, clock, new([Attrs.None, Attrs.None, Attrs.None.With("service", "work"),
@@ -59,19 +72,66 @@ public sealed class LandingTest
             var work = new CopyClient(Member(2));
             var delivery = new CopyClient(Member(3));
             var held = await work.TakeAsync(new(repo.Text, "1", "main"), "one", by, ct);
-            var candidate = await Edit(FilePath.Parse(held.Path), "task", "| a | first |\n| b | edited |\n");
+            var task = FilePath.Parse(held.Path);
+            var rules = new MergeRules(["*.g"], new() { ["board"] = "Id" });
+            Task<LandResult> Prepare(string commit, string line, string key = "plan") =>
+                delivery.PrepareAsync(held.Id, commit, line, rules, key, by, ct);
+            if (scenario is "daoris.json" or "daoris.lock" or "generated.g" or "reorder")
+            {
+                var line = basis;
+                if (scenario == "reorder")
+                    await Edit(task, "task", "| b | second |\n| a | first |\n");
+                else
+                {
+                    await Git(repo, "mv", "template", scenario);
+                    line = await Commit(repo, "rename on the line");
+                    await File.WriteAllTextAsync($"{task}/template", "edited\n", ct);
+                    await Commit(task, "change under the old name");
+                }
+                var tip = await Git(task, "rev-parse", "HEAD");
+                var plan = await Prepare(tip, line);
+                if (scenario.StartsWith("daoris.", StringComparison.Ordinal))
+                {
+                    Assert.Equal("person", plan.State);
+                    Assert.Equal([scenario], plan.Paths);
+                }
+                else Assert.Equal("notLanded", plan.State);
+                Assert.Equal(tip, await Git(task, "rev-parse", "HEAD"));
+                Assert.Equal(line, await Git(repo, "rev-parse", "main"));
+                return;
+            }
+            var candidate = await Edit(task, "task", "| a | first |\n| b | edited |\n");
             var head = await Edit(repo, "line", "| a | changed |\n| b | second |\n");
-            var ready = await delivery.PrepareAsync(held.Id, candidate, head, new(["*.g"], new() { ["board"] = "Id" }), "plan", by, ct);
+            var ready = await Prepare(candidate, head);
             Assert.True(ready.State == "ready", ready.Reason);
             Assert.Equal(head, await Git(repo, "rev-parse", "main"));
             Assert.Equal(ready.Commit, await Git(repo, "rev-parse", held.Branch!));
             Assert.Equal("line", await Git(repo, "show", $"{ready.Commit}:report.g"));
             Assert.EndsWith("| a | changed |\n| b | edited |", await Git(repo, "show", $"{ready.Commit}:board"));
+            Assert.Empty(await Git(task, "status", "--porcelain"));
             Assert.Equal("notLanded", (await delivery.LandedAsync(held.Id, ready.Commit, head, "before", by, ct)).State);
-            await Git(repo, "merge", "--squash", ready.Commit);
-            await Git(repo, "commit", "-m", "squashed");
-            Assert.NotEqual(ready.Commit, await Git(repo, "rev-parse", "HEAD"));
-            Assert.Equal("landed", (await delivery.LandedAsync(held.Id, ready.Commit, head, "after", by, ct)).State);
+            if (scenario == "conflict")
+            {
+                await Edit(repo, "line again", "| a | changed |\n| b | competing |\n");
+                var conflict = await delivery.LandedAsync(held.Id, ready.Commit, head, "after", by, ct);
+                Assert.Equal("unknown", conflict.State);
+                Assert.Equal(["board"], conflict.Paths);
+                return;
+            }
+            if (scenario == "squash")
+            {
+                await Git(repo, "merge", "--squash", ready.Commit);
+                await Git(repo, "commit", "-m", "squashed");
+                Assert.NotEqual(ready.Commit, await Git(repo, "rev-parse", "HEAD"));
+            }
+            else
+            {
+                await Git(repo, "merge", "--ff-only", ready.Commit);
+                if (scenario == "revert") await Git(repo, "revert", "--no-edit", "-m", "2", ready.Commit);
+            }
+            var proof = scenario == "resubmit" ? await Prepare(ready.Commit, ready.Commit, "again") :
+                await delivery.LandedAsync(held.Id, ready.Commit, head, "after", by, ct);
+            Assert.Equal("landed", proof.State);
             await work.ReturnAsync(held.Id, by, ct);
             Assert.Null((await work.ReturnAsync(held.Id, by, ct)).Pending);
             Assert.Empty(await Git(repo, "branch", "--list", held.Branch!));

@@ -15,7 +15,7 @@ namespace Daoris.Delivery.Tests;
 public sealed class DeliveryTests : IAsyncLifetime
 {
     readonly FakeClock clock = new();
-    readonly MemoryFiles files = new();
+    MemoryFiles files = new();
     readonly Record store = new();
     readonly CancellationTokenSource bound = new(TimeSpan.FromSeconds(20));
     CancellationToken Until => bound.Token;
@@ -158,6 +158,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         await serving.WaitAsync(Until);
         await work.SendAdmittedAsync(new("task.cancelled@1", "1") { Re = 11 });
         await Start(kernel.Attach(delivery.Consumer));
+        if (!proving) await SettlePreparation();
         Assert.Equal("stopped", (await Fact()).Body);
         Assert.True(call.Ended.IsCancellationRequested);
     }
@@ -189,6 +190,17 @@ public sealed class DeliveryTests : IAsyncLifetime
         await Answer(request, new { state, head, commit, tree, paths = new[] { "a b" } });
     }
 
+    async Task SettlePreparation()
+    {
+        var settled = Take("copies.settled@1");
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Until);
+        var premature = observe.ReadAsync(stop.Token);
+        Assert.Same(settled, await Task.WhenAny((Task)settled, premature).WaitAsync(Until));
+        stop.Cancel();
+        Assert.Null(await premature);
+        await Answer(await settled, new { });
+    }
+
     [Theory]
     [InlineData("landed", "landed", 7)]
     [InlineData("notLanded", "fix", 0)]
@@ -216,6 +228,51 @@ public sealed class DeliveryTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Two_homes_share_the_destination_lock_through_proof_and_the_recorded_outcome()
+    {
+        var other = new DeliveryTests { files = files };
+        await other.InitializeAsync();
+        try
+        {
+            string? token = null;
+            files.CreateFolder(FilePath.Parse("/work/.git"));
+            programs.Register("ship", (io, _) =>
+            {
+                token = io.Environment.GetValueOrDefault("DAORIS_LAND_LOCK");
+                return Task.FromResult(0);
+            });
+            await Submit(11);
+            await Pin(Auto);
+            await Prepared();
+            await Pin(Auto);
+            var witness = await Take(CopiesService.Landed);
+            Assert.False(string.IsNullOrEmpty(token));
+            var folder = FilePath.Parse("/work/.git/daoris-checks");
+            var held = Assert.Single(await files.ListAsync(folder).ToListAsync(Until));
+            Assert.Equal(token, JsonElement.Parse((await files.ReadAsync(held.Path, Until))!).GetProperty("token").GetString());
+            await other.Submit(12);
+            await other.Pin(Auto);
+            var retry = TimeSpan.FromMilliseconds(100);
+            await other.clock.UntilWaiting(other.clock.Now + retry, Until);
+            store.RollBack = m => m.Kind == DeliveryService.Finished;
+            await Answer(witness, new LandResult("landed", "abc", "abc", "tree", []));
+            await store.Lost.Task.WaitAsync(Until);
+            other.clock.Now += retry;
+            await other.clock.UntilWaiting(other.clock.Now + retry, Until);
+            Assert.DoesNotContain(other.store.Broadcasts(0, long.MaxValue), m => m.Kind == CopiesService.Prepare);
+            await clock.UntilWaiting(clock.Now + retry, Until);
+            clock.Now += retry;
+            Assert.Equal("landed", (await Fact()).Body);
+            await delivery.DisposeAsync();
+            await serving.WaitAsync(Until);
+            other.clock.Now += retry;
+            await other.Prepared("person");
+            Assert.Equal("person", (await other.Fact()).Body);
+        }
+        finally { await other.DisposeAsync(); }
+    }
+
+    [Fact]
     public async Task The_next_landing_waits_for_proof_and_a_stop_cancels_a_retried_preparation()
     {
         files.CreateFolder(FilePath.Parse("/work"));
@@ -229,9 +286,11 @@ public sealed class DeliveryTests : IAsyncLifetime
         await Answer(await Take(CopiesService.Candidate), new CandidateSource("def", "tree", "line-tip", Auto));
         await work.DeclareAndJoinAsync("wait", ["delivery.landing@1"], true, Until);
         while ((await work.ReadAsync(Until))!.Message.Message.Subject != "2") { }
+        await clock.UntilWaiting(clock.Now + TimeSpan.FromMilliseconds(100), Until);
         Assert.Single(store.Broadcasts(0, long.MaxValue), r => r.Kind == "copies.prepare@1");
         await Answer(prove, new { state = "landed", head = "abc", commit = "abc", tree = "tree", paths = Array.Empty<string>() });
         Assert.Equal("landed", (await Fact()).Body);
+        clock.Now += FakeClock.Retry;
         var lost = await Take("copies.prepare@1");
         await copies.Acknowledge(lost.Receipt, new(CopiesService.Refused, "held-2"));
         await clock.UntilWaiting(clock.Now + TimeSpan.FromMilliseconds(100), Until);
@@ -239,6 +298,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         var again = await Take("copies.prepare@1");
         Assert.NotEqual(lost.Message.Message.Key, again.Message.Message.Key);
         await work.SendAdmittedAsync(new("task.cancelled@1", "2") { Re = 12 });
+        await SettlePreparation();
         Assert.Equal("stopped", (await Fact()).Body);
         Assert.True(again.Ended.IsCancellationRequested);
     }

@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
-import { spawnSync } from "node:child_process";
+import childProcess, { spawnSync } from "node:child_process";
+import { syncBuiltinESMExports } from "node:module";
 import { join } from "node:path";
 import { land } from "../land.ts";
 import { check, runWithReceipt, steps } from "../rebuild-checks.ts";
@@ -62,6 +63,52 @@ test("expected mode never rebases and a partial expectation cannot select ordina
   assert.equal(cli.status, 2);
   assert.equal(land("rw/x", { main, expected: proof, checks: ok }).ok, false);
   assert.deepEqual(expected(main, tree), proof);
+});
+
+test("a rewind to another ancestor at the actual fast-forward cannot satisfy the old expectation", (t) => {
+  const { main, tree } = scratch();
+  const ancestor = git(main, "rev-parse", "HEAD");
+  git(main, "commit", "--allow-empty", "-m", "line");
+  git(tree, "merge", "--ff-only", "main");
+  commit(tree, "a.txt", "new", "task" + trailer);
+  const proof = expected(main, tree);
+  // Interpose on the timed runner only. Every Git operation, including the competing update, is real.
+  const spawn = childProcess.spawnSync;
+  let moved = false;
+  t.mock.method(childProcess, "spawnSync", (file, args, options) => {
+    if (!moved && args[2] === "git" && ["merge", "update-ref"].includes(args[3])) {
+      moved = true;
+      git(main, "update-ref", "refs/heads/main", ancestor, proof.head);
+    }
+    return spawn(file, args, options);
+  });
+  syncBuiltinESMExports();
+  t.after(() => { t.mock.restoreAll(); syncBuiltinESMExports(); });
+  const result = land("rw/x", { main, expected: proof, checks: ok });
+  assert.ok(moved);
+  assert.equal(result.ok, false);
+  assert.equal(git(main, "rev-parse", "main"), ancestor);
+  assert.equal(git(main, "status", "--porcelain"), "");
+});
+
+test("only the command admitted under Delivery's lock can use it and leaves it held through proof", () => {
+  const { main, tree } = scratch();
+  commit(tree, "a.txt", "new", "change" + trailer);
+  const proof = expected(main, tree);
+  const lock = JSON.stringify({ pid: process.pid, branch: "rw/x", token: "held" });
+  mkdirSync(join(landLock(main), ".."), { recursive: true });
+  writeFileSync(landLock(main), lock);
+  try {
+    process.env.DAORIS_LAND_LOCK = "another";
+    assert.equal(land("rw/x", { main, expected: proof, checks: ok }).ok, false);
+    process.env.DAORIS_LAND_LOCK = "held";
+    assert.equal(land("rw/x", { main, checks: ok }).ok, false);
+    const result = land("rw/x", { main, expected: proof, checks: ok });
+    assert.ok(result.ok, result.message);
+    assert.equal(readFileSync(landLock(main), "utf8"), lock);
+    assert.equal(git(main, "status", "--porcelain"), "");
+    assert.equal(git(main, "rev-parse", "main"), proof.candidate);
+  } finally { delete process.env.DAORIS_LAND_LOCK; }
 });
 
 test("a matching expectation cannot automate an empty or configuration change", () => {

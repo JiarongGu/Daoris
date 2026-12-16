@@ -28,4 +28,27 @@ public sealed class RuleTests
             Assert.Null(MergeRules.Rows("Unit", before, line, header + bad + "Tail\n"));
         Assert.Null(MergeRules.Rows("Unit", before, header + done, header + b.Replace("open", "other")));
     }
+
+    [Theory]
+    [InlineData(@"|a\|b|x|first|", @"|c\|b|y|second|")]
+    [InlineData("||x|same|", "||y|same|")]
+    public void Only_real_separators_count_before_the_id(string x, string y)
+    {
+        const string header = "|Label|Id|Note|\n|---|---|---|\n";
+        Assert.Equal(header + x + "\n" + y + "\n", MergeRules.Rows("Id", header, header + x + "\n", header + y + "\n"));
+    }
+
+    [Theory]
+    [InlineData("|too|many|fields|here|")]
+    [InlineData("|too|few|")]
+    [InlineData("|||missing id|")]
+    [InlineData(@"|x\|one|same|a|" + "\n" + @"|y\|two|same|b|")]
+    public void Ambiguity_in_any_input_is_a_conflict(string rows)
+    {
+        const string header = "|Label|Id|Note|\n|---|---|---|\n";
+        var bad = header + rows + "\n";
+        Assert.Null(MergeRules.Rows("Id", header, header, bad));
+        Assert.Null(MergeRules.Rows("Id", header, bad, header));
+        Assert.Null(MergeRules.Rows("Id", bad, header, header));
+    }
 }

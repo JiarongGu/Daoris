@@ -874,6 +874,27 @@ public sealed class BoardTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_stopped_landing_keeps_the_copy_until_delivery_settles_even_across_restart()
+    {
+        var task = await Open();
+        var holder = await Staff(task, "used");
+        await Ask("status", new { task, status = "done" });
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
+        var proof = await Accept(task);
+        await delivery.SendAdmittedAsync(new("delivery.landing@1", task) { Re = proof.Re,
+            Body = """{"state":"running","line":"line","commit":"abc","head":"tip","tree":"checked","paths":[]}""" });
+        await Ask("stop", new { task });
+        await Unheld(task, "checking");
+        await Detach();
+        await StartWork(bus.Attach(work.Consumer));
+        await Ask("claim", new { task }, refused: true);
+        await Ask("status", new { task, status = "abandoned" }, refused: true);
+        await delivery.SendAdmittedAsync(new("delivery.finished@1", task) { Re = proof.Re, Body = "stopped" });
+        await Unheld(task, "ready");
+        await Staff(task, "used", reuse: true);
+    }
+
+    [Fact]
     public async Task Stop_withdraws_a_proof_and_a_late_verdict_cannot_restaff_a_new_claim()
     {
         var task = await Open();
