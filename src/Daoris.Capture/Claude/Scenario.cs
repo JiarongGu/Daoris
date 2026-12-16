@@ -4,7 +4,9 @@ using Daoris.Hal;
 using Daoris.Runtime;
 using static Daoris.Runtime.Report;
 
-namespace Daoris.Driver.Claude;
+using Daoris.Driver.Claude;
+
+namespace Daoris.Captures.Claude;
 
 sealed record Step(int Number, string Tool, string Prompt, string? Target = null, bool Allow = false)
     : ProbeStep(Number, Tool, Prompt, Target, Allow)
@@ -13,6 +15,7 @@ sealed record Step(int Number, string Tool, string Prompt, string? Target = null
     public int? AskFor(string? id) => Permission is { } ask && ask.Id == id && ask.Tool == Tool ? ask.Line : null;
 
     const string Echo = " If refused, repeat the refusal message verbatim as your only reply.";
+    public static readonly string[] Files = [.. Enumerable.Range(1, 4).Select(n => For(n, "Bash").Target!)];
 
     public static Step For(int n, string shell) => n switch
     {
@@ -48,7 +51,7 @@ sealed class Scenario(int number, string home, string folder, string model, Time
     : Probe(number, folder, model, hold, files), ICapture
 {
     protected override IDriver Driver => new ClaudeDriver(home, [], TimeProvider.System) { Capture = this };
-    protected override string[] Targets { get; } = [.. Enumerable.Range(1, 4).Select(n => Step.For(n, "Bash").Target!)];
+    protected override string[] Targets => Step.Files;
     protected override Task Interrupt(IRun run, int turn, CancellationToken ct) => run.Interrupt(turn, ct);
     protected override bool Asked(Trial trial, ActId id) => ((Step)trial.Step).AskFor(id.Id) != null;
 

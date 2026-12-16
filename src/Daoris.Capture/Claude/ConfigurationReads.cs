@@ -3,7 +3,7 @@ using System.Runtime.Versioning;
 using Microsoft.Win32.SafeHandles;
 using static Daoris.Hal.Windows.Native;
 
-namespace Daoris.Driver.Claude;
+namespace Daoris.Captures.Claude;
 
 sealed class ConfigurationReads : IAsyncDisposable
 {

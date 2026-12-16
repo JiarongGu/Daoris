@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
 
-namespace Daoris.Driver.Claude;
+namespace Daoris.Captures.Claude;
 
 sealed class ClaudeScrub(string work, string home, Func<string, bool> scan) : Scrub(work, home, scan)
 {
@@ -19,7 +19,9 @@ sealed class ClaudeScrub(string work, string home, Func<string, bool> scan) : Sc
         "state", "command_uuid", "isolation"
     };
 
-    protected override bool Known(string key) => Fields.Contains(key);
+    protected override bool Known(string key) => Fields.Contains(key) || key is "account" or "displayName" or "email"
+        or "user_name" or "account_id" or "accessToken" or "commands";
+    protected override bool Target(string name) => Step.Files.Contains(name);
 
     protected override void Redact(JsonObject frame, Line line)
     {

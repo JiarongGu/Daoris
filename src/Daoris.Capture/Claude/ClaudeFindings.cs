@@ -3,7 +3,9 @@ using System.Text.Json.Nodes;
 using Daoris.Runtime;
 using static Daoris.Runtime.Report;
 
-namespace Daoris.Driver.Claude;
+using Daoris.Driver.Claude;
+
+namespace Daoris.Captures.Claude;
 
 sealed record Frame(int Index, Side Side, JsonObject Body)
 {

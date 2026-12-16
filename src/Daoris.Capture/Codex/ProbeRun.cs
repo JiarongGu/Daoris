@@ -2,7 +2,9 @@ using System.Text.Json;
 using Daoris.Hal.Protocol;
 using Daoris.Runtime;
 
-namespace Daoris.Driver.Codex;
+using Daoris.Driver.Codex;
+
+namespace Daoris.Captures.Codex;
 
 // Observe what production would send before delaying its decision on the real pipes.
 sealed class ProbeRun(Launch launch, IMachine machine, ProgramStarted program, Scenario scenario, CodexFindings findings)

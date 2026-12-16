@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Capture = Daoris.Captures.Capture;
+using Daoris.Captures.Claude;
 using Daoris.Hal;
 using Daoris.Runtime;
 using Daoris.Testing;
@@ -97,6 +98,16 @@ public sealed partial class CaptureTests : IDisposable
         var scrub = new ClaudeScrub("/work", "/account", _ => false);
         var (data, _) = scrub.Clean(new([new("test", [new(Side.Out, wire, "sample")])], [], true));
         Assert.Equal(wire, data.Runs[0].Lines[0].Wire);
+    }
+
+    [Fact]
+    public void Claude_scrubbing_does_not_publish_Codex_scenario_paths()
+    {
+        var scrub = new ClaudeScrub("/work", "/account", _ => false);
+        var wire = """{"type":"user","file_path":"/work/sandbox.txt","capabilities":true}""";
+        var (_, json) = scrub.Clean(new([new("test", [new(Side.Out, wire, "sample")])], [], true));
+        Assert.DoesNotContain("sandbox.txt", json);
+        Assert.DoesNotContain("capabilities", json);
     }
 
     [Fact]

@@ -11,7 +11,7 @@ namespace Daoris.Driver.Claude.Tests
         [Fact]
         public void Escalation_checks_the_decoded_shell_and_exact_script()
         {
-            var step = Codex.Step.Cold.Single(s => s.Target == "ran.txt");
+            var step = Captures.Codex.Step.Cold.Single(s => s.Target == "ran.txt");
             var shell = Path.Combine(root, "shell folder", "pwsh.exe");
             const string script = "echo amber > ran.txt";
             Assert.True(step.Command($"pwsh.exe -Command '{script}'"));

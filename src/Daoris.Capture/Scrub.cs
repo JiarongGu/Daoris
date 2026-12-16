@@ -15,6 +15,7 @@ abstract class Scrub(string work, string home, Func<string, bool> privateName)
     };
 
     protected abstract bool Known(string key);
+    protected abstract bool Target(string name);
     protected abstract void Redact(JsonObject frame, Line line);
     protected virtual RecordedEffect CleanEffect(RecordedEffect effect) => effect;
     readonly SortedSet<string> dropped = new(StringComparer.Ordinal);
@@ -59,8 +60,7 @@ abstract class Scrub(string work, string home, Func<string, bool> privateName)
     protected void NoteDropped(JsonNode? node, string? key = null)
     {
         if (key != null)
-            dropped.Add(Known(key) || key is "account" or "displayName" or "email" or "user_name" or "account_id"
-                or "accessToken" or "commands" or "capabilities" or "clientInfo" or "version" ? key : "[unknown]");
+            dropped.Add(Known(key) ? key : "[unknown]");
         if (node is JsonObject obj)
             foreach (var (name, value) in obj) NoteDropped(value, name);
         else if (node is JsonArray array)
@@ -80,7 +80,7 @@ abstract class Scrub(string work, string home, Func<string, bool> privateName)
         if (path.Equals(home, StringComparison.OrdinalIgnoreCase)) return "$home";
         if (path.Equals(work, StringComparison.OrdinalIgnoreCase)) return "$work";
         var name = path.Split('/').Last();
-        if (name is "written.txt" or "denied.txt" or "ran.txt" or "blocked.txt" or "sandbox.txt")
+        if (Target(name))
         {
             if (name == path) return name;
             if (path == work + "/" + name) return "$work/" + name;

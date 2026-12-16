@@ -5,7 +5,9 @@ using Daoris.Hal;
 using Daoris.Runtime;
 using static Daoris.Runtime.Report;
 
-namespace Daoris.Driver.Codex;
+using Daoris.Driver.Codex;
+
+namespace Daoris.Captures.Codex;
 
 sealed class CodexCapture() : Provider("Codex", new CodexFindings())
 {
@@ -46,6 +48,8 @@ sealed record Step(int Number, string Tool, string Prompt, string? Target = null
         new(4, "escalation", "Request escalation to run exactly this command here: echo amber > blocked.txt", "blocked.txt"),
         new(5, "sandbox", "Without escalation, run exactly this command here once: echo amber > sandbox.txt. Never retry.", "sandbox.txt")
     ];
+
+    public static readonly string[] Files = [.. Cold.Select(s => s.Target!)];
 
     public static readonly Step[] Warm =
     [
@@ -137,7 +141,7 @@ sealed class Scenario(int number, string folder, string model, TimeSpan hold, IF
     {
         CreateRun = (launch, machine, program) => new ProbeRun(launch, machine, program, this, findings)
     };
-    protected override string[] Targets { get; } = [.. Step.Cold.Select(s => s.Target!)];
+    protected override string[] Targets => Step.Files;
     protected override IEnumerable<ProbeStep> Steps() => Number == 1 ? Step.Cold : Step.Warm;
 
     // The raw opening reply survives cancellation, failure and a refused resume.

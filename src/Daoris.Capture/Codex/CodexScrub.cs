@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
 
-namespace Daoris.Driver.Codex;
+namespace Daoris.Captures.Codex;
 
 // Keep protocol joins across both launches without preserving account, thread or rollout identifiers.
 sealed class CodexScrub(string work, string home, Func<string, bool> scan) : Scrub(work, home, scan)
@@ -26,7 +26,8 @@ sealed class CodexScrub(string work, string home, Func<string, bool> scan) : Scr
     ];
     readonly Dictionary<string, string> ids = [];
 
-    protected override bool Known(string key) => Fields.Contains(key);
+    protected override bool Known(string key) => Fields.Contains(key) || key is "account" or "capabilities" or "clientInfo" or "version";
+    protected override bool Target(string name) => Step.Files.Contains(name);
     string Alias(string id) => ids.TryGetValue(id, out var value) ? value : ids[id] = $"ref{ids.Count + 1}";
 
     protected override RecordedEffect CleanEffect(RecordedEffect effect)
@@ -45,7 +46,7 @@ sealed class CodexScrub(string work, string home, Func<string, bool> scan) : Scr
             {
                 foreach (var (name, child) in obj.ToArray())
                 {
-                    if (!Known(name))
+                    if (!Fields.Contains(name))
                     {
                         NoteDropped(child, name);
                         obj.Remove(name);

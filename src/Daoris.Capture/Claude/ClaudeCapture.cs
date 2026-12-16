@@ -1,6 +1,8 @@
 using Daoris.Hal;
 
-namespace Daoris.Driver.Claude;
+using Daoris.Driver.Claude;
+
+namespace Daoris.Captures.Claude;
 
 sealed class ClaudeCapture(bool dedicatedHome) : Provider("Claude", new ClaudeFindings())
 {

@@ -2,7 +2,7 @@ using System.Text.Json.Nodes;
 using Daoris.Runtime;
 using static Daoris.Runtime.Report;
 
-namespace Daoris.Driver.Codex;
+namespace Daoris.Captures.Codex;
 
 // Requests in opposite directions may use the same id. Notifications have no id.
 sealed record Rpc(WireFrame Frame)
