@@ -253,6 +253,7 @@ public sealed class TurnTests
         await using var rig = await Rig.Open(new Rig.Recorded { Deny = TurnStarted }, Rig.Machine(), null, [driver]);
         var (id, _) = await rig.Start("build");
         await driver.Disposed.Task.WaitAsync(Patience.Token);
+        await rig.Until(Rig.Became(id, SessionState.Failed));
         Assert.Empty(Rig.Body((await rig.Call(Context, id)).Reply!)["runs"]!.AsArray());
         Assert.DoesNotContain(rig.Record(), Rig.Written(RunOpened, id).Invoke);
         Assert.Contains(rig.Record(), Rig.Became(id, SessionState.Failed).Invoke);
