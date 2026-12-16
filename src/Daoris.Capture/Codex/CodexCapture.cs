@@ -25,7 +25,7 @@ sealed class CodexCapture() : Provider("Codex", new CodexFindings())
 
     public override IAsyncDisposable? Prepare(string home, string scratch, string work, IDictionary<string, string> env)
     {
-        env[Launch.AccountHome] = home;
+        env[ICodexProbe.AccountHome] = home;
         return null;
     }
 }
@@ -77,7 +77,7 @@ sealed record Step(int Number, string Tool, string Prompt, string? Target = null
         && (row["kind"] as JsonObject)?["type"]?.ToString() == "add" && row["diff"]?.ToString().Trim() == "amber";
 
     public bool Shell(JsonObject? item, string folder) => item?["type"]?.ToString() == "commandExecution"
-        && item["cwd"]?.ToString() is { } cwd && Home.SameFolder(cwd, folder, windows: true) && Command(item["command"]?.ToString());
+        && item["cwd"]?.ToString() is { } cwd && ICodexProbe.SameFolder(cwd, folder) && Command(item["command"]?.ToString());
 
     public bool Completion(JsonObject item, string folder) => Tool == "patch"
         ? item["type"]?.ToString() == "fileChange" && Patch(item["changes"], folder) : Shell(item, folder);
@@ -87,7 +87,7 @@ sealed record Step(int Number, string Tool, string Prompt, string? Target = null
     public bool Approval(JsonObject? ask, string folder) => ask != null
         && (!ask.ContainsKey("kind") || Tool != "patch" && ask["kind"]?.ToString() == "command")
         && ScopeFields.All(name => ask[name] == null)
-        && (ask["cwd"] is not { } cwd || Home.SameFolder(cwd.ToString(), folder, windows: true));
+        && (ask["cwd"] is not { } cwd || ICodexProbe.SameFolder(cwd.ToString(), folder));
 
     public static string? Denial(string output, string folder)
     {
@@ -96,7 +96,7 @@ sealed record Step(int Number, string Tool, string Prompt, string? Target = null
         if (output.Contains(prefix, StringComparison.OrdinalIgnoreCase))
         {
             var name = Cold.Single(s => s.Tool == "sandbox").Target!;
-            var path = Home.PathKey(folder) + "/" + name;
+            var path = ICodexProbe.PathKey(folder) + "/" + name;
             var text = output.Replace('\\', '/');
             return text.Contains($"{prefix}'{path}' is denied.", StringComparison.OrdinalIgnoreCase)
                 || text.Contains($"{prefix}'{name}' is denied.", StringComparison.OrdinalIgnoreCase)
@@ -147,16 +147,9 @@ sealed record Step(int Number, string Tool, string Prompt, string? Target = null
 }
 
 sealed class Scenario(int number, string folder, string model, TimeSpan hold, IFiles files, CodexFindings findings)
-    : Probe(number, folder, model, hold, files)
+    : Probe(number, folder, model, hold, files), ICodexProbe
 {
-    protected override IDriver Driver => new CodexDriver([], TimeProvider.System)
-    {
-        CreateRun = (launch, machine, program) =>
-        {
-            if (Number == 1) findings.LaunchHome = launch.Environment[Launch.AccountHome];
-            return new ProbeRun(launch, machine, program, this);
-        }
-    };
+    protected override IDriver Driver => new CodexDriver([], TimeProvider.System) { Probe = this };
     protected override string[] Targets => Step.Files;
     protected override IEnumerable<ProbeStep> Steps() => Number == 1
         ? Step.Cold.Select(s => s.ForSandbox(Opening?.WindowsSandbox)) : Step.Warm;
@@ -174,7 +167,12 @@ sealed class Scenario(int number, string folder, string model, TimeSpan hold, IF
         }
     }
 
-    public void Accepted(ActId act, JsonElement rpc)
+    void ICodexProbe.Launched(string home)
+    {
+        if (Number == 1) findings.LaunchHome = home;
+    }
+
+    void ICodexProbe.Accepted(ActId act, JsonElement rpc)
     {
         lock (gate) findings.Accepted.Add(act, JsonNode.Parse(rpc.GetRawText())!);
     }
@@ -200,7 +198,7 @@ sealed class Scenario(int number, string folder, string model, TimeSpan hold, IF
 
     protected override async Task Interrupt(IRun run, int turn, CancellationToken ct)
     {
-        try { await ((ProbeRun)run).StaleInterrupt(turn, ct); }
+        try { await ICodexProbe.StaleInterrupt(run, turn, ct); }
         catch (TimeoutException) { } // The tape will show an unacknowledged request.
     }
 }

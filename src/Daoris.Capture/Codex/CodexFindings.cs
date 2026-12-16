@@ -41,9 +41,9 @@ sealed class CodexFindings(bool scrubbed = false) : Findings("Codex")
         if (LaunchHome == null || (reply.Result?["thread"] as JsonObject)?["path"] is not JsonValue value
             || !value.TryGetValue<string>(out var raw)) return null;
         FilePath path;
-        try { path = FilePath.Parse(Home.PathKey(raw)); }
+        try { path = FilePath.Parse(ICodexProbe.PathKey(raw)); }
         catch (ArgumentException) { return null; }
-        return path.Text.StartsWith(Home.PathKey(LaunchHome) + "/sessions/", StringComparison.OrdinalIgnoreCase)
+        return path.Text.StartsWith(ICodexProbe.PathKey(LaunchHome) + "/sessions/", StringComparison.OrdinalIgnoreCase)
             && path.Name.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase) ? path : null;
     }
 
@@ -79,7 +79,7 @@ sealed class CodexFindings(bool scrubbed = false) : Findings("Codex")
         }
         else
         {
-            Check(rollout is { } cold && Rollout(reply) is { } resumed && Home.SameFolder(resumed.Text, cold.Text, windows: true),
+            Check(rollout is { } cold && Rollout(reply) is { } resumed && ICodexProbe.SameFolder(resumed.Text, cold.Text),
                 $"thread/resume names the same rollout as thread/start at line {reply.Line}");
             Check(open.Method == "thread/resume" && thread != null && active == thread && open.Params?["threadId"]?.ToString() == thread
                 && open.Params?["dynamicTools"] == null && ready != null, $"same thread resumed without a tool offer at lines {open.Line}/{reply.Line}");

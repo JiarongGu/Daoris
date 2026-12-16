@@ -2,13 +2,21 @@ using System.Text.Json;
 using Daoris.Hal.Protocol;
 using Daoris.Runtime;
 
-using Daoris.Driver.Codex;
+namespace Daoris.Driver.Codex;
 
-namespace Daoris.Captures.Codex;
+public interface ICodexProbe : IStreamCapture
+{
+    void Launched(string home);
+    void Accepted(ActId act, JsonElement rpc);
+    const string AccountHome = Launch.AccountHome;
+    static string PathKey(string path) => Home.PathKey(path);
+    static bool SameFolder(string actual, string expected) => Home.SameFolder(actual, expected, windows: true);
+    static Task StaleInterrupt(IRun run, int turn, CancellationToken ct) => ((ProbeRun)run).StaleInterrupt(turn, ct);
+}
 
 // Observe what production would send before delaying its decision on the real pipes.
-sealed class ProbeRun(Launch launch, IMachine machine, ProgramStarted program, Scenario scenario)
-    : CodexRun(launch, scenario, machine, program, TimeProvider.System, scenario)
+sealed class ProbeRun(Launch launch, IRunSink sink, IMachine machine, ProgramStarted program, TimeProvider clock, ICodexProbe probe)
+    : CodexRun(launch, sink, machine, program, clock, probe)
 {
     Protocol? previous;
     string? stale;
@@ -23,7 +31,7 @@ sealed class ProbeRun(Launch launch, IMachine machine, ProgramStarted program, S
             var id = frame.GetProperty("id");
             if (frame.GetProperty("result").GetProperty("decision").GetString() != "accept")
                 throw new InvalidDataException("Unexpected production approval.");
-            scenario.Accepted(act.Act, id);
+            probe.Accepted(act.Act, id);
             var turn = read.State.Turn!;
             var held = turn with { Pending = turn.Pending.Add(act.Act, id) };
             read = read with { State = read.State with { Turn = held }, Lines = [] };

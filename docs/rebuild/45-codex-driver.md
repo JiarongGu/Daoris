@@ -141,7 +141,7 @@ Answer each decision with plain `accept` or `decline` only. Never grant
 reusable permission or accept an exec-policy amendment that writes an allow rule.
 A decline carries no reason. See the [capture requirement](#slices-and-proof) for enabling reason delivery.
 
-While `write` is seen, production answers immediately. The [capture run](../../src/Daoris.Capture/Codex/ProbeRun.cs)
+While `write` is seen, production answers immediately. The [capture run](../../src/Daoris.Driver.Codex/ProbeRun.cs)
 checks the same codec's proposed act and outgoing `accept` before sending anything. It joins
 that act to the approval by RPC id and the approval to the started item by turn and item id.
 Each hold requires a single proposal. Output before approval disqualifies a hold even if
