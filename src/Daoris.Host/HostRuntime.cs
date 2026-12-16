@@ -62,7 +62,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IR
             var platform = await HalService.OpenAsync(hal, files, programs, policy.Resident, leases.Runtime, clock, until).ConfigureAwait(false);
             serving = platform.RunAsync();
             readers.Add(serving);
-            var configuration = await ConfigurationService.OpenAsync(config, home.Path.Text, leases.Queue, clock, policy.Backoff, until, claim.CheckLaunch)
+            var configuration = await ConfigurationService.OpenAsync(config, home.Path.Text, leases.Queue, clock, until, claim.CheckLaunch)
                 .ConfigureAwait(false);
             configuring = configuration.RunAsync();
             readers.Add(configuring);

@@ -48,7 +48,7 @@ public sealed record Scope
 
     /// <summary>The scope's name in the folder: `machine`, or `workspaces/w`, `repositories/r` or `rooms/m`.</summary>
     public string Name { get; }
-    internal static bool Reserved(string name) => name.EndsWith(Grants, StringComparison.OrdinalIgnoreCase);
+    static bool Reserved(string name) => name.EndsWith(Grants, StringComparison.OrdinalIgnoreCase);
     Scope(string folder, string name) => Name = Reserved(name)
         ? throw new ArgumentException($"the name {name} is refused: it is a grants file's, where a name not ending .grants is expected")
         : folder.Length == 0 ? name : $"{folder}/{name}";
@@ -91,7 +91,6 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
     ImmutableSortedDictionary<string, ImmutableArray<Account>> Accounts)
 {
     public string Name => Scope.File(Grants);
-    internal ImmutableArray<GrantCard> Cards { get; init; } = [];
 
     static readonly UTF8Encoding Strict = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
@@ -106,7 +105,7 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
         return Read(text, scope, grants);
     }
 
-    /// <summary>A file's text in its shape; a grants file holds current approvals and the cards that made grants. A version other than 1, a key the shape does
+    /// <summary>A file's text in its shape. A grants file holds approved declarations by role and door. A version other than 1, a key the shape does
     /// not hold or a value of the wrong kind is refused with one sentence naming the file, the key's path and what was expected.</summary>
     public static SettingsFile Read(string text, Scope scope, bool grants = false)
     {
@@ -122,10 +121,9 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
     /// <summary>Replace only the approvals on this card. Other roles and doors retain the declarations
     /// originally approved, including those that no longer match the settings here.</summary>
     public static string Granted(IEnumerable<SettingsFile> files, Scope scope, string role, IReadOnlyDictionary<string, Declaration> approved) =>
-        Granted(files.SingleOrDefault(f => f.Scope == scope && f.Grants), role, approved, null);
+        Granted(files.SingleOrDefault(f => f.Scope == scope && f.Grants), role, approved);
 
-    internal static string Granted(SettingsFile? current, string role, IReadOnlyDictionary<string, Declaration> approved,
-        GrantSource? source)
+    internal static string Granted(SettingsFile? current, string role, IReadOnlyDictionary<string, Declaration> approved)
     {
         var roles = new SortedDictionary<string, GrantRole>(StringComparer.Ordinal);
         if (current is not null)
@@ -137,21 +135,19 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
             }
         if (!roles.TryGetValue(role, out var selected)) roles[role] = selected = new(new(StringComparer.Ordinal));
         foreach (var (door, declaration) in approved) selected.Doors[door] = declaration;
-        var cards = current?.Cards ?? [];
-        if (source is not null) cards = cards.Add(new(role, source, approved));
-        return JsonSerializer.Serialize(new { version = 1, roles, cards }, Given.Wire);
+        return JsonSerializer.Serialize(new { version = 1, roles }, Given.Wire);
     }
 
     /// <summary>A write's text for a file, by its name under Daoris's home, as the file will be read, checked against the file's bytes now (none where there
     /// is no file): refused where the hash it replaces is not theirs (empty for no file), with a sentence naming theirs, then where it does not read.</summary>
-    public static SettingsFile Replacing(string text, string file, string replaces, byte[]? now)
+    public static void Replacing(string text, string file, string replaces, byte[]? now)
     {
         var current = now is null ? "" : Hashes.Of(now);
         if (replaces != current)
             throw new InvalidOperationException($"{file} is refused: it replaces {(replaces == "" ? "no file" : replaces)}, where {(current == ""
                 ? "there is no file now" : $"the file's hash now is {current}")}");
         var (scope, grants) = Scope.Of(file)!.Value;
-        return Read(Encoding.UTF8.GetBytes(text), scope, grants);
+        Read(Encoding.UTF8.GetBytes(text), scope, grants);
     }
 
     /// <summary>Why the file is refused beside the others, none where it is not: a queue it declares that one of them declares with another kind, since a
@@ -177,13 +173,10 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
         {
             var version = Shown(root.ValueKind == JsonValueKind.Object && root.TryGetProperty("version", out var v) ? v : default);
             if (version != "1") throw Refused($"version is {version}", "1");
-            var top = Fields(root, "", grants ? ["version", "roles", "cards"] : scope == Scope.Machine ? [.. ScopeKeys, "accounts"] : ScopeKeys);
+            var top = Fields(root, "", grants ? ["version", "roles"] : scope == Scope.Machine ? [.. ScopeKeys, "accounts"] : ScopeKeys);
             return new(scope, grants, Block(top.GetValueOrDefault("defaults"), "defaults"), Map(top.GetValueOrDefault("roles"), "roles", Block),
                 Map(top.GetValueOrDefault("doors"), "doors", (v, path) => Declaration(v, path, "doors.")), Map(top.GetValueOrDefault("queues"), "queues", Queue),
-                Map(top.GetValueOrDefault("accounts"), "accounts", ReadAccounts))
-            {
-                Cards = top.TryGetValue("cards", out var cards) ? List(cards, "cards", Card) : [],
-            };
+                Map(top.GetValueOrDefault("accounts"), "accounts", ReadAccounts));
         }
 
         ImmutableArray<Account> ReadAccounts(JsonElement e, string at)
@@ -248,28 +241,6 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
             var keys = Fields(e, at, ["threshold", "retain", "cast"]);
             var cast = keys.TryGetValue("cast", out var c) ? WholeCast(c, Join(at, "cast"), SummaryKeys) : null;
             return new(Positive(keys, at, "threshold", 100), Positive(keys, at, "retain"), cast);
-        }
-
-        GrantCard Card(JsonElement value, string path)
-        {
-            var fields = Fields(value, path, ["role", "source", "doors"]);
-            var role = Text(fields.GetValueOrDefault("role"), $"{path}.role", "a text");
-            var doors = Map(fields.GetValueOrDefault("doors"), $"{path}.doors", (v, key) => Declaration(v, key, $"{path}.doors."));
-            if (doors.IsEmpty) throw Refused($"{path}.doors is empty", "at least one approved declaration");
-            var at = $"{path}.source";
-            var keys = Fields(fields.GetValueOrDefault("source"), at, ["card", "subject", "workspace", "repository", "room"]);
-            var id = keys.GetValueOrDefault("card");
-            if (id.ValueKind != JsonValueKind.Number || !id.TryGetInt64(out var card) || card <= 0)
-                throw Refused($"{at}.card is {Shown(id)}", "a positive card number");
-            string? Name(string key)
-            {
-                if (!keys.TryGetValue(key, out var part)) return null;
-                var name = Text(part, Join(at, key), "a text");
-                return Scope.Reserved(name) ? throw Refused($"{at}.{key} is {Shown(part)}", "a scope name not ending .grants") : name;
-            }
-            var subject = Text(keys.GetValueOrDefault("subject"), $"{at}.subject", "a nonempty text");
-            if (subject.Length == 0) throw Refused($"{at}.subject is empty", "a nonempty text");
-            return new(role, new(card, subject, Name("workspace"), Name("repository"), Name("room")), doors);
         }
 
         /// <summary>A door's declaration: its kind and what it is.</summary>

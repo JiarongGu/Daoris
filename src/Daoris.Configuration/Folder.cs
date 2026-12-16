@@ -57,12 +57,12 @@ sealed class Folder(Handle handle, ILease lease)
     /// <summary>A file's bytes now, by its name under Daoris's home, read through the lease; none where there is no file.</summary>
     public async Task<byte[]?> OnDiskAsync(string name) => await lease.ReadAsync(Path(name)).ConfigureAwait(false);
 
-    /// <summary>A previous card can be on disk even when the last reload failed. Merge into that file under the lease.</summary>
-    public async Task GrantAsync(Scope scope, GrantCard card)
+    /// <summary>Merge into the file on disk under the lease, including approvals the last reload could not read.</summary>
+    public async Task GrantAsync(Scope scope, string role, IReadOnlyDictionary<string, Declaration> approved)
     {
         var name = scope.File(grants: true);
         var current = await OnDiskAsync(name).ConfigureAwait(false) is { } bytes ? SettingsFile.Read(bytes, scope, grants: true) : null;
-        await WriteAsync(name, SettingsFile.Granted(current, card.Role, card.Doors, card.Source)).ConfigureAwait(false);
+        await WriteAsync(name, SettingsFile.Granted(current, role, approved)).ConfigureAwait(false);
     }
 
     /// <summary>A file, by its name under Daoris's home, written whole through the lease, its folder made first where there is none.</summary>

@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -18,7 +17,6 @@ namespace Daoris.Configuration.Tests;
 sealed class Rig : IAsyncDisposable
 {
     public const string Home = "/daoris";
-    public static readonly TimeSpan Backoff = FakeClock.Retry / 2;
 
     readonly Channel<WindowAsk> offered = Channel.CreateUnbounded<WindowAsk>();
     WindowAsks? asks;
@@ -28,11 +26,11 @@ sealed class Rig : IAsyncDisposable
 
     readonly bool ownsStore;
 
-    Rig(MemoryFiles files, Held? store)
+    Rig(MemoryFiles files, Held? store, Charter charter)
     {
         (Store, ownsStore) = (store ?? new Held(), store is null);
         (Files, Platform) = (files, new Platform(files));
-        Kernel = Microkernel.Open(Store, Clock, Services.Charter, FakeClock.Retry, FakeClock.Lease);
+        Kernel = Microkernel.Open(Store, Clock, charter, FakeClock.Retry, FakeClock.Lease);
         (Hal, Config, Runtime, Window) = (Kernel.Attach(Kernel.Members[0]), Kernel.Attach(Kernel.Members[1]), Kernel.Attach(Kernel.Members[2]),
             Kernel.Attach(Kernel.Members[3]));
     }
@@ -52,14 +50,13 @@ sealed class Rig : IAsyncDisposable
     public Handle Window { get; private set; }
 
     /// <summary>The runtime watches what configuration tells while it runs. The window takes asks unless left out.</summary>
-    public static async Task<Rig> Open(MemoryFiles? files = null, bool window = true, TimeSpan? lease = null, Held? store = null, TimeSpan? backoff = null,
-        TimeSpan? configLease = null, CancellationToken starting = default)
+    public static async Task<Rig> Open(MemoryFiles? files = null, bool window = true, TimeSpan? lease = null, Held? store = null, Charter? charter = null)
     {
-        var rig = new Rig(files ?? new MemoryFiles(), store);
+        var rig = new Rig(files ?? new MemoryFiles(), store, charter ?? Services.Charter);
         rig.runs.Add((await HalService.OpenAsync(rig.Hal, rig.Platform, new FakeProcesses(rig.Files), 1, FakeClock.Lease, rig.Clock)).RunAsync());
         try
         {
-            var service = await ConfigurationService.OpenAsync(rig.Config, Home, configLease ?? FakeClock.Lease, rig.Clock, backoff ?? Backoff, starting);
+            var service = await ConfigurationService.OpenAsync(rig.Config, Home, FakeClock.Lease, rig.Clock);
             rig.runs.Add(service.RunAsync());
         }
         catch
@@ -204,10 +201,6 @@ sealed class Rig : IAsyncDisposable
     /// after it), and refusing the first commit the one refusal picks, as a full disk would.</summary>
     public sealed class Held : CommitStore
     {
-        readonly ConcurrentDictionary<long, TaskCompletionSource> grants = new();
-        TaskCompletionSource Grant(long card) => grants.GetOrAdd(card, _ => new(TaskCreationOptions.RunContinuationsAsynchronously));
-        public Task Published(long card) => Grant(card).Task.WaitAsync(TimeSpan.FromSeconds(10));
-
         readonly TaskCompletionSource<Changes> reached = new(TaskCreationOptions.RunContinuationsAsynchronously);
         readonly TaskCompletionSource go = new();
         Func<Changes, bool>? which, refusing;
@@ -235,8 +228,6 @@ sealed class Rig : IAsyncDisposable
                 throw new IOException("the disk is full");
             if (Volatile.Read(ref which) is { } pick && pick(changes) && reached.TrySetResult(changes)) go.Task.Wait(Patience.Span);
             base.Commit(changes);
-            foreach (var row in changes.Messages)
-                if (row.Message is { Kind: ConfigurationService.Grant, Re: { } card }) Grant(card).TrySetResult();
         }
     }
 }
@@ -248,7 +239,6 @@ sealed class Platform(MemoryFiles inner) : IFiles
     public const string Held = "is held by another program";
 
     string? failing;
-    public Func<FilePath, Task>? BeforeWrite { get; set; }
 
     public void FailNextRead(string name = "") => Volatile.Write(ref failing, name);
 
@@ -259,11 +249,7 @@ sealed class Platform(MemoryFiles inner) : IFiles
             ? throw new FileFault(FileFaultKind.Busy, path, $"'{path}' {Held}") : inner.ReadAsync(path, ct);
 
     public Stream OpenRead(FilePath path) => inner.OpenRead(path);
-    public async ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default)
-    {
-        if (BeforeWrite is { } before) await before(path);
-        await inner.WriteWholeAsync(path, content, ct);
-    }
+    public ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default) => inner.WriteWholeAsync(path, content, ct);
     public ValueTask<Entry?> StatAsync(FilePath path) => inner.StatAsync(path);
     public IAsyncEnumerable<Entry> ListAsync(FilePath folder) => inner.ListAsync(folder);
     public ValueTask CreateFolderAsync(FilePath folder) => inner.CreateFolderAsync(folder);

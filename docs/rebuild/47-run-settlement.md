@@ -104,8 +104,7 @@ transcript marks outstanding inputs as undelivered. Stop keeps messages for Resu
 The [store](../../src/Daoris.Kernel/Store.cs) classifies
 only exceptions from its own commit through the kernel handle. SQLite includes busy and locked.
 [RecordWrites](../../src/Daoris.Hal.Protocol/RecordWrites.cs) retries a rolled-back
-write after `Policy.Backoff` within the service lease. Hal's protocol is the lowest
-shared client layer with a kernel handle. The services choose the deadline and which
+write after `Policy.Backoff` within the runtime lease. The runtime chooses the deadline and which
 replies can repeat. The kernel's own retry interval governs its timer. The life schedules live
 settlement retries in its inbox with the same deadline so it can still fold incoming facts.
 

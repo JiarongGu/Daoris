@@ -6,15 +6,6 @@ namespace Daoris.Configuration.Tests;
 
 public sealed class SettingsTests
 {
-    [Fact]
-    public void An_empty_grant_subject_is_rejected_before_it_can_claim_the_card_key()
-    {
-        var grants = SettingsFile.Granted(null, "builder",
-            new Dictionary<string, Declaration> { ["k"] = new("act.*", DoorIs.Mcp) }, new(1, "", null, null, null));
-        var error = Assert.Throws<FormatException>(() => SettingsFile.Read(grants, Scope.Machine, true));
-        Assert.Contains("source.subject", error.Message);
-    }
-
     const string Declares = """ "doors": { "d": { "kind": "act.d@1", "is": "tool" } } """;
 
     static string Text(params string[] parts) => "{ \"version\": 1" + string.Concat(parts.Select(p => ", " + p)) + " }";
@@ -208,8 +199,6 @@ public sealed class SettingsTests
         "settings/workspaces/w.json is refused: roles.builder.doors.d is true, where false, \"ask\" or \"allow\" is expected")]
     [InlineData("""{ "version": 1, "roles": { "builder": { "harness": "restricted" } } }""", true,
         "settings/workspaces/w.grants.json is refused: it holds roles.builder.harness, where doors is expected")]
-    [InlineData("""{ "version": 1, "cards": [{ "role": "b", "doors": { "k": { "kind": "act.*", "is": "mcp" } }, "source": { "card": 1, "subject": "x", "workspace": "w.grants" } }] }""", true,
-        "settings/workspaces/w.grants.json is refused: cards[0].source.workspace is \"w.grants\", where a scope name not ending .grants is expected")]
     [InlineData("{ \"version\": 1,\n  \"defaults\": }", false, "settings/workspaces/w.json is refused: it does not parse at line 2, where JSON is expected")]
     [InlineData("""{ "version": 1, "doors": { "d": { "address": "tools", "kind": "tool.*", "is": "tool" } } }""", false,
         "settings/workspaces/w.json is refused: it holds doors.d.address, where kind or is is expected")]

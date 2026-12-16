@@ -62,7 +62,6 @@ public sealed class ConfigurationService
 
     Func<Given, LaunchCheck?>? CheckLaunch { get; init; }
     readonly Handle handle;
-    readonly GrantOutbox outbox;
     readonly ILease lease;
     readonly FolderWatch watch;
     readonly Folder settings;
@@ -75,13 +74,10 @@ public sealed class ConfigurationService
 
     const string Edited = """{"is":"edit"}""";
 
-    ConfigurationService(RecordWrites writes, ILease lease, FolderWatch watch, Folder settings, Sessions sessions)
+    ConfigurationService(Handle handle, TimeSpan duration, TimeProvider clock, ILease lease, FolderWatch watch, Folder settings, Sessions sessions)
     {
         (this.lease, this.watch, this.settings, this.sessions) = (lease, watch, settings, sessions);
-        outbox = new(writes, lease);
-        handle = writes.Handle;
-        renewal = writes.Lease / 2;
-        clock = writes.Clock;
+        (this.handle, renewal, this.clock) = (handle, duration / 2, clock);
     }
 
     /// <summary>The service at its start over Daoris's home (<paramref name="home"/>, a path as Hal's protocol takes one): its groups declared, as at every
@@ -90,13 +86,12 @@ public sealed class ConfigurationService
     /// subject the file, its text the sentence) and read as absent; each queue they declare declared as a taking group; then `config.loaded@1` told, with
     /// each file loaded by its name and the SHA-256 of its bytes, and the revision, the SHA-256 of that list as told. `config.asks` takes as many asks as the kernel lets a group hold, since each waits only on
     /// a person. <paramref name="lease"/> is how long a take of its groups holds unrenewed and how soon Hal must take its lease's and its watch's opens;
-    /// <paramref name="clock"/> is the kernel's. <paramref name="backoff"/> is the services' write retry delay.
+    /// <paramref name="clock"/> is the kernel's.
     /// A declaration, a join, a rule or a tell the gate refuses,
     /// or a lease or a watch Hal does not give, is refused.</summary>
-    public static async Task<ConfigurationService> OpenAsync(Handle handle, string home, TimeSpan lease, TimeProvider clock, TimeSpan backoff,
+    public static async Task<ConfigurationService> OpenAsync(Handle handle, string home, TimeSpan lease, TimeProvider clock,
         CancellationToken until = default, Func<Given, LaunchCheck?>? checkLaunch = null)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(backoff, TimeSpan.Zero);
         await handle.DeclareAndJoinAsync(Requests, Served, 1, lease, until: until).ConfigureAwait(false);
         await handle.DeclareAndJoinAsync(Asks, [Kinds.Ask], int.MaxValue, lease, until: until).ConfigureAwait(false);
         until.ThrowIfCancellationRequested();
@@ -121,13 +116,12 @@ public sealed class ConfigurationService
             until.ThrowIfCancellationRequested();
             var settings = new Folder(handle, held);
             await settings.ReadAsync(until).ConfigureAwait(false);
-            var writes = new RecordWrites(handle, clock, lease, backoff);
             until.ThrowIfCancellationRequested();
             await sessions.DeclareAsync(settings.Files, until).ConfigureAwait(false);
             until.ThrowIfCancellationRequested();
             await settings.TellLoadedAsync().ConfigureAwait(false);
             until.ThrowIfCancellationRequested();
-            return new ConfigurationService(writes, held, watch, settings, sessions) { CheckLaunch = checkLaunch };
+            return new ConfigurationService(handle, lease, clock, held, watch, settings, sessions) { CheckLaunch = checkLaunch };
         }
         catch
         {
@@ -138,7 +132,7 @@ public sealed class ConfigurationService
     }
 
     /// <summary>Serves until the handle's reads end, then lets its watch and its lease go. Its one loop waits for whichever comes first, the handle's next
-    /// read, the watch's next change, a window answer or an outbox operation, each asked for once at a time and carried out before asking that one
+    /// read, the watch's next change or a window answer, each asked for once at a time and carried out before asking that one
     /// again, so configuration's state has one writer. A prepare or a release is the sessions'; a write or an explain is served here; an ask is put to the
     /// window, and the loop serves on while the person thinks; any other request is refused, and anything else read is acknowledged. A change reloads. A
     /// watch that ends (Hal records why, `watch.ended@1`) is told `config.rejected@1`, its subject the folder, and configuration serves on without one.</summary>
@@ -150,15 +144,12 @@ public sealed class ConfigurationService
         {
             var changes = watch.GetAsyncEnumerator(stop.Token);
             var (read, change, asks) = (handle.ReadAsync(), (Task<bool>?)Next(changes), new List<Task<Func<Task>>>());
-            Task? evidence = outbox.Start(settings.Files, stop.Token);
             try
             {
                 while (true)
                 {
-                    evidence ??= outbox.Next(stop.Token);
                     List<Task> waiting = [read, .. asks];
                     if (change is not null) waiting.Add(change);
-                    if (evidence is not null) waiting.Add(evidence);
                     var next = await Task.WhenAny(waiting).ConfigureAwait(false);
                     if (next == read)
                     {
@@ -181,11 +172,6 @@ public sealed class ConfigurationService
                             Text = $"{Scope.Folder}'s watch ended: an edit on disk no longer reloads until configuration starts again, though a write's or a grant's reload still reads the folder",
                         })).ConfigureAwait(false);
                     }
-                    else if (next == evidence)
-                    {
-                        await Quietly(outbox.FinishedAsync(evidence)).ConfigureAwait(false);
-                        evidence = null;
-                    }
                     else
                     {
                         asks.Remove((Task<Func<Task>>)next);
@@ -196,7 +182,6 @@ public sealed class ConfigurationService
             finally
             {
                 stop.Cancel();
-                if (evidence is not null) await Quietly(evidence).ConfigureAwait(false);
                 if (change is not null) await change.ConfigureAwait(false);
                 await changes.DisposeAsync().ConfigureAwait(false);
             }
@@ -218,8 +203,7 @@ public sealed class ConfigurationService
         try
         {
             name = Scope.Named(Sessions.Text(m, "scope"));
-            var replacement = SettingsFile.Replacing(m.Body, name, Sessions.Text(m, "replaces") ?? "", await settings.OnDiskAsync(name).ConfigureAwait(false));
-            if (replacement.Grants) await outbox.BeforeReplaceAsync(replacement.Scope).ConfigureAwait(false);
+            SettingsFile.Replacing(m.Body, name, Sessions.Text(m, "replaces") ?? "", await settings.OnDiskAsync(name).ConfigureAwait(false));
             await settings.WriteAsync(name, m.Body).ConfigureAwait(false);
         }
         catch (Exception e)
@@ -317,35 +301,50 @@ public sealed class ConfigurationService
         }
         var (answering, text, grant, now, changed) = Plans.Answered(asked, settings.Files, answer);
         var effect = changed ? Attrs.None.With("changed", "true") : Attrs.None;
+        Message? evidence = null;
         if (grant is not null)
         {
-            var session = asked.Session!;
-            var (workspace, repository, room) = session.Place;
-            var card = new GrantCard(session.Role, new(answer.Seq, ask.Message.Message.Subject, workspace, repository, room), asked.Declarations);
             try
             {
-                await settings.GrantAsync(grant, card).ConfigureAwait(false);
-                bool? applied = null;
+                await settings.GrantAsync(grant, asked.Session!.Role, asked.Declarations).ConfigureAwait(false);
                 try
                 {
                     var loaded = await ReloadAsync($$"""{"is":"grant","ask":{{ask.Message.Seq}}}""").ConfigureAwait(false);
-                    applied = loaded && sessions.InForce(asked);
+                    evidence = new Message(Grant, ask.Message.Message.Subject)
+                    {
+                        Re = answer.Seq,
+                        Attrs = Attrs.None.With("grant", grant.Name).With("inForce", loaded && sessions.InForce(asked) ? "true" : "false"),
+                    };
                 }
-                catch (Exception) { } // A thrown reload has no reading. Finish the ask and recover the card at restart.
-                outbox.Add(grant, card, applied);
+                catch (Exception) { } // A thrown reload gives no result to report. Still answer the ask.
             }
             catch (Exception e) when (e is FormatException or HalFault)
             {
                 text = $"the grant could not be written at {grant.Name}: {e.Message}";
             }
         }
-        if (answering is not null) await Answering(ask, answering, text, effect).ConfigureAwait(false);
+        if (answering is not null) await Answering(ask, answering, text, effect, evidence).ConfigureAwait(false);
         else await handle.GiveBack(ask.Receipt, now ? clock.GetUtcNow() : ask.Message.Message.Deadline!.Value).ConfigureAwait(false);
     }
 
-    /// <summary>The kernel's ask answered `refuse` or `once`, with its sentence.</summary>
-    Task<Sent> Answering(Read ask, string answer, string? text, Attrs? effect = null) =>
-        handle.Acknowledge(ask.Receipt, new Message(Answer, ask.Message.Message.Subject) { Attrs = (effect ?? Attrs.None).With("answer", answer), Text = text });
+    /// <summary>Commit the grant with the answer. A record failure fails both, just as it would a lone acknowledgement.</summary>
+    async Task Answering(Read ask, string answer, string? text, Attrs? effect = null, Message? evidence = null)
+    {
+        var reply = new Message(Answer, ask.Message.Message.Subject) { Attrs = (effect ?? Attrs.None).With("answer", answer), Text = text };
+        if (evidence is not null)
+        {
+            if (!ask.Ended.IsCancellationRequested)
+            {
+                using var unit = handle.BeginUnit();
+                unit.Send(evidence);
+                var ack = unit.Acknowledge(ask.Receipt, reply);
+                if ((await unit.CommitAsync().ConfigureAwait(false))[ack].Verdict == Verdict.Admitted) return;
+            }
+            // The file was written even if the answer is late or the unit was refused.
+            await Quietly(handle.SendAsync(evidence)).ConfigureAwait(false);
+        }
+        await handle.Acknowledge(ask.Receipt, reply).ConfigureAwait(false);
+    }
 
     static async Task Then(Task<Func<Task>> asked) => await (await asked.ConfigureAwait(false))().ConfigureAwait(false);
 

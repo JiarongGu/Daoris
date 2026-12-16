@@ -148,7 +148,7 @@ sealed class Rig : IAsyncDisposable
             await Files.WriteWholeAsync(settings, Encoding.UTF8.GetBytes(machine));
         }
         runs.Add((await HalService.OpenAsync(hal, Files, Processes, 1, FakeClock.Lease, clock)).RunAsync());
-        runs.Add((await ConfigurationService.OpenAsync(config, Home, QueueLease, clock, policy.Backoff)).RunAsync());
+        runs.Add((await ConfigurationService.OpenAsync(config, Home, QueueLease, clock)).RunAsync());
         asks = await WindowAsks.OpenAsync(Window, FakeClock.Lease, clock);
         Action<Read>? observe = null;
         if (history is null) await Replay(Window, History, _ => { });
