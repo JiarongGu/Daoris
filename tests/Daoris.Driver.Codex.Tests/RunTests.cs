@@ -25,7 +25,7 @@ public sealed class RunTests : Rows, IRunSink, IAsyncLifetime
     async Task<T> Next<T>() where T : Report => Assert.IsType<T>(await reports.Reader.ReadAsync(ct));
     Task<IRun> Launch(RunStart? start = null) => Server.Driver(clock).Open(start ?? Start, this, server.Machine, ct).WaitAsync(ct);
 
-    async Task<IRun> Turn(Func<Server, Task> play)
+    async Task<IRun> Turn(Func<CodexServer, Task> play)
     {
         server.Turns = play;
         var run = await Launch();
@@ -194,7 +194,7 @@ public sealed class RunTests : Rows, IRunSink, IAsyncLifetime
         Assert.Equal(0, server.Processes.Alive);
     }
 
-    static Task Ask(Server s) => s.Send(Event("DynamicToolCallParams", new { threadId, turnId, callId = "call",
+    static Task Ask(CodexServer s) => s.Send(Event("DynamicToolCallParams", new { threadId, turnId, callId = "call",
         tool = "hand_back", arguments = new { input = "question" } }, 42));
 
     [Fact]

@@ -17,7 +17,7 @@ and [handling of blocking requests](https://github.com/stablyai/orca/blob/944360
 Leave its prompt UI and guesses from error text out. The wire names here come from the
 toolchain's Codex CLI 0.177.4. Regenerate the fixtures from the repository root with
 `codex app-server generate-json-schema --experimental --out _fixtures/schema`. Copy only the
-schemas used by [Rows](../../tests/Daoris.Driver.Codex.Tests/Rows.cs) and record the CLI version
+schemas used by [CodexRows](../../tests/Daoris.Testing/Codex/Rows.cs) and record the CLI version
 in [Schema/VERSION](../../tests/Daoris.Driver.Codex.Tests/Schema/VERSION). The tests check
 synthetic requests, notifications and replies including their nested values. For resume they
 check the request against `ThreadResumeParams` and the shared fields of the reply against

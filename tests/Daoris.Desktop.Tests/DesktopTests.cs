@@ -29,7 +29,7 @@ public sealed partial class DesktopTests : IDisposable
     public DesktopTests() => home = Home.Resolve(Directory.CreateDirectory(
         Path.Combine(Root(), "_fixtures", $"desktop-{Guid.NewGuid():N}")).FullName);
 
-    static HostRuntime Fake(Home home, Driver.Codex.Tests.Server? server = null)
+    static HostRuntime Fake(Home home, CodexServer? server = null)
     {
         var files = server?.Files ?? new MemoryFiles();
         var programs = server?.Processes ?? new FakeProcesses(files);

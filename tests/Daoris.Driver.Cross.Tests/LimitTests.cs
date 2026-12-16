@@ -4,7 +4,6 @@ using Daoris.Configuration;
 using Daoris.Driver.Claude;
 using Daoris.Driver.Claude.Tests;
 using Daoris.Driver.Codex;
-using Daoris.Driver.Codex.Tests;
 using Daoris.Hal;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
@@ -46,7 +45,7 @@ public sealed class LimitTests
     {
         await using var rig = await Open();
         var first = LimitedClaude();
-        var codex = new Server
+        var codex = new CodexServer(Patience.Token)
         {
             Turns = async s =>
             {

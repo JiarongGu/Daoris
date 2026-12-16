@@ -15,8 +15,6 @@
     <Compile Include="..\Daoris.Driver.Claude.Tests\Recordings.cs" Link="Recordings.cs" />
     <Compile Include="..\Daoris.Driver.Claude.Tests\Replay.cs" Link="Replay.cs" />
     <Content Include="..\Daoris.Driver.Claude.Tests\Captures\*.json" Link="Captures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <Compile Include="..\Daoris.Driver.Codex.Tests\Rows.cs" Link="Rows.cs" />
-    <Compile Include="..\Daoris.Driver.Codex.Tests\Server.cs" Link="Server.cs" />
     <Content Include="..\Daoris.Driver.Codex.Tests\Schema\**\*.json" Link="Schema\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="..\Daoris.Runtime.Tests\DriverContract.cs" Link="DriverContract.cs" />
     <Compile Include="..\Daoris.Runtime.Tests\Rig.cs" Link="Rig.cs" />

@@ -2,9 +2,9 @@ using System.Text.Json;
 using Daoris.Configuration;
 using Daoris.Hal;
 using Daoris.Host;
+using Daoris.Testing;
 using Daoris.Views;
 using Xunit;
-using Server = Daoris.Driver.Codex.Tests.Server;
 
 namespace Daoris.Desktop.Tests;
 
@@ -13,7 +13,7 @@ public sealed partial class DesktopTests
     [Fact]
     public async Task First_use_keeps_the_Codex_conversation_and_both_door_decisions_across_quit()
     {
-        var server = new Server();
+        var server = new CodexServer(bound.Token);
         var file = home.Path / Scope.Machine.File(false);
         await server.Files.CreateFolderAsync(file.Parent!.Value);
         await server.Files.CreateFolderAsync(FilePath.Parse("/garden"));

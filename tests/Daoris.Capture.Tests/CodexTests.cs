@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using Daoris.Hal;
 using Daoris.Runtime;
+using Daoris.Testing;
 using Xunit;
 
 namespace Daoris.Driver.Claude.Tests
@@ -75,7 +76,7 @@ namespace Daoris.Driver.Claude.Tests
             var sessions = resolved / "sessions";
             var rollout = sessions / "rollout-planted-thread.jsonl";
             var other = sessions / "rollout-other.jsonl";
-            var server = new Codex.Tests.Server
+            var server = new ProbeServer(fault, fault == "different rollout" ? other : null)
             {
                 Rollout = rollout,
                 Profile = io =>
@@ -87,13 +88,7 @@ namespace Daoris.Driver.Claude.Tests
                 Sandbox = fault is "disabled" or "disabled write" or "disabled completed" ? "disabled" : "elevated",
                 SkipReplay = fault is "no replay" or "historical completion",
                 History = fault == "extra replay" ? ["previous", "extra"] : ["previous"],
-                MissingRollout = fault == "no rollout",
-                Turns = async s =>
-                {
-                    await s.Probes(fault);
-                    if (fault == "different rollout") s.Rollout = other;
-                    if (fault == "null resume path") s.Rollout = null;
-                }
+                MissingRollout = fault == "no rollout"
             };
             await server.Files.CreateFolderAsync(sessions);
             await server.Files.WriteWholeAsync(rollout, new byte[1], ct);
@@ -174,11 +169,10 @@ namespace Daoris.Driver.Claude.Tests
 
         async Task<string> RolloutFailure<T>(FilePath? start, FilePath resume) where T : Exception
         {
-            var server = new Codex.Tests.Server
+            var server = new ProbeServer(null, resume)
             {
                 Rollout = start,
-                Profile = io => { work = io.WorkingFolder; return new { id = ":read-only" }; },
-                Turns = async s => { await s.Probes(null); s.Rollout = resume; }
+                Profile = io => { work = io.WorkingFolder; return new { id = ":read-only" }; }
             };
             await server.Files.CreateFolderAsync(resume.Parent!.Value);
             await server.Files.WriteWholeAsync(resume, new byte[1], ct);
@@ -193,13 +187,19 @@ namespace Daoris.Driver.Claude.Tests
             return message;
         }
     }
-}
 
-namespace Daoris.Driver.Codex.Tests
-{
-    sealed partial class Server
+    sealed class ProbeServer : CodexServer
     {
-        public async Task Probes(string? fault)
+        public ProbeServer(string? fault, FilePath? resume) : base(Patience.Token)
+        {
+            Turns = async _ =>
+            {
+                await Probes(fault);
+                if (resume != null || fault == "null resume path") Rollout = resume;
+            };
+        }
+
+        async Task Probes(string? fault)
         {
             string? delayed = null;
             await Send("""{"method":"warning","params":{"message":"planted@example.invalid","planted-name":{"id":"planted-id"},"model":"planted-name"}}""");

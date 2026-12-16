@@ -14,11 +14,11 @@ public sealed class CodexContract : DriverContract, IAsyncLifetime
     protected override Trial Arrange(Scene scene, ActClass? act)
     {
         server.Silent = scene == Scene.Cancel;
-        server.Turns = s => s.Exercise(scene, act);
+        server.Turns = _ => server.Exercise(scene, act);
         var driver = Server.Driver(new FakeClock());
         if (scene == Scene.RefusedMark) Assert.True(driver.Describe().Resumes);
         return new(driver, server.Machine, () => server.Doors, () => server.Effects, () => null,
-            () => server.Launches, server.Launched.Task, () => server.Processes.Alive > 0, Env: Server.Environment);
+            () => server.Launches, server.Launched.Task, () => server.Processes.Alive > 0, Env: Rows.Start.Env);
     }
 
     public Task InitializeAsync() => Task.CompletedTask;
@@ -31,8 +31,6 @@ public sealed class CodexContract : DriverContract, IAsyncLifetime
 
 sealed partial class Server
 {
-    public static System.Collections.Immutable.ImmutableSortedDictionary<string, string> Environment => Start.Env;
-
     public async Task Exercise(Scene scene, ActClass? act)
     {
         await BeginTurn();
