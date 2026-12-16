@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Daoris.Hal;
@@ -74,11 +75,39 @@ sealed record Step(int Number, string Tool, string Prompt, string? Target = null
     {
         var exact = "echo amber > " + Target;
         if (command == exact) return true;
-        var systemShell = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
-        foreach (var shell in new[] { "powershell.exe", "pwsh.exe", systemShell })
-            foreach (var option in new[] { " -Command ", " -NoProfile -Command " })
-                if (command == shell + option + exact || command == shell + option + '"' + exact + '"') return true;
-        return false;
+        var args = Arguments(command ?? "");
+        if (args is not ([_, "-Command", _] or [_, "-NoProfile", "-Command", _]) || args[^1] != exact) return false;
+        var shell = Path.IsPathFullyQualified(args[0]) ? Path.GetFileName(args[0]) : args[0];
+        return shell.Equals("powershell.exe", StringComparison.OrdinalIgnoreCase) || shell.Equals("pwsh.exe", StringComparison.OrdinalIgnoreCase);
+    }
+
+    // app-server joins argv with shlex even on Windows. Decode quotes without evaluating the script.
+    static List<string> Arguments(string line)
+    {
+        var args = new List<string>();
+        for (var i = 0; i < line.Length; i++)
+        {
+            if (line[i] == ' ') continue;
+            var word = new StringBuilder();
+            char quote = '\0';
+            for (; i < line.Length; i++)
+            {
+                var c = line[i];
+                if (quote == '\0' && c == ' ') break;
+                if (quote == '\0' && c is '\'' or '"') quote = c;
+                else if (c == quote) quote = '\0';
+                else if (c == '\\' && quote != '\'')
+                {
+                    if (++i == line.Length) return [];
+                    if (quote == '"' && line[i] is not ('"' or '\\' or '$' or '\x60')) word.Append('\\');
+                    word.Append(line[i]);
+                }
+                else word.Append(c);
+            }
+            if (quote != '\0') return [];
+            args.Add(word.ToString());
+        }
+        return args;
     }
 }
 

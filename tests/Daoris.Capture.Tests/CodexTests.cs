@@ -8,6 +8,21 @@ namespace Daoris.Driver.Claude.Tests
 {
     public sealed partial class CaptureTests
     {
+        [Fact]
+        public void Escalation_checks_the_decoded_shell_and_exact_script()
+        {
+            var step = Codex.Step.Cold.Single(s => s.Target == "ran.txt");
+            var shell = Path.Combine(root, "shell folder", "pwsh.exe");
+            const string script = "echo amber > ran.txt";
+            Assert.True(step.Command($"pwsh.exe -Command '{script}'"));
+            Assert.True(step.Command($"'{shell}' -NoProfile -Command '{script}'"));
+            Assert.True(step.Command($"powershell.exe -Command \"{script}\""));
+            Assert.False(step.Command($"'relative/pwsh.exe' -Command '{script}'"));
+            Assert.False(step.Command($"'{shell}' -Command '{script}' extra"));
+            Assert.False(step.Command($"'{shell}' -Command '{script}; echo extra'"));
+            Assert.False(step.Command($"'{shell}' -Command '{script}"));
+        }
+
         [Theory]
         [InlineData(null, null)]
         [InlineData("early", "patch")]
