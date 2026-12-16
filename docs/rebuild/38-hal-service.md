@@ -189,11 +189,12 @@ end, the service waits for the acts in flight, then ends all it holds (sections 
     this Hal's lifetime in either case. Done carries the group's final usage, or null if
     already absent. A generated name answers `BadName` even when unheld.
     A failed end keeps the group for another end and starts are refused as `GroupEnded`.
-  - `proc.load@1` has no reach. After the gate allows the call, Hal looks up each attached
-    name and reads the group's current and peak committed bytes, processor time and process
-    count under the table lock. A missing or releasing group is skipped. The load never
-    queues behind an act on a named group. Hal then reads the machine's total
-    and available bytes, cumulative busy and total processor times and processor count.
+  - `proc.load@1` has no reach. Hal takes the named groups' handles under the table lock,
+    skipping missing or releasing groups. Outside that lock it reads each group's current
+    and peak committed bytes, processor time and process count. A start can delay its
+    group's reading while unrelated releases proceed. Hal then reads the machine's total
+    and available bytes, cumulative busy and total processor times and processor count,
+    and stamps the reading with the monotonic clock.
     The [measurements](37-platform.md#the-parts) travel together beside done. Both
     bodies stay empty. Only a platform without a load port answers done without a reading.
   - `proc.start@1`: its subject and `program` the program as the platform takes it (a bare name found on the

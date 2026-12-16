@@ -41,10 +41,15 @@ sealed class Table(Handle handle, TimeProvider clock)
         lock (held) held.Add(entry.Name, entry);
     }
 
-    // Measure under the same lock that starts release. A load never waits for the end.
-    public Usage? LiveGroup(string name)
+    // Snapshot before measuring. A group can wait for a start and keeps its last reading after release.
+    public List<(string Name, IGroup Group)> LiveGroups(IEnumerable<string> names)
     {
-        lock (held) return held.GetValueOrDefault(name) is { Releasing: null, Thing: IGroup group } ? group.Measure() : null;
+        List<(string, IGroup)> live = [];
+        lock (held)
+            foreach (var name in names)
+                if (held.GetValueOrDefault(GroupName(name)) is { Releasing: null, Thing: IGroup group })
+                    live.Add((name, group));
+        return live;
     }
 
     /// <summary>A group or tree by its name: one unknown is NotFound.</summary>

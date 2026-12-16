@@ -7,8 +7,10 @@ namespace Daoris.Hal.Service;
 
 /// <summary>The groups the Hal service opened and the programs it started, and the acts on them (`38-hal-service.md`, section 6). Each is held in the
 /// table under its opener or starter, whose end ends it.</summary>
-sealed class Programs(Table table, IProcesses processes, ILoad? load)
+sealed class Programs(Table table, IProcesses processes, ILoad? load, TimeProvider clock)
 {
+    readonly long began = clock.GetTimestamp();
+
     public static bool Within(string name, string around) => name == around || name.StartsWith(around + "/", StringComparison.Ordinal);
 
     public static object[] Reach(Message m)
@@ -56,11 +58,14 @@ sealed class Programs(Table table, IProcesses processes, ILoad? load)
     {
         if (load is null) return new(null, "");
         var live = new Dictionary<string, GroupUsage>();
-        foreach (var name in groups?.Names ?? [])
-            if (table.LiveGroup(Table.GroupName(name)) is { } usage)
-                live[name] = new(usage.Memory, usage.MemoryPeak, usage.Processor, usage.Processes);
+        foreach (var (name, group) in table.LiveGroups(groups?.Names ?? []))
+        {
+            var usage = group.Measure();
+            live[name] = new(usage.Memory, usage.MemoryPeak, usage.Processor, usage.Processes);
+        }
         var m = load.Machine();
-        return new(null, "", new MachineReading(m.MemoryTotal, m.MemoryAvailable, m.ProcessorBusy, m.ProcessorTime, m.Processors, live));
+        return new(null, "", new MachineReading(m.MemoryTotal, m.MemoryAvailable, m.ProcessorBusy, m.ProcessorTime,
+            m.Processors, live, clock.GetElapsedTime(began)));
     }
 
     async Task<Reply> Open(Message m, long seq, long asker)

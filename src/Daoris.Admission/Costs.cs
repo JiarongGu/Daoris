@@ -10,11 +10,11 @@ sealed class Costs(string folder) : IDisposable
     ILease? home;
     public void Dispose() => home?.Dispose();
 
-    public async Task<string?> OpenAsync(HalClient hal, DateTimeOffset deadline, CancellationToken until)
+    public async Task OpenAsync(HalClient hal, DateTimeOffset deadline, CancellationToken until)
     {
-        if (home is not null) return null;
+        if (home is not null) return;
         var opened = await hal.OpenLeaseAsync(folder, deadline, write: true, cancel: until).ConfigureAwait(false);
-        if (opened.Value is null) return $"admission lease refused: {opened.Reason}";
+        if (opened.Value is null) throw new HalFault(opened.Fault!.Value, opened.Reason);
         try
         {
             var bytes = await opened.Value.ReadAsync(File, until).ConfigureAwait(false);
@@ -22,7 +22,6 @@ sealed class Costs(string folder) : IDisposable
             home = opened.Value;
         }
         catch { opened.Value.Dispose(); throw; }
-        return null;
     }
 
     public Cost Estimate(Demand ask)

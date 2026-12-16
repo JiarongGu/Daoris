@@ -10,7 +10,9 @@ does not give permission to start a program.
 Send `admission.ask@1` through `AdmissionService.AskAsync` with the family
 (`session` or `program`), cost key, repository, session and optional first estimate
 and span. The request's deadline is for taking it. Admission answers the take with
-a queued [ticket](../../src/Daoris.Admission/Ticket.cs) before asking Hal for load.
+a queued [ticket](../../src/Daoris.Admission/Ticket.cs) before any Hal call.
+If the answer fails, the taker retires the ticket and gives the take back at once.
+If shutdown closes the queue before the ticket reaches it, the taker retires it.
 One loop applies arrivals, releases, samples and beats in posting order while the
 taker keeps answering. A caller can await `FirstLook` for the initial decision or
 load fault, or keep doing other work while awaiting `Granted`. Each program check
@@ -28,7 +30,9 @@ The [runtime](41-runtime.md#following-one-session) asks on a prepared start or
 resume. It names the repository, falling back to workspace for an unscoped start,
 and uses the provider as cost key. Recovery after restart asks again in record order using
 the recorded assignment, including a queued session's, or the role if no provider
-is known yet. If preparation resolves a different provider the runtime releases
+is known yet. Recovery waits only for tickets. Each life bounds its first look
+by the runtime lease, including a parked reader's try.
+If preparation resolves a different provider the runtime releases
 the old ticket and asks under that provider's key, losing its age. A parked reader
 tries with `NoWait` for role work. A miss at the first look returns the work
 without keeping or displaying a wait. Direct work can wait. Cancellation of a
@@ -43,8 +47,9 @@ preparation, the replacement listens for the grant in its own inbox.
 
 [Headroom](../../src/Daoris.Admission/Headroom.cs) looks on each ask and on release
 if anyone waits. One in-memory timer wakes at the earlier of the next one-second
-beat and the first patience span due. Later successful looks cannot postpone it.
-Each look makes one [Hal call](38-hal-service.md#6-groups-and-programs).
+beat and the first patience span due. Later looks cannot postpone it. A span
+crossed while publishing the judgement calls for another look immediately.
+Each look makes one [load call](38-hal-service.md#6-groups-and-programs).
 Hal reads the named groups first, then the machine. An allocation made between
 the two reads can lower free memory before it earns credit. Reading the machine
 first could spend those bytes twice.
@@ -60,9 +65,11 @@ and uses the same instant for every ask.
 1. Machine free is available physical bytes and idle processors. Divide the change
    in idle time (total less busy) by the change in total processor time and multiply
    by processor count. Initially use the count. Keep one baseline for the machine
-   and all groups from the same Hal call. Advance it only when at least one beat
-   has passed and total processor time has advanced. Closer looks reuse the
-   previous rates and refresh the memory figures.
+   and all groups from the same Hal call. Advance it only when Hal's sample times
+   are at least one beat apart and total processor time has advanced. Closer looks
+   reuse the previous rates and refresh the memory figures.
+   We accept that the first look after a long quiet averages idle over the whole
+   gap and can admit one ask early, with the next beat correcting the estimate.
 2. For each ticket subtract `max(0, estimate − measured live usage)` in each
    dimension. Sum the live groups' current committed bytes. For processors use
    the same pair of readings as machine idle. Divide the groups' processor-time
@@ -108,17 +115,19 @@ still settles and contributes no sample. The settlement commit and later writes
 take no part in the measured time.
 
 [Costs](../../src/Daoris.Admission/Costs.cs) keeps only the last three successful
-samples per family and key in `admission/costs.json` under the home. The first ask
-opens a Hal write lease for the read and subsequent whole-file replacements.
-This keeps the file out of the host startup deadline. Estimate each dimension separately at
+samples per family and key in `admission/costs.json` under the home. On the first
+arrival the judge opens a Hal write lease and reads the file before looking at
+load. The lease covers subsequent whole-file replacements. This keeps the file
+out of the host recovery deadline. A failed open or read retires that ticket
+and the next arrival tries again. Estimate each dimension separately at
 110 percent of its largest sample, rounding bytes up. For a new key use the
 caller's estimate or a starting estimate of 512 MiB and half a processor for a
 session, 1 GiB and one processor for a program. There is no user setting.
 
 The service catches faults each turn and runs until its handle ends. A failed cost
 write is reported. The sample stays in memory for the next estimate and write.
-A faulted look keeps waiters and re-arms the timer one full beat ahead, even
-when a patience span has expired. Only a done without a reading (no platform
+A failed load keeps waiters and preserves upcoming spans. A span already due
+at the fault waits for the next beat or earlier look. Only a done without a reading (no platform
 port) admits everyone.
 
 The kernel has no unstored call. While something waits it still records one empty

@@ -4,6 +4,7 @@ namespace Daoris.Admission;
 
 sealed class Headroom(Costs costs, TimeProvider clock, Action<string, RoomWait?>? show)
 {
+    readonly long began = clock.GetTimestamp();
     readonly List<Ticket> tickets = [];
     Reading? previous;
     public IEnumerable<Ticket> All => tickets;
@@ -22,28 +23,28 @@ sealed class Headroom(Costs costs, TimeProvider clock, Action<string, RoomWait?>
         if (ticket.Ask.Kind == Demand.SessionKind) show?.Invoke(ticket.Ask.Session, why);
     }
 
-    public TimeSpan Now => clock.GetElapsedTime(0);
-    public TimeSpan? Next(TimeSpan now, bool faulted)
+    public TimeSpan Now => clock.GetElapsedTime(began);
+    public TimeSpan? Next(TimeSpan judged)
     {
-        var beat = now + AdmissionService.Beat;
+        var beat = judged + AdmissionService.Beat;
         return tickets.Where(t => t.Estimate is null && !t.Ended)
-            .Min(t => (TimeSpan?)(!faulted && t.Due > now && t.Due < beat ? t.Due : beat));
+            .Min(t => (TimeSpan?)(t.Due > judged && t.Due < beat ? t.Due : beat));
     }
 
     // Refresh bytes on every look. Machine and group rates move together, at most once a beat.
-    sealed record Reading(MachineReading Baseline, TimeSpan At, long Memory, double Idle, Dictionary<string, Cost> Live)
+    sealed record Reading(MachineReading Baseline, long Memory, double Idle, Dictionary<string, Cost> Live)
     {
-        public static Reading? From(MachineReading? m, Reading? last, TimeSpan now)
+        public static Reading? From(MachineReading? m, Reading? last)
         {
             if (m is null) return null;
             var before = last?.Baseline ?? m;
             var elapsed = m.ProcessorTime - before.ProcessorTime;
-            var advance = last is not null && now - last.At >= AdmissionService.Beat && elapsed > TimeSpan.Zero;
+            var advance = m.SampledAt - before.SampledAt >= AdmissionService.Beat && elapsed > TimeSpan.Zero;
             var idle = !advance ? last?.Idle ?? m.Processors
                 : m.Processors * Math.Clamp(1 - (m.ProcessorBusy - before.ProcessorBusy) / elapsed, 0, 1);
             double Rate(string name, GroupUsage usage) => !advance ? last?.Live.GetValueOrDefault(name)?.Processors ?? 0
                 : (usage.Processor - (before.Groups.GetValueOrDefault(name)?.Processor ?? default)) / elapsed * m.Processors;
-            return new(advance ? m : before, advance ? now : last?.At ?? now, m.MemoryAvailable, idle,
+            return new(advance ? m : before, m.MemoryAvailable, idle,
                 m.Groups.ToDictionary(g => g.Key, g => new Cost(g.Value.Memory, Rate(g.Key, g.Value))));
         }
     }
@@ -115,18 +116,19 @@ sealed class Headroom(Costs costs, TimeProvider clock, Action<string, RoomWait?>
         return decisions;
     }
 
-    public async Task LookAsync(HalClient hal, DateTimeOffset deadline, CancellationToken until)
+    public async Task<TimeSpan> LookAsync(HalClient hal, DateTimeOffset deadline, CancellationToken until)
     {
         // A release with nobody waiting must not put a load in the next prepare's write batch.
-        if (tickets.All(t => t.Estimate is not null || t.Ended)) return;
+        if (tickets.All(t => t.Estimate is not null || t.Ended)) return Now;
         var entries = tickets.Select(t => new Entry(t, t.Estimate ?? costs.Estimate(t.Ask), t.Estimate is null ? null : t.Running())).ToArray();
         var result = await hal.LoadAsync(entries.SelectMany(t => t.Groups ?? []), deadline, until).ConfigureAwait(false);
         if (!result.Done) throw new HalFault(result.Fault!.Value, result.Reason);
         var looked = Now;
-        previous = Reading.From(result.Value, previous, looked);
+        previous = Reading.From(result.Value, previous);
         var decisions = Judge(previous, [.. entries.Where(t => !t.Place.Ended)], looked);
         foreach (var d in decisions) Explain(d.Entry.Place, d.Wait);
         foreach (var d in decisions)
             if (d.Grant is { } grant) d.Entry.Place.Give(d.Entry.Cost, grant);
+        return looked;
     }
 }

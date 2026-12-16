@@ -89,7 +89,7 @@ public sealed record LoadGroups(ImmutableArray<string> Names) : IDisposable
 }
 
 public sealed record MachineReading(long MemoryTotal, long MemoryAvailable, TimeSpan ProcessorBusy, TimeSpan ProcessorTime,
-    int Processors, IReadOnlyDictionary<string, GroupUsage> Groups) : IDisposable
+    int Processors, IReadOnlyDictionary<string, GroupUsage> Groups, TimeSpan SampledAt) : IDisposable
 {
     public void Dispose() { }
 }

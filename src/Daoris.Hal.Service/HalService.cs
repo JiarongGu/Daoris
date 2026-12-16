@@ -26,7 +26,7 @@ public sealed class HalService
     HalService(Handle handle, IFiles files, IProcesses processes, ILoad? load, TimeSpan lease, TimeProvider clock)
     {
         (this.handle, this.files, this.lease, this.clock, table) = (handle, new Files(files), lease, clock, new Table(handle, clock));
-        (programs, leases) = (new Programs(table, processes, load), new Leases(files, table));
+        (programs, leases) = (new Programs(table, processes, load, clock), new Leases(files, table));
     }
 
     /// <summary>The service at its start: it declares its groups, as at every start, and joins them. <paramref name="many"/>, how many acts it carries out at

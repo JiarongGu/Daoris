@@ -280,7 +280,7 @@ public sealed partial class RuntimeService
                 else
                 {
                     var place = await PlaceAsync(Table()[id], life, life.Token).ConfigureAwait(false);
-                    await place.FirstLook.WaitAsync(life.Token).ConfigureAwait(false);
+                    await place.FirstLook.WaitAsync(writes.Lease, clock, life.Token).ConfigureAwait(false);
                     await StepAsync(id, life, life.Admission()).ConfigureAwait(false);
                 }
                 break;
@@ -289,7 +289,7 @@ public sealed partial class RuntimeService
                 break;
             case Do.Reserve reserve:
                 var attempt = await PlaceAsync(Table()[id], life, life.Token, noWait: true).ConfigureAwait(false);
-                await attempt.FirstLook.WaitAsync(life.Token).ConfigureAwait(false);
+                await attempt.FirstLook.WaitAsync(writes.Lease, clock, life.Token).ConfigureAwait(false);
                 var ready = attempt.Granted.IsCompletedSuccessfully;
                 if (!ready) life.Leave();
                 await StepAsync(id, life, reserve.Offer with { Reserved = ready }).ConfigureAwait(false);
