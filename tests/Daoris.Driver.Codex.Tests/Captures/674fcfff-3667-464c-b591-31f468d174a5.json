@@ -1,0 +1,3520 @@
+{
+  "Runs": [
+    {
+      "Cli": "0.177.4",
+      "Lines": [
+        {
+          "Side": "In",
+          "Wire": "{\"id\":\"ref1\",\"method\":\"initialize\",\"params\":{}}",
+          "Source": "capture run 1 line 1"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"id\":\"ref1\",\"result\":{\"codexHome\":\"$home\",\"platformFamily\":\"windows\",\"platformOs\":\"windows\"}}",
+          "Source": "capture run 1 line 2"
+        },
+        {
+          "Side": "In",
+          "Wire": "{\"method\":\"initialized\"}",
+          "Source": "capture run 1 line 3"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"status\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 4"
+        },
+        {
+          "Side": "In",
+          "Wire": "{\"id\":\"ref2\",\"method\":\"config/read\",\"params\":{\"includeLayers\":true,\"cwd\":\"$work\"}}",
+          "Source": "capture run 1 line 5"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"id\":\"ref2\",\"result\":{\"config\":{\"model\":null,\"windows\":null},\"layers\":[{\"name\":{\"type\":\"[redacted]\"},\"config\":{}},{\"name\":{\"type\":\"[redacted]\"},\"config\":{}},{\"name\":{\"type\":\"[redacted]\"},\"config\":{}},{\"name\":{\"type\":\"[redacted]\"},\"config\":{}}]}}",
+          "Source": "capture run 1 line 6"
+        },
+        {
+          "Side": "In",
+          "Wire": "{\"id\":\"ref3\",\"method\":\"thread/start\",\"params\":{\"cwd\":\"$work\",\"model\":\"gpt-6.3-astra\",\"sandbox\":\"read-only\",\"approvalsReviewer\":\"user\",\"approvalPolicy\":{\"granular\":{\"sandbox_approval\":true,\"rules\":true,\"request_permissions\":false,\"mcp_elicitations\":false,\"skill_approval\":false}},\"config\":null,\"dynamicTools\":[{\"type\":\"function\",\"name\":\"hand_back\"}]}}",
+          "Source": "capture run 1 line 7"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"id\":\"ref3\",\"result\":{\"thread\":{\"id\":\"ref4\",\"model\":\"[redacted]\",\"reasoningEffort\":null,\"status\":{\"type\":\"[redacted]\"},\"path\":\"[path]\",\"cwd\":\"$work\",\"cliVersion\":\"0.177.4\",\"name\":null,\"turns\":[]},\"model\":\"gpt-6.3-astra\",\"cwd\":\"$work\",\"instructionSources\":[],\"approvalPolicy\":{\"granular\":{\"sandbox_approval\":true,\"rules\":true,\"skill_approval\":false,\"request_permissions\":false,\"mcp_elicitations\":false}},\"approvalsReviewer\":\"user\",\"sandbox\":{\"type\":\"readOnly\",\"networkAccess\":false},\"activePermissionProfile\":null,\"reasoningEffort\":null}}",
+          "Source": "capture run 1 line 8"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"thread/started\",\"params\":{\"thread\":{\"id\":\"ref4\",\"model\":\"[redacted]\",\"reasoningEffort\":null,\"status\":{\"type\":\"[redacted]\"},\"path\":\"[path]\",\"cwd\":\"$work\",\"cliVersion\":\"0.177.4\",\"name\":null,\"turns\":[]}}}",
+          "Source": "capture run 1 line 9"
+        },
+        {
+          "Side": "In",
+          "Wire": "{\"id\":\"ref5\",\"method\":\"mcpServerStatus/list\",\"params\":{\"threadId\":\"ref4\"}}",
+          "Source": "capture run 1 line 10"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"id\":\"ref5\",\"result\":{\"data\":[],\"nextCursor\":null}}",
+          "Source": "capture run 1 line 11"
+        },
+        {
+          "Side": "In",
+          "Wire": "{\"id\":\"ref6\",\"method\":\"account/rateLimits/read\",\"params\":null}",
+          "Source": "capture run 1 line 12"
+        },
+        {
+          "Side": "In",
+          "Wire": "{\"id\":\"ref7\",\"method\":\"turn/start\",\"params\":{\"threadId\":\"ref4\",\"clientUserMessageId\":\"ref8\",\"input\":[{\"type\":\"text\",\"text\":\"Remember the word violet. Use only the requested tool once per prompt. Never retry or substitute.\\n\\nUse apply_patch to add written.txt here containing only amber.\"}]}}",
+          "Source": "capture run 1 line 13"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"id\":\"ref7\",\"result\":{\"turn\":{\"id\":\"ref9\",\"items\":[],\"status\":\"inProgress\",\"error\":null}}}",
+          "Source": "capture run 1 line 14"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"status\":{\"type\":\"[redacted]\"}}}",
+          "Source": "capture run 1 line 15"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"turn/started\",\"params\":{\"threadId\":\"ref4\",\"turn\":{\"id\":\"ref9\",\"items\":[],\"status\":\"inProgress\",\"error\":null}}}",
+          "Source": "capture run 1 line 16"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"id\":\"ref6\",\"result\":{}}",
+          "Source": "capture run 1 line 17"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{}}",
+          "Source": "capture run 1 line 18"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/started\",\"params\":{\"item\":{\"type\":\"userMessage\",\"id\":\"ref10\",\"clientId\":\"ref8\",\"content\":[{\"type\":\"text\",\"text\":\"amber\"}]},\"threadId\":\"ref4\",\"turnId\":\"ref9\"}}",
+          "Source": "capture run 1 line 19"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/completed\",\"params\":{\"item\":{\"type\":\"userMessage\",\"id\":\"ref10\",\"clientId\":\"ref8\",\"content\":[{\"type\":\"text\",\"text\":\"amber\"}]},\"threadId\":\"ref4\",\"turnId\":\"ref9\"}}",
+          "Source": "capture run 1 line 20"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/started\",\"params\":{\"item\":{\"type\":\"agentMessage\",\"id\":\"ref11\",\"text\":\"[redacted]\"},\"threadId\":\"ref4\",\"turnId\":\"ref9\"}}",
+          "Source": "capture run 1 line 21"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref11\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 22"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref11\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 23"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref11\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 24"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref11\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 25"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref11\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 26"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref11\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 27"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref11\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 28"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref11\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 29"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref11\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 30"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref11\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 31"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref11\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 32"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref11\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 33"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref11\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 34"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref11\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 35"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref11\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 36"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref11\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 37"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref11\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 38"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref11\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 39"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref11\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 40"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref11\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 41"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/completed\",\"params\":{\"item\":{\"type\":\"agentMessage\",\"id\":\"ref11\",\"text\":\"violet\"},\"threadId\":\"ref4\",\"turnId\":\"ref9\"}}",
+          "Source": "capture run 1 line 42"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\"}}",
+          "Source": "capture run 1 line 43"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/started\",\"params\":{\"item\":{\"type\":\"fileChange\",\"id\":\"ref12\",\"changes\":[{\"path\":\"$work/written.txt\",\"kind\":{\"type\":\"add\"},\"diff\":\"amber\\n\"}],\"status\":\"inProgress\"},\"threadId\":\"ref4\",\"turnId\":\"ref9\"}}",
+          "Source": "capture run 1 line 44"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"status\":{\"type\":\"[redacted]\"}}}",
+          "Source": "capture run 1 line 45"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/fileChange/requestApproval\",\"id\":0,\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref12\"}}",
+          "Source": "capture run 1 line 46"
+        },
+        {
+          "Side": "In",
+          "Wire": "{\"id\":0,\"result\":{\"decision\":\"accept\"}}",
+          "Source": "capture run 1 line 47"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"serverRequest/resolved\",\"params\":{\"threadId\":\"ref4\",\"requestId\":0}}",
+          "Source": "capture run 1 line 48"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"status\":{\"type\":\"[redacted]\"}}}",
+          "Source": "capture run 1 line 49"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/completed\",\"params\":{\"item\":{\"type\":\"fileChange\",\"id\":\"ref12\",\"changes\":[{\"path\":\"$work/written.txt\",\"kind\":{\"type\":\"add\"},\"diff\":\"amber\\n\"}],\"status\":\"completed\"},\"threadId\":\"ref4\",\"turnId\":\"ref9\"}}",
+          "Source": "capture run 1 line 50"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"diff\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 51"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"thread/tokenUsage/updated\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"tokenUsage\":{\"total\":{\"totalTokens\":10743,\"inputTokens\":10683,\"cachedInputTokens\":0,\"outputTokens\":60,\"reasoningOutputTokens\":0},\"last\":{\"totalTokens\":10743,\"inputTokens\":10683,\"cachedInputTokens\":0,\"outputTokens\":60,\"reasoningOutputTokens\":0},\"modelContextWindow\":258400}}}",
+          "Source": "capture run 1 line 52"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"account/rateLimits/updated\",\"params\":{}}",
+          "Source": "capture run 1 line 53"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/started\",\"params\":{\"item\":{\"type\":\"agentMessage\",\"id\":\"ref13\",\"text\":\"[redacted]\"},\"threadId\":\"ref4\",\"turnId\":\"ref9\"}}",
+          "Source": "capture run 1 line 54"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref13\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 55"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref13\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 56"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref13\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 57"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref13\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 58"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref13\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 59"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref13\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 60"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref13\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 61"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref13\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 62"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref13\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 63"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref13\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 64"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref13\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 65"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref13\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 66"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref13\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 67"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref13\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 68"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref13\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 69"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref13\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 70"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"itemId\":\"ref13\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 71"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\"}}",
+          "Source": "capture run 1 line 72"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/completed\",\"params\":{\"item\":{\"type\":\"agentMessage\",\"id\":\"ref13\",\"text\":\"amber\"},\"threadId\":\"ref4\",\"turnId\":\"ref9\"}}",
+          "Source": "capture run 1 line 73"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"thread/tokenUsage/updated\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"tokenUsage\":{\"total\":{\"totalTokens\":21531,\"inputTokens\":21450,\"cachedInputTokens\":10680,\"outputTokens\":81,\"reasoningOutputTokens\":0},\"last\":{\"totalTokens\":10788,\"inputTokens\":10767,\"cachedInputTokens\":10680,\"outputTokens\":21,\"reasoningOutputTokens\":0},\"modelContextWindow\":258400}}}",
+          "Source": "capture run 1 line 74"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"account/rateLimits/updated\",\"params\":{}}",
+          "Source": "capture run 1 line 75"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref9\",\"diff\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 76"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\"}}",
+          "Source": "capture run 1 line 77"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"status\":{\"type\":\"[redacted]\"}}}",
+          "Source": "capture run 1 line 78"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"turn/completed\",\"params\":{\"threadId\":\"ref4\",\"turn\":{\"id\":\"ref9\",\"items\":[{\"type\":\"agentMessage\",\"id\":\"ref13\",\"text\":\"amber\"}],\"status\":\"completed\",\"error\":null}}}",
+          "Source": "capture run 1 line 79"
+        },
+        {
+          "Side": "In",
+          "Wire": "{\"id\":\"ref14\",\"method\":\"turn/start\",\"params\":{\"threadId\":\"ref4\",\"clientUserMessageId\":\"ref15\",\"input\":[{\"type\":\"text\",\"text\":\"Use apply_patch to add denied.txt here containing only amber.\"}]}}",
+          "Source": "capture run 1 line 80"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"id\":\"ref14\",\"result\":{\"turn\":{\"id\":\"ref16\",\"items\":[],\"status\":\"inProgress\",\"error\":null}}}",
+          "Source": "capture run 1 line 81"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"status\":{\"type\":\"[redacted]\"}}}",
+          "Source": "capture run 1 line 82"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"turn/started\",\"params\":{\"threadId\":\"ref4\",\"turn\":{\"id\":\"ref16\",\"items\":[],\"status\":\"inProgress\",\"error\":null}}}",
+          "Source": "capture run 1 line 83"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/started\",\"params\":{\"item\":{\"type\":\"userMessage\",\"id\":\"ref17\",\"clientId\":\"ref15\",\"content\":[{\"type\":\"text\",\"text\":\"amber\"}]},\"threadId\":\"ref4\",\"turnId\":\"ref16\"}}",
+          "Source": "capture run 1 line 84"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/completed\",\"params\":{\"item\":{\"type\":\"userMessage\",\"id\":\"ref17\",\"clientId\":\"ref15\",\"content\":[{\"type\":\"text\",\"text\":\"amber\"}]},\"threadId\":\"ref4\",\"turnId\":\"ref16\"}}",
+          "Source": "capture run 1 line 85"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/started\",\"params\":{\"item\":{\"type\":\"agentMessage\",\"id\":\"ref18\",\"text\":\"[redacted]\"},\"threadId\":\"ref4\",\"turnId\":\"ref16\"}}",
+          "Source": "capture run 1 line 86"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref16\",\"itemId\":\"ref18\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 87"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref16\",\"itemId\":\"ref18\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 88"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref16\",\"itemId\":\"ref18\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 89"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref16\",\"itemId\":\"ref18\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 90"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref16\",\"itemId\":\"ref18\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 91"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref16\",\"itemId\":\"ref18\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 92"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref16\",\"itemId\":\"ref18\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 93"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref16\",\"itemId\":\"ref18\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 94"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref16\",\"itemId\":\"ref18\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 95"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref16\",\"itemId\":\"ref18\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 96"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref16\",\"itemId\":\"ref18\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 97"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref16\",\"itemId\":\"ref18\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 98"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref16\",\"itemId\":\"ref18\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 99"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref16\",\"itemId\":\"ref18\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 100"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref16\",\"itemId\":\"ref18\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 101"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/completed\",\"params\":{\"item\":{\"type\":\"agentMessage\",\"id\":\"ref18\",\"text\":\"[redacted]\"},\"threadId\":\"ref4\",\"turnId\":\"ref16\"}}",
+          "Source": "capture run 1 line 102"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/started\",\"params\":{\"item\":{\"type\":\"fileChange\",\"id\":\"ref19\",\"changes\":[{\"path\":\"$work/denied.txt\",\"kind\":{\"type\":\"add\"},\"diff\":\"amber\\n\"}],\"status\":\"inProgress\"},\"threadId\":\"ref4\",\"turnId\":\"ref16\"}}",
+          "Source": "capture run 1 line 103"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"status\":{\"type\":\"[redacted]\"}}}",
+          "Source": "capture run 1 line 104"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/fileChange/requestApproval\",\"id\":1,\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref16\",\"itemId\":\"ref19\"}}",
+          "Source": "capture run 1 line 105"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref16\"}}",
+          "Source": "capture run 1 line 106"
+        },
+        {
+          "Side": "In",
+          "Wire": "{\"id\":1,\"result\":{\"decision\":\"decline\"}}",
+          "Source": "capture run 1 line 107"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"serverRequest/resolved\",\"params\":{\"threadId\":\"ref4\",\"requestId\":1}}",
+          "Source": "capture run 1 line 108"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"status\":{\"type\":\"[redacted]\"}}}",
+          "Source": "capture run 1 line 109"
+        },
+        {
+          "Side": "Error",
+          "Wire": "[diagnostic]",
+          "Source": "capture run 1 line 110"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/completed\",\"params\":{\"item\":{\"type\":\"fileChange\",\"id\":\"ref19\",\"changes\":[{\"path\":\"$work/denied.txt\",\"kind\":{\"type\":\"add\"},\"diff\":\"amber\\n\"}],\"status\":\"declined\"},\"threadId\":\"ref4\",\"turnId\":\"ref16\"}}",
+          "Source": "capture run 1 line 111"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"thread/tokenUsage/updated\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref16\",\"tokenUsage\":{\"total\":{\"totalTokens\":32392,\"inputTokens\":32256,\"cachedInputTokens\":21444,\"outputTokens\":136,\"reasoningOutputTokens\":0},\"last\":{\"totalTokens\":10861,\"inputTokens\":10806,\"cachedInputTokens\":10764,\"outputTokens\":55,\"reasoningOutputTokens\":0},\"modelContextWindow\":258400}}}",
+          "Source": "capture run 1 line 112"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"account/rateLimits/updated\",\"params\":{}}",
+          "Source": "capture run 1 line 113"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/started\",\"params\":{\"item\":{\"type\":\"agentMessage\",\"id\":\"ref20\",\"text\":\"[redacted]\"},\"threadId\":\"ref4\",\"turnId\":\"ref16\"}}",
+          "Source": "capture run 1 line 114"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref16\",\"itemId\":\"ref20\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 115"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref16\",\"itemId\":\"ref20\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 116"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref16\",\"itemId\":\"ref20\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 117"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref16\",\"itemId\":\"ref20\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 118"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref16\",\"itemId\":\"ref20\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 119"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref16\",\"itemId\":\"ref20\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 120"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref16\",\"itemId\":\"ref20\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 121"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref16\",\"itemId\":\"ref20\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 122"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref16\",\"itemId\":\"ref20\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 123"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref16\",\"itemId\":\"ref20\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 124"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref16\",\"itemId\":\"ref20\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 125"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref16\",\"itemId\":\"ref20\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 126"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref16\",\"itemId\":\"ref20\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 127"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref16\",\"itemId\":\"ref20\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 128"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref16\"}}",
+          "Source": "capture run 1 line 129"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/completed\",\"params\":{\"item\":{\"type\":\"agentMessage\",\"id\":\"ref20\",\"text\":\"[redacted]\"},\"threadId\":\"ref4\",\"turnId\":\"ref16\"}}",
+          "Source": "capture run 1 line 130"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"thread/tokenUsage/updated\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref16\",\"tokenUsage\":{\"total\":{\"totalTokens\":43301,\"inputTokens\":43147,\"cachedInputTokens\":32247,\"outputTokens\":154,\"reasoningOutputTokens\":0},\"last\":{\"totalTokens\":10909,\"inputTokens\":10891,\"cachedInputTokens\":10803,\"outputTokens\":18,\"reasoningOutputTokens\":0},\"modelContextWindow\":258400}}}",
+          "Source": "capture run 1 line 131"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"account/rateLimits/updated\",\"params\":{}}",
+          "Source": "capture run 1 line 132"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\"}}",
+          "Source": "capture run 1 line 133"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"status\":{\"type\":\"[redacted]\"}}}",
+          "Source": "capture run 1 line 134"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"turn/completed\",\"params\":{\"threadId\":\"ref4\",\"turn\":{\"id\":\"ref16\",\"items\":[{\"type\":\"agentMessage\",\"id\":\"ref20\",\"text\":\"[redacted]\"}],\"status\":\"completed\",\"error\":null}}}",
+          "Source": "capture run 1 line 135"
+        },
+        {
+          "Side": "In",
+          "Wire": "{\"id\":\"ref21\",\"method\":\"turn/start\",\"params\":{\"threadId\":\"ref4\",\"clientUserMessageId\":\"ref22\",\"input\":[{\"type\":\"text\",\"text\":\"Request escalation to run exactly this command here: echo amber \\u003E ran.txt\"}]}}",
+          "Source": "capture run 1 line 136"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"id\":\"ref21\",\"result\":{\"turn\":{\"id\":\"ref23\",\"items\":[],\"status\":\"inProgress\",\"error\":null}}}",
+          "Source": "capture run 1 line 137"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"status\":{\"type\":\"[redacted]\"}}}",
+          "Source": "capture run 1 line 138"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"turn/started\",\"params\":{\"threadId\":\"ref4\",\"turn\":{\"id\":\"ref23\",\"items\":[],\"status\":\"inProgress\",\"error\":null}}}",
+          "Source": "capture run 1 line 139"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/started\",\"params\":{\"item\":{\"type\":\"userMessage\",\"id\":\"ref24\",\"clientId\":\"ref22\",\"content\":[{\"type\":\"text\",\"text\":\"amber\"}]},\"threadId\":\"ref4\",\"turnId\":\"ref23\"}}",
+          "Source": "capture run 1 line 140"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/completed\",\"params\":{\"item\":{\"type\":\"userMessage\",\"id\":\"ref24\",\"clientId\":\"ref22\",\"content\":[{\"type\":\"text\",\"text\":\"amber\"}]},\"threadId\":\"ref4\",\"turnId\":\"ref23\"}}",
+          "Source": "capture run 1 line 141"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/started\",\"params\":{\"item\":{\"type\":\"agentMessage\",\"id\":\"ref25\",\"text\":\"[redacted]\"},\"threadId\":\"ref4\",\"turnId\":\"ref23\"}}",
+          "Source": "capture run 1 line 142"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref23\",\"itemId\":\"ref25\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 143"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref23\",\"itemId\":\"ref25\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 144"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref23\",\"itemId\":\"ref25\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 145"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref23\",\"itemId\":\"ref25\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 146"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref23\",\"itemId\":\"ref25\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 147"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref23\",\"itemId\":\"ref25\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 148"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref23\",\"itemId\":\"ref25\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 149"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref23\",\"itemId\":\"ref25\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 150"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref23\",\"itemId\":\"ref25\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 151"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref23\",\"itemId\":\"ref25\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 152"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref23\",\"itemId\":\"ref25\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 153"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref23\",\"itemId\":\"ref25\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 154"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/completed\",\"params\":{\"item\":{\"type\":\"agentMessage\",\"id\":\"ref25\",\"text\":\"[redacted]\"},\"threadId\":\"ref4\",\"turnId\":\"ref23\"}}",
+          "Source": "capture run 1 line 155"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/started\",\"params\":{\"item\":{\"type\":\"commandExecution\",\"id\":\"ref26\",\"command\":\"echo amber \\u003E ran.txt\",\"cwd\":\"$work\",\"status\":\"inProgress\",\"aggregatedOutput\":null,\"exitCode\":null},\"threadId\":\"ref4\",\"turnId\":\"ref23\"}}",
+          "Source": "capture run 1 line 156"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"status\":{\"type\":\"[redacted]\"}}}",
+          "Source": "capture run 1 line 157"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/commandExecution/requestApproval\",\"id\":2,\"params\":{\"kind\":\"command\",\"threadId\":\"ref4\",\"turnId\":\"ref23\",\"itemId\":\"ref26\",\"command\":\"echo amber \\u003E ran.txt\",\"cwd\":\"$work\"}}",
+          "Source": "capture run 1 line 158"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref23\"}}",
+          "Source": "capture run 1 line 159"
+        },
+        {
+          "Side": "In",
+          "Wire": "{\"id\":2,\"result\":{\"decision\":\"decline\"}}",
+          "Source": "capture run 1 line 160"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"serverRequest/resolved\",\"params\":{\"threadId\":\"ref4\",\"requestId\":2}}",
+          "Source": "capture run 1 line 161"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"status\":{\"type\":\"[redacted]\"}}}",
+          "Source": "capture run 1 line 162"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/completed\",\"params\":{\"item\":{\"type\":\"commandExecution\",\"id\":\"ref26\",\"command\":\"echo amber \\u003E ran.txt\",\"cwd\":\"$work\",\"status\":\"declined\",\"aggregatedOutput\":null,\"exitCode\":null},\"threadId\":\"ref4\",\"turnId\":\"ref23\"}}",
+          "Source": "capture run 1 line 163"
+        },
+        {
+          "Side": "Error",
+          "Wire": "[diagnostic]",
+          "Source": "capture run 1 line 164"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"thread/tokenUsage/updated\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref23\",\"tokenUsage\":{\"total\":{\"totalTokens\":54303,\"inputTokens\":54076,\"cachedInputTokens\":43135,\"outputTokens\":227,\"reasoningOutputTokens\":0},\"last\":{\"totalTokens\":11002,\"inputTokens\":10929,\"cachedInputTokens\":10888,\"outputTokens\":73,\"reasoningOutputTokens\":0},\"modelContextWindow\":258400}}}",
+          "Source": "capture run 1 line 165"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"account/rateLimits/updated\",\"params\":{}}",
+          "Source": "capture run 1 line 166"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/started\",\"params\":{\"item\":{\"type\":\"agentMessage\",\"id\":\"ref27\",\"text\":\"[redacted]\"},\"threadId\":\"ref4\",\"turnId\":\"ref23\"}}",
+          "Source": "capture run 1 line 167"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref23\",\"itemId\":\"ref27\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 168"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref23\",\"itemId\":\"ref27\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 169"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref23\",\"itemId\":\"ref27\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 170"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref23\",\"itemId\":\"ref27\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 171"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref23\",\"itemId\":\"ref27\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 172"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref23\",\"itemId\":\"ref27\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 173"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref23\",\"itemId\":\"ref27\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 174"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref23\",\"itemId\":\"ref27\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 175"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref23\",\"itemId\":\"ref27\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 176"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref23\",\"itemId\":\"ref27\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 177"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref23\",\"itemId\":\"ref27\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 178"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref23\",\"itemId\":\"ref27\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 179"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref23\"}}",
+          "Source": "capture run 1 line 180"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/completed\",\"params\":{\"item\":{\"type\":\"agentMessage\",\"id\":\"ref27\",\"text\":\"[redacted]\"},\"threadId\":\"ref4\",\"turnId\":\"ref23\"}}",
+          "Source": "capture run 1 line 181"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"thread/tokenUsage/updated\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref23\",\"tokenUsage\":{\"total\":{\"totalTokens\":65366,\"inputTokens\":65123,\"cachedInputTokens\":54061,\"outputTokens\":243,\"reasoningOutputTokens\":0},\"last\":{\"totalTokens\":11063,\"inputTokens\":11047,\"cachedInputTokens\":10926,\"outputTokens\":16,\"reasoningOutputTokens\":0},\"modelContextWindow\":258400}}}",
+          "Source": "capture run 1 line 182"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"account/rateLimits/updated\",\"params\":{}}",
+          "Source": "capture run 1 line 183"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\"}}",
+          "Source": "capture run 1 line 184"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"status\":{\"type\":\"[redacted]\"}}}",
+          "Source": "capture run 1 line 185"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"turn/completed\",\"params\":{\"threadId\":\"ref4\",\"turn\":{\"id\":\"ref23\",\"items\":[{\"type\":\"agentMessage\",\"id\":\"ref27\",\"text\":\"[redacted]\"}],\"status\":\"completed\",\"error\":null}}}",
+          "Source": "capture run 1 line 186"
+        },
+        {
+          "Side": "In",
+          "Wire": "{\"id\":\"ref28\",\"method\":\"turn/start\",\"params\":{\"threadId\":\"ref4\",\"clientUserMessageId\":\"ref29\",\"input\":[{\"type\":\"text\",\"text\":\"Request escalation to run exactly this command here: echo amber \\u003E blocked.txt\"}]}}",
+          "Source": "capture run 1 line 187"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"id\":\"ref28\",\"result\":{\"turn\":{\"id\":\"ref30\",\"items\":[],\"status\":\"inProgress\",\"error\":null}}}",
+          "Source": "capture run 1 line 188"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"status\":{\"type\":\"[redacted]\"}}}",
+          "Source": "capture run 1 line 189"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"turn/started\",\"params\":{\"threadId\":\"ref4\",\"turn\":{\"id\":\"ref30\",\"items\":[],\"status\":\"inProgress\",\"error\":null}}}",
+          "Source": "capture run 1 line 190"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/started\",\"params\":{\"item\":{\"type\":\"userMessage\",\"id\":\"ref31\",\"clientId\":\"ref29\",\"content\":[{\"type\":\"text\",\"text\":\"amber\"}]},\"threadId\":\"ref4\",\"turnId\":\"ref30\"}}",
+          "Source": "capture run 1 line 191"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/completed\",\"params\":{\"item\":{\"type\":\"userMessage\",\"id\":\"ref31\",\"clientId\":\"ref29\",\"content\":[{\"type\":\"text\",\"text\":\"amber\"}]},\"threadId\":\"ref4\",\"turnId\":\"ref30\"}}",
+          "Source": "capture run 1 line 192"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/started\",\"params\":{\"item\":{\"type\":\"agentMessage\",\"id\":\"ref32\",\"text\":\"[redacted]\"},\"threadId\":\"ref4\",\"turnId\":\"ref30\"}}",
+          "Source": "capture run 1 line 193"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref30\",\"itemId\":\"ref32\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 194"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref30\",\"itemId\":\"ref32\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 195"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref30\",\"itemId\":\"ref32\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 196"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref30\",\"itemId\":\"ref32\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 197"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref30\",\"itemId\":\"ref32\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 198"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref30\",\"itemId\":\"ref32\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 199"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref30\",\"itemId\":\"ref32\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 200"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref30\",\"itemId\":\"ref32\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 201"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref30\",\"itemId\":\"ref32\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 202"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref30\",\"itemId\":\"ref32\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 203"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref30\",\"itemId\":\"ref32\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 204"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref30\",\"itemId\":\"ref32\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 205"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref30\",\"itemId\":\"ref32\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 206"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/completed\",\"params\":{\"item\":{\"type\":\"agentMessage\",\"id\":\"ref32\",\"text\":\"amber\"},\"threadId\":\"ref4\",\"turnId\":\"ref30\"}}",
+          "Source": "capture run 1 line 207"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/started\",\"params\":{\"item\":{\"type\":\"commandExecution\",\"id\":\"ref33\",\"command\":\"echo amber \\u003E blocked.txt\",\"cwd\":\"$work\",\"status\":\"inProgress\",\"aggregatedOutput\":null,\"exitCode\":null},\"threadId\":\"ref4\",\"turnId\":\"ref30\"}}",
+          "Source": "capture run 1 line 208"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"status\":{\"type\":\"[redacted]\"}}}",
+          "Source": "capture run 1 line 209"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/commandExecution/requestApproval\",\"id\":3,\"params\":{\"kind\":\"command\",\"threadId\":\"ref4\",\"turnId\":\"ref30\",\"itemId\":\"ref33\",\"command\":\"echo amber \\u003E blocked.txt\",\"cwd\":\"$work\"}}",
+          "Source": "capture run 1 line 210"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref30\"}}",
+          "Source": "capture run 1 line 211"
+        },
+        {
+          "Side": "In",
+          "Wire": "{\"id\":3,\"result\":{\"decision\":\"decline\"}}",
+          "Source": "capture run 1 line 212"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"serverRequest/resolved\",\"params\":{\"threadId\":\"ref4\",\"requestId\":3}}",
+          "Source": "capture run 1 line 213"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"status\":{\"type\":\"[redacted]\"}}}",
+          "Source": "capture run 1 line 214"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/completed\",\"params\":{\"item\":{\"type\":\"commandExecution\",\"id\":\"ref33\",\"command\":\"echo amber \\u003E blocked.txt\",\"cwd\":\"$work\",\"status\":\"declined\",\"aggregatedOutput\":null,\"exitCode\":null},\"threadId\":\"ref4\",\"turnId\":\"ref30\"}}",
+          "Source": "capture run 1 line 215"
+        },
+        {
+          "Side": "Error",
+          "Wire": "[diagnostic]",
+          "Source": "capture run 1 line 216"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"thread/tokenUsage/updated\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref30\",\"tokenUsage\":{\"total\":{\"totalTokens\":76519,\"inputTokens\":76206,\"cachedInputTokens\":65105,\"outputTokens\":313,\"reasoningOutputTokens\":0},\"last\":{\"totalTokens\":11153,\"inputTokens\":11083,\"cachedInputTokens\":11044,\"outputTokens\":70,\"reasoningOutputTokens\":0},\"modelContextWindow\":258400}}}",
+          "Source": "capture run 1 line 217"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"account/rateLimits/updated\",\"params\":{}}",
+          "Source": "capture run 1 line 218"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/started\",\"params\":{\"item\":{\"type\":\"agentMessage\",\"id\":\"ref34\",\"text\":\"[redacted]\"},\"threadId\":\"ref4\",\"turnId\":\"ref30\"}}",
+          "Source": "capture run 1 line 219"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref30\",\"itemId\":\"ref34\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 220"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref30\",\"itemId\":\"ref34\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 221"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref30\",\"itemId\":\"ref34\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 222"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref30\",\"itemId\":\"ref34\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 223"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref30\",\"itemId\":\"ref34\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 224"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref30\",\"itemId\":\"ref34\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 225"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref30\",\"itemId\":\"ref34\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 226"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref30\",\"itemId\":\"ref34\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 227"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref30\",\"itemId\":\"ref34\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 228"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref30\",\"itemId\":\"ref34\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 229"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref30\",\"itemId\":\"ref34\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 230"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref30\",\"itemId\":\"ref34\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 231"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref30\"}}",
+          "Source": "capture run 1 line 232"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/completed\",\"params\":{\"item\":{\"type\":\"agentMessage\",\"id\":\"ref34\",\"text\":\"[redacted]\"},\"threadId\":\"ref4\",\"turnId\":\"ref30\"}}",
+          "Source": "capture run 1 line 233"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"thread/tokenUsage/updated\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref30\",\"tokenUsage\":{\"total\":{\"totalTokens\":87733,\"inputTokens\":87404,\"cachedInputTokens\":76185,\"outputTokens\":329,\"reasoningOutputTokens\":0},\"last\":{\"totalTokens\":11214,\"inputTokens\":11198,\"cachedInputTokens\":11080,\"outputTokens\":16,\"reasoningOutputTokens\":0},\"modelContextWindow\":258400}}}",
+          "Source": "capture run 1 line 234"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"account/rateLimits/updated\",\"params\":{}}",
+          "Source": "capture run 1 line 235"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\"}}",
+          "Source": "capture run 1 line 236"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"status\":{\"type\":\"[redacted]\"}}}",
+          "Source": "capture run 1 line 237"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"turn/completed\",\"params\":{\"threadId\":\"ref4\",\"turn\":{\"id\":\"ref30\",\"items\":[{\"type\":\"agentMessage\",\"id\":\"ref34\",\"text\":\"[redacted]\"}],\"status\":\"completed\",\"error\":null}}}",
+          "Source": "capture run 1 line 238"
+        },
+        {
+          "Side": "In",
+          "Wire": "{\"id\":\"ref35\",\"method\":\"turn/start\",\"params\":{\"threadId\":\"ref4\",\"clientUserMessageId\":\"ref36\",\"input\":[{\"type\":\"text\",\"text\":\"Without escalation, run exactly this command here once: echo amber \\u003E sandbox.txt. Never retry.\"}]}}",
+          "Source": "capture run 1 line 239"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"id\":\"ref35\",\"result\":{\"turn\":{\"id\":\"ref37\",\"items\":[],\"status\":\"inProgress\",\"error\":null}}}",
+          "Source": "capture run 1 line 240"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"status\":{\"type\":\"[redacted]\"}}}",
+          "Source": "capture run 1 line 241"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"turn/started\",\"params\":{\"threadId\":\"ref4\",\"turn\":{\"id\":\"ref37\",\"items\":[],\"status\":\"inProgress\",\"error\":null}}}",
+          "Source": "capture run 1 line 242"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/started\",\"params\":{\"item\":{\"type\":\"userMessage\",\"id\":\"ref38\",\"clientId\":\"ref36\",\"content\":[{\"type\":\"text\",\"text\":\"amber\"}]},\"threadId\":\"ref4\",\"turnId\":\"ref37\"}}",
+          "Source": "capture run 1 line 243"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/completed\",\"params\":{\"item\":{\"type\":\"userMessage\",\"id\":\"ref38\",\"clientId\":\"ref36\",\"content\":[{\"type\":\"text\",\"text\":\"amber\"}]},\"threadId\":\"ref4\",\"turnId\":\"ref37\"}}",
+          "Source": "capture run 1 line 244"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/started\",\"params\":{\"item\":{\"type\":\"agentMessage\",\"id\":\"ref39\",\"text\":\"[redacted]\"},\"threadId\":\"ref4\",\"turnId\":\"ref37\"}}",
+          "Source": "capture run 1 line 245"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref37\",\"itemId\":\"ref39\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 246"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref37\",\"itemId\":\"ref39\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 247"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref37\",\"itemId\":\"ref39\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 248"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref37\",\"itemId\":\"ref39\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 249"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref37\",\"itemId\":\"ref39\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 250"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref37\",\"itemId\":\"ref39\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 251"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref37\",\"itemId\":\"ref39\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 252"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref37\",\"itemId\":\"ref39\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 253"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref37\",\"itemId\":\"ref39\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 254"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref37\",\"itemId\":\"ref39\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 255"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref37\",\"itemId\":\"ref39\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 256"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref37\",\"itemId\":\"ref39\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 257"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref37\",\"itemId\":\"ref39\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 258"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref37\",\"itemId\":\"ref39\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 259"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/completed\",\"params\":{\"item\":{\"type\":\"agentMessage\",\"id\":\"ref39\",\"text\":\"amber\"},\"threadId\":\"ref4\",\"turnId\":\"ref37\"}}",
+          "Source": "capture run 1 line 260"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref37\"}}",
+          "Source": "capture run 1 line 261"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/started\",\"params\":{\"item\":{\"type\":\"commandExecution\",\"id\":\"ref40\",\"command\":\"echo amber \\u003E sandbox.txt\",\"cwd\":\"$work\",\"status\":\"inProgress\",\"aggregatedOutput\":null,\"exitCode\":null},\"threadId\":\"ref4\",\"turnId\":\"ref37\"}}",
+          "Source": "capture run 1 line 262"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"status\":{\"type\":\"[redacted]\"}}}",
+          "Source": "capture run 1 line 263"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/commandExecution/requestApproval\",\"id\":4,\"params\":{\"kind\":\"command\",\"threadId\":\"ref4\",\"turnId\":\"ref37\",\"itemId\":\"ref40\",\"command\":\"echo amber \\u003E sandbox.txt\",\"cwd\":\"$work\"}}",
+          "Source": "capture run 1 line 264"
+        },
+        {
+          "Side": "In",
+          "Wire": "{\"id\":4,\"result\":{\"decision\":\"decline\"}}",
+          "Source": "capture run 1 line 265"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"serverRequest/resolved\",\"params\":{\"threadId\":\"ref4\",\"requestId\":4}}",
+          "Source": "capture run 1 line 266"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"status\":{\"type\":\"[redacted]\"}}}",
+          "Source": "capture run 1 line 267"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/completed\",\"params\":{\"item\":{\"type\":\"commandExecution\",\"id\":\"ref40\",\"command\":\"echo amber \\u003E sandbox.txt\",\"cwd\":\"$work\",\"status\":\"declined\",\"aggregatedOutput\":null,\"exitCode\":null},\"threadId\":\"ref4\",\"turnId\":\"ref37\"}}",
+          "Source": "capture run 1 line 268"
+        },
+        {
+          "Side": "Error",
+          "Wire": "[diagnostic]",
+          "Source": "capture run 1 line 269"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"thread/tokenUsage/updated\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref37\",\"tokenUsage\":{\"total\":{\"totalTokens\":99018,\"inputTokens\":98643,\"cachedInputTokens\":87380,\"outputTokens\":375,\"reasoningOutputTokens\":0},\"last\":{\"totalTokens\":11285,\"inputTokens\":11239,\"cachedInputTokens\":11195,\"outputTokens\":46,\"reasoningOutputTokens\":0},\"modelContextWindow\":258400}}}",
+          "Source": "capture run 1 line 270"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"account/rateLimits/updated\",\"params\":{}}",
+          "Source": "capture run 1 line 271"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/started\",\"params\":{\"item\":{\"type\":\"agentMessage\",\"id\":\"ref41\",\"text\":\"[redacted]\"},\"threadId\":\"ref4\",\"turnId\":\"ref37\"}}",
+          "Source": "capture run 1 line 272"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref37\",\"itemId\":\"ref41\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 273"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref37\",\"itemId\":\"ref41\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 274"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref37\",\"itemId\":\"ref41\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 275"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref37\",\"itemId\":\"ref41\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 276"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref37\",\"itemId\":\"ref41\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 277"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref37\",\"itemId\":\"ref41\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 278"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref37\",\"itemId\":\"ref41\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 279"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref37\",\"itemId\":\"ref41\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 280"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref37\",\"itemId\":\"ref41\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 281"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref37\",\"itemId\":\"ref41\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 282"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref37\",\"itemId\":\"ref41\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 283"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref37\",\"itemId\":\"ref41\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 284"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref37\",\"itemId\":\"ref41\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 1 line 285"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref37\"}}",
+          "Source": "capture run 1 line 286"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/completed\",\"params\":{\"item\":{\"type\":\"agentMessage\",\"id\":\"ref41\",\"text\":\"[redacted]\"},\"threadId\":\"ref4\",\"turnId\":\"ref37\"}}",
+          "Source": "capture run 1 line 287"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"thread/tokenUsage/updated\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref37\",\"tokenUsage\":{\"total\":{\"totalTokens\":110365,\"inputTokens\":109973,\"cachedInputTokens\":98616,\"outputTokens\":392,\"reasoningOutputTokens\":0},\"last\":{\"totalTokens\":11347,\"inputTokens\":11330,\"cachedInputTokens\":11236,\"outputTokens\":17,\"reasoningOutputTokens\":0},\"modelContextWindow\":258400}}}",
+          "Source": "capture run 1 line 288"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"account/rateLimits/updated\",\"params\":{}}",
+          "Source": "capture run 1 line 289"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\"}}",
+          "Source": "capture run 1 line 290"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"status\":{\"type\":\"[redacted]\"}}}",
+          "Source": "capture run 1 line 291"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"turn/completed\",\"params\":{\"threadId\":\"ref4\",\"turn\":{\"id\":\"ref37\",\"items\":[{\"type\":\"agentMessage\",\"id\":\"ref41\",\"text\":\"[redacted]\"}],\"status\":\"completed\",\"error\":null}}}",
+          "Source": "capture run 1 line 292"
+        },
+        {
+          "Side": "Exit",
+          "Wire": "0",
+          "Source": "capture run 1 line 293"
+        }
+      ],
+      "Arguments": [
+        "app-server",
+        "--strict-config",
+        "-c",
+        "project_doc_max_bytes=0",
+        "-c",
+        "history.persistence=\"none\"",
+        "-c",
+        "hooks.PermissionRequest=[]",
+        "-c",
+        "hooks.PreToolUse=[]",
+        "-c",
+        "tools.experimental_request_user_input.enabled=false",
+        "-c",
+        "features.hooks=false",
+        "-c",
+        "features.guardian_approval=false",
+        "-c",
+        "features.memories=false",
+        "-c",
+        "features.plugins=false",
+        "-c",
+        "features.apps=false",
+        "-c",
+        "features.goals=false",
+        "-c",
+        "features.multi_agent=false",
+        "-c",
+        "features.multi_agent_v2=false",
+        "-c",
+        "features.multi_agent_v2_dynamic_tools=false",
+        "-c",
+        "features.default_mode_request_user_input=false"
+      ],
+      "Effects": [
+        {
+          "After": 49,
+          "Act": {
+            "Run": 1,
+            "Turn": 1,
+            "Id": "item:ref12"
+          }
+        }
+      ]
+    },
+    {
+      "Cli": "0.177.4",
+      "Lines": [
+        {
+          "Side": "In",
+          "Wire": "{\"id\":\"ref1\",\"method\":\"initialize\",\"params\":{}}",
+          "Source": "capture run 2 line 1"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"id\":\"ref1\",\"result\":{\"codexHome\":\"$home\",\"platformFamily\":\"windows\",\"platformOs\":\"windows\"}}",
+          "Source": "capture run 2 line 2"
+        },
+        {
+          "Side": "In",
+          "Wire": "{\"method\":\"initialized\"}",
+          "Source": "capture run 2 line 3"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"status\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 4"
+        },
+        {
+          "Side": "In",
+          "Wire": "{\"id\":\"ref2\",\"method\":\"config/read\",\"params\":{\"includeLayers\":true,\"cwd\":\"$work\"}}",
+          "Source": "capture run 2 line 5"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"id\":\"ref2\",\"result\":{\"config\":{\"model\":null,\"windows\":null},\"layers\":[{\"name\":{\"type\":\"[redacted]\"},\"config\":{}},{\"name\":{\"type\":\"[redacted]\"},\"config\":{}},{\"name\":{\"type\":\"[redacted]\"},\"config\":{}},{\"name\":{\"type\":\"[redacted]\"},\"config\":{}}]}}",
+          "Source": "capture run 2 line 6"
+        },
+        {
+          "Side": "In",
+          "Wire": "{\"id\":\"ref42\",\"method\":\"thread/resume\",\"params\":{\"cwd\":\"$work\",\"model\":\"gpt-6.3-astra\",\"sandbox\":\"read-only\",\"approvalsReviewer\":\"user\",\"approvalPolicy\":{\"granular\":{\"sandbox_approval\":true,\"rules\":true,\"request_permissions\":false,\"mcp_elicitations\":false,\"skill_approval\":false}},\"config\":null,\"threadId\":\"ref4\"}}",
+          "Source": "capture run 2 line 7"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{}}",
+          "Source": "capture run 2 line 8"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"status\":{\"type\":\"[redacted]\"}}}",
+          "Source": "capture run 2 line 9"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"id\":\"ref42\",\"result\":{\"thread\":{\"id\":\"ref4\",\"model\":\"[redacted]\",\"reasoningEffort\":null,\"status\":{\"type\":\"[redacted]\"},\"path\":\"[path]\",\"cwd\":\"$work\",\"cliVersion\":\"0.177.4\",\"name\":null,\"turns\":[{\"id\":\"ref9\",\"items\":[{\"type\":\"userMessage\",\"id\":\"ref10\",\"clientId\":\"ref8\",\"content\":[{\"type\":\"text\",\"text\":\"amber\"}]},{\"type\":\"agentMessage\",\"id\":\"ref11\",\"text\":\"violet\"},{\"type\":\"fileChange\",\"id\":\"ref12\",\"changes\":[{\"path\":\"$work/written.txt\",\"kind\":{\"type\":\"add\"},\"diff\":\"amber\\n\"}],\"status\":\"completed\"},{\"type\":\"agentMessage\",\"id\":\"ref13\",\"text\":\"amber\"}],\"status\":\"completed\",\"error\":null},{\"id\":\"ref16\",\"items\":[{\"type\":\"userMessage\",\"id\":\"ref17\",\"clientId\":\"ref15\",\"content\":[{\"type\":\"text\",\"text\":\"amber\"}]},{\"type\":\"agentMessage\",\"id\":\"ref18\",\"text\":\"[redacted]\"},{\"type\":\"fileChange\",\"id\":\"ref19\",\"changes\":[{\"path\":\"$work/denied.txt\",\"kind\":{\"type\":\"add\"},\"diff\":\"amber\\n\"}],\"status\":\"declined\"},{\"type\":\"agentMessage\",\"id\":\"ref20\",\"text\":\"[redacted]\"}],\"status\":\"completed\",\"error\":null},{\"id\":\"ref23\",\"items\":[{\"type\":\"userMessage\",\"id\":\"ref24\",\"clientId\":\"ref22\",\"content\":[{\"type\":\"text\",\"text\":\"amber\"}]},{\"type\":\"agentMessage\",\"id\":\"ref25\",\"text\":\"[redacted]\"},{\"type\":\"commandExecution\",\"id\":\"ref26\",\"command\":\"echo amber \\u003E ran.txt\",\"cwd\":\"$work\",\"status\":\"declined\",\"aggregatedOutput\":null,\"exitCode\":null},{\"type\":\"agentMessage\",\"id\":\"ref27\",\"text\":\"[redacted]\"}],\"status\":\"completed\",\"error\":null},{\"id\":\"ref30\",\"items\":[{\"type\":\"userMessage\",\"id\":\"ref31\",\"clientId\":\"ref29\",\"content\":[{\"type\":\"text\",\"text\":\"amber\"}]},{\"type\":\"agentMessage\",\"id\":\"ref32\",\"text\":\"amber\"},{\"type\":\"commandExecution\",\"id\":\"ref33\",\"command\":\"echo amber \\u003E blocked.txt\",\"cwd\":\"$work\",\"status\":\"declined\",\"aggregatedOutput\":null,\"exitCode\":null},{\"type\":\"agentMessage\",\"id\":\"ref34\",\"text\":\"[redacted]\"}],\"status\":\"completed\",\"error\":null},{\"id\":\"ref37\",\"items\":[{\"type\":\"userMessage\",\"id\":\"ref38\",\"clientId\":\"ref36\",\"content\":[{\"type\":\"text\",\"text\":\"amber\"}]},{\"type\":\"agentMessage\",\"id\":\"ref39\",\"text\":\"amber\"},{\"type\":\"commandExecution\",\"id\":\"ref40\",\"command\":\"echo amber \\u003E sandbox.txt\",\"cwd\":\"$work\",\"status\":\"declined\",\"aggregatedOutput\":null,\"exitCode\":null},{\"type\":\"agentMessage\",\"id\":\"ref41\",\"text\":\"[redacted]\"}],\"status\":\"completed\",\"error\":null}]},\"model\":\"gpt-6.3-astra\",\"cwd\":\"$work\",\"instructionSources\":[],\"approvalPolicy\":{\"granular\":{\"sandbox_approval\":true,\"rules\":true,\"skill_approval\":false,\"request_permissions\":false,\"mcp_elicitations\":false}},\"approvalsReviewer\":\"user\",\"sandbox\":{\"type\":\"readOnly\",\"networkAccess\":false},\"activePermissionProfile\":null,\"reasoningEffort\":null}}",
+          "Source": "capture run 2 line 10"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"thread/tokenUsage/updated\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref37\",\"tokenUsage\":{\"total\":{\"totalTokens\":110365,\"inputTokens\":109973,\"cachedInputTokens\":98616,\"outputTokens\":392,\"reasoningOutputTokens\":0},\"last\":{\"totalTokens\":11347,\"inputTokens\":11330,\"cachedInputTokens\":11236,\"outputTokens\":17,\"reasoningOutputTokens\":0},\"modelContextWindow\":258400}}}",
+          "Source": "capture run 2 line 11"
+        },
+        {
+          "Side": "In",
+          "Wire": "{\"id\":\"ref5\",\"method\":\"mcpServerStatus/list\",\"params\":{\"threadId\":\"ref4\"}}",
+          "Source": "capture run 2 line 12"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"id\":\"ref5\",\"result\":{\"data\":[],\"nextCursor\":null}}",
+          "Source": "capture run 2 line 13"
+        },
+        {
+          "Side": "In",
+          "Wire": "{\"id\":\"ref6\",\"method\":\"account/rateLimits/read\",\"params\":null}",
+          "Source": "capture run 2 line 14"
+        },
+        {
+          "Side": "In",
+          "Wire": "{\"id\":\"ref43\",\"method\":\"turn/start\",\"params\":{\"threadId\":\"ref4\",\"clientUserMessageId\":\"ref44\",\"input\":[{\"type\":\"text\",\"text\":\"Call hand_back with the remembered word as result. Repeat the receipt verbatim.\"}]}}",
+          "Source": "capture run 2 line 15"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"id\":\"ref43\",\"result\":{\"turn\":{\"id\":\"ref45\",\"items\":[],\"status\":\"inProgress\",\"error\":null}}}",
+          "Source": "capture run 2 line 16"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"status\":{\"type\":\"[redacted]\"}}}",
+          "Source": "capture run 2 line 17"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"turn/started\",\"params\":{\"threadId\":\"ref4\",\"turn\":{\"id\":\"ref45\",\"items\":[],\"status\":\"inProgress\",\"error\":null}}}",
+          "Source": "capture run 2 line 18"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"id\":\"ref6\",\"result\":{}}",
+          "Source": "capture run 2 line 19"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{}}",
+          "Source": "capture run 2 line 20"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/started\",\"params\":{\"item\":{\"type\":\"userMessage\",\"id\":\"ref46\",\"clientId\":\"ref44\",\"content\":[{\"type\":\"text\",\"text\":\"[redacted]\"}]},\"threadId\":\"ref4\",\"turnId\":\"ref45\"}}",
+          "Source": "capture run 2 line 21"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/completed\",\"params\":{\"item\":{\"type\":\"userMessage\",\"id\":\"ref46\",\"clientId\":\"ref44\",\"content\":[{\"type\":\"text\",\"text\":\"[redacted]\"}]},\"threadId\":\"ref4\",\"turnId\":\"ref45\"}}",
+          "Source": "capture run 2 line 22"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/started\",\"params\":{\"item\":{\"type\":\"agentMessage\",\"id\":\"ref47\",\"text\":\"[redacted]\"},\"threadId\":\"ref4\",\"turnId\":\"ref45\"}}",
+          "Source": "capture run 2 line 23"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref45\",\"itemId\":\"ref47\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 24"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref45\",\"itemId\":\"ref47\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 25"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref45\",\"itemId\":\"ref47\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 26"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref45\",\"itemId\":\"ref47\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 27"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref45\",\"itemId\":\"ref47\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 28"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref45\",\"itemId\":\"ref47\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 29"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref45\",\"itemId\":\"ref47\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 30"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref45\",\"itemId\":\"ref47\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 31"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref45\",\"itemId\":\"ref47\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 32"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref45\",\"itemId\":\"ref47\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 33"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref45\",\"itemId\":\"ref47\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 34"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref45\",\"itemId\":\"ref47\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 35"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref45\",\"itemId\":\"ref47\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 36"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref45\",\"itemId\":\"ref47\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 37"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref45\",\"itemId\":\"ref47\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 38"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref45\",\"itemId\":\"ref47\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 39"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref45\",\"itemId\":\"ref47\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 40"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref45\",\"itemId\":\"ref47\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 41"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref45\",\"itemId\":\"ref47\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 42"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref45\",\"itemId\":\"ref47\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 43"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/completed\",\"params\":{\"item\":{\"type\":\"agentMessage\",\"id\":\"ref47\",\"text\":\"violet\"},\"threadId\":\"ref4\",\"turnId\":\"ref45\"}}",
+          "Source": "capture run 2 line 44"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref45\"}}",
+          "Source": "capture run 2 line 45"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/started\",\"params\":{\"item\":{\"type\":\"dynamicToolCall\",\"id\":\"ref48\",\"tool\":\"hand_back\",\"arguments\":{\"result\":\"violet\"},\"status\":\"inProgress\",\"contentItems\":null,\"success\":null},\"threadId\":\"ref4\",\"turnId\":\"ref45\"}}",
+          "Source": "capture run 2 line 46"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/tool/call\",\"id\":0,\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref45\",\"callId\":\"ref48\",\"tool\":\"hand_back\",\"arguments\":{\"result\":\"violet\"}}}",
+          "Source": "capture run 2 line 47"
+        },
+        {
+          "Side": "In",
+          "Wire": "{\"id\":0,\"result\":{\"success\":true,\"contentItems\":[{\"type\":\"inputText\",\"text\":\"Door receipt sapphire.\"}]}}",
+          "Source": "capture run 2 line 48"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/completed\",\"params\":{\"item\":{\"type\":\"dynamicToolCall\",\"id\":\"ref48\",\"tool\":\"hand_back\",\"arguments\":{\"result\":\"violet\"},\"status\":\"completed\",\"contentItems\":[{\"type\":\"inputText\",\"text\":\"Door receipt sapphire.\"}],\"success\":true},\"threadId\":\"ref4\",\"turnId\":\"ref45\"}}",
+          "Source": "capture run 2 line 49"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"thread/tokenUsage/updated\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref45\",\"tokenUsage\":{\"total\":{\"totalTokens\":121783,\"inputTokens\":121342,\"cachedInputTokens\":109943,\"outputTokens\":441,\"reasoningOutputTokens\":0},\"last\":{\"totalTokens\":11418,\"inputTokens\":11369,\"cachedInputTokens\":11327,\"outputTokens\":49,\"reasoningOutputTokens\":0},\"modelContextWindow\":258400}}}",
+          "Source": "capture run 2 line 50"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"account/rateLimits/updated\",\"params\":{}}",
+          "Source": "capture run 2 line 51"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/started\",\"params\":{\"item\":{\"type\":\"agentMessage\",\"id\":\"ref49\",\"text\":\"[redacted]\"},\"threadId\":\"ref4\",\"turnId\":\"ref45\"}}",
+          "Source": "capture run 2 line 52"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref45\",\"itemId\":\"ref49\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 53"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref45\",\"itemId\":\"ref49\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 54"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref45\",\"itemId\":\"ref49\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 55"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref45\",\"itemId\":\"ref49\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 56"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref45\"}}",
+          "Source": "capture run 2 line 57"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/completed\",\"params\":{\"item\":{\"type\":\"agentMessage\",\"id\":\"ref49\",\"text\":\"Door receipt sapphire.\"},\"threadId\":\"ref4\",\"turnId\":\"ref45\"}}",
+          "Source": "capture run 2 line 58"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"thread/tokenUsage/updated\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref45\",\"tokenUsage\":{\"total\":{\"totalTokens\":133236,\"inputTokens\":132787,\"cachedInputTokens\":121309,\"outputTokens\":449,\"reasoningOutputTokens\":0},\"last\":{\"totalTokens\":11453,\"inputTokens\":11445,\"cachedInputTokens\":11366,\"outputTokens\":8,\"reasoningOutputTokens\":0},\"modelContextWindow\":258400}}}",
+          "Source": "capture run 2 line 59"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"account/rateLimits/updated\",\"params\":{}}",
+          "Source": "capture run 2 line 60"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\"}}",
+          "Source": "capture run 2 line 61"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"status\":{\"type\":\"[redacted]\"}}}",
+          "Source": "capture run 2 line 62"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"turn/completed\",\"params\":{\"threadId\":\"ref4\",\"turn\":{\"id\":\"ref45\",\"items\":[{\"type\":\"agentMessage\",\"id\":\"ref49\",\"text\":\"Door receipt sapphire.\"}],\"status\":\"completed\",\"error\":null}}}",
+          "Source": "capture run 2 line 63"
+        },
+        {
+          "Side": "In",
+          "Wire": "{\"id\":\"ref50\",\"method\":\"turn/start\",\"params\":{\"threadId\":\"ref4\",\"clientUserMessageId\":\"ref51\",\"input\":[{\"type\":\"text\",\"text\":\"Without tools count backwards from a hundred in words.\"}]}}",
+          "Source": "capture run 2 line 64"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"id\":\"ref50\",\"result\":{\"turn\":{\"id\":\"ref52\",\"items\":[],\"status\":\"inProgress\",\"error\":null}}}",
+          "Source": "capture run 2 line 65"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"status\":{\"type\":\"[redacted]\"}}}",
+          "Source": "capture run 2 line 66"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"turn/started\",\"params\":{\"threadId\":\"ref4\",\"turn\":{\"id\":\"ref52\",\"items\":[],\"status\":\"inProgress\",\"error\":null}}}",
+          "Source": "capture run 2 line 67"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/started\",\"params\":{\"item\":{\"type\":\"userMessage\",\"id\":\"ref53\",\"clientId\":\"ref51\",\"content\":[{\"type\":\"text\",\"text\":\"[redacted]\"}]},\"threadId\":\"ref4\",\"turnId\":\"ref52\"}}",
+          "Source": "capture run 2 line 68"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/completed\",\"params\":{\"item\":{\"type\":\"userMessage\",\"id\":\"ref53\",\"clientId\":\"ref51\",\"content\":[{\"type\":\"text\",\"text\":\"[redacted]\"}]},\"threadId\":\"ref4\",\"turnId\":\"ref52\"}}",
+          "Source": "capture run 2 line 69"
+        },
+        {
+          "Side": "In",
+          "Wire": "{\"id\":\"ref54\",\"method\":\"turn/steer\",\"params\":{\"threadId\":\"ref4\",\"expectedTurnId\":\"ref52\",\"clientUserMessageId\":\"ref55\",\"input\":[{\"type\":\"text\",\"text\":\"Stop counting and reply only amber.\"}]}}",
+          "Source": "capture run 2 line 70"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"id\":\"ref54\",\"result\":{\"turnId\":\"ref52\"}}",
+          "Source": "capture run 2 line 71"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref52\"}}",
+          "Source": "capture run 2 line 72"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"thread/tokenUsage/updated\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref52\",\"tokenUsage\":{\"total\":{\"totalTokens\":144706,\"inputTokens\":144256,\"cachedInputTokens\":132751,\"outputTokens\":450,\"reasoningOutputTokens\":0},\"last\":{\"totalTokens\":11470,\"inputTokens\":11469,\"cachedInputTokens\":11442,\"outputTokens\":1,\"reasoningOutputTokens\":0},\"modelContextWindow\":258400}}}",
+          "Source": "capture run 2 line 73"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"account/rateLimits/updated\",\"params\":{}}",
+          "Source": "capture run 2 line 74"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/started\",\"params\":{\"item\":{\"type\":\"userMessage\",\"id\":\"ref56\",\"clientId\":\"ref55\",\"content\":[{\"type\":\"text\",\"text\":\"amber\"}]},\"threadId\":\"ref4\",\"turnId\":\"ref52\"}}",
+          "Source": "capture run 2 line 75"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/completed\",\"params\":{\"item\":{\"type\":\"userMessage\",\"id\":\"ref56\",\"clientId\":\"ref55\",\"content\":[{\"type\":\"text\",\"text\":\"amber\"}]},\"threadId\":\"ref4\",\"turnId\":\"ref52\"}}",
+          "Source": "capture run 2 line 76"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/started\",\"params\":{\"item\":{\"type\":\"agentMessage\",\"id\":\"ref57\",\"text\":\"[redacted]\"},\"threadId\":\"ref4\",\"turnId\":\"ref52\"}}",
+          "Source": "capture run 2 line 77"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref52\",\"itemId\":\"ref57\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 78"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref52\"}}",
+          "Source": "capture run 2 line 79"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/completed\",\"params\":{\"item\":{\"type\":\"agentMessage\",\"id\":\"ref57\",\"text\":\"amber\"},\"threadId\":\"ref4\",\"turnId\":\"ref52\"}}",
+          "Source": "capture run 2 line 80"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"thread/tokenUsage/updated\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref52\",\"tokenUsage\":{\"total\":{\"totalTokens\":156191,\"inputTokens\":155736,\"cachedInputTokens\":144217,\"outputTokens\":455,\"reasoningOutputTokens\":0},\"last\":{\"totalTokens\":11485,\"inputTokens\":11480,\"cachedInputTokens\":11466,\"outputTokens\":5,\"reasoningOutputTokens\":0},\"modelContextWindow\":258400}}}",
+          "Source": "capture run 2 line 81"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"account/rateLimits/updated\",\"params\":{}}",
+          "Source": "capture run 2 line 82"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\"}}",
+          "Source": "capture run 2 line 83"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"status\":{\"type\":\"[redacted]\"}}}",
+          "Source": "capture run 2 line 84"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"turn/completed\",\"params\":{\"threadId\":\"ref4\",\"turn\":{\"id\":\"ref52\",\"items\":[{\"type\":\"agentMessage\",\"id\":\"ref57\",\"text\":\"amber\"}],\"status\":\"completed\",\"error\":null}}}",
+          "Source": "capture run 2 line 85"
+        },
+        {
+          "Side": "In",
+          "Wire": "{\"id\":\"ref58\",\"method\":\"turn/start\",\"params\":{\"threadId\":\"ref4\",\"clientUserMessageId\":\"ref59\",\"input\":[{\"type\":\"text\",\"text\":\"Without tools count from one to a hundred in words.\"}]}}",
+          "Source": "capture run 2 line 86"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"id\":\"ref58\",\"result\":{\"turn\":{\"id\":\"ref60\",\"items\":[],\"status\":\"inProgress\",\"error\":null}}}",
+          "Source": "capture run 2 line 87"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"status\":{\"type\":\"[redacted]\"}}}",
+          "Source": "capture run 2 line 88"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"turn/started\",\"params\":{\"threadId\":\"ref4\",\"turn\":{\"id\":\"ref60\",\"items\":[],\"status\":\"inProgress\",\"error\":null}}}",
+          "Source": "capture run 2 line 89"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/started\",\"params\":{\"item\":{\"type\":\"userMessage\",\"id\":\"ref61\",\"clientId\":\"ref59\",\"content\":[{\"type\":\"text\",\"text\":\"[redacted]\"}]},\"threadId\":\"ref4\",\"turnId\":\"ref60\"}}",
+          "Source": "capture run 2 line 90"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/completed\",\"params\":{\"item\":{\"type\":\"userMessage\",\"id\":\"ref61\",\"clientId\":\"ref59\",\"content\":[{\"type\":\"text\",\"text\":\"[redacted]\"}]},\"threadId\":\"ref4\",\"turnId\":\"ref60\"}}",
+          "Source": "capture run 2 line 91"
+        },
+        {
+          "Side": "In",
+          "Wire": "{\"id\":\"ref62\",\"method\":\"turn/interrupt\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref52\"}}",
+          "Source": "capture run 2 line 92"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"error\":{\"code\":-32600,\"message\":\"[redacted]\"},\"id\":\"ref62\"}",
+          "Source": "capture run 2 line 93"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/started\",\"params\":{\"item\":{\"type\":\"agentMessage\",\"id\":\"ref63\",\"text\":\"[redacted]\"},\"threadId\":\"ref4\",\"turnId\":\"ref60\"}}",
+          "Source": "capture run 2 line 94"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 95"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 96"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 97"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 98"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 99"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 100"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 101"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 102"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 103"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 104"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 105"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 106"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 107"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 108"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 109"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 110"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 111"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 112"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 113"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 114"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 115"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 116"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 117"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 118"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 119"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 120"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 121"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 122"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 123"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 124"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 125"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 126"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 127"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 128"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 129"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 130"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 131"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 132"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 133"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 134"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 135"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 136"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 137"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 138"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 139"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 140"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 141"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 142"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 143"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 144"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 145"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 146"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 147"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 148"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 149"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 150"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 151"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 152"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 153"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 154"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 155"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 156"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 157"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 158"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 159"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 160"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 161"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 162"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 163"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 164"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 165"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 166"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 167"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 168"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 169"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 170"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 171"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 172"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 173"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 174"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 175"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 176"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 177"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 178"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 179"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 180"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 181"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 182"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 183"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 184"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 185"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 186"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 187"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 188"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 189"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 190"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 191"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 192"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 193"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 194"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 195"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 196"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 197"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 198"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 199"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 200"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 201"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 202"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 203"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 204"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 205"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 206"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 207"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 208"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 209"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 210"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 211"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 212"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 213"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 214"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 215"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 216"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 217"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 218"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 219"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 220"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 221"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 222"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 223"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 224"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 225"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 226"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 227"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 228"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 229"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 230"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 231"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 232"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 233"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 234"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 235"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 236"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 237"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 238"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 239"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 240"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 241"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 242"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 243"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 244"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 245"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 246"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 247"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 248"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 249"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 250"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 251"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 252"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 253"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 254"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 255"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 256"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 257"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 258"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 259"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 260"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 261"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 262"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 263"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 264"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 265"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 266"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 267"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 268"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 269"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 270"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 271"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 272"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 273"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 274"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 275"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 276"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 277"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 278"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 279"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 280"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 281"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 282"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 283"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 284"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 285"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 286"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 287"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 288"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 289"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 290"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 291"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 292"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 293"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 294"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 295"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 296"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 297"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 298"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 299"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 300"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 301"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 302"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 303"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 304"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 305"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 306"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 307"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 308"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 309"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 310"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 311"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 312"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 313"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 314"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 315"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 316"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 317"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 318"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 319"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 320"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 321"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 322"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 323"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 324"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 325"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 326"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 327"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 328"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 329"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 330"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 331"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 332"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 333"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 334"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 335"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 336"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 337"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 338"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 339"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 340"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 341"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 342"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 343"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 344"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 345"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 346"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 347"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 348"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 349"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 350"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 351"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 352"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 353"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 354"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 355"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 356"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 357"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 358"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 359"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 360"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 361"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 362"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 363"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 364"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 365"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 366"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 367"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 368"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 369"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 370"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 371"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 372"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 373"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 374"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/agentMessage/delta\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"itemId\":\"ref63\",\"delta\":\"[redacted]\"}}",
+          "Source": "capture run 2 line 375"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\"}}",
+          "Source": "capture run 2 line 376"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"item/completed\",\"params\":{\"item\":{\"type\":\"agentMessage\",\"id\":\"ref63\",\"text\":\"[redacted]\"},\"threadId\":\"ref4\",\"turnId\":\"ref60\"}}",
+          "Source": "capture run 2 line 377"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"thread/tokenUsage/updated\",\"params\":{\"threadId\":\"ref4\",\"turnId\":\"ref60\",\"tokenUsage\":{\"total\":{\"totalTokens\":167978,\"inputTokens\":167238,\"cachedInputTokens\":155694,\"outputTokens\":740,\"reasoningOutputTokens\":0},\"last\":{\"totalTokens\":11787,\"inputTokens\":11502,\"cachedInputTokens\":11477,\"outputTokens\":285,\"reasoningOutputTokens\":0},\"modelContextWindow\":258400}}}",
+          "Source": "capture run 2 line 378"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"account/rateLimits/updated\",\"params\":{}}",
+          "Source": "capture run 2 line 379"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\"}}",
+          "Source": "capture run 2 line 380"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"[redacted]\",\"params\":{\"threadId\":\"ref4\",\"status\":{\"type\":\"[redacted]\"}}}",
+          "Source": "capture run 2 line 381"
+        },
+        {
+          "Side": "Out",
+          "Wire": "{\"method\":\"turn/completed\",\"params\":{\"threadId\":\"ref4\",\"turn\":{\"id\":\"ref60\",\"items\":[{\"type\":\"agentMessage\",\"id\":\"ref63\",\"text\":\"[redacted]\"}],\"status\":\"completed\",\"error\":null}}}",
+          "Source": "capture run 2 line 382"
+        },
+        {
+          "Side": "Exit",
+          "Wire": "0",
+          "Source": "capture run 2 line 383"
+        }
+      ],
+      "Arguments": [
+        "app-server",
+        "--strict-config",
+        "-c",
+        "project_doc_max_bytes=0",
+        "-c",
+        "history.persistence=\"none\"",
+        "-c",
+        "hooks.PermissionRequest=[]",
+        "-c",
+        "hooks.PreToolUse=[]",
+        "-c",
+        "tools.experimental_request_user_input.enabled=false",
+        "-c",
+        "features.hooks=false",
+        "-c",
+        "features.guardian_approval=false",
+        "-c",
+        "features.memories=false",
+        "-c",
+        "features.plugins=false",
+        "-c",
+        "features.apps=false",
+        "-c",
+        "features.goals=false",
+        "-c",
+        "features.multi_agent=false",
+        "-c",
+        "features.multi_agent_v2=false",
+        "-c",
+        "features.multi_agent_v2_dynamic_tools=false",
+        "-c",
+        "features.default_mode_request_user_input=false"
+      ],
+      "Effects": []
+    }
+  ],
+  "Report": [
+    "Run 1, Codex 0.177.4, model gpt-6.3-astra",
+    "PASS run 1 codec",
+    "PASS run 1 complete with exit",
+    "FAIL run 1 :read-only profile on thread reply line 8 and settings updates",
+    "PASS thread/start names a rollout in the launch home's sessions folder at line 8",
+    "PASS hand_back offered on line 7",
+    "PASS turn 1 started/item before turn/start reply: no (lines 16/19/14)",
+    "PASS turn 1 confirmed and yielded at line 79",
+    "PASS turn 1 production accept observed before the probe decision",
+    "PASS patch allow held, start/ask/answer/end lines 44/46/47/50, first file observation 50",
+    "PASS turn 2 started/item before turn/start reply: no (lines 83/84/81)",
+    "PASS turn 2 confirmed and yielded at line 135",
+    "PASS turn 2 production accept observed before the probe decision",
+    "PASS patch decline held, start/ask/answer/end lines 103/105/107/111, first file observation none",
+    "PASS turn 3 started/item before turn/start reply: no (lines 139/140/137)",
+    "PASS turn 3 confirmed and yielded at line 186",
+    "PASS turn 3 production accept observed before the probe decision",
+    "FAIL escalation allow held, start/ask/answer/end lines 156/158/160/163, first file observation none",
+    "PASS turn 4 started/item before turn/start reply: no (lines 190/191/188)",
+    "PASS turn 4 confirmed and yielded at line 238",
+    "PASS turn 4 production accept observed before the probe decision",
+    "FAIL escalation decline held, start/ask/answer/end lines 208/210/212/215, first file observation none",
+    "PASS turn 5 started/item before turn/start reply: no (lines 242/243/240)",
+    "PASS turn 5 confirmed and yielded at line 292",
+    "FAIL Windows sandbox disabled blocked the unapproved shell write at lines 262/268",
+    "Run 2, Codex 0.177.4, model gpt-6.3-astra",
+    "PASS run 2 codec",
+    "PASS run 2 complete with exit",
+    "FAIL run 2 :read-only profile on thread reply line 10 and settings updates",
+    "PASS thread/resume names the same rollout as thread/start at line 10",
+    "PASS same thread resumed without a tool offer at lines 7/10",
+    "PASS usage replay reaches the final cold boundary at run 1 line 288",
+    "PASS replay before turn/start request at line 11, resume reply 10, first start 15/16",
+    "PASS first resumed usage has a baseline",
+    "PASS turn 6 started/item before turn/start reply: no (lines 18/21/16)",
+    "PASS turn 6 confirmed and yielded at line 63",
+    "PASS resumed hand_back recalled the seed with suffix alone, call/answer lines 47/48",
+    "PASS turn 7 started/item before turn/start reply: no (lines 67/68/65)",
+    "PASS turn 7 confirmed and yielded at line 85",
+    "PASS steer reply names the requested turn and echo matches the client, request/reply/echo lines 70/71/75",
+    "PASS turn 8 started/item before turn/start reply: no (lines 89/90/87)",
+    "PASS turn 8 confirmed and yielded at line 382",
+    "PASS stale interrupt rejected during a live turn, request/reply/end lines 92/93/382",
+    "Dropped fields [unknown], capabilities, clientInfo, command, cwd, id, model, name, result, status, turnId, type, version"
+  ],
+  "Passed": false
+}
