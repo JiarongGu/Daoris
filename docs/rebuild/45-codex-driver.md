@@ -312,8 +312,10 @@ the answer that reached the wire.
 The live report establishes that the Windows sandbox was `disabled`. The scrubber dropped
 `config.features` from run 1 line 6, so `windows: null` there cannot rule out the legacy flags.
 Lines 158, 210 and 264 all show the same `item/commandExecution/requestApproval` shape
-with `kind: command`. Each command had one proposal, a `run`. The probe used for this
-recording required a `write` for the allow trial, which is why it declined at line 160.
+with `kind: command`. Replayed through the codec, each yields one proposal, a `run`. The
+scrub erased approval scope, so the tape cannot rule out that the live line 158 carried
+more. The probe used for this recording required a `write` for the allow trial and
+declined at line 160; whether it declined a `run` or a `write` with extra scope is unknown.
 
 The [driver replay](../../tests/Daoris.Driver.Codex.Tests/Captured.cs) restores client RPC ids,
 skips notifications whose method names were erased and supplies stand-ins for scrubbed
