@@ -184,7 +184,8 @@ public sealed class LifetimeTests : IAsyncLifetime
         Assert.Equal(["send"], preview.Asking);
         var wire = JsonSerializer.SerializeToElement(preview, Views.Messages.Json);
         Assert.Equal(45, wire.GetProperty("askSeconds").GetInt32());
-        Assert.Equal(preview.Steps.Count(), wire.GetProperty("steps").GetArrayLength());
+        Assert.Equal(["status.account", "status.agent", "status.wait"],
+            wire.GetProperty("steps").EnumerateArray().Select(step => step.GetProperty("key").GetString()));
         var limited = await Preview("limited");
         Assert.Empty(limited.Asking);
         Assert.Equal("views.needFullHarness", limited.Missing?.Key);
