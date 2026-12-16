@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Screen, Store } from "../core/store.ts";
 import { say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
@@ -17,9 +17,15 @@ function Notice({ role, children, action, onClick }: {
   </Box>;
 }
 
+const small = typeof matchMedia === "undefined" ? undefined : matchMedia("(max-width: 44rem)");
+function watchSize(changed: () => void) {
+  small?.addEventListener("change", changed);
+  return () => small?.removeEventListener("change", changed);
+}
+
 export function Shell({ screen, store, children }: { screen: Screen; store: Store; children: ReactNode }) {
-  const narrow = () => typeof matchMedia !== "undefined" && matchMedia("(max-width: 44rem)").matches;
-  const [shown, setShown] = useState(() => !narrow());
+  const narrow = useSyncExternalStore(watchSize, () => !!small?.matches, () => false);
+  const [shown, setShown] = useState(!narrow);
   const [dismissed, dismiss] = useState(0);
   const main = useRef<HTMLElement>(null);
   const { rows, place, status, refusal } = screen;
@@ -27,13 +33,13 @@ export function Shell({ screen, store, children }: { screen: Screen; store: Stor
   const restart = loss && [...loss.previous ?? [], loss].find(item => item.revision > dismissed);
   const sessions = rows.get("sessions")?.children.flatMap(id => rows.get(id) ?? []) ?? [];
   const visit = (next: string) => {
-    if (narrow()) setShown(false);
+    if (narrow) setShown(false);
     main.current?.focus();
     void store.open({ place: next });
   };
   return (
-    <Box region="shell" onKeyDown={event => {
-      if (event.key === "Escape" && shown && narrow()) { setShown(false); main.current?.focus(); }
+    <Box region="shell" data-narrow={narrow || undefined} onKeyDown={event => {
+      if (event.key === "Escape" && shown && narrow) { setShown(false); main.current?.focus(); }
     }}>
       <TitleStrip shown={shown} toggle={() => setShown(!shown)} />
       {restart && dismissed !== restart.revision && <Notice role="alert" action={ui("dismiss")} onClick={() => dismiss(restart.revision)}>
@@ -45,7 +51,7 @@ export function Shell({ screen, store, children }: { screen: Screen; store: Stor
       <Box region="workspace">
         {shown && <Sessions sessions={sessions} place={place} visit={visit} />}
         <Box as="main" region="main" reference={main} tabIndex={-1}
-          onPointerDown={() => { if (narrow()) setShown(false); }}>{children}</Box>
+          onPointerDown={() => { if (narrow) setShown(false); }}>{children}</Box>
       </Box>
     </Box>
   );

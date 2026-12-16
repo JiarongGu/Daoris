@@ -16,13 +16,13 @@ export function Home({ page, latest, store, visit }: { page?: Row; latest?: Row;
     <Box scroll>
       <Box column="regular">
         <Heading level={1}>{ui("views.home")} · {ui("newSession")}</Heading>
-        {(asks.length > 0 || receipt) && <Box as="section" edge="section" className="stack">
+        {(asks.length > 0 || receipt) && <Box as="section" edge="section" layout="stack">
           <Heading>{ui("asks")} <Text tone="faint">{asks.length}</Text></Heading>
           {asks.map(card => <Ask key={card.version} card={card} actions={store.actions} />)}
           {receipt && <Receipt receipt={receipt} />}
         </Box>}
         {page && <NewSession store={store} page={page} />}
-        {page && <Box as="section" edge="section" className="stack">
+        {page && <Box as="section" edge="section" layout="stack">
           <Heading>{ui("latest")}</Heading>
           {latest && <>
             <Button variant="ghost" onClick={() => visit(latest.id)}>

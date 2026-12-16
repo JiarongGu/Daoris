@@ -3,41 +3,41 @@ import type { Store } from "../core/store.ts";
 import { controls } from "../core/press.ts";
 import { label, say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
-import { DraftField, Field } from "../atoms/field.tsx";
+import { Field } from "../atoms/field.tsx";
 import { Text } from "../atoms/text.tsx";
 import { Time } from "../atoms/time.tsx";
 import { cast, Fold } from "../molecules/facts.tsx";
 import { Preview } from "../molecules/preview.tsx";
 import { Ask, Receipt } from "../molecules/permissions.tsx";
-import { Control, Feedback, Panel } from "../molecules/press.tsx";
+import { command, Feedback } from "../molecules/press.tsx";
 import "./composer.css";
 
 export function NewSession({ page, store }: { page: Row; store: Store }) {
   const { actions } = store;
   const draft = actions.draft("home");
-  const control = (name: string) => <Control row="home" version={page.version} actions={actions} name={name} />;
+  const control = (name: string) => command(actions, "home", page.version, name);
+  const check = control("preview"), start = control("start");
   const preview = actions.operation("home", "preview")?.reply?.preview;
-  const submit = (name: string) => () => void actions.run("home", page.version, name);
-  return <Box as="section" edge="section" className="stack">
-    <Box className="split">
-      <Box className="grow"><Text tone="soft">{ui("folder")}</Text> <Text tone="strong">{draft.folder}</Text></Box>
-      {control("folder")}
+  return <Box as="section" edge="section" layout="stack">
+    <Box layout="split">
+      <Box layout="grow"><Text tone="soft">{ui("folder")}</Text> <Text tone="strong">{draft.folder}</Text></Box>
+      {control("folder").button}
     </Box>
     <Box region="role-picker">
-      <Field label={ui("role")} value={draft.role} edit={role => actions.edit("home", { role })} submit={submit("preview")} />
-      {control("preview")}
+      <Field label={ui("role")} value={draft.role} edit={role => actions.edit("home", { role })} submit={check.submit} />
+      {check.button}
     </Box>
     <Fold summary={ui("scopes")}>
-      <Box className="toolbar">
+      <Box layout="toolbar">
         {(["workspace", "repository", "room"] as const).map(key =>
           <Field key={key} label={ui(key)} value={draft[key]} edit={text => actions.edit("home", { [key]: text })} />)}
       </Box>
     </Fold>
     {preview && <Preview preview={preview} />}
     <Feedback actions={actions} row="home" names={["folder", "preview"]} />
-    <DraftField label={ui("brief")} value={draft.text} edit={text => actions.edit("home", { text })} submit={submit("start")} />
-    <Box className="split">
-      <Text tone="caption">{ui("newLine")}</Text>{control("start")}
+    <Field multiline label={ui("brief")} value={draft.text} edit={text => actions.edit("home", { text })} submit={start.submit} />
+    <Box layout="split">
+      <Text tone="caption">{ui("newLine")}</Text>{start.button}
     </Box>
     <Feedback actions={actions} row="home" names={["start"]} />
   </Box>;
@@ -46,17 +46,17 @@ export function NewSession({ page, store }: { page: Row; store: Store }) {
 function LimitCard({ session }: { session: Row }) {
   const wait = session.limit;
   if (!wait) return null;
-  return <Panel tone="accent">
-    <Box className="toolbar">
+  return <Box layout="panel" tone="accent">
+    <Box layout="toolbar">
       <Text tone="strong">{ui("views.limit.hit")}</Text>
       <Text tone="soft">{wait.account}</Text>
       {wait.onReset && <Text>{ui("to")} · {cast(wait.onReset.to)}</Text>}
     </Box>
-    <Box className="split">
+    <Box layout="split">
       <Text>{ui("reset")} · {wait.until ? <Time iso={wait.until} /> : label(session.missingReset)}</Text>
       <Text>{label(session.attemptAt)} · <Time iso={wait.next} /></Text>
     </Box>
-  </Panel>;
+  </Box>;
 }
 
 export function Composer({ session, store, receipt }: { session: Row; store: Store; receipt?: PermissionReceipt }) {
@@ -65,11 +65,12 @@ export function Composer({ session, store, receipt }: { session: Row; store: Sto
   const { status } = store.read();
   const asks = status?.asks ?? [];
   const { composer } = controls(session);
-  const send = composer.includes("send") ? () => void actions.run(row, session.version, "send") : undefined;
+  const commands = composer.map(name => command(actions, row, session.version, name));
+  const send = commands.find(item => item.name === "send");
   if (!send && !asks.length && !receipt && !session.limit &&
       !actions.operation(row, "send") && !actions.operation(row, "interrupt")) return null;
   return <Box region="dock" edge="top">
-    <Box column="compact" className="stack">
+    <Box column="compact" layout="stack">
       {asks.map(card => <Box key={card.version}>
         {card.session !== id && <Text tone="strong">{ui("sessionId")} · {card.session ?? card.subject}</Text>}
         <Ask card={card} actions={actions} />
@@ -78,15 +79,14 @@ export function Composer({ session, store, receipt }: { session: Row; store: Sto
       {receipt && <Receipt receipt={receipt} />}
       {!asks.some(card => card.session === id) && send && <>
           {!!session.queue?.length && <Box region="queue">{session.queue.map(item =>
-            <Box key={item.number} className="toolbar">
+            <Box key={item.number} layout="toolbar">
               <Text tone="caption">{say(item.state)} · {say(item.author)}</Text>
-              <Box className="grow"><Text tone="preview">{item.text}</Text></Box>
+              <Box layout="grow"><Text tone="preview">{item.text}</Text></Box>
             </Box>)}</Box>}
-          <DraftField label={ui("message")} value={actions.draft(row).text} edit={text => actions.edit(row, { text })} submit={send} />
-          <Box className="split">
+          <Field multiline label={ui("message")} value={actions.draft(row).text} edit={text => actions.edit(row, { text })} submit={send.submit} />
+          <Box layout="split">
             <Text tone="caption">{ui("newLine")}</Text>
-            <Box className="actions">{composer.toReversed().map(name =>
-              <Control key={name} name={name} actions={actions} row={row} version={session.version} />)}</Box>
+            <Box layout="actions">{commands.toReversed().map(item => item.button)}</Box>
           </Box>
         </>}
       <Feedback actions={actions} row={row} names={["send", "interrupt"]} />

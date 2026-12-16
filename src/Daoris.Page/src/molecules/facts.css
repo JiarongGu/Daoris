@@ -1,22 +1,22 @@
-.disclosure > summary {
+[data-disclosure] > summary {
   display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1) var(--space-2);
   color: var(--ink-soft); font-size: var(--text-small); border-radius: var(--radius-control);
   width: fit-content; max-width: 100%; cursor: pointer; list-style: none;
 }
-.disclosure > summary:hover { background: var(--hover); color: var(--ink); }
-.disclosure > summary::-webkit-details-marker { display: none; }
-.disclosure > summary .glyph-chevron { transition: transform var(--duration-quick); }
-.disclosure[open] > summary .glyph-chevron { transform: rotate(90deg); }
-.disclosed { padding: var(--space-1) 0; }
-.detail-row { min-width: 0; margin-top: var(--space-2); display: grid; gap: var(--space-1); }
-.detail-row.compact:not(:has(details[open])) {
+[data-disclosure] > summary:hover { background: var(--hover); color: var(--ink); }
+[data-disclosure] > summary::-webkit-details-marker { display: none; }
+[data-disclosure] > summary .glyph-chevron { transition: transform var(--duration-quick); }
+[data-disclosure][open] > summary .glyph-chevron { transform: rotate(90deg); }
+[data-disclosed] { padding: var(--space-1) 0; }
+[data-detail] { min-width: 0; margin-top: var(--space-2); display: grid; gap: var(--space-1); }
+[data-detail="compact"]:not(:has(details[open])) {
   display: inline-block; vertical-align: top; max-width: 100%; padding-inline-end: var(--space-3);
 }
-.detail-row.bubble {
+[data-detail="bubble"] {
   width: fit-content; margin-inline-start: auto; max-width: 88%;
   border-radius: var(--radius-overlay); padding: var(--space-2) var(--space-3); background: var(--sunken);
 }
-.facts { display: grid; gap: var(--space-1); font-size: var(--text-small); margin: var(--space-2) 0; }
-.facts > div { display: grid; grid-template-columns: min(35%, var(--size-facts-label)) minmax(0, 1fr); gap: var(--space-3); }
-.facts dt { color: var(--ink-soft); }
-.facts dd { color: var(--ink); margin: 0; white-space: pre-wrap; }
+[data-facts] { display: grid; gap: var(--space-1); font-size: var(--text-small); margin: var(--space-2) 0; }
+[data-facts] > div { display: grid; grid-template-columns: min(35%, var(--size-facts-label)) minmax(0, 1fr); gap: var(--space-3); }
+[data-facts] dt { color: var(--ink-soft); }
+[data-facts] dd { color: var(--ink); margin: 0; white-space: pre-wrap; }

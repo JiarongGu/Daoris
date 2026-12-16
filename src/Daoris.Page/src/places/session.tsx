@@ -9,7 +9,7 @@ import { Evidence } from "../molecules/evidence.tsx";
 import { cast, fill, Fold } from "../molecules/facts.tsx";
 import { Transcript } from "../organisms/transcript.tsx";
 import { controls, unavailable } from "../core/press.ts";
-import { Control, Feedback } from "../molecules/press.tsx";
+import { command, Feedback } from "../molecules/press.tsx";
 import { Receipt } from "../molecules/permissions.tsx";
 import { Composer } from "../organisms/composer.tsx";
 import "./session.css";
@@ -29,7 +29,7 @@ function Context({ session, store }: { session: string; store: Store }) {
   return <Fold summary={ui("context")} onToggle={setExpanded}>
     {expanded && (!result ? <Paragraph>{ui("loading")}</Paragraph> :
       result.refusal ? <Paragraph>{say(result.refusal.words)} {result.refusal.text}</Paragraph> :
-      <Box region="context" className="stack" fill="page" padding="regular">
+      <Box region="context" layout="stack" fill="page" padding="regular">
         <Text tone="strong">{ui("fill")} · {fill(result.fill, result.limit)}</Text>
         {[...result.entries, ...result.waiting].map(item =>
           <Paragraph key={item.n} lines>
@@ -49,9 +49,9 @@ export function Session({ session, rows, store }: { session: Row; rows: Readonly
   return <>
     <Box as="header" region="session-head" edge="bottom">
       <Box column="compact">
-        <Box className="split">
-          <Box className="grow"><Heading level={1} title={session.text}>{label(session.title, session.text)}</Heading></Box>
-          {header.map(name => <Control key={name} name={name} row={session.id} version={session.version} actions={store.actions} />)}
+        <Box layout="split">
+          <Box layout="grow"><Heading level={1} title={session.text}>{label(session.title, session.text)}</Heading></Box>
+          {header.map(name => command(store.actions, session.id, session.version, name).button)}
         </Box>
         <Box region="byline">
           <Text tone="muted">{session.folder}</Text><Text tone="muted">{cast(e.resolved, e.missingProvider)}</Text>

@@ -109,11 +109,21 @@ async function openWindow(browser: Devtools): Promise<string> {
 // tell us whether Earlier and a growing last entry moved the reader.
 async function checkDraft(ask: boolean) {
   const frame = () => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+  const toggle = document.querySelector<HTMLButtonElement>("[data-region=title-strip] button")!;
+  if (toggle.getAttribute("aria-expanded") === "false") {
+    toggle.click();
+    await frame();
+    const side = document.querySelector<HTMLElement>("[data-region=sessions]")!;
+    if (getComputedStyle(side).position !== "absolute") throw Error("The narrow list displaced the draft");
+    side.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await frame();
+    if (side.isConnected) throw Error("Escape left the narrow list open");
+  }
   if (ask) {
     if (document.querySelector("textarea")) throw Error("The live ask did not replace the composer");
-    document.querySelector<HTMLButtonElement>(".prompt button.primary")!.click();
+    document.querySelector<HTMLButtonElement>("[data-tone=prompt] button.primary")!.click();
     await frame();
-    if (document.querySelector(".prompt") || !document.querySelector("[data-region=dock] .disclosure")) throw Error("Missing receipt");
+    if (document.querySelector("[data-tone=prompt]") || !document.querySelector("[data-region=dock] [data-disclosure]")) throw Error("Missing receipt");
   }
   const draft = document.querySelector("textarea")!;
   if (!draft?.value) throw Error("Missing refused draft");

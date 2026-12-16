@@ -3,18 +3,17 @@ import { say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
 import { Text } from "../atoms/text.tsx";
 import { cast, Facts, Fold } from "./facts.tsx";
-import { Panel } from "./press.tsx";
 
 export function Preview({ preview }: { preview: RolePreview }) {
   const { cast: resolved, asking, askSeconds, missing, origins, compaction } = preview;
-  return <Panel>
-    <Box className="toolbar">
+  return <Box layout="panel">
+    <Box layout="toolbar">
       <Text tone="soft">{ui("resolved")}</Text>
       <Text tone="strong">{cast(resolved)}</Text>
       {preview.pinned && <Text tone="soft">{ui("pinned")}</Text>}
       {missing && <Text tone="warning">{say(missing)}</Text>}
     </Box>
-    <Box className="toolbar">
+    <Box layout="toolbar">
       <Text>{say(preview.harness)}</Text>
       {!!preview.doors.length && <><Text tone="soft">{ui("doors")}</Text><Text>{preview.doors.join(" · ")}</Text></>}
       {!!asking.length && <>
@@ -23,7 +22,7 @@ export function Preview({ preview }: { preview: RolePreview }) {
         <Text tone="soft">{ui(askSeconds === 1 ? "oneSecond" : "answerTime", { number: String(askSeconds) })}</Text>
       </>}
     </Box>
-    <Box className="toolbar">
+    <Box layout="toolbar">
       <Text tone="soft">{ui("policy")}</Text>
       <Text>{preview.steps.map(say).join(" → ")}</Text>
     </Box>
@@ -40,5 +39,5 @@ export function Preview({ preview }: { preview: RolePreview }) {
         <Text tone="soft">{setting.file} · {setting.path}</Text>
       </>])} />
     </Fold>
-  </Panel>;
+  </Box>;
 }

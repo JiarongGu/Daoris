@@ -1,7 +1,4 @@
 [data-region="shell"] { height: 100dvh; display: flex; flex-direction: column; }
 [data-region="notice"] { display: flex; justify-content: space-between; gap: var(--space-3); align-items: center; max-height: 25vh; overflow: auto; }
-[data-region="workspace"] { display: flex; flex: 1; min-height: 0; }
+[data-region="workspace"] { position: relative; display: flex; flex: 1; min-height: 0; }
 [data-region="main"] { position: relative; display: flex; flex: 1; flex-direction: column; min-width: 0; }
-@media (max-width: 44rem) {
-  [data-region="workspace"] { position: relative; }
-}

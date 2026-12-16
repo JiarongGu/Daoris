@@ -16,7 +16,7 @@ export function fill(tokens: number, limit?: number) {
 }
 
 export function Facts({ items }: { items: [string, ReactNode][] }) {
-  return <Box as="dl" className="facts">{items.map(([label, value], index) => value != null && value !== false &&
+  return <Box as="dl" data-facts="">{items.map(([label, value], index) => value != null && value !== false &&
     <Box key={index}><Box as="dt">{label}</Box><Box as="dd">{value}</Box></Box>)}</Box>;
 }
 
@@ -24,15 +24,15 @@ export function Facts({ items }: { items: [string, ReactNode][] }) {
 export function DetailRow({ id, kind, shape, children }: {
   id: string; kind: string; shape?: "compact" | "bubble"; children: ReactNode;
 }) {
-  return <Box as="article" data={id} data-kind={kind} className={shape ? "detail-row " + shape : "detail-row"}>
+  return <Box as="article" data={id} data-kind={kind} data-detail={shape ?? ""}>
     {children}
   </Box>;
 }
 
 export function Fold({ summary, children, onToggle }: { summary: ReactNode; children: ReactNode; onToggle?: (open: boolean) => void }) {
-  return <Box as="details" className="disclosure" onToggle={onToggle && (event => onToggle(event.currentTarget.hasAttribute("open")))}>
+  return <Box as="details" data-disclosure="" onToggle={onToggle && (event => onToggle(event.currentTarget.hasAttribute("open")))}>
     <Box as="summary"><Icon name="chevron" />{summary}</Box>
-    <Box className="disclosed">{children}</Box>
+    <Box data-disclosed="">{children}</Box>
   </Box>;
 }
 

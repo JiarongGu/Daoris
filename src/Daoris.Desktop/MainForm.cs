@@ -21,8 +21,7 @@ sealed class MainForm : OptimizedForm
     readonly WebViewHostOptions options;
     bool placed;   // the page has said where its caption room is; the window's own estimate stops
 
-    /// <summary>The page's grounds and edges (`tokens.css`: `page` and `line`, light and dark), which the frame wears before the page is drawn and while it
-    /// resizes. Interim: Shenora is to carry the colours in its theme call, after which this copy goes.</summary>
+    /// <summary>Interim copy of the page and line tokens until Shenora carries both colours in its theme call.</summary>
     static (Color Ground, Color Edge) Palette(bool dark) => dark ? (Color.FromArgb(0x11, 0x13, 0x16), Color.FromArgb(0x38, 0x3b, 0x42)) : (Color.FromArgb(0xf6, 0xf7, 0xf8), Color.FromArgb(0xd1, 0xd3, 0xd8));
 
     /// <summary>Whether the system's apps are dark, for the first paint; the page says its own theme as soon as it is drawn.</summary>
@@ -64,8 +63,8 @@ sealed class MainForm : OptimizedForm
     /// Alt+Space (a nonzero `lParam`) still opens the menu.</summary>
     static IntPtr? KeepKeyboard(Message m) => m.Msg == 0x0112 && (m.WParam.ToInt64() & 0xFFF0) == 0xF100 && m.LParam == IntPtr.Zero ? IntPtr.Zero : null;
 
-    /// <summary>Until the page reports its caption room (a default from the system's metrics comes with Shenora, after which this estimate goes), the window holds the buttons where the strip puts them (three of 46 by 40 CSS px at the top right,
-    /// `--size-caption` and `--size-strip`), so a window whose page is slow or never comes can still be minimized and closed.</summary>
+    /// <summary>Interim copy of --size-caption and --size-strip until Shenora supplies initial caption bounds.
+    /// Keep the buttons usable even if the page never reports its caption room.</summary>
     void Estimate()
     {
         if (placed || !IsHandleCreated || IsDisposed) return;
