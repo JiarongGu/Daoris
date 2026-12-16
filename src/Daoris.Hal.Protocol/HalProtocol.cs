@@ -74,7 +74,9 @@ public sealed record CallResult<T>(Fault? Fault, string Reason = "", T? Value = 
 
 /// <summary>A stat's entry, as the body of its `hal.done@1` carries it; a folder's length is 0.</summary>
 public sealed record FileEntry(bool Folder, long Length, DateTimeOffset Modified,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Resolved = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Resolved = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Link = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Identity = null);
 
 /// <summary>A group's caps as Hal's acts give them and its answers carry them, each none where none is held.</summary>
 public sealed record GroupCaps(long? MemoryNotice = null, double? Processors = null, int? Processes = null);

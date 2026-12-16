@@ -94,7 +94,7 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
             try
             {
                 entry = a.HasFlag(FileAttributes.Directory)
-                    ? Of(path, new DirectoryInfo(native)) with { Resolved = ResolvedFolder(native) }
+                    ? FolderInfo(native, Of(path, new DirectoryInfo(native)))
                     : Of(path, new FileInfo(native));
             }
             catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { }   // gone since: nothing is there
@@ -104,10 +104,10 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
 
     // A link can be anywhere in the path. The opened folder gives its final name in one lookup.
     // A volume that cannot supply a DOS name still has an ordinary stat.
-    static FilePath? ResolvedFolder(string native)
+    static Entry FolderInfo(string native, Entry entry)
     {
         using var folder = CreateFileW(native, 0, Everything, IntPtr.Zero, FileMode.Open, BackupSemantics, IntPtr.Zero);
-        if (folder.IsInvalid) return null;
+        if (folder.IsInvalid) return entry;
         var name = new char[260];
         var length = GetFinalPathNameByHandleW(folder, name, (uint)name.Length, 0);
         if (length >= name.Length)
@@ -115,7 +115,26 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
             name = new char[length];
             length = GetFinalPathNameByHandleW(folder, name, (uint)name.Length, 0);
         }
-        return length > 0 && length < name.Length ? new WindowsPaths().FromSystem(new string(name, 0, (int)length)) : null;
+        return entry with
+        {
+            Resolved = length > 0 && length < name.Length ? new WindowsPaths().FromSystem(new string(name, 0, (int)length)) : null,
+            Identity = FolderId(folder),
+        };
+    }
+
+    // FILE_ID_INFO combines the volume serial and the 128-bit file id.
+    static string? FolderId(SafeFileHandle folder)
+    {
+        const int fileIdInfo = 18;
+        var bytes = new byte[24];
+        var buffer = Marshal.AllocHGlobal(bytes.Length);
+        try
+        {
+            if (!GetFileInformationByHandleEx(folder, fileIdInfo, buffer, (uint)bytes.Length)) return null;
+            Marshal.Copy(buffer, bytes, 0, bytes.Length);
+            return Convert.ToHexString(bytes);
+        }
+        finally { Marshal.FreeHGlobal(buffer); }
     }
 
     public IAsyncEnumerable<Entry> ListAsync(FilePath folder) => List(folder).ToAsyncEnumerable();
@@ -163,9 +182,7 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         if (kind.HasFlag(FileAttributes.Directory))
         {
             if (to.IsUnder(from)) throw new FileFault(FileFaultKind.Other, from, $"'{from}' cannot move into itself");   // the system tells it a denial
-            try { Directory.Move(source, target); }
-            catch (Exception e) when (Refusal(e)) { throw Fault((e.HResult & 0xFFFF) is PathNotFound or 80 or 183 ? to : from, e); }   // the source was there
-            return ValueTask.CompletedTask;
+            return MoveFolder(from, to, source, target);
         }
         if (Attributes(to, target) is { } there && there.HasFlag(FileAttributes.Directory)) throw Taken(to);
         int error;
@@ -178,6 +195,26 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         return ValueTask.CompletedTask;
     }
 
+    // An open child can prevent a rename. Retry only the same directory, including when it is a junction.
+    static string? DirectoryId(string path)
+    {
+        using var folder = CreateFileW(path, 0, Everything, IntPtr.Zero, FileMode.Open, BackupSemantics | OpenReparsePoint, IntPtr.Zero);
+        return folder.IsInvalid ? null : FolderId(folder);
+    }
+
+    async ValueTask MoveFolder(FilePath from, FilePath to, string source, string target)
+    {
+        var id = DirectoryId(source);
+        var error = await Patiently(() =>
+        {
+            if (id is not null && DirectoryId(source) != id) return Unlinking.Changed;
+            try { Directory.Move(source, target); return 0; }
+            catch (Exception e) when (Refusal(e)) { return e.HResult & 0xFFFF; }
+        }, code => id is not null && code is SharingViolation or AccessDenied, default);
+        if (error == Unlinking.Changed) throw new FileFault(FileFaultKind.Taken, from, $"'{from}' changed during the move");
+        if (error != 0) throw Failure(error is PathNotFound or 80 or 183 ? to : from, error);
+    }
+
     /// <summary>A passing hold is waited out as a whole write's is, and a cancel stops the wait; a read-only file is refused at once;
     /// a tree goes in whole passes, the last refusal told, the tree perhaps part gone.</summary>
     public async ValueTask DeleteAsync(FilePath path, bool tree = false, CancellationToken ct = default)
@@ -185,15 +222,16 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         var native = Native(path);
         if (Attributes(path, native) is not { } first) return;
         var folder = first.HasFlag(FileAttributes.Directory);
+        var id = folder && tree ? DirectoryId(native) : null;
         var error = await Patiently(() =>
         {
             if (Attributes(path, native) is not { } now) return 0;   // gone meanwhile
-            if (now.HasFlag(FileAttributes.Directory) != folder) return Unlinking.Changed;
+            if (now.HasFlag(FileAttributes.Directory) != folder || id is not null && DirectoryId(native) != id) return Unlinking.Changed;
             return folder && tree ? Unlinking.Pass(native, ct, Listed) : Unlinking.Entry(native, ignoreReadOnly: false, folder);
         }, code => code != Unlinking.Changed && (folder && tree
             ? Attributes(path, native) is not null
             : code is SharingViolation or AccessDenied && Attributes(path, native) is { } held && !held.HasFlag(FileAttributes.ReadOnly)), ct);
-        if (error == Unlinking.Changed) throw new FileFault(FileFaultKind.Taken, path, $"'{path}' turned into another kind of entry while it was deleted");
+        if (error == Unlinking.Changed) throw new FileFault(FileFaultKind.Taken, path, $"'{path}' changed during deletion");
         if (error != 0) throw Failure(path, error);
     }
 
@@ -276,8 +314,8 @@ public sealed class SystemFiles(TimeProvider time) : IFiles
         }
     }
 
-    static Entry Of(FilePath path, FileSystemInfo info) =>
-        info is FileInfo file ? new(path, EntryKind.File, file.Length, file.LastWriteTimeUtc) : new(path, EntryKind.Folder, 0, info.LastWriteTimeUtc);
+    static Entry Of(FilePath path, FileSystemInfo info) => new(path, info is FileInfo ? EntryKind.File : EntryKind.Folder,
+        info is FileInfo file ? file.Length : 0, info.LastWriteTimeUtc, Link: info.Attributes.HasFlag(FileAttributes.ReparsePoint));
 
     /// <summary>Plain where the volume lacks POSIX semantics; zero, or the system's error.</summary>
     static int Rename(SafeFileHandle handle, string target)

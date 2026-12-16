@@ -17,6 +17,7 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
     sealed record Node(byte[]? Content, DateTimeOffset Modified)
     {
         public bool IsFolder => Content is null;
+        public string? Identity { get; } = Content is null ? Guid.NewGuid().ToString("N") : null;
     }
 
     public event Action<FilePath>? ReadFile;
@@ -214,5 +215,5 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
     IEnumerable<FilePath> Children(FilePath folder) => nodes.Keys.Where(k => k.Parent == folder);
 
     static Entry Of(FilePath path, Node node) =>
-        node.IsFolder ? new(path, EntryKind.Folder, 0, node.Modified) : new(path, EntryKind.File, node.Content!.Length, node.Modified);
+        node.IsFolder ? new(path, EntryKind.Folder, 0, node.Modified, Identity: node.Identity) : new(path, EntryKind.File, node.Content!.Length, node.Modified);
 }

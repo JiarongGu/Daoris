@@ -111,7 +111,7 @@ the right travels, never the bytes.
   A write's content is its attachment (a `Stream`); a write without one is refused `Other`.
 - **The answers.** The service acknowledges its take with the answer, naming no one, and the kernel makes the answer
   about the asker, `re` the request:
-  `hal.done@1` (a stat's entry in the body, its kind, length, time and a folder's resolved path where available,
+  `hal.done@1` (a stat's entry in the body, its kind, length, time, link flag and a folder's resolved path and identity where available,
   an empty body where nothing is), or `hal.fault@1` with the attribute `fault` (the platform's kind: NotFound,
   Taken, Denied, Busy, NoSpace, BadName, Other; a start's besides, section 6) and a one-line reason as its text. A kind
   the service does not know is answered `Other`. One act's failure is its own; the service goes on.

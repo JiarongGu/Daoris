@@ -30,6 +30,8 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   trailing dots and spaces trimmed) and a verbatim one with only its `.` and `..` resolved, and refuses a path on
   whatever drive is current or climbing above its root; written for a program, a name a program would read as another
   place is refused.
+  Entries flag links even in a listing. On Windows a folder stat gives the volume and file id where available.
+  A folder move and a tree delete check that identity again on each retry.
   A whole write lands as one step (a temp beside the file, flushed, renamed over it), so a crash leaves the old content
   or the new; the next whole write of a file removes what a dead writer left of it, and only that (a temp's name is the
   file's and 32 hex digits). A reader of Daoris's never blocks a write or a move: on Windows the rename is by handle with POSIX
@@ -63,7 +65,8 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   safe to send again unchanged, though not at once (a whole write leaves the old content, a tree delete goes on where it
   stopped), and a stream `OpenRead` gave fails later as streams do. Windows absorbs what another program's hold refuses
   for a moment (a scanner or an indexer holds what was just written without sharing its deletion, for up to about a
-  second) in a whole write's rename and a delete: ten waits doubling from 1 ms to 512 ms, which the act's cancel stops,
+  second) in a whole write's rename, a folder move and a delete. Ten waits double from 1 ms to 512 ms.
+  A whole write or delete can be cancelled during the wait,
   then a sharing hold is told `Busy` and a denial `Denied`.
 - **Folders** (`Folders`): config, state, cache, logs and run, where each system expects an application's files, or all
   under one home (`DAORIS_HOME`). On Windows config is in the roaming application data and the rest in the local one,

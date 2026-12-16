@@ -195,6 +195,18 @@ public sealed class SystemFilesTests : FilesChecks, IDisposable
     }
 
     [Fact]
+    public async Task Moving_a_checkout_aside_waits_for_the_scanner_holding_a_child()
+    {
+        var root = Paths.FromSystem(scratch.Path);
+        Directory.CreateDirectory(scratch.Sub("checkout"));
+        File.WriteAllText(scratch.Sub("checkout/held"), "content");
+        using var hold = Held("checkout/held");
+        var files = new SystemFiles(new AtOnce(_ => hold.Dispose()));
+        await files.MoveAsync(root / "checkout", root / "aside").AsTask().WaitAsync(Bound);
+        Assert.Equal("content", File.ReadAllText(scratch.Sub("aside/held")));
+    }
+
+    [Fact]
     public async Task A_folder_stat_resolves_even_an_ancestor_junction_and_keeps_the_requested_path()
     {
         var (files, root) = Open();

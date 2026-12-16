@@ -2,8 +2,10 @@ namespace Daoris.Hal;
 
 public enum EntryKind { File, Folder }
 
-/// <summary>A folder's length is 0. A stat can also report its path after following links.</summary>
-public readonly record struct Entry(FilePath Path, EntryKind Kind, long Length, DateTimeOffset Modified, FilePath? Resolved = null);
+/// <summary>A folder's length is 0. Link describes the entry itself, even in a listing.
+/// A folder stat can give its resolved path and an identity that follows it through a rename.</summary>
+public readonly record struct Entry(FilePath Path, EntryKind Kind, long Length, DateTimeOffset Modified,
+    FilePath? Resolved = null, bool Link = false, string? Identity = null);
 
 public enum FileFaultKind { NotFound, Taken, Denied, Busy, NoSpace, BadName, Other }
 
