@@ -8,7 +8,7 @@ public static class RuntimeProtocol
 {
     public const string Requests = "runtime";
     /// <summary>A start carries the role and the place (`role`, `workspace`, and `repository` or `room`, as configuration's prepare takes them),
-    /// the chosen `folder` and the brief as its body. An optional cast names `provider`, `model`, `effort` and `account`.
+    /// the chosen `folder` in Hal's printed form and the brief as its body. An optional cast names `provider`, `model`, `effort` and `account`.
     /// The started reply gives the session's id in `session`.
     /// A request the runtime's group takes and does not serve yet is answered refused, its text the sentence.</summary>
     public const string Start = "session.start@1", Started = "session.started@1", Refused = "runtime.refused@1";

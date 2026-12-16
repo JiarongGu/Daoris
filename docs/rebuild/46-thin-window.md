@@ -153,7 +153,8 @@ Stop and Resume replace each other's displayed feedback. Send and Interrupt wait
 
 - **Choose folder** opens one Shenora picker. A new choice can join the open dialog. Only its current
   key retains the result. While waiting, Retry asks for that key again in case the reply was lost.
-  The first definite answer for the key settles the choice. Hal checks the path after selection.
+  The first definite answer for the key settles the choice. The desktop converts the native path
+  through Hal before checking the folder and returning its printed name to the page.
   The picker waits for the person. Cancelling silently keeps the draft. Detach ends the
   bridge wait. A page timeout on a run control leaves host settlement running.
 - **Preview** asks [configuration](39-configuration.md#the-settings) for `config.explain@1`. Show
@@ -163,6 +164,7 @@ Stop and Resume replace each other's displayed feedback. Send and Interrupt wait
   Replacing a preview retires it even if the reply is pending or timed out. Home
   offers no retry for the superseded settings.
 - **Start** sends the brief, role, trimmed folder and optional workspace with either repository or room.
+  The host converts native separators on a direct Start so the runtime sees the same `/` as from the picker.
   When Start or Resume finds the folder held, show the holding session in the window's language.
   If the resuming session itself holds the folder, say that it is still settling and suggest trying again shortly.
   Helpers inherit the recorded folder. The reply names a session before preparation can fail. Visit it

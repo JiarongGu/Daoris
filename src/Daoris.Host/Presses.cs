@@ -32,7 +32,8 @@ static class Presses
             if (kind == RuntimeProtocol.Start)
             {
                 if (press.Field("folder")?.Trim() is not { Length: > 0 } folder) return Reject("views.needFolder");
-                attrs = attrs.With("folder", folder);
+                // The picker already returns Hal's spelling. A direct Start can use the system separator.
+                attrs = attrs.With("folder", folder.Replace(Path.DirectorySeparatorChar, '/'));
             }
         }
         else if (press.Row.StartsWith(prefix, StringComparison.Ordinal) && press.Row.Length > prefix.Length

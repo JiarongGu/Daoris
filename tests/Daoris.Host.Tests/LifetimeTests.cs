@@ -223,6 +223,17 @@ public sealed class LifetimeTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_direct_start_and_a_picked_folder_share_the_same_checkout()
+    {
+        var window = await Interactive();
+        var picked = (await Press(window, "home", "folder")).Folder!;
+        var folder = Path.Combine(picked, "chosen folder");
+        var holder = await StartSession(window, $"{picked}/chosen folder");
+        var reply = await Press(window, "home", "start", new { role = "builder", folder, text = "review" });
+        Assert.Equal(holder, reply.Refusal?.Words.Args?["session"]);
+    }
+
+    [Fact]
     public async Task Start_and_send_rejoin_their_original_replies_after_quit()
     {
         var window = await Interactive();
