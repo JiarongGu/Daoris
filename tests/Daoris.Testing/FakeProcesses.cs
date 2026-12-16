@@ -288,22 +288,19 @@ public sealed class FakeProcesses(MemoryFiles files) : IProcesses
         public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken ct = default)
         {
             using var either = CancellationTokenSource.CreateLinkedTokenSource(ct, killed);
-            await pipe.WriteAsync(buffer, either.Token);
+            await pipe.WriteAsync(buffer, either.Token).ConfigureAwait(false);
         }
 
         public override async Task FlushAsync(CancellationToken ct)
         {
             using var either = CancellationTokenSource.CreateLinkedTokenSource(ct, killed);
-            await pipe.FlushAsync(either.Token);
+            await pipe.FlushAsync(either.Token).ConfigureAwait(false);
         }
 
         public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken ct) => WriteAsync(buffer.AsMemory(offset, count), ct).AsTask();
-        public override void Write(byte[] buffer, int offset, int count)
-        {
-            killed.ThrowIfCancellationRequested();
-            pipe.Write(buffer, offset, count);
-        }
-        public override void Flush() => pipe.Flush();
+        public override void Write(byte[] buffer, int offset, int count) =>
+            WriteAsync(buffer, offset, count, default).GetAwaiter().GetResult();
+        public override void Flush() => FlushAsync(default).GetAwaiter().GetResult();
         public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
         public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
         public override void SetLength(long value) => throw new NotSupportedException();
@@ -356,7 +353,7 @@ public sealed class FakeProcesses(MemoryFiles files) : IProcesses
             bool ending;
             try
             {
-                result = await writer.WriteAsync(buffer, ct);
+                result = await writer.WriteAsync(buffer, ct).ConfigureAwait(false);
             }
             finally
             {
@@ -368,15 +365,8 @@ public sealed class FakeProcesses(MemoryFiles files) : IProcesses
         }
 
         public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken ct) => WriteAsync(buffer.AsMemory(offset, count), ct).AsTask();
-        public override void Write(byte[] buffer, int offset, int count)
-        {
-            lock (gate)
-            {
-                ObjectDisposedException.ThrowIf(closed, this);
-                if (ended.IsCompleted) throw new IOException("the program has ended");
-            }
-            writer.AsStream(leaveOpen: true).Write(buffer, offset, count);
-        }
+        public override void Write(byte[] buffer, int offset, int count) =>
+            WriteAsync(buffer, offset, count, default).GetAwaiter().GetResult();
         public override Task FlushAsync(CancellationToken ct) => Task.CompletedTask;   // each write is delivered as it is written
         public override void Flush() { }
         public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
