@@ -3,23 +3,20 @@ using Daoris.Hal.Protocol;
 
 namespace Daoris.Admission;
 
-sealed class Costs(ILease home, Dictionary<string, Cost[]> history) : IDisposable
+sealed class Costs(string folder) : IDisposable
 {
     const string File = "costs.json";
-    public void Dispose() => home.Dispose();
+    Dictionary<string, Cost[]> history = [];
+    ILease? home;
+    public void Dispose() => home?.Dispose();
 
-    public static async Task<Costs> OpenAsync(ILease home, CancellationToken until)
+    public async Task OpenAsync(HalClient hal, DateTimeOffset deadline, CancellationToken until)
     {
-        try
-        {
-            var bytes = await home.ReadAsync(File, until).ConfigureAwait(false);
-            return new(home, bytes is null ? [] : JsonSerializer.Deserialize<Dictionary<string, Cost[]>>(bytes)!);
-        }
-        catch
-        {
-            home.Dispose();
-            throw;
-        }
+        if (home is not null) return;
+        var opened = await hal.OpenLeaseAsync(folder, deadline, write: true, cancel: until).ConfigureAwait(false);
+        home = opened.Value ?? throw new InvalidOperationException($"admission lease refused: {opened.Reason}");
+        var bytes = await home.ReadAsync(File, until).ConfigureAwait(false);
+        if (bytes is not null) history = JsonSerializer.Deserialize<Dictionary<string, Cost[]>>(bytes)!;
     }
 
     public Cost Estimate(Demand ask)
@@ -34,7 +31,7 @@ sealed class Costs(ILease home, Dictionary<string, Cost[]> history) : IDisposabl
         if (ticket.Sample is not { } sample) return;
         var key = ticket.Ask.History;
         history[key] = [.. (history.GetValueOrDefault(key) ?? []).TakeLast(2), sample];
-        await home.CreateFolderAsync().ConfigureAwait(false);
+        await home!.CreateFolderAsync().ConfigureAwait(false);
         await home.WriteWholeAsync(File, JsonSerializer.SerializeToUtf8Bytes(history), until).ConfigureAwait(false);
     }
 }

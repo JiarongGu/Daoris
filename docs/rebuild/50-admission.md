@@ -65,8 +65,9 @@ Divide processor seconds by wall seconds measured on the host clock since the
 first group. Skip incomplete readings, zero elapsed time and empty runs.
 
 [Costs](../../src/Daoris.Admission/Costs.cs) keeps only the last three successful
-samples per family and key in `admission/costs.json` under the home. A Hal write
-lease covers the whole-file replacement. Estimate each dimension separately at
+samples per family and key in `admission/costs.json` under the home. The first ask
+opens a Hal write lease for the read and subsequent whole-file replacements.
+This keeps the file out of the host startup deadline. Estimate each dimension separately at
 110 percent of its largest sample, rounding bytes up. For a new key use the
 caller's estimate or a starting estimate of 512 MiB and half a processor for a
 session, 1 GiB and one processor for a program. There is no user setting.

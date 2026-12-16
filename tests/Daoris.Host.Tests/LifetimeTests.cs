@@ -53,6 +53,7 @@ public sealed class LifetimeTests : IAsyncLifetime
     Home home = null!;
     HostRuntime host = null!;
     FakeProcesses programs = null!;
+    FakeLoad load = null!;
     int failures;
     bool failAnswer;
 
@@ -73,12 +74,13 @@ public sealed class LifetimeTests : IAsyncLifetime
             """));
         await files.CreateFolderAsync(FilePath.Parse("/work"));
         programs = new(files) { Clock = clock };
+        load = new(files, clock);
         programs.Register("probe", (_, killed) => new TaskCompletionSource<int>().Task.WaitAsync(killed).WaitAsync(bound.Token));
         host = WithDriver(policy.Backoff);
     }
 
     HostRuntime WithDriver(TimeSpan lease) =>
-        new(home, files, programs, new FakeLoad(files, clock), [driver], policy, new(lease, FakeClock.Lease, FakeClock.Lease), clock, FakeClock.Retry)
+        new(home, files, programs, load, [driver], policy, new(lease, FakeClock.Lease, FakeClock.Lease), clock, FakeClock.Retry)
             { OpenStore = path => new Record(this, path), Watch = watch => watch with { Row = read =>
             {
                 if (read.Message.Message.Kind == Opened && !replay.IsSet)
@@ -193,6 +195,33 @@ public sealed class LifetimeTests : IAsyncLifetime
     Task<Views.PressReply> Press(HostWindow window, string row, string verb, object? payload = null, string? key = null, long version = 1) =>
         window.PressAsync(new(row, version, verb, JsonSerializer.SerializeToElement(payload), key ?? Guid.NewGuid().ToString()),
             () => Task.FromResult<string?>("/work")).WaitAsync(bound.Token);
+
+    [Fact]
+    public async Task The_first_ask_opens_the_cost_lease_and_the_window_follows_the_wait_to_its_grant()
+    {
+        load.MemoryAvailable = 0;
+        var window = await Interactive();
+        while (writes.Reader.TryRead(out var row))
+            if (row.Message.Kind == "lease.open@1") Assert.NotEqual($"{home.Path.Text}/admission", row.Message.Subject);
+        var first = await StartSession(window);
+        Assert.EndsWith("/admission", (await Written("lease.open@1")).Message.Subject);
+        await Written(TurnRan);
+        var second = await StartSession(window, "/other");
+        async Task<Views.Words> Detail(string key)
+        {
+            while (true)
+            {
+                var row = window.Open(new("home")).Snapshot!.Rows.SingleOrDefault(r => r.Id == $"session/{second}");
+                if (row?.Detail?.Key == key) return row.Detail;
+                await window.Changed.WaitAsync(bound.Token);
+            }
+        }
+        Assert.Equal(first, (await Detail("views.room.memory")).Args!["behind"]);
+        load.MemoryAvailable = load.MemoryTotal;
+        await clock.UntilWaiting(clock.Now + Admission.AdmissionService.Beat, bound.Token);
+        clock.Now += Admission.AdmissionService.Beat;
+        await Detail("views.state.Working");
+    }
 
     [Fact]
     public async Task Preview_carries_the_doors_answer_time_limit_steps_and_launch_guidance_on_the_wire()

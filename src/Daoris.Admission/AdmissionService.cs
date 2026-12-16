@@ -21,13 +21,13 @@ public sealed class AdmissionService
     readonly Costs costs;
     readonly Headroom room;
 
-    AdmissionService(Handle handle, TimeSpan lease, TimeProvider clock, HalClient hal, Costs costs, Action<string, RoomWait?>? show)
+    AdmissionService(Handle handle, string home, TimeSpan lease, TimeProvider clock, Action<string, RoomWait?>? show)
     {
         this.handle = handle;
         this.lease = lease;
         this.clock = clock;
-        this.hal = hal;
-        this.costs = costs;
+        hal = new(handle);
+        costs = new($"{home.TrimEnd('/')}/admission");
         room = new(costs, clock, show);
     }
 
@@ -35,10 +35,7 @@ public sealed class AdmissionService
         CancellationToken until, Action<string, RoomWait?>? show = null)
     {
         await handle.DeclareAndJoinAsync(Member.Name, [Ask, Kinds.ConsumerEnded], 1, lease, until: until).ConfigureAwait(false);
-        var hal = new HalClient(handle);
-        var opened = await hal.OpenLeaseAsync($"{home.TrimEnd('/')}/admission", clock.GetUtcNow() + lease, write: true, cancel: until).ConfigureAwait(false);
-        var file = opened.Value ?? throw new InvalidOperationException($"admission lease refused: {opened.Reason}");
-        return new(handle, lease, clock, hal, await Costs.OpenAsync(file, until).ConfigureAwait(false), show);
+        return new(handle, home, lease, clock, show);
     }
 
     public static async Task<Ticket> AskAsync(Handle caller, Demand ask, DateTimeOffset deadline, CancellationToken until)
@@ -128,6 +125,7 @@ public sealed class AdmissionService
             return;
         }
 
+        await costs.OpenAsync(hal, clock.GetUtcNow() + lease, until).ConfigureAwait(false);
         var place = new Ticket(ask, read.Message.From!.Value, clock, t => changes.Writer.TryWrite(t));
         room.Add(place);
         await LookAsync(until).ConfigureAwait(false);
