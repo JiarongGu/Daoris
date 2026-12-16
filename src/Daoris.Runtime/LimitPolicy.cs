@@ -27,17 +27,23 @@ public sealed partial class RuntimeService
         return (s, input);
     }
 
-    async Task<MovePlan.Decision> ChooseAsync(Session s, Life life, ImmutableArray<LimitStep> steps, DateTimeOffset now)
+    Task<MovePlan.Decision> ChooseAsync(Session s, Life life, ImmutableArray<LimitStep> steps, DateTimeOffset now)
     {
         var plan = MovePlan.Choose(s, s.Runs[^1].Cast, s.Limits.Reset, steps, life.Given!, now, policy.Reserve,
             Describe);
+        return plan is MovePlan.Decision done ? Task.FromResult(done)
+            : AssignAsync(s.Id, ct => ResolveAsync(s, plan, ct), decision => decision.Move?.To, life.Token);
+    }
+
+    async Task<MovePlan.Decision> ResolveAsync(Session s, MovePlan plan, CancellationToken ct)
+    {
         while (plan is MovePlan.Candidate candidate)
         {
             plan = candidate.Check(Accounts);
             while (plan is MovePlan.Explain check)
             {
-                var (choice, _) = await ExplainAsync(s, check.Cast, check.Except, life.Token).ConfigureAwait(false);
-                life.Token.ThrowIfCancellationRequested();
+                var (choice, _) = await ExplainAsync(s, check.Cast, check.Except, ct).ConfigureAwait(false);
+                ct.ThrowIfCancellationRequested();
                 plan = check.Answer(choice);
             }
         }
@@ -79,7 +85,12 @@ public sealed partial class RuntimeService
                 reserved = true;
             }
         }
-        try { await ApplyAsync(s, life, step, reset, receipt, null).ConfigureAwait(false); }
+        try
+        {
+            if (step.Written.OfType<SessionFact.Moved>().SingleOrDefault() is { } move)
+                await AssignAsync(s.Id, _ => Task.FromResult(move), m => m.To, life.Token).ConfigureAwait(false);
+            await ApplyAsync(s, life, step, reset, receipt, null).ConfigureAwait(false);
+        }
         finally
         {
             // A refused commit leaves the wait unspent. Let another due timer take over.

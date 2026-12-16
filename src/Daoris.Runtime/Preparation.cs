@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using static Daoris.Runtime.Protocol.RuntimeProtocol;
 using Daoris.Configuration;
+using Daoris.Hal.Protocol;
 using Daoris.Kernel;
 
 namespace Daoris.Runtime;
@@ -58,34 +59,37 @@ public sealed partial class RuntimeService
     // Configuration answers one request at a time. Take the snapshot at our turn and reserve
     // its reply before the next choice. Never hold up other starts on attachment or admission.
     readonly SemaphoreSlim choosing = new(1, 1);
-    readonly Dictionary<string, Cast> preparing = [];
 
-    async Task<Given?> AssignAsync(string id, Func<Task<Given?>> choose, CancellationToken ct)
+    async Task<T> AssignAsync<T>(string id, Func<CancellationToken, Task<T>> choose, Func<T, Cast?> destination, CancellationToken ct, bool resume = false)
     {
-        await choosing.WaitAsync(ct).ConfigureAwait(false);
+        using var expiry = new CancellationTokenSource(leases.Runtime, clock);
+        using var until = CancellationTokenSource.CreateLinkedTokenSource(ct, expiry.Token);
         try
         {
-            var given = await choose().ConfigureAwait(false);
-            if (given is { Refusal: null }) lock (gate) preparing[id] = given.Cast;
-            return given;
+            await choosing.WaitAsync(until.Token).ConfigureAwait(false);
+            try
+            {
+                var choice = await choose(until.Token).ConfigureAwait(false);
+                until.Token.ThrowIfCancellationRequested();
+                if (destination(choice) is { } cast) lock (gate) table = table.Reserve(id, cast, resume);
+                return choice;
+            }
+            finally { choosing.Release(); }
         }
-        finally { choosing.Release(); }
+        catch (OperationCanceledException) when (expiry.IsCancellationRequested && !ct.IsCancellationRequested)
+        {
+            throw new RecordWrites.Expired();
+        }
     }
 
     string LoadExcept(string id)
     {
         ImmutableDictionary<string, Cast> assigned;
-        lock (gate) assigned = table.Assignments.SetItems(preparing);
+        lock (gate) assigned = table.Assignments;
         return AccountLoad.Body(assigned.Remove(id).Values);
     }
 
     async Task PrepareAsync(string id, Life life, Do.Prepare p)
-    {
-        try { await OpenAttemptAsync(id, life, p).ConfigureAwait(false); }
-        finally { lock (gate) preparing.Remove(id); }
-    }
-
-    async Task OpenAttemptAsync(string id, Life life, Do.Prepare p)
     {
         var session = Table()[id];
         (Given? Given, Handle? Agent, string? Why, long? Prepare) opened;
@@ -149,16 +153,15 @@ public sealed partial class RuntimeService
         }
         if (attempt is null || opening.IsCancellationRequested) return (null, null, "the parent has no consumer");
         var session = Table()[id];
-        var given = attempt.Given;
-        if (session.Selected is { } selected)
+        async Task<Given> Choose(CancellationToken ct)
         {
-            var (choice, error) = await ExplainAsync(session, selected.Cast, session.Limits.Moving?.Except, opening,
+            if (session.Selected is not { } selected)
+                return await attempt.Given.ForRunAsync(asked, ExplainCast(session, ct)).ConfigureAwait(false);
+            var (choice, why) = await ExplainAsync(session, selected.Cast, session.Limits.Moving?.Except, ct,
                 automatic: selected is { Pinned: false, Cast.Account: not null }).ConfigureAwait(false);
-            if (choice is null) return (null, null, error);
-            given = given.WithCastFrom(choice);
+            return choice is null ? attempt.Given with { Refusal = why } : attempt.Given.WithCastFrom(choice);
         }
-        else given = (await AssignAsync(id, async () => await given.ForRunAsync(asked, ExplainCast(session, opening)).ConfigureAwait(false),
-            opening).ConfigureAwait(false))!;
+        var given = await AssignAsync(id, Choose, g => g.Refusal is null ? g.Cast : null, opening).ConfigureAwait(false);
         if (given.Refusal is { } why) return (null, null, why);
         var open = ConfigurationService.OpenConsumer(id, given.ConsumerAttrs("helper", id));
         var answer = await writes.RetryAsync(() => attempt.Agent.CallAsync(open, cancel: opening), opening).ConfigureAwait(false);
@@ -176,12 +179,12 @@ public sealed partial class RuntimeService
         var id = session.Id;
         var selected = session.Selected;
         Answer prepared = null!;
-        var given = await AssignAsync(id, async () =>
+        var given = await AssignAsync(id, async ct =>
         {
-            prepared = await Configured(ConfigurationService.Prepare, id, p.Attempt, p.Role, p.Place, life.Token, selected?.Cast ?? p.Asked,
+            prepared = await Configured(ConfigurationService.Prepare, id, p.Attempt, p.Role, p.Place, ct, selected?.Cast ?? p.Asked,
                 session.Limits.Moving?.Except ?? [], reuse?.Consumer, session.Parent is not null, selected is { Pinned: false, Cast.Account: not null }).ConfigureAwait(false);
             return prepared.Reply?.Message is { Kind: ConfigurationService.Prepared } reply ? Given.FromBody(reply.Body) : null;
-        }, life.Token).ConfigureAwait(false);
+        }, g => g?.Cast, life.Token, resume: life.InHand?.Verb is Verb.Resume).ConfigureAwait(false);
         if (given is null)
         {
             if (prepared.Word == Kinds.Ended) life.Token.ThrowIfCancellationRequested();
@@ -222,9 +225,10 @@ public sealed partial class RuntimeService
         if (except is not null) attrs = attrs.With("except", Value.List(except));
         if (automatic) attrs = attrs.With("selection", "automatic");
         if (reuse is { } consumer) attrs = attrs.With("reuse", consumer).With("kind", helper ? "helper" : "agent");
+        var deadline = writes.Deadline;
         return writes.RetryAsync(() => handle.CallAsync(new Message(kind, id)
         {
-            Request = true, Deadline = writes.Deadline, Attrs = attrs, Body = kind == ConfigurationService.Release ? "" : LoadExcept(id),
-        }, cancel: stopped), stopped);
+            Request = true, Deadline = deadline, Attrs = attrs, Body = kind == ConfigurationService.Release ? "" : LoadExcept(id),
+        }, cancel: stopped), stopped, deadline);
     }
 }

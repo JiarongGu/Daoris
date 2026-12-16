@@ -10,6 +10,81 @@ public sealed class LimitTests
     readonly Scripted builder = Held(), reviewer = Held("second");
 
     [Fact]
+    public void Reopening_to_settle_a_door_counts_only_after_a_real_resume()
+    {
+        var table = new SessionTable(StringComparer.Ordinal);
+        Cast cast = new("p", Account: "first");
+        void Fold(SessionFact fact) => table = table.Fold(fact, 1);
+        Fold(new SessionFact.Requested("s", "builder", new(), "/work", "build", null));
+        Fold(new SessionFact.Opened("s", 1, "builder", new(), null, 1) { Resolved = cast });
+        Fold(new SessionFact.Became("s", SessionState.Stopped));
+        Fold(new SessionFact.Opened("s", 2, "builder", new(), null, 2) { Resolved = cast });
+        Assert.Empty(table.Assignments);
+        Fold(new SessionFact.Opened("s", 3, "builder", new(), null, 3) { Resolved = cast });
+        Fold(new SessionFact.Became("s", SessionState.Starting));
+        Assert.Equal(cast, table.Assignments["s"]);
+        Fold(new SessionFact.Became("s", SessionState.Stopping));
+        Assert.Empty(table.Assignments);
+    }
+
+    [Fact]
+    public async Task A_retried_prepare_keeps_the_original_assignment_deadline()
+    {
+        await using var rig = await Rig.Open(Accounts, drivers: builder);
+        var deadline = rig.Clock.Now + FakeClock.Lease;
+        rig.Store.FailOnce(ConfigurationService.Prepare, new Rig.Recorded.Busy());
+        var (id, _) = await rig.Start("build");
+        await rig.Clock.UntilWaiting(rig.Clock.Now + rig.Backoff, Patience.Token);
+        rig.Clock.Now += rig.Backoff;
+        await rig.Ran(id, 1);
+        Assert.Equal(deadline, Assert.Single(rig.Record(), Rig.Written(ConfigurationService.Prepare, id).Invoke).Message.Deadline);
+    }
+
+    [Theory]
+    [ClassData(typeof(Both))]
+    public async Task A_pending_move_reserves_its_destination_for_another_move_or_start(bool move)
+    {
+        var settings = Accounts.Replace("\"provider\": \"scripted\"", """ "provider":"scripted","next":[{"provider":"second"}] """)
+            .Replace("\"defaults\": {", """ "defaults": { "onLimit":["agent","wait"],""")
+            .Replace("\"second\": [", """ "second": [{ "name": "early", "env": {} },""");
+        await using var rig = await Rig.Open(settings, null, builder, reviewer);
+        var first = await rig.Running();
+        var run = builder.Current;
+        var other = move ? await rig.Running() : null;
+        rig.Store.FailOnce(Moved, new Rig.Recorded.Busy());
+        run.End("limited");
+        await rig.Clock.UntilWaiting(rig.Clock.Now + rig.Backoff, Patience.Token);
+        if (other is null) await rig.Running(role: "reviewer");
+        else
+        {
+            Limit(builder, null);
+            await rig.Ran(other, 2);
+        }
+        rig.Clock.Now += rig.Backoff;
+        await rig.Ran(first, 2);
+        Assert.Equal(["night", "early"], reviewer.Starts.Select(s => s.Cast.Account));
+    }
+
+    [Fact]
+    public async Task A_pending_move_at_reset_reserves_the_recorded_account()
+    {
+        await using var rig = await Rig.Open(Accounts, drivers: builder);
+        var id = await rig.Running();
+        Limit(builder, rig.Clock.Now.AddMinutes(10));
+        var spare = await rig.Ran(id, 2);
+        Limit(builder, rig.Clock.Now.AddHours(1));
+        await Decision(rig, id, Waiting, spare.Seq);
+        rig.Store.FailOnce(Moved, new Rig.Recorded.Busy());
+        Assert.True(rig.Service.LifeOf(id)!.Post(new Input.Reset(2, 2, "continue")));
+        await rig.Clock.UntilWaiting(rig.Clock.Now + rig.Backoff, Patience.Token);
+        await rig.Running("other");
+        var chosen = builder.Starts.Last().Cast.Account;
+        rig.Clock.Now += rig.Backoff;
+        await rig.Ran(id, 3);
+        Assert.NotEqual(builder.Starts.Last().Cast.Account, chosen);
+    }
+
+    [Fact]
     public async Task Starts_count_a_choice_even_while_its_consumer_is_attaching_and_release_it_on_stop()
     {
         await using var rig = await Rig.Open(Accounts, drivers: builder);

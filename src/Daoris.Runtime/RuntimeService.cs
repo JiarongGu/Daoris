@@ -404,6 +404,8 @@ public sealed partial class RuntimeService
                     || item is Input.Returned child && Table()[id].Open.ContainsKey(child.Act)) throw;
                 await StepAsync(id, life, new Input.Failed(e.Message)).ConfigureAwait(false);
             }
+            // A lost receipt or failed step can leave a choice without an opening or move.
+            finally { lock (gate) table = table.Release(id); }
         }
     }
 

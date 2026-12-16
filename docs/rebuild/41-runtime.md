@@ -65,7 +65,9 @@ Only `session.state` changes its state. `Resident` separately says whether it ho
 2. **Prepare.** `Preparation.cs` records the start and obtains the first attempt's consumer and givens from
    [configuration](39-configuration.md) or a parent. `Configured` sends the live session counts
    by provider and account on prepare and explain. [Account choice](44-limits.md#which-account-runs)
-   reserves a reply through attachment so overlapping starts see each other's choices.
+   serializes starts, resumes and moves through selection. The table reserves a destination
+   until the opening or move commits, so the next choice can proceed during attachment.
+   A stopped session reopened only to settle a door has no live assignment.
    `session.opened` identifies the attempt,
    role, place, consumer, requested and resolved casts and whether it serves queues.
    When configuration prepared the attempt, the opening includes its effective profile

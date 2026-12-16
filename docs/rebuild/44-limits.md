@@ -38,11 +38,15 @@ defaults to true. Naming an account pins it. No eligible choice means “no acco
 With no list and no pin the driver keeps its usual home.
 
 The runtime's [session table](../../src/Daoris.Runtime/SessionTable.cs) folds the resolved
-work cast from `session.opened` and the destination from `session.moved`, dropping a session
-on stop or close. Helpers count separately. Queued, parked and waiting sessions count,
-and a summary leaves the work assignment in place. [Preparation](../../src/Daoris.Runtime/Preparation.cs)
-counts each other session once. It orders choices through the reply and includes
-reservations still attaching until the opening commits or the preparation fails.
+work cast from `session.opened` and the destination from `session.moved`. Each other
+active session counts once, including helpers, queued, parked and waiting sessions.
+A summary keeps the work assignment. Stopping releases it. Reopening to settle a door
+on recovery leaves a stopped session out of the counts until it resumes.
+[Preparation](../../src/Daoris.Runtime/Preparation.cs) serializes starts, resumes and
+moves through the choice and reservation. Waiting for that turn and choosing share one
+runtime lease. Retrying a prepare keeps its original deadline. The table counts the
+reserved destination in place of the departing account until the opening or move
+commits. A failed choice or commit releases the reservation.
 The runtime sends these counts by provider and account in prepare and explain. A caller
 without a snapshot gets configured order.
 

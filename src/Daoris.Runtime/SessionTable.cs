@@ -31,8 +31,17 @@ public sealed record SessionTable
     public SessionTable(StringComparer folders) => Writers = ImmutableDictionary.Create<string, Writer>(folders);
 
     public ImmutableDictionary<string, Session> Sessions { get; private init; } = ImmutableDictionary<string, Session>.Empty;
-    // A session keeps its work account while queued, parked or running a summary.
-    internal ImmutableDictionary<string, Cast> Assignments { get; private init; } = ImmutableDictionary<string, Cast>.Empty;
+    // An opening can precede a resume or just settle a stopped session's outstanding door.
+    // Only active work counts. A reservation replaces that session's count until commit.
+    ImmutableDictionary<string, Cast> Work { get; init; } = ImmutableDictionary<string, Cast>.Empty;
+    ImmutableDictionary<string, Cast> Reserved { get; init; } = ImmutableDictionary<string, Cast>.Empty;
+    internal ImmutableDictionary<string, Cast> Assignments =>
+        Work.RemoveRange(Work.Keys.Where(id => Sessions[id].Inactive)).SetItems(Reserved);
+
+    internal SessionTable Reserve(string id, Cast cast, bool resume) => Sessions[id].Inactive && !resume
+        ? this : this with { Reserved = Reserved.SetItem(id, cast) };
+    internal SessionTable Release(string id) => Reserved.ContainsKey(id) ? this with { Reserved = Reserved.Remove(id) } : this;
+
     internal ImmutableDictionary<string, (string Provider, string? Account)> Probes { get; init; }
         = ImmutableDictionary<string, (string, string?)>.Empty;
     public ImmutableDictionary<(string Provider, string? Account), AccountUsage> Accounts { get; private init; }
@@ -52,12 +61,14 @@ public sealed record SessionTable
         return this with
         {
             Sessions = sessions.SetItem(fact.Session, session),
-            Assignments = fact switch
+            Reserved = fact is SessionFact.Opened or SessionFact.Moved or SessionFact.Closed ? Reserved.Remove(session.Id) : Reserved,
+            Work = fact switch
             {
-                SessionFact.Closed or SessionFact.Became { State: SessionState.Stopped } => Assignments.Remove(session.Id),
-                SessionFact.Opened { Resolved: { } cast } when !session.Ended => Assignments.SetItem(session.Id, cast),
-                SessionFact.Moved move => Assignments.SetItem(session.Id, move.To),
-                _ => Assignments,
+                SessionFact.Closed => Work.Remove(session.Id),
+                SessionFact.Became when session.Inactive => Work.Remove(session.Id),
+                SessionFact.Opened { Resolved: { } cast } when !session.Ended => Work.SetItem(session.Id, cast),
+                SessionFact.Moved move => Work.SetItem(session.Id, move.To),
+                _ => Work,
             },
             Writers = Writing(before, session),
             Probes = fact switch
