@@ -840,6 +840,21 @@ public sealed class BoardTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_stop_queued_between_close_and_checking_prevents_submission()
+    {
+        var task = await Open();
+        var holder = await Staff(task, "used");
+        await Ask("status", new { task, status = "done" });
+        using var unit = window.BeginUnit();
+        unit.Send(new SessionFact.Closed(holder).ToMessage(), runtime);
+        unit.Send(new(Act("stop"), "caller") { Request = true, Deadline = clock.Now + FakeClock.Lease,
+            Body = JsonSerializer.Serialize(new { task }) });
+        Assert.All(await unit.CommitAsync().WaitAsync(until), s => Assert.Equal(Verdict.Admitted, s.Verdict));
+        await Unheld(task, "ready");
+        Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), m => m.Kind == "delivery.prove@1");
+    }
+
+    [Fact]
     public async Task Stop_withdraws_a_proof_and_a_late_verdict_cannot_restaff_a_new_claim()
     {
         var task = await Open();
@@ -847,9 +862,14 @@ public sealed class BoardTests : IAsyncLifetime
         await Ask("status", new { task, status = "done" });
         await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
         var proof = await Take(delivery, "delivery.prove@1");
+        await delivery.SendAdmittedAsync(new("delivery.candidate@1", task) { Re = proof.Message.Message.Re,
+            Body = """{"commit":"abc","tree":"tree","head":"tip","checks":[{"name":"unit","run":"verify","minutes":1}],"tries":3}""" });
         await Ask("stop", new { task });
         Assert.True(proof.Ended.IsCancellationRequested);
         await Unheld(task, "ready");
+        var skipped = Assert.Single((await Ask("status", new { task })).GetProperty("requirements").EnumerateArray());
+        Assert.Equal("notRun", skipped.GetProperty("state").GetString());
+        Assert.True(skipped.GetProperty("interrupted").GetBoolean());
         var next = await Staff(task, "used", reuse: true);
         await delivery.SendAdmittedAsync(new("delivery.finished@1", task) { Re = proof.Message.Message.Re, Body = "fix" });
         Assert.Equal(next, (await Ask("status", new { task })).GetProperty("holder").GetString());

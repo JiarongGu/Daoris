@@ -6,6 +6,7 @@ using Daoris.Hal;
 using Daoris.Hal.Protocol;
 using Daoris.Hal.Service;
 using Daoris.Kernel;
+using Daoris.Kernel.Tests;
 using Daoris.Testing;
 using Xunit;
 
@@ -15,17 +16,35 @@ public sealed class DeliveryTests : IAsyncLifetime
 {
     readonly FakeClock clock = new();
     readonly MemoryFiles files = new();
-    readonly SqliteStore store = new(":memory:");
+    readonly Record store = new();
     readonly CancellationTokenSource bound = new(TimeSpan.FromSeconds(20));
     CancellationToken Until => bound.Token;
     Microkernel kernel = null!;
-    Handle copies = null!, work = null!, observe = null!, delivery = null!;
+    Handle copies = null!, work = null!, observe = null!, delivery = null!, platform = null!;
     FakeProcesses programs = null!;
     FakeLoad load = null!;
     Task serving = null!, others = null!;
     static readonly JsonSerializerOptions Wire = JsonSerializerOptions.Web;
     static readonly TimeSpan Lease = FakeClock.Lease;
     const string One = """{"checks":[{"name":"test","run":"verify","minutes":1}]}""";
+
+    sealed class Record : CommitStore
+    {
+        sealed class Busy : Exception;
+        internal Predicate<Message>? RollBack;
+        internal readonly TaskCompletionSource Lost = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public override bool IsTransient(Exception failure) => failure is Busy || base.IsTransient(failure);
+        public override void Commit(Changes changes)
+        {
+            if (RollBack is { } fail && changes.Messages.Any(row => fail(row.Message)))
+            {
+                RollBack = null;
+                Lost.SetResult();
+                throw new Busy();
+            }
+            base.Commit(changes);
+        }
+    }
 
     public Task InitializeAsync() => Open();
 
@@ -36,10 +55,11 @@ public sealed class DeliveryTests : IAsyncLifetime
         Handle Member(int i) => kernel.Attach(kernel.Members[i]);
         programs = new(files) { Clock = clock };
         load = new(files, clock);
-        var hal = await HalService.OpenAsync(Member(0), files, programs, load, 4, Lease, clock, Until);
-        var platform = hal.RunAsync();
+        platform = Member(0);
+        var hal = await HalService.OpenAsync(platform, files, programs, load, 4, Lease, clock, Until);
+        var servingHal = hal.RunAsync();
         var admission = await AdmissionService.OpenAsync(Member(1), "/agent-home", Lease, clock, Until);
-        others = Task.WhenAll(platform, admission.RunAsync());
+        others = Task.WhenAll(servingHal, admission.RunAsync());
         copies = Member(2);
         await copies.DeclareAndJoinAsync("copies", CopiesService.Member.Served, 10, Lease, until: Until);
         work = Member(3);
@@ -176,6 +196,51 @@ public sealed class DeliveryTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_last_stdout_line_follows_earlier_stderr_in_the_record_and_the_fix_brief()
+    {
+        programs.Register("verify", async (io, killed) =>
+        {
+            // Fill the error pipe past its pause threshold so its first lines have been read.
+            var lines = string.Concat(Enumerable.Repeat("early error\n", 45)) + new string('x', 100000) + "\n";
+            await io.Error.WriteAsync(Encoding.UTF8.GetBytes(lines), killed);
+            await io.Output.WriteAsync("final diagnosis\n"u8.ToArray(), killed);
+            return 1;
+        });
+        await Submit(11);
+        await Pin();
+        await Proof();
+        await Return();
+        var output = JsonElement.Parse((await Fact("failed")).Body).GetProperty("output").GetString()!;
+        Assert.Contains("early error", output);
+        Assert.True(output.IndexOf("early error", StringComparison.Ordinal) < output.IndexOf("final diagnosis", StringComparison.Ordinal));
+        Assert.Contains("final diagnosis", (await Fact()).Text);
+    }
+
+    [Fact]
+    public async Task A_mixed_resubmission_needs_a_proof_and_an_attributed_ask_only_for_the_changed_requirement()
+    {
+        const string both = """{"checks":[{"name":"one","run":"verify"},{"name":"two","run":"verify bad"}]}""";
+        programs.Register("verify", (io, _) => Task.FromResult(io.Arguments.Contains("bad") ? 1 : 0));
+        await Submit(11);
+        await Pin(both);
+        var paths = new[] { await Proof(), await Proof() };
+        Assert.Equal(paths.Order(), new[] { await Return(), await Return() }.Order());
+        Assert.Equal("fix", (await Fact()).Body);
+        await Submit(12);
+        await Pin(both.Replace("bad", "fixed"));
+        var path = await Proof();
+        Assert.DoesNotContain(path, paths);
+        Assert.Equal(path, await Return());
+        Assert.Equal("readyToLand", (await Fact()).Body);
+        var rows = store.Broadcasts(0, long.MaxValue);
+        Assert.Equal(3, rows.Count(m => m.Kind == CopiesService.Proof));
+        var asks = rows.Where(m => m.Kind == AdmissionService.Ask).Select(m => store.Get(m.Seq)!.Message).ToArray();
+        Assert.Equal(3, asks.Length);
+        Assert.Equal(new Demand("program", "two", "lib", "builder", Span: TimeSpan.FromMinutes(15)),
+            JsonSerializer.Deserialize<Demand>(asks.Last().Body, Wire));
+    }
+
+    [Fact]
     public async Task A_restart_keeps_the_result_and_owes_only_the_return_then_a_changed_command_needs_new_evidence()
     {
         programs.Register("verify", (_, _) => Task.FromResult(1));
@@ -234,7 +299,7 @@ public sealed class DeliveryTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_timeout_ends_the_group_and_keeps_partial_diagnostics()
+    public async Task A_timeout_ends_the_group_and_keeps_partial_diagnostics_before_a_fresh_proof()
     {
         var running = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         programs.Register("verify", async (io, killed) =>
@@ -246,15 +311,16 @@ public sealed class DeliveryTests : IAsyncLifetime
         });
         await Submit(11);
         await Pin();
-        await Proof();
+        var path = await Proof();
         await running.Task.WaitAsync(Until);
         await Fact("running");
         clock.Now += TimeSpan.FromMinutes(1);
         var failed = await Fact("failed");
         Assert.Contains("started", failed.Body);
-        await Return();
-        Assert.Equal("fix", (await Fact()).Body);
+        Assert.True(JsonElement.Parse(failed.Body).GetProperty("interrupted").GetBoolean());
+        Assert.Equal(path, await Return());
         Assert.Equal(0, programs.Alive);
+        await Fresh(path);
     }
 
     [Fact]
@@ -275,7 +341,9 @@ public sealed class DeliveryTests : IAsyncLifetime
         var withdrawn = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var registration = pending.Ended.Register(() => withdrawn.TrySetResult());
         await withdrawn.Task.WaitAsync(Until);
-        Assert.Contains("stop", (await Fact("notRun")).Body, StringComparison.OrdinalIgnoreCase);
+        var skipped = await Fact("notRun");
+        Assert.Contains("stop", skipped.Body, StringComparison.OrdinalIgnoreCase);
+        Assert.True(JsonElement.Parse(skipped.Body).GetProperty("interrupted").GetBoolean());
         Assert.Equal("stopped", (await Fact()).Body);
         await Answer(second, new { commit = "def", tree = "new", head = "tip", declaration = "{}" });
         Assert.Equal("readyToLand", (await Fact()).Body);
@@ -306,8 +374,75 @@ public sealed class DeliveryTests : IAsyncLifetime
         Assert.Single(store.Broadcasts(0, long.MaxValue), row => row.Kind == HalProtocol.Start);
     }
 
+    async Task Fresh(string old)
+    {
+        programs.Register("verify", (_, _) => Task.FromResult(0));
+        var path = await Proof();
+        Assert.NotEqual(old, path);
+        Assert.Equal(path, await Return());
+        Assert.Equal("readyToLand", (await Fact()).Body);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_lost_start_answer_spoils_the_copy_even_if_a_stop_arrives_during_launch(bool stop)
+    {
+        var launched = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        programs.Register("verify", (io, _) =>
+        {
+            launched.TrySetResult(io.WorkingFolder.Text);
+            return Task.FromResult(0);
+        });
+        store.RollBack = m => m is { Kind: HalProtocol.Done, Subject: "verify" };
+        await Submit(11);
+        await Pin();
+        var path = await Proof();
+        await store.Lost.Task.WaitAsync(Until);
+        Assert.Equal(path, await launched.Task.WaitAsync(Until));
+        await work.DeclareAndJoinAsync("next", ["delivery.retrying@1", "delivery.check@1"], false, Until);
+        if (stop) await work.SendAdmittedAsync(new("task.cancelled@1", "1") { Re = 11 });
+        else
+        {
+            await platform.DisposeAsync();
+            platform = kernel.Attach(platform.Consumer);
+            var hal = await HalService.OpenAsync(platform, files, programs, load, 4, Lease, clock, Until);
+            others = Task.WhenAll(others, hal.RunAsync());
+        }
+        Assert.NotEqual(HalProtocol.Start, (await work.ReadAsync(Until))!.Message.Message.Body);
+        Assert.True(JsonElement.Parse((await Fact("notRun")).Body).GetProperty("interrupted").GetBoolean());
+        Assert.Equal(path, await Return());
+        if (stop)
+        {
+            Assert.Equal("stopped", (await Fact()).Body);
+            await Submit(12);
+            await Pin();
+        }
+        await Fresh(path);
+        Assert.Equal(2, store.Broadcasts(0, long.MaxValue).Count(row => row.Kind == HalProtocol.Start));
+    }
+
+    [Theory]
+    [InlineData("running")]
+    [InlineData("passed")]
+    public async Task An_expired_grant_cannot_certify_a_run_across_a_rolled_back_write(string state)
+    {
+        programs.Register("verify", (_, _) => Task.FromResult(0));
+        store.RollBack = m => m.Kind == DeliveryService.Checked && JsonElement.Parse(m.Body).GetProperty("state").GetString() == state;
+        await Submit(11);
+        await Pin();
+        var path = await Proof();
+        await clock.UntilWaiting(clock.Now + TimeSpan.FromMilliseconds(100), Until);
+        if (state == "running") Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), row => row.Kind == HalProtocol.Start);
+        clock.Now += TimeSpan.FromMinutes(1);
+        Assert.Equal(path, await Return());
+        Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), row => row.Kind == DeliveryService.Checked &&
+            JsonElement.Parse(store.Get(row.Seq)!.Message.Body).GetProperty("state").GetString() == "passed");
+        await Fresh(path);
+    }
+
     [Fact]
-    public async Task An_interrupted_launch_cannot_certify_or_repeat_the_same_run()
+    public async Task Replay_returns_an_interrupted_run_and_proves_the_requirement_in_a_fresh_copy()
     {
         programs.Register("verify", async (_, killed) =>
         {
@@ -316,18 +451,13 @@ public sealed class DeliveryTests : IAsyncLifetime
         });
         await Submit(11);
         await Pin();
-        await Proof();
+        var path = await Proof();
         await Fact("running");
         await Close();
         await InitializeAsync();
-        await Return();
+        Assert.Equal(path, await Return());
         Assert.Contains("Interrupted", (await Fact("notRun")).Body);
-        Assert.Equal("blocked", (await Fact()).Body);
-        await copies.DeclareAndJoinAsync("ending", ["delivery.finished@1"], false, Until);
-        await Submit(12);
-        await Pin();
-        Assert.Equal("blocked", (await Take("delivery.finished@1")).Message.Message.Body);
-        Assert.Single(store.Broadcasts(0, long.MaxValue), row => row.Kind == HalProtocol.Start);
+        await Fresh(path);
     }
 
     [Fact]
@@ -343,19 +473,35 @@ public sealed class DeliveryTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_stop_while_detached_returns_a_proof_handed_over_offline()
+    public async Task A_stop_while_detached_withdraws_the_outstanding_candidate_take()
+    {
+        await Submit(11);
+        var take = await Take(CopiesService.Candidate);
+        await delivery.DisposeAsync();
+        await serving.WaitAsync(Until);
+        await work.SendAdmittedAsync(new("task.cancelled@1", "1") { Re = 11 });
+        await Start(kernel.Attach(delivery.Consumer));
+        Assert.Equal("stopped", (await Fact()).Body);
+        Assert.True(take.Ended.IsCancellationRequested);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_stop_while_detached_withdraws_the_proof_or_returns_a_handoff_that_won(bool handed)
     {
         await Submit(11);
         await Pin();
         var take = await Take(CopiesService.Proof);
         await delivery.DisposeAsync();
         await serving.WaitAsync(Until);
-        await Answer(take, new CopyLease("late", "/work", "1", "/agent-home/copies/late", null, "daoris/1", "abc"));
+        if (handed) await Answer(take, new CopyLease("late", "/work", "1", "/agent-home/copies/late", null, "daoris/1", "abc"));
         await work.SendAdmittedAsync(new("task.cancelled@1", "1") { Re = 11 });
         await copies.DeclareAndJoinAsync("ending", ["delivery.finished@1"], false, Until);
         await Start(kernel.Attach(delivery.Consumer));
-        await Fact("notRun");
-        Assert.Equal("/agent-home/copies/late", await Return());
+        Assert.True(JsonElement.Parse((await Fact("notRun")).Body).GetProperty("interrupted").GetBoolean());
+        if (handed) Assert.Equal("/agent-home/copies/late", await Return());
+        else Assert.True(take.Ended.IsCancellationRequested);
         Assert.Equal("stopped", (await Fact()).Body);
     }
 
@@ -420,11 +566,9 @@ public sealed class DeliveryTests : IAsyncLifetime
         clock.Now += FakeClock.Retry;
         Assert.Equal(proof, await Return());
         Assert.Equal("stopped", (await Fact()).Body);
-        await copies.DeclareAndJoinAsync("ending", ["delivery.finished@1"], false, Until);
         await Submit(12);
         await Pin();
-        Assert.Equal("blocked", (await Take("delivery.finished@1")).Message.Message.Body);
-        Assert.Single(store.Broadcasts(0, long.MaxValue), row => row.Kind == HalProtocol.Start);
+        await Fresh(proof);
     }
 
     [Fact]
