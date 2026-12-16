@@ -6,12 +6,20 @@ using Daoris.Runtime.Protocol;
 namespace Daoris.Views;
 
 public enum SessionSection { NeedsYou, Active, Earlier }
-public sealed record PendingInput(int Number, string Text, Words Author, Words State);
+public sealed record PendingInput(int Number, string Text, Words Author, Words State)
+{
+    internal static IEnumerable<(int Number, Words State)> States(Session session)
+    {
+        foreach (var n in session.Waiting) yield return (n, Words.Queued);
+        foreach (var n in session.Offered) yield return (n, Words.Offered);
+    }
+}
 
 /// <summary>Only catalogue words are translated. Authored text travels separately, including braces and line breaks.</summary>
 public sealed record Words(string Key, IReadOnlyDictionary<string, string>? Args = null)
 {
     internal static readonly Words ExitWait = new("state.waiting-for-exit");
+    internal static readonly Words Queued = new("status.queued"), Offered = new("status.offered");
     internal static Words Waiting(SessionFact.Waiting wait) => new(wait.Probe ? "views.probe" : "views.reset");
     internal static Words Status<T>(T value) where T : struct, Enum =>
         new($"status.{System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(value.ToString())}");

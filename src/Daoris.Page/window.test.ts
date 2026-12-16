@@ -482,14 +482,20 @@ for (const lang of ["en", "zh-Hans"]) {
       ["Allowed once", "Late", "Next attempt", "Stop", "Send"]]) assert.ok(approved.includes(words), words);
   });
   test(lang + " message receipts distinguish steering, waiting and refusal", async () => {
-    const inputs = ["status.steered", "status.queued", "status.nextTurn", "views.messageRefused"].map((key, i) =>
+    const inputs = ["status.offered", "status.steered", "status.queued", "status.nextTurn", "status.notDelivered", "status.unconfirmed"].map((key, i) =>
       row("input" + i, "entry", { words: { key: "views.entry.message" }, state: { key } }));
-    const rows = [list, session, row(page, "page", { children: inputs.map(r => r.id) }), ...inputs];
-    const store = new Store(async () => ({ status, snapshot: { place: id, seq: 1, rows } }), f => f(), context);
+    const rows = [list, { ...session, acts: ["send"] }, row(page, "page", { children: inputs.map(r => r.id) }), ...inputs];
+    const store = new Store(async () => ({ status: { ...status, asks: [] }, snapshot: { place: id, seq: 1, rows } }), f => f(), context,
+      async () => ({ retryable: false, refusal: { words: { key: "views.messageRefused" }, text: "already finished" } }));
     await store.open({ place: id });
+    store.actions.edit(id, { text: "keep my draft" });
+    await store.actions.run(id, session.version, "send");
     const words = await render(store, lang);
-    for (const phrase of zh ? ["本轮已接收", "已排队，等待下一轮", "已在后续轮次送达", "消息被拒绝"] :
-      ["Accepted by the current turn", "Queued for the next turn", "Delivered in a later turn", "Message refused"])
+    assert.match(words, /already finished/);
+    assert.equal(store.actions.draft(id).text, "keep my draft");
+    for (const phrase of zh ? ["等待本轮接收", "本轮已接收", "已排队，等待下一轮", "已在后续轮次送达", "未送达", "送达未确认", "消息被拒绝"] :
+      ["Waiting for the current turn to accept", "Accepted by the current turn", "Queued for the next turn",
+        "Delivered in a later turn", "Not delivered", "Delivery unconfirmed", "Message refused"])
       assert.ok(words.includes(phrase), phrase);
   });
 

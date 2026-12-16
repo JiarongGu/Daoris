@@ -76,11 +76,10 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since)
             Detail = session.ExitWait ? Words.ExitWait : wait is not null ? Words.Waiting(wait) : new($"views.state.{session.State}"),
             Until = wait?.Next,
             Limit = wait,
-            Queue = [.. session.Waiting.Concat(session.Offered).Select(n =>
+            Queue = [.. PendingInput.States(session).Select(input =>
             {
-                var entry = session.EntryAt(n);
-                return new PendingInput(n, entry.Text, new($"views.entry.{entry.Kind}"),
-                    new(session.Offered.Contains(n) ? "status.offered" : "status.queued"));
+                var entry = session.EntryAt(input.Number);
+                return new PendingInput(entry.N, entry.Text, new($"views.entry.{entry.Kind}"), input.State);
             })],
             Acts = [.. SessionActs.Offered(session)],
         };

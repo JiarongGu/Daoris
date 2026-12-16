@@ -66,7 +66,7 @@ public sealed record ContextReply(IReadOnlyList<ContextEntry> Entries, IReadOnly
     public static ContextReply Read(string body)
     {
         var context = JsonSerializer.Deserialize<ContextReply>(body, Messages.Json)!;
-        return context with { Waiting = [.. context.Waiting.Select(item => item with { State = new("status.queued") })] };
+        return context with { Waiting = [.. context.Waiting.Select(item => item with { State = Words.Queued })] };
     }
 }
 

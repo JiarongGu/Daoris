@@ -206,12 +206,11 @@ sealed class SessionRows
         // Only inputs pending on either side can change delivery. A trim can rewrite
         // Delivered later, but it cannot undo the original receipt.
         if (before is null || before.Waiting == session.Waiting && before.Offered == session.Offered) return;
-        var queued = session.Waiting.ToHashSet();
-        var offered = session.Offered.ToHashSet();
-        foreach (var n in before.Waiting.Concat(before.Offered).Union(queued).Union(offered))
+        var pending = PendingInput.States(session).ToDictionary(p => p.Number, p => p.State);
+        foreach (var n in before.Waiting.Concat(before.Offered).Union(pending.Keys))
         {
             if (!rows.TryGetValue($"{id}/entry/{n}", out var row)) continue;
-            Words? state = queued.Contains(n) ? new("status.queued") : offered.Contains(n) ? new("status.offered")
+            Words? state = pending.TryGetValue(n, out var waiting) ? waiting
                 : fact is F.Taken taken && taken.Entry == n ? new("status.steered")
                 : fact is F.Unconfirmed missing && missing.Entry == n ? new("status.unconfirmed")
                 : session.Delivered.Contains(n) ? new(row.Evidence.OfferedTo == null ? "status.taken" : "status.nextTurn")

@@ -238,6 +238,9 @@ public sealed class SnapshotTests
         Send(new Entered("a", new(3, Entry.Message, "second"), 1));
         Send(new Requested("b", "reader", new(), "work", "read", null));
         var opened = views.Open(new("session/a")).Rows;
+        var pending = opened.Single(r => r.Id == "session/a").Queue!;
+        Assert.Equal(["status.offered", "status.offered"], pending.Select(q => q.State.Key));
+        Assert.All(pending, q => Assert.Equal(q.State, opened.Single(r => r.Evidence.Entry?.N == q.Number).State));
         var header = opened.Single(r => r.Id == "session/b");
         Assert.DoesNotContain(views.Open(new("session/b")).Rows, r => r.Kind == "entry");
         Send(new TurnEnded("a", 1, 1, null, "yielded"));
@@ -248,6 +251,7 @@ public sealed class SnapshotTests
         var rows = views.Open(new("session/a", 2)).Rows;
         Assert.Same(header, rows.Single(r => r.Id == header.Id));
         Assert.Equal(["status.steered", "status.queued"], rows.Where(r => r.Kind == "entry").Select(r => r.State?.Key));
+        Assert.Equal(rows.Single(r => r.Text == "second").State, Assert.Single(rows.Single(r => r.Id == "session/a").Queue!).State);
         Assert.Equal(1, rows.Single(r => r.Text == "first").Evidence.OfferedTo);
         Send(new TurnStarted("a", 1, 2, 3));
         Assert.Equal("status.nextTurn", views.Paint()!.Upsert.Single(r => r.Text == "second").State?.Key);
