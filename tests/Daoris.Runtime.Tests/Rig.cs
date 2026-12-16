@@ -208,7 +208,7 @@ sealed class Rig : IAsyncDisposable
     /// <summary>The window starts a session of a builder in a workspace, with the brief and the cast where one is given, and in a repository and a room both
     /// where asked, a place configuration refuses: the session's id and reply, optionally after a state change.</summary>
     public async Task<(string Id, Stored Answer)> Start(string brief, Cast? cast = null, bool both = false, string role = "builder",
-        string folder = "/work/w", SessionState? until = null)
+        string? folder = null, SessionState? until = null)
     {
         var answer = await Window.CallAsync(Starting(brief, cast, both, role, folder)).WaitAsync(Patience.Token);
         var reply = answer.Reply ?? throw new XunitException($"the start was answered {answer.Word}: {answer.Reason}");
@@ -245,8 +245,9 @@ sealed class Rig : IAsyncDisposable
         Clock.Now += Backoff;
     }
 
-    public Message Starting(string brief, Cast? cast = null, bool both = false, string role = "builder", string folder = "/work/w")
+    public Message Starting(string brief, Cast? cast = null, bool both = false, string role = "builder", string? folder = null)
     {
+        folder ??= Store.NextFolder();
         var attrs = Attrs.None.With("role", role).With("workspace", "w").With("folder", folder);
         if (cast?.Provider is { } provider) attrs = attrs.With("provider", provider);
         if (cast?.Model is { } model) attrs = attrs.With("model", model);
@@ -353,6 +354,9 @@ sealed class Rig : IAsyncDisposable
 
     public sealed class Recorded : CommitStore
     {
+        int copies;
+        public string NextFolder() => Interlocked.Increment(ref copies) switch { 1 => "/work/w", var n => $"/work/copy-{n}" };
+
         public sealed class Busy : Exception;
         public override bool IsTransient(Exception failure) => failure is Busy || base.IsTransient(failure);
 

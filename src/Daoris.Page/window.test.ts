@@ -215,6 +215,17 @@ test("retry rejoins the same press after restart and a refused or newer draft su
   assert.equal(actions.draft(id).text, "new");
 });
 
+test("a refused start identifies the folder holder in either language and keeps the brief", async () => {
+  const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows: [row("place/home", "page")] } }),
+    f => f(), context, async () => ({ retryable: false, refusal: { words: { key: "views.folderHeld", args: { session: "723" } } } }));
+  await store.open({ place: "home" });
+  store.actions.edit("home", { text: "Keep this brief" });
+  await store.actions.run("home", 1, "start");
+  assert.match(await render(store, "en"), /Session 723/);
+  assert.match(await render(store, "zh-Hans"), /会话 723/);
+  assert.equal(store.actions.draft("home").text, "Keep this brief");
+});
+
 test("a frozen session keeps its receipts and another session can ask for permission", async () => {
   const receipt = { card: status.asks[0]!, outcome: { key: "views.allowedOnce" } };
   const store = new Store(async () => ({ status: { ...status, asks: [] }, snapshot: { place: id, seq: 1,

@@ -765,6 +765,9 @@ public sealed class HelperTests
         child.Current.End("yielded");
         await again.Ran(id, 3);
         Assert.All(parent.Starts.Concat(child.Starts), start => Assert.Equal(folder, start.Folder));
+        var conflict = await again.Window.CallAsync(again.Starting("other", folder: folder)).WaitAsync(Patience.Token);
+        Assert.Equal(Refused, conflict.Reply?.Message.Kind);
+        Assert.Contains(id, conflict.Reply!.Message.Text);
         Assert.Single(again.Record(), Rig.Written(WorkAsk, helper).Invoke);
         Assert.Equal(Entry.Answer, parent.Turns.Last().Input.Kind);
     }

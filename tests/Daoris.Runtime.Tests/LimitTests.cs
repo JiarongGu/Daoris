@@ -197,7 +197,7 @@ public sealed class LimitTests
         var table = new SessionTable();
         foreach (var id in new[] { "hit", "later" })
         {
-            table = table.Fold(new SessionFact.Requested(id, "builder", new(), "work", "build", null), 1);
+            table = table.Fold(new SessionFact.Requested(id, "builder", new(), $"/work/{id}", "build", null), 1);
             table = table.Fold(new SessionFact.RunOpened(id, 1, new("p", id), null, Opening.Cold, Seeding.Native, [], 100, 0), 2);
         }
         var hit = new SessionFact.TurnEnded("hit", 1, 1, null, "limited") { LimitedAt = DateTimeOffset.UnixEpoch };

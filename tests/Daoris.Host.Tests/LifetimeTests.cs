@@ -175,9 +175,9 @@ public sealed class LifetimeTests : IAsyncLifetime
     Message Request(string kind, string subject) => new(kind, subject)
         { Request = true, Key = Guid.NewGuid().ToString(), Deadline = clock.Now + FakeClock.Lease };
 
-    async Task<string> StartSession(HostWindow window)
+    async Task<string> StartSession(HostWindow window, string folder = "/work")
     {
-        var start = Request(Start, "work") with { Body = "build", Attrs = Attrs.None.With("role", "builder").With("folder", "/work") };
+        var start = Request(Start, "work") with { Body = "build", Attrs = Attrs.None.With("role", "builder").With("folder", folder) };
         return (await window.CallAsync(start).WaitAsync(bound.Token)).Reply!.Message.Subject;
     }
 
@@ -199,6 +199,17 @@ public sealed class LifetimeTests : IAsyncLifetime
             wire.GetProperty("steps").EnumerateArray().Select(step => step.GetProperty("key").GetString()));
         var limited = await Preview("limited");
         Assert.Equal("views.needFullHarness", limited.GetProperty("missing").GetProperty("key").GetString());
+    }
+
+    [Fact]
+    public async Task A_busy_folder_names_the_session_in_the_windows_words()
+    {
+        var window = await Interactive();
+        var id = await StartSession(window);
+        var reply = await Press(window, "home", "start", new { role = "builder", folder = "/work", text = "more" });
+        Assert.Equal("views.folderHeld", reply.Refusal?.Words.Key);
+        Assert.Equal(id, reply.Refusal!.Words.Args!["session"]);
+        Assert.Null(reply.Refusal.Text);
     }
 
     [Fact]
@@ -524,7 +535,7 @@ public sealed class LifetimeTests : IAsyncLifetime
         using var listener = first.Closing.Register(() =>
             press = Press(first, $"ask/{card.Message.Seq}", "answer", new { answer = "once" }, version: card.Version));
         failures = 2;
-        var lost = await StartSession(first);
+        var lost = await StartSession(first, "/other");
         var next = await windows.Reader.ReadAsync(bound.Token);
         var fault = Assert.Single(faults);
         Assert.Contains(lost, fault.Message);

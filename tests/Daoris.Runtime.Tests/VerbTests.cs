@@ -6,6 +6,47 @@ namespace Daoris.Runtime.Tests;
 
 public sealed class VerbTests
 {
+    [Fact]
+    public async Task A_queued_writer_survives_replay_and_a_stopped_writer_must_claim_again()
+    {
+        await using var rig = await Rig.Open(new Policy(1, Rig.Ending), WaitFixture.Held());
+        await rig.Start("occupy the place", folder: "/work/Copy", until: SessionState.Working);
+        var (first, _) = await rig.Start("build", folder: "/work/copy", until: SessionState.Queued);
+        await using var next = await rig.Restart();
+        var start = next.Starting("review", folder: " /work//copy/ ");
+        var conflict = (await next.Window.CallAsync(start).WaitAsync(Patience.Token)).Reply!.Message;
+        Assert.Equal(Refused, conflict.Kind);
+        Assert.Contains(first, conflict.Text);
+        await next.Call(Stop, first);
+        var (second, _) = await next.Start("review", folder: "/work/copy");
+        var resume = (await next.Call(Resume, first)).Reply!.Message;
+        Assert.Equal(Refused, resume.Kind);
+        Assert.Contains(second, resume.Text);
+        await next.Call(Stop, second);
+        Assert.Equal(CarriedOut, (await next.Call(Resume, first)).Reply?.Message.Kind);
+    }
+
+    [Fact]
+    public async Task A_start_cannot_pass_a_resume_still_preparing_its_attempt()
+    {
+        await using var rig = await Rig.Open(drivers: WaitFixture.Held());
+        var (id, _) = await rig.Start("build", folder: "/work", until: SessionState.Working);
+        await rig.Call(Stop, id);
+        var preparing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Attached = _ => { preparing.TrySetResult(); return release.Task; };
+        var resume = rig.Call(Resume, id);
+        try
+        {
+            await preparing.Task.WaitAsync(Patience.Token);
+            var answer = await rig.Window.CallAsync(rig.Starting("race", folder: "/work")).WaitAsync(Patience.Token);
+            Assert.Equal(Refused, answer.Reply?.Message.Kind);
+            Assert.Contains(id, answer.Reply!.Message.Text);
+        }
+        finally { release.TrySetResult(); }
+        Assert.Equal(CarriedOut, (await resume).Reply?.Message.Kind);
+    }
+
     static async Task<long> StartedStop(Microkernel kernel, FakeClock clock, TimeSpan lease, string key)
     {
         var runtime = kernel.Attach(kernel.Members[2]);
@@ -312,12 +353,41 @@ public sealed class VerbTests
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
         var said = rig.Record().Single(m => Rig.Written(Entered, id)(m) && Rig.Body(m)["entry"]!["kind"]!.GetValue<string>() == Entry.Message);
         Assert.Equal((CarriedOut, true), (answer.Reply?.Message.Kind, said.Seq < answer.Reply!.Seq));
+        Assert.Equal("person", Rig.Body(said)["entry"]!["from"]?.ToString());
         var taken = midTurn && !missed;
         string[] inputs = taken ? ["build it"] : ["build it", "and test it"], heard = taken ? ["and test it"] : [];
         Assert.Equal(inputs, driver.Turns.Select(t => t.Input.Text));
         Assert.Equal(heard, driver.Heard.Select(e => e.Text));
         var entries = Rig.Body((await rig.Call(Context, id)).Reply!)["entries"]!.AsArray();
         Assert.Single(entries, e => e!["text"]!.GetValue<string>() == "and test it");
+    }
+
+    [Theory, ClassData(typeof(Both))]
+    public async Task The_sender_names_the_message_in_the_record_the_live_input_and_the_seed(bool midTurn)
+    {
+        var hold = new TaskCompletionSource();
+        var driver = new Scripted(Rig.Provider, hold.Task, handsBack: false, midTurn: midTurn);
+        await using var rig = await Rig.Open(drivers: driver);
+        var id = await rig.Running();
+        var sender = midTurn ? rig.HalHandle : (await rig.Service.AttemptAsync(id).WaitAsync(Patience.Token))!.Agent;
+        var from = midTurn ? "service:hal" : $"session:{id}";
+        const string body = """{"from":"person","text":"test it"}""";
+        var request = new Message(Say, id)
+        {
+            Request = true, Deadline = rig.Clock.Now + Rig.Ending, Body = body, Attrs = Attrs.None.With("from", "person"),
+        };
+        await sender.CallAsync(request).WaitAsync(Patience.Token);
+        if (midTurn) await rig.Until(Rig.Written(Taken, id));
+        hold.SetResult();
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        var fact = rig.Record().Single(m => Rig.Written(Entered, id)(m) && Rig.Body(m)["entry"]!["text"]?.ToString() == body);
+        Assert.Equal(from, Rig.Body(fact)["entry"]!["from"]?.ToString());
+        var live = midTurn ? driver.Heard.Single() : driver.Turns.Last().Input;
+        Assert.Contains(from, live.Text);
+        var entry = Assert.IsType<SessionFact.Entered>(SessionFact.Read(fact.Message)).Entry;
+        Assert.Contains(from, Window.Assemble([entry], [1]).Plain());
+        var context = Rig.Body((await rig.Call(Context, id)).Reply!)["entries"]!.AsArray();
+        Assert.Equal(from, context.Single(e => e!["text"]?.ToString() == body)!["author"]?.ToString());
     }
 
     [Theory, ClassData(typeof(Both))]

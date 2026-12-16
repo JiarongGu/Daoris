@@ -37,6 +37,7 @@ review of a design before it was built.
 |`rebuild/10-real.md`|Real agents: the recorded shapes and the real set
 |`rebuild/11-actors.md`|Actors: who acted is known by the channel the core opened to it (D5)
 |`rebuild/m1-pass.md`|The review at milestone M1
+|`rebuild/49-layer-5.md`|Programs, plugins and the work flow from the board to a proven landing (D34, D35)
 
 ## The library
 

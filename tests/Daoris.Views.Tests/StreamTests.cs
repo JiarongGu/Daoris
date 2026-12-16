@@ -32,6 +32,24 @@ public sealed class StreamTests
     }
 
     [Fact]
+    public void A_message_keeps_its_sender_in_the_queue_transcript_and_context()
+    {
+        fold(new Message(Runtime.Protocol.RuntimeProtocol.Entered, "s")
+        {
+            Body = """{"session":"s","entry":{"n":2,"kind":"message","text":"hello","from":"service:work"}}""",
+        });
+        var rows = views.Open(new("session/s")).Rows;
+        var entry = rows.Single(r => r.Text == "hello" && r.Kind == "entry");
+        var pending = Assert.Single(rows.Single(r => r.Kind == "session").Queue!, input => input.Text == "hello");
+        var context = ContextReply.Read("""{"entries":[],"waiting":[{"n":2,"source":"message","author":"service:work","text":"hello"}]}""");
+        foreach (var words in new[] { entry.Words, pending.Author, context.Waiting.Single().Words })
+        {
+            Assert.Equal("views.entry.service", words.Key);
+            Assert.Equal("work", words.Args!["name"]);
+        }
+    }
+
+    [Fact]
     public void The_list_distinguishes_a_warm_wait_from_a_parked_one_without_losing_the_turn_or_offers()
     {
         Change(new RunOpened("s", 1, new("p"), null, Opening.Cold, Seeding.Native, [], 100, 0));
