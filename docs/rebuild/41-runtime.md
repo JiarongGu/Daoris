@@ -235,8 +235,9 @@ estimated and live fill, each opening's cast and sent ranges, and compactions.
 
 `RunPlan.cs` selects the named model or the first on the card. A driver can accept an
 explicit name for the provider to check at launch. An empty catalogue supplies no default.
-The latest work `Fill` for the same cast supplies capacity, including on reopen. Until that
-report, use the card's window if known. Without either, leave the limit absent and let the
+The latest work `Fill` for the same cast and observed model supplies capacity, including on reopen.
+While the requested model still applies, use the card's window until that report. A different
+observed model clears occupancy and capacity until a fresh `Fill`. Without a limit let the
 provider judge overflow. Both pressure and the hard limit use capacity less
 `Policy.Reserve` (4,096 tokens). Native entries use reported counts where available and
 otherwise round each piece up at one token per four UTF-8 bytes. Plain seeds count the whole

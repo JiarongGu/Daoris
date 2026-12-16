@@ -243,7 +243,9 @@ boundary restores the baseline. Never charge the gap to that next turn.
 Check `last` independently before reading the cumulative total. Only consistent
 counts paired with a positive `modelContextWindow` report `last.totalTokens` as
 `Fill`. This capacity drives
-[runtime planning](41-runtime.md#compaction) even without a model catalogue.
+[runtime planning](41-runtime.md#compaction) even without a model catalogue. A change of
+observed work model retires both counts. Until a new snapshot, the session leaves its limit
+unknown instead of using the requested model's window.
 
 Read `account/rateLimits/read` at open and follow `account/rateLimits/updated` for `Quota`
 per window. A sparse update replaces only the windows it names in its bucket.

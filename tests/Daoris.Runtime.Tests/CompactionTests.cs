@@ -8,7 +8,7 @@ namespace Daoris.Runtime.Tests;
 public sealed class CompactionTests
 {
     static readonly Policy Budget = new(1, Rig.Ending) { Reserve = 32_000 - 500 };
-    static Scripted Held(bool plain = false) => new(Rig.Provider, new TaskCompletionSource().Task, resumes: true, plain: plain);
+    static Scripted Held(bool plain = false) => new(Rig.Provider, new TaskCompletionSource().Task, resumes: true, plain: plain, model: "asked");
 
     static async Task<List<Stored>> Next(Rig rig, string id, long after = 0) =>
         await rig.Until(m => m.Seq > after && (Rig.Written(TurnRan, id)(m) || Rig.Written(Closed, id)(m)));

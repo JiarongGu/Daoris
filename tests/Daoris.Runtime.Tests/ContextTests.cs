@@ -162,7 +162,7 @@ public sealed class ContextTests
     [InlineData(true, "refused")]
     public async Task Session_context_reports_the_entries_and_each_opening_across_restart(bool plain, string how)
     {
-        var driver = new Scripted(Rig.Provider, handsBack: false, resumes: true, plain: plain, breaks: plain ? Scripted.RefusesMark : null);
+        var driver = new Scripted(Rig.Provider, handsBack: false, resumes: true, plain: plain, model: "asked", breaks: plain ? Scripted.RefusesMark : null);
         var policy = new Policy(1, Rig.Ending) { Reserve = 10 };
         await using var first = await Rig.Open(policy, driver);
         var (id, _) = await first.Start("build it", new Cast(Rig.Provider, "asked"), until: SessionState.WaitingOnPerson);

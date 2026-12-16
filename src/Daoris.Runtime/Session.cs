@@ -95,10 +95,12 @@ public sealed record Session(string Id)
     internal bool CanRelease => !Resident && Listening && !NeedsConsumer && !Busy;
     public Report.Ran? Ran { get; init; }
     internal Report.Fill? Live { get; init; }
-    // Closing clears occupancy. Capacity still describes the same work cast on a reopen.
+    // Work evidence survives turn end and reopening the same cast. A summary has its own window.
+    string? WorkModel { get; init; }
     int? Capacity { get; init; }
-    internal int? ReportedWindow(Cast cast) =>
-        Capacity is not null && Runs.LastOrDefault(r => r.Summary is null)?.Cast == cast ? Capacity : null;
+    bool SameWork(Cast cast) => Runs.LastOrDefault(r => r.Summary is null)?.Cast == cast;
+    internal int? LimitFor(Cast cast, int reserve, int? initial) => !SameWork(cast) ? initial
+        : Capacity - reserve ?? (WorkModel is null || WorkModel == cast.Model ? initial : null);
     public ImmutableList<string> Fragments { get; init; } = [];
     public ImmutableDictionary<ActId, OpenAct> Open { get; init; } = ImmutableDictionary<ActId, OpenAct>.Empty;
     public string? Result { get; init; }
@@ -144,7 +146,7 @@ public sealed record Session(string Id)
                 || s.Entries[t.Input - 1].Kind == Entry.Reset ? s.TakenQuestion : null,
             Limits = s.Limits.Start(s.Entries[t.Input - 1].Kind == Entry.Reset),
         },
-        ({ } s, SessionFact.TurnRan r) => s with { Ran = s.Refine(r.Ran, r.FullTier) },
+        ({ } s, SessionFact.TurnRan r) => s.Observe(s.Refine(r.Ran, r.FullTier)),
         ({ } s, SessionFact.Filled f) => s.Summarising ? s : s with { Live = f.Live, Capacity = f.Live.Window },
         ({ } s, SessionFact.Compacted) => s with { Live = null, Resume = null, Covered = [] },
         ({ } s, SessionFact.Trimmed t) => s.Trim(t),
@@ -210,10 +212,11 @@ public sealed record Session(string Id)
     Session Opened(SessionFact.RunOpened opening)
     {
         var seed = opening.Window.SelectMany(span => span.Numbers()).ToImmutableList();
+        var keepWindow = opening.Summary is not null || SameWork(opening.Cast);
         return this with
         {
             Resident = true, Run = opening.Run, Runs = Runs.Add(opening), Live = null, OpeningWork = false, ExitWaitRun = null,
-            Capacity = opening.Summary is null ? ReportedWindow(opening.Cast) : Capacity,
+            Capacity = keepWindow ? Capacity : null, WorkModel = keepWindow ? WorkModel : null,
             Limits = Limits.Open(opening),
             Resume = opening.Summary is null ? opening : null,
             Covered = opening switch
@@ -261,6 +264,14 @@ public sealed record Session(string Id)
             Delivered = delivered,
             Covered = contiguous ? delivered : Covered,
         };
+    }
+
+    Session Observe(Report.Ran ran)
+    {
+        var next = this with { Ran = ran };
+        if (Summarising || ran.Model is null || WorkModel == ran.Model) return next;
+        var changed = (WorkModel ?? Runs.LastOrDefault()?.Cast.Model) != ran.Model;
+        return next with { WorkModel = ran.Model, Capacity = changed ? null : Capacity, Live = changed ? null : Live };
     }
 
     Report.Ran Refine(Report.Ran evidence, bool fullTier) => evidence with
