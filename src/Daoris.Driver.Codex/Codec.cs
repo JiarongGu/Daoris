@@ -121,6 +121,9 @@ public sealed partial class Codec
             var frame = JsonElement.Parse(line);
             if (!frame.Has("method")) return codec.Reply(frame, draining);
             if (draining) return codec.Finish();
+            // Both item/*/requestApproval and the legacy *Approval requests break the reader's launch policy.
+            if (state.Launch.Start.ReadOnly && frame.Name("method").EndsWith("Approval", StringComparison.Ordinal))
+                return Stop(state, "Unexpected approval in a read-only thread.", line);
             if (frame.Has("id"))
             {
                 var rpc = RpcId(frame.GetProperty("id"));

@@ -37,6 +37,7 @@ public sealed partial class Codec
         var server = request.Name("server_name");
         if (server != "daoris")
         {
+            if (state.ReadOnly && message.Name("method") == "tools/call") throw new BrokenLaunch();
             incoming = incoming with { UnknownServer = server };
             throw new JsonException();
         }

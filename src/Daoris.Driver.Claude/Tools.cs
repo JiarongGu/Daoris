@@ -9,6 +9,7 @@ public sealed partial class Codec
 {
     const string DoorPrefix = "mcp__daoris__";
 
+    internal static readonly ImmutableArray<string> Reads = ["Read", "Glob", "Grep"];
     public static readonly ImmutableArray<string> Writes = ["Write", "Edit", "NotebookEdit",
         "DesignSync", "PublishPlugin", "PushNotification", "ShareOnboardingGuide", "Artifact", "SendUserFile", "ClaudeDesign"];
     public static readonly ImmutableArray<string> Executions = ["Bash", "PowerShell"];
@@ -21,7 +22,7 @@ public sealed partial class Codec
     {
         _ when Writes.Contains(name) => ActClass.Write,
         _ when Executions.Contains(name) => ActClass.Run,
-        "Read" or "Glob" or "Grep" => ActClass.Read,
+        _ when Reads.Contains(name) => ActClass.Read,
         "WebFetch" or "WebSearch" => ActClass.Fetch,
         "Agent" or "Task" => ActClass.Helper,
         _ when Unavailable.Contains(name) => ActClass.Other,
@@ -40,6 +41,13 @@ public sealed partial class Codec
         _ => null
     };
 
+    void CheckTool(string name)
+    {
+        if (state.ReadOnly && !Reads.Contains(name) &&
+            !(name == DoorPrefix + Session.HandBack && state.Doors.ContainsKey(Session.HandBack)))
+            throw new BrokenLaunch();
+    }
+
     void Observe(JsonElement block, string? parent)
     {
         var id = block.Name("id");
@@ -52,6 +60,7 @@ public sealed partial class Codec
 
     ToolUse Match(string id, string name, JsonElement input, bool call = false)
     {
+        CheckTool(name);
         if (StartsTurn(name) || Unavailable.Contains(name)) throw new BrokenLaunch();
         if (!call && input.ValueKind != JsonValueKind.Object || Turn.Completed.Contains(id)) throw new JsonException();
         if (name is "Task" or "Agent" && input.Optional("isolation") == "worktree") throw new BrokenLaunch();

@@ -44,6 +44,7 @@ public static partial class Machine
         }
         if (lost) return new([.. facts], []);
         if (proof.Request!.Failure is { } why) return Fail(after, held, why, [.. facts]);
+        if (s.ReadOnly && proof.End is { ProtocolFailure: true } broken) return Fail(after, held, broken.Reason, [.. facts]);
         if (HandBack(after) is { } result) return HandedBack(after, held, [.. facts], result);
         if (after.Inactive) return new([.. facts], [.. Release(after, held)]);
         if (death)

@@ -67,7 +67,8 @@ public abstract partial class StreamRun
             lock (gate)
             {
                 ready = false;
-                if (!cancelled && !refused) sink.Report(new Report.RunEnded(reason, exit, [.. tail]));
+                if (!cancelled && !refused)
+                    sink.Report(new Report.RunEnded(reason, exit, [.. tail]) { ProtocolFailure = protocolFailure });
             }
         }
         if (refused) throw new MarkRefusedException();

@@ -26,7 +26,7 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
     const string TimedOut = "opening timed out";
 
     long openingStarted;
-    bool ready, cancelled, refused;
+    bool ready, cancelled, refused, protocolFailure;
 
     protected string Tree => program.Tree;
     protected IMachine Machine => machine;
@@ -139,7 +139,13 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
 
     protected void Publish(Report report)
     {
-        if (report is Report.RunEnded end) Close(end.Reason);
+        if (report is Report.RunEnded end)
+        {
+            // A terminal codec error can race disposal. Keep it through the
+            // drain even when the process handles stdin closing with exit 0.
+            protocolFailure = true;
+            Close(end.Reason);
+        }
         else if (report is Report.Ready)
         {
             ready = true;

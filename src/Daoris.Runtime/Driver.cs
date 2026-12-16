@@ -170,5 +170,8 @@ public abstract record Report
     {
         public static TurnEnded ProviderFailure(int turn, string why) => new(turn, "providerFailed", why);
     }
-    public sealed record RunEnded(string Reason, int? Exit = null, ImmutableArray<string>? LastLines = null) : Report;
+    public sealed record RunEnded(string Reason, int? Exit = null, ImmutableArray<string>? LastLines = null) : Report
+    {
+        public bool ProtocolFailure { get; init; }
+    }
 }

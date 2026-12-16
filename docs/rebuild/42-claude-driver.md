@@ -86,7 +86,9 @@ ordinary runs. Run `claude -p --verbose` in the place's folder with these givens
 
 ### Exclusions
 For a read-only proof session pass `--tools Read,Glob,Grep` to limit the built-in tools.
-The runtime offers only `hand_back` for the reading.
+The runtime offers only `hand_back` for the reading. Keep the same restriction on
+permission requests, streamed and completed tool uses and MCP calls. An unexpected
+tool ends the run before the driver can grant permission or accept a later verdict.
 
 Use [`--disallowedTools`](https://code.claude.com/docs/en/cli-reference#cli-flags) for these three reasons only.
 
@@ -171,8 +173,8 @@ Three further tools were absent from line 12. Ask for all three as writes when a
 
 An ask or use of an excluded tool breaks the launch, including worktree isolation under either
 `Agent` or `Task`. A turn starter in the inventory also breaks it. Recognise the other excluded names
-in the first inventory so the original run can replay. An unasked shell or web action still counts
-as seen if reported. Check the inventory at every `system/init`. Recognise `ProposeGoal` as
+in the first inventory so the original run can replay. In an ordinary run an unasked shell or
+web action still counts as seen if reported. Check the inventory at every `system/init`. Recognise `ProposeGoal` as
 the legacy turn starter for `SetGoal` (`sdk.mjs`, `LEGACY_TOOL_NAME_ALIASES`) and `Task` for `Agent`.
 The known built-ins and aliases include those classified as `other`. A name outside the known
 set and offered doors, or an absent offered door, makes the init line `Malformed`.

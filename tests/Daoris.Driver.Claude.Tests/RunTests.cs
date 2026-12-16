@@ -43,11 +43,13 @@ public sealed class RunTests : IRunSink
     [InlineData("tool_use")]
     [InlineData("server_tool_use")]
     [InlineData("stream")]
+    [InlineData("external")]
     public async Task A_reader_ends_on_an_unoffered_tool_even_without_a_permission_request(string source)
     {
         var forbidden = source switch
         {
             "permission" => Ask("q", "a", "Bash", "{}"),
+            "external" => Out("""{"type":"control_request","request_id":"q","request":{"subtype":"mcp_message","server_name":"other","message":{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"Edit","arguments":{}}}}}"""),
             "stream" => Out("""{"type":"stream_event","event":{"type":"content_block_start","content_block":{"type":"tool_use","id":"a","name":"Bash","input":{}}}}"""),
             _ => Out($$$"""{"type":"assistant","message":{"model":"actual","content":[{"type":"{{{source}}}","id":"a","name":"Edit","input":{}}]}}"""),
         };
@@ -59,8 +61,16 @@ public sealed class RunTests : IRunSink
         await Next<Report.Ran>();
         Assert.Equal(ActClass.Read, (await Next<ActProposed>()).Class);
         Assert.Equal(forbidden.Wire, (await Next<Malformed>()).Raw);
-        await Next<RunEnded>();
+        var end = await Next<RunEnded>();
         Finished(machine);
+
+        // A pending hand-back can start runtime cleanup while the driver drains.
+        // Even an exit of zero must preserve the protocol failure at settlement.
+        Assert.Equal(0, end.Exit);
+        var reader = Session.Fold(null, new SessionFact.Requested(Start.Session, "reader", new(), Start.Folder, "go", null)
+            { ReadOnly = true }) with { Run = Start.Run, Resident = true, State = SessionState.Acting, Result = "offered" };
+        var settled = Runtime.Machine.On(reader, null, new Input.Settled(Start.Run, new Do.Close(), end));
+        Assert.Contains(settled.Written, fact => fact is SessionFact.Closed { Failed: not null, Result: null });
     }
 
     readonly FakeClock clock = new();

@@ -27,7 +27,7 @@ public sealed class ClaudeDriver(string accountHome, ImmutableArray<Model> model
                 if (stat.Fault is { } fault) throw new HalFault(fault, stat.Reason);
                 if (stat.Value is not { Folder: false }) throw new MarkRefusedException();
             }
-            var protocol = new Protocol(start.Run, launch.SessionId) { Doors = launch.Doors };
+            var protocol = new Protocol(start.Run, launch.SessionId) { Doors = launch.Doors, ReadOnly = start.ReadOnly };
             return new(launch.Program, launch.Arguments, launch.Folder, launch.Environment,
                 program => new ClaudeRun(protocol, start.Plain, start.Mark != null, card, sink, machine, program, clock));
         }, ct);

@@ -154,7 +154,11 @@ public sealed partial class Codec
                     _ => throw new JsonException()
                 };
                 break;
-            case "ping" or "content_block_start" or "content_block_stop" or "message_delta" or "message_stop": break;
+            case "content_block_start":
+                if (state.ReadOnly && part.TryGetProperty("content_block", out var block) &&
+                    block.Name("type") is "tool_use" or "server_tool_use") CheckTool(block.Name("name"));
+                break;
+            case "ping" or "content_block_stop" or "message_delta" or "message_stop": break;
             default: throw new JsonException();
         }
         if (parent != null) return;
@@ -199,7 +203,7 @@ public sealed partial class Codec
                 case "tool_use": Observe(block, parent); break;
                 case "server_tool_use":
                     block.Name("id");
-                    block.Name("name");
+                    CheckTool(block.Name("name"));
                     if (block.GetProperty("input").ValueKind != JsonValueKind.Object) throw new JsonException();
                     break;
                 case "advisor_tool_result":

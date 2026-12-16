@@ -102,7 +102,8 @@ turn starts. After a write fails, drop further calls while stdout drains until c
 
 For a read-only proof session keep the read-only sandbox and set `approvalPolicy` to
 `never` on start and resume. Verify the reply and settings updates against that policy.
-An unexpected approval request fails the run.
+Any approval request ends the proof run without an approval reply, including a
+request for additional permissions. The following approval flow applies to ordinary runs.
 
 [D31](../decisions/D31.md) gives the reason for these settings on both ordinary thread requests.
 
