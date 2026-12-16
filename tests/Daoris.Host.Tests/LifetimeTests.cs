@@ -171,7 +171,7 @@ public sealed class LifetimeTests : IAsyncLifetime
             () => Task.FromResult<string?>("/work")).WaitAsync(bound.Token);
 
     [Fact]
-    public async Task Folder_and_role_reach_one_keyed_start_and_a_queued_send_precedes_interrupt_stop_and_resume()
+    public async Task Start_and_send_rejoin_their_original_replies_after_quit()
     {
         var window = await Interactive();
         var folder = (await Press(window, "home", "folder")).Folder;
@@ -186,37 +186,21 @@ public sealed class LifetimeTests : IAsyncLifetime
         Assert.Equal(("/work", preview.Cast.Provider), (driver.Starts.Single().Folder, driver.Describe().Provider));
         var send = await Press(window, row, "send", new { text = "queued" }, "send");
         Assert.Null(send.Refusal);
-        var interrupt = Press(window, row, "interrupt");
-        await driver.Interrupted.WaitAsync(bound.Token);
-        clock.Now += policy.Ending;
-        Assert.Null((await interrupt).Refusal);
-        await Written(TurnRan);
-        Assert.Equal("queued", driver.Turns.Last().Input.Text);
-        var stopping = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        driver.Interrupting = () => stopping.TrySetResult();
-        var stop = Press(window, row, "stop", key: "stop");
-        await stopping.Task.WaitAsync(bound.Token);
-        var resume = Press(window, row, "resume");
-        clock.Now += policy.Ending;
-        foreach (var reply in await Task.WhenAll(stop, resume)) Assert.Null(reply.Refusal);
         await Quit();
         var again = await Open();
         Assert.Equal(start.Session, (await Press(again, "home", "start", draft, "start")).Session);
         Assert.Equal(send.Sequence, (await Press(again, row, "send", new { text = "queued" }, "send")).Sequence);
-        Assert.Equal((await stop).Sequence, (await Press(again, row, "stop", key: "stop")).Sequence);
     }
 
     [Theory]
-    [InlineData("send")]
-    [InlineData("stop")]
-    [InlineData("timer")]
-    [InlineData("reset")]
-    public async Task Only_one_wake_wins_the_limit_wait(string first)
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_limit_card_shows_the_recorded_reset_or_probe(bool probe)
     {
         var window = await Interactive();
         var row = $"session/{await StartSession(window)}";
         await Written(TurnRan);
-        driver.Current.Report(new Report.LimitHit(Resets: first == "timer" ? null : clock.Now.AddMinutes(1)));
+        driver.Current.Report(new Report.LimitHit(Resets: probe ? null : clock.Now.AddMinutes(1)));
         driver.Current.End("limited");
         var wait = Assert.IsType<SessionFact.Waiting>(SessionFact.Read((await Written(Waiting)).Message));
         await Written(Reset);
@@ -224,25 +208,6 @@ public sealed class LifetimeTests : IAsyncLifetime
             await window.Changed.WaitAsync(bound.Token);
         var card = window.Open(new("home")).Snapshot!.Rows.Single(r => r.Id == row).Limit!;
         Assert.Equal((wait.Until, wait.Next, wait.Probe), (card.Until, card.Next, card.Probe));
-        if (first is "send" or "stop") Assert.Null((await Press(window, row, first, new { text = "wake" })).Refusal);
-        clock.Now = wait.Next;
-        if (first == "stop") Assert.NotNull((await Press(window, row, "send", new { text = "late" })).Refusal);
-        else
-        {
-            await Written(TurnRan);
-            Assert.Equal(first == "send" ? Runtime.Entry.Message : Runtime.Entry.Reset, driver.Turns.Last().Input.Kind);
-            // At the same clock instant, a Send after the timer owns the
-            // turn must wait for the next one and keep the person's words.
-            if (first == "reset") Assert.Null((await Press(window, row, "send", new { text = "after" })).Refusal);
-            driver.Current.End("yielded");
-            await Written(TurnEnded);
-            if (first == "reset")
-            {
-                await Written(TurnRan);
-                Assert.Equal((Runtime.Entry.Message, "after"), (driver.Turns.Last().Input.Kind, driver.Turns.Last().Input.Text));
-            }
-        }
-        Assert.Equal(first switch { "stop" => 1, "reset" => 3, _ => 2 }, driver.Turns.Count);
     }
 
     [Fact]

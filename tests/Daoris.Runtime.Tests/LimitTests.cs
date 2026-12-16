@@ -339,6 +339,37 @@ public sealed class LimitTests
         Assert.DoesNotContain(rig.Record(), m => m.Message.Kind is TurnEnded or Waiting or Reset);
     }
 
+    [Theory]
+    [InlineData(Say)]
+    [InlineData(Stop)]
+    [InlineData("probe")]
+    [InlineData(Reset)]
+    public async Task Only_one_wake_wins_the_limit_wait(string first)
+    {
+        await using var rig = await Rig.Open(drivers: builder);
+        var (id, _) = await rig.Start("build");
+        await rig.Ran(id, 1);
+        Limit(builder, first == "probe" ? null : rig.Clock.Now.AddMinutes(1));
+        var wait = await Decision(rig, id, Waiting);
+        if (first is Say or Stop) Assert.Equal(CarriedOut, (await rig.Call(first, id, "wake")).Reply?.Message.Kind);
+        rig.Clock.Now = Rig.Body(wait)["next"]!.GetValue<DateTimeOffset>();
+        if (first == Stop) Assert.Equal(Refused, (await rig.Call(Say, id, "late")).Reply?.Message.Kind);
+        else
+        {
+            await rig.Ran(id, 2);
+            Assert.Equal(first == Say ? Entry.Message : Entry.Reset, builder.Turns.Last().Input.Kind);
+            if (first == Reset) Assert.Equal(CarriedOut, (await rig.Call(Say, id, "after")).Reply?.Message.Kind);
+            builder.Current.End("yielded");
+            if (first == Reset)
+            {
+                await rig.Ran(id, 3);
+                Assert.Equal((Entry.Message, "after"), (builder.Turns.Last().Input.Kind, builder.Turns.Last().Input.Text));
+            }
+            else await rig.Until(m => m.Seq > wait.Seq && Rig.Became(id, SessionState.WaitingOnPerson)(m));
+        }
+        Assert.Equal(first switch { Stop => 1, Reset => 3, _ => 2 }, builder.Turns.Count);
+    }
+
     [Fact]
     public async Task An_unknown_limit_wakes_once_at_the_recorded_probe_even_when_the_provider_exits()
     {
