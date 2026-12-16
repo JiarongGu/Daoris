@@ -76,6 +76,8 @@ public sealed class WindowTests : DesktopFixture
     // The compiler's entry point for async Main does not inherit STAThread.
     static async Task<int> Main(string[] args)
     {
+        // One hang guard inside the parent's bound. Both the form and its browser must exit.
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(38));
         var closed = new TaskCompletionSource<(int Code, Process? Browser)>(TaskCreationOptions.RunContinuationsAsynchronously);
         var ui = new Thread(() =>
         {
@@ -84,12 +86,12 @@ public sealed class WindowTests : DesktopFixture
         }) { IsBackground = true };
         ui.SetApartmentState(ApartmentState.STA);
         ui.Start();
-        var (code, browser) = await closed.Task.WaitAsync(TimeSpan.FromSeconds(38));
+        var (code, browser) = await closed.Task.WaitAsync(deadline.Token);
         if (browser is null) return code;
         using (browser)
         {
-            try { await browser.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(8)); }
-            catch (TimeoutException) { await End(browser); return 3; }
+            try { await browser.WaitForExitAsync(deadline.Token); }
+            catch (OperationCanceledException) when (deadline.IsCancellationRequested) { await End(browser); return 3; }
         }
         return code;
     }
@@ -108,17 +110,18 @@ public sealed class WindowTests : DesktopFixture
             if (!reported) Console.WriteLine(error);
         }
         if (args is ["fault"]) return (reported && browser is not null ? 0 : 4, browser);
-        return (args is ["second"] ? opened ? 1 : 0 : verified ? 0 : 1, browser);
+        return (args is ["second"] ? opened ? 1 : 0 : verified && browser is not null ? 0 : 1, browser);
 
         // Host failure can close the form before Application.Idle first runs. Subscribe before Load.
         void Created(MainForm form)
         {
             opened = true;
-            if (args is not ["fault"]) return;
             var view = form.Controls.OfType<WebView2>().Single();
             view.CoreWebView2InitializationCompleted += (_, e) =>
             {
-                if (e.IsSuccess) browser = Process.GetProcessById((int)view.CoreWebView2.BrowserProcessId);
+                if (!e.IsSuccess) return;
+                browser = Process.GetProcessById((int)view.CoreWebView2.BrowserProcessId);
+                _ = browser.SafeHandle;   // keep this process across form disposal, even if its id is reused
             };
         }
 
@@ -147,7 +150,6 @@ public sealed class WindowTests : DesktopFixture
             {
                 await loaded.Task.WaitAsync(until.Token);
                 var core = view.CoreWebView2!;
-                browser = Process.GetProcessById((int)core.BrowserProcessId);
                 var visible = new TaskCompletionSource();
                 core.DocumentTitleChanged += (_, _) => { if (core.DocumentTitle == "drawn") visible.TrySetResult(); };
                 await view.ExecuteScriptAsync(drawn).WaitAsync(until.Token);
