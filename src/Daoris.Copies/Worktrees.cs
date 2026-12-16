@@ -8,6 +8,7 @@ sealed class Worktrees(Programs programs, RecordWrites writes)
     static string Admin(CopyLease copy) => $"{copy.Repository.TrimEnd('/')}/.git/worktrees/{copy.Id}";
     static string Reason(CopyLease copy) => $"daoris/{copy.Id}";
     static string Branch(string name) => $"refs/heads/{name}";
+    static string Absent(CopyLease copy) => new('0', copy.Commit.Length);
 
     public async Task<string> ResolveAsync(string repo, string branch, string? commit, CancellationToken ct)
     {
@@ -24,16 +25,31 @@ sealed class Worktrees(Programs programs, RecordWrites writes)
 
     public async Task<string> MakeAsync(CopyLease copy, CancellationToken ct)
     {
-        string[] mode = copy.Branch is { } branch ? ["-b", branch] : ["--detach"];
-        await programs.Git(copy.Repository, ct, ["-c", "worktree.useRelativePaths=false", "worktree", "add", "--lock",
-            "--reason", Reason(copy), .. mode, copy.Path, copy.Commit]);
-        var identity = await VerifyAsync(copy, null, ct);
+        // A worktree add -b can fail after creating the branch. Give even that first step
+        // an owner recoverable from Git, without adopting a branch at the same commit.
+        if (copy.Branch is { } branch)
+            await programs.Git(copy.Repository, ct, "update-ref", "--no-deref", "--create-reflog", "-m", Reason(copy),
+                Branch(branch), copy.Commit, Absent(copy));
+        string[] target = copy.Branch is null ? ["--detach", copy.Path, copy.Commit] : [copy.Path, copy.Branch];
+        await programs.Git(copy.Repository, ct, ["-c", "worktree.useRelativePaths=false", "worktree", "add", "--quiet", "--lock",
+            "--reason", Reason(copy), .. target]);
+        return await VerifyAsync(copy, null, ct);
+    }
+
+    public async Task PrepareAsync(CopyLease copy, string identity, CancellationToken ct)
+    {
         await CheckoutFiles.PrepareAsync(programs, copy, ct);
+        await VerifyAsync(copy, identity, ct);
         if (await programs.Git(copy.Path, ct, "rev-parse", "--abbrev-ref", "HEAD") != (copy.Branch ?? "HEAD"))
             throw new IOException("Setup switched the checkout to a different branch");
         if (await programs.Git(copy.Path, ct, "rev-parse", "HEAD") != copy.Commit)
             throw new IOException("Setup moved the checkout from the requested commit");
-        return await VerifyAsync(copy, identity, ct);
+        if (copy.Branch is null)
+        {
+            await CheckIndexAsync(copy.Path, ct);
+            if ((await Status(copy.Path, "no", ct)).Length != 0)
+                throw new IOException($"Setup changed tracked files of proof candidate {copy.Commit}");
+        }
     }
 
     async Task<FileEntry?> Stat(string path, CancellationToken ct)
@@ -49,9 +65,10 @@ sealed class Worktrees(Programs programs, RecordWrites writes)
         Encoding.UTF8.GetString(await lease.ReadAsync(file, ct) ?? []).TrimEnd('\r', '\n').Replace('\\', '/');
 
     // The registration and the checkout must point at each other. The lock binds them to this reservation.
-    public async Task<string> VerifyAsync(CopyLease copy, string? expected, CancellationToken ct)
+    public async Task<string> VerifyAsync(CopyLease copy, string? expected, CancellationToken ct, bool aside = false)
     {
-        using var work = await programs.OpenAsync(copy.Path, ct);
+        var path = aside ? Trash(copy) : copy.Path;
+        using var work = await programs.OpenAsync(path, ct);
         using var admin = await programs.OpenAsync(Admin(copy), ct);
         if (await work.StatAsync("") is not { Link: false, Identity: { } id } || expected is not null && id != expected ||
             await admin.StatAsync("") is not { Link: false } ||
@@ -59,73 +76,91 @@ sealed class Worktrees(Programs programs, RecordWrites writes)
             await Read(work, ".git", ct) != $"gitdir: {Admin(copy)}" ||
             await Read(admin, "gitdir", ct) != $"{copy.Path}/.git" ||
             await Read(admin, "locked", ct) != Reason(copy))
-            throw new IOException($"Checkout identity changed at {copy.Path}");
+            throw new IOException($"Checkout identity changed at {path}");
         if (await admin.StatAsync("index.lock") is not null) throw new IOException($"Git lock at {Admin(copy)}/index.lock");
         return id;
     }
 
-    // Git stages a nested repository as one commit id, leaving its files and objects behind.
-    async Task CheckNestedAsync(string path, string index, CancellationToken ct)
+    Task<string> Status(string path, string untracked, CancellationToken ct) =>
+        programs.Git(path, ct, "status", "--porcelain=v1", "-z", $"--untracked-files={untracked}", "--ignore-submodules=none");
+
+    async Task CheckIndexAsync(string path, CancellationToken ct)
     {
-        var entries = await programs.WithIndex(path, index, ct, "ls-files", "--stage", "-z");
-        foreach (var entry in entries.Split('\0'))
+        if ((await programs.Git(path, ct, "ls-files", "--unmerged", "-z")).Length > 0)
+            throw new IOException($"Unresolved conflict in the index at {path}");
+        var entries = await programs.Git(path, ct, "ls-files", "-v", "--stage", "-z");
+        using var work = await programs.OpenAsync(path, ct);
+        foreach (var entry in entries.Split('\0', StringSplitOptions.RemoveEmptyEntries))
         {
-            if (!entry.StartsWith("160000 ", StringComparison.Ordinal)) continue;
-            var nested = entry[(entry.IndexOf('\t') + 1)..];
-            if (await PresentAsync($"{path}/{nested}/.git", ct))
-                throw new IOException($"A save cannot keep the repository inside {nested}");
+            // Lowercase and S mean assume-unchanged and skip-worktree. Neither certifies the file on disk.
+            if (char.IsAsciiLetterLower(entry[0]) || entry[0] == 'S')
+                throw new IOException($"Git skips a tracked file at {path}: {entry}");
+            if (!entry.StartsWith("H 160000 ", StringComparison.Ordinal)) continue;
+            var name = entry[(entry.IndexOf('\t') + 1)..];
+            if (await work.StatAsync(name) is { Folder: true, Link: false } && (await work.ListAsync(name)).Count != 0)
+                throw new IOException($"A save cannot keep the submodule inside {name}");
         }
     }
 
-    public async Task<(CopyReturn Result, string Head)> SaveAsync(CopyLease copy, CancellationToken ct)
+    public sealed record Save(string Head, string? Staged, string? Tree, string Commit, CopyReturn Result);
+
+    public async Task<Save> SaveAsync(CopyLease copy, CancellationToken ct, Save? before = null)
     {
         var path = copy.Path;
+        using var work = await programs.OpenAsync(path, ct);
+        await CheckoutFiles.CheckNestedAsync(work, ct);
+        await CheckIndexAsync(path, ct);
         var head = await programs.Git(path, ct, "rev-parse", "HEAD");
-        var dirty = await programs.Git(path, ct, "status", "--porcelain=v1", "-z", "--untracked-files=all");
-        var saved = head;
-        if (dirty.Length > 0)
+        string? staged = null, tree = null;
+        if ((await Status(path, "all", ct)).Length > 0)
         {
-            // A second parent keeps staged content that a subsequent edit or deletion would hide.
-            // Use a private index so a failed save never rewrites the user's staging area.
             var index = $"{Admin(copy)}/daoris-index";
-            var conflicts = await programs.Git(path, ct, "ls-files", "--unmerged", "-z");
-            var staged = conflicts.Length == 0 ? await programs.Git(path, ct, "write-tree") : null;
-            await programs.WithIndex(path, index, ct, "read-tree", staged ?? head);
+            staged = await programs.Git(path, ct, "write-tree");
+            await programs.WithIndex(path, index, ct, "read-tree", staged);
             await programs.WithIndex(path, index, ct, "add", "-A", "--", ".");
-            await CheckNestedAsync(path, index, ct);
-            var tree = await programs.WithIndex(path, index, ct, "write-tree");
-            var second = staged is null || staged == tree ? null : await Commit(staged);
-            saved = await Commit(tree, second);
+            tree = await programs.WithIndex(path, index, ct, "write-tree");
         }
 
         string? reference = null;
-        if (dirty.Length > 0 || head != copy.Commit)
+        var saved = head;
+        if (before is not null && (head, staged, tree) == (before.Head, before.Staged, before.Tree))
+            (reference, saved) = (before.Result.Save, before.Commit);
+        else if (tree is not null || head != copy.Commit)
         {
-            reference = $"refs/daoris/saves/{copy.Id}";
-            await programs.Git(path, ct, "update-ref", reference, saved);
+            // The second parent preserves staging even when a later edit or deletion hides it.
+            var second = staged is null || staged == tree ? null : await Commit(staged);
+            if (tree is not null) saved = await Commit(tree, second);
+            reference = $"refs/daoris/saves/{copy.Id}/{Guid.NewGuid():N}";
+            await programs.Git(path, ct, "update-ref", "--no-deref", reference, saved, Absent(copy));
         }
         var risk = await CheckoutFiles.AtRiskAsync(programs, copy, ct);
-        return (new(copy.Id, reference, risk), head);
+        if (reference is not null && await programs.Git(path, ct, "rev-parse", "--verify", $"{reference}^{{commit}}") != saved)
+            throw new IOException($"Could not verify the save at {reference}");
+        return new(head, staged, tree, saved, new(copy.Id, reference, risk,
+            risk.Length == 0 ? null : $"Ignored files outside the save at {path}"));
 
         Task<string> Commit(string tree, string? second = null) =>
             programs.Git(path, ct, ["-c", "user.name=Daoris", "-c", "user.email=daoris@daoris.invalid", "commit-tree", tree,
                 "-p", head, .. second is null ? Array.Empty<string>() : new[] { "-p", second }, "-m", $"Daoris save for {copy.Task}"]);
     }
 
-    public async Task RemoveAsync(CopyLease copy, string identity, string head, CancellationToken ct)
+    public static string Trash(CopyLease copy) => $"{copy.Path}.trash";
+
+    public async Task MoveAsync(CopyLease copy, string identity, CancellationToken ct)
+    {
+        await VerifyAsync(copy, identity, ct);
+        Programs.Check(await programs.Hal.MoveAsync(copy.Path, Trash(copy), writes.Deadline, cancel: ct));
+    }
+
+    public async Task DeleteAsync(CopyLease copy, string identity, CancellationToken ct)
+    {
+        await VerifyAsync(copy, identity, ct, aside: true);
+        Programs.Check(await programs.Hal.DeleteAsync(Trash(copy), writes.Deadline, recursive: true, cancel: ct, identity: identity));
+    }
+
+    public async Task UnregisterAsync(CopyLease copy, CancellationToken ct)
     {
         var path = copy.Path;
-        var trash = $"{path}.trash";
-        if (await PresentAsync(path, ct))
-        {
-            await VerifyAsync(copy, identity, ct);
-            Programs.Check(await programs.Hal.MoveAsync(path, trash, writes.Deadline, cancel: ct));
-        }
-        if (await Stat(trash, ct) is { } aside)
-        {
-            if (aside.Link || aside.Identity != identity) throw new IOException($"Different folder at {trash}");
-            Programs.Check(await programs.Hal.DeleteAsync(trash, writes.Deadline, recursive: true, cancel: ct));
-        }
         // Only unregister the exact, now missing checkout. Never prune somebody else's worktree.
         var repo = copy.Repository;
         if (await PresentAsync(Admin(copy), ct))
@@ -138,10 +173,16 @@ sealed class Worktrees(Programs programs, RecordWrites writes)
             if (reason != "") await programs.Git(repo, ct, "worktree", "unlock", path);
             await programs.Git(repo, ct, "worktree", "remove", path);
         }
-        // A crash after deleting the ref can leave only the completion fact outstanding.
+    }
+
+    // Only an abandoned reservation can roll back branch creation. A handed-out branch belongs to Land.
+    public async Task UndoReservationAsync(CopyLease copy, CancellationToken ct)
+    {
+        var repo = copy.Repository;
         if (copy.Branch is not { } branch || !await programs.Matches(repo, ct, "show-ref", "--verify", "--quiet", Branch(branch))) return;
+        if (await programs.Git(repo, ct, "reflog", "show", "-1", "--format=%gs", Branch(branch)) != Reason(copy)) return;
         var list = await programs.Git(repo, ct, "worktree", "list", "--porcelain", "-z");
         if (list.Split('\0').Contains($"branch {Branch(branch)}")) throw new IOException($"{branch} is checked out elsewhere");
-        await programs.Git(repo, ct, "update-ref", "-d", Branch(branch), head);
+        await programs.Git(repo, ct, "update-ref", "--no-deref", "-d", Branch(branch), copy.Commit);
     }
 }

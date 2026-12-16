@@ -20,6 +20,8 @@ public sealed class CopyClient(Handle caller)
     public Task<CopyLease> ProofAsync(CopyRequest ask, string commit, string key, DateTimeOffset by, CancellationToken until) =>
         Call<CopyLease>(CopiesService.Proof, ask.Task, new { ask.Repository, ask.Task, ask.Branch, commit }, key, by, until);
 
+    /// <summary>The first answer releases the occupant before cleanup. Another call reports
+    /// the last outcome and starts a new attempt if cleanup remains pending.</summary>
     public Task<CopyReturn> ReturnAsync(string id, DateTimeOffset by, CancellationToken until) =>
         Call<CopyReturn>(CopiesService.Return, id, new { id }, null, by, until);
 

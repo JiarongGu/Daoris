@@ -10,7 +10,7 @@ public sealed partial class CopiesService
 {
     sealed record Request(string Repository, string Task, string Branch, string? Commit);
     sealed record Release(string Id);
-    sealed record Occupant(CopyLease Copy, string? Identity = null, CopyReturn? Return = null, string? Head = null, TimeSpan? Creation = null);
+    sealed record Occupant(CopyLease Copy, string? Identity = null, CopyReturn? Return = null, TimeSpan? Creation = null);
 
     readonly Dictionary<string, (string Kind, Occupant State)> occupants = [];
     readonly RecordWrites writes;
@@ -49,10 +49,8 @@ public sealed partial class CopiesService
         foreach (var (kind, state) in service.occupants.Values.ToArray())
         {
             if (kind is Held or Removed) continue;
-            using var expiry = new CancellationTokenSource(lease, clock);
-            using var recovering = CancellationTokenSource.CreateLinkedTokenSource(until, expiry.Token);
-            await service.ReleaseAsync(state.Copy.Id, recovering.Token);
             until.ThrowIfCancellationRequested();
+            await service.CleanupAsync(state.Copy.Id);
         }
         await handle.DeclareAndJoinAsync(Member.Name, Member.Served, 1, lease, until: until);
         return service;
@@ -62,7 +60,7 @@ public sealed partial class CopiesService
     {
         try
         {
-            while (await writes.Handle.ReadAsync() is { } read)
+            while (await programs.NextAsync() is { } read)
             {
                 if (!read.Request || read.Group is null) { await programs.Notice(read); continue; }
                 using var attachment = read.Attachment;
@@ -70,6 +68,7 @@ public sealed partial class CopiesService
                 using var working = CancellationTokenSource.CreateLinkedTokenSource(read.Ended, bound.Token);
                 var message = read.Message.Message;
                 Message reply;
+                string? cleanup = null;
                 try
                 {
                     var ct = working.Token;
@@ -78,19 +77,21 @@ public sealed partial class CopiesService
                         await CreateAsync(read, ct);
                         continue;
                     }
-                    reply = message.Kind switch
+                    if (message.Kind == Return && JsonSerializer.Deserialize<Release>(message.Body, Wire) is { Id.Length: > 0 } give)
                     {
-                        Return when JsonSerializer.Deserialize<Release>(message.Body, Wire) is { Id.Length: > 0 } give =>
-                            Answer(message.Subject, await ReleaseAsync(give.Id, bound.Token)),
-                        Usage => Answer(message.Subject, await UsageAsync(ct)),
-                        _ => throw new ArgumentException("Invalid Copies request"),
-                    };
+                        var report = await ReleaseAsync(give.Id);
+                        reply = Answer(message.Subject, report);
+                        if (report.Pending is not null) cleanup = give.Id;
+                    }
+                    else if (message.Kind == Usage) reply = Answer(message.Subject, await UsageAsync(ct));
+                    else throw new ArgumentException("Invalid Copies request");
                 }
                 catch (Exception error)
                 {
                     reply = new(Refused, message.Subject) { Text = error.Message };
                 }
                 await writes.RetryAsync(() => writes.Handle.Acknowledge(read.Receipt, reply));
+                if (cleanup is not null) await CleanupAsync(cleanup);
             }
         }
         catch (ObjectDisposedException) { }
@@ -146,48 +147,76 @@ public sealed partial class CopiesService
         try
         {
             var identity = await trees.MakeAsync(copy, ct);
+            state = state with { Identity = identity };
+            await RecordAsync(Reserved, state);
+            await trees.PrepareAsync(copy, identity, ct);
             await CheckBudgetAsync(ct);
             ct.ThrowIfCancellationRequested();
-            await RecordAsync(Held, state with { Identity = identity, Creation = writes.Clock.GetElapsedTime(began) }, read);
+            await RecordAsync(Held, state with { Creation = writes.Clock.GetElapsedTime(began) }, read);
         }
         catch
         {
-            await ReleaseAsync(id, ct);
+            await CleanupAsync(id);
             throw;
         }
     }
 
-    async Task<CopyReturn> ReleaseAsync(string id, CancellationToken ct)
+    async Task<CopyReturn> ReleaseAsync(string id)
     {
         if (!occupants.TryGetValue(id, out var entry)) return new(id, null, []);
-        var (kind, state) = entry;
-        if (kind == Removed) return state.Return!;
+        if (entry.State.Return is { } report) return report;
+        var pending = new CopyReturn(id, null, [], "Cleanup scheduled");
+        await RecordAsync(Returning, entry.State with { Return = pending });
+        return pending;
+    }
+
+    async Task CleanupAsync(string id)
+    {
+        using var expiry = new CancellationTokenSource(writes.Lease * 0.9, writes.Clock);
+        var ct = expiry.Token;
+        var (kind, state) = occupants[id];
         var copy = state.Copy;
-        var result = state.Return ?? new(id, null, []);
+        var result = state.Return ?? new CopyReturn(id, null, []);
+        var trash = Worktrees.Trash(copy);
         try
         {
-            if (kind == Held) await RecordAsync(Returning, state);
-            // A failed rename left a writable checkout. Save it again, even if the previous attempt was clean.
-            if (kind != Saved || await trees.PresentAsync(copy.Path, ct))
+            Worktrees.Save? before = null;
+            if (await trees.PresentAsync(copy.Path, ct))
             {
-                if (kind == Reserved && !await trees.PresentAsync(copy.Path, ct))
-                {
-                    await RecordAsync(Removed, state with { Return = result });
-                    return result;
-                }
                 var identity = await trees.VerifyAsync(copy, state.Identity, ct);
-                var saved = await trees.SaveAsync(copy, ct);
-                result = saved.Result;
-                state = state with { Identity = identity, Return = result, Head = saved.Head };
-                await RecordAsync(Saved, state);
+                state = state with { Identity = identity };
+                before = await trees.SaveAsync(copy, ct);
+                if (!await KeepAsync(before)) return;
+                await trees.MoveAsync(copy, identity, ct);
             }
-            await trees.RemoveAsync(copy, state.Identity!, state.Head!, ct);
-            await RecordAsync(Removed, state);
-            return result;
+            // A writer can finish during the move. Even on replay, only a fresh snapshot
+            // of the directory that actually moved can authorize deletion.
+            if (before is not null || await trees.PresentAsync(trash, ct))
+            {
+                var identity = state.Identity ?? throw new IOException($"Unknown directory at {trash}");
+                await trees.VerifyAsync(copy, identity, ct, aside: true);
+                var after = await trees.SaveAsync(copy with { Path = trash }, ct, before);
+                if (!await KeepAsync(after)) return;
+                await trees.DeleteAsync(copy, identity, ct);
+            }
+            else if (kind != Saved && (state.Identity is not null || state.Creation is not null))
+                throw new IOException($"Missing checkout at {copy.Path} before a verified save");
+            await trees.UnregisterAsync(copy, ct);
+            if (state.Creation is null) await trees.UndoReservationAsync(copy, ct);
+            await RecordAsync(Removed, state with { Return = result with { Pending = null } });
         }
         catch (Exception failure)
         {
-            return result with { Pending = failure.Message };
+            await RecordAsync(kind, state with { Return = result with { Pending = failure.Message } });
+        }
+
+        async Task<bool> KeepAsync(Worktrees.Save save)
+        {
+            result = save.Result;
+            state = state with { Return = result };
+            await RecordAsync(Saved, state);
+            kind = Saved;
+            return result.Pending is null;
         }
     }
 }

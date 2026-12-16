@@ -61,7 +61,7 @@ The four requests take JSON bodies and answer `copies.done@1` with the result or
 |---|---|---|
 | `copies.take@1` | Main checkout in Hal's path form, task id and local source branch | A locked worktree on a new `daoris/<task id>` branch at the resolved tip |
 | `copies.proof@1` | Same fields plus the full commit id on the named branch | A separate locked worktree detached at that commit. Returning it leaves the source branch alone |
-| `copies.return@1` | Occupant id from either lease | The save ref if needed, ignored paths at risk and any pending cleanup reason. A repeated return reports what happened |
+| `copies.return@1` | Occupant id from either lease | Release with cleanup pending. A repeated return reports the last save ref, ignored paths at risk and any pending reason, and retries unfinished cleanup |
 | `copies.usage@1` | `{}` | Bytes held and the budget in bytes |
 
 One taking group serializes changes to the budget. Measure file lengths under the home's
@@ -71,29 +71,36 @@ and again after setup. Over budget, report both numbers and release any new work
 A failed request leaves the queue. The held fact records creation time for the later decision
 on a preparation pool (D34).
 
-Record the reservation, source commit, branch and unique path before creation. Git creates
-the worktree with the occupant id in its lock reason. Read `copies.carry` from the main
+Record the reservation, source commit, branch and unique path before creation. Mark a new
+branch's reflog and the worktree lock with the occupant id. Record the directory identity
+before setup. Only a failed take can undo its own unused branch at the original tip.
+Read `copies.carry` from the main
 checkout's committed `daoris.json`. Copy only relative files through no link on either side
 that Git ignores and leaves untracked in the new checkout. Run optional `copies.setup`
 (an array of program name and arguments) there through [Hal](38-hal-service.md). Verify
-branch and commit again. Commit the held fact and answer together.
+branch and commit again. A proof must still be detached with both index and tracked
+files matching the candidate. Commit the held fact and answer together.
 
-Accept every return. Record the release before cleanup. Save changed files, deletions and
-untracked files through a private index under `refs/daoris/saves/<id>`. The first parent
-keeps the tip and a second keeps a distinct staged tree. A clean checkout whose tip moved
-gets its tip pinned directly. This keeps unlanded commits reachable when the temporary
-task branch goes. Delete only that branch at its expected tip after checking for another
-checkout. Landing proof belongs to slice 10.
+Accept every return. Record and answer the release immediately. **Delete only what a
+verified save covers.** Pending means Work and Delivery can release their claims and
+continue. Copies keeps the remaining files against its budget, records the reason and
+retries on another return or restart. Cleanup has its own deadline, including after a
+cancelled take. Delete a task branch only once its change is proved on the line (Land, slice 10).
+
+Save changes, deletions and untracked files through a private index. Create each
+`refs/daoris/saves/<id>/<save>` only if absent and verify its commit. The first parent
+keeps the tip and a second keeps a distinct staged tree. Pin a moved clean tip directly.
+Even a clean status needs a check for nested repositories and submodules. An incomplete
+scan, unresolved conflict or uncertain identity leaves the copy pending.
 
 Follow [Orca](../entries/orca-index.md) on ignored files, identity and removal. Expand
 ignored directories apart from regenerable output. Skip links and byte-identical files
-in the main checkout. Report uncertain comparisons as at risk. Record the report and save
-before moving the checkout aside. Check the directory identity, registration in both
-directions and lock reason again before the move. Hal waits out passing Windows holds on
-rename and deletion. Reopen resumes unfinished returns and abandoned reservations from
-Copies' facts. A copy still in place gets a fresh save. Only the recorded directory can be
-deleted from trash. A failed save, doubtful identity or a nested repository that a Git
-entry cannot preserve leaves cleanup pending with its reason.
+in the main checkout. Keep the copy pending for ignored files at risk, including uncertain
+comparisons. Record the report and save before moving the checkout aside. Recheck directory
+identity, registration in both directions and the lock reason. After the move, including
+any Windows hold, scan again and save any change before one deletion pass on that identity.
+Reopen resumes unfinished returns and abandoned reservations from Copies' facts. Every
+retry scans the remaining checkout afresh, even in trash.
 
 Git runs through Hal's process door. Keep the long-path option, clean environment and
 concurrent pipe reads from the old runner to handle Windows paths, prevent inherited

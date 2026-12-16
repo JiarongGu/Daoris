@@ -4,12 +4,15 @@ using Daoris.Kernel;
 
 namespace Daoris.Copies;
 
-/// <summary>One Git invocation or setup program at a time. The only active group take occupies
-/// its place through the answer. Only direct notices can arrive while waiting for the tree.</summary>
+/// <summary>One Git invocation or setup program at a time. After a return has answered, the
+/// next group take can arrive among direct notices while the cleanup program runs.</summary>
 sealed class Programs(RecordWrites writes, string? path)
 {
     public HalClient Hal { get; } = new(writes.Handle);
     Dictionary<string, string>? environment;
+    readonly Queue<Read> waiting = new();
+
+    public Task<Read?> NextAsync() => waiting.TryDequeue(out var next) ? Task.FromResult<Read?>(next) : writes.Handle.ReadAsync();
 
     public static void Check(CallResult result)
     {
@@ -55,7 +58,7 @@ sealed class Programs(RecordWrites writes, string? path)
         {
             if (arguments[0] is "rev-parse" or "status" or "ls-files" or "ls-tree" or "check-ignore" or "check-ref-format" or "merge-base" or "show" or "show-ref"
                 || arguments is ["worktree", "list", ..]) env["GIT_OPTIONAL_LOCKS"] = "0";
-            arguments = ["-c", "core.longpaths=true", .. arguments];
+            arguments = ["-c", "core.longpaths=true", "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false", .. arguments];
         }
 
         var start = Required(await Hal.StartAsync(program, arguments, cwd, env, writes.Deadline, cancel: ct));
@@ -67,6 +70,9 @@ sealed class Programs(RecordWrites writes, string? path)
         await Task.WhenAll(output, error, exit);
         if (exit.Result != 0 && !(predicate && exit.Result == 1))
             throw new IOException($"{program} {string.Join(' ', arguments)} exited {exit.Result}. {error.Result}");
+        // Even a successful scan can omit a directory. Preserve the diagnostic in the cleanup fact.
+        if (!setup && !string.IsNullOrWhiteSpace(error.Result))
+            throw new IOException($"Git could not certify a complete result. {error.Result.TrimEnd()}");
         return (exit.Result, output.Result.TrimEnd('\r', '\n'));
     }
 
@@ -80,6 +86,7 @@ sealed class Programs(RecordWrites writes, string? path)
     {
         while (await writes.Handle.ReadAsync(ct) is { } read)
         {
+            if (read.Group is not null && read.Request) { waiting.Enqueue(read); continue; }
             var message = read.Message.Message;
             await Notice(read);
             if (message.Kind == HalProtocol.ProcEnded && message.Subject == tree &&

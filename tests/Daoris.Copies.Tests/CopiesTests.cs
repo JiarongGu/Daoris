@@ -23,7 +23,7 @@ public sealed class CopiesTests : IAsyncLifetime
     string? fail, setup, switched, warning;
     readonly Dictionary<string, string> branches = [];
     string ignored = "";
-    bool dirty, conflict;
+    bool dirty, conflict, lostSave;
     Func<FilePath, Task>? duringSetup;
     Func<Task>? beforeMove;
     FilePath admin;
@@ -181,11 +181,13 @@ public sealed class CopiesTests : IAsyncLifetime
     [InlineData("status")]
     [InlineData("ls-files")]
     [InlineData("add")]
+    [InlineData("save")]
     public async Task An_incomplete_snapshot_records_why_the_checkout_must_stay(string cause)
     {
         var copy = await Take();
         dirty = cause != "status";
         conflict = cause == "conflict";
+        lostSave = cause == "save";
         warning = cause;
         var result = await Give(copy);
         Assert.Contains(cause, result.Pending, StringComparison.OrdinalIgnoreCase);
@@ -396,7 +398,6 @@ public sealed class CopiesTests : IAsyncLifetime
         runs.Add(io);
         var args = io.Arguments.ToArray();
         while (args[0] == "-c") args = args[2..];
-        if (args.Contains("-b")) branches["refs/heads/" + args[^3]] = args[Array.IndexOf(args, "--reason") + 1];
         if (warning == args[0]) await io.Error.WriteAsync(Encoding.UTF8.GetBytes($"warning: {warning} could not open directory"), killed);
         if (fail is not null && (args.Contains(fail) || fail == "add" && args.Contains("-d")))
         {
@@ -421,7 +422,10 @@ public sealed class CopiesTests : IAsyncLifetime
                 break;
             case ["rev-parse", "--abbrev-ref", "HEAD"]:
                 var made = runs.Last(r => r.Arguments.Contains("worktree") && r.Arguments.Contains("add")).Arguments;
-                output = switched ?? (made.Contains("--detach") ? "HEAD" : made.Single(a => a.StartsWith("daoris/T")));
+                output = switched ?? (made.Contains("--detach") ? "HEAD" : made[^1]);
+                break;
+            case ["rev-parse", ..] when args[^1].StartsWith("refs/daoris/saves/", StringComparison.Ordinal):
+                output = lostSave ? Tip : Earlier;
                 break;
             case ["rev-parse", ..]:
                 output = args.Contains("HEAD") && runs.Any(r => r.Arguments.Contains("--detach")) ? Earlier : Tip;
@@ -437,7 +441,7 @@ public sealed class CopiesTests : IAsyncLifetime
                 break;
             case ["ls-files", ..] when args.Contains("--stage"):
                 if (await files.StatAsync(io.WorkingFolder / "nested/.git") is not null)
-                    output = $"160000 {Tip} 0\tnested\0";
+                    output = $"H 160000 {Tip} 0\tnested\0";
                 break;
             case ["ls-files", ..] when args.Contains("--unmerged"):
                 if (conflict) output = $"100644 {Tip} 1\tfile\0";

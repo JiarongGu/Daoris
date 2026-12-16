@@ -8,10 +8,26 @@ static class CheckoutFiles
 {
     public static async Task<long> BytesAsync(ILease files, CancellationToken ct)
     {
-        if (await files.StatAsync("") is null) return 0;
+        long total = 0;
+        await foreach (var (_, entry) in Walk(files, ct))
+            if (!entry.Folder) total = checked(total + entry.Length);
+        return total;
+    }
+
+    // Status can omit an entire repository, including one in ignored output or an ignore=all submodule.
+    public static async Task CheckNestedAsync(ILease files, CancellationToken ct)
+    {
+        await foreach (var (path, _) in Walk(files, ct))
+            if (path.EndsWith("/.git", StringComparison.OrdinalIgnoreCase))
+                throw new IOException($"A save cannot keep the repository inside {path[..^5]}");
+    }
+
+    static async IAsyncEnumerable<(string, FileEntry)> Walk(ILease files,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
+    {
+        if (await files.StatAsync("") is not { Link: false }) yield break;
         var folders = new Stack<string>();
         folders.Push("");
-        long total = 0;
         while (folders.TryPop(out var folder))
         {
             ct.ThrowIfCancellationRequested();
@@ -19,10 +35,9 @@ static class CheckoutFiles
             {
                 if (entry.Link) continue;
                 if (entry.Folder) folders.Push(path);
-                else total = checked(total + entry.Length);
+                yield return (path, entry);
             }
         }
-        return total;
     }
 
     sealed record Declaration(Settings? Copies);
