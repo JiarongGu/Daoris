@@ -210,6 +210,18 @@ public sealed class SettingsTests
     public void A_file_the_shape_does_not_hold_is_refused_with_one_sentence(string text, bool grants, string sentence) =>
         Assert.Equal(sentence, Assert.Throws<FormatException>(() => SettingsFile.Read(text, Scope.Workspace("w"), grants)).Message);
 
+    [Fact]
+    public void Undecodable_names_and_values_refuse_the_file()
+    {
+        foreach (var text in new[]
+        {
+            """{"version":1,"roles":{"\uD800":{}}}""",
+            """{"version":1,"roles":{"builder":{"doors":{"d":{"kind":"\uDC00","is":"tool"}}}}}""",
+            Text(" \"roles\": { \"\uD800\": {} }"),
+        })
+            Assert.Contains(Scope.Machine.File(true), Assert.Throws<FormatException>(() => SettingsFile.Read(text, Scope.Machine, grants: true)).Message);
+    }
+
     [Theory]
     [InlineData(new byte[] { 0xEF, 0xBB, 0xBF }, null)]
     [InlineData(new byte[] { 0xFF }, "settings/workspaces/w.json is refused: it holds bytes that are not UTF-8, where UTF-8 is expected")]

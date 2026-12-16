@@ -110,10 +110,17 @@ public sealed record SettingsFile(Scope Scope, bool Grants, Block Defaults, Immu
     public static SettingsFile Read(string text, Scope scope, bool grants = false)
     {
         var reader = new Reader(scope.File(grants), grants);
-        JsonDocument json;
-        try { json = JsonDocument.Parse(text); }
+        try
+        {
+            using var json = JsonDocument.Parse(text);
+            // Escaped names and values are decoded only when the reader accesses them.
+            return reader.File(json.RootElement, scope);
+        }
         catch (JsonException e) { throw reader.Refused($"it does not parse at line {e.LineNumber + 1}", "JSON"); }
-        using (json) return reader.File(json.RootElement, scope);
+        catch (Exception e) when (e is InvalidOperationException or ArgumentException { InnerException: EncoderFallbackException })
+        {
+            throw reader.Refused("the JSON text cannot be decoded", "valid Unicode");
+        }
     }
 
     sealed record GrantRole(SortedDictionary<string, Declaration> Doors);

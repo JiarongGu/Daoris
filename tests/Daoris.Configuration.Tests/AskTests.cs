@@ -109,23 +109,24 @@ public sealed class AskTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task A_later_grant_preserves_a_file_the_last_reload_could_not_read(bool malformed)
+    [InlineData("{")]
+    [InlineData("""{"version":1,"roles":{"\uD800":{}}}""")]
+    [InlineData(null)]
+    public async Task A_later_grant_preserves_a_file_the_last_reload_could_not_read(string? malformed)
     {
         await using var rig = await Running();
         await using var agent = await Session(rig);
         await agent.SendAsync(Act);
         var card = await rig.Asked();
         var path = Scope.Machine.File(true);
-        var previous = malformed ? "{" : """{"version":1,"roles":{"builder":{"doors":{"other":{"kind":"act.*","is":"mcp"}}}}}""";
-        if (!malformed) rig.Platform.FailNextRead(path);
+        var previous = malformed ?? """{"version":1,"roles":{"builder":{"doors":{"other":{"kind":"act.*","is":"mcp"}}}}}""";
+        if (malformed is null) rig.Platform.FailNextRead(path);
         await rig.Edit(path, previous);
         Assert.Equal(Rejected, (await rig.Told()).Kind);
         await rig.Answer(card, "always", "machine");
         Assert.Equal(Kinds.Released, (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Message.Kind);
         var bytes = await rig.Files.ReadAsync(FilePath.Parse(Rig.Home) / path);
-        if (malformed)
+        if (malformed is not null)
         {
             Assert.Equal(previous, Encoding.UTF8.GetString(bytes!));
             Assert.DoesNotContain(rig.Record(), m => m.Message.Kind == Grant);
