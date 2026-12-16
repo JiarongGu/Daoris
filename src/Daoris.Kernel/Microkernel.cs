@@ -403,7 +403,7 @@ public sealed class Microkernel : IAsyncDisposable
         var message = store.Get(take.Seq)!;
         return new(message, take.Pos, take.Receipt, take.Attempt, attachments.ForRead(take.Receipt), take.Request, ended, take.Started, take.Group)
         {
-            Sender = message.From is { } id ? state.Consumers[id] : null,
+            Sender = take.Receipt != 0 && message.From is { } id ? state.Consumers[id] : null,
             RenewAt = now + (take.Until - now) / 2,
         };
     }

@@ -856,6 +856,28 @@ public sealed class MicrokernelTests : IDisposable
     }
 
     [Fact]
+    public async Task Only_takes_get_the_sender_with_the_attributes_at_each_read()
+    {
+        await using var kernel = Open(store);
+        var (tester, caller, reader) = await Callers(kernel);
+        await Group(tester, "work", ["act@1"], members: [reader.Consumer]);
+        await Group(tester, "watch", ["act@1"], watches: true, members: [tester.Consumer]);
+        await caller.SendAdmittedAsync(Broadcast("act@1")).WaitAsync(Patience.Token);
+        var first = await Next(reader);
+        await tester.SendAdmittedAsync(Verb(Kinds.ConsumerAttrs, new { consumer = caller.Consumer, attrs = new { role = "reader" } }))
+            .WaitAsync(Patience.Token);
+        await reader.GiveBack(first.Receipt, clock.Now).WaitAsync(Patience.Token);
+        var again = await Next(reader);
+        var watched = await Next(tester);
+        Assert.Equal(first.Message.Seq, again.Message.Seq);
+        Assert.Equal(caller.Consumer, first.Sender?.Id);
+        Assert.Null(first.Sender!.Attrs["role"]);
+        Assert.Equal(Value.Of("reader"), again.Sender?.Attrs["role"]);
+        Assert.Equal(first.Message.Seq, watched.Message.Seq);
+        Assert.Null(watched.Sender);
+    }
+
+    [Fact]
     public async Task A_reader_reads_in_read_position_order_across_its_groups_and_what_is_about_it_and_what_it_gives_back_is_read_again_when_it_said()
     {
         await using var kernel = Open(store);

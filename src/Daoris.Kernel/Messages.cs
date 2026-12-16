@@ -49,7 +49,7 @@ public sealed record Sent(long Seq, Verdict Verdict, string? Reason = null, long
 public sealed record Read(Stored Message, long Pos, long Receipt, int Attempt, IDisposable? Attachment, bool Request, CancellationToken Ended, bool Started,
     string? Group = null)
 {
-    /// <summary>The recorded sender with its attributes at this read. A kernel notice has none.</summary>
+    /// <summary>Only a take has the sender with its attributes at this read. A watch or kernel notice has none.</summary>
     public Consumer? Sender { get; internal init; }
     internal DateTimeOffset RenewAt { get; init; }
 

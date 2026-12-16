@@ -107,9 +107,12 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   `Handle.ReadAsync` waits until the consumer may read something, the loop steps its take, and the reader has a `Read`
   once the batch commits. Cancelling the wait before the take returns no message. A racing committed
   take still reaches the reader, which must settle it. Direct takes of non-requests stay in memory. A read gives the message, its read position, group if any,
-  receipt (unique across runs for recorded takes), the how-many-th read it is, the recorded sender
-  with its attributes at read time, what it attached, whether it is the take of a request
-  (`Read.Request`; a watching group's read, which takes nothing and has no receipt, is not), and for that take a token.
+  receipt (unique across runs for recorded takes), attempt number and any attachment.
+  Only a request's take sets `Read.Request` and carries a cancellation token.
+  A watch takes nothing and has no receipt.
+  Only a take sets `Read.Sender`. It identifies the consumer recorded in `Stored.From` and
+  supplies its attributes at read time. A redelivery can show newer attributes for the same
+  sender. A watch leaves `Read.Sender` unset. A kernel notice has no sender.
   A taking group's limit counts both outstanding takes and given-back messages. A take still counts if
   its request ends first. At a limit of one a message given back holds the group until its time. The
   record keeps whether a request is taken separately from whether each take has started.
