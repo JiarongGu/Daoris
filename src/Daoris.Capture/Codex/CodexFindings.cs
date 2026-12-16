@@ -119,7 +119,9 @@ sealed class CodexFindings() : Findings("Codex")
             .Select(t => t["id"]?.ToString()).ToHashSet() ?? [];
         var first = rows.FirstOrDefault(f => f.Sent && f.Method == "turn/start");
         var accepted = first?.Reply(rows);
-        var end = rows.FirstOrDefault(f => !f.Sent && f.Method == "turn/completed");
+        var turn = (accepted?.Result?["turn"] as JsonObject)?["id"]?.ToString();
+        var end = rows.FirstOrDefault(f => !f.Sent && f.Method == "turn/completed" && turn != null && f.Turn == turn
+            && f.Params?["threadId"]?.ToString() == thread && f.Line > accepted?.Line);
         var replay = rows.Where(f => !f.Sent && f.Method == "thread/tokenUsage/updated" && f.Line > open.Line
             && f.Turn is { } id && (f.Line < reply.Line || turns.Contains(id) || history.ContainsKey(id))
             && f.Params?["threadId"]?.ToString() == thread).ToArray();
