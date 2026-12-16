@@ -290,7 +290,7 @@ public sealed class LifetimeTests : IAsyncLifetime
         {
             var config = kernel.Attach(kernel.Members[1]);
             await WindowAsks.OpenAsync(kernel.Attach(kernel.Members[3]), policy.Backoff, clock).WaitAsync(bound.Token);
-            var cardRequest = await Configuration.Tests.GateCard.Question(kernel, config, clock);
+            var cardRequest = await Views.Tests.GateCard.Question(kernel, config, clock);
             recovering = (await config.SendAdmittedAsync(cardRequest with { Key = "waiting" }).WaitAsync(bound.Token)).Seq;
         }
         var stream = await Open();

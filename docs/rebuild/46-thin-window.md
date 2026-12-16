@@ -55,6 +55,7 @@ native `codex.exe` on `PATH`. Separate tool directories with semicolons.
 [Hal](45-codex-driver.md#the-launch) adds `SystemRoot` on Windows and supplies no other desktop
 environment. The [signed-in run](46-first-use.md#signed-in-result) used only `hand_back`.
 Other tools may need additional variables.
+The image behind the startup colour warning in that run is not a Daoris asset.
 
 ```json
 {

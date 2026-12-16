@@ -25,7 +25,7 @@ Five differences came out of that run. The first four have regression checks.
 | One or two unreadable responses per turn | The driver validates [moderation metadata](45-codex-driver.md#reading-the-stream) and ignores its opaque value. Unknown notifications still show up. |
 | Compiled JSON followed the settings | The preview shows the effective settings in words, including the answer time and limit policy. |
 | Two cards shared the protocol kind and session number as a heading | Each card and receipt names its action and card number. Expand it for the kind and IDs. |
-| A libpng colour warning at startup | It comes from an installed input method's image, not from Daoris; nothing to change here. |
+| A colour warning at startup | The image is not a Daoris asset. |
 
 A separate desktop check with a temporary home held the picker open for 65 seconds
 before confirming and again before cancelling. The folder appeared on the first

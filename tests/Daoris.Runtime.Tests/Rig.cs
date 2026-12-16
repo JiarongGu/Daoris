@@ -12,7 +12,7 @@ using Xunit.Sdk;
 
 namespace Daoris.Runtime.Tests;
 
-using Watch = (IEnumerable<string> Kinds, Action<Read> Row, Action<long> CaughtUp);
+delegate Task<Action<Read>> ReadHistory(Handle window);
 
 /// <summary>The kernel on an in-memory record with the fake clock and the fixed charter. Hal and configuration run on the
 /// platform's stand-ins. The window watches the runtime, acts and consumers' ends and takes configuration's asks.</summary>
@@ -118,17 +118,19 @@ sealed class Rig : IAsyncDisposable
     public static Task<Rig> Open(string machine, Policy? policy = null, params IDriver[] drivers) => Open(new Recorded(), machine, policy, drivers);
 
     public async Task<Rig> Restart(IDriver? driver = null, string? machine = null, TimeSpan? runtimeLease = null, Action<long>? attached = null,
-        bool quit = false, Watch? watch = null)
+        bool quit = false, ReadHistory? history = null)
     {
         await CloseAsync(quit).WaitAsync(Patience.Token);
         dropped = true;
         var next = new Rig(Store, clock, Files, policy, driver is null ? drivers : [driver]) { Attached = attached };
-        return await next.StartAsync(machine, runtimeLease: runtimeLease, watch: watch).WaitAsync(Patience.Token);
+        return await next.StartAsync(machine, runtimeLease: runtimeLease, history: history).WaitAsync(Patience.Token);
     }
 
     internal static Task<Rig> Open(Recorded store, string machine, Policy? policy, IDriver[] drivers, Action<Rig>? opening = null, FakeClock? clock = null,
-        TimeSpan? runtimeLease = null, Watch? watch = null) =>
-        new Rig(store, clock ?? new(), new MemoryFiles(), policy, drivers).StartAsync(machine, opening, runtimeLease, watch);
+        TimeSpan? runtimeLease = null, ReadHistory? history = null) =>
+        new Rig(store, clock ?? new(), new MemoryFiles(), policy, drivers).StartAsync(machine, opening, runtimeLease, history);
+
+    public static readonly string[] History = ["session.*", "context.*", "run.*", "turn.*", "act.*", "work.*", Kinds.ConsumerEnded];
 
     public static async Task<long> Replay(Handle window, IEnumerable<string> kinds, Action<Read> row)
     {
@@ -137,7 +139,7 @@ sealed class Rig : IAsyncDisposable
         return through;
     }
 
-    async Task<Rig> StartAsync(string? machine, Action<Rig>? opening = null, TimeSpan? runtimeLease = null, Watch? watch = null)
+    async Task<Rig> StartAsync(string? machine, Action<Rig>? opening = null, TimeSpan? runtimeLease = null, ReadHistory? history = null)
     {
         if (machine is not null)
         {
@@ -148,17 +150,12 @@ sealed class Rig : IAsyncDisposable
         runs.Add((await HalService.OpenAsync(hal, Files, Processes, 1, FakeClock.Lease, clock)).RunAsync());
         runs.Add((await ConfigurationService.OpenAsync(config, Home, QueueLease, clock)).RunAsync());
         asks = await WindowAsks.OpenAsync(Window, FakeClock.Lease, clock);
-        var followed = watch?.Kinds.ToHashSet();
-        void Observe(Read read)
-        {
-            if (read.Group == "history" && followed?.Contains(read.Message.Message.Kind) == true) watch?.Row(read);
-        }
-        var through = await Replay(Window,
-            ["session.*", "context.*", "run.*", "turn.*", "act.*", "work.*", Kinds.ConsumerEnded, .. followed ?? []], Observe);
-        watch?.CaughtUp(through);
+        Action<Read>? observe = null;
+        if (history is null) await Replay(Window, History, _ => { });
+        else observe = await history(Window);
         runs.Add(asks.TakeCardsAsync(ask => incoming.Writer.TryWrite(new(ask.Message, ask)), read =>
         {
-            Observe(read);
+            observe?.Invoke(read);
             incoming.Writer.TryWrite(new(read.Message, Other: read));
         }));
         opening?.Invoke(this);

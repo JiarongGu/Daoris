@@ -47,7 +47,8 @@ reject `item/tool/requestUserInput`. Questions go through the Daoris `ask` door.
 
 [Launch.For](../../src/Daoris.Driver.Codex/Launch.cs) overlays the givens on Hal's required
 environment. Only the givens can supply the chosen account's `CODEX_HOME`. Before launch, take
-the resolved home and worked folder from Hal's stat where available. Windows follows junctions
+the resolved home and worked folder from Hal's stat where available. Restrictive profiles
+must allow `file.stat@1` for this launch check. Windows follows junctions
 even in parent directories. The launch, resume mark and checks of the reported home and `cwd`
 use these paths. Send the worked folder as `cwd` on `config/read` so the reply
 includes the project layers. Check the merged config and each enabled layer for instructions,

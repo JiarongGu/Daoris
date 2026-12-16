@@ -1,7 +1,7 @@
 using Daoris.Configuration;
-using Daoris.Configuration.Tests;
 using Daoris.Kernel;
 using Daoris.Testing;
+using Daoris.Views.Tests;
 using Xunit;
 
 namespace Daoris.Host.Tests;

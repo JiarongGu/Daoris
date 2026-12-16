@@ -1,7 +1,8 @@
+using Daoris.Configuration;
 using Daoris.Kernel;
 using Daoris.Testing;
 
-namespace Daoris.Configuration.Tests;
+namespace Daoris.Views.Tests;
 
 static class GateCard
 {

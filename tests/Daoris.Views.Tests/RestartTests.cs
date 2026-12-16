@@ -10,6 +10,17 @@ namespace Daoris.Views.Tests;
 
 public sealed class RestartTests
 {
+    static ReadHistory Follow(RecordWatch watch) => async window =>
+    {
+        var kinds = watch.Kinds.ToHashSet();
+        void Observe(Kernel.Read read)
+        {
+            if (read.Group == "history" && kinds.Contains(read.Message.Message.Kind)) watch.Row(read);
+        }
+        watch.CaughtUp(await Rig.Replay(window, [.. Rig.History, .. kinds], Observe));
+        return Observe;
+    };
+
     [Fact]
     public async Task A_moved_helper_shows_the_hash_of_its_new_account_without_its_parents_queues()
     {
@@ -21,8 +32,7 @@ public sealed class RestartTests
         var store = new Rig.Recorded();
         var views = new ViewService();
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task);
-        var watch = views.Watch;
-        await using var rig = await Rig.Open(store, settings, null, [driver], watch: (watch.Kinds, watch.Row, watch.CaughtUp)).WaitAsync(Patience.Token);
+        await using var rig = await Rig.Open(store, settings, null, [driver], history: Follow(views.Watch)).WaitAsync(Patience.Token);
         const string folder = "/work/chosen folder";
         var (id, _) = await rig.Start("build", folder: $"  {folder}  ");
         await rig.Ran(id, 1);
@@ -56,7 +66,7 @@ public sealed class RestartTests
             if (views.Paint() is { } change) changes.Enqueue(change);
         }
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, handsBack: false);
-        await using var rig = await Rig.Open(store, Rig.Machine(), null, [driver], watch: (views.Watch.Kinds, Paint, views.Watch.CaughtUp)).WaitAsync(Patience.Token);
+        await using var rig = await Rig.Open(store, Rig.Machine(), null, [driver], history: Follow(views.Watch with { Row = Paint })).WaitAsync(Patience.Token);
         var (id, _) = await rig.Start("build", new(Rig.Provider, "asked"));
         await rig.Ran(id, 1);
         driver.Current.Report(new Report.Partial(1, "unfinished"));
@@ -104,7 +114,7 @@ public sealed class RestartTests
             replay.Watch.CaughtUp(pos);
             snapshot = replay.Open(place);
         }
-        await using var reopened = await rig.Restart(quit: true, watch: (replay.Watch.Kinds, replay.Watch.Row, CaughtUp));
+        await using var reopened = await rig.Restart(quit: true, history: Follow(replay.Watch with { CaughtUp = CaughtUp }));
         Assert.Equal(rows.Single(r => r.Kind == "session").Evidence.Seq, snapshot.Rows.Single(r => r.Kind == "session").Evidence.Seq);
         Assert.Equal(rows.Single(r => r.Kind == "page").Children, snapshot.Rows.Single(r => r.Kind == "page").Children);
         Assert.Equal(Image(rows.Where(r => r.Evidence.Seq != 0)), Image(snapshot.Rows.Where(r => r.Evidence.Seq != 0)));
