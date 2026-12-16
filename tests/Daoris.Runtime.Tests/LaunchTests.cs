@@ -498,6 +498,7 @@ public sealed class LaunchTests : IDisposable
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
         rig.Store.FailOnce(retry, new Rig.Recorded.Busy());
         await rig.Call(Interrupt, id);
+        var drained = GroupEnded(rig, driver.Programs.Single().Tree.Split('/')[0]);
         rig.Clock.Now += rig.Park;
         try
         {
@@ -507,6 +508,7 @@ public sealed class LaunchTests : IDisposable
             var say = await rig.Call(Say, id, "during close").WaitAsync(TimeSpan.FromSeconds(10));
             Assert.Equal(CarriedOut, say.Reply?.Message.Kind);
             Assert.Single(driver.Machines);
+            await drained;
         }
         finally { release.TrySetResult(); rig.Clock.Now += Policy.Backoff; }
         await rig.Ran(id, 2);
@@ -710,9 +712,9 @@ public sealed class LaunchTests : IDisposable
         return id;
     }
 
-    // The failed end can arm its retry while Hal is still draining the other group.
+    // A failed write or end can arm its retry while Hal is still draining a group.
     // Advancing two seconds then would expire that group's one-second deadline.
-    static async Task OtherGroupEnded(Rig rig, string name)
+    static async Task GroupEnded(Rig rig, string name)
     {
         var reply = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         var end = Rig.Written(HalProtocol.EndGroup, name);
@@ -735,7 +737,7 @@ public sealed class LaunchTests : IDisposable
         var second = StreamRun.Value(other);
         using var streams = second.Streams;
         var group = second.Tree.Split('/')[0];
-        var drained = OtherGroupEnded(rig, group);
+        var drained = GroupEnded(rig, group);
         var exited = driver.Machines.Single().EndedAsync(driver.Programs.Single().Tree, Patience.Token);
         held.Current.Report(new Report.RunEnded("death", 1));
         await Task.WhenAll(drained, exited, rig.Clock.UntilWaiting(rig.Clock.Now + Policy.Backoff, Patience.Token));
@@ -761,7 +763,7 @@ public sealed class LaunchTests : IDisposable
         await rig.Ran(other, 1);
         var groups = rig.Record().Where(m => m.Message.Kind == HalProtocol.OpenGroup).Select(m => m.Message.Subject).ToArray();
         await rig.DropRuntime();
-        var drained = OtherGroupEnded(rig, groups[1]);
+        var drained = GroupEnded(rig, groups[1]);
         var recovery = rig.RestartRuntime(shortLease ? Policy.Backoff * 1.5 : null, store =>
             store.FailOnce(RunClosed, new SqliteException("busy after proof", SQLITE_LOCKED)));
         await drained;
