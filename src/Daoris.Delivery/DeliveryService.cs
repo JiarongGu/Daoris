@@ -1,0 +1,190 @@
+using System.Collections.Concurrent;
+using System.Text.Json;
+using Daoris.Copies;
+using Daoris.Hal.Protocol;
+using Daoris.Kernel;
+
+namespace Daoris.Delivery;
+
+public sealed record Submission(string Repository, string Folder, string Branch, string Line, string Session);
+public sealed record Candidate(string Commit, string Tree, string Head, Check[] Checks, int Tries);
+public sealed record Requirement(string Commit, string Tree, Check Check, string State, string? Reason = null,
+    string? Output = null, bool Interrupted = false);
+
+/// <summary>Accept Work's hand-back and follow the resulting facts. No service call,
+/// admission wait, program or cleanup runs on the reader.</summary>
+public sealed partial class DeliveryService
+{
+    sealed class Job(string id, long claim, Submission source, int attempt)
+    {
+        internal readonly string Id = id;
+        internal readonly long Claim = claim;
+        internal readonly Submission Source = source;
+        internal readonly int Attempt = attempt;
+        internal readonly CancellationTokenSource Stop = new();
+        internal Candidate? Candidate;
+        internal readonly Dictionary<string, (CopyLease Lease, long? Owner)> Held = [];
+        internal readonly Dictionary<string, string> Groups = [];
+        internal readonly Dictionary<string, Requirement> Results = [];
+        internal readonly Dictionary<string, int> Retries = [];
+    }
+
+    readonly RecordWrites writes;
+    readonly CopyClient copies;
+    readonly HalClient hal;
+    readonly string? path;
+    readonly CancellationTokenSource closing = new();
+    readonly Dictionary<long, Job> jobs = [];
+    readonly Dictionary<string, int> failures = [];
+    readonly HashSet<long> accepted = [];
+    readonly HashSet<string> sentProofs = [];
+    readonly ConcurrentDictionary<(string Task, string Commit, string Tree, Check Check), Requirement> evidence = [];
+    readonly Dictionary<long, Task> running = [];
+    static JsonSerializerOptions Wire => JsonSerializerOptions.Web;
+    Handle Handle => writes.Handle;
+
+    DeliveryService(RecordWrites writes, string? path)
+    {
+        this.writes = writes;
+        this.path = path;
+        copies = new(Handle);
+        hal = new(Handle);
+    }
+
+    public static async Task<DeliveryService> OpenAsync(Handle handle, TimeSpan lease, TimeProvider clock,
+        CancellationToken until, string? path = null)
+    {
+        var service = new DeliveryService(new(handle, clock, lease, TimeSpan.FromMilliseconds(100)), path);
+        const string watch = "delivery.facts";
+        var through = await handle.DeclareAndJoinAsync(watch, [.. Member.Publications, Cancelled, CopiesService.Proof], true, until);
+        while (await handle.ReadThroughAsync(watch, through).WaitAsync(until) is { } read)
+            service.Fold(read.Message, true);
+        await handle.DeclareAndJoinAsync(Member.Name, Member.Served, 1, lease, startAtCommit: true, until: until);
+        return service;
+    }
+
+    // Each worker owns its job. Only replay reconstructs its unfinished work.
+    void Fold(Stored row, bool replay)
+    {
+        var message = row.Message;
+        if (message.Kind == CopiesService.Proof)
+        {
+            if (replay && row.From == Handle.Consumer && message.Key is { } key) sentProofs.Add(key);
+            return;
+        }
+        var id = message.Subject;
+        var claim = message.Re!.Value;
+        T Read<T>() => JsonSerializer.Deserialize<T>(message.Body, Wire)!;
+        if (message.Kind == Opened)
+        {
+            accepted.Add(claim);
+            var opened = jobs[claim] = new(id, claim, Read<Submission>(), failures.GetValueOrDefault(id) + 1);
+            if (!replay) running[claim] = CarryAsync(opened);
+            return;
+        }
+        if (!jobs.TryGetValue(claim, out var job)) return;
+        switch (message.Kind)
+        {
+            case Cancelled:
+                job.Stop.Cancel();
+                break;
+            case Pinned when replay:
+                job.Candidate = Read<Candidate>();
+                break;
+            case Held when replay:
+                job.Held[message.Text!] = (Read<CopyLease>(), row.From);
+                break;
+            case Opening when replay:
+                job.Groups[message.Text!] = message.Body;
+                break;
+            case Retrying when replay:
+                job.Retries[message.Body] = job.Retries.GetValueOrDefault(message.Body) + 1;
+                break;
+            case Launch or Checked:
+                var result = Read<Requirement>();
+                if (replay) job.Results[result.Check.Name] = result;
+                if (result.State is "passed" or "failed" || result.Interrupted)
+                    evidence[(id, result.Commit, result.Tree, result.Check)] = result;
+                break;
+            case Finished:
+                if (message.Body is "fix" or "abandoned") failures[id] = job.Attempt;
+                jobs.Remove(claim);
+                job.Stop.Dispose();
+                break;
+        }
+    }
+
+    public async Task RunAsync()
+    {
+        try
+        {
+            foreach (var job in jobs.Values) running[job.Claim] = CarryAsync(job);
+            Task<Read?>? next = null;
+            while (true)
+            {
+                next ??= Handle.ReadAsync();
+                var ready = await Task.WhenAny([next, .. running.Values]);
+                if (ready != next)
+                {
+                    running.Remove(running.First(pair => pair.Value == ready).Key);
+                    await ready;
+                    continue;
+                }
+                if (await next is not { } read) break;
+                next = null;
+                using var attachment = read.Attachment;
+                var message = read.Message.Message;
+                if (read.Receipt == 0) Fold(read.Message, false);
+                else if (read.Request) await AcceptAsync(read);
+                else
+                {
+                    if (message.Kind == HalProtocol.ProcEnded) Exited(message);
+                    await writes.RetryAsync(() => Handle.Acknowledge(read.Receipt));
+                }
+            }
+        }
+        catch (ObjectDisposedException) { }
+        finally
+        {
+            closing.Cancel();
+            try { await Task.WhenAll(running.Values); }
+            catch (OperationCanceledException) { }
+            catch (ObjectDisposedException) { }
+            foreach (var job in jobs.Values) job.Stop.Dispose();
+            closing.Dispose();
+        }
+    }
+
+    async Task AcceptAsync(Read read)
+    {
+        var request = read.Message.Message;
+        Submission? source = null;
+        if (read.Group == Member.Name && request.Kind == Prove && request.Re is > 0 &&
+            read.Sender is { Parent: null } sender && sender.Attrs["service"] == Value.Of("work"))
+        {
+            try { source = JsonSerializer.Deserialize<Submission>(request.Body, Wire); }
+            catch (JsonException) { }
+        }
+        if (source is not { Folder.Length: > 0, Repository.Length: > 0, Line.Length: > 0, Branch.Length: > 0, Session.Length: > 0 })
+        {
+            await writes.RetryAsync(() => Handle.Acknowledge(read.Receipt, new(Refused, request.Subject) { Text = "Expected a task from Work." }));
+            return;
+        }
+        var claim = request.Re!.Value;
+        if (!accepted.Contains(claim) && jobs.Values.Any(job => job.Id == request.Subject))
+        {
+            await writes.RetryAsync(() => Handle.Acknowledge(read.Receipt, new(Refused, request.Subject)
+                { Text = "The previous submission is still active." }));
+            return;
+        }
+        var sent = await writes.RetryAsync(() =>
+        {
+            using var unit = Handle.BeginUnit();
+            if (!accepted.Contains(claim))
+                unit.Send(new(Opened, request.Subject) { Re = claim, Body = request.Body });
+            unit.Acknowledge(read.Receipt, new(Accepted, request.Subject));
+            return unit.CommitAsync();
+        });
+        if (sent[0].Verdict == Verdict.Admitted) accepted.Add(claim);
+    }
+}

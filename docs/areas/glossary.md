@@ -33,12 +33,11 @@ Rule for smaller nouns: a fact is past tense, a name never clashes with a BCL na
 
 ## Kept words, one line each
 
-- **line**: the configured integration branch (`daoris.json` `delivery.line`, `Land.Line`, `Started.Line`, the route's
-  `RouteCall.Line`), and a line of text (a log line, a map's text line). The old Views code still reads session rows
-  of kind `"line"` with ids `line/<id>`. Notes written before R3 (`docs/rebuild/`) say *line* for a session.
+- **line** is the task's destination branch, the source named when opening or splitting it.
+  It can also mean a line of text. Notes written before R3 (`docs/rebuild/`) say *line* for a session.
 - **part** was the old Sessions unit's word for a conversation. Work opens a **task** on a repository's board.
 - **seat**: a window word, and the headless host's console seat (`--seat console`); the kernel's is a handle.
-- **place**: the policy's scope (machine, group, repository) and the window's places; the old scheduler's slot is an `AdmissionLease` (not yet rebuilt), not Hal's lease.
+- **place** names a policy scope, a window location or the capacity an admission ticket holds for a session or program.
 - **door**: an entrance into Daoris (the pipe, the window, a served tool), and Get Started's row class `door`.
 - **verdict**: a check's or a reviewer's judged answer (Doctrine `Verdict`, the reviewer patterns). In the kernel,
   `Sent.Verdict` reports the outcome of a send or acknowledgement.
@@ -54,7 +53,7 @@ Rule for smaller nouns: a fact is past tense, a name never clashes with a BCL na
 
 - `RuntimeService` handles session requests on the bus. `Session.Fold` builds a session from its `SessionFact` records.
   `Session.Id` is its string id and `Session.State` holds its `SessionState`.
-- A scheduler's `Standing.Position` is a place in a queue; `AdmissionLease` is what a granted request holds.
-- Work's `Board` folds each task into a `BoardItem` with its title, brief, role, status, holding session and notes.
+- Work's `Board` folds each task into a `BoardItem` with its title, brief, role, status, holding session, notes and requirements.
+- Delivery's `Candidate` records the task commit and tree alongside the destination head and declared program checks.
 - In Views, `SessionOf` finds the session id a row is about.
 - The kernel's `Gate.Decide` returns a `Decision`. Its `Judged` value is `Allowed`, `Asked` or `Denied`.

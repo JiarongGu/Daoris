@@ -20,7 +20,7 @@
     },
     "board": {
       "kind": "act.board@1", "is": "tool",
-      "description": "List the repository's trees, most recently changed first. Each parent precedes its children in split order. Includes waits, holder and notes.",
+      "description": "List the repository's trees, most recently changed first. Each parent precedes its children in split order. Includes waits, holder, notes, candidate commit, requirements and delivery outcome.",
       "input": {
         "type": "object", "additionalProperties": false, "required": ["repository"],
         "properties": { "repository": { "type": "string", "minLength": 1 } }
@@ -36,7 +36,7 @@
     },
     "status": {
       "kind": "act.status@1", "is": "tool",
-      "description": "Read a task. Omit task for your own claim. Report progress or mark it done once waits clear and every child settles. Abandonment is final. Abandon an idle task to return its copy.",
+      "description": "Read a task and its checks. Omit task for your own claim. Report progress or mark it done after committing on its branch, once waits clear and every child settles. A successful close submits the branch for checks. A failure starts a fix in this copy. Abandonment is final. Abandon an idle task to return its copy.",
       "input": {
         "type": "object", "additionalProperties": false,
         "properties": {

@@ -38,7 +38,7 @@ public sealed class ViewService
     public ViewService(Broadcasts record)
     {
         this.record = record;
-        Watch = new([.. SessionFact.Watched, .. PermissionReceipts.Watched, .. WorkService.Member.Publications], Apply, CaughtUp);
+        Watch = new([.. SessionFact.Watched, .. PermissionReceipts.Watched, .. Board.Watched], Apply, CaughtUp);
     }
 
     SessionRows Transcript(string id)
@@ -86,7 +86,7 @@ public sealed class ViewService
             if (read.Pos <= position) return;
             position = read.Pos;
             at = read.Message.At;
-            if (WorkService.Member.Publications.Contains(read.Message.Message.Kind))
+            if (Board.Watched.Contains(read.Message.Message.Kind))
             {
                 ApplyTask(read.Message);
                 if (shown?.Place == "home") changed.TrySetResult();
@@ -139,14 +139,17 @@ public sealed class ViewService
         {
             Children = prior?.Children ?? [],
             Text = Name(task.Id),
-            State = new($"views.task.{task.Status}"),
+            State = task.Status == "done" && task.Delivery == "readyToLand" ? new("views.task.readyToLand") : new($"views.task.{task.Status}"),
             Detail = task.Holder is { } holder ? Words.Author(Entry.Message, RuntimeProtocol.SessionPrefix + holder) : null,
             Wait = task.WaitingFor.IsEmpty ? null : new("views.task.wait", new Dictionary<string, string>
                 { ["tasks"] = string.Join(" · ", task.WaitingFor.Select(Name)) }),
             Task = new(task.Repository, task.Role, task.Brief,
                 [.. task.Notes.Select(n => new BoardNote(Words.Author(Entry.Message, n.Author), n.Text,
                     n.Action is null ? null : new($"views.task.{n.Action}")))],
-                task.After is { } after ? new("views.task.after", new Dictionary<string, string> { ["task"] = Name(after) }) : null),
+                task.After is { } after ? new("views.task.after", new Dictionary<string, string> { ["task"] = Name(after) }) : null,
+                task.Commit, task.Requirements.IsEmpty ? null : [.. task.Requirements.Select(r =>
+                    new BoardCheck(r.Check.Name, new($"views.check.{r.State}"), r.Reason is null || r.Output is null
+                        ? r.Output ?? r.Reason : $"{r.Reason}\n{r.Output}"))]),
         };
     }
 

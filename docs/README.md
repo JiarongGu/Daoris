@@ -28,7 +28,7 @@ review of a design before it was built.
 |`rebuild/00-loop-kit.md`|How a slice is built, checked and landed
 |`rebuild/02-agents.md`|Drivers (was Agents): the ACP transport, accounts, inquiry, the toolchain
 |`rebuild/03-copies.md`|Historical slots and merge proof. [Note 49](rebuild/49-layer-5.md#copies) covers the current Copies service
-|`rebuild/04-delivery.md`|Delivery: build, prove, land, return
+|`rebuild/04-delivery.md`|Historical delivery loop. [Note 49](rebuild/49-layer-5.md#delivery) covers the current Delivery service
 |`rebuild/05-lines.md`|Sessions (was Lines): facts, decisions, moves, permissions
 |`rebuild/06-work.md`|Historical asks, quests and casting. [Note 49](rebuild/49-layer-5.md#work) covers the current Work service
 |`rebuild/07-boundaries.md`|Boundaries between the units and the kernel's ports

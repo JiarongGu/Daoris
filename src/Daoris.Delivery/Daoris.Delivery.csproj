@@ -1,12 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="..\Rebuild.props" />
+  <Import Project="..\Banned.props" />
   <ItemGroup>
     <InternalsVisibleTo Include="Daoris.Delivery.Tests" />
   </ItemGroup>
   <ItemGroup>
-    <EmbeddedResource Include="Words.json" />
-  </ItemGroup>
-  <ItemGroup>
+    <ProjectReference Include="..\Daoris.Admission\Daoris.Admission.csproj" />
+    <ProjectReference Include="..\Daoris.Hal.Protocol\Daoris.Hal.Protocol.csproj" />
     <ProjectReference Include="..\Daoris.Kernel\Daoris.Kernel.csproj" />
     <ProjectReference Include="..\Daoris.Copies\Daoris.Copies.csproj" />
   </ItemGroup>

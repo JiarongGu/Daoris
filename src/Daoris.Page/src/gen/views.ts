@@ -263,8 +263,10 @@ export type SessionSection = "needsYou" | "active" | "earlier";
 export interface BoardTask {
   after?: Words;
   brief: string;
+  commit?: string;
   notes: BoardNote[];
   repository: string;
+  requirements?: BoardCheck[];
   role: string;
 }
 
@@ -458,6 +460,12 @@ export interface BoardNote {
   action?: Words;
   author: Words;
   text: string;
+}
+
+export interface BoardCheck {
+  detail?: string;
+  name: string;
+  state: Words;
 }
 
 export type DoorIs = "tool" | "mcp" | "plugin" | "own";

@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Daoris.Copies;
+using Daoris.Delivery;
 using Daoris.Kernel;
 using Protocol = Daoris.Runtime.Protocol.RuntimeProtocol;
 using static Daoris.Work.WorkService;
@@ -27,13 +28,22 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
     public ImmutableList<string> Children { get; internal init; } = [];
     public ImmutableList<string> WaitingFor { get; internal init; } = [];
     public ImmutableList<Note> Notes { get; internal init; } = [];
+    public string? Delivery { get; internal init; }
+    public string? Commit { get; internal init; }
+    public ImmutableList<Requirement> Requirements { get; internal init; } = [];
+    internal string? Builder { get; init; }
+    internal bool Automatic { get; init; }
+    internal long Verdict { get; init; }
     internal bool Settled => Holder is null && Status is "done" or "abandoned";
     internal bool Stopping { get; init; }
     internal long Claim { get; init; }
     internal string Checkout => FormattableString.Invariant($"{Id}-{Claim}");
     internal bool Fresh { get; init; }
     internal ImmutableList<Call> Owed { get; init; } = [];
-    internal string StartBrief => Brief + string.Concat(Notes.Reverse().Where(n => n.Action == "redirect")
+    internal string StartBrief => Brief + (Delivery == "fix"
+        ? "\n\nFix the failed checks below in this checkout. Commit the fix and report done to submit it again." : "")
+        + string.Concat(Notes.Reverse().Where(n => n.Action == "redirect" ||
+            Delivery == "fix" && n.Action is null)
         .Select(n => $"\n\n[{n.Author}]\n{n.Text}"));
     internal CopyLease? Copy { get; init; }
     internal string? ReturnTo { get; init; }
@@ -43,6 +53,8 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
 /// <summary>Work and the window fold the same small changes. The bus orders simultaneous edits.</summary>
 public sealed class Board
 {
+    public static IReadOnlySet<string> Watched { get; } = new HashSet<string>(Member.Publications)
+        { DeliveryService.Pinned, DeliveryService.Checked, DeliveryService.Finished };
     readonly Dictionary<string, BoardItem> items = [];
     public IEnumerable<BoardItem> Roots => items.Values.Where(t => t.Parent is null).OrderByDescending(t => t.Version);
     public BoardItem this[string id] => items[id];
@@ -72,6 +84,24 @@ public sealed class Board
             return opened.After is { } prior ? opened with { Status = "waiting", WaitingFor = [prior] } : opened;
         }
         var task = items[id];
+        if (change.Kind is DeliveryService.Pinned or DeliveryService.Checked or DeliveryService.Finished)
+        {
+            if (change.Re != task.Claim || task.Status != "checking") return task;
+            if (change.Kind == DeliveryService.Pinned)
+            {
+                var candidate = Read<Candidate>();
+                return task with { Commit = candidate.Commit, Requirements = [.. candidate.Checks.Select(check =>
+                    new Requirement(candidate.Commit, candidate.Tree, check, "pending"))] };
+            }
+            if (change.Kind == DeliveryService.Checked)
+            {
+                var result = Read<Requirement>();
+                var index = task.Requirements.FindIndex(r => r.Check == result.Check && r.Tree == result.Tree && r.Commit == result.Commit);
+                return index < 0 ? task : task with { Requirements = task.Requirements.SetItem(index, result) };
+            }
+            return task with { Delivery = change.Body, Verdict = seq, Owed = [],
+                Notes = change.Text is null ? task.Notes : task.Notes.Insert(0, new("service:delivery", change.Text)) };
+        }
         if (change.Kind == Noted)
         {
             var note = Read<Note>();
@@ -94,6 +124,7 @@ public sealed class Board
             Staffing => task with
             {
                 Status = "staffing", Stopping = false, Claim = change.Re!.Value, Fresh = task.Copy is null,
+                Automatic = change.Text == "fix",
                 Owed = [task.Copy is null ? new(seq, CopiesService.Take) : StartCall()],
             },
             Copied => task with { Copy = Read<CopyLease>(), Owed = [StartCall()] },
@@ -103,6 +134,11 @@ public sealed class Board
             Waiting => task with { Status = "waiting", WaitingFor = Read<ImmutableList<string>>() },
             Woken => task with { Status = task.Holder is null ? "ready" : "working", WaitingFor = [] },
             Changed => task with { Status = change.Body, WaitingFor = [] },
+            Checking => task with { Holder = null, Builder = change.Body, Status = "checking", Delivery = null, Verdict = 0,
+                Commit = null, Requirements = [], Owed = [new(seq, DeliveryService.Prove)] },
+            DeliveryService.Cancelled => task with { Status = "ready", Owed = [], Delivery = "stopped",
+                Requirements = [.. task.Requirements.Select(r => r.State is "running" or "pending"
+                    ? r with { State = "notRun", Reason = "Stopped by the person." } : r)] },
             Released => task with { Holder = null, Status = task.WaitingFor.IsEmpty ? "ready" : "waiting", Owed = [] },
             Returning => task with { Holder = null, Status = "returning", ReturnTo = change.Body, WaitingFor = [],
                 Owed = [new(seq, CopiesService.Return)] },

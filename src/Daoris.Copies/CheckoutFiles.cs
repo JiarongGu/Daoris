@@ -43,12 +43,15 @@ static class CheckoutFiles
     sealed record Declaration(Settings? Copies);
     sealed record Settings(string[]? Carry, string[]? Setup);
 
+    public static async Task<string?> DeclarationAsync(Programs programs, string repo, string head, CancellationToken ct) =>
+        (await programs.Git(repo, ct, "ls-tree", "--name-only", head, "--", "daoris.json")).Length == 0
+            ? null : (await programs.Git(repo, ct, "show", $"{head}:daoris.json")).TrimStart('\uFEFF');
+
     public static async Task PrepareAsync(Programs programs, CopyLease copy, CancellationToken ct)
     {
         var repo = copy.Repository;
-        if ((await programs.Git(repo, ct, "ls-tree", "--name-only", "HEAD", "--", "daoris.json")).Length == 0) return;
-        var text = await programs.Git(repo, ct, "show", "HEAD:daoris.json");
-        var settings = JsonSerializer.Deserialize<Declaration>(text.TrimStart('\uFEFF'), JsonSerializerOptions.Web)?.Copies;
+        if (await DeclarationAsync(programs, repo, "HEAD", ct) is not { } text) return;
+        var settings = JsonSerializer.Deserialize<Declaration>(text, JsonSerializerOptions.Web)?.Copies;
         if (settings?.Carry is { Length: > 0 } carry)
         {
             using var source = await programs.OpenAsync(repo, ct);

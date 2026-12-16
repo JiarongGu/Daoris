@@ -5,6 +5,7 @@ namespace Daoris.Copies;
 
 /// <summary>The main checkout's absolute Hal path, the task and a local branch name.</summary>
 public sealed record CopyRequest(string Repository, string Task, string Branch);
+public sealed record CandidateSource(string Commit, string Tree, string Head, string? Declaration);
 public sealed record CopyLease(string Id, string Repository, string Task, string Path, string? Branch, string Source, string Commit);
 public sealed record CopyUsage(long Bytes, long Budget);
 public sealed record CopyReturn(string Id, string? Save, string[] AtRisk, string? Pending = null);
@@ -20,17 +21,20 @@ public sealed class CopyClient(Handle caller)
     public static Message TakeRequest(CopyRequest ask, DateTimeOffset by, string? key = null) =>
         Request(CopiesService.Take, ask.Task, ask, key, by);
 
+    public Task<CandidateSource> CandidateAsync(CopyRequest ask, string line, string key, DateTimeOffset by, CancellationToken until) =>
+        Call<CandidateSource>(Request(CopiesService.Candidate, ask.Task, new { ask.Repository, ask.Task, ask.Branch, line }, key, by), until);
+
     public Task<CopyLease> ProofAsync(CopyRequest ask, string commit, string key, DateTimeOffset by, CancellationToken until) =>
         Call<CopyLease>(Request(CopiesService.Proof, ask.Task, new { ask.Repository, ask.Task, ask.Branch, commit }, key, by), until);
 
     /// <summary>The first answer releases the occupant before cleanup. Another call reports
     /// the last outcome and starts a new attempt if cleanup remains pending.</summary>
-    public Task<CopyReturn> ReturnAsync(string id, DateTimeOffset by, CancellationToken until) =>
-        Call<CopyReturn>(ReturnRequest(id, by), until);
+    public Task<CopyReturn> ReturnAsync(string id, DateTimeOffset by, CancellationToken until, string? key = null) =>
+        Call<CopyReturn>(ReturnRequest(id, by, key), until);
 
     /// <summary>Send this directly to receive the answer in the caller's usual read loop.</summary>
-    public static Message ReturnRequest(string id, DateTimeOffset by) =>
-        Request(CopiesService.Return, id, new { id }, null, by);
+    public static Message ReturnRequest(string id, DateTimeOffset by, string? key = null) =>
+        Request(CopiesService.Return, id, new { id }, key, by);
 
     public Task<CopyUsage> UsageAsync(DateTimeOffset by, CancellationToken until) =>
         Call<CopyUsage>(Request(CopiesService.Usage, "copies", new { }, null, by), until);

@@ -22,6 +22,13 @@ export function Board({ board, rows }: { board: Row; rows: ReadonlyMap<string, R
       </>}>
         <Box layout="stack" padding="start" tone="accent">
           <Paragraph lines>{task.brief}</Paragraph>
+          {task.commit && <Text tone="muted">{ui("candidate")} · {task.commit}</Text>}
+          {task.requirements?.map(check => {
+            const label = <><Text tone="strong">{check.name}</Text> <Text tone={check.detail ? "warning" : "state"}>{say(check.state)}</Text></>;
+            return <Box key={check.name} edge="top">
+              {check.detail ? <Fold summary={label}><Paragraph lines>{check.detail}</Paragraph></Fold> : label}
+            </Box>;
+          })}
           {task.notes.map((note, index) => <Box key={index} edge="top">
             {note.action && <Text tone="strong">{say(note.action)} </Text>}
             <Text tone="muted">{say(note.author)}</Text>

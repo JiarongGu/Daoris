@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Daoris.Copies;
+using Daoris.Delivery;
 using Daoris.Kernel;
 using Daoris.Runtime;
 using static Daoris.Runtime.Protocol.RuntimeProtocol;
@@ -23,6 +24,8 @@ public sealed partial class WorkService
         {
             CopiesService.Take => CopyClient.TakeRequest(new(task.Folder, task.Checkout, task.Branch), by),
             CopiesService.Return => CopyClient.ReturnRequest(task.Copy!.Id, by),
+            DeliveryService.Prove => new Message(call.Kind, task.Id) { Re = task.Claim,
+                Body = JsonSerializer.Serialize(new Submission(task.Repository, task.Folder, task.Copy!.Branch!, task.Branch, task.Builder!), Wire) },
             Start => StartRequest(task, call),
             _ => new Message(call.Kind, call.Session!) { Body = call.Text ?? "" },
         };
@@ -30,13 +33,13 @@ public sealed partial class WorkService
     }
 
     bool Cancelled(BoardItem task) => task.Stopping ||
-        !claims.TryGetValue(task.Id, out var claim) || claim.Read.Ended.IsCancellationRequested;
+        !task.Automatic && (!claims.TryGetValue(task.Id, out var claim) || claim.Read.Ended.IsCancellationRequested);
 
     async Task DispatchAsync(string id, long attempt, bool replay = false)
     {
         var task = board[id];
         if (task.Owed.Find(c => c.Id == attempt) is not { } call || InFlight(call)) return;
-        if (call.Kind == CopiesService.Return && writers.ContainsKey(id)) return;
+        if (call.Kind is CopiesService.Return or DeliveryService.Prove && writers.ContainsKey(id)) return;
         var prior = replay ? interrupted.GetValueOrDefault(id) : null;
         if (call.Staffing && prior is null && Cancelled(task))
         {
@@ -88,7 +91,12 @@ public sealed partial class WorkService
             await DispatchAsync(reply.Subject, reply.Re!.Value);
         else if (reply.Re is { } seq && active.TryGetValue(seq, out var sent) && reply.Kind != Kinds.Released)
         {
-            var service = sent.Call.Kind is CopiesService.Take or CopiesService.Return ? CopiesService.Member : RuntimeService.Member;
+            var service = sent.Call.Kind switch
+            {
+                CopiesService.Take or CopiesService.Return => CopiesService.Member,
+                DeliveryService.Prove => DeliveryService.Member,
+                _ => RuntimeService.Member,
+            };
             if (read.Message.From is null || read.Sender is { } sender && RuntimeService.From(sender) == ServicePrefix + service.Name)
             {
                 active.Remove(seq);
@@ -119,6 +127,9 @@ public sealed partial class WorkService
                 return;
             case CopiesService.Return when reply is { Kind: CopiesService.Done } && reply.Subject == task.Copy!.Id:
                 await RecordAsync(new(Returned, task.Id) { Re = call.Id });
+                return;
+            case DeliveryService.Prove when reply is { Kind: DeliveryService.Accepted } && reply.Subject == task.Id:
+                await RecordAsync(new(Cleared, task.Id) { Re = call.Id });
                 return;
             case Say or Stop when reply is { Kind: CarriedOut } && reply.Subject == call.Session:
                 await RecordAsync(new(Cleared, task.Id) { Re = call.Id, Body = "delivered" });

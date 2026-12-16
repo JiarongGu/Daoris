@@ -26,19 +26,19 @@ public sealed class DeliveryTests : IAsyncLifetime
     static readonly JsonSerializerOptions Wire = JsonSerializerOptions.Web;
     static readonly TimeSpan Lease = FakeClock.Lease;
     const string One = """{"checks":[{"name":"test","run":"verify","minutes":1}]}""";
-    readonly TaskCompletionSource waiting = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public async Task InitializeAsync()
+    public Task InitializeAsync() => Open();
+
+    async Task Open(params Condition[] rules)
     {
         kernel = Microkernel.Open(store, clock, new([.. new[] { "hal", "admission", "copies", "work", "delivery", "observer" }
-            .Select(name => Attrs.None.With("service", name))], [new(0, Effect.Allow, new("*", []))]), FakeClock.Retry, Lease);
+            .Select(name => Attrs.None.With("service", name))], [new(0, Effect.Allow, new("*", [])), .. rules]), FakeClock.Retry, Lease);
         Handle Member(int i) => kernel.Attach(kernel.Members[i]);
         programs = new(files) { Clock = clock };
         load = new(files, clock);
         var hal = await HalService.OpenAsync(Member(0), files, programs, load, 4, Lease, clock, Until);
         var platform = hal.RunAsync();
-        var admission = await AdmissionService.OpenAsync(Member(1), "/agent-home", Lease, clock, Until,
-            (_, why) => { if (why is not null) waiting.TrySetResult(); });
+        var admission = await AdmissionService.OpenAsync(Member(1), "/agent-home", Lease, clock, Until);
         others = Task.WhenAll(platform, admission.RunAsync());
         copies = Member(2);
         await copies.DeclareAndJoinAsync("copies", CopiesService.Member.Served, 10, Lease, until: Until);
@@ -67,14 +67,14 @@ public sealed class DeliveryTests : IAsyncLifetime
         bound.Dispose();
     }
 
-    async Task Submit(long claim, string task = "1")
+    async Task Submit(long claim, string task = "1", bool refused = false)
     {
         var answer = await work.CallAsync(new("delivery.prove@1", task)
         {
             Request = true, Key = $"submit/{claim}", Re = claim, Deadline = clock.Now + Lease,
             Body = JsonSerializer.Serialize(new { repository = "lib", folder = "/work", branch = $"daoris/{task}", line = "release", session = "builder" }),
         }, cancel: Until);
-        Assert.Equal("delivery.accepted@1", answer.Reply?.Message.Kind);
+        Assert.Equal(refused ? "delivery.refused@1" : "delivery.accepted@1", answer.Reply?.Message.Kind);
     }
 
     async Task<Read> Take(string kind)
@@ -122,7 +122,8 @@ public sealed class DeliveryTests : IAsyncLifetime
         {
             var next = observe.ReadAsync(Until);
             if (await Task.WhenAny(next, serving).WaitAsync(Until) == serving) await serving;
-            var message = Assert.IsType<Read>(await next).Message.Message;
+            var message = (await next)?.Message.Message ?? throw new TimeoutException(string.Join(" ", store.Broadcasts(0, long.MaxValue)
+                .TakeLast(15).Select(b => $"{b.Kind} {store.Get(b.Seq)?.Message.Text}")));
             if (message.Kind == "delivery.finished@1")
             {
                 Assert.Null(state);
@@ -215,7 +216,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         await Submit(11);
         await Pin();
         await Proof();
-        await waiting.Task.WaitAsync(Until);
+        await clock.UntilWaiting(clock.Now + AdmissionService.Beat, Until);
         clock.Now += TimeSpan.FromSeconds(50);
         blocker.Dispose();
         await running.Task.WaitAsync(Until);
@@ -245,6 +246,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         await Pin();
         await Proof();
         await running.Task.WaitAsync(Until);
+        await Fact("running");
         clock.Now += TimeSpan.FromMinutes(1);
         var failed = await Fact("failed");
         Assert.Contains("started", failed.Body);
@@ -264,6 +266,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         clock.Now += FakeClock.Retry;
         var pending = await Take(CopiesService.Proof);
         Assert.NotEqual(lost.Message.Message.Key, pending.Message.Message.Key);
+        await Submit(14, refused: true);
         await Submit(12, "2");
         var second = await Take("copies.candidate@1");
         await work.SendAdmittedAsync(new("task.cancelled@1", "1") { Re = 11 });
@@ -271,8 +274,138 @@ public sealed class DeliveryTests : IAsyncLifetime
         using var registration = pending.Ended.Register(() => withdrawn.TrySetResult());
         await withdrawn.Task.WaitAsync(Until);
         Assert.Contains("stop", (await Fact("notRun")).Body, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("stopped", (await Fact()).Body);
         await Answer(second, new { commit = "def", tree = "new", head = "tip", declaration = "{}" });
         Assert.Equal("readyToLand", (await Fact()).Body);
+    }
+
+    [Fact]
+    public async Task A_denied_group_end_is_owed_across_detachment_without_losing_the_failed_output()
+    {
+        await Close();
+        await Open(new Condition(0, Effect.Deny, new(HalProtocol.EndGroup, [])) { Expires = clock.Now + FakeClock.Retry });
+        programs.Register("verify", async (io, killed) =>
+        {
+            await io.Output.WriteAsync("line 41"u8.ToArray(), killed);
+            return 1;
+        });
+        await Submit(11);
+        await Pin();
+        await Proof();
+        await clock.UntilWaiting(clock.Now + TimeSpan.FromMilliseconds(100), Until);
+        await delivery.DisposeAsync();
+        await serving.WaitAsync(Until);
+        clock.Now += FakeClock.Retry;
+        await Start(kernel.Attach(delivery.Consumer));
+        await Return();
+        var outcome = await Fact();
+        Assert.Equal("fix", outcome.Body);
+        Assert.Contains("line 41", outcome.Text);
+        Assert.Single(store.Broadcasts(0, long.MaxValue), row => row.Kind == HalProtocol.Start);
+    }
+
+    [Fact]
+    public async Task An_interrupted_launch_cannot_certify_or_repeat_the_same_run()
+    {
+        programs.Register("verify", async (_, killed) =>
+        {
+            await new TaskCompletionSource().Task.WaitAsync(killed);
+            return 0;
+        });
+        await Submit(11);
+        await Pin();
+        await Proof();
+        await Fact("running");
+        await Close();
+        await InitializeAsync();
+        await Return();
+        Assert.Contains("Interrupted", (await Fact("notRun")).Body);
+        Assert.Equal("blocked", (await Fact()).Body);
+        await copies.DeclareAndJoinAsync("ending", ["delivery.finished@1"], false, Until);
+        await Submit(12);
+        await Pin();
+        Assert.Equal("blocked", (await Take("delivery.finished@1")).Message.Message.Body);
+        Assert.Single(store.Broadcasts(0, long.MaxValue), row => row.Kind == HalProtocol.Start);
+    }
+
+    [Fact]
+    public async Task A_stop_while_detached_returns_a_proof_handed_over_offline()
+    {
+        await Submit(11);
+        await Pin();
+        var take = await Take(CopiesService.Proof);
+        await delivery.DisposeAsync();
+        await serving.WaitAsync(Until);
+        await Answer(take, new CopyLease("late", "/work", "1", "/agent-home/copies/late", null, "daoris/1", "abc"));
+        await work.SendAdmittedAsync(new("task.cancelled@1", "1") { Re = 11 });
+        await copies.DeclareAndJoinAsync("ending", ["delivery.finished@1"], false, Until);
+        await Start(kernel.Attach(delivery.Consumer));
+        await Fact("notRun");
+        Assert.Equal("/agent-home/copies/late", await Return());
+        Assert.Equal("stopped", (await Fact()).Body);
+    }
+
+    [Fact]
+    public async Task A_new_kernel_replaces_a_waiting_proof_but_keeps_the_pinned_commit()
+    {
+        load.MemoryAvailable = 0;
+        using var blocker = await AdmissionService.AskAsync(work, new("program", "other", "lib", "busy"), clock.Now + Lease, Until);
+        await blocker.Granted.WaitAsync(Until);
+        await Submit(11);
+        await Pin();
+        var old = await Proof();
+        await clock.UntilWaiting(clock.Now + AdmissionService.Beat, Until);
+        await Close();
+        await InitializeAsync();
+        programs.Register("verify", (_, _) => Task.FromResult(0));
+        Assert.NotEqual(old, await Proof());
+        await Return();
+        Assert.Equal("readyToLand", (await Fact()).Body);
+        Assert.Single(store.Broadcasts(0, long.MaxValue), row => row.Kind == "copies.candidate@1");
+    }
+
+    [Fact]
+    public async Task A_malformed_pin_is_owed_again_and_a_new_commit_cannot_use_the_previous_pass()
+    {
+        await Submit(11);
+        var lost = await Take("copies.candidate@1");
+        await Answer(lost, new { });
+        await clock.UntilWaiting(clock.Now + TimeSpan.FromMilliseconds(100), Until);
+        clock.Now += FakeClock.Retry;
+        programs.Register("verify", (_, _) => Task.FromResult(0));
+        foreach (var commit in new[] { "abc", "def" })
+        {
+            if (commit == "def") await Submit(12);
+            await Pin(One, commit);
+            await Proof(commit);
+            await Return();
+            Assert.Equal("readyToLand", (await Fact()).Body);
+        }
+    }
+
+    [Fact]
+    public async Task A_running_stop_ends_the_group_before_a_refused_return_is_retried()
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        programs.Register("verify", async (_, killed) =>
+        {
+            started.SetResult();
+            await new TaskCompletionSource().Task.WaitAsync(killed);
+            return 0;
+        });
+        await Submit(11);
+        await Pin();
+        var proof = await Proof();
+        await started.Task.WaitAsync(Until);
+        await Fact("running");
+        await work.SendAdmittedAsync(new("task.cancelled@1", "1") { Re = 11 });
+        var back = await Take(CopiesService.Return);
+        Assert.Equal(0, programs.Alive);
+        await copies.Acknowledge(back.Receipt, new(CopiesService.Refused, back.Message.Message.Subject));
+        await clock.UntilWaiting(clock.Now + TimeSpan.FromMilliseconds(100), Until);
+        clock.Now += FakeClock.Retry;
+        Assert.Equal(proof, await Return());
+        Assert.Equal("stopped", (await Fact()).Body);
     }
 
     [Fact]

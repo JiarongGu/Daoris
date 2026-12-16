@@ -23,6 +23,7 @@
     <Compile Include="..\..\src\Daoris.Host\Wiring.cs" Link="Wiring.cs" />
     <Compile Include="..\..\src\Daoris.Copies\Member.cs" Link="CopiesMember.cs" />
     <Compile Include="..\..\src\Daoris.Work\Member.cs" Link="WorkMember.cs" />
+    <Compile Include="..\..\src\Daoris.Delivery\Member.cs" Link="DeliveryMember.cs" />
     <Compile Include="..\Daoris.Kernel.Tests\CommitStore.cs" Link="CommitStore.cs" />
     <Compile Include="..\Daoris.Kernel.Tests\Patience.cs" Link="Patience.cs" />
     <Using Include="Daoris.Kernel.Tests" />

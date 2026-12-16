@@ -12,5 +12,6 @@
     <ProjectReference Include="..\Daoris.Runtime\Daoris.Runtime.csproj" />
     <ProjectReference Include="..\Daoris.Views\Daoris.Views.csproj" />
     <ProjectReference Include="..\Daoris.Work\Daoris.Work.csproj" />
+    <ProjectReference Include="..\Daoris.Delivery\Daoris.Delivery.csproj" />
   </ItemGroup>
 </Project>

@@ -79,15 +79,30 @@ public sealed partial class WorkService
             families.Remove(family.Root);
             if (task.Holder == family.Root)
             {
-                var finished = task.Status == "abandoned" || task.Status == "done" && family.Successful;
-                await RecordAsync(finished ? new(Returning, id) { Body = task.Status } : new(Released, id));
+                await RecordAsync(task.Status switch
+                {
+                    "abandoned" => new(Returning, id) { Body = task.Status },
+                    "done" when family.Successful && !task.Stopping => new(Checking, id) { Re = task.Claim, Body = family.Root },
+                    _ => new(Released, id),
+                });
                 task = board.Find(id)!;
             }
             if (family.Writers != 0) return;
             writers.Remove(id);
         }
-        // The watch dispatches a new return. If it has already passed while
+        if (task.Status == "checking" && task.Delivery is { } decision)
+        {
+            await RecordAsync(decision switch
+            {
+                "fix" => new(Staffing, id) { Re = task.Verdict, Text = "fix" },
+                "readyToLand" => new(Returning, id) { Body = "done" },
+                "abandoned" => new(Returning, id) { Body = "abandoned" },
+                _ => new(Released, id),
+            });
+        }
+        // The watch dispatches a new proof or return. If it passed while
         // helpers were writing, the last helper's close releases it here.
-        if (!replay && task.ReturnTo is not null) await DispatchAsync(id, task.Owed.Single().Id);
+        else if (!replay && (task.ReturnTo is not null || task.Status == "checking") && task.Owed is [var call])
+            await DispatchAsync(id, call.Id);
     }
 }

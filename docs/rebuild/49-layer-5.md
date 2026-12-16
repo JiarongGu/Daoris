@@ -19,8 +19,8 @@ alone. Its requests stay callable under the caller's permissions.
 `copies` tree. The [board](../../src/Daoris.Work/Board.cs) folds the same task facts on
 the service and in [Home](46-thin-window.md#one-stream-of-rows). A change anywhere in
 a tree brings its root to the front, in bus order even at one clock reading. Each parent
-precedes its children, which stay in split order. Expand a task for its brief and
-attributed notes, newest first.
+precedes its children, which stay in split order. Expand a task for its brief, candidate,
+requirements and attributed notes, newest first. Expand a failed check for its output.
 
 Use the declarations in [Doors.json](../../src/Daoris.Work/Doors.json) in the
 [settings](39-configuration.md#the-settings) of a role that should see these tools.
@@ -33,13 +33,13 @@ a fresh key per operation and the JSON object as the body. Retry with the same k
 | Door | Arguments | Result |
 |---|---|---|
 | `act.open@1` | Logical `repository`, main checkout `folder` in Hal form, local source `branch`, `title`, `brief`, `role` and optional `workspace` | A ready task. Its id is the opening request's sequence as text. Equal titles are independent. |
-| `act.board@1` | `repository` | That repository's trees as one list. Each task gives its `parent`, `children`, predecessor `after`, outstanding `waitingFor`, status, holder and notes. |
+| `act.board@1` | `repository` | That repository's trees as one list. Each task gives its `parent`, `children`, predecessor `after`, outstanding `waitingFor`, status, holder, notes, candidate `commit`, `requirements` and `delivery` outcome. |
 | `act.claim@1` | `task` id | Starts the task's role in its copy. The new session holds the task. |
 | `act.status@1` | `task` and optional `status` | Read the task, or report `working`, `done` or `abandoned`. Sessions report on their own live claim. Abandonment is final for the holder. Completion requires every child to have settled. The person can also abandon a ready or waiting task without a holder. |
 | `act.note@1` | `task` and `text` | Append the words verbatim. The runtime's sender stamp identifies the author. |
 | `act.split@1` | `task`, nonempty `children` array of objects with `title`, `brief` and `role`, optional `ordered` boolean | Create the children together and return them in input order. Claim each separately. |
 | `act.wait@1` | `task` and optional nonempty array `tasks` of ids | Wait for the named tasks on the same board or, by default, all current direct children. Return the task immediately. |
-| `act.stop@1` | `task` and optional `subtree` boolean | Request a stop for each selected writer and cancel pending starts. Return the affected tasks. |
+| `act.stop@1` | `task` and optional `subtree` boolean | Request a stop for each selected writer and cancel pending starts and checks. Return the affected tasks. |
 | `act.redirect@1` | `task`, `text` and optional `subtree` boolean | Offer the person's words to the selected sessions and keep them for later starts. Return the affected tasks. |
 
 On `status`, `note`, `split` and `wait`, writers and helpers can omit `task` for their own claim.
@@ -51,8 +51,10 @@ even if Work replays the writer's end before taking the note.
   reuse it across stops, failures and restarts. Cancelling the first claim before a start succeeds returns its unused copy.
 - **Claim per session.** An accepted start holds the task until that session closes or
   stops. Helpers can delay the next writer or the return, never the release of the claim.
-- **Return per task.** A successful hand-back marked `done` or abandonment leaves the task
-  `returning` without a holder. Copies' first acceptance suffices even with cleanup pending.
+- **Return per task.** Commit on the task branch before reporting `done`. A successful close
+  after that report leaves the task `checking` without a holder. Wait for the last helper before
+  submitting the branch. Keep the copy through fixes. Only readiness to land or abandonment
+  makes a used copy `returning`. Copies' first acceptance suffices even with cleanup pending.
 
 One reader orders staffing against other edits. A `staffing` task excludes a second
 claim while other tasks can proceed. Name the checkout by task id and claim request
@@ -63,20 +65,21 @@ a finish releases the claim. The task stays waiting if dependencies remain and o
 becomes ready. Cancelling a later claim keeps the existing copy.
 
 Work's reader never awaits another service. The task records each [call](../../src/Daoris.Work/Calls.cs)
-it owes to Copies or Runtime. The watch orders dispatch behind earlier stops. The
+it owes to Copies, Runtime or Delivery. The watch orders dispatch behind earlier stops. The
 reader takes answers and kernel notices in bus order while the claim renews beside it.
 A refusal, timeout, unread request or failed send leaves the call owed. Work records
 the retry with a timer, then sends with a fresh deadline and key. The first failed
 offer to a session adds a note naming the session and reason.
 
 Commit a change with its answer. Replay rejoins an outstanding call by its recorded
-key so an accepted request keeps its answer. An interrupted claim can recover a take
+key so an accepted request keeps its answer. An interrupted caller's claim can recover a take
 or start already sent. It cannot initiate a new one. A committed start owns the task
 even if the caller withdrew. An unused copy's return leaves the task ready. A new
 kernel ends unfinished leased sessions and refuses stale starts.
 
 Put standing repository and role instructions in the [settings block](39-configuration.md#the-settings).
 At start Work sends the task's brief followed by later directions in the order received.
+For a fix it also sends the notes, including Delivery's findings.
 The first successful preparation pins the instructions and brief separately, ahead of
 any early messages. Moves and resumes
 keep the recorded instructions, and helpers inherit them with a brief of their own.
@@ -127,8 +130,9 @@ For a redirect, Work sends the exact text to the holder and each live helper thr
 The Work reply confirms the request. The runtime owns the [offer and queue](41-runtime.md#mid-turn-offers)
 and the driver owns [live steering](45-codex-driver.md#steering). Keep
 [`ask` and `hand_back`](41-runtime.md#inputs-between-turns) unchanged. Agents
-have no `say` door. Delivery's program checks and role requirements remain for
-slices 8 and 9 respectively.
+have no `say` door. A stop during checks withdraws the submission and publishes
+`task.cancelled@1` for that claim in one commit. Work keeps the task ready for another
+claim. A late verdict for the stopped attempt cannot start a fix or return the task's copy.
 
 ### Admission and accounts
 
@@ -150,12 +154,13 @@ wakes each waiter when idle. Another limit gives them one next probe time.
 
 [Copies](../../src/Daoris.Copies/CopiesService.cs) owns worktrees, saves and the disk
 budget. Use [CopyClient](../../src/Daoris.Copies/CopyClient.cs) on the caller's handle.
-The four requests take JSON bodies and answer `copies.done@1` with the result or
+The five requests take JSON bodies and answer `copies.done@1` with the result or
 `copies.refused@1` with the reason. A creation key identifies one attempt across restarts.
 
 | Request | Input | Result |
 |---|---|---|
 | `copies.take@1` | Main checkout in Hal's path form, task id and local source branch | A locked worktree on a new `daoris/<task id>` branch at the resolved tip |
+| `copies.candidate@1` | Main checkout, task id, task `branch` and destination `line` | Candidate commit and tree, destination head and the declaration read at that exact head, null when absent |
 | `copies.proof@1` | Same fields plus the full commit id on the named branch | A separate locked worktree detached at that commit. Returning it leaves the source branch alone |
 | `copies.return@1` | Occupant id from either lease | Release with cleanup pending. A repeated return reports the last save ref, ignored paths at risk and any pending reason, and retries unfinished cleanup |
 | `copies.usage@1` | `{}` | Bytes held and the budget in bytes |
@@ -221,7 +226,7 @@ snapshot readers and window rows have no job in this slice.
 
 ## Delivery
 
-Delivery carries one candidate through the requirements in the committed `daoris.json` read
+[Delivery](../../src/Daoris.Delivery/DeliveryService.cs) carries one candidate through the requirements in the committed `daoris.json` read
 at the head of the destination line. The candidate identifies the change independently of
 that head. All requirements are owed. Admission may run them in any order. Checks and readers
 use proof copies at the candidate, separate from the builder's copy. Each reader is the
@@ -231,6 +236,69 @@ sole writer of its proof copy.
 |---|---|
 | `run` | The declared program passes on the candidate tree. Record the requirement, tree id and result together. |
 | `role` | Work starts a separate session of the supervising role for each requested reading. Every reading must pass. |
+
+### Program requirements (slice 8, built)
+
+Slice 8 handles only `run`. Role requirements belong to slice 9 and Land to slice 10.
+Ready to land here means every declared program passed. No reader, merge, push or land
+command runs. The person's two reviews before landing still apply.
+
+Work sends a keyed `delivery.prove@1` request with the task id as subject and the claim
+sequence as `re`. The body gives logical `repository`, main checkout `folder`, task copy
+`branch`, source branch as destination `line` and builder `session`. Delivery accepts only
+Work. It commits `delivery.opened@1` with `delivery.accepted@1`, or answers
+`delivery.refused@1`. A second claim on that task waits for the previous submission
+to finish cleanup. Other tasks can proceed. Acceptance transfers the obligation. Work and Home follow the
+subsequent facts on the same task and claim.
+
+1. Ask Copies for the [candidate](#copies). Read the line by branch even if the main
+   checkout has another branch checked out. Only the committed declaration there can
+   select programs. A missing file declares no checks. Require distinct nonblank names
+   and one of `run` and `role`. A malformed declaration blocks delivery with a diagnostic.
+   For example, `{"checks":[{"name":"unit","run":"dotnet test","minutes":5}],"delivery":{"tries":2}}`
+   gives the builder two attempts including the original. The defaults are 15 minutes
+   per program and three attempts. Give a positive whole number of minutes up to
+   23,860 so even the longest squeezed grant fits the timer.
+2. Commit `delivery.candidate@1` with both commits, the tree and all program requirements.
+   Start every missing proof independently. Reuse recorded results within a task for the
+   same commit, tree, name, command and minutes. A moved destination head alone leaves
+   the evidence valid. A fresh submission always reads the destination again.
+3. Take a separate detached proof for each missing check. Ask
+   [admission](50-admission.md) as a program under the requirement name, repository and
+   builder session. Start the grant's bound at admission. Open and track one Hal group,
+   start the executable in the proof, close stdin and drain both output pipes concurrently.
+   Preserve quoted arguments without invoking a shell. End the group on every path.
+   Commit the result before waiting for cleanup. Only a successful run with a complete
+   final reading and positive elapsed time teaches admission.
+4. `delivery.check@1` gives the commit, tree, requirement and state together. Home shows
+   pending, running, passed, failed with the output of both pipes, or not run with the
+   reason. A timeout kills the group and fails the check. An unavailable executable
+   blocks delivery. Wait for every check and proof return before `delivery.finished@1`.
+   A failure sends Work findings from all unsuccessful checks, including log tails.
+   Work starts a fresh session of the same role in the existing checkout. The verdict
+   authorizes the start across restart. Report `done` and close again to submit the fix.
+   At the attempt limit Work abandons the task with the findings from each attempt in its
+   notes. On success the task settles as `done` with `delivery` set to `readyToLand`.
+
+The taking group never waits on another service. The [worker](../../src/Daoris.Delivery/Requirements.cs)
+retries unpaid calls with fresh deadlines after a recorded failure and backoff. Stop
+withdraws pending work and admission tickets. Ending groups and returning handed-off proofs
+remain owed. A reattached reader rejoins keyed copy requests, including a hand-off that
+beat a stop. A new kernel sweeps consumer leases, so get a fresh proof for an unstarted
+check. A recorded launch without an outcome is uncertain. End its group and report
+the interruption as not run. Require changed inputs before trying it again.
+
+From frozen Delivery keep the declaration checks to reject ambiguous policy, the
+double-quote splitter to preserve argv, the 15-minute default to bound an unbudgeted
+program, and the final 40 lines for a usable fix brief. Keep the full failed output in
+the bus record. This follows [Orca's log tail and bounded process tree](../entries/orca-index.md)
+without importing its pull request flow or fixed slots. Copies already owns Git. Hal,
+admission and Work own processes, capacity and sessions. The old Git library, setup
+editor, scheduler, step judge, file logs, builder check tool, reader, routes, landing
+loop, rows and catalogue leave with that program. Views and Page render the board.
+Record version 10 changes the subscriptions. Older builds over a purged store are unsupported.
+
+### Role requirements (slice 9, planned)
 
 This repository requires two readings (D35). Its `role` requirement will ask for both in
 one entry of `checks` in `daoris.json`.
@@ -304,7 +372,7 @@ repositories and the code that briefs need.
 5. Copies (built). Task and proof worktrees, return with saves and an at-risk report, measured disk budget.
 6. Work's board (built). Repository tasks, session claims, status, attributed notes, copy return and the Home board.
 7. Split and wait with steering (built). Ordered or independent children, event-driven wakes, task and subtree controls on the bus, and the tree on Home.
-8. Delivery's `run` requirements.
+8. Delivery's `run` requirements (built). Admitted programs in proof copies, evidence on the board and fixes in the task copy.
 9. Role requirements.
 10. Land, including generated globs, records by row id and proof of landing.
 11. The record reader and the retrospective.

@@ -8,7 +8,7 @@ namespace Daoris.Copies;
 /// Only the committed hand-off leaves a copy in the caller's care.</summary>
 public sealed partial class CopiesService
 {
-    sealed record Request(string Repository, string Task, string Branch, string? Commit);
+    sealed record Request(string Repository, string Task, string Branch, string? Commit, string? Line);
     sealed record Release(string Id);
     sealed record Occupant(CopyLease Copy, string? Identity = null, CopyReturn? Return = null, TimeSpan? Creation = null,
         long? Holder = null, bool TaskOwned = false);
@@ -90,7 +90,17 @@ public sealed partial class CopiesService
                         await CreateAsync(read, ct);
                         continue;
                     }
-                    if (message.Kind == Return && JsonSerializer.Deserialize<Release>(message.Body, Wire) is { Id.Length: > 0 } give)
+                    if (message.Kind == Candidate && JsonSerializer.Deserialize<Request>(message.Body, Wire)
+                        is { Repository.Length: > 0, Branch.Length: > 0, Line.Length: > 0 } source)
+                    {
+                        var repo = source.Repository;
+                        var commit = await trees.ResolveAsync(repo, source.Branch, null, ct);
+                        var head = await trees.ResolveAsync(repo, source.Line, null, ct);
+                        var tree = await programs.Git(repo, ct, "rev-parse", "--verify", $"{commit}^{{tree}}");
+                        reply = Answer(message.Subject, new CandidateSource(commit, tree, head,
+                            await CheckoutFiles.DeclarationAsync(programs, repo, head, ct)));
+                    }
+                    else if (message.Kind == Return && JsonSerializer.Deserialize<Release>(message.Body, Wire) is { Id.Length: > 0 } give)
                     {
                         var report = await ReleaseAsync(give.Id);
                         reply = Answer(message.Subject, report);

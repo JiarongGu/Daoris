@@ -5,6 +5,7 @@
   "core": [
     "kernel",
     "work",
+    "delivery",
     "hal-protocol",
     "hal-service",
     "admission",
@@ -292,7 +293,9 @@
       "id": "delivery",
       "references": [
         "kernel",
-        "drivers",
+        "hal-protocol",
+        "hal-service",
+        "admission",
         "copies"
       ],
       "paths": [
@@ -333,6 +336,7 @@
         "hal-service",
         "configuration",
         "runtime",
+        "delivery",
         "copies"
       ],
       "paths": [
@@ -370,6 +374,7 @@
       "references": [
         "kernel",
         "copies",
+        "delivery",
         "work",
         "hal",
         "hal-windows",

@@ -15,6 +15,8 @@
     <Project Path="src/Daoris.Copies/Daoris.Copies.csproj" />
     <Project Path="tests/Daoris.Copies.Tests/Daoris.Copies.Tests.csproj" />
     <Project Path="tests/Daoris.Copies.Windows.Tests/Daoris.Copies.Windows.Tests.csproj" />
+    <Project Path="src/Daoris.Delivery/Daoris.Delivery.csproj" />
+    <Project Path="tests/Daoris.Delivery.Tests/Daoris.Delivery.Tests.csproj" />
     <Project Path="src/Daoris.Configuration/Daoris.Configuration.csproj" />
     <Project Path="tests/Daoris.Configuration.Tests/Daoris.Configuration.Tests.csproj" />
     <Project Path="src/Daoris.Runtime.Protocol/Daoris.Runtime.Protocol.csproj" />

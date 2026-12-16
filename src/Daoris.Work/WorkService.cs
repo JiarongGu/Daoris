@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Daoris.Configuration;
 using Daoris.Copies;
+using Daoris.Delivery;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
 using Daoris.Runtime;
@@ -28,12 +29,12 @@ public sealed partial class WorkService
         var service = new WorkService(new(handle, clock, lease, TimeSpan.FromMilliseconds(100)));
         const string watch = "work.facts";
         service.replayThrough = await service.writes.RetryAsync(() => handle.DeclareAndJoinAsync(watch,
-            [.. Member.Publications, Requested, Closed, Became, CopiesService.Take, Start], fromStart: true, until), until);
+            [.. Board.Watched, Requested, Closed, Became, CopiesService.Take, Start], fromStart: true, until), until);
         while (await handle.ReadThroughAsync(watch, service.replayThrough).WaitAsync(until) is { } read)
         {
             var message = read.Message.Message;
             if (message.Kind is CopiesService.Take or Start) service.Remember(read.Message);
-            else if (Member.Publications.Contains(message.Kind))
+            else if (Board.Watched.Contains(message.Kind))
             {
                 service.Fold(message, read.Message.Seq);
                 service.Track(message, read.Message.From);
@@ -72,7 +73,12 @@ public sealed partial class WorkService
                 {
                     if (message.Kind is Requested or Closed or Became && Observe(SessionFact.Read(message), read.Pos) is { } id)
                         await SettleAsync(id);
-                    else if (message.Kind is Staffing or Copied or Offered or Returning)
+                    else if (message.Kind is DeliveryService.Pinned or DeliveryService.Checked or DeliveryService.Finished)
+                    {
+                        Fold(message, read.Message.Seq);
+                        if (message.Kind == DeliveryService.Finished) await SettleAsync(message.Subject);
+                    }
+                    else if (message.Kind is Staffing or Copied or Offered or Returning or Checking)
                         await DispatchAsync(message.Subject, read.Message.Seq);
                 }
                 else if (!read.Request) await NoticeAsync(read);

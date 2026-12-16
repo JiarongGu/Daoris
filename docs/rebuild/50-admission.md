@@ -15,8 +15,9 @@ If the answer fails, the taker retires the ticket and gives the take back at onc
 If shutdown closes the queue before the ticket reaches it, the taker retires it.
 One loop applies arrivals, releases, samples and beats in posting order while the
 taker keeps answering. A caller can await `FirstLook` for the initial decision or
-load fault, or keep doing other work while awaiting `Granted`. Each program check
-will use its own key and minutes. Its time to run starts at the grant.
+load fault, or keep doing other work while awaiting `Granted`. Each [program check](49-layer-5.md#delivery)
+uses its declared name as cost key, the task repository and the builder session.
+Its run bound starts at the grant and uses the adjusted minutes.
 
 The ticket holds the demand, the estimate fixed at grant and the live group names.
 Grant and withdrawal compete for the same pending ticket. If disposal wins,
@@ -100,6 +101,12 @@ ahead, available and needed MiB or processors. A delayed history watch can join 
 wait already in progress. A new stream starts with no old readings.
 
 ## What survives
+
+[Delivery](../../src/Daoris.Delivery/Programs.cs) tracks the program's Hal group from
+opening to settlement. After recording the outcome and ending the group, teach the
+peak bytes and processor seconds per elapsed second only on a pass with a final
+reading. Measure from group open through group end, excluding the result write.
+The ticket wait and proof copy preparation are outside the sample.
 
 [RunMachine](../../src/Daoris.Runtime/RunMachine.cs) tracks each group as it opens.
 It sums its own run's final peaks and processor times from `group.end@1` and
