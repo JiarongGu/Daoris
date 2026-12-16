@@ -172,7 +172,8 @@ the session. Refusal lets the agent continue.
 in either order. A kernel word settles its card. Otherwise show the choice pending rejudgment.
 Another card for that gate supersedes the pending answer. Eviction releases only its own gate link.
 Show the actual verdict, including another ask or denial after Once. The separate grant records scope
-and whether it took effect, even on withdrawal. A late reply advances evidence without reordering
+and whether reload confirmed it in force, even on withdrawal. Show an unconfirmed effect when
+that check fails. A late reply advances evidence without reordering
 endings. Home shows the latest receipt. A session keeps pending answers and eight resolutions,
 newest beside the draft and older ones under Session evidence.
 

@@ -354,13 +354,14 @@ offered answer and scope pairs to draw buttons and judge a press. An absent choi
   `allow` only if the final declaration matches both fields. Otherwise the ordinary cells still apply.
   If the door asks again, the card includes the earlier declaration, even for equivalent globs
   such as `act.*` and `act.**`. That explanation leaves the profile hash unchanged.
-  When reload returns, configuration commits `config.grant@1` and the gate acknowledgement in
+  After writing the file, configuration prepares `config.grant@1` with `inForce` false.
+  Only a successful reload that confirms the session allows the approved declarations
+  sets it true. If reload throws, the grant and the gate answer report the failure.
+  Configuration commits the grant evidence and the gate acknowledgement in
   [one kernel unit](../../src/Daoris.Kernel/Unit.cs). A record failure loses both, with no retry.
   If the ask ended during reload or the kernel refuses the unit, configuration sends the grant evidence
   alone once, then acknowledges the take as usual. The evidence names the window card in `re`, the scope
-  in `grant` and whether reload succeeded and the session allows those declarations in `inForce`.
-  A later reload leaves the receipt intact. A reload that throws yields no result to report, so
-  configuration answers the gate alone.
+  in `grant` and the result of that check in `inForce`. A later reload leaves the receipt intact.
   If Daoris crashes between the grants-file write and the unit, the next start loads the grant from disk.
   The [kernel](../../src/Daoris.Kernel/Takes.cs) interrupts the started gate take and refuses the held act.
   The receipt shows Always without the effect. No new card appears for that ask.

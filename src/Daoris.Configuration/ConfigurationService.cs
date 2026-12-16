@@ -17,7 +17,7 @@ public sealed class ConfigurationService
     /// <summary>What a reload tells: what is in force changed since it was last told, its body as `config.loaded@1`'s with the cause and each file that
     /// differs whole.</summary>
     public const string Changed = "config.changed@1";
-    /// <summary>A grant written from a window card (Re), its scope and whether the reload applied it to the session.</summary>
+    /// <summary>A grant written from a window card (Re), its scope and whether reload confirmed it in force for the session.</summary>
     public const string Grant = "config.grant@1";
     /// <summary>The runtime's requests, each carrying its session's id (`session`, a text) and attempt (`attempt`, a number), a prepare its role and its
     /// place (`role`, `workspace`, and `repository` or `room`), requested cast and `except` account names. Answers: prepared, its body <see cref="Given"/>; released; or refused, its text
@@ -307,20 +307,29 @@ public sealed class ConfigurationService
             try
             {
                 await settings.GrantAsync(grant, asked.Session!.Role, asked.Declarations).ConfigureAwait(false);
-                try
+                evidence = new Message(Grant, ask.Message.Message.Subject)
                 {
-                    var loaded = await ReloadAsync($$"""{"is":"grant","ask":{{ask.Message.Seq}}}""").ConfigureAwait(false);
-                    evidence = new Message(Grant, ask.Message.Message.Subject)
-                    {
-                        Re = answer.Seq,
-                        Attrs = Attrs.None.With("grant", grant.Name).With("inForce", loaded && sessions.InForce(asked) ? "true" : "false"),
-                    };
-                }
-                catch (Exception) { } // A thrown reload gives no result to report. Still answer the ask.
+                    Re = answer.Seq,
+                    Attrs = Attrs.None.With("grant", grant.Name).With("inForce", "false"),
+                };
             }
             catch (Exception e) when (e is FormatException or HalFault)
             {
                 text = $"the grant could not be written at {grant.Name}: {e.Message}";
+            }
+            if (evidence is not null)
+            {
+                try
+                {
+                    var loaded = await ReloadAsync($$"""{"is":"grant","ask":{{ask.Message.Seq}}}""").ConfigureAwait(false);
+                    if (loaded && sessions.InForce(asked))
+                        evidence = evidence with { Attrs = evidence.Attrs.With("inForce", "true") };
+                }
+                catch (Exception e)
+                {
+                    text = $"the grant was written at {grant.Name} but reload failed: {e.Message}";
+                    evidence = evidence with { Text = text };
+                }
             }
         }
         if (answering is not null) await Answering(ask, answering, text, effect, evidence).ConfigureAwait(false);

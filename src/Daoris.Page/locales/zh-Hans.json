@@ -79,7 +79,7 @@
   "take": "卡片版本",
   "views.allowedOnce": "已允许一次",
   "views.allowedAlways": "已设为在 {scope} 中始终允许",
-  "views.grantInactive": "授权已保存到 {scope}，当时未生效",
+  "views.grantInactive": "授权已保存到 {scope}，尚未确认生效",
   "views.askedAgain": "仍需另一次批准",
   "views.scheduled": "已排期",
   "views.unread": "无人可接收此请求",
