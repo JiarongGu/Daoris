@@ -396,6 +396,7 @@ export interface Ran {
   effort?: string;
   model?: string;
   provider: string;
+  reroutedFrom?: string;
 }
 
 export interface AccountUsed {

@@ -186,8 +186,9 @@ local acceptance. A `userMessage` item whose `clientId` matches the start's `cli
 establishes `Ran`. The thread reply supplies `model` and `reasoningEffort` for the first
 turn. Take `model` and `effort` from `thread/settings/updated` for the active turn or,
 while idle, the next turn. Each settings report replaces the pair. A null effort clears
-any earlier effort on that turn. A reroute changes the active model. Publish refinements only
-after confirmation. Clear both fields at turn end so a later silent turn reads unreported.
+any earlier effort on that turn. A reroute changes the active model. Carry its source
+in `reroutedFrom` on the next `Ran`, even when it precedes the first user echo. Publish
+only after confirmation. Clear the model and effort at turn end so a later silent turn reads unreported.
 A `turn/start` reply missing `turn.id` ends that turn as `providerFailed`. The codec
 refuses an item before the reply, even after `turn/started`. In all eight
 [recorded turns](#the-first-recording) the reply arrived before both notifications.
@@ -273,8 +274,9 @@ Check `last` independently before reading the cumulative total. Only consistent
 counts paired with a positive `modelContextWindow` report `last.totalTokens` as
 `Fill`. This capacity drives
 [runtime planning](41-runtime.md#compaction) even without a model catalogue. A change of
-observed work model retires both counts. The first reported name resolves the cast's alias.
-Only that model can fall back to the catalogue window without a new snapshot.
+observed work model retires both counts. Only a first observation without a reroute
+resolves the cast's alias. After a reroute, use the observed model's catalogue window
+or the [smallest known window](41-runtime.md#context) until the next measurement.
 
 Read `account/rateLimits/read` at open and follow `account/rateLimits/updated` for `Quota`
 per window. A sparse update replaces only the windows it names in its bucket.

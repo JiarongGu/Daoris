@@ -78,7 +78,8 @@ The image behind the startup colour warning in that run is not a Daoris asset.
 Pick a folder, enter `builder`, preview and start with a brief. Saved edits reload. Preview again
 to see them. [Prepared attempts](44-limits.md#which-account-runs) retain their cast and account.
 With no desktop catalogue Codex checks the explicit model. Show fill alone until Codex reports
-capacity. The runtime subtracts its reserve for planning.
+capacity. The runtime subtracts its reserve for planning and keeps the [smallest known
+window](41-runtime.md#context) as a fallback after a reroute.
 
 ## One stream of rows
 
@@ -108,7 +109,7 @@ timeout or refusal needs another open before changes can apply. Coalesce renders
 | Row | What the person can inspect |
 |---|---|
 | Session | Brief, folder, parent, state, latest entry and inputs beyond the tail. Ignore shortened copies made by compaction. A work run updates the cast. A summary leaves it alone. |
-| Attempt and run | Effective hashes on [opening](41-runtime.md#following-one-session), cast, pin, launch and exit. A directly opened helper has no separate hashes. A move shows the combined settings. Parking clears the resident opening from the header. |
+| Attempt and run | Effective hashes on [opening](41-runtime.md#following-one-session), cast, pin, launch and exit. A work run shows live fill until a model change, compaction or close restores the opening estimate. A directly opened helper has no separate hashes. A move shows the combined settings. Parking clears the resident opening from the header. |
 | Turn | Requested cast and [observed provider, model, effort and usage](45-codex-driver.md#reading-the-stream). Missing observations read *Unreported*. |
 | Conversation | First appearance orders entries. Completed or partial text replaces the first fragment in place. A stopped summary drops its stream. Trimming [context](41-runtime.md#context) leaves the transcript intact. |
 | Delivery | A [mid-turn receipt](45-codex-driver.md#steering) distinguishes acceptance by the running turn from delivery in a later turn. An explicit miss reads queued until delivery. An unanswered offer reads unconfirmed at the deadline or run close. A late receipt updates the same row. A session close marks queued inputs undelivered. Compaction preserves receipts. |

@@ -99,14 +99,22 @@ public sealed record Session(string Id)
     internal bool NeedsConsumer => Serves || !Questions.IsEmpty || HasChildren || Limits.Wait is not null;
     internal bool CanRelease => !Resident && Listening && !NeedsConsumer && !Busy;
     public Report.Ran? Ran { get; init; }
-    internal Report.Fill? Live { get; init; }
+    public Report.Fill? Live { get; internal init; }
     // Work evidence survives turn end and reopening the same cast. A summary has its own window.
     string? WorkModel { get; init; }
-    string? CatalogueModel { get; init; }
+    bool Rerouted { get; init; }
     int? Capacity { get; init; }
+    int? SmallestWindow { get; init; }
     internal SessionFact.RunOpened? LastWork => Runs.LastOrDefault(r => r.Summary is null);
-    internal int? LimitFor(Cast cast, int reserve, int? catalogueWindow) => LastWork?.Cast != cast ? catalogueWindow - reserve
-        : (Capacity ?? (WorkModel == CatalogueModel ? catalogueWindow : null)) - reserve;
+    internal int? LimitFor(Cast cast, int reserve, Card? card)
+    {
+        var same = LastWork?.Cast == cast;
+        if (same && Capacity is { } measured) return measured - reserve;
+        if (!same || !Rerouted) return card?.Resolve(cast.Model)?.Window - reserve;
+        var window = card?.Resolve(WorkModel)?.Window
+            ?? (card?.Models ?? []).Select(m => m.Window).Append(SmallestWindow).Min();
+        return window - reserve;
+    }
     public ImmutableList<string> Fragments { get; init; } = [];
     public ImmutableDictionary<ActId, OpenAct> Open { get; init; } = ImmutableDictionary<ActId, OpenAct>.Empty;
     public string? Result { get; init; }
@@ -153,7 +161,10 @@ public sealed record Session(string Id)
             Limits = s.Limits.Start(s.EntryAt(t.Input).Kind == Entry.Reset),
         },
         ({ } s, SessionFact.TurnRan r) => s.Observe(s.Refine(r.Ran, r.FullTier)),
-        ({ } s, SessionFact.Filled f) => s.Summarising ? s : s with { Live = f.Live, Capacity = f.Live.Window },
+        ({ } s, SessionFact.Filled f) => s.Summarising ? s : s with
+        {
+            Live = f.Live, Capacity = f.Live.Window, SmallestWindow = Math.Min(s.SmallestWindow ?? f.Live.Window, f.Live.Window),
+        },
         ({ } s, SessionFact.Compacted) => s with { Live = null, Resume = null, Covered = [] },
         ({ } s, SessionFact.Trimmed t) => s.Trim(t),
         ({ } s, SessionFact.Limited hit) => s with { Limits = s.Limits with { Reported = hit } },
@@ -245,7 +256,7 @@ public sealed record Session(string Id)
         {
             Resident = true, Run = opening.Run, Runs = Runs.Add(opening), Live = null, OpeningWork = false, ExitWaitRun = null,
             Capacity = keepWindow ? Capacity : null, WorkModel = keepWindow ? WorkModel : null,
-            CatalogueModel = keepWindow ? CatalogueModel : null,
+            Rerouted = keepWindow && Rerouted, SmallestWindow = keepWindow ? SmallestWindow : null,
             Limits = Limits.Open(opening),
             Resume = opening.Summary is null ? opening : null,
             Covered = opening switch
@@ -309,10 +320,10 @@ public sealed record Session(string Id)
     Session Observe(Report.Ran ran)
     {
         var next = this with { Ran = ran };
-        if (Summarising || ran.Model is null || WorkModel == ran.Model) return next;
-        // The first reported name resolves the cast, which may itself be an alias.
-        return WorkModel is null ? next with { WorkModel = ran.Model, CatalogueModel = ran.Model }
-            : next with { WorkModel = ran.Model, Capacity = null, Live = null };
+        if (Summarising || ran.Model is null) return next;
+        if (ran.ReroutedFrom is null && (WorkModel is null || WorkModel == ran.Model))
+            return next with { WorkModel = ran.Model };
+        return next with { WorkModel = ran.Model, Rerouted = true, Capacity = null, Live = null };
     }
 
     Report.Ran Refine(Report.Ran evidence, bool fullTier) => evidence with

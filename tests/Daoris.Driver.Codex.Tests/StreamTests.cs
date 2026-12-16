@@ -90,7 +90,7 @@ public sealed class StreamTests : Rows
         Assert.Empty(Item(confirmed.State, User("client")).Reports);
         var routed = Codec.Read(confirmed.State, Event("ModelReroutedNotification",
             new { threadId, turnId, fromModel = "actual", toModel = "replacement", reason = "highRiskCyberActivity" }));
-        Assert.Equal(new Ran(7, "codex", null, "replacement", "medium"), Assert.Single(routed.Reports));
+        Assert.Equal(new Ran(7, "codex", null, "replacement", "medium") { ReroutedFrom = "actual" }, Assert.Single(routed.Reports));
         var next = Codec.Turn(End(routed.State).State, 8, new(2, Entry.Message, "again"), "next");
         Assert.Equal("again", Request(next, "TurnStartParams").GetProperty("input")[0].GetProperty("text").GetString());
         var late = Codec.Say(next.State, 7, new(3, Entry.Message, "late"), "late");

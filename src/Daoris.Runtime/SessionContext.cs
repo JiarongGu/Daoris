@@ -14,7 +14,7 @@ static class SessionContext
         {
             Entries = window.Items.Select(Describe),
             window.Fill,
-            Limit = last is null ? null : session.LimitFor(last.Cast, reserve, describe(last.Cast)?.Resolve(last.Cast.Model)?.Window),
+            Limit = last is null ? null : session.LimitFor(last.Cast, reserve, describe(last.Cast)),
             session.Live,
             session.ExitWait,
             Waiting = session.Waiting.Select(n => Describe(Window.Native(session.Entries[n - 1]))),

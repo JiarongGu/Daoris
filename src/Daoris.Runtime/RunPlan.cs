@@ -33,7 +33,7 @@ public abstract record RunPlan
     {
         if (card.Resolve(cast.Model) is not { } model) return null;
         cast = cast with { Model = model.Name };
-        return (cast, session.LimitFor(cast, reserve, model.Window));
+        return (cast, session.LimitFor(cast, reserve, card));
     }
 
     public static RunPlan Decide(Session session, Card card, Given given, int reserve, Do.Open? request = null)

@@ -96,6 +96,7 @@ public sealed partial class Codec
                         break;
                     case "thread/compacted": Compacted(); break;
                     case "model/rerouted":
+                        Current = Current with { ReroutedFrom = p.Name("fromModel") };
                         Observe(p.Name("toModel"), state.Effort);
                         break;
                     case "error":
@@ -130,7 +131,11 @@ public sealed partial class Codec
         if (state.Turn is { Confirmed: true }) Evidence();
     }
 
-    void Evidence() => reports.Add(new Ran(Current.Number, "codex", null, state.Model, state.Effort));
+    void Evidence()
+    {
+        reports.Add(new Ran(Current.Number, "codex", null, state.Model, state.Effort) { ReroutedFrom = Current.ReroutedFrom });
+        Current = Current with { ReroutedFrom = null };
+    }
 
     void Compacted()
     {

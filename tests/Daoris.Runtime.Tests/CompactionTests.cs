@@ -125,6 +125,18 @@ public sealed class CompactionTests
     }
 
     [Fact]
+    public void Without_a_catalogue_a_reroute_can_still_use_the_smallest_window_seen_on_this_cast()
+    {
+        var card = driver.Describe() with { Models = [], AcceptsNamedModels = true };
+        var cast = new Cast(Rig.Provider, "asked");
+        var session = Rig.Fold(new Session("s"), new SessionFact.RunOpened("s", 1, cast, null, Opening.Cold, card.Seeding, [], null, 0),
+            new SessionFact.TurnRan("s", 1, 1, Ran), new SessionFact.Filled("s", 1, new(1, 40, 500)),
+            new SessionFact.TurnRan("s", 1, 1, Ran with { Model = "larger" }), new SessionFact.Filled("s", 1, new(1, 80, 900)),
+            new SessionFact.TurnRan("s", 1, 1, Ran with { Model = "unknown" }));
+        Assert.Equal(490, RunPlan.Resolve(session, card, cast, 10)?.Limit);
+    }
+
+    [Fact]
     public void A_limited_turn_rerouted_off_card_reopens_with_the_smallest_known_window()
     {
         var card = driver.Describe();

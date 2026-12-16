@@ -130,7 +130,11 @@ public abstract record Report
     /// <summary>WindowsSandbox is the effective level, absent for providers without one.</summary>
     public sealed record Ready(string? Mark, string? Tree = null, bool Seeded = false, string? WindowsSandbox = null) : Report;
     /// <summary>Evidence from provider output that the turn input and any deferred seed reached the provider.</summary>
-    public sealed record Ran(int Turn, string Provider, string? Account, string? Model, string? Effort) : ForTurn(Turn);
+    public sealed record Ran(int Turn, string Provider, string? Account, string? Model, string? Effort) : ForTurn(Turn)
+    {
+        /// <summary>A provider reroute can precede the first confirmed observation.</summary>
+        public string? ReroutedFrom { get; init; }
+    }
     public sealed record Partial(int Turn, string Part) : ForTurn(Turn);
     public sealed record Text(int Turn, string Said, int? Tokens = null) : ForTurn(Turn);
     public sealed record Thought(int Turn, string Content, int? Tokens = null) : ForTurn(Turn);
