@@ -44,8 +44,7 @@ public sealed class LimitTests
     {
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, resumes: true);
         await using var rig = await Rig.Open(Accounts, drivers: driver);
-        var (id, _) = await rig.Start("build");
-        await rig.Ran(id, 1);
+        var id = await rig.Running();
         var original = Consumer(rig, id);
         if (cut is not null) rig.Store.Wrote = m => { if (Rig.Written(cut, id)(m)) _ = rig.DropRuntime(); };
         driver.Current.Text("progress");
@@ -80,8 +79,7 @@ public sealed class LimitTests
     public async Task A_failed_prepare_after_closing_for_a_move_records_the_session_failure()
     {
         await using var rig = await Rig.Open(Accounts, drivers: builder);
-        var (id, _) = await rig.Start("build");
-        await rig.Ran(id, 1);
+        var id = await rig.Running();
         rig.Store.Writing = changes =>
         {
             if (changes.Messages.Any(Rig.Written(ConfigurationService.Prepare, id)))
@@ -104,8 +102,7 @@ public sealed class LimitTests
         });
         var policy = new Policy(1, Rig.Ending, Retries: retries);
         await using var rig = await Rig.Open(Accounts, policy, driver);
-        var (id, _) = await rig.Start("build");
-        await rig.Ran(id, 1);
+        var id = await rig.Running();
         Limit(driver, null);
         var record = await rig.Until(m => Rig.Written(RunClosed, id)(m) && Rig.Body(m)["run"]!.GetValue<int>() == 2);
         Assert.Equal(["runtime", "death"], record.Where(Rig.Written(RunClosed, id)).Select(m => Rig.Body(m)["cause"]!.ToString()));
@@ -124,8 +121,7 @@ public sealed class LimitTests
     public async Task Alternating_accounts_keep_their_own_probe_delays_and_second_limit_floor()
     {
         await using var rig = await Rig.Open(Accounts, drivers: builder);
-        var (id, _) = await rig.Start("build");
-        await rig.Ran(id, 1);
+        var id = await rig.Running();
         var first = rig.Clock.Now;
         Limit(builder, null);
         // Spare hits its limit a minute later. Day reports a near reset on its first failed probe.
@@ -145,8 +141,7 @@ public sealed class LimitTests
     public async Task A_wait_only_change_replaces_the_earlier_account_reset_and_new_starts_ignore_spending()
     {
         await using var rig = await Rig.Open(Accounts, drivers: builder);
-        var (id, _) = await rig.Start("build");
-        await rig.Ran(id, 1);
+        var id = await rig.Running();
         var early = rig.Clock.Now.AddHours(1);
         Limit(builder, early);
         await Decision(rig, id, Moved);
@@ -154,8 +149,7 @@ public sealed class LimitTests
         Limit(builder, early.AddHours(1));
         var wait = Rig.Body(await Decision(rig, id, Waiting, rig.Record().Single(Rig.Written(Moved, id)).Seq));
         Assert.Equal(early, wait["until"]!.GetValue<DateTimeOffset>());
-        var (other, _) = await rig.Start("other");
-        await rig.Ran(other, 1);
+        var other = await rig.Running("other");
         Assert.Equal("day", builder.Starts.Last().Cast.Account);
         builder.Current.End("yielded");
         await rig.Until(Rig.Became(other, SessionState.WaitingOnPerson));
@@ -213,9 +207,7 @@ public sealed class LimitTests
         Assert.Equal(CarriedOut, (await rig.Window.CallAsync(change).WaitAsync(Patience.Token)).Reply!.Message.Kind);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
+    [Theory, ClassData(typeof(Both))]
     public async Task Permitting_an_agent_while_waiting_wakes_the_reader_for_a_move_now_or_at_reset(bool immediate)
     {
         var settings = Accounts.Replace("\"provider\": \"scripted\"", """ "provider":"scripted","next":[{"provider":"second"}] """)
@@ -229,8 +221,7 @@ public sealed class LimitTests
             Limit(reviewer, early);
             await Decision(rig, other, Waiting);
         }
-        var (id, _) = await rig.Start("build");
-        await rig.Ran(id, 1);
+        var id = await rig.Running();
         Limit(builder, early.AddHours(1));
         await Park(rig, id);
         await rig.Window.SendAdmittedAsync(new Message(Direct, id)
@@ -254,16 +245,13 @@ public sealed class LimitTests
         Assert.Equal("night", Rig.Body(Assert.Single(rig.Record(), Rig.Written(Moved, id).Invoke))["to"]!["account"]!.ToString());
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
+    [Theory, ClassData(typeof(Both))]
     public async Task Parking_gives_the_place_to_the_next_session_and_a_message_or_reset_reopens_from_the_mark(bool reset)
     {
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, handsBack: false, resumes: true);
         var policy = new Policy(1, Rig.Ending) { Park = Rig.Ending * 3 };
         await using var rig = await Rig.Open(policy, driver, new Scripted("short"));
-        var (id, _) = await rig.Start("build");
-        await rig.Ran(id, 1);
+        var id = await rig.Running();
         var until = rig.Clock.Now + policy.Park + Rig.Ending;
         if (reset) driver.Current.Report(new Report.LimitHit(Resets: until));
         driver.Current.End(reset ? "limited" : "yielded");
@@ -300,8 +288,7 @@ public sealed class LimitTests
         var release = new TaskCompletionSource();
         builder.Disposing = () => release.Task.Wait(Patience.Token);
         await using var rig = await Rig.Open(drivers: builder);
-        var (id, _) = await rig.Start("build");
-        await rig.Ran(id, 1);
+        var id = await rig.Running();
         Limit(builder, rig.Clock.Now + rig.Park - TimeSpan.FromSeconds(4));
         var wait = await Decision(rig, id, Waiting);
         await rig.Call(Interrupt, id);
@@ -323,8 +310,7 @@ public sealed class LimitTests
     public async Task Cutting_the_limited_end_leaves_neither_wait_nor_wake()
     {
         await using var rig = await Rig.Open(drivers: builder);
-        var (id, _) = await rig.Start("build");
-        await rig.Ran(id, 1);
+        var id = await rig.Running();
         Changes? cut = null;
         rig.Store.Writing = changes =>
         {
@@ -347,8 +333,7 @@ public sealed class LimitTests
     public async Task Only_one_wake_wins_the_limit_wait(string first)
     {
         await using var rig = await Rig.Open(drivers: builder);
-        var (id, _) = await rig.Start("build");
-        await rig.Ran(id, 1);
+        var id = await rig.Running();
         Limit(builder, first == "probe" ? null : rig.Clock.Now.AddMinutes(1));
         var wait = await Decision(rig, id, Waiting);
         if (first is Say or Stop) Assert.Equal(CarriedOut, (await rig.Call(first, id, "wake")).Reply?.Message.Kind);
@@ -374,8 +359,7 @@ public sealed class LimitTests
     public async Task An_unknown_limit_wakes_once_at_the_recorded_probe_even_when_the_provider_exits()
     {
         await using var rig = await Rig.Open(drivers: builder);
-        var (id, _) = await rig.Start("build");
-        await rig.Ran(id, 1);
+        var id = await rig.Running();
         builder.Current.Report(new Report.LimitHit("day"));
         builder.Current.End("limited");
         builder.Current.Report(new Report.RunEnded("exit", 1));
@@ -398,8 +382,7 @@ public sealed class LimitTests
     {
         var settings = $$$"""{"version":1,"accounts":{{{Rig.Accounts}}},"defaults":{"cast":{"provider":"scripted"},"onLimit":["stop"]}}""";
         await using var rig = await Rig.Open(settings, drivers: builder);
-        var (prior, _) = await rig.Start("prior");
-        await rig.Ran(prior, 1);
+        var prior = await rig.Running("prior");
         builder.Current.End("limited");
         await rig.Until(Rig.Became(prior, SessionState.Stopped));
         var start = rig.Starting("build");
@@ -432,12 +415,10 @@ public sealed class LimitTests
     public async Task A_reset_already_queued_for_admission_survives_restart_without_another_timer()
     {
         await using var rig = await Rig.Open(new Policy(1, Rig.Ending), builder, reviewer);
-        var (id, _) = await rig.Start("build");
-        await rig.Ran(id, 1);
+        var id = await rig.Running();
         builder.Current.End("limited");
         await Park(rig, id);
-        var (busy, _) = await rig.Start("busy", new("second"));
-        await rig.Ran(busy, 1);
+        var busy = await rig.Running("busy", new("second"));
         rig.Clock.Now = rig.Record().Single(Rig.Written(Reset, id)).Message.Due!.Value;
         await rig.Until(Rig.Became(id, SessionState.Queued));
         await using var again = await rig.Restart();
@@ -453,8 +434,7 @@ public sealed class LimitTests
     {
         var settings = Settings.Replace("\"defaults\": {", """ "defaults": { "onLimit": ["stop"],""");
         await using var rig = await Rig.Open(settings, drivers: builder);
-        var (id, _) = await rig.Start("build");
-        await rig.Ran(id, 1);
+        var id = await rig.Running();
         builder.Current.End("limited");
         var stopped = (await rig.Until(Rig.Became(id, SessionState.Stopped)))[^1];
         var stop = rig.Record().Single(Rig.Became(id, SessionState.Stopping));

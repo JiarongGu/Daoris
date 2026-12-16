@@ -54,9 +54,7 @@ public sealed class ActTests
         Assert.Equal(2, Assert.Single(driver.Happened).Turn);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
+    [Theory, ClassData(typeof(Both))]
     public async Task A_denied_act_keeps_the_reason_and_reporting_it_done_breaks_the_card(bool defies)
     {
         var driver = new Scripted(Rig.Provider, breaks: defies ? Scripted.Defies : null, handsBack: false, acts: [ActClass.Run]);

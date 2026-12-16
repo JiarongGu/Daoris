@@ -9,7 +9,7 @@ using static SQLitePCL.raw;
 
 namespace Daoris.Runtime.Tests;
 
-public sealed class LaunchTests
+public sealed class LaunchTests : IDisposable
 {
     static readonly Policy Policy = new(1, Rig.Ending);
 
@@ -42,11 +42,26 @@ public sealed class LaunchTests
         }
     }
 
-    static async Task<string> Start(Rig rig, Testing.FakeProgram? probe = null)
+    Launching driver = null!;
+    readonly Scripted held = WaitFixture.Held();
+    readonly TaskCompletionSource release = new();
+
+    public void Dispose() => driver?.Dispose();
+
+    Task<Rig> Launch(Scripted? script = null, Rig.Recorded? store = null, Policy? policy = null, TimeSpan? lease = null,
+        bool blockDisposal = false, string? settings = null)
+    {
+        script ??= held;
+        if (blockDisposal) script.Disposing = () => release.Task.Wait(Patience.Token);
+        driver = new(script);
+        return Rig.Open(store ?? new(), settings ?? Rig.Machine(), policy ?? Policy, [driver], runtimeLease: lease);
+    }
+
+    static async Task<string> Start(Rig rig, Testing.FakeProgram? probe = null, bool running = false)
     {
         await rig.Files.CreateFolderAsync(Hal.FilePath.Parse("/work/w"));
         rig.Processes.Register("probe", probe ?? ((_, _) => Task.FromResult(0)));
-        return (await rig.Start("build")).Id;
+        return running ? await rig.Running() : (await rig.Start("build")).Id;
     }
 
     public static TheoryData<string, string> Boundaries()
@@ -65,9 +80,8 @@ public sealed class LaunchTests
         var hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var script = new Scripted(Rig.Provider, hold.Task);
         if (boundary == RunWaiting) script.Disposing = () => hold.Task.Wait(Patience.Token);
-        using var driver = new Launching(script);
         var crash = loss == "kernel";
-        await using var first = await Rig.Open(Policy, driver);
+        await using var first = await Launch(script);
         var lost = new TaskCompletionSource<Task<Rig>?>(TaskCreationOptions.RunContinuationsAsynchronously);
         string session = "";
         var stop = boundary is Stop or ChangeLimit or TurnEnded or RunWaiting or HalProtocol.EndGroup or "proof" or RunClosed;
@@ -149,8 +163,7 @@ public sealed class LaunchTests
     [Fact]
     public async Task Starting_uses_the_card_registered_before_the_inbox_opens()
     {
-        using var driver = new Launching(new(Rig.Provider));
-        await using var rig = await Rig.Open(Policy, driver);
+        await using var rig = await Launch(new(Rig.Provider));
         driver.Registered = true;
         await rig.Ran(await Start(rig), 1);
     }
@@ -161,10 +174,8 @@ public sealed class LaunchTests
         // Hold Hal's notification back until a new machine shares the same consumer.
         var store = new Rig.Recorded { Deny = HalProtocol.ProcEnded, DenyWhen = [new("msg.delayed", Op.Missing)] };
         var script = new Scripted(Rig.Provider, new TaskCompletionSource().Task);
-        using var driver = new Launching(script);
-        await using var rig = await Rig.Open(store, Rig.Machine(), Policy, [driver]);
-        var id = await Start(rig);
-        await rig.Ran(id, 1);
+        await using var rig = await Launch(script, store);
+        var id = await Start(rig, running: true);
         var tree = Assert.Single(driver.Programs).Tree;
         var owner = WaitFixture.Consumer(rig, id);
         using var waiting = CancellationTokenSource.CreateLinkedTokenSource(Patience.Token);
@@ -173,6 +184,8 @@ public sealed class LaunchTests
         await rig.Until(Rig.Written(RunClosed, id));
         await rig.Advance(Policy.Backoff);
         await rig.Ran(id, 2);
+        await StartBarred(driver.Machines[0]);
+        Assert.Equal(2, rig.Record().Count(m => m.Message.Kind == HalProtocol.Start));
         await rig.HalHandle.SendAdmittedAsync(new Message(HalProtocol.ProcEnded, tree)
         {
             About = rig.Runtime,
@@ -184,15 +197,12 @@ public sealed class LaunchTests
         await Assert.ThrowsAsync<KeyNotFoundException>(() => driver.Machines[1].EndedAsync(tree, waiting.Token));
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
+    [Theory, ClassData(typeof(Both))]
     public async Task Losing_a_parked_opening_returns_unstarted_role_work(bool runtime)
     {
         var script = new Scripted("second", handsBack: false);
-        using var driver = new Launching(script);
-        await using var rig = await Rig.Open(WaitFixture.Settings, Policy, driver);
-        await ParkAndHold(rig, driver);
+        await using var rig = await Launch(script, settings: WaitFixture.Settings);
+        await ParkAndHold(rig);
         var answer = rig.Call(WaitFixture.Role, "reviewer", "check");
         var opening = (await rig.Until(SecondOpening))[^1];
         if (runtime)
@@ -213,9 +223,8 @@ public sealed class LaunchTests
     [Fact]
     public async Task Withdrawing_role_work_during_a_registered_opening_leaves_no_retry_or_continuation()
     {
-        using var driver = new Launching(new("second", handsBack: false));
-        await using var rig = await Rig.Open(WaitFixture.Settings, Policy, driver);
-        await ParkAndHold(rig, driver);
+        await using var rig = await Launch(new("second", handsBack: false), settings: WaitFixture.Settings);
+        await ParkAndHold(rig);
         using var withdraw = new CancellationTokenSource();
         var work = rig.Window.CallAsync(new Message(WaitFixture.Role, "reviewer")
             { Request = true, Deadline = rig.Clock.Now.AddHours(1), Body = "review" }, cancel: withdraw.Token);
@@ -263,7 +272,7 @@ public sealed class LaunchTests
 
     static bool SecondOpening(Stored m) => m.Message.Kind == RuntimeProtocol.RunOpening && Rig.Body(m)["run"]!.GetValue<int>() == 2;
 
-    static async Task ParkAndHold(Rig rig, Launching driver)
+    async Task ParkAndHold(Rig rig)
     {
         await rig.Files.CreateFolderAsync(Hal.FilePath.Parse("/work/w"));
         rig.Processes.Register("probe", (_, _) => Task.FromResult(0));
@@ -275,20 +284,17 @@ public sealed class LaunchTests
     [Fact]
     public async Task An_expired_registration_recovers_without_charging_a_launch_death()
     {
-        using var driver = new Launching(WaitFixture.Held());
         var store = new Rig.Recorded();
         store.FailOnce(RuntimeProtocol.RunOpening, new Rig.Recorded.Busy());
-        await using var rig = await Rig.Open(store, Rig.Machine(), Policy, [driver], runtimeLease: Policy.Backoff);
-        var id = await Start(rig);
-        await rig.Ran(id, 1);
+        await using var rig = await Launch(store: store, lease: Policy.Backoff);
+        var id = await Start(rig, running: true);
         Assert.DoesNotContain(rig.Record(), Rig.Written(RunClosed, id).Invoke);
     }
 
     [Fact]
     public async Task A_refused_opening_fact_prevents_dispatch()
     {
-        using var driver = new Launching(new(Rig.Provider));
-        await using var rig = await Rig.Open(new Rig.Recorded { Deny = RuntimeProtocol.RunOpening }, Rig.Machine(), Policy, [driver]);
+        await using var rig = await Launch(new(Rig.Provider), new Rig.Recorded { Deny = RuntimeProtocol.RunOpening });
         var id = await Start(rig);
         await rig.Until(Rig.Written(Closed, id));
         Assert.DoesNotContain(rig.Record(), m => m.Message.Kind is HalProtocol.OpenGroup or HalProtocol.Start);
@@ -298,8 +304,7 @@ public sealed class LaunchTests
     [Fact]
     public async Task A_refused_warm_launch_ends_before_the_cold_launch_of_the_same_run()
     {
-        using var driver = new Launching(new(Rig.Provider, resumes: true, breaks: Scripted.RefusesMark, handsBack: false));
-        await using var rig = await Rig.Open(Policy, driver);
+        await using var rig = await Launch(new(Rig.Provider, resumes: true, breaks: Scripted.RefusesMark, handsBack: false));
         var id = await Start(rig);
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
         await rig.Call(Stop, id);
@@ -323,6 +328,13 @@ public sealed class LaunchTests
         Assert.Single(record, Rig.Written(RunClosed, id).Invoke);
     }
 
+    static async Task StartBarred(IMachine machine)
+    {
+        var late = await machine.StartAsync("probe", [], "/work/w", new Dictionary<string, string>(), Patience.Token);
+        using var streams = late.Value?.Streams;
+        Assert.False(late.Done);
+    }
+
     static long Proof(List<Stored> record, string name)
     {
         var end = record.Last(Rig.Written(HalProtocol.EndGroup, name));
@@ -334,8 +346,7 @@ public sealed class LaunchTests
     [InlineData(Scripted.NotReady)]
     public async Task Hand_back_and_card_failure_both_require_group_proof_before_session_end(string? breaks)
     {
-        using var driver = new Launching(new(Rig.Provider, breaks: breaks));
-        await using var rig = await Rig.Open(Policy, driver);
+        await using var rig = await Launch(new(Rig.Provider, breaks: breaks));
         var id = await Start(rig);
         await rig.Until(Rig.Written(RunClosed, id));
         await rig.Until(Rig.Written(Closed, id));
@@ -348,15 +359,10 @@ public sealed class LaunchTests
     [Fact]
     public async Task A_stop_during_cleanup_cannot_turn_a_death_into_an_interrupt()
     {
-        var script = WaitFixture.Held();
-        var release = new TaskCompletionSource();
-        script.Disposing = () => release.Task.Wait(Patience.Token);
-        using var driver = new Launching(script);
-        await using var rig = await Rig.Open(Policy, driver);
-        var id = await Start(rig);
-        await rig.Ran(id, 1);
-        script.Current.Report(new Report.RunEnded("death", 1));
-        await script.Closing.Task.WaitAsync(Patience.Token);
+        await using var rig = await Launch(blockDisposal: true);
+        var id = await Start(rig, running: true);
+        held.Current.Report(new Report.RunEnded("death", 1));
+        await held.Closing.Task.WaitAsync(Patience.Token);
         var stop = rig.Call(Stop, id);
         try { await rig.Until(Rig.Became(id, SessionState.Stopping)); }
         finally { release.TrySetResult(); }
@@ -374,18 +380,13 @@ public sealed class LaunchTests
     public async Task A_late_group_answer_clears_the_windows_wait_and_releases_the_offered_resume()
     {
         var exit = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var script = WaitFixture.Held();
-        var release = new TaskCompletionSource();
-        script.Disposing = () => release.Task.Wait(Patience.Token);
-        using var driver = new Launching(script);
-        await using var rig = await Rig.Open(Policy, driver);
-        var id = await Start(rig, (_, _) => exit.Task.WaitAsync(Patience.Token));
-        await rig.Ran(id, 1);
+        await using var rig = await Launch(blockDisposal: true);
+        var id = await Start(rig, (_, _) => exit.Task.WaitAsync(Patience.Token), running: true);
         var stopped = rig.Call(Stop, id);
-        await script.Closing.Task.WaitAsync(Patience.Token);
+        await held.Closing.Task.WaitAsync(Patience.Token);
         var resumed = rig.Call(Resume, id);
         var message = rig.Call(Say, id, "after resume");
-        using var late = rig.Clock.CreateTimer(_ => script.Current.Report(new Report.RunEnded("late", 77)), null,
+        using var late = rig.Clock.CreateTimer(_ => held.Current.Report(new Report.RunEnded("late", 77)), null,
             Policy.Ending, Timeout.InfiniteTimeSpan);
         try
         {
@@ -423,10 +424,7 @@ public sealed class LaunchTests
     public async Task A_park_folds_messages_during_backoff_and_discards_late_reports(string retry)
     {
         var script = new Scripted(Rig.Provider, handsBack: false);
-        var release = new TaskCompletionSource();
-        if (retry == RunWaiting) script.Disposing = () => release.Task.Wait(Patience.Token);
-        using var driver = new Launching(script);
-        await using var rig = await Rig.Open(Policy, driver);
+        await using var rig = await Launch(script, blockDisposal: retry == RunWaiting);
         var id = await Start(rig);
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
         rig.Store.FailOnce(retry, new Rig.Recorded.Busy());
@@ -455,13 +453,11 @@ public sealed class LaunchTests
     public async Task Exit_notice_retries_keep_the_first_lease()
     {
         var script = WaitFixture.Held();
-        var release = new TaskCompletionSource();
         script.Disposing = () => release.Task.Wait(Patience.Token);
         var policy = Policy with { Retries = 0 };
         await using var rig = await Rig.Open(new Rig.Recorded(), Rig.Machine(), policy, [script],
             runtimeLease: policy.Backoff * 2.5);
-        var id = await Start(rig);
-        await rig.Ran(id, 1);
+        var id = await Start(rig, running: true);
         var attempts = 0;
         rig.Store.Writing = changes =>
         {
@@ -488,8 +484,7 @@ public sealed class LaunchTests
     [Fact]
     public async Task A_denied_group_end_stops_the_runtime_without_refusing_the_committed_stop()
     {
-        using var driver = new Launching(new(Rig.Provider, handsBack: false));
-        await using var rig = await Rig.Open(new Rig.Recorded { Deny = HalProtocol.EndGroup }, Rig.Machine(), Policy, [driver]);
+        await using var rig = await Launch(new(Rig.Provider, handsBack: false), new Rig.Recorded { Deny = HalProtocol.EndGroup });
         var id = await Start(rig);
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
         var sent = await rig.Window.SendAdmittedAsync(new Message(Stop, id) { Request = true, Key = "stop", Deadline = rig.Clock.Now + Rig.Ending });
@@ -501,10 +496,8 @@ public sealed class LaunchTests
     [Fact]
     public async Task Shutdown_leaves_the_tree_to_Hal_and_renews_the_committed_stop_until_replay()
     {
-        using var driver = new Launching(new(Rig.Provider, new TaskCompletionSource().Task, Scripted.Deaf));
-        await using var rig = await Rig.Open(Policy, driver);
-        var id = await Start(rig, (_, killed) => new TaskCompletionSource<int>().Task.WaitAsync(killed).WaitAsync(Patience.Token));
-        await rig.Ran(id, 1);
+        await using var rig = await Launch(new(Rig.Provider, new TaskCompletionSource().Task, Scripted.Deaf));
+        var id = await Start(rig, (_, killed) => new TaskCompletionSource<int>().Task.WaitAsync(killed).WaitAsync(Patience.Token), running: true);
         var stop = new Message(Stop, id) { Request = true, Key = "halt", Deadline = rig.Clock.Now + Rig.Ending };
         var sent = await rig.Window.SendAdmittedAsync(stop);
         await rig.Until(Rig.Became(id, SessionState.Stopping));
@@ -527,20 +520,14 @@ public sealed class LaunchTests
     {
         var ending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var driver = new Launching(new(Rig.Provider, launch: hold.Task, opened: (_, sink) =>
+        await using var rig = await Launch(new(Rig.Provider, launch: hold.Task, opened: (_, sink) =>
         {
             sink.Report(new Report.RunEnded("death", 1));
             ending.SetResult();
         }));
-        await using var rig = await Rig.Open(Policy, driver);
         var id = await Start(rig);
         await ending.Task.WaitAsync(Patience.Token);
-        try
-        {
-            var late = await driver.Machines.Single().StartAsync("probe", [], "/work/w", new Dictionary<string, string>(), Patience.Token);
-            using var streams = late.Value?.Streams;
-            Assert.False(late.Done);
-        }
+        try { await StartBarred(driver.Machines.Single()); }
         finally { hold.SetResult(); }
         await rig.Until(Rig.Written(RunClosed, id));
         Assert.Single(rig.Record(), m => m.Message.Kind == HalProtocol.Start);
@@ -553,10 +540,8 @@ public sealed class LaunchTests
         {
             if (start.Run == 2) throw new TimeoutException("start overdue");
         });
-        using var driver = new Launching(script);
-        await using var rig = await Rig.Open(Policy, driver);
-        var id = await Start(rig);
-        await rig.Ran(id, 1);
+        await using var rig = await Launch(script);
+        var id = await Start(rig, running: true);
         script.Current.Report(new Report.RunEnded("death", 1));
         await rig.Until(Rig.Written(RunClosed, id));
         await rig.Advance(Policy.Backoff);
@@ -568,39 +553,16 @@ public sealed class LaunchTests
         Assert.Equal(Entry.Continue, script.Turns.Last().Input.Kind);
     }
 
-    [Fact]
-    public async Task A_machine_kept_by_a_dead_run_cannot_start_in_its_replacement()
-    {
-        var script = new Scripted(Rig.Provider, new TaskCompletionSource().Task);
-        using var driver = new Launching(script);
-        await using var rig = await Rig.Open(Policy, driver);
-        var id = await Start(rig);
-        await rig.Ran(id, 1);
-        script.Current.Report(new Report.RunEnded("death", 1));
-        await rig.Until(Rig.Written(RunClosed, id));
-        await rig.Advance(Policy.Backoff);
-        await rig.Ran(id, 2);
-        var late = await driver.Machines[0].StartAsync("probe", [], "/work/w", new Dictionary<string, string>(), Patience.Token);
-        using var streams = late.Value?.Streams;
-        Assert.False(late.Done);
-        Assert.Equal(2, rig.Record().Count(m => m.Message.Kind == HalProtocol.Start));
-    }
-
     [Theory]
     [InlineData(HalProtocol.EndGroup)]
     [InlineData(RunWaiting)]
     public async Task Death_survives_a_busy_group_end_or_a_denied_exit_notice(string kind)
     {
-        var script = WaitFixture.Held();
-        var release = new TaskCompletionSource();
         var notice = kind == RunWaiting;
-        if (notice) script.Disposing = () => release.Task.Wait(Patience.Token);
-        using var driver = new Launching(script);
-        await using var rig = await Rig.Open(new Rig.Recorded { Deny = notice ? kind : null }, Rig.Machine(), Policy, [driver]);
-        var id = await Start(rig);
-        await rig.Ran(id, 1);
+        await using var rig = await Launch(store: new() { Deny = notice ? kind : null }, blockDisposal: notice);
+        var id = await Start(rig, running: true);
         if (!notice) rig.Store.FailOnce(kind, new SqliteException("end not recorded", SQLITE_BUSY));
-        script.Current.Report(new Report.RunEnded("death", 1));
+        held.Current.Report(new Report.RunEnded("death", 1));
         try
         {
             var ended = rig.Until(Rig.Written(RunClosed, id));
@@ -623,8 +585,7 @@ public sealed class LaunchTests
     [InlineData(HalProtocol.Start)]
     public async Task A_transient_opening_write_holds_the_launch_until_it_commits(string kind)
     {
-        using var driver = new Launching(WaitFixture.Held());
-        await using var rig = await Rig.Open(Policy, driver);
+        await using var rig = await Launch();
         rig.Store.FailOnce(kind, new Rig.Recorded.Busy());
         var id = await Start(rig);
         var ran = rig.Ran(id, 1);
@@ -638,8 +599,7 @@ public sealed class LaunchTests
     public async Task Replay_bounds_an_end_in_flight_by_the_remaining_recovery_lease()
     {
         var exit = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var driver = new Launching(WaitFixture.Held());
-        await using var rig = await Rig.Open(Policy, driver);
+        await using var rig = await Launch();
         var id = await StartWithFailedKill(rig, exit.Task);
         await rig.DropRuntime();
         await rig.RuntimeEnded;
@@ -685,13 +645,11 @@ public sealed class LaunchTests
     [Fact]
     public async Task A_failed_end_holds_the_retry_even_with_a_root_exit()
     {
-        var script = WaitFixture.Held();
-        using var driver = new Launching(script);
-        await using var rig = await Rig.Open(Policy, driver);
+        await using var rig = await Launch();
         var id = await StartWithFailedKill(rig);
         var other = await driver.Machines.Single().StartAsync("probe", [], "/work/w", new Dictionary<string, string>(), Patience.Token);
         using var streams = StreamRun.Value(other).Streams;
-        script.Current.Report(new Report.RunEnded("death", 1));
+        held.Current.Report(new Report.RunEnded("death", 1));
         await rig.Advance(Policy.Backoff);
         var record = rig.Record();
         Assert.Contains(record, m => m.Message.Kind == HalProtocol.Fault);
@@ -703,13 +661,10 @@ public sealed class LaunchTests
         Assert.True(Proof(settled, name) < settled.Single(Rig.Written(RunClosed, id)).Seq);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
+    [Theory, ClassData(typeof(Both))]
     public async Task Replay_dispatches_across_sessions_before_retry_and_shares_one_deadline(bool shortLease)
     {
-        using var driver = new Launching(WaitFixture.Held());
-        await using var rig = await Rig.Open(Policy with { Resident = 2 }, driver);
+        await using var rig = await Launch(policy: Policy with { Resident = 2 });
         var id = await StartWithFailedKill(rig);
         await rig.Ran((await rig.Start("other")).Id, 1);
         var groups = rig.Record().Where(m => m.Message.Kind == HalProtocol.OpenGroup).Select(m => m.Message.Subject).ToArray();

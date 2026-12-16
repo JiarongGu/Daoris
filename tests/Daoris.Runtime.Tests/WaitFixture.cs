@@ -4,6 +4,11 @@ using static Daoris.Runtime.RuntimeProtocol;
 
 namespace Daoris.Runtime.Tests;
 
+sealed class Both : TheoryData<bool>
+{
+    public Both() => AddRange(true, false);
+}
+
 static class WaitFixture
 {
     public const string Role = "work.ask.reviewer@1", Direct = WorkAsk;

@@ -8,9 +8,7 @@ namespace Daoris.Runtime.Tests;
 
 public sealed class VerbTests
 {
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
+    [Theory, ClassData(typeof(Both))]
     public async Task A_failed_or_overdue_start_releases_its_renewals_while_the_kernel_lives(bool stalls)
     {
         var clock = new FakeClock();
@@ -51,8 +49,7 @@ public sealed class VerbTests
     public async Task Loss_during_a_verb_write_keeps_the_hand_and_the_queue(string write, string verb)
     {
         await using var rig = await Rig.Open(drivers: WaitFixture.Held());
-        var (id, _) = await rig.Start("work");
-        await rig.Ran(id, 1);
+        var id = await rig.Running("work");
         rig.Store.FailOnce(write, new Rig.Recorded.Busy());
         var first = rig.Call(verb, id, "first");
         await rig.Clock.UntilWaiting(rig.Clock.Now + rig.Backoff, Patience.Token);
@@ -70,14 +67,11 @@ public sealed class VerbTests
         else Assert.Equal(CarriedOut, last.Message.Kind);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
+    [Theory, ClassData(typeof(Both))]
     public async Task A_committed_stop_is_renewed_while_replay_reads_history(bool slowResume)
     {
         await using var rig = await Rig.Open(drivers: deaf);
-        var (id, _) = await rig.Start("work");
-        await rig.Ran(id, 1);
+        var id = await rig.Running("work");
         var stop = await rig.Window.SendAdmittedAsync(new Message(Stop, id)
             { Request = true, Key = "halt", Deadline = rig.Clock.Now + Rig.Ending });
         await deaf.Interrupted.WaitAsync(Patience.Token);
@@ -98,8 +92,7 @@ public sealed class VerbTests
         var policy = new Policy(1, Rig.Ending);
         await using var rig = await Rig.Open(new Rig.Recorded(), Rig.Machine(), policy, [WaitFixture.Held()],
             runtimeLease: policy.Backoff * 1.5);
-        var (id, _) = await rig.Start("first");
-        await rig.Ran(id, 1);
+        var id = await rig.Running("first");
         var (next, _) = await rig.Start("next");
         await rig.Until(Rig.Became(next, SessionState.Queued));
         var attempts = 0;
@@ -134,9 +127,7 @@ public sealed class VerbTests
         await again.Ran(id, 1);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
+    [Theory, ClassData(typeof(Both))]
     public async Task Two_sessions_share_one_recovery_in_the_runtime_lease(bool elapsed)
     {
         await using var rig = await Rig.Open(drivers: WaitFixture.Held());
@@ -164,10 +155,10 @@ public sealed class VerbTests
 
     readonly Scripted deaf = new(Rig.Provider, new TaskCompletionSource().Task, Scripted.Deaf);
 
-    async Task<(string Id, Task<Answer> Pending)> Holding(Rig rig, string verb)
+    async Task<(string Id, Task<Answer> Pending)> Holding(Rig rig, string verb, bool queued = false)
     {
-        var (id, _) = await rig.Start("build it");
-        await rig.Until(Rig.Written(TurnRan, id));
+        var id = await rig.Running("build it");
+        if (queued) Assert.Equal(CarriedOut, (await rig.Call(Say, id, "go on")).Reply?.Message.Kind);
         var pending = rig.Call(verb, id);
         await deaf.Interrupted.WaitAsync(Patience.Token);
         var request = rig.Record().Single(Rig.Written(verb, id));
@@ -182,8 +173,7 @@ public sealed class VerbTests
         var at = clock.Now + Rig.Ending;
         var store = new Rig.Recorded { Deny = Became, DenyWhen = [new("now", Op.Eq, Value.Of(at.ToUnixTimeMilliseconds()))] };
         await using var rig = await Rig.Open(store, Rig.Machine(), null, [deaf], clock: clock);
-        var (id, _) = await rig.Start("build");
-        await rig.Ran(id, 1);
+        var id = await rig.Running();
         clock.Now = at;
         store.Wrote = m => { if (Rig.Became(id, SessionState.Stopping)(m)) clock.Now += Rig.Ending; };
 
@@ -223,8 +213,7 @@ public sealed class VerbTests
     public async Task Replay_refuses_an_unfinished_interrupt_under_the_same_key()
     {
         await using var rig = await Rig.Open(drivers: deaf);
-        var (id, _) = await rig.Start("build");
-        await rig.Ran(id, 1);
+        var id = await rig.Running();
         var verb = new Message(Interrupt, id) { Key = "verb", Request = true, Deadline = rig.Clock.Now + Rig.Ending };
         var sent = await rig.Window.SendAdmittedAsync(verb);
         await deaf.Interrupted.WaitAsync(Patience.Token);
@@ -299,9 +288,7 @@ public sealed class VerbTests
         Assert.Single(entries, e => e!["text"]!.GetValue<string>() == "and test it");
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
+    [Theory, ClassData(typeof(Both))]
     public async Task Stop_cancels_an_open_in_the_same_life_and_gives_its_place_to_the_queue(bool late)
     {
         var opening = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -353,12 +340,13 @@ public sealed class VerbTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task An_overdue_or_refused_interrupt_closes_only_the_run_and_the_next_message_opens_another(bool refused)
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task An_overdue_or_refused_interrupt_closes_only_the_run_and_the_next_message_opens_another(bool refused, bool queued)
     {
         await using var rig = await Rig.Open(drivers: deaf);
-        var (id, interrupt) = await Holding(rig, Interrupt);
+        var (id, interrupt) = await Holding(rig, Interrupt, queued);
 
         if (refused) deaf.Current.Report(new Report.RunEnded("cannot interrupt", 1));
         else
@@ -376,19 +364,19 @@ public sealed class VerbTests
         Assert.True(ended.Seq < answer.Reply!.Seq);
         var closed = Assert.Single(record, Rig.Written(RunClosed, id).Invoke);
         Assert.Equal(refused ? 1 : 0, Rig.Body(closed)["exit"]?.GetValue<int>());
-        Assert.Contains(record, Rig.Became(id, SessionState.WaitingOnPerson).Invoke);
         Assert.DoesNotContain(record, Rig.Became(id, SessionState.Stopped).Invoke);
-
-        Assert.Equal(CarriedOut, (await rig.Call(Say, id, "go on")).Reply?.Message.Kind);
+        if (!queued)
+        {
+            Assert.Contains(record, Rig.Became(id, SessionState.WaitingOnPerson).Invoke);
+            Assert.Equal(CarriedOut, (await rig.Call(Say, id, "go on")).Reply?.Message.Kind);
+        }
         await rig.Until(m => Rig.Written(TurnRan, id)(m) && m.Seq > answer.Reply.Seq);
         Assert.Equal(2, deaf.Starts.Count);
         Assert.Equal("go on", deaf.Turns.Last().Input.Text);
         if (!refused) Assert.Equal(Scripted.Said, Assert.Single(deaf.Starts.Last().Window, e => e.Kind == Entry.Partial).Text);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
+    [Theory, ClassData(typeof(Both))]
     public async Task A_stop_waits_behind_the_interrupt_and_both_keep_their_takes(bool pastLease)
     {
         await using var rig = await Rig.Open(new Policy(1, pastLease ? FakeClock.Lease * 2 : Rig.Ending), deaf);
@@ -413,8 +401,7 @@ public sealed class VerbTests
     {
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task);
         await using var rig = await Rig.Open(drivers: driver);
-        var (id, _) = await rig.Start("build it");
-        await rig.Until(Rig.Written(TurnRan, id));
+        var id = await rig.Running("build it");
         foreach (var part in Scripted.Parts) driver.Current.Report(new Report.Partial(1, part));
         await rig.Call(Say, id, "go on");
         var answer = await rig.Call(Interrupt, id);
@@ -432,9 +419,7 @@ public sealed class VerbTests
         Assert.Equal(Scripted.Said, ((SessionFact.Entered)SessionFact.Read(partial.Message)).Entry.Text);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
+    [Theory, ClassData(typeof(Both))]
     public async Task A_throwing_close_preserves_the_stop_or_park_and_releases_the_place(bool park)
     {
         var driver = new Scripted("held", breaks: Scripted.CloseThrows, handsBack: false);

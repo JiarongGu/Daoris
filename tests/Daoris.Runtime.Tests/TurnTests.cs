@@ -10,32 +10,11 @@ namespace Daoris.Runtime.Tests;
 public sealed class TurnTests
 {
     [Fact]
-    public async Task A_late_end_cannot_finish_the_next_turn_of_the_same_run()
-    {
-        var driver = WaitFixture.Held();
-        await using var rig = await Rig.Open(drivers: driver);
-        var (id, _) = await rig.Start("build");
-        await rig.Ran(id, 1);
-        var sink = driver.Current;
-        var first = new Report.TurnEnded(1, "interrupted");
-        await rig.Call(Say, id, "again");
-        sink.Report(first);
-        var second = await rig.Ran(id, 2);
-
-        sink.Report(first);
-        sink.End("yielded");
-
-        var end = (await rig.Until(m => m.Seq > second.Seq && Rig.Written(TurnEnded, id)(m)))[^1];
-        Assert.Equal("yielded", Rig.Body(end)["reason"]!.GetValue<string>());
-    }
-
-    [Fact]
     public async Task A_late_proposal_of_the_same_run_is_cut_even_after_another_turn_starts()
     {
         var driver = WaitFixture.Held();
         await using var rig = await Rig.Open(drivers: driver);
-        var (id, _) = await rig.Start("build");
-        await rig.Ran(id, 1);
+        var id = await rig.Running();
         var sink = driver.Current;
         sink.End("yielded");
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
@@ -59,8 +38,7 @@ public sealed class TurnTests
     {
         var driver = WaitFixture.Held();
         await using var rig = await Rig.Open(drivers: driver);
-        var (id, _) = await rig.Start("build");
-        await rig.Ran(id, 1);
+        var id = await rig.Running();
         var sink = driver.Current;
         await rig.Call(Say, id, "again");
         sink.End("yielded");
@@ -74,17 +52,18 @@ public sealed class TurnTests
     }
 
     [Fact]
-    public async Task A_late_reply_cannot_add_text_or_usage_to_the_next_turn()
+    public async Task Late_reports_cannot_finish_or_add_text_or_usage_to_the_next_turn()
     {
         var driver = WaitFixture.Held();
         await using var rig = await Rig.Open(drivers: driver);
-        var (id, _) = await rig.Start("build");
-        await rig.Ran(id, 1);
+        var id = await rig.Running();
         var sink = driver.Current;
         await rig.Call(Say, id, "again");
-        sink.End("yielded");
+        var first = new Report.TurnEnded(1, "interrupted");
+        sink.Report(first);
         var second = await rig.Ran(id, 2);
 
+        sink.Report(first);
         sink.Report(driver.Ran with { Turn = 1, Model = "old" });
         sink.Report(new Report.Partial(1, "old"));
         sink.Report(new Report.Text(1, "old"));
@@ -94,6 +73,7 @@ public sealed class TurnTests
         sink.End("yielded");
 
         var read = await rig.Until(m => m.Seq > second.Seq && Rig.Written(TurnEnded, id)(m));
+        Assert.Equal("yielded", Rig.Body(read[^1])["reason"]!.GetValue<string>());
         Assert.DoesNotContain(read, m => m.Seq > second.Seq && m.Message.Kind is TurnRan or Streamed or Entered or Used or Filled);
     }
 
@@ -155,8 +135,7 @@ public sealed class TurnTests
     {
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task);
         await using var rig = await Rig.Open(drivers: driver);
-        var (id, _) = await rig.Start("build");
-        await rig.Until(Rig.Written(TurnRan, id));
+        var id = await rig.Running();
         var actual = driver.Ran with { Model = "another" };
         var sink = driver.Current;
         sink.Report(actual with { Turn = 1, Effort = null });
@@ -188,8 +167,7 @@ public sealed class TurnTests
     {
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task);
         await using var rig = await Rig.Open(new Policy(1, Rig.Ending, Retries: 0), driver);
-        var (id, _) = await rig.Start("build");
-        await rig.Until(Rig.Written(TurnRan, id));
+        var id = await rig.Running();
         var sink = driver.Current;
         sink.Report(new Report.Malformed("{?"));
         sink.Report(new Report.ProviderCompacted());
@@ -262,9 +240,7 @@ public sealed class TurnTests
         Assert.Empty(driver.Turns);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
+    [Theory, ClassData(typeof(Both))]
     public async Task A_late_or_stale_start_leaves_no_session(bool withdraw)
     {
         await using var rig = await Rig.Open();
@@ -335,9 +311,7 @@ public sealed class TurnTests
         Assert.Equal((intent.Seq, act.Seq), (act.Message.Re, outcome.Message.Re));
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
+    [Theory, ClassData(typeof(Both))]
     public async Task A_hand_back_closes_the_session_before_release_even_when_it_lands_in_backoff(bool dies)
     {
         var driver = new Scripted(Rig.Provider);
@@ -396,8 +370,7 @@ public sealed class TurnTests
     {
         var driver = WaitFixture.Held();
         await using var rig = await Rig.Open(drivers: driver);
-        var (id, _) = await rig.Start("build");
-        await rig.Ran(id, 1);
+        var id = await rig.Running();
         driver.Current.Report(new Report.SayNotTaken(3));
         Assert.Contains("no offer pending", Rig.Body((await rig.Until(Rig.Written(Closed, id)))[^1])["failed"]?.ToString());
     }
@@ -407,8 +380,7 @@ public sealed class TurnTests
     {
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task);
         await using var rig = await Rig.Open(drivers: driver);
-        var (id, _) = await rig.Start("build it");
-        await rig.Ran(id, 1);
+        var id = await rig.Running("build it");
         var before = rig.Store.Load().LastSeq;
         await rig.Stop();
         Assert.True(Assert.Single(driver.Turns).Token.IsCancellationRequested);

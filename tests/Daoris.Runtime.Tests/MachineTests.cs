@@ -406,9 +406,7 @@ public sealed class MachineTests
         Assert.Equal(after.TakenQuestion, Session.Fold(after, new SessionFact.TurnStarted("s", 1, 1, 2)).TakenQuestion);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
+    [Theory, ClassData(typeof(Both))]
     public void A_reset_before_opening_follows_the_pins_even_when_it_moves(bool move)
     {
         var s = new Session("s") { State = WaitingOnPerson, PendingBrief = "build" };

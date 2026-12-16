@@ -203,6 +203,13 @@ sealed class Rig : IAsyncDisposable
         return ((reply.Message.Attrs["session"] as Value.Text)?.V ?? throw new XunitException($"the start's answer {reply.Message.Kind} names no session"), reply);
     }
 
+    public async Task<string> Running(string brief = "build", Cast? cast = null, string role = "builder")
+    {
+        var (id, _) = await Start(brief, cast, role: role);
+        await Ran(id, 1);
+        return id;
+    }
+
     /// <summary>The window's request of the kind about the subject, with the body given, and its answer or the kernel's word.</summary>
     public Task<Answer> Call(string kind, string subject = "work", string body = "") =>
         Window.CallAsync(new Message(kind, subject) { Request = true, Deadline = clock.Now.AddHours(1), Body = body }).WaitAsync(Patience.Token);

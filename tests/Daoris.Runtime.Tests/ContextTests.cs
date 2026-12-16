@@ -113,8 +113,7 @@ public sealed class ContextTests
         await rig.Files.CreateFolderAsync(Hal.FilePath.Parse("/work/w"));
         var exit = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         rig.Processes.Register("probe", (_, ct) => exit.Task.WaitAsync(ct).WaitAsync(Patience.Token));
-        var (id, _) = await rig.Start("build it");
-        await rig.Until(Rig.Written(TurnRan, id));
+        var id = await rig.Running("build it");
         var stopping = rig.Call(Stop, id);
         var ready = await rig.Until(Rig.Written(TurnEnded, id));
         var consumer = Rig.Body(ready.Single(Rig.Written(Opened, id)))["consumer"]!.GetValue<long>();
@@ -200,9 +199,7 @@ public sealed class ContextTests
         }
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
+    [Theory, ClassData(typeof(Both))]
     public async Task A_changed_model_in_the_settings_or_on_the_card_leaves_the_previous_mark_behind(bool settingsChanged)
     {
         var driver = new Scripted(Rig.Provider, handsBack: false, resumes: true);

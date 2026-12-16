@@ -56,8 +56,7 @@ public sealed class CompactionTests
               "onLimit": ["stop"], "compaction": { "threshold": 60, "retain": 1, "cast": { "provider": "second" } } } }
             """;
         await using var rig = await Rig.Open(settings, Budget, driver, second);
-        var (other, _) = await rig.Start("other", new("second"));
-        await rig.Ran(other, 1);
+        var other = await rig.Running("other", new("second"));
         second.Current.End("limited");
         await rig.Until(Rig.Became(other, SessionState.Stopped));
 
@@ -209,9 +208,7 @@ public sealed class CompactionTests
         Assert.Equal(new EntrySpan(3, 3), Assert.Single(plan.Summary!.Source));
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
+    [Theory, ClassData(typeof(Both))]
     public async Task A_live_overflow_fails_work_but_waits_for_an_open_hand_back(bool handingBack)
     {
         var driver = Held();
@@ -360,9 +357,7 @@ public sealed class CompactionTests
         Assert.Equal(failure is null ? [new EntrySpan(2, 2, 6)] : Array.Empty<EntrySpan>(), trim.Dropped);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
+    [Theory, ClassData(typeof(Both))]
     public async Task A_stopped_summary_closes_before_reply_and_preserves_resume_even_at_the_deadline(bool deadline)
     {
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, deadline ? Scripted.Deaf : null);
@@ -456,9 +451,7 @@ public sealed class CompactionTests
         Assert.Single(driver.Starts);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
+    [Theory, ClassData(typeof(Both))]
     public async Task A_summary_that_dies_or_stalls_opening_releases_its_place_for_the_original_input(bool dies)
     {
         var driver = Held();

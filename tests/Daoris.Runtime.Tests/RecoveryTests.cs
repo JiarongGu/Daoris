@@ -81,9 +81,7 @@ public sealed class RecoveryTests
         Assert.NotNull(Assert.Single(again.Record(), Rig.Written(Act("build"), id).Invoke).Message.Key);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
+    [Theory, ClassData(typeof(Both))]
     public async Task Restart_cuts_off_an_open_act_and_continues_the_work_without_repeating_it(bool door)
     {
         var driver = new Scripted(Rig.Provider, door ? new TaskCompletionSource().Task : null, Scripted.Unfinished, acts: [ActClass.Run], resumes: true);
@@ -238,9 +236,7 @@ public sealed class RecoveryTests
         Assert.Equal("continue", driver.Turns.Last().Input.Kind);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
+    [Theory, ClassData(typeof(Both))]
     public async Task Repeated_deaths_fail_the_session_with_the_last_reason_after_the_allowed_retries(bool beforeReady)
     {
         var last = Policy.Retries + 1;
