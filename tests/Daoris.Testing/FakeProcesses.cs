@@ -11,7 +11,7 @@ public delegate Task<int> FakeProgram(ProgramIo io, CancellationToken killed);
 /// What a program commits and the processor time it says it used are counted, by its tree and by each group around it;
 /// a group's caps hold as a system's do, but for a processor share, which is kept and given back and holds nothing back.
 /// Held to the system's rules by <see cref="ProcessesChecks"/>.</summary>
-public sealed class FakeProcesses(IFiles files) : IProcesses
+public sealed class FakeProcesses(MemoryFiles files) : IProcesses
 {
     readonly Dictionary<string, FakeProgram> programs = [];
     readonly object accounting = new();   // every meter's counts and caps, changed one step at a time
@@ -32,7 +32,7 @@ public sealed class FakeProcesses(IFiles files) : IProcesses
 
     StartResult Start(StartSpec spec, IReadOnlyList<Meter> around)
     {
-        if (files.StatAsync(spec.WorkingFolder).AsTask().Result is not { Kind: EntryKind.Folder })
+        if (files.Stat(spec.WorkingFolder) is not { Kind: EntryKind.Folder })
             return new StartResult.NotStarted(StartFailure.NoWorkingFolder, $"'{spec.WorkingFolder}' is not a folder");
         if (spec.Unrepresentable() is { } why) return new StartResult.NotStarted(StartFailure.Unrepresentable, why);
         FakeProgram? program;
@@ -136,7 +136,7 @@ public sealed class FakeProcesses(IFiles files) : IProcesses
         const int SignalCode = 130;   // a program the signal ended, as a shell reports one its interrupt ended
         readonly Pipe input = new(), output = new(), error = new();
         readonly CancellationTokenSource killed = new();
-        readonly List<Action> handlers = [];   // the program's own, for the signal it took
+        readonly List<Func<Task>> handlers = [];   // the program's own, for the signal it took
         readonly TaskCompletionSource<Exit> exited = new(TaskCreationOptions.RunContinuationsAsynchronously);
         readonly Meter[] meters;   // its own, the groups around it and the machine's
         readonly object accounting;
@@ -243,7 +243,7 @@ public sealed class FakeProcesses(IFiles files) : IProcesses
             if (!taken) EndProgram();
             else
             {
-                Action[] taking;
+                Func<Task>[] taking;
                 lock (gate) taking = [.. handlers];
                 foreach (var handler in taking) _ = Task.Run(handler);   // apart: one that blocks or throws holds up no stop
             }
@@ -298,8 +298,12 @@ public sealed class FakeProcesses(IFiles files) : IProcesses
         }
 
         public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken ct) => WriteAsync(buffer.AsMemory(offset, count), ct).AsTask();
-        public override void Write(byte[] buffer, int offset, int count) => WriteAsync(buffer, offset, count, default).GetAwaiter().GetResult();
-        public override void Flush() => FlushAsync(default).GetAwaiter().GetResult();
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+            killed.ThrowIfCancellationRequested();
+            pipe.Write(buffer, offset, count);
+        }
+        public override void Flush() => pipe.Flush();
         public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
         public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
         public override void SetLength(long value) => throw new NotSupportedException();
@@ -364,9 +368,17 @@ public sealed class FakeProcesses(IFiles files) : IProcesses
         }
 
         public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken ct) => WriteAsync(buffer.AsMemory(offset, count), ct).AsTask();
-        public override void Write(byte[] buffer, int offset, int count) => WriteAsync(buffer, offset, count, default).GetAwaiter().GetResult();
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+            lock (gate)
+            {
+                ObjectDisposedException.ThrowIf(closed, this);
+                if (ended.IsCompleted) throw new IOException("the program has ended");
+            }
+            writer.AsStream(leaveOpen: true).Write(buffer, offset, count);
+        }
         public override Task FlushAsync(CancellationToken ct) => Task.CompletedTask;   // each write is delivered as it is written
-        public override void Flush() => FlushAsync(default).GetAwaiter().GetResult();
+        public override void Flush() { }
         public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
         public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
         public override void SetLength(long value) => throw new NotSupportedException();

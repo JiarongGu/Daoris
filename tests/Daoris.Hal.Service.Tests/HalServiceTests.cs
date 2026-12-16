@@ -254,20 +254,18 @@ public sealed class HalServiceTests
         var write = rig.Hal.WriteWholeAsync("/a.txt", Content("a"), rig.Until);
         await taken;
         var writing = await held.Next();
+        await rig.Clock.UntilWaiting(first, Patience.Token);
         try { Assert.Equal(first, rig.Clock.NextDue); }
         catch { writing.LetGo(); throw; }
-        var (entered, go) = (new TaskCompletionSource(), new ManualResetEventSlim());
-        _ = rig.Tester.SendAsync(new Message(null!, "held"), new Disposing(() =>
+        Task<Sent>? lost = null;
+        // Queue both on the kernel loop, so no batch can split the renewal from the refused note.
+        await rig.Tester.SendAsync(new Message(null!, "held"), new Disposing(() =>
         {
-            entered.TrySetResult();
-            go.Wait(Patience.Token);
-        }));   // refused: what it carried is dropped on the kernel's loop once its batch is in, and holds the loop there
-        await entered.Task.WaitAsync(Patience.Token);
-        rig.Clock.Now = first;   // the first renewal is asked while the loop is held, beside a note, in a batch the record refuses
-        var lost = rig.Turn();
-        rig.Store.RefuseNext();
-        go.Set();
-        await Assert.ThrowsAsync<IOException>(() => lost);
+            rig.Clock.Now = first;
+            lost = rig.Turn();
+            rig.Store.RefuseNext();
+        })).WaitAsync(Patience.Token);
+        await Assert.ThrowsAsync<IOException>(() => lost!.WaitAsync(Patience.Token));
         for (var i = 0; i < 2; i++)   // a lease and a half in all, half a lease at a time, each step stepped by the kernel before the next
         {
             var half = rig.Clock.Now + FakeClock.Lease / 2;
@@ -480,10 +478,10 @@ public sealed class HalServiceTests
     public async Task An_end_cannot_overtake_the_open_on_its_own_name()
     {
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var resume = new ManualResetEventSlim();
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var rig = await Rig.Open(many: 3, around: p => new Loose(p)
         {
-            Opening = () => { entered.SetResult(); resume.Wait(Patience.Token); },
+            Opening = () => { entered.SetResult(); return resume.Task.WaitAsync(Patience.Token); },
         });
         var open = rig.Hal.OpenGroupAsync("launch", rig.Until);
         await entered.Task.WaitAsync(Patience.Token);
@@ -493,7 +491,7 @@ public sealed class HalServiceTests
             Assert.True((await rig.Hal.StatAsync("/work", rig.Until).WaitAsync(Patience.Token)).Done);
             Assert.False(end.IsCompleted);
         }
-        finally { resume.Set(); }
+        finally { resume.TrySetResult(); }
         Assert.True((await open.WaitAsync(Patience.Token)).Done);
         Assert.True((await end.WaitAsync(Patience.Token)).Done);
         Assert.Equal(Fault.NotFound, (await rig.Hal.KillGroupAsync("launch", rig.Until)).Fault);
@@ -510,7 +508,7 @@ public sealed class HalServiceTests
         var attempts = 0;
         await using var rig = await Rig.Open(around: p => new Loose(p)
         {
-            Opening = () => { if (cause == "open") { entered.TrySetResult(); resume.Task.Wait(Patience.Token); } },
+            Opening = cause == "open" ? () => { entered.TrySetResult(); return resume.Task.WaitAsync(Patience.Token); } : null,
             Releasing = async () =>
             {
                 if (Interlocked.Increment(ref attempts) != 1) return;
@@ -702,6 +700,7 @@ public sealed class HalServiceTests
             var end = rig.Hal.EndGroupAsync(group, rig.Until);
             loose.LetGo();
             await releasing.Task.WaitAsync(Patience.Token);
+            await rig.Clock.UntilWaiting(rig.Clock.Now.AddSeconds(1), Patience.Token);
             rig.Clock.Now += TimeSpan.FromSeconds(1);
             Assert.Equal(Fault.Other, (await end.WaitAsync(Patience.Token)).Fault);
         }
@@ -950,8 +949,9 @@ public sealed class HalServiceTests
     }
 
     /// <summary>The files as they are, for a test's wrapper to change the acts it means.</summary>
-    class Through(IFiles inner) : IFiles
+    class Through(MemoryFiles inner) : IFiles
     {
+        public MemoryFiles Files => inner;
         public virtual ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default) => inner.WriteWholeAsync(path, content, ct);
         public virtual ValueTask DeleteAsync(FilePath path, bool tree = false, CancellationToken ct = default) => inner.DeleteAsync(path, tree, ct);
         public ValueTask<byte[]?> ReadAsync(FilePath path, CancellationToken ct = default) => inner.ReadAsync(path, ct);
@@ -964,7 +964,7 @@ public sealed class HalServiceTests
     }
 
     /// <summary>The files, refusing the first whole write as held by another program.</summary>
-    sealed class BusyOnce(IFiles inner) : Through(inner)
+    sealed class BusyOnce(MemoryFiles inner) : Through(inner)
     {
         int busy = 1;
 
@@ -974,7 +974,7 @@ public sealed class HalServiceTests
 
     /// <summary>The files, holding each whole write and delete as it starts until the test lets it go or its token fires, and each watch's release until
     /// the test lets it go, each hold counting those held beside it.</summary>
-    sealed class Held(IFiles inner) : Through(inner)
+    sealed class Held(MemoryFiles inner) : Through(inner)
     {
         readonly Channel<Hold> started = Channel.CreateUnbounded<Hold>();
 
@@ -1026,26 +1026,35 @@ public sealed class HalServiceTests
     {
         readonly TaskCompletionSource go = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public Task Gone => go.Task;
+        public Task Gone => go.Task.WaitAsync(Patience.Token);
 
-        public void LetGo() => go.SetResult();
+        public void LetGo() => go.TrySetResult();
     }
 
-    /// <summary>The processes, handing the test each tree started, in a group or in none; with `hold`, a start waits as it begins until the
-    /// test lets it go, and one <see cref="EndsFirst"/> picks returns once its program has ended.</summary>
+    /// <summary>Hand the test each tree started. The platform operations are synchronous, so hold their replies
+    /// after the operation and before Hal acknowledges it.</summary>
     sealed class Loose(IProcesses inner, bool hold = false) : IProcesses
     {
         readonly Channel<ITree> trees = Channel.CreateUnbounded<ITree>();
         readonly TaskCompletionSource began = new(TaskCreationOptions.RunContinuationsAsynchronously), go = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public Func<StartSpec, bool> EndsFirst { get; init; } = _ => false;
-        public Action? Opening { get; init; }
+        public Func<Task>? Opening { get; init; }
+        Task? finished;
         public Action? Measuring { get; set; }
         public Func<Task>? Releasing { get; init; }
 
         public Task Began => began.Task;
 
-        public void LetGo() => go.SetResult();
+        public void LetGo() => go.TrySetResult();
+
+        public Task BeforeAnswer(string kind)
+        {
+            if (kind == HalProtocol.OpenGroup && Opening is not null) return Opening();
+            if (kind != HalProtocol.Start) return Task.CompletedTask;
+            began.TrySetResult();
+            return (hold ? go.Task : finished ?? Task.CompletedTask).WaitAsync(Patience.Token);
+        }
 
         public Task<ITree> Next() => trees.Reader.ReadAsync(Patience.Token).AsTask();
 
@@ -1053,24 +1062,18 @@ public sealed class HalServiceTests
 
         StartResult Start(IProcesses place, StartSpec spec)
         {
-            began.TrySetResult();
-            if (hold) go.Task.Wait(Patience.Token);
             var started = place.Start(spec);
             if (started is StartResult.Started { Tree: var tree })
             {
                 trees.Writer.TryWrite(tree);
-                if (EndsFirst(spec)) tree.Exited.Wait(Patience.Token);
+                if (EndsFirst(spec)) finished = tree.Exited;
             }
             return started;
         }
 
         public IReadOnlyDictionary<string, string> RequiredEnvironment => inner.RequiredEnvironment;
 
-        public IGroup OpenGroup()
-        {
-            Opening?.Invoke();
-            return new Handing(inner.OpenGroup(), this);
-        }
+        public IGroup OpenGroup() => new Handing(inner.OpenGroup(), this);
 
         /// <summary>A group as it is, handing the test each tree started in it and in its groups.</summary>
         sealed class Handing(IGroup group, Loose owner) : IGroup
@@ -1114,6 +1117,7 @@ public sealed class HalServiceTests
         readonly List<(Handle Handle, Task Loop)> loops = [];
         Microkernel kernel;
         Handle asker = null!;
+        Loose? wrapper;
 
         Rig(IFiles files)
         {
@@ -1150,11 +1154,15 @@ public sealed class HalServiceTests
             static Condition[] Allow(params string[] kinds) => [.. kinds.Select(kind => new Condition(0, Effect.Allow, new Match(kind, [])))];
             await Policy("caller", Allow("file.*", "group.*", "proc.*", "lease.*", "watch.*", Kinds.Withdraw));
             await Policy("hal", Allow(HalProtocol.ProcEnded, HalProtocol.GroupReached, HalProtocol.LeaseEnded, HalProtocol.WatchEnded, Kinds.GroupCreate, Kinds.GroupJoin));
-            var processes = new FakeProcesses(Files) { Clock = Clock, RequiredEnvironment = new Dictionary<string, string> { ["SystemRoot"] = "C:/Windows" } };
+            var memory = Files is Through through ? through.Files : (MemoryFiles)Files;
+            var processes = new FakeProcesses(memory) { Clock = Clock, RequiredEnvironment = new Dictionary<string, string> { ["SystemRoot"] = "C:/Windows" } };
             processes.Register(Stub, Behaviour.Run);
             HalHandle = kernel.Attach(hal);
-            Load = new(Files, Clock);
-            Service = await HalService.OpenAsync(HalHandle, Files, around?.Invoke(processes) ?? processes, Load, many, FakeClock.Lease, Clock);
+            Load = new(memory, Clock);
+            var platform = around?.Invoke(processes) ?? processes;
+            Service = await HalService.OpenAsync(HalHandle, Files, platform, Load, many, FakeClock.Lease, Clock);
+            wrapper = platform as Loose;
+            if (wrapper is not null) Service.BeforeAnswer = wrapper.BeforeAnswer;
             loops.Add((HalHandle, serve ? Service.RunAsync() : Task.CompletedTask));
             asker = kernel.Attach(caller);
             Hal = new HalClient(asker);
@@ -1234,6 +1242,7 @@ public sealed class HalServiceTests
 
         public async ValueTask DisposeAsync()
         {
+            wrapper?.LetGo();
             foreach (var (handle, loop) in loops)
             {
                 await handle.DisposeAsync();

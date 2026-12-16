@@ -14,11 +14,11 @@ var environment = Environment.GetEnvironmentVariables().Cast<DictionaryEntry>()
 // project, referencing the contract alone, cannot call.
 return await Behaviour.Run(new ProgramIo(args, environment, FilePath.Parse(Directory.GetCurrentDirectory().Replace('\\', '/')),
     Console.OpenStandardInput(), Console.OpenStandardOutput(), Console.OpenStandardError(),
-    TakeStopSignal: handler => Console.CancelKeyPress += (_, e) =>
+    TakeStopSignal: handler => Console.CancelKeyPress += async (_, e) =>
     {
         if (e.SpecialKey != ConsoleSpecialKey.ControlBreak) return;
         e.Cancel = true;
-        handler();
+        await handler();
     },
     Commit: bytes => held.Add(Marshal.AllocHGlobal((nint)bytes)),
     Busy: span =>

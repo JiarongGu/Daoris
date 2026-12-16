@@ -2,4 +2,7 @@
   <!-- The platform layer's contract (design 56, docs/rebuild/37-platform.md): what Daoris does with the machine, in words no
        system owns. It references nothing; each system's implementation references it (Daoris.Hal.Windows). -->
   <Import Project="..\Rebuild.props" />
+  <ItemGroup>
+    <InternalsVisibleTo Include="Daoris.Hal.Tests" />
+  </ItemGroup>
 </Project>

@@ -135,7 +135,7 @@ sealed class Replay : Captures.Machine
             Session = SessionArgument(io.Arguments);
             Assert.True(Guid.TryParseExact(Session, "D", out _));
             ids.Add(SessionArgument(recording.Arguments), Session);
-            io.TakeStopSignal(() => { });
+            io.TakeStopSignal(() => Task.CompletedTask);
             using var input = new StreamReader(io.Input, new UTF8Encoding(false, true), false, leaveOpen: true);
             var effects = recording.Effects.ToLookup(e => e.After, e => e.Act);
             foreach (var (index, line) in recording.Lines.Index())

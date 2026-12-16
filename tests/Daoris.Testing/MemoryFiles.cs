@@ -9,7 +9,7 @@ namespace Daoris.Testing;
 /// lock let go.</summary>
 public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
 {
-    readonly TimeProvider time = time ?? TimeProvider.System;
+    readonly TimeProvider time = time ?? new FakeClock();
     readonly object gate = new();
     readonly Dictionary<FilePath, Node> nodes = [];
     readonly List<(FilePath Folder, Watching Watch)> watches = [];
@@ -22,11 +22,13 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
     public ValueTask<byte[]?> ReadAsync(FilePath path, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        lock (gate)
-        {
-            if (IsFolder(path)) throw Taken(path, "is a folder");
-            return ValueTask.FromResult<byte[]?>(nodes.TryGetValue(path, out var node) ? [.. node.Content!] : null);
-        }
+        lock (gate) return ValueTask.FromResult(Read(path));
+    }
+
+    byte[]? Read(FilePath path)
+    {
+        if (IsFolder(path)) throw Taken(path, "is a folder");
+        return nodes.TryGetValue(path, out var node) ? [.. node.Content!] : null;
     }
 
     public Stream OpenRead(FilePath path)
@@ -34,7 +36,7 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
         lock (gate)
         {
             if (path.Parent is { } folder && !IsFolder(folder)) throw NotFound(folder, "is not a folder");
-            return new MemoryStream(ReadAsync(path).Result ?? throw NotFound(path, "is not there"), writable: false);
+            return new MemoryStream(Read(path) ?? throw NotFound(path, "is not there"), writable: false);
         }
     }
 
@@ -57,13 +59,15 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
         Changing(path, told);
     }
 
-    public ValueTask<Entry?> StatAsync(FilePath path)
+    public ValueTask<Entry?> StatAsync(FilePath path) => ValueTask.FromResult(Stat(path));
+
+    internal Entry? Stat(FilePath path)
     {
         lock (gate)
         {
             Entry? entry = path.IsRoot ? new Entry(path, EntryKind.Folder, 0, default)
                 : nodes.TryGetValue(path, out var node) ? Of(path, node) : null;
-            return ValueTask.FromResult(entry);
+            return entry;
         }
     }
 
@@ -83,6 +87,12 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
 
     public ValueTask CreateFolderAsync(FilePath folder)
     {
+        CreateFolder(folder);
+        return ValueTask.CompletedTask;
+    }
+
+    public void CreateFolder(FilePath folder)
+    {
         List<Action> told = [];
         lock (gate)
         {
@@ -97,7 +107,6 @@ public sealed class MemoryFiles(TimeProvider? time = null) : IFiles
             }
         }
         Tell(told);
-        return ValueTask.CompletedTask;
     }
 
     public ValueTask MoveAsync(FilePath from, FilePath to)

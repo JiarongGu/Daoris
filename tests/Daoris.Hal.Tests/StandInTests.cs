@@ -8,9 +8,9 @@ public sealed class MemoryFilesTests : FilesChecks
 {
     protected override (IFiles Files, FilePath Root) Open()
     {
-        var root = FilePath.Parse("C:/memory/root");
+        var root = FilePath.Parse("C:/work/root");
         var files = new MemoryFiles();
-        files.CreateFolderAsync(root).AsTask().GetAwaiter().GetResult();
+        files.CreateFolder(root);
         return (files, root);
     }
 
@@ -18,7 +18,7 @@ public sealed class MemoryFilesTests : FilesChecks
     public async Task A_file_moved_to_another_root_is_refused_as_another_volume_and_left_where_it_was()
     {
         var files = new MemoryFiles();
-        var (here, there) = (FilePath.Parse("C:/memory"), FilePath.Parse("D:/memory"));
+        var (here, there) = (FilePath.Parse("C:/work"), FilePath.Parse("/work"));
         await files.CreateFolderAsync(here);
         await files.CreateFolderAsync(there);
         await files.WriteWholeAsync(here / "a.bin", new byte[] { 1 });
@@ -34,8 +34,8 @@ public sealed class FakeProcessesTests : ProcessesChecks
     protected override (IProcesses Processes, string Stub, FilePath Folder, IReadOnlyDictionary<string, string> Environment) Open()
     {
         var files = new MemoryFiles();
-        var folder = FilePath.Parse("C:/memory/work");
-        files.CreateFolderAsync(folder).AsTask().GetAwaiter().GetResult();
+        var folder = FilePath.Parse("C:/work");
+        files.CreateFolder(folder);
         var processes = new FakeProcesses(files);
         processes.Register("stub", Behaviour.Run);
         return (processes, "stub", folder, new Dictionary<string, string>());
@@ -50,7 +50,7 @@ public sealed class FakeProcessesOwnTests
     public async Task A_killed_program_that_still_writes_output_nobody_reads_ends_as_a_killed_one_does()
     {
         var files = new MemoryFiles();
-        var folder = FilePath.Parse("C:/memory/work");
+        var folder = FilePath.Parse("C:/work");
         await files.CreateFolderAsync(folder);
         var processes = new FakeProcesses(files);
         processes.Register("late", async (io, killed) =>
@@ -73,7 +73,7 @@ public sealed class FakeProcessesOwnTests
     public async Task A_program_that_closes_its_output_ends_it_for_the_reader_while_it_runs_on()
     {
         var files = new MemoryFiles();
-        var folder = FilePath.Parse("C:/memory/work");
+        var folder = FilePath.Parse("C:/work");
         await files.CreateFolderAsync(folder);
         var processes = new FakeProcesses(files);
         processes.Register("closes", async (io, killed) =>
@@ -97,8 +97,8 @@ public sealed class FakeLoadTests : LoadChecks
     protected override (ILoad Load, FilePath Folder) Open()
     {
         var files = new MemoryFiles();
-        var folder = FilePath.Parse("C:/memory/work");
-        files.CreateFolderAsync(folder).AsTask().GetAwaiter().GetResult();
+        var folder = FilePath.Parse("C:/work");
+        files.CreateFolder(folder);
         return (new FakeLoad(files, new ManualClock()), folder);
     }
 
@@ -121,7 +121,7 @@ public sealed class FoldersTests
     [Fact]
     public void Under_a_home_each_folder_is_its_own_place_inside_it()
     {
-        var home = FilePath.Parse("D:/daoris-home");
+        var home = FilePath.Parse("/agent-home");
         var f = Folders.Under(home);
         FilePath[] all = [f.Config, f.State, f.Cache, f.Logs, f.Run];
         Assert.All(all, f => Assert.True(f.IsUnder(home) && f != home));

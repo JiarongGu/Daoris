@@ -378,7 +378,7 @@ public sealed partial class CaptureTests : IDisposable
     {
         using var bound = CancellationTokenSource.CreateLinkedTokenSource(killed, ct);
         var token = bound.Token;
-        io.TakeStopSignal(() => { });
+        io.TakeStopSignal(() => Task.CompletedTask);
         using var input = new StreamReader(io.Input, leaveOpen: true);
         Task Send(object value) => io.Output.WriteAsync(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(value) + "\n"), token).AsTask();
         async Task<JsonElement> Next() => JsonElement.Parse((await input.ReadLineAsync(token))!);

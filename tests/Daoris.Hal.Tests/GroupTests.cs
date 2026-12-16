@@ -29,7 +29,7 @@ public sealed class GroupTests
         await Assert.ThrowsAsync<TimeoutException>(() => deadline.WaitAsync(new TaskCompletionSource().Task).WaitAsync(until.Token));
     }
 
-    static readonly StartSpec Any = new("any", [], new Dictionary<string, string>(), FilePath.Parse("C:/any"));
+    static readonly StartSpec Any = new("any", [], new Dictionary<string, string>(), FilePath.Parse("C:/work"));
 
     /// <summary>A place that counts the places opened in it and writes in a log shared with them the order they are released
     /// in; it starts the trees it is given, in turn.</summary>
@@ -154,15 +154,21 @@ public sealed class GroupTests
         using var until = new CancellationTokenSource(Bound);
         var killing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var place = new CountingPlace { OnTerminate = _ => { killing.TrySetResult(); resume.Task.Wait(until.Token); } };
-        var group = new Group(place, Origin, clock);
+        var attempts = 0;
+        var place = new CountingPlace { OnTerminate = _ => attempts++ };
+        var group = new Group(place, Origin, clock)
+        {
+            Terminated = () => { killing.TrySetResult(); return resume.Task.WaitAsync(until.Token); }
+        };
         var first = group.EndAsync(new GroupDeadline(clock));
         await killing.Task.WaitAsync(until.Token);
         clock.Now += TimeSpan.FromSeconds(1);
         await Assert.ThrowsAsync<TimeoutException>(() => first.WaitAsync(until.Token));
         var retry = group.EndAsync(new GroupDeadline(clock));
-        resume.SetResult();
+        try { Assert.False(retry.IsCompleted); }
+        finally { resume.SetResult(); }
         await retry.WaitAsync(until.Token);
+        Assert.Equal(2, attempts);
         Assert.True(place.Released);
     }
 

@@ -5,11 +5,10 @@ namespace Daoris.Testing;
 /// <summary>The load contract in memory: the machine reads what the test set, its processor time growing with the clock
 /// given (every processor's time, a <see cref="Busy"/> share of it busy), and a folder of the files given reads
 /// <see cref="Space"/>. Held to the system's rules by <see cref="LoadChecks"/>.</summary>
-public sealed class FakeLoad(IFiles files, TimeProvider? time = null) : ILoad
+public sealed class FakeLoad(MemoryFiles files, TimeProvider clock) : ILoad
 {
-    readonly TimeProvider clock = time ?? TimeProvider.System;
     readonly object gate = new();
-    long lastAt = (time ?? TimeProvider.System).GetTimestamp();
+    long lastAt = clock.GetTimestamp();
     TimeSpan busy, total;
     int processors = 8;
     double share = 0.25;
@@ -50,7 +49,7 @@ public sealed class FakeLoad(IFiles files, TimeProvider? time = null) : ILoad
         (lastAt, total, busy) = (now, total + passed, busy + passed * share);
     }
 
-    public DiskSpace Disk(FilePath folder) => files.StatAsync(folder).AsTask().GetAwaiter().GetResult() is { Kind: EntryKind.Folder }
+    public DiskSpace Disk(FilePath folder) => files.Stat(folder) is { Kind: EntryKind.Folder }
         ? Space
         : throw new FileFault(FileFaultKind.NotFound, folder, $"'{folder}' is not a folder");
 }

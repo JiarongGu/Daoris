@@ -49,7 +49,7 @@ public class CodexServer : CodexRows
         using var bound = CancellationTokenSource.CreateLinkedTokenSource(killed, deadline);
         ct = bound.Token;
         io = program;
-        io.TakeStopSignal(() => { }); // Observe EOF on stdin even when stop arrives first.
+        io.TakeStopSignal(() => Task.CompletedTask); // Observe EOF on stdin even when stop arrives first.
         Interlocked.Increment(ref Launches);
         using var reader = input = new StreamReader(io.Input, leaveOpen: true);
         try

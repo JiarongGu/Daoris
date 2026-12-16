@@ -10,7 +10,7 @@ namespace Daoris.Testing;
 /// keeps to its end and using a processor for a time (a real program does both, the stand-in counts them); as a real
 /// program, also a way to start a child of its own, which inherits its streams.</summary>
 public sealed record ProgramIo(IReadOnlyList<string> Arguments, IReadOnlyDictionary<string, string> Environment, FilePath WorkingFolder,
-    Stream Input, Stream Output, Stream Error, Action<Action> TakeStopSignal, Action<long> Commit, Action<TimeSpan> Busy, Func<string, Task>? Spawn = null);
+    Stream Input, Stream Output, Stream Error, Action<Func<Task>> TakeStopSignal, Action<long> Commit, Action<TimeSpan> Busy, Func<string, Task>? Spawn = null);
 
 /// <summary>The behaviour stub: one small script language, run in memory by the stand-in (<see cref="FakeProcesses"/>) and as
 /// a real program by this project's executable, so one check reads the same against both. The script is the first
@@ -49,14 +49,6 @@ public static class Behaviour
             try { await output.WriteLineAsync(line); }
             finally { one.Release(); }
         }
-
-        public void SayNow(string line)
-        {
-            one.Wait();
-            try { output.WriteLine(line); }
-            catch (Exception e) when (e is IOException or ObjectDisposedException or OperationCanceledException) { }   // it ended meanwhile
-            finally { one.Release(); }
-        }
     }
 
     static async Task<int> Steps(ProgramIo io, Speaker output, CancellationToken killed, TaskCompletionSource<int> broken)
@@ -81,9 +73,10 @@ public static class Behaviour
                 case "spawn": _ = (io.Spawn ?? throw new NotSupportedException("only a real program spawns"))(rest.Replace('|', ';')); break;
                 case "onbreak":
                     int? code = rest == "ignore" ? null : int.Parse(rest);
-                    io.TakeStopSignal(() =>
+                    io.TakeStopSignal(async () =>
                     {
-                        output.SayNow("break");
+                        try { await output.Say("break", killed); }
+                        catch (Exception e) when (e is IOException or ObjectDisposedException or OperationCanceledException) { return; }
                         if (code is { } ending) broken.TrySetResult(ending);
                     });
                     break;
