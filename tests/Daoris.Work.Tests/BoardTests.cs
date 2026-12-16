@@ -20,6 +20,7 @@ public sealed class BoardTests : IAsyncLifetime
     Microkernel bus = null!;
     Handle copies = null!, runtime = null!, window = null!, work = null!, delivery = null!;
     Handle records = null!;
+    Handle map = null!, config = null!;
     Task serving = null!, reading = Task.CompletedTask;
     static readonly JsonSerializerOptions Wire = JsonSerializerOptions.Web;
     const string Brief = "Preserve {words}\n原文";
@@ -65,6 +66,8 @@ public sealed class BoardTests : IAsyncLifetime
         copies = members[CopiesService.Member.Name];
         delivery = members["delivery"];
         records = members["records"];
+        map = members["map"];
+        config = members["config"];
         await delivery.DeclareAndJoinAsync("delivery", ["delivery.prove@1"], 1, FakeClock.Lease, until: until);
         await copies.DeclareAndJoinAsync("copies", CopiesService.Member.Served, 1, FakeClock.Lease, until: until);
         await runtime.DeclareAndJoinAsync("runtime", [Start, Say, Stop], int.MaxValue, FakeClock.Lease, until: until);
@@ -1028,6 +1031,33 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Equal(task, proof.Message.Message.Subject);
         await Answer(delivery, proof, new("delivery.accepted@1", task));
         return proof.Message.Message;
+    }
+
+    [Fact]
+    public async Task Work_and_the_submission_name_affected_repositories_from_the_same_map()
+    {
+        await config.SendAdmittedAsync(new(ConfigurationService.Loaded, "settings")
+        {
+            Body = """
+                {"repositories":[{"name":"lib","folder":"/work","line":"line"},
+                {"name":"client","folder":"/work/client","line":"main"}]}
+                """,
+        });
+        await map.SendAdmittedAsync(new("map.corrected@1", "client")
+        {
+            Body = """
+                {"act":"add","edge":{"consumer":"client","provider":"lib","surface":{"kind":"schema","key":"words"}},
+                 "reason":"shared contract","by":"person"}
+                """,
+        });
+        var task = await Open();
+        var holder = await Staff(task, "used");
+        await Ask("status", new { task, status = "done" });
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
+        var submission = JsonElement.Parse((await Accept(task)).Body);
+        var item = await Ask("status", new { task });
+        foreach (var value in new[] { item, submission })
+            Assert.Equal(["lib", "client"], value.GetProperty("affected").EnumerateArray().Select(a => a.GetString()));
     }
 
     async Task Pass(string task)

@@ -115,6 +115,16 @@ test("a real plugin runs only at the Plugins and Hal boundary", () => {
     assert.equal(run(path), false, path);
 });
 
+test("the committed tree exercise stays at the Map and Hal boundary", () => {
+  const project = "tests/Daoris.Map.Windows.Tests/Daoris.Map.Windows.Tests.csproj";
+  const run = (file: string) => selection({}, [project], [file], () =>
+    ["src/Daoris.Map/", "src/Daoris.Configuration/", "src/Daoris.Hal.Windows/"]).projects[0].run;
+  for (const path of [project, "src/Daoris.Map/Readers.cs", "src/Daoris.Hal.Protocol/Calls.cs", "src/Daoris.Hal.Windows/Files.cs"])
+    assert.ok(run(path), path);
+  for (const path of ["Daoris.Rebuild.slnx", "src/Daoris.Configuration/Plans.cs", "src/Daoris.Host/Wiring.cs"])
+    assert.equal(run(path), false, path);
+});
+
 test("the real landing runs only for Land, its test and Hal", () => {
   const project = "tests/Daoris.Land.Windows.Tests/Daoris.Land.Windows.Tests.csproj";
   const run = (file: string) => selection({}, [project], [file], () =>

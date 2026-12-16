@@ -684,6 +684,16 @@ for (const lang of ["en", "zh-Hans"]) {
       zh ? "进行中" : "Active", zh ? "工作中" : "Working"]) assert.ok(home.includes(word), word);
   });
 
+  test(lang + " Dependencies names the other side, shows evidence and keeps unanalysed distinct", async () => {
+    const store = fixture("dependencies", f => f());
+    await store.open({ place: "home" });
+    const home = await render(store, lang);
+    for (const word of ["garden", "seeds", "npm/seed-kit", "package.json", "a12b345", "keep {raw}",
+      ...(zh ? ["依赖关系", "使用的仓库", "使用此仓库的仓库", "尚未分析", "已固定", "更正历史", "刷新"]
+        : ["Dependencies", "Uses", "Used by", "Not analysed", "Pinned", "Correction history", "Refresh"])])
+      assert.ok(home.includes(word), word);
+  });
+
   test(lang + " Home follows board order, translates claims and credits notes without translating the work", async () => {
     const by = (name: string) => ({ key: "views.entry.session", args: { name } });
     const task = { repository: "garden-tools", role: "grower", brief: "Keep {dates} 原样", notes: [

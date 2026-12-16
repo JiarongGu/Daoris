@@ -6,6 +6,27 @@ public class ReaderTests
 {
     static readonly string[] Kinds = [.. RepositoryMap.StarterKinds, "asset"];
 
+    [Fact]
+    public void Locations_follow_JSON_properties_even_after_a_nested_namesake_and_through_escapes()
+    {
+        Assert.Equal(["provides package npm/right@3", "consumes package npm/a@5"],
+            Read("package.json", "{\n\"author\":{\"name\":\"wrong\"},\n\"name\":\"right\",\n\"dependencies\":{\n\"\\u0061\":\"1\"}}"));
+        Assert.Equal(["consumes asset same@3", "consumes api same@4"],
+            Read("daoris.json", "{\n\"consumes\":[\n{\"kind\":\"asset\",\"key\":\"same\"},\n{\"kind\":\"api\",\"key\":\"same\"}]}"));
+    }
+
+    [Theory]
+    [InlineData("services:\n  app:\n    image: web\n  db: [pg]")]
+    [InlineData("services:\n  app:\n    image: [web]")]
+    [InlineData("services:\n  app:\n    image: 'broken")]
+    [InlineData("services:\n  - image: db")]
+    public void Unsupported_yaml_cannot_leave_a_partial_answer(string text) =>
+        Assert.Throws<Unreadable>(() => Read("compose.yml", text));
+
+    [Fact]
+    public void A_build_with_a_variable_image_does_not_provide_the_service_name() =>
+        Assert.Empty(Read("compose-test.yml", "services:\n  app:\n    build: .\n    image: " + "$" + "{REGISTRY}/web"));
+
     /// <summary>The halves a file reports as `provides|consumes kind key@line`.</summary>
     static string[] Read(string path, string text) =>
         [.. Readers.Read(path, text, Kinds)!.Value.Halves.Select(h => $"{(h.Side == Side.Provides ? "provides" : "consumes")} {h.Surface.Kind} {h.Surface.Key}@{h.Line}")];
