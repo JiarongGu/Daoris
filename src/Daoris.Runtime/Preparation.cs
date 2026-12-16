@@ -98,7 +98,7 @@ public sealed partial class RuntimeService
         (Given? Given, Handle? Agent, string? Why, long? Prepare) opened;
         if (session.Parent is { } parent && life.Agent is null)
         {
-            var (helper, stopped) = await life.PrepareAsync(p, ct => OpenHelperAsync(id, parent, p.Asked, ct),
+            var (helper, stopped) = await life.PrepareAsync(p, ct => OpenHelperAsync(id, parent, p.Asked, ct, life.InHand?.Verb is Verb.Resume),
                 atLimit: session.Listening && session.Limits.Wait is not null).ConfigureAwait(false);
             if (stopped)
             {
@@ -144,7 +144,7 @@ public sealed partial class RuntimeService
         await StepAsync(id, life, new Input.Prepared(attempt, session.PendingBrief is null ? null : pin)).ConfigureAwait(false);
     }
 
-    async Task<(Given? Given, Handle? Agent, string? Why)> OpenHelperAsync(string id, Parent parent, Cast? asked, CancellationToken opening)
+    async Task<(Given? Given, Handle? Agent, string? Why)> OpenHelperAsync(string id, Parent parent, Cast? asked, CancellationToken opening, bool resume)
     {
         opening.ThrowIfCancellationRequested();
         var lookup = AttemptAsync(parent.Session);
@@ -164,7 +164,7 @@ public sealed partial class RuntimeService
                 automatic: selected is { Pinned: false, Cast.Account: not null }).ConfigureAwait(false);
             return choice is null ? attempt.Given with { Refusal = why } : attempt.Given.WithCastFrom(choice);
         }
-        var given = await AssignAsync(id, Choose, g => g.Refusal is null ? g.Cast : null, opening).ConfigureAwait(false);
+        var given = await AssignAsync(id, Choose, g => g.Refusal is null ? g.Cast : null, opening, resume).ConfigureAwait(false);
         if (given.Refusal is { } why) return (null, null, why);
         var open = ConfigurationService.OpenConsumer(id, given.ConsumerAttrs("helper", id));
         var answer = await writes.RetryAsync(() => attempt.Agent.CallAsync(open, cancel: opening), opening).ConfigureAwait(false);
