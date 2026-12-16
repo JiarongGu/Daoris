@@ -63,7 +63,7 @@ public sealed partial class WorkService
         {
             foreach (var attempt in interrupted.Values) await RecoverAsync(attempt);
             interrupted.Clear();
-            foreach (var task in board.Latest) await SettleAsync(task.Id);
+            foreach (var task in board.All) await SettleAsync(task.Id);
             Task<Read?>? next = null;
             while (true)
             {
@@ -114,6 +114,22 @@ public sealed partial class WorkService
     Task RefuseAsync(Read read, string reason) => writes.RetryAsync(() =>
         Handle.Acknowledge(read.Receipt, new(Refused, read.Message.Message.Subject) { Text = reason }));
 
+    static void CheckWords(JsonElement value)
+    {
+        switch (value.ValueKind)
+        {
+            case JsonValueKind.Object:
+                foreach (var field in value.EnumerateObject()) CheckWords(field.Value);
+                break;
+            case JsonValueKind.Array:
+                if (value.GetArrayLength() == 0) throw new Refusal("Give at least one item.");
+                foreach (var item in value.EnumerateArray()) CheckWords(item);
+                break;
+            case JsonValueKind.String when string.IsNullOrWhiteSpace(value.GetString()):
+                throw new Refusal("Give nonblank words.");
+        }
+    }
+
     async Task ServeAsync(Read read)
     {
         var message = read.Message.Message;
@@ -122,8 +138,7 @@ public sealed partial class WorkService
         var name = message.Kind[4..^2];
         var input = JsonElement.Parse(message.Body, new JsonDocumentOptions { AllowDuplicateProperties = false });
         Doors[name].ValidateInput(input);
-        foreach (var field in input.EnumerateObject())
-            if (string.IsNullOrWhiteSpace(field.Value.GetString())) throw new Refusal($"{field.Name} needs text.");
+        CheckWords(input);
         string Field(string key) => input.GetProperty(key).GetString()!;
         var author = RuntimeService.From(read.Sender!);
         var seq = read.Message.Seq;
@@ -131,7 +146,7 @@ public sealed partial class WorkService
         if (name == "board")
         {
             var repository = Field("repository");
-            await AnswerAsync(read, board.Latest.Where(t => t.Repository == repository));
+            await AnswerAsync(read, board.Roots.Where(t => t.Repository == repository).SelectMany(board.Tree));
             return;
         }
         Message change;
@@ -144,16 +159,29 @@ public sealed partial class WorkService
             var task = board.Find(id) ?? throw new Refusal($"No task {id}.");
             switch (name)
             {
+                case "split" or "wait" when session is not null && (task.Holder is null || task.Holder != own?.Root):
+                    throw new Refusal("Use your own live claim.");
+                case "split" when task.Status is "ready" or "working":
+                    await SplitAsync(read, task, input);
+                    return;
+                case "wait" when task.Status is "ready" or "working":
+                    await WaitAsync(read, task, input);
+                    return;
+                case "stop" or "redirect":
+                    if (author != Person) throw new Refusal("Only the person can steer a task.");
+                    await SteerAsync(read, task, name, input);
+                    return;
                 case "note":
                     change = new(Noted, id) { Body = JsonSerializer.Serialize(new Note(author, Field("text")), Wire) };
                     break;
                 case "status" when !input.TryGetProperty("status", out _):
                     await AnswerAsync(read, task);
                     return;
-                case "status" when Field("status") == "abandoned" && task.Status == "ready" && session is null:
+                case "status" when Field("status") == "abandoned" && task.Holder is null && task.Status is "ready" or "waiting" && session is null:
                     change = new(task.Copy is null ? Changed : Returning, id) { Body = "abandoned" };
                     break;
                 case "status":
+                    if (!task.WaitingFor.IsEmpty && Field("status") != "abandoned") throw new Refusal("The task is still waiting.");
                     if (task.Holder is null || session is not null && own?.Root != task.Holder)
                         throw new Refusal("Report progress on a live claim of your own.");
                     change = new(Changed, id) { Body = Field("status") };
@@ -166,34 +194,41 @@ public sealed partial class WorkService
                     throw new Refusal($"Task {id} is already {task.Status}.");
             }
         }
-        change = change with { Re = seq, Attrs = Attrs.None.With("author", author) };
         await AnswerAsync(read, board.After(change), change);
         if (change.Kind == Returning) await SettleAsync(id);
     }
 
-    async Task AnswerAsync(Read read, object result, Message? change = null)
+    Task AnswerAsync(Read read, object result, params Message[] changes) =>
+        CommitAsync([.. changes.Select(c => c with
+        {
+            Re = read.Message.Seq, Attrs = Attrs.None.With("author", RuntimeService.From(read.Sender!)),
+        })], read, new(Done, read.Message.Message.Subject) { Text = JsonSerializer.Serialize(result, Wire) });
+
+    Task RecordAsync(Message change) => CommitAsync([change]);
+
+    // The last dependency, the wake and the message to the holder share one
+    // commit. Recovery can never see a settlement with a wake still to send.
+    async Task CommitAsync(Message[] changes, Read? read = null, Message? reply = null)
     {
-        var reply = new Message(Done, read.Message.Message.Subject) { Text = JsonSerializer.Serialize(result, Wire) };
-        var sent = await writes.RetryAsync(async () =>
+        var messages = changes.SelectMany(Effects).ToArray();
+        Task<Sent[]> SendAsync()
         {
             using var unit = Handle.BeginUnit();
-            if (change is not null) unit.Send(change);
-            unit.Acknowledge(read.Receipt, reply);
-            return await unit.CommitAsync();
-        });
-        if (change is null) return;
-        if (sent[0].Verdict == Verdict.Admitted) Fold(change, sent[0].Seq);
-        else if (sent[0].Verdict == Verdict.Undone)
-        {
-            // Withdrawal can undo a reply but cannot undo a session that already started.
-            if (change.Kind == Claimed) await RecordAsync(change);
+            foreach (var message in messages) unit.Send(message);
+            if (read is not null) unit.Acknowledge(read.Receipt, reply);
+            return unit.CommitAsync();
         }
-        else throw new InvalidOperationException(sent[0].Reason);
-    }
-
-    async Task RecordAsync(Message change)
-    {
-        var sent = await writes.RetryAsync(() => Handle.SendAdmittedAsync(change));
-        Fold(change, sent.Seq);
+        Sent[] sent;
+        do { sent = await writes.RetryAsync(SendAsync); }
+        while (ReplaceDeniedWake(messages, sent));
+        for (var i = 0; i < messages.Length; i++)
+        {
+            if (sent[i].Verdict is Verdict.Denied or Verdict.Unread)
+                throw new Refusal(sent[i].Reason ?? $"Cannot send {messages[i].Kind}.");
+            if (sent[i].Verdict == Verdict.Admitted && Member.Publications.Contains(messages[i].Kind))
+                Fold(messages[i], sent[i].Seq);
+        }
+        // Withdrawal can undo the reply but cannot undo an accepted start.
+        if (changes is [{ Kind: Claimed } claim] && sent[0].Verdict == Verdict.Undone) await RecordAsync(claim);
     }
 }

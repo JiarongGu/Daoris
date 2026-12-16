@@ -261,6 +261,7 @@ export interface PermissionReceipt {
 export type SessionSection = "needsYou" | "active" | "earlier";
 
 export interface BoardTask {
+  after?: Words;
   brief: string;
   notes: BoardNote[];
   repository: string;
@@ -454,6 +455,7 @@ export interface Usage {
 }
 
 export interface BoardNote {
+  action?: Words;
   author: Words;
   text: string;
 }

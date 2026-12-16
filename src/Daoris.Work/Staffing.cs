@@ -94,6 +94,8 @@ public sealed partial class WorkService
         try
         {
             var copy = taken.Copy ?? throw new Refusal(taken.Error!);
+            var current = board[task.Id];
+            if (current.StartCancelled) throw new Refusal("The person stopped this claim.");
             var left = taken.By - writes.Clock.GetUtcNow();
             if (left <= TimeSpan.Zero) throw new Refusal("The claim expired.");
             using var bound = new CancellationTokenSource(left, writes.Clock);
@@ -104,7 +106,7 @@ public sealed partial class WorkService
             holder = await StartAsync(new(Start, task.Id)
             {
                 Request = true, Deadline = writes.Deadline, Key = $"work/start/{AttemptName(task, seq)}", Re = seq,
-                Body = task.Brief, Attrs = attrs,
+                Body = current.StartBrief, Attrs = attrs,
             }, taking.Token);
         }
         catch (Exception error) when (error is Refusal or OperationCanceledException)
@@ -114,7 +116,7 @@ public sealed partial class WorkService
             await RefuseAsync(read, error.Message);
             return;
         }
-        var change = new Message(Claimed, task.Id) { Re = seq, Body = holder, Attrs = Attrs.None.With("author", RuntimeService.From(read.Sender!)) };
+        var change = new Message(Claimed, task.Id) { Body = holder };
         await AnswerAsync(read, board.After(change), change);
     }
 

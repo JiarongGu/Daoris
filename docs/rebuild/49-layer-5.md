@@ -17,9 +17,10 @@ alone. Its requests stay callable under the caller's permissions.
 [Work](../../src/Daoris.Work/WorkService.cs) owns each repository's tasks and starts their
 [sessions](41-runtime.md). Home can start a session directly outside the home's managed
 `copies` tree. The [board](../../src/Daoris.Work/Board.cs) folds the same task facts on
-the service and in [Home](46-thin-window.md#one-stream-of-rows). The latest change comes
-first, including when several changes have the same clock reading. Expand a task for its
-brief and notes, newest first.
+the service and in [Home](46-thin-window.md#one-stream-of-rows). A change anywhere in
+a tree brings its root to the front, in bus order even at one clock reading. Each parent
+precedes its children, which stay in split order. Expand a task for its brief and
+attributed notes, newest first.
 
 Use the declarations in [Doors.json](../../src/Daoris.Work/Doors.json) in the
 [settings](39-configuration.md#the-settings) of a role that should see these tools.
@@ -32,12 +33,16 @@ a fresh key per operation and the JSON object as the body. Retry with the same k
 | Door | Arguments | Result |
 |---|---|---|
 | `act.open@1` | Logical `repository`, main checkout `folder` in Hal form, local source `branch`, `title`, `brief`, `role` and optional `workspace` | A ready task. Its id is the opening request's sequence as text. Equal titles are independent. |
-| `act.board@1` | `repository` | That repository's tasks with status, holder and attributed notes |
+| `act.board@1` | `repository` | That repository's trees as one list. Each task gives its `parent`, `children`, predecessor `after`, outstanding `waitingFor`, status, holder and notes. |
 | `act.claim@1` | `task` id | Starts the task's role in its copy. The new session holds the task. |
-| `act.status@1` | `task` and optional `status` | Read the task, or report `working`, `done` or `abandoned`. Sessions report on their own live claim. The owner can also abandon a ready task. |
+| `act.status@1` | `task` and optional `status` | Read the task, or report `working`, `done` or `abandoned`. Sessions report on their own live claim. The person can also abandon a ready or waiting task without a holder. |
 | `act.note@1` | `task` and `text` | Append the words verbatim. The runtime's sender stamp identifies the author. |
+| `act.split@1` | `task`, nonempty `children` array of objects with `title`, `brief` and `role`, optional `ordered` boolean | Create the children together and return them in input order. Claim each separately. |
+| `act.wait@1` | `task` and optional nonempty array `tasks` of ids | Wait for the named tasks on the same board or, by default, all current direct children. Return the task immediately. |
+| `act.stop@1` | `task` and optional `subtree` boolean | Request a stop for each selected writer and cancel pending starts. Return the affected tasks. |
+| `act.redirect@1` | `task`, `text` and optional `subtree` boolean | Offer the person's words to the selected sessions and keep them for later starts. Return the affected tasks. |
 
-On `status` and `note`, writers and helpers can omit `task` for their own claim.
+On `status`, `note`, `split` and `wait`, writers and helpers can omit `task` for their own claim.
 `status({})` therefore finds the task even when another one has the same brief.
 The kernel stamps the sender. A note admitted during the claim keeps that association
 even if Work replays the writer's end before taking the note.
@@ -54,7 +59,8 @@ claim while other tasks can proceed. Key each attempt by task id and claim reque
 sequence. A new checkout needs that distinct branch name because Copies
 retains returned branches. Record the copy before starting with its path and occupant id
 as folder and lease. Only Work can start a root there. Failure, Stop or a close without
-a finish leaves the task ready. A refused later start keeps the existing copy.
+a finish releases the claim. The task stays waiting if dependencies remain and otherwise
+becomes ready. A refused later start keeps the existing copy.
 
 Commit a change with its answer. Withdrawal cannot undo an accepted start. Replay
 rejoins each interrupted take or start by key. Copy takes run beside the reader, which
@@ -65,8 +71,9 @@ An unused copy's return leaves the task ready. A new kernel ends unfinished leas
 sessions and refuses stale starts. Task copies stay with their tasks.
 
 Put standing repository and role instructions in the [settings block](39-configuration.md#the-settings).
-Work sends only the task's brief at start. The first successful preparation pins the
-instructions and brief separately, ahead of any early messages. Moves and resumes
+At start Work sends the task's brief followed by later directions in the order received.
+The first successful preparation pins the instructions and brief separately, ahead of
+any early messages. Moves and resumes
 keep the recorded instructions, and helpers inherit them with a brief of their own.
 
 From the frozen Work ledger keep the separate title and verbatim brief so a label never
@@ -76,12 +83,48 @@ the file lock. Configuration and the runtime already own permission questions, c
 and session life. Views and Page own the rows and catalogues. The old file logs, ports,
 holder runner, panel and review policy have no remaining job here.
 
-Slice 7 adds dependencies, `split`, `wait` and steering. Each child brief will include
-the person's words verbatim. Delivery's program and role requirements wait for slices
-8 and 9. [`ask` and `hand_back`](41-runtime.md#inputs-between-turns)
-keep their meanings. Agents have no `say` door. The service with a reason to steer a running
-agent sends the message in its own name. The transcript, agent and
-[window](46-thin-window.md) see who spoke.
+### Splits, waits and steering
+
+Split or wait on a ready or working task. Sessions can do so only on their own claim.
+Each child gets the parent's repository, workspace and main checkout. Its source line
+is the parent's copy branch at split time, or the parent's source branch if it has no
+copy yet. Copies resolves that branch at first staffing. Commit work the child needs
+before its claim. The child's id joins the split request sequence and one-based position
+with a dot. Its brief keeps the parent's brief and directions verbatim before the child's
+own words. Each child gets its own copy, claim and return.
+
+By default siblings are independent. With `ordered: true`, each child after the first
+waits for the previous sibling in that split. Abandoning a blocked sibling leaves the
+next one waiting on the earlier unfinished work. Both kinds of wait use the
+[same dependencies](../../src/Daoris.Work/Dependencies.cs), so a named wait that
+would close a cycle through an ordered sibling is refused.
+
+A task settles when it is unheld and finally `done` or `abandoned`. A report, a
+failed attempt or a copy still returning cannot wake its dependents. A wait on
+already settled work returns immediately. Otherwise yield on the `waiting` reply.
+The task cannot be claimed or marked done while waiting. Each settlement removes
+its id from outstanding waits. The last one commits `task.woken@1` and a keyed
+message to any current holder together with the settlement. An unheld waiter
+becomes ready, a held one returns to working. If the bus refuses the message,
+commit the settlement and wake with a note naming the session and reason.
+Replay folds these facts without polling or sending another wake.
+
+Only the person can stop or redirect. Both select one task unless `subtree: true`
+includes its current descendants. Skip tasks already settled or returning. Home
+credits the person on the steering notes. Work sends [`session.stop@1`](41-runtime.md#the-persons-verbs)
+to each selected root session, whose runtime ends the helpers. Stopping preserves
+the task, its dependencies and any used copy. A stop during an initial take prevents
+the start and returns an unused checkout.
+
+For a redirect, Work sends the exact text to the holder and each live helper through
+`session.say@1`. The runtime credits `service:work` in the transcript and to the agent.
+The Work reply confirms the request. The runtime owns the [offer and queue](41-runtime.md#mid-turn-offers)
+and the driver owns [live steering](45-codex-driver.md#steering). Keep
+[`ask` and `hand_back`](41-runtime.md#inputs-between-turns) unchanged. Agents
+have no `say` door. Delivery's program checks and role requirements remain for
+slices 8 and 9 respectively.
+
+### Admission and accounts
 
 [Admission](50-admission.md) has one door for sessions and programs. It reads available
 memory and idle processors through Hal, allowing for work still growing. It learns peak
@@ -254,7 +297,7 @@ repositories and the code that briefs need.
 4. Measured admission.
 5. Copies (built). Task and proof worktrees, return with saves and an at-risk report, measured disk budget.
 6. Work's board (built). Repository tasks, session claims, status, attributed notes, copy return and the Home board.
-7. Split and wait with steering.
+7. Split and wait with steering (built). Ordered or independent children, event-driven wakes, task and subtree controls on the bus, and the tree on Home.
 8. Delivery's `run` requirements.
 9. Role requirements.
 10. Land, including generated globs, records by row id and proof of landing.

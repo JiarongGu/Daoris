@@ -88,17 +88,7 @@ public sealed class ViewService
             at = read.Message.At;
             if (WorkService.Member.Publications.Contains(read.Message.Message.Kind))
             {
-                var task = board.Fold(read.Message.Message, position);
-                var id = $"task/{task.Id}";
-                tasks[id] = new(id, "task", position, new("views.board"), tasks.GetValueOrDefault(id)?.Since ?? at,
-                    at, new(read.Message.Seq, read.Message.Message.Re))
-                {
-                    Text = task.Title,
-                    State = new($"views.task.{task.Status}"),
-                    Detail = task.Holder is { } holder ? Words.Author(Entry.Message, RuntimeProtocol.SessionPrefix + holder) : null,
-                    Task = new(task.Repository, task.Role, task.Brief,
-                        [.. task.Notes.Select(n => new BoardNote(Words.Author(Entry.Message, n.Author), n.Text))]),
-                };
+                ApplyTask(read.Message);
                 if (shown?.Place == "home") changed.TrySetResult();
                 return;
             }
@@ -128,6 +118,36 @@ public sealed class ViewService
             if (fact is SessionFact.Requested { Parent: { } parent }) Update(parent.Session);
             if (shown is not null) changed.TrySetResult();
         }
+    }
+
+    void ApplyTask(Stored fact)
+    {
+        var task = board.Fold(fact.Message, position);
+        var id = $"task/{task.Id}";
+        var prior = tasks.GetValueOrDefault(id);
+        if (prior is null && task.Parent is { } parent)
+        {
+            var row = tasks[$"task/{parent}"];
+            tasks[row.Id] = row with
+            {
+                Children = [.. board[parent].Children.Select(child => $"task/{child}")],
+                Version = position, At = at, Evidence = new(fact.Seq, fact.Message.Re),
+            };
+        }
+        string Name(string key) => $"{board[key].Title} (#{key})";
+        tasks[id] = new(id, "task", position, new("views.board"), prior?.Since ?? at, at, new(fact.Seq, fact.Message.Re))
+        {
+            Children = prior?.Children ?? [],
+            Text = task.Title,
+            State = new($"views.task.{task.Status}"),
+            Detail = task.Holder is { } holder ? Words.Author(Entry.Message, RuntimeProtocol.SessionPrefix + holder) : null,
+            Wait = task.WaitingFor.IsEmpty ? null : new("views.task.wait", new Dictionary<string, string>
+                { ["tasks"] = string.Join(" · ", task.WaitingFor.Select(Name)) }),
+            Task = new(task.Repository, task.Role, task.Brief,
+                [.. task.Notes.Select(n => new BoardNote(Words.Author(Entry.Message, n.Author), n.Text,
+                    n.Action is null ? null : new($"views.task.{n.Action}")))],
+                task.After is { } after ? new("views.task.after", new Dictionary<string, string> { ["task"] = Name(after) }) : null),
+        };
     }
 
     public SnapshotMsg Open(OpenRequest request)
@@ -211,7 +231,7 @@ public sealed class ViewService
             if (order.Length > 0) children.Add(order[0]);
             if (tasks.Count > 0)
             {
-                rows.Add(Group("board", "board", [.. board.Latest.Select(t => $"task/{t.Id}")]));
+                rows.Add(Group("board", "board", [.. board.Roots.Select(t => $"task/{t.Id}")], Words.Number("views.board", tasks.Count)));
                 rows.AddRange(tasks.Values);
             }
         }

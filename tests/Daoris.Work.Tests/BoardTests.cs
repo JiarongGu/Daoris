@@ -50,6 +50,7 @@ public sealed class BoardTests : IAsyncLifetime
         bus = Microkernel.Open(store, clock, charter with
         {
             Rules = charter.Rules.Add(new(0, Effect.Allow, new("act.*", [])))
+                .Add(new(0, Effect.Deny, new(Say, [new("msg.subject", Op.Eq, Value.Of("quiet"))])))
                 .Add(new(0, Effect.Deny, new(CopiesService.Return, [new("msg.subject", Op.Eq, Value.Of("paused")),
                     new("now", Op.Gt, Value.Of(clock.Now.ToUnixTimeMilliseconds()))])) { Expires = clock.Now + FakeClock.Retry * 2 }),
         }, FakeClock.Retry, FakeClock.Lease);
@@ -213,6 +214,35 @@ public sealed class BoardTests : IAsyncLifetime
         await Returned("b");
         Assert.Contains(second, (await Command(Say, holder)).Body);
         Assert.Equal("working", (await Ask("status", new { }, from: writer)).GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task A_denied_wake_message_cannot_undo_settlement_or_leave_the_holder_waiting()
+    {
+        var task = await Open();
+        var dependency = await Open();
+        await Staff(task, "one", session: "quiet");
+        await Ask("wait", new { task, tasks = new[] { dependency } });
+        await Ask("status", new { task = dependency, status = "abandoned" });
+        var awake = await Ask("status", new { task });
+        Assert.Equal("working", awake.GetProperty("status").GetString());
+        var note = Assert.Single(awake.GetProperty("notes").EnumerateArray());
+        Assert.Equal("service:work", note.GetProperty("author").GetString());
+        Assert.Contains("quiet", note.GetProperty("text").GetString());
+    }
+
+    [Fact]
+    public async Task Abandoning_a_blocked_sibling_does_not_bypass_the_rest_of_the_order()
+    {
+        var task = await Open();
+        var children = await Ask("split", new { task, ordered = true, children = Parts.Append(Parts[0]) });
+        var first = Id(children[0]);
+        var last = Id(children[2]);
+        await Ask("status", new { task = Id(children[1]), status = "abandoned" });
+        var state = await Ask("status", new { task = last });
+        Assert.Equal(first, Assert.Single(state.GetProperty("waitingFor").EnumerateArray()).GetString());
+        await Ask("status", new { task = first, status = "abandoned" });
+        await Unheld(last, "ready");
     }
 
     [Fact]
@@ -491,13 +521,13 @@ public sealed class BoardTests : IAsyncLifetime
     }
 
     async Task<string> Staff(string task, string lease, bool competing = false, bool reuse = false,
-        string branch = "line", string brief = Brief, string role = "maker")
+        string branch = "line", string brief = Brief, string role = "maker", string? session = null)
     {
         var staffing = Ask("claim", new { task });
         if (!reuse) await HandOff(await Take(copies, CopiesService.Take), lease, branch);
         var start = await StartIn(lease, brief, role);
         var other = competing ? Ask("claim", new { task }, refused: true) : null;
-        var id = $"s-{start.Message.Seq}";
+        var id = session ?? $"s-{start.Message.Seq}";
         await runtime.SendAdmittedAsync(new SessionFact.Requested(id, role, new(), $"/agent-home/copies/{lease}", brief, null)
             { Lease = lease }.ToMessage());
         await Answer(runtime, start, new(Started, id) { Attrs = Attrs.None.With("session", id) });

@@ -20,7 +20,7 @@
     },
     "board": {
       "kind": "act.board@1", "is": "tool",
-      "description": "List the repository's tasks in order of latest change, with status, holder and notes.",
+      "description": "List the repository's trees, most recently changed first. Each parent precedes its children in split order. Includes waits, holder and notes.",
       "input": {
         "type": "object", "additionalProperties": false, "required": ["repository"],
         "properties": { "repository": { "type": "string", "minLength": 1 } }
@@ -36,12 +36,64 @@
     },
     "status": {
       "kind": "act.status@1", "is": "tool",
-      "description": "Read a task. Omit task for your own claim. Report progress or mark it done before handing back. Abandon an idle task to return its copy.",
+      "description": "Read a task. Omit task for your own claim. Report progress or mark it done before handing back. Waits must clear before finishing. Abandon an idle task to return its copy.",
       "input": {
         "type": "object", "additionalProperties": false,
         "properties": {
           "task": { "type": "string", "minLength": 1 },
           "status": { "type": "string", "enum": ["working", "done", "abandoned"] }
+        }
+      }
+    },
+    "split": {
+      "kind": "act.split@1", "is": "tool",
+      "description": "Create children on this task's line. Omit task for your own claim. Each brief keeps the parent's words. Set ordered to make each wait for the previous sibling. Claim children separately.",
+      "input": {
+        "type": "object", "additionalProperties": false, "required": ["children"],
+        "properties": {
+          "task": { "type": "string", "minLength": 1 },
+          "ordered": { "type": "boolean" },
+          "children": {
+            "type": "array", "items": {
+              "type": "object", "additionalProperties": false, "required": ["title", "brief", "role"],
+              "properties": {
+                "title": { "type": "string", "minLength": 1 },
+                "brief": { "type": "string", "minLength": 1 },
+                "role": { "type": "string", "minLength": 1 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "wait": {
+      "kind": "act.wait@1", "is": "tool",
+      "description": "Wait for all current children or list task ids on the same board. Omit task for your own claim. Yield after a waiting reply. Work sends a message when all settle.",
+      "input": {
+        "type": "object", "additionalProperties": false,
+        "properties": {
+          "task": { "type": "string", "minLength": 1 },
+          "tasks": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+        }
+      }
+    },
+    "stop": {
+      "kind": "act.stop@1", "is": "tool",
+      "description": "For the person. Stop work on a task, including its descendants if subtree is true. Keep the task's copy for the next claim.",
+      "input": {
+        "type": "object", "additionalProperties": false, "required": ["task"],
+        "properties": { "task": { "type": "string", "minLength": 1 }, "subtree": { "type": "boolean" } }
+      }
+    },
+    "redirect": {
+      "kind": "act.redirect@1", "is": "tool",
+      "description": "For the person. Send new directions to the task's sessions and keep them for later starts. Include descendants if subtree is true.",
+      "input": {
+        "type": "object", "additionalProperties": false, "required": ["task", "text"],
+        "properties": {
+          "task": { "type": "string", "minLength": 1 },
+          "subtree": { "type": "boolean" },
+          "text": { "type": "string", "minLength": 1 }
         }
       }
     },

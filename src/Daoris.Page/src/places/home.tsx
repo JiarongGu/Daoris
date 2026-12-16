@@ -26,7 +26,7 @@ export function Home({ page, latest, store, visit }: { page?: Row; latest?: Row;
           {receipt && <Receipt receipt={receipt} />}
         </Box>}
         {page && <NewSession store={store} page={page} />}
-        {board && <Board tasks={board.children.flatMap(id => rows.get(id) ?? [])} />}
+        {board && <Board board={board} rows={rows} />}
         {page && <Box as="section" edge="section" layout="stack">
           <Heading>{ui("latest")}</Heading>
           {latest && <>
