@@ -203,16 +203,19 @@ sealed class SessionRows
             stream = null;
         }
 
-        // Only inputs pending on either side can change delivery. A trim can rewrite
-        // Delivered later, but it cannot undo the original receipt.
+        // A receipt after the deadline updates a row already out of the queue.
+        if (fact is F.Taken receipt && rows.TryGetValue($"{id}/entry/{receipt.Entry}", out var accepted))
+        {
+            Put(Touch(accepted) with { State = new("status.steered") });
+            return;
+        }
         if (before is null || before.Waiting == session.Waiting && before.Offered == session.Offered) return;
         var pending = PendingInput.States(session).ToDictionary(p => p.Number, p => p.State);
         foreach (var n in before.Waiting.Concat(before.Offered).Union(pending.Keys))
         {
             if (!rows.TryGetValue($"{id}/entry/{n}", out var row)) continue;
             Words? state = pending.TryGetValue(n, out var waiting) ? waiting
-                : fact is F.Taken taken && taken.Entry == n ? new("status.steered")
-                : fact is F.Unconfirmed missing && missing.Entry == n ? new("status.unconfirmed")
+                : before.Offered.Contains(n) ? new("status.unconfirmed")
                 : session.Delivered.Contains(n) ? new(row.Evidence.OfferedTo == null ? "status.taken" : "status.nextTurn")
                 : fact is F.Closed ? new("status.notDelivered") : null;
             if (row.State != state) Put(Touch(row) with { State = state });

@@ -80,13 +80,16 @@ public static partial class Machine
         if (input is Input.FromRun r)
         {
             if (r.Run != s.LogicalRun) return Nothing;
-            // Settlement alone can start more work or hand back while the run is closing.
-            if (closing && r.What is SessionFact receipt && receipt switch
+            if (s.Resident && r.What is SessionFact.SteerReceipt receipt)
             {
-                SessionFact.Taken t => s.Offered.Contains(t.Entry),
-                SessionFact.Deferred d => s.Offered.Contains(d.Entry),
-                _ => false,
-            }) return new([receipt], []);
+                if (!s.OfferInputs.ContainsKey(receipt.Entry))
+                {
+                    var kind = receipt is SessionFact.Taken ? nameof(Report.SayTaken) : nameof(Report.SayNotTaken);
+                    return Fail(s, held, $"the driver broke its card by reporting {kind} for entry {receipt.Entry} with no offer pending");
+                }
+                // Settlement alone can start more work or hand back during close.
+                if (closing) return new([receipt], []);
+            }
             if (r.What is Report.RunEnded && s.Turning && s.TakenQuestion is not null && take == WorkTake.None && !s.Summarising)
                 return new([], [new Do.Close()]);
         }
@@ -136,10 +139,6 @@ public static partial class Machine
             new SessionFact.Entered(at.Id, Next(at, at.Summarising ? Entry.Summary : Entry.Said, t.Said) with { Tokens = t.Tokens })),
         ({ } at, Input.FromRun { What: Report.Thought t }) => Then(at, held, new SessionFact.Entered(at.Id, Next(at, Entry.Thought, t.Content) with { Tokens = t.Tokens })),
         ({ } at, Input.FromRun { What: Report.ActDone d }) => Completed(at, held, d),
-        ({ } at, Input.FromRun { What: SessionFact.Deferred d }) when !at.Offered.Contains(d.Entry) =>
-            Fail(at, held, $"the driver broke its card by reporting SayNotTaken for entry {d.Entry} with no offer pending"),
-        ({ } at, Input.FromRun { What: SessionFact.Taken t }) when !at.Offered.Contains(t.Entry) =>
-            Fail(at, held, $"the driver broke its card by reporting SayTaken for entry {t.Entry} with no offer pending"),
         ({ } at, Input.FromRun { What: SessionFact fact }) => Then(at, held, fact, budget: budget, decision: decision),
         _ => throw new ArgumentException($"{input} is no input the machine reads", nameof(input)),
     };

@@ -18,9 +18,7 @@ static class RunReports
         {
             Report.ForTurn t => !s.Turning || t.Turn != s.Turn,
             Report.ForAct a => a.Act.Run != run,
-            Life.OfferDue due => !s.Offered.Contains(due.Entry) || !sent.From.ExpiredOffers.Add(due.Entry),
-            Report.SayTaken taken => sent.From.ExpiredOffers.Remove(taken.Entry),
-            Report.SayNotTaken missed => sent.From.ExpiredOffers.Remove(missed.Entry),
+            Life.OfferDue due => !s.Offered.Contains(due.Entry),
             _ => false,
         }) return null;
         return new Input.FromRun(run, sent.What switch

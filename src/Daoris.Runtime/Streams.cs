@@ -61,6 +61,7 @@ public abstract partial class StreamRun
             streams.Dispose();
             lock (gate)
             {
+                ready = false;
                 if (!cancelled && !refused) sink.Report(new Report.RunEnded(reason, exit, [.. tail]));
             }
         }
@@ -98,10 +99,16 @@ public abstract partial class StreamRun
         }
     }
 
+    // Only replies to outstanding calls can still matter during the bounded drain.
+    protected virtual void Drain(string line) { }
+
     void Route(string? line, string? loss = null)
     {
-        if (Closing || Expired()) return;
-        try { Read(line, writeFailure ?? loss ?? "end of stream"); }
+        try
+        {
+            if (!Closing && !Expired()) Read(line, writeFailure ?? loss ?? "end of stream");
+            else if (ready && line != null) Drain(line);
+        }
         catch (Exception e) { Close(e.Message); }
     }
 

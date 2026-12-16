@@ -75,19 +75,17 @@ public sealed partial class Codec
 
     Reading SteerReply(string id, Steer sent, JsonElement frame)
     {
-        state = state with { Steering = state.Steering.Remove(id) };
         var accepted = frame.Field("result").Field("turnId") is { ValueKind: JsonValueKind.String } target
             && target.GetString() == sent.TurnId && !frame.Has("error");
+        if (!accepted && (frame.Field("error").ValueKind != JsonValueKind.Object || frame.Has("result")))
+            throw new JsonException();
+        state = state with { Steering = state.Steering.Remove(id) };
         if (accepted)
         {
             if (state.Turn?.Id == sent.TurnId) Current = Current with { Steered = Current.Steered.Add(sent.ClientId) };
             reports.Add(new SayTaken(sent.Entry));
         }
-        else
-        {
-            if (!frame.Has("error") || frame.Has("result")) reports.Add(new Malformed(frame.GetRawText()));
-            reports.Add(new SayNotTaken(sent.Entry));
-        }
+        else reports.Add(new SayNotTaken(sent.Entry));
         return Finish();
     }
 
@@ -107,9 +105,11 @@ public sealed partial class Codec
         lines.Add(Call("turn/interrupt", new { threadId = state.Thread, turnId = Current.Id }, id));
     }
 
-    public static Reading Read(Protocol state, string? line)
+    public static Reading Read(Protocol state, string? line) => Read(state, line, draining: false);
+
+    internal static Reading Read(Protocol state, string? line, bool draining)
     {
-        if (state.Stage == Stage.Ended) return new(state, [], []);
+        if (!draining && state.Stage == Stage.Ended) return new(state, [], []);
         var codec = new Codec(state);
         if (line is null)
         {
@@ -119,7 +119,8 @@ public sealed partial class Codec
         try
         {
             var frame = JsonElement.Parse(line);
-            if (!frame.Has("method")) return codec.Reply(frame);
+            if (!frame.Has("method")) return codec.Reply(frame, draining);
+            if (draining) return codec.Finish();
             if (frame.Has("id"))
             {
                 var rpc = RpcId(frame.GetProperty("id"));
@@ -139,6 +140,7 @@ public sealed partial class Codec
         catch (Broken e) { return Stop(state, e.Message, line); }
         catch (Exception e) when (InvalidData(e))
         {
+            if (draining) return codec.Finish();
             if (codec.openingReply) return Stop(state, $"invalid {state.Stage} reply", line);
             if (codec.turnReply) return codec.RejectTurn("invalid turn/start reply", line);
             return new(state, [new Malformed(line)], codec.request is { } id ? [Error(id, -32602)] : []);
@@ -163,13 +165,14 @@ public sealed partial class Codec
         return Finish();
     }
 
-    Reading Reply(JsonElement frame)
+    Reading Reply(JsonElement frame, bool draining)
     {
         var id = frame.Name("id");
+        if (state.Steering.TryGetValue(id, out var sent)) return SteerReply(id, sent, frame);
+        if (draining) return Finish();
         openingReply = (state.Stage, id) is (Stage.Initialize, "initialize") or (Stage.Config, "config/read")
             or (Stage.Mcp, "mcpServerStatus/list") || state.Stage == Stage.Thread && id == state.Launch.ThreadMethod;
         if (state.Stage != Stage.Ready && !openingReply) throw new JsonException();
-        if (state.Steering.TryGetValue(id, out var sent)) return SteerReply(id, sent, frame);
         // A receipt can follow completion and even the next turn. Only turn/completed settles a successful interrupt.
         if (state.Interrupts.Contains(id))
         {

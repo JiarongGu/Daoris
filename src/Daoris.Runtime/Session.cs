@@ -58,6 +58,9 @@ public sealed record Session(string Id)
     internal ImmutableList<int> Covered { get; init; } = [];
     ImmutableList<int>? BeforeGap { get; init; }
     ImmutableList<int>? BeforeDoor { get; init; }
+    // A deadline releases the hand-back wait. The run can still settle the offer
+    // against its original turn input until the sink detaches.
+    internal ImmutableDictionary<int, int> OfferInputs { get; private init; } = ImmutableDictionary<int, int>.Empty;
     public ImmutableList<int> Offered { get; init; } = [];
     public ImmutableList<int> Waiting { get; init; } = [];
     internal Entry? NextInput
@@ -133,8 +136,7 @@ public sealed record Session(string Id)
             s.Settled(parent.Act, new(s.NextNumber, Entry.ActResult, r.Session), ActEnd.Done, child: r.Session),
         ({ } s, SessionFact.Opened o) => s with { Attempt = o.Attempt, Consumer = o.Consumer, Serves = o.Serves, Result = s.Close?.Fact.Result, Cuts = 0 },
         ({ } s, SessionFact.Entered e) => s.Enter(e.Entry, e.Turn) with { TakenQuestion = e.Entry.Kind == Entry.Question ? e : s.TakenQuestion },
-        ({ } s, SessionFact.Taken t) => s.Confirm(t.Entry),
-        ({ } s, SessionFact.Deferred d) => s.Defer(d.Entry),
+        ({ } s, SessionFact.SteerReceipt receipt) => s.Settle(receipt),
         ({ } s, SessionFact.Unconfirmed u) => s with { Offered = s.Offered.Remove(u.Entry) },
         ({ } s, SessionFact.RunOpening r) => s with { Launches = s.Launches.Add((r, seq)) },
         ({ } s, SessionFact.RunOpened r) => s.Opened(r),
@@ -177,12 +179,13 @@ public sealed record Session(string Id)
         ({ } s, SessionFact.Closed c) => s with
         {
             Result = c.Result, PendingBrief = null, Questions = s.Questions.Clear(), RefusedKeys = [],
-            Close = (c, seq), Waiting = [], Offered = [],
+            Close = (c, seq), Waiting = [], Offered = [], OfferInputs = s.OfferInputs.Clear(),
         },
         ({ } s, SessionFact.RunWaiting w) => s with { ExitWaitRun = w.Run },
-        ({ } s, SessionFact.RunClosed c) => s.ReturnOffers() with
+        ({ } s, SessionFact.RunClosed c) => s with
         {
             Resident = false, ExitWaitRun = null, Run = c.Run, Live = null,
+            Offered = [], OfferInputs = s.OfferInputs.Clear(),
             Launches = s.Launches.RemoveAll(l => l.Fact.Run == c.Run),
             Cuts = c.Cause switch { RunCause.Death => s.Cuts + 1, RunCause.Lost => 0, _ => s.Cuts },
         },
@@ -195,12 +198,12 @@ public sealed record Session(string Id)
     public static Session FoldStatus(Session? was, SessionFact fact, long seq)
     {
         if (was != null && (fact is SessionFact.Streamed or SessionFact.Trimmed or SessionFact.Malformed
-            or SessionFact.Used or SessionFact.AccountUsed || fact is SessionFact.Deferred d && !was.Offered.Contains(d.Entry))) return was;
+            or SessionFact.Used or SessionFact.AccountUsed || fact is SessionFact.Deferred d && !was.OfferInputs.ContainsKey(d.Entry))) return was;
         var next = Fold(was, fact, seq);
         var entries = next.Entries;
-        if (entries.Count > 1 && (entries != was?.Entries || next.Waiting != was.Waiting || next.Offered != was.Offered))
+        if (entries.Count > 1 && (entries != was?.Entries || next.Waiting != was.Waiting || next.OfferInputs != was.OfferInputs))
         {
-            var keep = next.Waiting.Concat(next.Offered).Append(entries[^1].N).ToHashSet();
+            var keep = next.Waiting.Concat(next.OfferInputs.Keys).Append(entries[^1].N).ToHashSet();
             entries = entries.RemoveAll(e => !keep.Contains(e.N));
         }
         return next with
@@ -279,16 +282,27 @@ public sealed record Session(string Id)
         };
     }
 
-    Session Confirm(int number)
+    Session Settle(SessionFact.SteerReceipt receipt)
     {
-        var delivered = Delivered.Add(number);
-        // A late confirmation can extend a finished turn's prefix, but cannot vouch for intervening entries.
-        var contiguous = !Turning && Covered.SequenceEqual(Delivered);
-        return this with
+        var number = receipt.Entry;
+        var next = this with { Offered = Offered.Remove(number), OfferInputs = OfferInputs.Remove(number) };
+        if (receipt is SessionFact.Deferred)
         {
-            Offered = Offered.Remove(number),
-            Delivered = delivered,
-            Covered = contiguous ? delivered : Covered,
+            var before = Waiting.FindIndex(n => n > number && EntryAt(n).Kind == Entry.Message);
+            return next with { Waiting = before < 0 ? Waiting.Add(number) : Waiting.Insert(before, number) };
+        }
+        if (StatusOnly) return next;
+        // Receipts can arrive in reverse order, even during another turn.
+        // Keep the steers together after their input, ahead of that turn's output.
+        var index = Delivered.IndexOf(OfferInputs[number]) + 1;
+        while (index < Delivered.Count && Delivered[index] < number && EntryAt(Delivered[index]).Kind == Entry.Message
+            && !Inputs.Contains(Delivered[index])) index++;
+        ImmutableList<int> Insert(ImmutableList<int> prefix) => index <= prefix.Count ? prefix.Insert(index, number) : prefix;
+        return next with
+        {
+            Delivered = Insert(Delivered), Covered = Insert(Covered),
+            BeforeGap = BeforeGap is null ? null : Insert(BeforeGap),
+            BeforeDoor = BeforeDoor is null ? null : Insert(BeforeDoor),
         };
     }
 
@@ -317,27 +331,15 @@ public sealed record Session(string Id)
         };
         if (Summarising) return after;
         var cut = end.Reason == "cut";
-        return (cut ? after.ReturnOffers() : after) with
+        return after with
         {
+            Offered = cut ? [] : Offered,
             Covered = end.Ran is null ? Covered : (cut ? BeforeDoor : null) ?? BeforeGap ?? Delivered,
             BeforeDoor = null,
             EndReason = cut || end.InterruptedBy == InterruptSource.Withdrawal ? null : end.Reason,
             TakenQuestion = (cut || end.Reason == "limited" || QuestionQueued) && !end.QuestionEnded ? TakenQuestion : null,
             NeedsContinuation = cut && !end.QuestionEnded && !Inactive,
             Cuts = cut ? Cuts : 0,
-        };
-    }
-
-    internal Session ReturnOffers() => Offered.Aggregate(this, (session, number) => session.Defer(number));
-
-    // Misses can arrive out of order, even after the turn ends.
-    Session Defer(int number)
-    {
-        var before = Waiting.FindIndex(n => n > number && EntryAt(n).Kind == Entry.Message);
-        return this with
-        {
-            Offered = Offered.Remove(number),
-            Waiting = before < 0 ? Waiting.Add(number) : Waiting.Insert(before, number),
         };
     }
 
@@ -351,7 +353,10 @@ public sealed record Session(string Id)
             (Entry.Partial, _) when Summarising => next with { Fragments = [] },
             (Entry.Thought, _) when Summarising => next,
             (Entry.ActResult, _) when Summarising && entry.Act?.Run == Run => next,
-            (Entry.Message, not null) => next with { Offered = Offered.Add(entry.N) },
+            (Entry.Message, not null) => next with
+            {
+                Offered = Offered.Add(entry.N), OfferInputs = OfferInputs.Add(entry.N, Inputs.LastOrDefault()),
+            },
             (Entry.Brief or Entry.Message or Entry.Question or Entry.Answer, null) => next with
             {
                 Waiting = Waiting.Add(entry.N), PendingBrief = entry.Kind == Entry.Brief ? null : PendingBrief,

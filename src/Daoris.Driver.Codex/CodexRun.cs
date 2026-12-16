@@ -15,6 +15,11 @@ class CodexRun(Launch launch, IRunSink sink, IMachine machine, ProgramStarted pr
     protected override void Decide(ActId act, bool allow, string? reason) { } // Only doors are decided, by Result.
     protected override void Interrupt(int? turn) => Apply(Codec.Interrupt(state, turn));
 
+    protected override void Drain(string line)
+    {
+        if (!state.Steering.IsEmpty) Apply(Codec.Read(state, line, draining: true));
+    }
+
     protected override void Read(string? line, string loss)
     {
         var read = Codec.Read(state, line);

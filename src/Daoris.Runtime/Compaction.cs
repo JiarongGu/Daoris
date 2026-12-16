@@ -27,7 +27,6 @@ public sealed record WindowBudget(int Limit, Seeding Seeding, int Threshold, int
         if (session.Limits.Wait is not null || session.Inputs.Count <= Retain) return ([], null);
         var pressure = Measure(session, window);
         if (pressure is null) return ([], null);
-        session = session.ReturnOffers();
         var recent = session.Inputs[^Retain];
         var uncovered = session.Delivered.ElementAtOrDefault(session.Covered.Count);
         bool Eligible(Entry e) => !e.Pinned && e.Kind != Entry.CutOff && e.N != session.TakenQuestion?.Entry.N

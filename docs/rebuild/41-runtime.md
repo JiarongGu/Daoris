@@ -224,14 +224,16 @@ or direct question.
 
 ## Context
 
-`Window.Assemble` in `Window.cs` reads entries in delivery order. Mid-turn messages join only
-on confirmation. A miss restores the original entry to the queue. A cut or close returns
-outstanding offers in message order. Before closing, settle receipts already in the inbox
-ahead of the run's exit proof. A confirmation or miss without an offer breaks the card.
-Each offer has a `Policy.Ending` deadline. If neither receipt arrives, record
-`context.unconfirmed`, release the offer for hand-back and ignore its late reply.
-Automatic redelivery could repeat an accepted input, so only an explicit miss queues it
-while the run stays open. Earlier builds over a purged store are unsupported.
+`Window.Assemble` in `Window.cs` reads entries in delivery order. Each mid-turn offer
+keeps its turn's input until the run settles. Confirmation inserts the message after that
+input and before the turn's output, in offer order even when replies cross turns.
+Only an explicit miss queues the message. A receipt without an offer breaks the card.
+
+At the `Policy.Ending` deadline, record `context.unconfirmed` and release the wait for
+hand-back. A late receipt can still settle that entry. Drain replies and process them
+ahead of exit proof. Settlement marks every remaining unanswered offer unconfirmed
+before `run.closed`, including on a cut, compaction or move. Automatic redelivery
+could repeat a message the provider took. Earlier builds over a purged store are unsupported.
 
 **Context** (`session.context@1`) reads the window even for an ended session.
 `SessionContext.cs` returns `session.window@1` showing the entries, waiting inputs, the
@@ -351,7 +353,7 @@ use `@1`. The planned `session.move` and `runtime.drain` currently receive a ref
 | `session.start`, `resume`, `stop`, `interrupt`, `say`, `limit`, `move`, `context` | the window or sessions through doors | the runtime takes |
 | `runtime.drain` | the updater | the runtime takes |
 | `session.requested`, `opened`, `state`, `closed`, `stream`, `asked`, `answered`, `run.opening`, `opened`, `waiting`, `closed`, `malformed`, `turn.started`, `ran`, `usage`, `ended` | the runtime | the window watches and the runtime folds |
-| `context.entry`, `taken`, `deferred`, `fill`, `compacted`, `trimmed`, `act.intent`, `outcome`, `cutoff`, `account.limited`, `account.usage` | the runtime | the same |
+| `context.entry`, `taken`, `deferred`, `unconfirmed`, `fill`, `compacted`, `trimmed`, `act.intent`, `outcome`, `cutoff`, `account.limited`, `account.usage` | the runtime | the same |
 | `act.<door>` (a request), `act.own.<class>` | the session's consumer | the service takes door requests and the window watches both kinds |
 | The role's queue kind or `work.ask.<role>`, `work.ask` (requests) | the asker's consumer | a role's queue, or one session by consumer id |
 | `work.answer`, `work.interrupted` | the taker | the request's maker |

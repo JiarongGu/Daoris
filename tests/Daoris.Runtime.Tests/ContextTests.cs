@@ -47,6 +47,7 @@ public sealed class ContextTests
         if (scenario == "deferred") session = Session.Fold(session, new SessionFact.RunClosed("s", 1, "stopped", RunCause.Runtime));
         if (scenario == "late")
         {
+            session = Session.Fold(session, new SessionFact.TurnStarted("s", 1, 1, 5));
             session = Session.Fold(session, new SessionFact.Entered("s", new Entry(6, Entry.Message, "hi"), 1));
             session = Session.Fold(session, new SessionFact.TurnEnded("s", 1, 1, new(1, "p", null, null, null), "yielded"));
             session = Session.Fold(session, new SessionFact.Taken("s", 6));

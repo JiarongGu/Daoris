@@ -171,7 +171,7 @@
   "dismiss": "关闭提示",
   "status.queued": "已排队，等待下一轮",
   "status.offered": "等待本轮接收",
-  "status.unconfirmed": "送达未确认 · 等待回复超时",
+  "status.unconfirmed": "送达未确认",
   "status.steered": "本轮已接收",
   "status.nextTurn": "已在后续轮次送达",
   "status.taken": "已接收",

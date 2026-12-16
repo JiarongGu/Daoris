@@ -25,6 +25,7 @@ public static partial class Machine
             LastLines = proof.End?.LastLines,
         };
         var facts = new List<SessionFact>();
+        foreach (var entry in s.Offered) facts.Add(new SessionFact.Unconfirmed(s.Id, entry));
         var turning = s.Turning;
         if (turning)
         {
@@ -55,7 +56,7 @@ public static partial class Machine
         if (after.Limits.Moving is not null && after.State == Starting)
             return new([.. facts], [new Do.Leave(), Prepare(after)]);
         if (after.State == Starting)
-            return Between(s with { Resident = false }, [.. facts], [], budget, admitted: true);
+            return Between(after with { Live = s.Live }, [.. facts], [], budget, admitted: true);
         if (after.State == WaitingOnPerson)
         {
             Do leave = after.Limits.Current is not null && after.CanRelease ? new Do.Release() : new Do.Leave();

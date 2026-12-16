@@ -34,9 +34,10 @@ public abstract record SessionFact(string Session)
     }
     /// <summary>A mid-turn message names the turn it was offered to.</summary>
     public sealed record Entered(string Session, Entry Entry, int? Turn = null, WorkItem? Work = null) : SessionFact(Session);
-    public sealed record Taken(string Session, int Entry) : SessionFact(Session);
+    public abstract record SteerReceipt(string Session, int Entry) : SessionFact(Session);
+    public sealed record Taken(string Session, int Entry) : SteerReceipt(Session, Entry);
     /// <summary>A message offered mid-turn that the driver could not deliver. Its entry number stays the same.</summary>
-    public sealed record Deferred(string Session, int Entry) : SessionFact(Session);
+    public sealed record Deferred(string Session, int Entry) : SteerReceipt(Session, Entry);
     public sealed record Unconfirmed(string Session, int Entry) : SessionFact(Session);
     /// <summary>The group to end even if the start's answer or the driver's Ready never arrives.</summary>
     public sealed record RunOpening(string Session, int Run, int Attempt, string Launch) : SessionFact(Session);
