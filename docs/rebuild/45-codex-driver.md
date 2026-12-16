@@ -187,8 +187,9 @@ establishes `Ran`. The thread reply supplies `model` and `reasoningEffort` for t
 turn. Take `model` and `effort` from `thread/settings/updated` for the active turn or,
 while idle, the next turn. Each settings report replaces the pair. A null effort clears
 any earlier effort on that turn. A reroute sets the model for the active turn or,
-while idle, the next turn. Publish `Ran` only after confirmation. Clear the model
-and effort at turn end so a later silent turn reads unreported.
+while idle, the next turn. Publish `Ran` only after confirmation. Clear the turn's
+model and effort at its end so a later silent turn reads unreported. Keep the
+last observed model in the run for fill accounting alone.
 A `turn/start` reply missing `turn.id` ends that turn as `providerFailed`. The codec
 refuses an item before the reply, even after `turn/started`. In all eight
 [recorded turns](#the-first-recording) the reply arrived before both notifications.
@@ -273,9 +274,10 @@ Leave usage unknown on overflow. An inconsistent final snapshot or a confirmed t
 without a snapshot invalidates the baseline. The next valid boundary restores it.
 Never charge the gap to that next turn.
 Check `last` independently before reading the cumulative total. Only consistent
-counts paired with a positive `modelContextWindow` and a known model report
-`last.totalTokens` as `Fill`. Stamp the model at measurement, even before the user
-echo. [Runtime planning](41-runtime.md#context) uses that model's measured capacity
+counts paired with a positive `modelContextWindow` report `last.totalTokens` as
+`Fill`. Stamp the last model observed on this thread, even before the user
+echo or on a turn without a settings report. If the turn ends without a fill,
+[runtime planning](41-runtime.md#context) drops the previous count. It uses that model's measured capacity
 or its catalogue window. Without either, the provider judges overflow and compaction.
 
 Read `account/rateLimits/read` at open and follow `account/rateLimits/updated` for `Quota`

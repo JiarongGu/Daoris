@@ -104,13 +104,14 @@ public sealed record Session(string Id)
     internal bool NeedsConsumer => Serves || !Questions.IsEmpty || HasChildren || Limits.Wait is not null;
     internal bool CanRelease => !Resident && Listening && !NeedsConsumer && !Busy;
     public Report.Ran? Ran { get; init; }
-    // A measurement can precede confirmation. Capacity follows the model across runs,
-    // while the token count belongs to one run and expires on compaction.
-    ImmutableDictionary<(string? Provider, string Model), (int Window, SessionFact.Filled? Reading)> Windows { get; init; }
-        = ImmutableDictionary<(string?, string), (int, SessionFact.Filled?)>.Empty;
+    // A measurement can precede confirmation. Capacity follows the provider and model
+    // across runs. A count must be at least as recent as the last completed turn.
+    ImmutableDictionary<(string? Provider, string Model), (int Window, int Turn, SessionFact.Filled? Reading)> Windows { get; init; }
+        = ImmutableDictionary<(string?, string), (int, int, SessionFact.Filled?)>.Empty;
     string? WorkModel { get; init; }
-    public SessionFact.Filled? Measurement => WorkModel is { } model && Windows.GetValueOrDefault((LastWork?.Provider, model)).Reading is { } reading
-        && reading.Run == Run ? reading : null;
+    public SessionFact.Filled? Measurement => WorkModel is { } model
+        && Windows.GetValueOrDefault((LastWork?.Provider, model)) is { Reading: { } reading } measured
+        && reading.Run == Run && measured.Turn >= (Turning ? Turn - 1 : Turn) ? reading : null;
     // A move selects the next run before it opens. The old run keeps its evidence.
     public Report.Fill? Live => Limits.Moving is null ? Measurement?.Live : null;
     internal SessionFact.RunOpened? LastWork => Runs.LastOrDefault(r => r.Summary is null);
@@ -122,7 +123,7 @@ public sealed record Session(string Id)
 
     Session Compacted() => this with
     {
-        Windows = Windows.ToImmutableDictionary(p => p.Key, p => (p.Value.Window, (SessionFact.Filled?)null)),
+        Windows = Windows.ToImmutableDictionary(p => p.Key, p => (p.Value.Window, p.Value.Turn, (SessionFact.Filled?)null)),
         Resume = null,
     };
     public ImmutableList<string> Fragments { get; init; } = [];
@@ -173,7 +174,8 @@ public sealed record Session(string Id)
         ({ } s, SessionFact.TurnRan r) => s.Observe(s.Refine(r.Ran, r.FullTier)),
         ({ } s, SessionFact.Filled f) => s.Summarising ? s : s with
         {
-            Windows = s.Windows.SetItem((s.LastWork?.Provider, f.Live.Model), (f.Live.Window, f)),
+            // The driver's routing turn is absent from the wire. Replay has the session turn.
+            Windows = s.Windows.SetItem((s.LastWork?.Provider, f.Live.Model), (f.Live.Window, s.Turn, f)),
         },
         ({ } s, SessionFact.Compacted) => s.Compacted() with { Covered = [] },
         ({ } s, SessionFact.Trimmed t) => s.Trim(t),

@@ -15,6 +15,17 @@ public sealed class UsageTests : Rows
         Event("ThreadTokenUsageUpdatedNotification", new { threadId, turnId, tokenUsage = new { total, last = Counts(8, 1, 2), modelContextWindow = 99 } }));
 
     [Fact]
+    public void A_fill_without_fresh_settings_uses_the_last_observed_model_across_silent_turns()
+    {
+        var routed = Codec.Read(Begin().State, Event("ModelReroutedNotification",
+            new { threadId, turnId, fromModel = "actual", toModel = "other", reason = "highRiskCyberActivity" }));
+        var silent = Begin(End(routed.State).State, 8, "silent");
+        var next = Begin(End(silent.State, id: "silent").State, 9, "next");
+        var measured = Snapshot(next.State, Counts(10, 2, 5), "next");
+        Assert.Equal(new Fill(9, 10, 99, "other"), Assert.Single(measured.Reports));
+    }
+
+    [Fact]
     public void A_confirmed_turn_without_counts_breaks_the_baseline_until_a_new_boundary()
     {
         var confirmed = Item(Begin().State, new { type = "userMessage", id = "user", clientId = "client", content = Array.Empty<object>() });

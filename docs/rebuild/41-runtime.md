@@ -248,8 +248,9 @@ estimated and live fill, each opening's cast and sent ranges, and compactions.
 `RunPlan.cs` selects the named model or the first on the card. A driver can accept an
 explicit name for the provider to check at launch. An empty catalogue supplies no default.
 Keep the last measured window for each provider and work model, even when `Fill` precedes `Ran`.
-The work opening supplies the provider. The observed model selects that provider's
-measurement, including on reopening the same cast.
+The work opening supplies the provider. The fold takes the turn number from
+`turn.started` because the driver's routing number stays off the wire. The observed
+model selects that provider's measurement, including on reopening the same cast.
 Until measured, use that model's window on the card. After a reroute to a model
 neither measured nor on the card, Daoris makes no admission or compaction judgment
 by guess. Until the first fill, the provider's own overflow or compaction is the
@@ -345,7 +346,7 @@ Quota, limits, provider compaction and diagnostics belong to the run.
   | `ActProposed`, `ActDone` | The intent and the provider's own outcome |
   | `Usage(turn, input, output)` | `turn.usage` with the turn's totals so far, excluding cache tokens |
   | `Quota(status, resets?, overage?, utilization?, window?)` | `account.usage` with the run's account and the reading |
-  | `Fill(turn, tokens, window, model)` | `context.fill` with the measured model, live count and capacity. Only the selected work model's count applies to this run. Compaction retires the count and keeps the capacity. |
+  | `Fill(turn, tokens, window, model)` | `context.fill` with the measured model, live count and capacity. Only the selected work model's count applies to this run. Compaction or a turn ending without a fresh fill for that model retires the count and keeps the capacity. |
   | `ProviderCompacted` | `context.compacted` records where the provider compacted |
   | `LimitHit(account?, resets?)` | `account.limited` with the reported or cast account and any known reset |
   | `Malformed(raw)` | `run.malformed` keeps the line whole |

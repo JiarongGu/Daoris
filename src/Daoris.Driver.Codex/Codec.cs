@@ -152,8 +152,8 @@ public sealed partial class Codec
 
     void ReleaseTurn(bool missingId = false) => state = state with
     {
-        // A thread reply or idle settings update is evidence for one input.
-        Model = null, Effort = null,
+        // Carry the model for accounting only. A new turn needs its own tier evidence.
+        LastModel = state.Model ?? state.LastModel, Model = null, Effort = null,
         Turn = null, EndedTurns = Current.Id is { } id ? state.EndedTurns.Add(id) : state.EndedTurns,
         AwaitingEndedTurnId = missingId && Current.Id == null
     };

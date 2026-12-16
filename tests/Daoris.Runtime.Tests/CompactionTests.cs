@@ -74,6 +74,20 @@ public sealed class CompactionTests
     }
 
     [Fact]
+    public async Task Ending_without_a_fill_retires_the_previous_count_but_keeps_the_measured_capacity()
+    {
+        await using var rig = await Rig.Open(Budget, driver);
+        var id = await Begin(rig);
+        driver.Current.Fill(490, Budget.Reserve + 510);
+        await Queue(rig, id, driver, "second");
+        var next = await Queue(rig, id, driver, new string('x', 120));
+        Assert.Equal(TurnRan, next[^1].Message.Kind);
+        var view = await View(rig, id);
+        Assert.Null(view["live"]);
+        Assert.Equal(510, view["limit"]!.GetValue<int>());
+    }
+
+    [Fact]
     public async Task An_unmeasured_model_off_the_card_leaves_the_next_turn_to_the_provider()
     {
         await using var rig = await Rig.Open(Budget with { Retain = 1 }, driver);

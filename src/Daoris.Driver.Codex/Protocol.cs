@@ -20,6 +20,7 @@ public sealed record Protocol(Launch Launch, string Tree)
     internal bool Windows { get; init; }
     internal string? Thread { get; init; }
     internal string? Model { get; init; }
+    internal string? LastModel { get; init; }
     internal string? Effort { get; init; }
     internal bool AwaitingLimits { get; init; }
     internal bool First { get; init; } = true;
