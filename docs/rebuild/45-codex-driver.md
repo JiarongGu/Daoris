@@ -154,7 +154,15 @@ shows what reached the wire. A passing hold says nothing about runtime gating un
 For the stale interrupt, capture calls the production encoder with the preceding turn's state
 and tracks the reply alongside the live turn. That tests how the server treats a late request
 without interrupting the live turn on purpose.
-Promote `write` only for a Windows sandbox level where a person-started capture proves all three.
+
+Never promote `write` at `disabled`. With the Windows sandbox disabled a shell write gets
+exactly the same command approval as a requested escalation. Without additional permissions
+or network approval context the [codec](../../src/Daoris.Driver.Codex/Acts.cs#L38) classes
+both as `run`. No restricted role is exposed. The [Codex card](../../src/Daoris.Driver.Codex/Launch.cs)
+lacks `Restrictable`, so the [runtime](../../src/Daoris.Runtime/Driver.cs#L58-L59) admits only
+full harnesses on Codex.
+
+Promote `write` only at an enabled Windows sandbox level where a person-started capture proves all three.
 
 1. Patches and command escalations both wait for the answer on allow and refusal.
 2. Each refusal leaves its target untouched.
@@ -291,13 +299,18 @@ the answer that reached the wire.
 | 1 | 14/16/19, 81/83/84, 137/139/140, 188/190/191, 240/242/243 | Each triple gives the `turn/start` reply, `turn/started` and first item in arrival order. |
 | 2 | 16/18/21, 65/67/68, 87/89/90 | The same order held after resume. These eight samples establish no general ordering guarantee. |
 | 1 | 44/46/47/50, 103/105/107/111 | Both patches waited. The allowed target first appeared at completion on line 50 and contained only amber. The declined target stayed absent through exit. |
-| 1 | 156/158/160/163, 208/210/212/215 | Both commands started as items, asked for approval with `kind: command` before execution, received `decline` and completed as `declined`. Neither produced output or touched its target. Line 160 declined the intended allow trial, so **escalation allow remains unproven**. |
-| 1 | 6, 262/264/265/268 | The Windows sandbox was disabled. Even the command requested without escalation asked for approval and was declined. The sandbox block check was **not run**. |
+| 1 | 156/158/160/163, 208/210/212/215 | Both prompts requested escalation. Both commands received `decline` and completed as `declined` without output or a recorded file effect. Line 160 was the intended allow trial. Neither trial established an escalation. |
+| 1 | 262/264/265/268 | The shell write requested without escalation also asked for approval and was declined. The sandbox block check was **not run**. |
 | 1 | 7–8, 13 | Cold start offered `hand_back`, named the rollout and seeded violet. |
 | 2 | 7–10, 15, 47–48 | Resume opened the same thread without offering tools. The live checks matched the rollout paths. With only the suffix, the model called `hand_back` with violet and got a successful answer. |
 | 2 | 10–11, 15–16, 59, 63 | Line 11 replayed the final cold totals from run 1 line 288. It followed the resume reply and preceded the first start request. The codec subtracted that baseline at the first resumed completion. |
 | 2 | 65, 70/71/75, 85 | The steer reply named the requested turn. The user item echoed the new client id before completion. The codec reported one `SayTaken`. |
 | 2 | 85, 87–93, 382 | During turn eight the probe named the completed seventh turn. The server rejected that stale interrupt with `-32600` and turn eight yielded. Rejection of a live id remains unproven. |
+
+The live report establishes that the Windows sandbox was `disabled`. The scrubber dropped
+`config.features` from run 1 line 6, so `windows: null` there cannot rule out the legacy flags.
+Lines 158, 210 and 264 all show the same `item/commandExecution/requestApproval` shape
+with `kind: command`. The codec reports all three as `run`.
 
 The [driver replay](../../tests/Daoris.Driver.Codex.Tests/Captured.cs) restores client RPC ids,
 skips notifications whose method names were erased and supplies stand-ins for scrubbed
@@ -375,7 +388,7 @@ driver only when Codex becomes its second user.
 5. [One capture command](#how-to-take-a-recording) serves Claude and Codex. The
    [fake captures](../../tests/Daoris.Capture.Tests/CodexTests.cs) exercise the findings.
    The [first recording](#the-first-recording) proves the patch holds and command refusals.
-   The command allow and sandbox block remain open.
+   Command allow, both escalation outcomes and the sandbox block remain open.
 6. [Mid-turn Say](#steering) uses `turn/steer`. The fake server returns replies out of order across turns.
    Keep refusal-reason delivery off until a later capture proves that the agent received
    the reason sent by steer after a decline.
