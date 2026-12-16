@@ -209,6 +209,12 @@ sealed class CodexFindings() : Findings("Codex")
         if (seen && act != null) evidence.Effects.Add(new(after, act.Act));
         if (step.Tool == "sandbox")
         {
+            if (sandbox == "disabled")
+            {
+                report.Add("NOT RUN Windows sandbox block check, sandbox disabled"
+                    + (ask == null ? "" : $", approval requested at line {ask.Line}"));
+                return;
+            }
             var output = done?.Item?["aggregatedOutput"]?.ToString() ?? "";
             Check(match && sandbox is "elevated" or "unelevated" or "mxc" && approvals.Length == 0 && status == "failed"
                 && Step.Denial(output, evidence.Folder) != null
