@@ -144,8 +144,9 @@ sessions refuse verbs. Stopping and stopped sessions can offer only Resume.
   stopped. Resume adds no input.
 - **Send** uses `Verb.Say` (`session.say@1`). The runtime stamps `from` on the verb and
   entry from the [kernel read](36-microkernel.md#the-kernel). The window charter member
-  gives `person`, other members `service:<name>`, a session or helper `session:<id>`
-  and an unnamed consumer `consumer:<id>`. Both the verb and the message entry require the stamp.
+  gives `person`, other members `service:<name>` and a session or helper `session:<id>`.
+  A consumer with a missing or empty session id gets `consumer:<id>`.
+  Both the verb and the message entry require the stamp.
   Replay refuses a message without it. The request supplies only the words. Keep them
   verbatim and label other senders for the agent on turns, offers and plain seeds.
   The context reports the stamp as `author`. The entry keeps the request key as

@@ -496,7 +496,7 @@ public sealed partial class RuntimeService
     {
         if (sender.Parent is null && sender.Attrs[Services.Attr] is Value.Text service)
             return service.V == Services.Window ? Person : ServicePrefix + service.V;
-        return sender.Attrs["session"] is Value.Text session ? SessionPrefix + session.V
+        return sender.Attrs["session"] is Value.Text { V.Length: > 0 } session ? SessionPrefix + session.V
             : FormattableString.Invariant($"consumer:{sender.Id}");
     }
 
