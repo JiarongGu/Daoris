@@ -63,6 +63,9 @@ public sealed class CodexReplayTests(ITestOutputHelper output)
             if (number == 2)
                 Assert.Equal(new Usage(6, 132787 - 109973 - (121309 - 98616), 449 - 392), run.Reports.OfType<Usage>().First());
             var steps = number == 1 ? Step.Cold : Step.Warm;
+            Assert.Equal(steps.Length, run.Turns.Count);
+            Assert.Equal(steps.Select(s => s.Number), run.Reports.OfType<Ran>().Select(r => r.Turn));
+            Assert.Equal(steps.Select(s => new TurnEnded(s.Number, "yielded")), run.Reports.OfType<TurnEnded>());
             var appeared = tape.Effects.ToDictionary(e => steps.Single(s => s.Number == e.Act.Turn).Target!, e => e.After);
             var trials = new List<Trial>();
             foreach (var (step, (first, reports)) in steps.Zip(run.Turns))
@@ -77,8 +80,7 @@ public sealed class CodexReplayTests(ITestOutputHelper output)
             // Only the live checks could see the rollout path and file contents. Give the masked path
             // one stand-in across runs and use the tape's effect indices for file observations.
             var lines = tape.Lines.Select(l => l with { Wire = l.Wire.Replace("[path]", "/agent-home/sessions/run.jsonl") }).ToList();
-            var result = findings.Examine(number, tape.Arguments, lines, trials, run.Reports, appeared, "$work",
-                run.Reports.OfType<TurnEnded>().Count() == steps.Length);
+            var result = findings.Examine(number, tape.Arguments, lines, trials, run.Reports, appeared, "$work", complete: true);
             Assert.Equal(tape.Effects, result.Effects);
             tapes.Add(result);
         }
