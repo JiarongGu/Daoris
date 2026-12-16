@@ -131,7 +131,8 @@ retire pending or retryable presses when their act or row disappears. Stop and R
 another. Send and Interrupt wait independently.
 
 - **Choose folder** opens one Shenora picker. A new choice can join the open dialog. Only its current
-  key retains the result. Hal checks the path after selection. Cancelling silently keeps the draft.
+  key retains the result. While waiting, Retry asks for that key again in case the reply was lost.
+  Only the latest call updates the draft. Hal checks the path after selection. Cancelling silently keeps the draft.
   The picker, Stop, Interrupt and Resume have no bridge deadline. Detach ends the wait.
 - **Preview** asks [configuration](39-configuration.md#the-settings) for `config.explain@1`. Show
   all doors, which would ask, answer time, account pin, cast, harness, limit steps, missing settings and

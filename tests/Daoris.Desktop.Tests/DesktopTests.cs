@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Daoris.Configuration;
 using Daoris.Host;
@@ -161,6 +162,40 @@ public sealed partial class DesktopTests : IDisposable
     }
 
     [Fact]
+    public async Task Quitting_with_the_native_folder_picker_open_ends_the_desktop_and_browser()
+    {
+        await Seed();
+        using var child = Start("dotnet", typeof(DesktopTests).Assembly.Location, "picker");
+        await Passed(child);
+    }
+
+    delegate void WinEvent(nint hook, uint kind, nint window, int obj, int child, uint thread, uint time);
+    [DllImport("user32.dll")]
+    static extern nint SetWinEventHook(uint first, uint last, nint module, WinEvent callback, int process, uint thread, uint flags);
+    [DllImport("user32.dll")]
+    static extern bool UnhookWinEvent(nint hook);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern int GetClassName(nint window, System.Text.StringBuilder name, int length);
+
+    static async Task OpenPicker(WebView2 view, CancellationToken until)
+    {
+        const uint show = 0x8002; // EVENT_OBJECT_SHOW, only in this process.
+        var shown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        WinEvent observe = (_, _, window, obj, _, _, _) =>
+        {
+            var name = new System.Text.StringBuilder(64);
+            if (obj == 0 && GetClassName(window, name, name.Capacity) > 0 && name.ToString() == "#32770") shown.TrySetResult();
+        };
+        var hook = SetWinEventHook(show, show, 0, observe, Environment.ProcessId, 0, 0);
+        try
+        {
+            await view.ExecuteScriptAsync("document.querySelector('[data-region=role-picker]').previousElementSibling.querySelector('button').click()").WaitAsync(until);
+            await shown.Task.WaitAsync(until);
+        }
+        finally { UnhookWinEvent(hook); GC.KeepAlive(observe); }
+    }
+
+    [Fact]
     public async Task A_second_desktop_restores_the_minimized_reader_and_both_quit()
     {
         await Seed();
@@ -185,7 +220,7 @@ public sealed partial class DesktopTests : IDisposable
     {
         var profile = Home.Resolve();
         if (!profile.Folder.StartsWith(Path.Combine(Root(), "_fixtures") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return 2;
-        bool restored = false, opened = false, reported = false;
+        bool verified = false, opened = false, reported = false;
         Process? browser = null;
         Application.Idle += Inspect;
         try { Program.Run(profile, Fake(profile), args); }
@@ -197,7 +232,7 @@ public sealed partial class DesktopTests : IDisposable
         using (browser)
             if (browser is not null && !browser.WaitForExit(8000)) return 3;
         if (args is ["fault"]) return reported ? 0 : 4;
-        return args is ["second"] ? opened ? 1 : 0 : restored ? 0 : 1;
+        return args is ["second"] ? opened ? 1 : 0 : verified ? 0 : 1;
 
         async void Inspect(object? sender, EventArgs e)
         {
@@ -213,7 +248,7 @@ public sealed partial class DesktopTests : IDisposable
                 };
                 return;
             }
-            if (args is not ["first"]) { form.Close(); return; }
+            if (args is not ["first" or "picker"]) { form.Close(); return; }
             using var until = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             var view = form.Controls.OfType<WebView2>().Single();
             var loaded = new TaskCompletionSource();
@@ -239,12 +274,18 @@ public sealed partial class DesktopTests : IDisposable
                 core.DocumentTitleChanged += (_, _) => { if (core.DocumentTitle == "drawn") visible.TrySetResult(); };
                 await view.ExecuteScriptAsync(drawn).WaitAsync(until.Token);
                 await visible.Task.WaitAsync(until.Token);
+                if (args is ["picker"])
+                {
+                    await OpenPicker(view, until.Token);
+                    verified = true;
+                    return;
+                }
                 form.WindowState = FormWindowState.Minimized;
                 var activated = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 form.Resize += (_, _) => { if (form.WindowState != FormWindowState.Minimized) activated.TrySetResult(); };
                 Console.WriteLine("minimized");
                 await activated.Task.WaitAsync(until.Token);
-                restored = true;
+                verified = true;
             }
             catch (OperationCanceledException) { }
             finally { form.Close(); }

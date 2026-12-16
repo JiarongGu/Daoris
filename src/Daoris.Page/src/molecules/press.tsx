@@ -1,4 +1,4 @@
-import type { Actions } from "../core/press.ts";
+import { type Actions, canRetry } from "../core/press.ts";
 import { say, ui } from "../core/translate.ts";
 import type { PressReply } from "../gen/views.ts";
 import { Button } from "../atoms/button.tsx";
@@ -13,12 +13,9 @@ export function command(actions: Actions, row: string, version: number, name: st
   return { name, button, submit };
 }
 
-function Result({ reply, retry }: { reply?: PressReply; retry: () => void }) {
+function Result({ reply }: { reply?: PressReply }) {
   if (!reply) return <Text tone="soft">{ui("views.pending")}</Text>;
-  if (reply.refusal) return <>
-    <Text tone="warning">{say(reply.refusal.words)} {reply.refusal.text}</Text>
-    {reply.retryable && <Button onClick={retry}>{ui("retry")}</Button>}
-  </>;
+  if (reply.refusal) return <Text tone="warning">{say(reply.refusal.words)} {reply.refusal.text}</Text>;
   return reply.outcome && <Text tone="soft">{say(reply.outcome)}</Text>;
 }
 
@@ -28,7 +25,9 @@ export function Feedback({ actions, row, names }: { actions: Actions; row: strin
     if (!operation || operation.reply && !operation.reply.refusal && !operation.reply.outcome) return null;
     return <Box key={name} layout="toolbar" role="status">
       {!operation.reply?.outcome && name !== "answer" && <Text tone="strong">{say({ key: "press." + name })}</Text>}
-      <Result reply={operation.reply} retry={() => void actions.retry(row, name, operation.request.operationId)} />
+      <Result reply={operation.reply} />
+      {canRetry(operation) &&
+        <Button onClick={() => void actions.retry(row, name, operation.request.operationId)}>{ui("retry")}</Button>}
     </Box>;
   });
 }

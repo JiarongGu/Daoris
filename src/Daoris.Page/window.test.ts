@@ -285,21 +285,27 @@ test("settlement and the folder dialog survive the bridge deadline while preview
   assert.deepEqual(actions.draft("home"), { text: "keep", folder: "/work" });
 });
 
-test("Home keeps Choose folder and its Retry across a higher version on restart", async () => {
+test("Home retries a lost folder reply under its key across restart and ignores the late reply", async () => {
   let current = status;
   const keys: string[] = [];
+  const first = Promise.withResolvers<string>();
   const store = new Store(async () => ({ status: current, snapshot: { place: "home", seq: 1,
     rows: [row("place/home", "page", { version: current.stream })] } }), f => f(), context, async press => {
-    if (keys.push(press.operationId) === 1) throw Error("restarting");
+    if (keys.push(press.operationId) === 1) return { retryable: false, folder: await first.promise };
+    if (keys.length === 2) throw Error("restarting");
     return { retryable: false, folder: "/work" };
   });
   await store.open({ place: "home" });
-  await store.actions.run("home", 1, "folder");
+  const waiting = store.actions.run("home", 1, "folder");
+  assert.match(await render(store, "en"), /Try again/);
+  await store.actions.retry("home", "folder");
   store.status(current = { ...status, stream: 2, revision: 2 });
   await Promise.resolve();
   assert.match(await render(store, "en"), /Try again/);
   await store.actions.retry("home", "folder");
-  assert.equal(keys[1], keys[0]);
+  assert.deepEqual(keys, [keys[0], keys[0], keys[0]]);
+  first.resolve("/late");
+  await waiting;
   assert.match(await render(store, "en"), /\/work/);
 });
 

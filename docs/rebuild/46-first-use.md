@@ -30,6 +30,8 @@ Five differences came out of that run. The first four have regression checks.
 A separate desktop check with a temporary home held the picker open for 65 seconds
 before confirming and again before cancelling. The folder appeared on the first
 press and survived the second. Neither needed a retry. This check used no provider.
+The [desktop test](../../tests/Daoris.Desktop.Tests/DesktopTests.cs) also closes the
+window while the native picker is visible and checks that both processes exit.
 
 ## Open the window and make one edit
 

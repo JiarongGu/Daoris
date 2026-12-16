@@ -12,6 +12,12 @@ export type Draft = {
 export type Invoke = (request: PressRequest) => Promise<PressReply>;
 type Operation = { request: PressRequest; reply?: PressReply; draft: Draft; destination?: string | null };
 
+// A dialog may still be open, or its reply may have been lost. The host
+// joins the same dialog or returns the choice already made for this key.
+export function canRetry({ request, reply }: Operation) {
+  return reply ? !!reply.refusal && reply.retryable : request.verb === "folder";
+}
+
 // Only presentation belongs here. Draw each offered act in its slot, without
 // interpreting session state or deriving the availability of another act.
 export function controls(row: Row) {
@@ -55,10 +61,13 @@ class Presses {
 
   retry(verb: string, id?: string) {
     const prior = this.get(verb);
-    if (!prior?.reply?.refusal || !prior.reply.retryable) return;
+    if (!prior || !canRetry(prior)) return;
     if (id !== undefined && prior.request.operationId !== id) return;
-    delete prior.reply;
-    return prior;
+    // Keep the request but replace the attempt. A superseded invocation
+    // can finish after its retry, even with the very same operation id.
+    const next = { ...prior, reply: undefined };
+    this.verbs.set(verb, next);
+    return next;
   }
 
   // Feedback for a finished act describes the snapshot it came from.
