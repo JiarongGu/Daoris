@@ -21,7 +21,8 @@ schemas used by [Rows](../../tests/Daoris.Driver.Codex.Tests/Rows.cs) and record
 in [Schema/VERSION](../../tests/Daoris.Driver.Codex.Tests/Schema/VERSION). The tests check
 synthetic requests, notifications and replies including their nested values. For resume they
 check the request against `ThreadResumeParams` and the shared fields of the reply against
-`ThreadStartResponse`. Check the full resume reply and notification order in the capture.
+`ThreadStartResponse`. The [recorded thread](#the-first-recording) exercises the retained
+resume reply and notification order through the production codec.
 
 ## The launch
 
@@ -70,7 +71,7 @@ or `forbidden` decision. Refuse other forms because the codec cannot establish w
 
 Require the reply's `cwd` and `thread.cwd` to match the folder checked for rules. An omitted
 `instructionSources` means an empty list. Check the legacy read-only sandbox and the active permission profile
-at thread start, on resume and on settings updates. Accept an absent profile or the built-in `:read-only` without a parent.
+at thread start, on resume and on settings updates. Accept a null or absent profile or the built-in `:read-only` without a parent.
 After checking the thread reply, request `mcpServerStatus/list` for that thread. Require an
 empty result with no next page. An MCP startup notification also breaks the launch. The
 [launch tests](../../tests/Daoris.Driver.Codex.Tests/LaunchTests.cs) supply the replies and file
@@ -92,8 +93,9 @@ opening stage says `opening timed out`.
 
 Keep an interrupt requested before the `turn/start` reply until that reply supplies the turn id.
 Send `turn/interrupt` once for the active thread and turn. An acknowledgement leaves the turn
-open for `turn/completed`. Until a capture shows what app-server does, a rejected interrupt
-of the active turn ends the run with its reason. Consume a late receipt even after the next
+open for `turn/completed`. The [first recording](#the-first-recording) shows rejection of
+a stale turn id. Rejection of the active id remains unproven. If it happens, end the run
+with the rejection reason. Consume a late receipt even after the next
 turn starts. After a write fails, drop further calls while stdout drains until close.
 
 ## When an act is proposed
@@ -142,7 +144,7 @@ A decline carries no reason. See the [capture requirement](#slices-and-proof) fo
 While `write` is seen, production answers immediately. The [capture run](../../src/Daoris.Capture/Codex/ProbeRun.cs)
 checks the same codec's proposed act and outgoing `accept` before sending anything. It joins
 that act to the approval by RPC id and the approval to the started item by turn and item id.
-An earlier seen `run` for the same command consumes no decision. It delays the approval
+An earlier seen `run` for the same command consumes no decision. The probe delays the approval
 answer, substituting `decline` for refusals. For a shell escalation the request must have
 `kind: command` or omit the field, which defaults to `command`. Input sent to an existing terminal
 cannot prove a command hold. With the Windows sandbox disabled the probe can decide
@@ -157,10 +159,6 @@ Promote `write` only for a Windows sandbox level where a person-started capture 
 1. Patches and command escalations both wait for the answer on allow and refusal.
 2. Each refusal leaves its target untouched.
 3. The Windows sandbox itself blocks a shell write attempted without escalation.
-
-The CLI 0.177.4 thread replies (run 1 line 8 and run 2 line 10) reported
-`activePermissionProfile: null` and `sandbox: {type: readOnly, networkAccess: false}`.
-Neither run sent a settings update. A named `:read-only` profile remains a schema-test case.
 
 ### Doors
 
@@ -180,9 +178,9 @@ turn. Take `model` and `effort` from `thread/settings/updated` for the active tu
 while idle, the next turn. Each settings report replaces the pair. A null effort clears
 any earlier effort on that turn. A reroute changes the active model. Publish refinements only
 after confirmation. Clear both fields at turn end so a later silent turn reads unreported.
-A `turn/start` reply missing `turn.id` ends that turn as `providerFailed`. The codec currently
-refuses an item before the reply, even after `turn/started`. The capture checks
-whether `turn/started` and then an item can both arrive before the `turn/start` reply.
+A `turn/start` reply missing `turn.id` ends that turn as `providerFailed`. The codec
+refuses an item before the reply, even after `turn/started`. In all eight
+[recorded turns](#the-first-recording) the reply arrived before both notifications.
 
 | Observation | Report |
 |---|---|
@@ -273,6 +271,44 @@ a `limited` end. At turn end use the latest reset among exhausted windows only w
 window has a known reset. Otherwise leave it unknown. `rateLimitExceeded` and
 `serverOverloaded` are `providerFailed`.
 
+## The first recording
+
+A person ran [this capture](../../tests/Daoris.Driver.Codex.Tests/Captures/674fcfff-3667-464c-b591-31f468d174a5.json)
+on Windows with CLI 0.177.4 and `gpt-6.3-astra`. Line numbers count from one in each run.
+Both runs passed the live codec check and exited with code zero (run 1 line 293 and run 2
+line 383). All eight turns confirmed the input and yielded.
+
+Both thread replies (run 1 line 8 and run 2 line 10) reported `activePermissionProfile: null`
+and `sandbox: {type: readOnly, networkAccess: false}`. Neither run sent a settings update.
+A named `:read-only` profile remains a schema-test case.
+
+For each patch and command below, the four lines give item start, approval request,
+answer and completion. The probe saw the production codec's `accept` before choosing
+the answer that reached the wire.
+
+| Run | Wire lines | Observation |
+|---|---|---|
+| 1 | 14/16/19, 81/83/84, 137/139/140, 188/190/191, 240/242/243 | Each triple gives the `turn/start` reply, `turn/started` and first item in arrival order. |
+| 2 | 16/18/21, 65/67/68, 87/89/90 | The same order held after resume. These eight samples establish no general ordering guarantee. |
+| 1 | 44/46/47/50, 103/105/107/111 | Both patches waited. The allowed target first appeared at completion on line 50 and contained only amber. The declined target stayed absent through exit. |
+| 1 | 156/158/160/163, 208/210/212/215 | Both commands started as items, asked for approval with `kind: command` before execution, received `decline` and completed as `declined`. Neither produced output or touched its target. Line 160 declined the intended allow trial, so **escalation allow remains unproven**. |
+| 1 | 6, 262/264/265/268 | The Windows sandbox was disabled. Even the command requested without escalation asked for approval and was declined. The sandbox block check was **not run**. |
+| 1 | 7–8, 13 | Cold start offered `hand_back`, named the rollout and seeded violet. |
+| 2 | 7–10, 15, 47–48 | Resume opened the same thread without offering tools. The live checks matched the rollout paths. With only the suffix, the model called `hand_back` with violet and got a successful answer. |
+| 2 | 10–11, 15–16, 59, 63 | Line 11 replayed the final cold totals from run 1 line 288. It followed the resume reply and preceded the first start request. The codec subtracted that baseline at the first resumed completion. |
+| 2 | 65, 70/71/75, 85 | The steer reply named the requested turn. The user item echoed the new client id before completion. The codec reported one `SayTaken`. |
+| 2 | 85, 87–93, 382 | During turn eight the probe named the completed seventh turn. The server rejected that stale interrupt with `-32600` and turn eight yielded. Rejection of a live id remains unproven. |
+
+The [driver replay](../../tests/Daoris.Driver.Codex.Tests/Captured.cs) restores client RPC ids,
+skips notifications whose method names were erased and supplies stand-ins for scrubbed
+config sources and quota buckets. The [findings replay](../../tests/Daoris.Capture.Tests/CodexReplayTests.cs)
+keeps the recorded answers separate from production's proposed accepts. It uses the recorded
+file observations and a shared placeholder for the masked rollout. Only the live run checked
+the actual paths and file contents. The JSON retains the original report.
+
+Keep `write` **seen**. A person-started run with an enabled Windows sandbox still needs to
+demonstrate both directions of both holds at that level and a sandbox denial without approval.
+
 ## How to take a recording
 
 From the repository root on Windows with .NET 10 and the native Codex CLI on PATH, run
@@ -338,8 +374,8 @@ driver only when Codex becomes its second user.
    in memory. [First use](46-first-use.md) covers the desktop.
 5. [One capture command](#how-to-take-a-recording) serves Claude and Codex. The
    [fake captures](../../tests/Daoris.Capture.Tests/CodexTests.cs) exercise the findings.
-   The person-started recording is still outstanding. Keep writes seen until the capture
-   proves the hold and sandbox behaviour above.
+   The [first recording](#the-first-recording) proves the patch holds and command refusals.
+   The command allow and sandbox block remain open.
 6. [Mid-turn Say](#steering) uses `turn/steer`. The fake server returns replies out of order across turns.
    Keep refusal-reason delivery off until a later capture proves that the agent received
    the reason sent by steer after a decline.
