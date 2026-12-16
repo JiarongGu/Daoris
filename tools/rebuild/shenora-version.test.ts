@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { mismatch } from "../shenora-version.ts";
+import { fixture } from "./fixture.ts";
 
 const tree = (props: string, page: string) => {
-  const root = join(import.meta.dirname, "..", "..", "_fixtures", `sv-${process.pid}-${performance.now()}`);
+  const root = fixture("sv");
   mkdirSync(join(root, "src", "Daoris.Page"), { recursive: true });
   writeFileSync(join(root, "src", "Rebuild.props"), `<ShenoraVersion>${props}</ShenoraVersion>`);
   writeFileSync(join(root, "src", "Daoris.Page", "package.json"), JSON.stringify({ dependencies: { "@shenora/react": page } }));

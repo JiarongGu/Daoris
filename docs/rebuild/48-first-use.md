@@ -1,8 +1,8 @@
 # 48. First use with a signed-in Codex account
 
 This is the manual run for [slice 7](#slices-to-first-use).
-The [automated run](../../tests/Daoris.Desktop.Tests/FirstUseTests.cs) uses the settings
-example with a scripted app-server through both reopens. The [page tests](../../src/Daoris.Page/window.test.ts)
+The [integration test](../../tests/Daoris.Desktop.Tests/FirstUseTests.cs) drives the host in process with the settings
+example and a scripted app-server through both reopens. The [page tests](../../src/Daoris.Page/window.test.ts)
 check the two receipt positions in English and Chinese. For a repeat, use an empty
 working folder. Only Daoris doors wait for decisions. Native writes are still
 [observed](45-codex-driver.md#when-an-act-is-proposed).
@@ -30,7 +30,7 @@ Five differences came out of that run. The first four have regression checks.
 A separate desktop check with a temporary home held the picker open for 65 seconds
 before confirming and again before cancelling. The folder appeared on the first
 press and survived the second. Neither needed a retry. This check used no provider.
-The [desktop test](../../tests/Daoris.Desktop.Tests/DesktopTests.cs) also closes the
+The [end-to-end test](../../tests/Daoris.Desktop.E2E.Tests/WindowTests.cs) also closes the
 window while the native picker is visible and checks that both processes exit.
 
 ## Open the window and make one edit
@@ -155,9 +155,10 @@ machine paths, account data and raw provider traffic out of tracked files.
    compare offered acts with the runtime's decisions.
 4. Host composed the services in process with shared Windows and scripted startup.
    The generator supplied the [page contract](46-thin-window.md#the-page-contract).
-5. Added Home, the grouped list and live transcript. [Desktop tests](../../tests/Daoris.Desktop.Tests/DesktopTests.cs)
-   check the three Shenora replies and two events against TypeScript, seeded history,
-   activation from a second process and release of the home lock.
+5. Added Home, the grouped list and live transcript. The [contract test](../../tests/Daoris.Desktop.Tests/DesktopTests.cs)
+   checks the three Shenora replies and two events against TypeScript. The
+   [window tests](../../tests/Daoris.Desktop.E2E.Tests/WindowTests.cs) check seeded history, activation from a
+   second process and release of the home lock. Include them with `node tools/rebuild-checks.ts --e2e`.
 6. Added the composer, permission answers, receipts and limit card.
    [Host tests](../../tests/Daoris.Host.Tests/LifetimeTests.cs) cover shutdown and replay order.
    Runtime tests cover [competing wakes](../../tests/Daoris.Runtime.Tests/LimitTests.cs)

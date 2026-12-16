@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- The platform's Windows implementation, against the real system: the contract's checks with real files and processes,
-       and the tables of its own rules. Apart from the contract's fast tests, so a full run skips it unless the branch
-       changes what it builds from (`onChange` in tools/units.json), and so it can go deep on its own. -->
+       and the tables of its own rules. Keeping these apart lets the checks select them independently of the contract tests. -->
   <Import Project="..\..\src\Rebuild.props" />
   <PropertyGroup>
     <IsTestProject>true</IsTestProject>

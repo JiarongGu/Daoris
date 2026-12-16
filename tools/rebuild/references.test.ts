@@ -1,15 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { feeds, violations } from "../references-census.ts";
-
-const fixtures = join(import.meta.dirname, "..", "..", "_fixtures");
+import { fixture } from "./fixture.ts";
 
 // A scratch tree of projects: each name maps to the projects it references.
 function tree(projects: Record<string, string[]>) {
-  mkdirSync(fixtures, { recursive: true });
-  const root = mkdtempSync(join(fixtures, "refs-"));
+  const root = fixture("refs");
   for (const [name, refs] of Object.entries(projects)) {
     const top = /\.(Tests|Stub)$/.test(name) ? "tests" : "src";
     mkdirSync(join(root, top, name), { recursive: true });
@@ -69,8 +67,7 @@ test("a test project may reference its own unit, what that unit references and t
 });
 
 test("a row change made or channelled anywhere in the units' production code but the kernel's feed is a second feed, named by its line", () => {
-  mkdirSync(fixtures, { recursive: true });
-  const root = mkdtempSync(join(fixtures, "feeds-"));
+  const root = fixture("feeds");
   const write = (file: string, text: string) => {
     mkdirSync(join(root, file, ".."), { recursive: true });
     writeFileSync(join(root, file), text);

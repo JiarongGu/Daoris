@@ -75,10 +75,14 @@ Each unit's production and test ceilings and its test ratio are in `tools/units.
 
 ## Tests for new code
 
-Tests come first and run in memory, with stand-ins for processes, repositories, files and the clock. One behaviour test
-per contract verb and outcome, through the contract only; pure judges are tested by tables. A test of a private member,
-of a duration or of a second copy is not written. Tests against the real system are kept only where the layer's job is
-the system itself, few and quick.
+Write tests first. Cover each verb and outcome through its contract and use tables for pure judges. Avoid testing
+private members, durations or a second copy of the same behaviour.
+
+**Unit tests** form the bulk of each suite and use stand-ins for programs, files, browsers and clocks.
+**Integration tests** cover real dependencies such as Windows, Git, .NET or a headless browser, and the
+[checks](docs/rebuild/00-loop-kit.md#toolsrebuild-checksts) select both tiers by changed inputs and dependencies.
+**End-to-end tests** start the desktop and exercise its main window in `.E2E.Tests` projects, only with `--e2e`
+or with `--all` at a layer's end.
 
 ## Measures and stop rules
 
@@ -94,7 +98,7 @@ contract changes a third time after a layer outside was built on it, or when mai
 | New designs bend to old mechanisms | Designs from a purpose brief alone; the old code comes in at the comparison only |
 | Hard-won facts lost (provider words, Windows process and git quirks) | The comparison reads the old code, its tests and the fix log for each layer; the reference area |
 | The second system grows back | Ceilings and the test ratio as signals, read by the look-back every three slices and at each layer's end; what grew without a job is cut, or its note redrawn |
-| No product the owner can run while the layers are rebuilt | The owner keeps the last old build; each layer runs headless in its tests |
+| No product the owner can run while the layers are rebuilt | The owner keeps the last old build. Each layer has tests that run without a desktop window. |
 | Siblings move meanwhile (the window kit, the memory service) | Fixed in their own repositories by their own rules; pinned versions here |
 | Heavy runs bounded by a fixed count again | Admission from the machine's measured load (layer 2) |
 

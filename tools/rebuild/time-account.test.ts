@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { selection, timeAccount } from "../rebuild-checks.ts";
 
-test("the account explains each omitted project even when no test host ran", () => {
+test("the account distinguishes the window opt-in from projects selected by a shared change", () => {
   const projects = ["tests/A.Tests/A.Tests.csproj", "tests/B.E2E.Tests/B.E2E.Tests.csproj"];
   const picked = selection({}, projects, ["Daoris.Rebuild.slnx"], () => []);
   const account = timeAccount([], 0, picked.projects);
@@ -14,7 +14,7 @@ test("the account lists unchanged projects without ranking tests when the select
   const picked = selection({}, ["tests/A.Tests/A.Tests.csproj"], [], () => []);
   const account = timeAccount([], 0, picked.projects);
   assert.match(account, /skipped A\.Tests\b.*nothing it builds from changed/);
-  assert.doesNotMatch(account, /slowest/);
+  assert.doesNotMatch(account, /step took|slowest/);
 });
 
 // One project's trx file as VSTest's logger writes it, cut to what the account reads: the run's times, each result, and the assembly its tests are in.

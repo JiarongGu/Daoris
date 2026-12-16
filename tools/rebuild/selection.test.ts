@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { after, test } from "node:test";
+import { test } from "node:test";
 import { projectInputs, selection } from "../rebuild-checks.ts";
+import { fixture } from "./fixture.ts";
 
 const kernel = "src/Kernel/Kernel.csproj", views = "src/Views/Views.csproj";
 const generator = "src/Daoris.Views.Generator/Daoris.Views.Generator.csproj";
@@ -12,10 +13,7 @@ const stub = "tests/Stub/Stub.csproj";
 const projects = [kernel, inner, views, outer, generator, stub, window];
 
 // A single solution with linked sources, copied assets and a generator above two layers.
-const fixtures = join(import.meta.dirname, "..", "..", "_fixtures");
-mkdirSync(fixtures, { recursive: true });
-const root = mkdtempSync(join(fixtures, "selection-"));
-after(() => rmSync(root, { recursive: true, force: true }));
+const root = fixture("selection");
 const items: Record<string, string[]> = {
   [inner]: ['<ProjectReference Include="../../src/Kernel/Kernel.csproj" />'],
   [views]: ['<ProjectReference Include="..\\Kernel\\Kernel.csproj" />', '<EmbeddedResource Include="../../words/*.json" />'],

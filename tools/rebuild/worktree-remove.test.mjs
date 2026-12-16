@@ -9,31 +9,25 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, lstatSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { after, test } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+import { test } from 'node:test';
 import { removeWorktree } from '../worktree-remove.mjs';
+import { fixture as scratch } from './fixture.ts';
 
-const here = dirname(fileURLToPath(import.meta.url));
-const scratch = join(here, '..', '..', '_fixtures', 'worktree-remove-test');
-rmSync(scratch, { recursive: true, force: true });
-mkdirSync(scratch, { recursive: true });
-after(() => rmSync(scratch, { recursive: true, force: true }));
-
-const env = { ...process.env, GIT_CONFIG_GLOBAL: join(scratch, 'gitconfig'), GIT_CONFIG_SYSTEM: join(scratch, 'gitconfig'), GIT_CONFIG_NOSYSTEM: '1' };
+const config = join(scratch('gitconfig'), 'gitconfig');
+const env = { ...process.env, GIT_CONFIG_GLOBAL: config, GIT_CONFIG_SYSTEM: config, GIT_CONFIG_NOSYSTEM: '1' };
 for (const key of Object.keys(env)) if (/^GIT_(DIR|WORK_TREE|INDEX_FILE|COMMON_DIR)$/.test(key)) delete env[key];
-writeFileSync(join(scratch, 'gitconfig'), '[user]\n\tname = t\n\temail = t@example.invalid\n[commit]\n\tgpgsign = false\n');
+writeFileSync(config, '[user]\n\tname = t\n\temail = t@example.invalid\n[commit]\n\tgpgsign = false\n');
 
 function git(cwd, ...args) {
-  const run = spawnSync('git', args, { cwd, env, encoding: 'utf8', windowsHide: true });
+  const run = spawnSync('git', args, { cwd, env, encoding: 'utf8', windowsHide: true, timeout: 60_000 });
   assert.equal(run.status, 0, `git ${args.join(' ')}: ${run.stderr}`);
   return run.stdout;
 }
 
-let counter = 0;
 /** A repository with one tracked file and a worktree of it; `shared` is a folder with two files the worktree links to. */
 function fixture() {
-  const base = join(scratch, `case${++counter}`);
+  const base = scratch('case');
   const repo = join(base, 'main');
   mkdirSync(repo, { recursive: true });
   git(repo, 'init', '-q', '-b', 'main');
@@ -66,7 +60,7 @@ test('a worktree holding a link to a folder is removed and the folder keeps ever
 
 test('a dangling link is removed', () => {
   const { repo, tree, shared } = fixture();
-  const gone = join(scratch, `gone${counter}`);
+  const gone = join(tree, '..', 'gone');
   mkdirSync(gone);
   link(gone, join(tree, 'node_modules'));
   rmSync(gone, { recursive: true });
@@ -122,13 +116,13 @@ test('a worktree holding a path past 260 characters is removed whole, its link a
   assert.deepEqual(readdirSync(shared).sort(), ['a.txt', 'deep']);
   assert.equal(existsSync(join(shared, 'deep', 'b.txt')), true);
   assert.equal(existsSync(join(repo, 'tracked.txt')), true);
-  assert.doesNotMatch(git(repo, 'worktree', 'list'), /case\d+\/tree/);
+  assert.ok(!git(repo, 'worktree', 'list').includes(tree.replaceAll('\\', '/')));
 });
 
 test('a worktree with changes is kept unless forced, and a path that is none of the repository\'s worktrees, the main checkout among them, is refused naming those there are', () => {
   const { repo, tree, shared } = fixture();
   const stray = removeWorktree(repo, join(repo, 'side'));   // a branch's name where a worktree's path belongs
-  assert.ok(!stray.ok && /case\d+[\\/]tree/.test(stray.why), stray.why);
+  assert.ok(!stray.ok && stray.why.replaceAll('\\', '/').includes(tree.replaceAll('\\', '/')), stray.why);
   link(shared, join(repo, 'node_modules'));
   const main = removeWorktree(tree, repo);   // `--repo <a worktree>`: the main checkout is still none of its worktrees, and nothing under it is touched
   assert.ok(!main.ok && lstatSync(join(repo, 'node_modules')).isSymbolicLink() && existsSync(join(repo, 'tracked.txt')), main.why);

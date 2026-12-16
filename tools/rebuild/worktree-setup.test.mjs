@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, symlinkSync } from 'node:fs';
+import { mkdirSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { setupCommands } from '../worktree-setup.mjs';
+import { fixture } from './fixture.ts';
 
-const fixtures = join(import.meta.dirname, '..', '..', '_fixtures');
-const tree = () => { mkdirSync(fixtures, { recursive: true }); return mkdtempSync(join(fixtures, 'setup-')); };
+const tree = () => fixture('setup');
 const link = (to, at) => symlinkSync(to, at, 'junction');
 
 test('a linked root node_modules is refused, a linked page folder is accepted and not installed over', () => {

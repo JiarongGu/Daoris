@@ -25,6 +25,7 @@
     <Project Path="tests/Daoris.Host.Tests/Daoris.Host.Tests.csproj" />
     <Project Path="src/Daoris.Desktop/Daoris.Desktop.csproj" />
     <Project Path="tests/Daoris.Desktop.Tests/Daoris.Desktop.Tests.csproj" />
+    <Project Path="tests/Daoris.Desktop.E2E.Tests/Daoris.Desktop.E2E.Tests.csproj" />
     <Project Path="src/Daoris.Driver.Claude/Daoris.Driver.Claude.csproj" />
     <Project Path="tests/Daoris.Driver.Claude.Tests/Daoris.Driver.Claude.Tests.csproj" />
     <Project Path="src/Daoris.Driver.Codex/Daoris.Driver.Codex.csproj" />

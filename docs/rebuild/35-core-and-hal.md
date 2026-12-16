@@ -48,8 +48,7 @@ on fakes except each boundary's own contract on its real side.
 - **On it**: Drivers' `Harness` runs the stub in memory; `real: true` starts it through Hal for what only a real process
   shows (two stub-run cases on both sides: the executable's console and a cancel that ends the agent's child by its job;
   and the memory a session teaches, read from a job). Sessions' World runs its parts in memory and a restart crashes
-  them; no crash case needed a real agent. Sessions' tests reference no Hal: Sessions is in the census's `core` and off
-  `onChange`.
+  them; no crash case needed a real agent. Sessions joined the census's `core` once its tests no longer referenced Hal.
 - **Held by the build**: the test projects that start no process import `Banned.props` (the kernel's, Access', Work's,
   Views', Sessions' and the programs' Copies, Delivery and Map); Sessions' keep one start under a suppression that names
   why (a junction, which no .NET call makes).
@@ -117,8 +116,6 @@ on fakes except each boundary's own contract on its real side.
   programs named by what they do; `HeldProcessesTests` is its real side, with what only the real side has (the job's
   usage, the record file, a failed record, the npm shim). The line reader and the peer are tested over in-memory pipes in
   the kernel, the line bound by a table of byte splits.
-- **The slow suites off the land** (the owner, 12-08): the test step runs the tests of the units `onChange` lists (Copies,
-  Delivery, Map, Plugins, Host, and Sessions until 1b) only when the branch changes what a project builds from (its folder, its unit,
-  the files it links and the projects it references, read from its `.csproj`), through one solution filter; the shared
-  test settings, the solution's project list or `--all` runs all (1b: a props file, the banned list and the ceilings
-  are judged by the build step and the censuses, not by every suite).
+- **Test selection.** The [checks](00-loop-kit.md#toolsrebuild-checksts) follow project references all the way
+  inward for each test suite. A change to the kernel selects the suites that depend on it, including through another
+  layer. Desktop window tests require `--e2e` or `--all`.

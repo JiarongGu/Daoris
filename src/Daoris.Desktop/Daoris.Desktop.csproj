@@ -16,6 +16,7 @@
     <!-- The desktop is a Shenora app (D7): the published packages, the version pinned in Rebuild.props. -->
     <PackageReference Include="Shenora.Windows" Version="$(ShenoraVersion)" />
     <InternalsVisibleTo Include="Daoris.Desktop.Tests" />
+    <InternalsVisibleTo Include="Daoris.Desktop.E2E.Tests" />
     <EmbeddedResource Include="..\Daoris.Page\locales\*.json" LogicalName="catalogue.%(Filename).json" />
     <ProjectReference Include="..\Daoris.Runtime\Daoris.Runtime.csproj" />
     <ProjectReference Include="..\Daoris.Views\Daoris.Views.csproj" />

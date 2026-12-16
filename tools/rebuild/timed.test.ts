@@ -1,15 +1,14 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { createServer, type Socket } from "node:net";
 import { join } from "node:path";
 import { test } from "node:test";
 import { spawnTimed } from "../timed.mjs";
+import { fixture } from "./fixture.ts";
 
 test("a command past its deadline is killed with its grandchildren, and one inside it answers as spawnSync does", { timeout: 60_000 }, async () => {
-  const fixtures = join(import.meta.dirname, "..", "..", "_fixtures");
-  mkdirSync(fixtures, { recursive: true });
-  const dir = mkdtempSync(join(fixtures, "timed-"));
+  const dir = fixture("timed");
   const up = join(dir, "up"), lived = join(dir, "lived");
   const server = createServer();
   const signal = AbortSignal.timeout(45_000);
@@ -39,6 +38,5 @@ test("a command past its deadline is killed with its grandchildren, and one insi
   } finally {
     socket?.destroy();
     if (server.listening) server.close();
-    rmSync(dir, { recursive: true, force: true });
   }
 });

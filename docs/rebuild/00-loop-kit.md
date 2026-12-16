@@ -6,11 +6,10 @@ worktree helpers are `.mjs`), with no package beyond Node's own modules.
 
 ## Where new code grows
 
-- New .NET projects live in `src/Daoris.<Unit>/`, each with its tests apart in `tests/Daoris.<Unit>.Tests/` (D18).
-  Each joins `Daoris.Rebuild.slnx` at the root when its layer is built. The page is `src/Daoris.Page/`.
-- New projects reference no old project and import nothing from `src/Daoris.Desktop`, `src/Daoris.Service`,
-  `src/Daoris.Web`, `src/Daoris.Contracts`, `src/Daoris.Ports` or `src/Daoris.Adapters`. They use the root
-  `Directory.Build.props` only if it holds nothing an old project needs; otherwise `src/Rebuild.props` is theirs.
+- New .NET projects live in `src/Daoris.<Unit>/`, with unit and integration tests in `tests/Daoris.<Unit>.Tests/`
+  and end-to-end tests in `tests/Daoris.<Unit>.E2E.Tests/` (D18). Each joins `Daoris.Rebuild.slnx` when its layer
+  is built. The page is `src/Daoris.Page/`.
+- New projects reference no old project. They import `src/Rebuild.props` and share the root `Directory.Build.props`.
 - The units, their paths and their ceilings are declared once, in `tools/units.json`:
 
 ```json
@@ -58,34 +57,41 @@ the units' row sources repeating one feed, left it when the feed moved into the 
 
 ## `tools/rebuild-checks.ts`
 
-The check set for one landing, in order, stopping at the first red, each step's wall time printed, the whole under five
-minutes (`steps` in the file is the list; a step whose input does not exist is skipped):
+Run `node tools/rebuild-checks.ts --plan` to see each step and suite with the reason it runs or skips. Planning
+uses the same selection as execution and takes no lock, starts no checks and writes no filter, verdict or receipt.
+Use `--dir <checkout>` to inspect or check a different tree.
 
-1. `build`: `dotnet build Daoris.Rebuild.slnx -warnaserror`;
-2. `test`: `dotnet test --no-build` when the solution holds a test project, writing a trx file a project to the run's
-   own folder under `_fixtures/test-timing/` (earlier runs' folders removed first, as far as they will go, and never
-   read). It runs every project but the test projects of a unit `onChange` in `tools/units.json` names (the frozen
-   programs and the whole-stack suites, owner 12-08: the slow suites off the land) where the branch changed nothing the
-   project builds from since its merge base with main (uncommitted and untracked files counted): its own folder, its
-   unit's paths and tests, and what its `.csproj` takes, each file it links and the folder of each project it references
-   (the stub agent among them; a referenced project's own references are not followed). The selection is one solution
-   filter over `Daoris.Rebuild.slnx`, written in the run's folder, so the projects still run side by side; with nothing
-   to skip it is the solution itself. A change elsewhere runs no on-change suite: the kernel, a build input every
-   project shares (a props or targets file, `src/BannedSymbols.txt`, `global.json`), which the build step judges, and
-   `tools/units.json`, which every slice's ceiling commit changes and the censuses read (owner 12-09). The test settings
-   every project shares (`src/xunit.runner.json`, a `.runsettings` file), the solution's project list, `--all`, or no
-   merge base with main run every project. After it, green or red, the time account, a signal and never a limit: the step's
-   wall time against the five-minute target, each project's run, slowest first (a project whose test host ended before
-   any result is named with no results), the ten slowest tests, and each test project skipped with its unit and why;
-3. the page: `page-version` (the Shenora version), `page` (the compiler), `layers` (the layer check) and `page-tests`;
-4. the censuses: `census` (size), `references`, `sleeps` and `duplicates`;
-5. `decisions`: `tools/decision-status.ts --check`;
-6. `doctrine`: `daoris check`, the doctrine executable from the solution's build (D6); it passes only when it says
-   `passed names:`;
-7. `kit-tests`: `node --test tools/rebuild/` (the kit's own tests).
+The default check and the land select unit and integration suites by files changed since the merge base with
+`main`. Uncommitted and untracked files count, and a rename counts under both names. The selector in
+`tools/rebuild-checks.ts` uses these inputs.
 
-It takes `--dir <checkout>` (default the current one) and `--all`, and writes a one-line verdict to
-`local/land/verdicts.jsonl`: commit, steps, wall, green or the red step.
+- A .NET test project takes its own folder, the files and patterns it includes (linked source, resources and test
+  data), and the same inputs of every project reached through `ProjectReference`. A kernel change travels out
+  through its consumers. A desktop-only change leaves the inner layers alone.
+- `page-tests` takes `src/Daoris.Page/` and the inputs of `Daoris.Views.Generator`, including Views and its dependencies.
+- `kit-tests` takes `tools/`, including the censuses' configuration in `tools/units.json`.
+
+A shared test setting (`src/xunit.runner.json` or a `.runsettings` file), a solution change or no change list
+(including no merge base) selects every ordinary suite. The build covers shared build inputs such as props files
+and the banned symbols. Projects ending in `.E2E.Tests` always require an explicit request. Add `--e2e` to run
+them alongside the usual selection, or `--all` to run every suite at a layer's end.
+
+The steps below run in order, stopping at the first red. Each prints its wall time against a five-minute target
+for the whole check. Steps with missing inputs are skipped.
+
+1. `build` runs `dotnet build Daoris.Rebuild.slnx -warnaserror`.
+2. `test` runs `dotnet test --no-build` on the solution or one solution filter for a partial selection. Projects
+   run side by side. An empty selection starts no test host. The time account names every skipped project and why.
+   After a run, green or red, it reads only that run's trx files under `_fixtures/test-timing/`. It shows wall time
+   against the target, each project's run (slowest first, including hosts that ended without results) and the ten
+   slowest tests. These times are signals only.
+3. The page runs `page-version` (the Shenora version), `page` (the compiler), `layers` and, when selected, `page-tests`.
+4. The censuses cover size, references, sleeps and duplicates.
+5. `decisions` runs `tools/decision-status.ts --check`.
+6. `doctrine` runs `daoris check` from the solution's build (D6) and requires `passed names:`.
+7. When selected, `kit-tests` runs `node --test tools/rebuild/`.
+
+A run writes one line to `local/land/verdicts.jsonl` with the commit, steps, wall time and verdict.
 
 Two full runs together slow each other more than twice over, so a run takes a lock first and a second waits for it
 (`tools/receipt.ts`; the lock is `daoris-checks/run.lock` in the repository's common git directory, holding pid and
@@ -123,7 +129,8 @@ Every git call has a deadline; output goes to `local/land/<branch>.log`. `--dry-
 is marked and passes; `--cut-over` refuses a total that did not fall; a block two files share is reported unless listed, and a listed
 one gone fails), land's refusals (a dirty main, a commit without the line, a
 conflict) on a scratch repository made under `_fixtures/`, the time account read from trx text, and the test step's
-selection (the changed paths in, the projects that run out). No test waits on time.
+selection (the changed paths in, the projects that run out). Each test registers its fresh scratch folder for
+removal before setup continues. The cleanup runs on success and failure. No test waits on time.
 
 ## Out of this slice
 

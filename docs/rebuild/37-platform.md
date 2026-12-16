@@ -13,9 +13,9 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   stand-in's tests and each system's tests derive the same checks, so a stand-in cannot drift from the real thing.
 - The logic is apart from the dependency: an implementation's rules (quoting, the environment block, finding a
   program, choosing a runner) are pure and tested by tables; the system calls around them are thin. Tests split the
-  same way: `Daoris.Hal.Tests` (the path value, the folders, the stand-ins held to each contract) runs on every landing
-  in a few seconds; `Daoris.Hal.Windows.Tests` (the rules' tables and the contract's checks on the real system) runs
-  when the branch changes what it builds from (`onChange`).
+  same way. `Daoris.Hal.Tests` checks the path value, folders and stand-ins. `Daoris.Hal.Windows.Tests` checks the
+  rules and exercises each contract on Windows. The [checks](00-loop-kit.md#toolsrebuild-checksts) select both
+  for a contract change and only the latter of the two for a change confined to the Windows implementation.
 - .NET's own libraries first; a system call only where they lack one, its reason in this note.
 
 ## The parts

@@ -1,13 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { acquireLock, breakStale } from "../receipt.ts";
+import { fixture } from "./fixture.ts";
 
-const fixtures = join(import.meta.dirname, "..", "..", "_fixtures");
 // A scratch repository: its .git is the common git directory the lock lives in.
-const common = () => { mkdirSync(fixtures, { recursive: true }); const d = mkdtempSync(join(fixtures, "lock-")); spawnSync("git", ["init", "-q"], { cwd: d }); return d; };
+function common() {
+  const dir = fixture("lock");
+  assert.equal(spawnSync("git", ["init", "-q"], { cwd: dir, timeout: 30_000 }).status, 0);
+  return dir;
+}
+const gonePid = () => spawnSync(process.execPath, ["-e", ""], { timeout: 30_000 }).pid;
 const lockFile = (dir: string) => join(dir, ".git", "daoris-checks", "run.lock");
 
 // A clock the test drives: each sleep moves it, and may run what the holder does meanwhile.
@@ -34,7 +39,7 @@ test("the wait has a deadline: past it the run stops and says who held the lock"
 
 test("a lock whose pid is gone is taken over", () => {
   const dir = common();
-  const gone = spawnSync(process.execPath, ["-e", ""]).pid;
+  const gone = gonePid();
   mkdirSync(join(dir, ".git", "daoris-checks"), { recursive: true });
   writeFileSync(lockFile(dir), JSON.stringify({ pid: gone, branch: "rw/dead" }));
   const said: string[] = [];
@@ -70,7 +75,7 @@ test("an unreadable lock file older than the grace is taken over", () => {
 
 test("two waiters that read the same dead holder: the second never deletes the first's fresh lock", () => {
   const dir = common();
-  const dead = JSON.stringify({ pid: spawnSync(process.execPath, ["-e", ""]).pid, branch: "rw/dead" });
+  const dead = JSON.stringify({ pid: gonePid(), branch: "rw/dead" });
   lockWith(dir, dead, 0);
   assert.equal(breakStale(lockFile(dir), dead), true);
   const fresh = JSON.stringify({ pid: process.pid, branch: "rw/a" });
@@ -84,7 +89,7 @@ const guardFile = (dir: string) => `${lockFile(dir)}.take`;
 
 test("a takeover another contender is in the middle of leaves the stale lock alone and reports it did not break it", () => {
   const dir = common();
-  const dead = JSON.stringify({ pid: spawnSync(process.execPath, ["-e", ""]).pid, branch: "rw/dead" });
+  const dead = JSON.stringify({ pid: gonePid(), branch: "rw/dead" });
   lockWith(dir, dead, 0);
   writeFileSync(guardFile(dir), "other");
   assert.equal(breakStale(lockFile(dir), dead), false);
@@ -93,7 +98,7 @@ test("a takeover another contender is in the middle of leaves the stale lock alo
 
 test("a dead holder's lock that cannot be broken still ends at the deadline, even with no wait at all", () => {
   const dir = common();
-  const dead = JSON.stringify({ pid: spawnSync(process.execPath, ["-e", ""]).pid, branch: "rw/dead" });
+  const dead = JSON.stringify({ pid: gonePid(), branch: "rw/dead" });
   lockWith(dir, dead, 0);
   writeFileSync(guardFile(dir), "other");
   assert.throws(() => acquireLock(dir, { branch: "rw/b", waitMs: 0, ...clock() }), /gave up after 0 ms/);
@@ -101,7 +106,7 @@ test("a dead holder's lock that cannot be broken still ends at the deadline, eve
 
 test("a takeover guard left by a crash, older than the grace, is cleared and the takeover goes through", () => {
   const dir = common();
-  const dead = JSON.stringify({ pid: spawnSync(process.execPath, ["-e", ""]).pid, branch: "rw/dead" });
+  const dead = JSON.stringify({ pid: gonePid(), branch: "rw/dead" });
   lockWith(dir, dead, 0);
   writeFileSync(guardFile(dir), "crashed");
   const old = new Date(Date.now() - 60_000);

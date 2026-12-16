@@ -8,5 +8,6 @@
     <PackageReference Include="xunit" Version="2.9.2" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
     <ProjectReference Include="..\..\src\Daoris.Views.Generator\Daoris.Views.Generator.csproj" />
+    <None Include="..\..\src\Daoris.Page\src\gen\views.ts" Link="views.ts" />
   </ItemGroup>
 </Project>

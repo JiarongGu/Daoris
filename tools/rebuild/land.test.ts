@@ -1,17 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { land } from "../land.ts";
 import { check, runWithReceipt, steps } from "../rebuild-checks.ts";
 import { checksVersion, findReceipt, treeOf, writeReceipt } from "../receipt.ts";
+import { fixture } from "./fixture.ts";
 
 Object.assign(process.env, {
   GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t",
   GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "commit.gpgsign", GIT_CONFIG_VALUE_0: "false",
 });
-const fixtures = join(import.meta.dirname, "..", "..", "_fixtures");
 const ok = [process.execPath, "-e", "", "--"];
 
 function git(cwd: string, ...args: string[]) {
@@ -31,8 +31,7 @@ const trailer = "\n\nCo-Authored-By: Someone <s@example.com>";
 
 // A main repository with one commit, and a worktree on branch rw/x.
 function scratch() {
-  mkdirSync(fixtures, { recursive: true });
-  const base = mkdtempSync(join(fixtures, "land-"));
+  const base = fixture("land");
   const main = join(base, "main");
   const tree = join(base, "tree");
   mkdirSync(main);
@@ -78,7 +77,7 @@ const landLock = (main: string) => join(main, ".git", "daoris-checks", "land.loc
 test("a land lock whose holder is gone is taken over, and one held by a live land refuses naming it", () => {
   const { main } = scratch();
   mkdirSync(join(main, ".git", "daoris-checks"), { recursive: true });
-  writeFileSync(landLock(main), JSON.stringify({ pid: spawnSync(process.execPath, ["-e", ""]).pid, branch: "rw/dead" }));
+  writeFileSync(landLock(main), JSON.stringify({ pid: spawnSync(process.execPath, ["-e", ""], { timeout: 30_000 }).pid, branch: "rw/dead" }));
   assert.equal(land("rw/x", { main, checks: ok }).ok, true);
   writeFileSync(landLock(main), JSON.stringify({ pid: process.pid, branch: "rw/other" }));
   const r = land("rw/x", { main, checks: ok });
@@ -185,8 +184,11 @@ test("an empty selection starts no test host and a partial selection passes only
   const step = testStep();
   assert.ok(step.run);
   step.before!();
-  const filter = JSON.parse(readFileSync(step.cmd[2], "utf8"));
-  assert.deepEqual(filter.solution.projects, [a]);
+  // Let the SDK read the filter. It can reject a project path even when the JSON matches the solution text.
+  const list = spawnSync("dotnet", ["sln", step.cmd[2], "list"], { cwd: main, encoding: "utf8", timeout: 30_000 });
+  assert.equal(list.status, 0, list.stdout + list.stderr);
+  assert.match(list.stdout, /A\.Tests\.csproj/);
+  assert.doesNotMatch(list.stdout, /B\.Tests\.csproj/);
   assert.match(step.account!(0), /skipped B\.Tests/);
 });
 

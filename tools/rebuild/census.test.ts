@@ -1,19 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { census, run } from "../size-census.ts";
 import { count, run as sleeps } from "../sleeps-census.ts";
 import { blocks, judge, run as duplicates, type Block } from "../duplicates-census.ts";
-
-const fixtures = join(import.meta.dirname, "..", "..", "_fixtures");
+import { fixture } from "./fixture.ts";
 
 // A scratch git repository with config as its tools/units.json and the files given (a number is that many lines):
 // every file is staged except those named in untracked.
 function tree(config: object, files: Record<string, string | number>, untracked: string[] = []) {
-  mkdirSync(fixtures, { recursive: true });
-  const root = mkdtempSync(join(fixtures, "census-"));
+  const root = fixture("census");
   for (const [path, text] of Object.entries({ "tools/units.json": JSON.stringify(config), ...files })) {
     mkdirSync(join(root, path, ".."), { recursive: true });
     writeFileSync(join(root, path), typeof text === "number" ? "x\n".repeat(text) : text);

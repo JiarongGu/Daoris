@@ -83,12 +83,13 @@ Declared in `daoris.json`; look here before searching.
   per slice in `docs/rebuild/`). A unit whose layer is not built yet stays in the tree outside the solution. New code
   lives in the projects of `Daoris.Rebuild.slnx`: production in `src/`, tests and the test stub in `tests/` (D18). The old
   product is in the reference area, `local/reference/` (read-only, `INDEX.md`): never built on, never imported.
-- Node 26 and the .NET 10 SDK. Start worktrees with `node tools/worktree-setup.mjs`. The rebuild solution includes
-  the Windows desktop (note 46). Its build compiles the page and needs `npm ci` in `src/Daoris.Page`
-  (included in setup).
-- While working: build and test the project you change (`dotnet build <its project>`, `dotnet test <its tests>`). Before done: `node tools/rebuild-checks.ts`,
-  which runs `daoris check` from the solution's build, once at a time on the machine, and leaves a green receipt for the tree
-  that the land reuses when the branch is a fast-forward of main (`--recheck` runs the checks again).
+- Use Node 26 and the .NET 10 SDK. Start worktrees with `node tools/worktree-setup.mjs`, including
+  `npm ci` in `src/Daoris.Page` for the Windows desktop build (note 46).
+- Build changed projects with `dotnet build`. Use `node tools/rebuild-checks.ts --plan` to see which suites depend on
+  the changes and run those as you work (`dotnet test` or `node --test`). Before finishing, run
+  `node tools/rebuild-checks.ts`. Add `--e2e` for window tests or `--all` at a layer's end.
+  Checks include `daoris check` and run once at a time. A fast-forward land reuses the tree's green receipt unless
+  given `--recheck`.
 - The doctrine command is `daoris` (`src/Daoris.Doctrine`, C#; D6). After a change to `canon/` or `daoris.json`, build,
   then `dotnet src/Daoris.Doctrine/bin/Debug/net10.0/daoris.dll apply` and commit what it writes. The block above,
   `.claude/skills/` and `daoris.lock` are written by it, never by hand.

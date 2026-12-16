@@ -11,5 +11,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Daoris.Doctrine\Daoris.Doctrine.csproj" />
+    <None Include="..\..\examples\engine\**;..\..\examples\game\**" />
   </ItemGroup>
 </Project>
