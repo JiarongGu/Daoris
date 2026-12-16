@@ -95,8 +95,10 @@ export class Actions {
   }
   private replace(op?: Operation) {
     if (!op) return;
-    if (definite(op.reply)) this.operations.delete(op.request.operationId);
-    else op.absent = "replaced";
+    if (op.request.verb === "preview" || definite(op.reply)) {
+      op.finish?.();
+      this.operations.delete(op.request.operationId);
+    } else op.absent = "replaced";
   }
 
   // Undefined awaits a Start reply. Null ends this operation's right to
@@ -162,7 +164,7 @@ export class Actions {
     const op = this.operations.get(id);
     if (!op?.reply || definite(op.reply)) return;
     this.operations.delete(id);
-    this.clearSubmitted(op);
+    if (op.request.verb === "start") this.clearSubmitted(op);
     this.paint();
   }
   private clearSubmitted({ request: { row, verb }, draft }: Operation) {
@@ -198,7 +200,8 @@ export class Actions {
         this.completed(op, reply);
         this.paint();
       };
-      const timer = setTimeout(() => receive({ refusal: { words: { key: "views.pressTimeout" } }, retryable: true }), 30_000);
+      const timer = op.request.verb === "folder" ? undefined
+        : setTimeout(() => receive({ refusal: { words: { key: "views.pressTimeout" } }, retryable: true }), 30_000);
       const finish = op.finish = () => { clearTimeout(timer); resolve(); };
       this.paint();
       const failed = (error: unknown) => receive(failedPress(op.request.verb, error));

@@ -306,6 +306,43 @@ for (const edit of [false, true]) test("Send owns its draft through hand-back an
   assert.equal(busy, true);
 });
 
+test("discarding an uncertain Send releases the key and keeps the unsent words", async () => {
+  const actions = new Actions(async () => { throw Error("offline"); }, assert.fail);
+  actions.edit(id, { text: "keep" });
+  await actions.run(id, 1, "send");
+  actions.discard(actions.operation(id, "send")!.request.operationId);
+  assert.equal(actions.operation(id, "send"), undefined);
+  assert.equal(actions.draft(id).text, "keep");
+});
+
+for (const early of [true, false]) test("a Preview replaced " + (early ? "before" : "after") + " timeout retires from Home", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const reply = Promise.withResolvers<never>();
+  const actions = new Actions(() => reply.promise, assert.fail);
+  const preview = actions.run("home", 1, "preview");
+  if (early) actions.edit("home", { role: "new" });
+  t.mock.timers.runAll();
+  await preview;
+  if (!early) actions.edit("home", { role: "new" });
+  reply.reject(Error("late"));
+  await Promise.resolve();
+  assert.equal(actions.operation("home", "preview"), undefined);
+  assert.equal(actions.unconfirmed().length, 0);
+});
+
+test("the page reply deadline leaves the folder picker waiting for the person", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const dialog = Promise.withResolvers<string>();
+  const actions = new Actions(async () => ({ retryable: false, folder: await dialog.promise }), assert.fail);
+  const choosing = actions.run("home", 1, "folder");
+  t.mock.timers.runAll();
+  const pending = actions.operation("home", "folder")!.reply;
+  dialog.resolve("/work");
+  await choosing;
+  assert.equal(pending, undefined);
+  assert.equal(actions.draft("home").folder, "/work");
+});
+
 test("settlement and the folder dialog survive the bridge deadline while preview times out", async t => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const dialog = Promise.withResolvers<object>();

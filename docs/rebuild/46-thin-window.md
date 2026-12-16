@@ -137,26 +137,30 @@ Only the window entry carries root. The page names no actor. Agents publish thro
 The page keeps operations by id. A row displays feedback while the runtime judges the call.
 Success or a non-retryable refusal settles the operation. Remove finished feedback when the
 row advances or disappears. A missing row or control leaves an unresolved operation intact.
-The page waits up to 30 seconds per call. A timeout or retryable failure leaves the result
+The page waits up to 30 seconds per call except when choosing a folder.
+A timeout or retryable failure leaves the result
 uncertain. If the row or control is gone, Home shows the operation once as **Not confirmed**
 with **Try again** and **Discard**. Retry uses the original key, version and payload to rejoin
 the request or retrieve its recorded ending. A late definite reply can still settle that key.
 
 A Send keeps its draft through hand-back. Seeing its operation id on a message entry in a
-snapshot or change confirms recording, even if the bridge never replies. Success and Discard
-clear only the unchanged submitted draft. Discard or a page reload loses the page's key.
-The message may still appear without a confirmation. Daoris never sends it twice.
+snapshot or change confirms recording, even if the bridge never replies. Confirmation
+clears only the unchanged submitted draft. Discard keeps the words because the Send
+may never have reached the host. Discard or a page reload loses the page's key.
+The message may still appear. Sending the words again uses a new key and can repeat them.
 Stop and Resume replace each other's displayed feedback. Send and Interrupt wait independently.
 
 - **Choose folder** opens one Shenora picker. A new choice can join the open dialog. Only its current
   key retains the result. While waiting, Retry asks for that key again in case the reply was lost.
   The first definite answer for the key settles the choice. Hal checks the path after selection.
-  Cancelling silently keeps the draft. The page deadline leaves the host's picker or run
-  settlement running. Detach ends the bridge wait.
+  The picker waits for the person. Cancelling silently keeps the draft. Detach ends the
+  bridge wait. A page timeout on a run control leaves host settlement running.
 - **Preview** asks [configuration](39-configuration.md#the-settings) for `config.explain@1`. Show
   all doors, which would ask, answer time, account pin, cast, harness, limit steps, missing settings and
   launch support. Show fallback agents, queues, compaction and origins under Settings and origins.
   This opens no run and checks no credentials. A raw folder uses machine settings.
+  Replacing a preview retires it even if the reply is pending or timed out. Home
+  offers no retry for the superseded settings.
 - **Start** sends the brief, role, trimmed folder and optional workspace with either repository or room.
   Helpers inherit the recorded folder. The reply names a session before preparation can fail. Visit it
   when its row arrives. Another Start supersedes that destination. Leaving Home cancels the visit,
