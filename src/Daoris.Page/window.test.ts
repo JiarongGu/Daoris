@@ -715,6 +715,25 @@ for (const lang of ["en", "zh-Hans"]) {
       : /critic.*wide.*Pending.*close.*Failed.*Fix required.*Session 73.*oak-4.*high.*other model family.*Keep \{枝\} &lt;4&gt;/s);
   });
 
+  test(lang + " a retrospective keeps earlier review evidence beside the current task", async () => {
+    const at = "2026-12-01T10:00:00Z";
+    const task = { repository: "garden", role: "editor", brief: "Preserve the dates", notes: [],
+      retrospective: { key: "views.record.retrospective" }, history: [
+        { seq: 11, at, state: { key: "views.task.checking" }, commit: "previous-tip",
+          checks: [{ name: "reader", state: { key: "views.check.failed" }, review: {
+            session: "85", provider: "orchard", model: "oak-4", family: "oak", fallback: false,
+            verdict: { key: "views.review.fix" }, findings: "Keep <dates> 原样" } }] },
+      ] };
+    const rows = [row("sessions", "list"), row("place/home", "page"), row("board", "board", { children: ["a"] }),
+      row("a", "task", { text: "Lessons", task, state: { key: "views.task.working" } })];
+    const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows } }), f => f(), context);
+    await store.open({ place: "home" });
+    const home = await render(store, lang);
+    assert.match(home, zh ? /复盘.*任务记录.*正在检查.*previous-tip.*会话 85.*oak-4.*Keep &lt;dates&gt; 原样/s
+      : /Retrospective.*Task history.*Checking.*previous-tip.*Session 85.*oak-4.*Keep &lt;dates&gt; 原样/s);
+    assert.ok(home.includes(at));
+  });
+
   test(lang + " Home nests waiting children in served order and credits steering in their own words", async () => {
     const task = { repository: "garden", role: "grower", brief: "Grow", notes: [] };
     const notes = ["redirect", "stop"].map((action, index) => ({ author: { key: "views.entry.message" },

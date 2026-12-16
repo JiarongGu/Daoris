@@ -18,6 +18,7 @@ public sealed class BoardTests : IAsyncLifetime
     readonly CancellationToken until = Patience.Token;
     Microkernel bus = null!;
     Handle copies = null!, runtime = null!, window = null!, work = null!, delivery = null!;
+    Handle records = null!;
     Task serving = null!;
     static readonly JsonSerializerOptions Wire = JsonSerializerOptions.Web;
     const string Brief = "Preserve {words}\n原文";
@@ -50,6 +51,7 @@ public sealed class BoardTests : IAsyncLifetime
         bus = Microkernel.Open(store, clock, charter with
         {
             Rules = charter.Rules.Add(new(0, Effect.Allow, new("act.*", [])))
+                .Add(new(0, Effect.Deny, new(Act("record"), [new("consumer.session", Op.Eq, Value.Of("blocked"))])))
                 .Add(new(0, Effect.Deny, new(Say, [new("msg.subject", Op.Eq, Value.Of("quiet"))])))
                 .Add(new(0, Effect.Deny, new(CopiesService.Return, [new("msg.subject", Op.Eq, Value.Of("paused")),
                     new("now", Op.Gt, Value.Of(clock.Now.ToUnixTimeMilliseconds()))])) { Expires = clock.Now + FakeClock.Retry * 2 }),
@@ -59,6 +61,7 @@ public sealed class BoardTests : IAsyncLifetime
         runtime = members[Services.Runtime];
         copies = members[CopiesService.Member.Name];
         delivery = members["delivery"];
+        records = members["records"];
         await delivery.DeclareAndJoinAsync("delivery", ["delivery.prove@1"], 1, FakeClock.Lease, until: until);
         await copies.DeclareAndJoinAsync("copies", CopiesService.Member.Served, 1, FakeClock.Lease, until: until);
         await runtime.DeclareAndJoinAsync("runtime", [Start, Say, Stop], int.MaxValue, FakeClock.Lease, until: until);
@@ -91,7 +94,7 @@ public sealed class BoardTests : IAsyncLifetime
 
     async Task<JsonElement> Ask(string name, object args, string? key = null, Handle? from = null, bool refused = false)
     {
-        Assert.Contains(name, WorkService.Doors.Keys);
+        if (name != "record") Assert.Contains(name, WorkService.Doors.Keys);
         var answer = await (from ?? window).CallAsync(new(Act(name), "caller")
         {
             Request = true, Key = key, Deadline = clock.Now + FakeClock.Lease, Body = JsonSerializer.Serialize(args),
@@ -150,10 +153,65 @@ public sealed class BoardTests : IAsyncLifetime
             .Select(n => (n.GetProperty("author").GetString(), n.GetProperty("text").GetString())));
     }
 
-    async Task<Handle> Agent(string id)
+    async Task<Handle> Agent(string id, string repository = "lib")
     {
-        var child = await runtime.SendAdmittedAsync(ConfigurationService.OpenConsumer("writer", Attrs.None.With("session", id)));
+        var child = await runtime.SendAdmittedAsync(ConfigurationService.OpenConsumer("writer", Attrs.None.With("session", id)
+            .With("place", Value.List([Scope.Repository(repository).Name]))));
         return bus.Attach(child.Made!.Value);
+    }
+
+    [Fact]
+    public async Task Record_reads_admitted_facts_in_order_after_restart_with_a_half_open_interval_and_the_sessions_place()
+    {
+        var task = await Open();
+        var other = await Open(repository: "elsewhere");
+        await Ask("note", new { task, text = "before" });
+        clock.Now += FakeClock.Retry;
+        var from = clock.Now;
+        await Ask("note", new { task = other, text = "outside" });
+        await using (var author = await Agent("12"))
+            await Ask("note", new { task, text = Brief }, from: author);
+        await Ask("note", new { task, text = "second" });
+        clock.Now += FakeClock.Retry;
+        var end = clock.Now;
+        await Ask("note", new { task, text = "after" });
+        var holder = await Staff(task, "used");
+        await Ask("status", new { task, status = "done" });
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
+        await Pass(task);
+        await Returned("used");
+        await Unheld(task, "done");
+        await Close();
+        await InitializeAsync();
+        var reader = (await TaskHistory.OpenAsync(records, store, FakeClock.Lease, clock, until)).RunAsync();
+        try
+        {
+            await using var agent = await Agent("reader");
+            const string repository = "lib";
+            var query = new { repository, from, until = end, kind = "notes" };
+            var facts = (await Ask("record", query, from: agent)).EnumerateArray().ToArray();
+            Assert.Equal([Brief, "second"], facts.Select(f => f.GetProperty("note").GetProperty("text").GetString()));
+            Assert.Equal("session:12", facts[0].GetProperty("note").GetProperty("author").GetString());
+            Assert.Equal(from, facts[0].GetProperty("at").GetDateTimeOffset());
+            Assert.True(facts[0].GetProperty("seq").GetInt64() < facts[1].GetProperty("seq").GetInt64());
+            var proof = Assert.Single((await Ask("record", new { repository, task, kind = "landings" })).EnumerateArray());
+            Assert.Equal("witness", proof.GetProperty("landing").GetProperty("head").GetString());
+            Assert.Empty((await Ask("record", new { repository, task = other })).EnumerateArray());
+            await Ask("record", new { repository = "elsewhere" }, from: agent, refused: true);
+            foreach (var input in new object[] { new { repository, from = end, until = from }, new { repository, kind = "reply" },
+                new { repository, from = "yesterday" }, new { repository, author = "person" } })
+                await Ask("record", input, refused: true);
+            await using var blocked = await Agent("blocked");
+            var denial = await blocked.CallAsync(new(Act("record"), "caller") { Request = true, Deadline = end + FakeClock.Lease,
+                Body = JsonSerializer.Serialize(query) }).WaitAsync(until);
+            Assert.Null(denial.Reply);
+            Assert.Equal(Kinds.Refused, denial.Word);
+        }
+        finally
+        {
+            await records.DisposeAsync();
+            await reader.WaitAsync(until);
+        }
     }
 
     static string Id(JsonElement task) => task.GetProperty("id").GetString()!;
@@ -468,6 +526,52 @@ public sealed class BoardTests : IAsyncLifetime
         await Ask("stop", new { task, subtree = true });
         foreach (var session in new[] { root, child }) await Command(Stop, session);
         await runtime.SendAdmittedAsync(new SessionFact.Became(root, SessionState.Stopped).ToMessage());
+        await Unheld(task, "ready");
+    }
+
+    [Fact]
+    public async Task A_retrospective_needs_one_finished_task_or_one_bounded_span_on_its_board()
+    {
+        var task = await Open();
+        const string repository = "lib", title = "Review", role = "editor", folder = "/work", branch = "line";
+        var from = clock.Now;
+        var end = from.AddMinutes(1);
+        await Ask("retrospective", new { repository, title, role, task }, refused: true);
+        await Ask("status", new { task, status = "abandoned" });
+        foreach (var input in new object[]
+        {
+            new { repository = "other", title, role, task },
+            new { repository, title, role, task, from, until = end },
+            new { repository, title, role, folder, branch, from },
+            new { repository, title, role, folder, branch, from, until = from },
+            new { repository, title, role, folder, branch, from = "2026-01-01T00:00", until = end },
+        }) await Ask("retrospective", input, refused: true);
+        Assert.Single((await Ask("board", new { repository })).EnumerateArray());
+    }
+
+    [Fact]
+    public async Task A_span_starts_once_retries_without_a_waiting_caller_and_stop_cancels_the_start()
+    {
+        var span = new { repository = "lib", title = "Week", role = "editor", folder = "/work", branch = "line",
+            from = clock.Now.AddDays(-7), until = clock.Now };
+        var opened = await Ask("retrospective", span, "week");
+        var task = Id(opened);
+        var take = await Take(copies, CopiesService.Take);
+        Assert.Equal(task, Id(await Ask("retrospective", span, "week")));
+        await Answer(copies, take, new("copies.refused@1", task));
+        await Retry();
+        await HandOff(await Take(copies, CopiesService.Take), "week");
+        var start = await StartIn("week", opened.GetProperty("brief").GetString()!, "editor");
+        var source = opened.GetProperty("retrospective");
+        Assert.Equal(span.from, source.GetProperty("from").GetDateTimeOffset());
+        Assert.Equal(span.until, source.GetProperty("until").GetDateTimeOffset());
+        await Ask("stop", new { task });
+        Assert.True(start.Ended.IsCancellationRequested);
+        await Returned("week");
+        await Unheld(task, "ready");
+        await Close();
+        await InitializeAsync();
+        Assert.Equal(task, Id(Assert.Single((await Ask("board", new { span.repository })).EnumerateArray())));
         await Unheld(task, "ready");
     }
 

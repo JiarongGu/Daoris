@@ -68,6 +68,7 @@ sealed class Rig : IAsyncDisposable
         Work = members["work"];
         Copies = members["copies"];
         Delivery = members["delivery"];
+        Records = members["records"];
         Window = members[Services.Window];
     }
 
@@ -76,6 +77,7 @@ sealed class Rig : IAsyncDisposable
     public Handle Work { get; }
     public Handle Copies { get; }
     public Handle Delivery { get; }
+    public Handle Records { get; }
     public Handle Attach(long consumer) => kernel.Attach(consumer);
 
     public long Runtime => runtime.Consumer;

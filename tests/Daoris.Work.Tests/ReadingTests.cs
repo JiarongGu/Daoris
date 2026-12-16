@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Daoris.Configuration;
 using Daoris.Copies;
 using Daoris.Delivery;
@@ -29,7 +30,7 @@ public sealed class ReadingTests : IAsyncLifetime
     Scripted first = new("first", model: "observed");
     readonly TaskCompletionSource built = new(TaskCreationOptions.RunContinuationsAsynchronously);
     Rig rig = null!;
-    Task workLoop = null!, deliveryLoop = null!;
+    Task workLoop = null!, deliveryLoop = null!, recordsLoop = Task.CompletedTask;
     string task = "";
     static readonly JsonSerializerOptions Wire = JsonSerializerOptions.Web;
     static readonly TimeSpan Lease = FakeClock.Lease;
@@ -41,7 +42,8 @@ public sealed class ReadingTests : IAsyncLifetime
         if (rig is null) return;
         await rig.Work.DisposeAsync();
         await rig.Delivery.DisposeAsync();
-        await Task.WhenAll(workLoop, deliveryLoop).WaitAsync(Patience.Token);
+        await rig.Records.DisposeAsync();
+        await Task.WhenAll(workLoop, deliveryLoop, recordsLoop).WaitAsync(Patience.Token);
         await rig.DisposeAsync();
     }
 
@@ -94,9 +96,8 @@ public sealed class ReadingTests : IAsyncLifetime
         await Answer(request, new { clean, patch = "diff contents", reason = clean ? null : "changed index" });
     }
 
-    async Task<(string Folder, string Session)> Submit(string declaration, bool both = false, string settings = Settings)
+    async Task StartServices(string settings, bool both)
     {
-        builder.BeforeTurn = built.Task;
         first.HandBackText = other.HandBackText = () => Pass;
         rig = await Rig.Open(settings, null, both ? [builder, first, other] : [builder, first]).WaitAsync(until);
         await rig.Window.DeclareAndJoinAsync("board", ["task.*", "delivery.*"], false, until);
@@ -105,6 +106,12 @@ public sealed class ReadingTests : IAsyncLifetime
         var delivery = await DeliveryService.OpenAsync(rig.Delivery, Lease, rig.Clock, until);
         workLoop = work.RunAsync();
         deliveryLoop = delivery.RunAsync();
+    }
+
+    async Task<(string Folder, string Session)> Submit(string declaration, bool both = false, string settings = Settings)
+    {
+        builder.BeforeTurn = built.Task;
+        await StartServices(settings, both);
         task = (await Ask("open", new { repository = "lib", workspace = "tools", folder = "/work",
             branch = "main", title = "Repair", brief = "Keep the inputs", role = "maker" })).GetProperty("id").GetString()!;
         var claim = Ask("claim", new { task });
@@ -203,6 +210,58 @@ public sealed class ReadingTests : IAsyncLifetime
         await rig.Until(m => m.Message.Kind == "task.status@1" && m.Message.Body == "readyToLand").WaitAsync(until);
         Assert.Equal(2, first.Starts.Count);
         Assert.Equal("readyToLand", (await Ask("status", new { task })).GetProperty("delivery").GetString());
+    }
+
+    [Fact]
+    public async Task A_retrospective_must_read_its_source_as_the_role_then_prove_and_land_its_own_documents_task()
+    {
+        var settings = JsonNode.Parse(Settings)!;
+        foreach (var (name, door) in WorkService.Doors.Where(p => p.Key is "status" or "note")
+            .Append(new("record", Records.RecordService.Door)))
+        {
+            settings["doors"]![name] = JsonSerializer.SerializeToNode(new { door.Kind, @is = "tool", door.Input }, Wire);
+            settings["defaults"]!["doors"]![name] = name == "record" ? "ask" : "allow";
+        }
+        await StartServices(settings.ToJsonString(), false);
+        recordsLoop = (await TaskHistory.OpenAsync(rig.Records, rig.Store, Lease, rig.Clock, until)).RunAsync();
+        rig.Files.CreateFolder(FilePath.Parse("/work"));
+        rig.Processes.Register("ship", (_, _) => Task.FromResult(0));
+        const string repository = "lib";
+        var source = (await Ask("open", new { repository, folder = "/work", branch = "main",
+            role = "maker", title = "Repair", brief = "Replace a lock" })).GetProperty("id").GetString()!;
+        await Ask("note", new { task = source, text = "Lesson {one}" });
+        await Ask("status", new { task = source, status = "abandoned" });
+        var query = new { repository, task = source };
+        builder.Tools = [("record", query), ("status", new { status = "done" }),
+            ("note", new { task = source, text = "changed" }), ("record", query), ("status", new { status = "done" })];
+        var proposal = await Ask("retrospective", new { repository, task = source, title = "Document locks", role = "editor" });
+        task = proposal.GetProperty("id").GetString()!;
+        Assert.NotEqual(source, task);
+        var path = await LeaseCopy(true, "base");
+        var denied = await rig.Asked().WaitAsync(until);
+        Assert.DoesNotContain("Lesson", builder.Turns.Single().Input.Text);
+        Assert.Contains("record", builder.Turns.Single().Input.Text);
+        Assert.Contains(source, builder.Turns.Single().Input.Text);
+        Assert.Equal(path, builder.Starts.Single().Folder);
+        await rig.Answer(denied, "refuse");
+        await rig.Answer(await rig.Asked(denied.Message.Seq).WaitAsync(until), "once");
+        var declaration = """{"checks":[{"name":"review","role":"critic"}],"delivery":{"autoLand":true,"land":"ship"}}""";
+        await Pin(declaration);
+        var session = builder.Starts.Single().Session;
+        var acts = rig.Record().Where(Rig.Written(ActOutcome, session))
+            .Select(m => (SessionFact.ActEnded)SessionFact.Read(m.Message)).ToArray();
+        Assert.Equal([ActEnd.Refused, ActEnd.Refused, ActEnd.Refused, ActEnd.Done, ActEnd.Done, ActEnd.Done], acts.Select(a => a.End));
+        var note = Assert.Single(JsonElement.Parse(acts[3].Result.Text).EnumerateArray(), row => row.TryGetProperty("note", out _));
+        Assert.Equal("Lesson {one}", note.GetProperty("note").GetProperty("text").GetString());
+        await ReadProof();
+        await Answer(await Take(CopiesService.Prepare), new LandResult("ready", "base", "abc", "tree", []));
+        await Pin(declaration);
+        await Answer(await Take(CopiesService.Landed), new LandResult("landed", "abc", "abc", "tree", []));
+        await Return(path);
+        await rig.Until(Rig.Written("task.returned@1", task)).WaitAsync(until);
+        Assert.Equal("done", (await Ask("status", new { task })).GetProperty("status").GetString());
+        var verdict = Assert.Single((await Ask("record", new { repository, task, kind = "verdicts" })).EnumerateArray());
+        Assert.Equal("observed", verdict.GetProperty("checks")[0].GetProperty("review").GetProperty("model").GetString());
     }
 
     [Fact]

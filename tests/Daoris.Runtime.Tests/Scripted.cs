@@ -58,6 +58,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
     public Task? BeforeReady { get; set; } = launch;
     public Task? BeforeTurn { get; set; } = stall;
     public Func<string> HandBackText { get; set; } = () => Result;
+    public (string Name, object Arguments)[] Tools { get; set; } = [];
     public Task? BeforeDispose { get; set; }
     public Func<Task>? Interrupting { get; set; }
     public Action<Entry>? Offering { get; set; }
@@ -112,6 +113,9 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
                 if (Describe().Caught(of) == Catch.Unseen) Happened.Enqueue(id);
                 else yield return new Report.ActProposed(id, of, null, $"{of} it");
             }
+        foreach (var (i, tool) in Tools.Index())
+            yield return new Report.ActProposed(new(start.Run, turn, $"tool-{i}"), ActClass.Door, tool.Name,
+                start.Doors[tool.Name].ReadInput(JsonSerializer.SerializeToElement(tool.Arguments)));
         if (handsBack && start.Doors.TryGetValue(Session.HandBack, out var door))
         {
             var arguments = JsonSerializer.SerializeToElement(new { result = HandBackText() });

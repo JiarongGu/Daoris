@@ -64,6 +64,16 @@ public sealed class SnapshotTests
         var changed = views.Paint()!.Upsert.Single(r => r.Kind == "task");
         var check = Assert.Single(changed.Task!.Requirements!);
         Assert.Equal(("测试", "views.check.failed", "bad <4>"), (check.Name, check.State.Key, check.Detail));
+        fold(new("delivery.candidate@1", "a") { Re = 7, Body = """
+            {"commit":"fix","tree":"second","head":"xyz","checks":[],"tries":3}
+            """ });
+        var updated = views.Paint()!.Upsert.Single(r => r.Kind == "task").Task!;
+        Assert.Null(updated.Requirements);
+        var history = JsonSerializer.SerializeToElement(updated, Messages.Json).GetProperty("history");
+        var earlier = Assert.Single(history.EnumerateArray(), row => row.TryGetProperty("checks", out var checks)
+            && checks[0].TryGetProperty("detail", out _));
+        Assert.Equal("abc", earlier.GetProperty("commit").GetString());
+        Assert.Equal(check.Detail, earlier.GetProperty("checks")[0].GetProperty("detail").GetString());
     }
 
     [Fact]
