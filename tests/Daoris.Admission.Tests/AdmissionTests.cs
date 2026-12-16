@@ -69,6 +69,22 @@ public sealed class AdmissionTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Later_traffic_cannot_push_back_the_beat_of_an_existing_wait()
+    {
+        using var held = await Ask("1");
+        using var waiting = await Ask("2");
+        var due = clock.Now + AdmissionService.Beat;
+        await clock.UntilWaiting(due, bound.Token);
+        clock.Now += AdmissionService.Beat / 2;
+        using var later = await Ask("3");
+        using var last = await Ask("4"); // The loop has finished handling the previous ask.
+        Assert.Equal(due, clock.NextDue);
+        load.MemoryAvailable = 20;
+        clock.Now = due;
+        await waiting.Granted.WaitAsync(bound.Token);
+    }
+
+    [Fact]
     public async Task Every_grant_reorders_by_repository_then_session_then_age()
     {
         using var busy = await Ask("same");

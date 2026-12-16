@@ -59,6 +59,7 @@ public sealed class AdmissionService
         {
             var reading = handle.ReadAsync();
             var changed = changes.Reader.ReadAsync(stopping.Token).AsTask();
+            var armed = false;
             while (true)
             {
                 await Task.WhenAny(changed, reading).ConfigureAwait(false);
@@ -68,7 +69,11 @@ public sealed class AdmissionService
                     var ticket = await changed.ConfigureAwait(false);
                     changed = changes.Reader.ReadAsync(stopping.Token).AsTask();
                     if (ticket is not null) await ReleaseAsync(ticket, bound.Token).ConfigureAwait(false);
-                    else if (room.Waiting) await LookAsync(bound.Token).ConfigureAwait(false);
+                    else
+                    {
+                        armed = false;
+                        await LookAsync(bound.Token).ConfigureAwait(false);
+                    }
                 }
                 else
                 {
@@ -76,7 +81,9 @@ public sealed class AdmissionService
                     await ServeAsync(read, bound.Token).ConfigureAwait(false);
                     reading = handle.ReadAsync();
                 }
-                timer.Change(room.Waiting ? Beat : Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+                if (armed == room.Waiting) continue;
+                armed = room.Waiting;
+                timer.Change(armed ? Beat : Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
             }
         }
         catch (ObjectDisposedException) { }
