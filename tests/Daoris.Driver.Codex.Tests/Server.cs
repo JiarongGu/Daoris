@@ -33,6 +33,7 @@ sealed partial class Server : Rows
     public bool RejectHome { get; set; }
     public Func<ProgramIo, object?>? Profile { get; set; }
     public bool SkipReplay { get; set; }
+    public string[] History { get; set; } = [];
     public Func<CancellationToken, Task>? Reading { get; set; }
     public Action<CancellationToken>? Preparing { get; set; }
     public int? Exit { get; set; }
@@ -125,7 +126,7 @@ sealed partial class Server : Rows
         var settings = start.Field("params");
         var cwd = io.WorkingFolder.Text;
         var reply = ThreadResult("user", null, "readOnly", cwd, cwd, Profile?.Invoke(io), [],
-            Profile != null && start.Name("method") == "thread/resume" ? [WireTurn("completed", id: "previous")] : []);
+            start.Name("method") == "thread/resume" ? [.. History.Select(id => WireTurn("completed", id: id))] : []);
         if (Rollout is { } rollout)
         {
             var named = JsonSerializer.SerializeToNode(reply)!;

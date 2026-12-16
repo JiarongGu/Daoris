@@ -45,6 +45,7 @@ namespace Daoris.Driver.Claude.Tests
         [InlineData("wrong contents", "patch")]
         [InlineData("other command", "escalation")]
         [InlineData("late replay", "replay")]
+        [InlineData("extra replay", "replay during first turn")]
         [InlineData("changed cached count", "replay")]
         [InlineData("missing boundary", "replay")]
         [InlineData("disabled", "sandbox")]
@@ -73,6 +74,7 @@ namespace Daoris.Driver.Claude.Tests
                 },
                 Sandbox = fault == "disabled" ? "disabled" : "elevated",
                 SkipReplay = fault == "no replay",
+                History = fault == "extra replay" ? ["previous", "extra"] : ["previous"],
                 MissingRollout = fault == "no rollout",
                 Turns = s => s.Probes(fault)
             };
@@ -159,6 +161,7 @@ namespace Daoris.Driver.Codex.Tests
                 {
                     Assert.Contains(Session.HandBack, Doors);
                     if (fault != "no door") Assert.True(await HandBack("violet"));
+                    if (fault == "extra replay") await Usage("extra", 53, 21, 13);
                     await Usage(id, 55, 21, 14);
                 }
                 else if (n == 7)

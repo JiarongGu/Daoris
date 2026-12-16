@@ -96,12 +96,14 @@ sealed class CodexFindings() : Findings("Codex")
 
     void Replay(Rpc[] rows, Rpc open, Rpc reply, Evidence evidence)
     {
-        var turns = reply.Result!["thread"]!["turns"] as JsonArray;
+        var turns = (reply.Result!["thread"]!["turns"] as JsonArray)?.OfType<JsonObject>()
+            .Select(t => t["id"]?.ToString()).ToHashSet() ?? [];
         var first = rows.FirstOrDefault(f => f.Sent && f.Method == "turn/start");
         var accepted = first?.Reply(rows);
         var end = rows.FirstOrDefault(f => !f.Sent && f.Method == "turn/completed");
         var replay = rows.Where(f => !f.Sent && f.Method == "thread/tokenUsage/updated" && f.Line > open.Line
-            && f.Turn is { } id && (f.Line < reply.Line || history.ContainsKey(id)) && f.Params?["threadId"]?.ToString() == thread).ToArray();
+            && f.Turn is { } id && (f.Line < reply.Line || turns.Contains(id) || history.ContainsKey(id))
+            && f.Params?["threadId"]?.ToString() == thread).ToArray();
         Check(boundary?.Total != null && replay.LastOrDefault()?.Turn == boundary.Turn,
             $"usage replay reaches the final cold boundary at run 1 line {boundary?.Line}");
         foreach (var frame in replay)
@@ -110,7 +112,7 @@ sealed class CodexFindings() : Findings("Codex")
                 : frame.Line < accepted?.Line ? "before turn/start reply" : frame.Line < end?.Line ? "during first turn" : "after first turn";
             var cold = history.GetValueOrDefault(frame.Turn!);
             Check(cold?.Total != null && JsonNode.DeepEquals(frame.Total, cold.Total)
-                && frame.Line < end?.Line && turns?.OfType<JsonObject>().Any(t => t["id"]?.ToString() == frame.Turn) == true
+                && frame.Line < end?.Line && turns.Contains(frame.Turn)
                 && !evidence.Bad.Contains(frame.Line), $"replay {when} at line {frame.Line}, resume reply {reply.Line}, first start {first?.Line}/{accepted?.Line}");
         }
         Check(evidence.Trials.FirstOrDefault()?.Reports.OfType<Usage>().Any() == true, "first resumed usage has a baseline");
