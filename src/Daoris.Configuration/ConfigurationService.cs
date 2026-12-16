@@ -62,7 +62,7 @@ public sealed class ConfigurationService
 
     Func<Given, LaunchCheck?>? CheckLaunch { get; init; }
     readonly Handle handle;
-    readonly RecordWrites writes;
+    readonly GrantOutbox outbox;
     readonly ILease lease;
     readonly FolderWatch watch;
     readonly Folder settings;
@@ -77,7 +77,8 @@ public sealed class ConfigurationService
 
     ConfigurationService(RecordWrites writes, ILease lease, FolderWatch watch, Folder settings, Sessions sessions)
     {
-        (this.writes, this.lease, this.watch, this.settings, this.sessions) = (writes, lease, watch, settings, sessions);
+        (this.lease, this.watch, this.settings, this.sessions) = (lease, watch, settings, sessions);
+        outbox = new(writes, lease);
         handle = writes.Handle;
         renewal = writes.Lease / 2;
         clock = writes.Clock;
@@ -121,7 +122,6 @@ public sealed class ConfigurationService
             var settings = new Folder(handle, held);
             await settings.ReadAsync(until).ConfigureAwait(false);
             var writes = new RecordWrites(handle, clock, lease, backoff);
-            await GrantSource.RecoverAsync(writes, settings.Files, until).ConfigureAwait(false);
             until.ThrowIfCancellationRequested();
             await sessions.DeclareAsync(settings.Files, until).ConfigureAwait(false);
             until.ThrowIfCancellationRequested();
@@ -138,7 +138,7 @@ public sealed class ConfigurationService
     }
 
     /// <summary>Serves until the handle's reads end, then lets its watch and its lease go. Its one loop waits for whichever comes first, the handle's next
-    /// read, the watch's next change or the window's answer to an ask, each asked for once at a time, and carries it out to its end before asking that one
+    /// read, the watch's next change, a window answer or an outbox operation, each asked for once at a time and carried out before asking that one
     /// again, so configuration's state has one writer. A prepare or a release is the sessions'; a write or an explain is served here; an ask is put to the
     /// window, and the loop serves on while the person thinks; any other request is refused, and anything else read is acknowledged. A change reloads. A
     /// watch that ends (Hal records why, `watch.ended@1`) is told `config.rejected@1`, its subject the folder, and configuration serves on without one.</summary>
@@ -150,40 +150,56 @@ public sealed class ConfigurationService
         {
             var changes = watch.GetAsyncEnumerator(stop.Token);
             var (read, change, asks) = (handle.ReadAsync(), (Task<bool>?)Next(changes), new List<Task<Func<Task>>>());
-            while (true)
+            Task? evidence = outbox.Start(settings.Files, stop.Token);
+            try
             {
-                Task[] waiting = change is null ? [read, .. asks] : [read, change, .. asks];
-                var next = await Task.WhenAny(waiting).ConfigureAwait(false);
-                if (next == read)
+                while (true)
                 {
-                    if (await read.ConfigureAwait(false) is not { } taken) break;
-                    if (taken.Request && taken.Message.Message.Kind == Kinds.Ask) asks.Add(AskAsync(taken));
-                    else await Quietly(ServeAsync(taken)).ConfigureAwait(false);
-                    read = handle.ReadAsync();
-                }
-                else if (next == change)
-                {
-                    if (await change.ConfigureAwait(false))
+                    evidence ??= outbox.Next(stop.Token);
+                    List<Task> waiting = [read, .. asks];
+                    if (change is not null) waiting.Add(change);
+                    if (evidence is not null) waiting.Add(evidence);
+                    var next = await Task.WhenAny(waiting).ConfigureAwait(false);
+                    if (next == read)
                     {
-                        await Quietly(ReloadAsync(Edited)).ConfigureAwait(false);
-                        change = Next(changes);
-                        continue;
+                        if (await read.ConfigureAwait(false) is not { } taken) break;
+                        if (taken.Request && taken.Message.Message.Kind == Kinds.Ask) asks.Add(AskAsync(taken));
+                        else await Quietly(ServeAsync(taken)).ConfigureAwait(false);
+                        read = handle.ReadAsync();
                     }
-                    change = null;
-                    await Quietly(handle.SendAdmittedAsync(new Message(Rejected, Scope.Folder)
+                    else if (next == change)
                     {
-                        Text = $"{Scope.Folder}'s watch ended: an edit on disk no longer reloads until configuration starts again, though a write's or a grant's reload still reads the folder",
-                    })).ConfigureAwait(false);
-                }
-                else
-                {
-                    asks.Remove((Task<Func<Task>>)next);
-                    await Quietly(Then((Task<Func<Task>>)next)).ConfigureAwait(false);
+                        if (await change.ConfigureAwait(false))
+                        {
+                            await Quietly(ReloadAsync(Edited)).ConfigureAwait(false);
+                            change = Next(changes);
+                            continue;
+                        }
+                        change = null;
+                        await Quietly(handle.SendAdmittedAsync(new Message(Rejected, Scope.Folder)
+                        {
+                            Text = $"{Scope.Folder}'s watch ended: an edit on disk no longer reloads until configuration starts again, though a write's or a grant's reload still reads the folder",
+                        })).ConfigureAwait(false);
+                    }
+                    else if (next == evidence)
+                    {
+                        await Quietly(outbox.FinishedAsync(evidence)).ConfigureAwait(false);
+                        evidence = null;
+                    }
+                    else
+                    {
+                        asks.Remove((Task<Func<Task>>)next);
+                        await Quietly(Then((Task<Func<Task>>)next)).ConfigureAwait(false);
+                    }
                 }
             }
-            stop.Cancel();
-            if (change is not null) await change.ConfigureAwait(false);
-            await changes.DisposeAsync().ConfigureAwait(false);
+            finally
+            {
+                stop.Cancel();
+                if (evidence is not null) await Quietly(evidence).ConfigureAwait(false);
+                if (change is not null) await change.ConfigureAwait(false);
+                await changes.DisposeAsync().ConfigureAwait(false);
+            }
         }
     }
 
@@ -202,7 +218,8 @@ public sealed class ConfigurationService
         try
         {
             name = Scope.Named(Sessions.Text(m, "scope"));
-            SettingsFile.Replacing(m.Body, name, Sessions.Text(m, "replaces") ?? "", await settings.OnDiskAsync(name).ConfigureAwait(false));
+            var replacement = SettingsFile.Replacing(m.Body, name, Sessions.Text(m, "replaces") ?? "", await settings.OnDiskAsync(name).ConfigureAwait(false));
+            if (replacement.Grants) await outbox.BeforeReplaceAsync(replacement.Scope).ConfigureAwait(false);
             await settings.WriteAsync(name, m.Body).ConfigureAwait(false);
         }
         catch (Exception e)
@@ -304,11 +321,18 @@ public sealed class ConfigurationService
         {
             var session = asked.Session!;
             var (workspace, repository, room) = session.Place;
-            var source = new GrantSource(answer.Seq, ask.Message.Message.Subject, workspace, repository, room);
+            var card = new GrantCard(session.Role, new(answer.Seq, ask.Message.Message.Subject, workspace, repository, room), asked.Declarations);
             try
             {
-                await settings.GrantAsync(grant, new(session.Role, source, asked.Declarations)).ConfigureAwait(false);
-                await Quietly(ApplyGrantAsync(grant, source, ask.Message.Seq, asked)).ConfigureAwait(false);
+                await settings.GrantAsync(grant, card).ConfigureAwait(false);
+                bool? applied = null;
+                try
+                {
+                    var loaded = await ReloadAsync($$"""{"is":"grant","ask":{{ask.Message.Seq}}}""").ConfigureAwait(false);
+                    applied = loaded && sessions.InForce(asked);
+                }
+                catch (Exception) { } // A thrown reload has no reading. Finish the ask and recover the card at restart.
+                outbox.Add(grant, card, applied);
             }
             catch (Exception e) when (e is FormatException or HalFault)
             {
@@ -317,13 +341,6 @@ public sealed class ConfigurationService
         }
         if (answering is not null) await Answering(ask, answering, text, effect).ConfigureAwait(false);
         else await handle.GiveBack(ask.Receipt, now ? clock.GetUtcNow() : ask.Message.Message.Deadline!.Value).ConfigureAwait(false);
-    }
-
-    /// <summary>Once written, the ask can finish. A thrown reload or failed publication leaves the card for recovery.</summary>
-    async Task ApplyGrantAsync(Scope grant, GrantSource source, long ask, Asking asked)
-    {
-        var loaded = await ReloadAsync($$"""{"is":"grant","ask":{{ask}}}""").ConfigureAwait(false);
-        await source.PublishAsync(writes, grant, loaded && sessions.InForce(asked)).ConfigureAwait(false);
     }
 
     /// <summary>The kernel's ask answered `refuse` or `once`, with its sentence.</summary>
@@ -361,10 +378,10 @@ public sealed class ConfigurationService
     }
 
     /// <summary>What cannot be carried out (an answer the handle detached or the kernel stopped before) is its own: the loop goes on.</summary>
-    internal static async Task Quietly(Task work, CancellationToken until = default)
+    static async Task Quietly(Task work)
     {
         try { await work.ConfigureAwait(false); }
-        catch (Exception) when (!until.IsCancellationRequested) { }
+        catch (Exception) { }
     }
 
     /// <summary>A request refused: its kind and why, in one sentence.</summary>

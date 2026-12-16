@@ -1,7 +1,6 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using Daoris.Hal;
-using Daoris.Hal.Protocol;
 using Daoris.Kernel;
 using Daoris.Testing;
 using Xunit;
@@ -55,9 +54,131 @@ public sealed class AskTests
         if (held) rig.Platform.FailNextRead("machine.json");
         await rig.Answer(card, "always", "machine");
         Assert.Equal(Kinds.Released, (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Message.Kind);
+        await rig.Store.Published(card.Message.Seq);
         var reply = Assert.Single(rig.Record(), m => m.Message.Kind == Grant && m.Message.Re == card.Message.Seq).Message;
         Assert.Equal(Value.Of("machine"), reply.Attrs["grant"]);
         Assert.Equal(Value.Of(held ? "false" : "true"), reply.Attrs["inForce"]);
+    }
+
+    [Fact]
+    public async Task The_gate_is_answered_before_a_grant_retry_at_the_end_of_its_lease()
+    {
+        var lease = TimeSpan.FromSeconds(30);
+        var backoff = TimeSpan.FromSeconds(16);
+        await using var rig = await Rig.Open(await Rig.Holding((Machine, Encoding.UTF8.GetBytes(Asking))), configLease: lease, backoff: backoff);
+        await using var agent = await Session(rig);
+        var act = await agent.SendAsync(Act);
+        var card = await rig.Asked();
+        rig.Clock.Now += lease - backoff;
+        var failed = rig.Store.Failing(Grant);
+        await rig.Answer(card, "always", "machine");
+        try
+        {
+            await failed;
+            await rig.Clock.UntilWaiting(rig.Clock.Now + backoff, Patience.Token);
+            Assert.NotNull(rig.Store.Ending(card.Message.Message.Re!.Value));
+            var notice = (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Message;
+            Assert.Equal((Kinds.Released, (long?)act.Seq), (notice.Kind, notice.Re));
+        }
+        finally { rig.Clock.Now += backoff; }
+        await rig.Store.Published(card.Message.Seq);
+    }
+
+    [Fact]
+    public async Task A_pending_outbox_write_leaves_the_next_gate_answer_free()
+    {
+        await using var rig = await Running();
+        await using var agent = await Session(rig);
+        await agent.SendAsync(Act);
+        var first = await rig.Asked();
+        var second = await agent.SendAsync(Act);
+        var next = await rig.Asked();
+        var writing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Platform.BeforeWrite = path => path.Name == "grant-outbox.json" && writing.TrySetResult()
+            ? resume.Task.WaitAsync(Patience.Token) : Task.CompletedTask;
+        try
+        {
+            await rig.Answer(first, "always", "machine");
+            await writing.Task.WaitAsync(Patience.Token);
+            await rig.Answer(next, "refuse");
+            await agent.ReadAsync().WaitAsync(Patience.Token);
+            var refused = (await agent.ReadAsync().WaitAsync(TimeSpan.FromSeconds(5)))!.Message.Message;
+            Assert.Equal((Kinds.Refused, (long?)second.Seq), (refused.Kind, refused.Re));
+        }
+        finally { resume.SetResult(); }
+        await rig.Store.Published(first.Message.Seq);
+    }
+
+    [Fact]
+    public async Task A_transient_grant_failure_cannot_use_up_the_shared_start_deadline()
+    {
+        using var store = new Rig.Held();
+        using var starting = new CancellationTokenSource();
+        var grants = SettingsFile.Granted(null, "builder", new Dictionary<string, Declaration> { ["k"] = new(Act.Kind, DoorIs.Mcp) },
+            new(1, "work", "w", null, null));
+        store.Refuse(c =>
+        {
+            if (!c.Messages.Any(m => m.Message.Kind == Grant)) return false;
+            starting.Cancel();
+            return true;
+        });
+        await using var rig = await Rig.Open(await Rig.Holding((Scope.Machine.File(true), Encoding.UTF8.GetBytes(grants))),
+            store: store, starting: starting.Token);
+        await rig.Clock.UntilWaiting(rig.Clock.Now + Rig.Backoff, Patience.Token);
+        Assert.Equal(Explained, (await rig.Served(Explain, "role=builder")).Kind);
+        rig.Clock.Now += Rig.Backoff;
+        await store.Published(1);
+    }
+
+    [Fact]
+    public async Task An_unreadable_outbox_cannot_stop_configuration_or_be_overwritten_by_another_grant()
+    {
+        var path = $"{Scope.Folder}/grant-outbox.json";
+        await using var rig = await Running([(path, "{")]);
+        await using var agent = await Session(rig).WaitAsync(TimeSpan.FromSeconds(5));
+        await agent.SendAsync(Act);
+        var card = await rig.Asked();
+        await rig.Answer(card, "always", "machine");
+        Assert.Equal(Kinds.Released, (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Message.Kind);
+        await rig.Store.Published(card.Message.Seq);
+        Assert.Equal("{", Encoding.UTF8.GetString((await rig.Files.ReadAsync(FilePath.Parse(Rig.Home) / path))!));
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task Replacing_the_grants_file_after_a_failed_publication_cannot_erase_the_card_on_restart(bool duringBackoff, bool reused)
+    {
+        using var store = new Rig.Held();
+        var files = await Rig.Holding((Machine, Encoding.UTF8.GetBytes(Asking)));
+        var path = Scope.Machine.File(true);
+        long card;
+        await using (var rig = await Rig.Open(files, store: store, backoff: duringBackoff ? Rig.Backoff : FakeClock.Lease))
+        {
+            await using var agent = await Session(rig);
+            await agent.SendAsync(Act);
+            var asked = await rig.Asked();
+            card = asked.Message.Seq;
+            var failed = store.Failing(Grant);
+            await rig.Answer(asked, "always", "machine");
+            await failed;
+            if (duringBackoff) await rig.Clock.UntilWaiting(rig.Clock.Now + Rig.Backoff, Patience.Token);
+            await agent.ReadAsync().WaitAsync(Patience.Token);
+            var hash = Given.FromBody((await rig.Served(Explain, "role=builder")).Body).Files![path];
+            var replacement = reused ? SettingsFile.Granted(null, "builder",
+                new Dictionary<string, Declaration> { ["k"] = new("act.*", DoorIs.Mcp) }, new(card, "different", "w", null, null))
+                : """{"version":1}""";
+            Assert.Equal(Written, (await rig.Served(Write, $"scope=machine.grants replaces={hash}", replacement)).Kind);
+            Assert.Equal(replacement, Encoding.UTF8.GetString((await files.ReadAsync(FilePath.Parse(Rig.Home) / path))!));
+            Assert.Equal(Verdict.Held, (await agent.SendAsync(Act)).Verdict);
+        }
+        await using var again = await Rig.Open(files, store: store);
+        await store.Published(card);
+        var fact = Assert.Single(again.Record(), m => m.Message.Kind == Grant).Message;
+        Assert.Equal((card, Act.Subject), (fact.Re, fact.Subject));
+        Assert.Equal(Value.Of("false"), fact.Attrs["inForce"]);
     }
 
     [Theory]
@@ -68,7 +189,7 @@ public sealed class AskTests
         using var store = new Rig.Held();
         var files = await Rig.Holding((Machine, Encoding.UTF8.GetBytes(Asking)));
         long card;
-        Message Evidence(Rig rig) => Assert.Single(rig.Record(), m => m.Message.Kind == Grant).Message;
+        Message Evidence(Rig rig) => Assert.Single(rig.Record(), m => m.Message.Kind == Grant && m.Message.Re == card).Message;
         await using (var rig = await Rig.Open(files, store: store))
         {
             await using var agent = await Session(rig);
@@ -92,18 +213,27 @@ public sealed class AskTests
                 try { await rig.Clock.UntilWaiting(rig.Clock.Now + Rig.Backoff, bound.Token); }
                 finally { rig.Clock.Now += bound.IsCancellationRequested ? FakeClock.Retry : Rig.Backoff; }
                 Assert.Equal(Kinds.Released, (await released)!.Message.Message.Kind);
+                await store.Published(card);
                 Assert.Equal(card, Evidence(rig).Re);
             }
         }
         await using (var recovered = await Rig.Open(files, store: store))
         {
+            await store.Published(card);
             var grant = Evidence(recovered);
             Assert.Equal(card, grant.Re);
             Assert.Equal(Value.Of("machine"), grant.Attrs["grant"]);
             Assert.Equal(Value.Of("true"), grant.Attrs["inForce"]);
         }
+        // Remove the allow and follow the original card with a fresh one. Its commit proves the resend has finished.
+        var path = FilePath.Parse(Rig.Home) / Scope.Machine.File(true);
+        var original = SettingsFile.Read((await files.ReadAsync(path))!, Scope.Machine, true);
+        var next = SettingsFile.Granted(original, "builder", new Dictionary<string, Declaration> { ["k"] = new("act.*", DoorIs.Mcp) },
+            new(card + 1, "another", "w", null, null));
+        await files.WriteWholeAsync(path, Encoding.UTF8.GetBytes(next));
         await using var again = await Rig.Open(files, store: store);
-        Assert.Equal(card, Evidence(again).Re);
+        await store.Published(card + 1);
+        Assert.Equal(Value.Of("true"), Evidence(again).Attrs["inForce"]);
     }
 
     [Theory]
@@ -120,13 +250,15 @@ public sealed class AskTests
             await agent.SendAsync(Act);
             var asked = await rig.Asked();
             card = asked.Message.Seq;
-            store.Refuse(c => c.Messages.Any(m => m.Message.Kind == failed));
+            var failing = store.Failing(failed);
             await rig.Answer(asked, "always", "machine");
+            await failing;
             Assert.Equal(Kinds.Released, (await agent.ReadAsync().WaitAsync(TimeSpan.FromSeconds(10)))!.Message.Message.Kind);
             Assert.Equal(Explained, (await rig.Served(Explain, "role=builder")).Kind);
             Assert.DoesNotContain(rig.Record(), m => m.Message.Kind == Grant);
         }
         await using var again = await Rig.Open(files, store: store);
+        await store.Published(card);
         Assert.Equal(card, Assert.Single(again.Record(), m => m.Message.Kind == Grant).Message.Re);
     }
 
@@ -156,9 +288,14 @@ public sealed class AskTests
             grants = edited.ToJsonString();
         }
         await using var rig = await Rig.Open(await Rig.Holding((Machine, Encoding.UTF8.GetBytes(machine)), (scope.File(true), Encoding.UTF8.GetBytes(grants))));
+        await rig.Store.Published(1);
         Value? Applied(long card) => Assert.Single(rig.Record(), m => m.Message.Kind == Grant && m.Message.Re == card).Message.Attrs["inForce"];
         Assert.Equal(Value.Of("false"), Applied(1));
-        if (replace) Assert.Equal(Value.Of("true"), Applied(2));
+        if (replace)
+        {
+            await rig.Store.Published(2);
+            Assert.Equal(Value.Of("true"), Applied(2));
+        }
     }
 
     [Theory]
@@ -192,12 +329,13 @@ public sealed class AskTests
     [Fact]
     public async Task Recovery_continues_to_the_next_card_after_a_publication_expires()
     {
-        await using var rig = await Running();
-        SettingsFile Card(long id, Scope scope) => SettingsFile.Read(SettingsFile.Granted(null, "builder",
-            new Dictionary<string, Declaration> { ["k"] = new(Act.Kind, DoorIs.Mcp) }, new(id, "work", "w", null, null)), scope, true);
-        rig.Store.Refuse(c => c.Messages.Any(m => m.Message.Kind == Grant));
-        var writes = new RecordWrites(rig.Config, rig.Clock, Rig.Backoff, Rig.Backoff);
-        await GrantSource.RecoverAsync(writes, [Card(1, Scope.Machine), Card(2, Scope.Workspace("w"))], Patience.Token);
+        using var store = new Rig.Held();
+        byte[] Card(long id) => Encoding.UTF8.GetBytes(SettingsFile.Granted(null, "builder",
+            new Dictionary<string, Declaration> { ["k"] = new(Act.Kind, DoorIs.Mcp) }, new(id, "work", "w", null, null)));
+        store.Refuse(c => c.Messages.Any(m => m.Message.Kind == Grant && m.Message.Re == 1));
+        var files = await Rig.Holding((Scope.Machine.File(true), Card(1)), (Scope.Workspace("w").File(true), Card(2)));
+        await using var rig = await Rig.Open(files, store: store, backoff: FakeClock.Lease);
+        await store.Published(2);
         Assert.Equal(2, Assert.Single(rig.Record(), m => m.Message.Kind == Grant).Message.Re);
     }
 
@@ -529,6 +667,7 @@ public sealed class AskTests
         finally { rig.Store.Go(); }
         Assert.Equal(during ? Verdict.Admitted : Verdict.Denied, (await withdrawal.WaitAsync(Patience.Token)).Verdict);
         await rig.Served(Explain, "role=builder");
+        await rig.Store.Published(card.Message.Seq);
         var grant = Assert.Single(rig.Record(), m => m.Message.Kind == Grant && m.Message.Re == card.Message.Seq);
         Assert.Equal(Value.Of("true"), grant.Message.Attrs["inForce"]);
         Assert.Equal(Verdict.Admitted, (await agent.SendAsync(Act)).Verdict);

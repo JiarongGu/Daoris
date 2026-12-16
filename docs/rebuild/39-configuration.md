@@ -53,6 +53,9 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   Plain JSON with a `version`. Another
   version is refused for it whatever else the file holds, and a key held twice, a key the shape does not hold or a
   value of the wrong kind with one sentence naming the file, the key's path and what was expected.
+  Configuration keeps pending cards in `settings/grant-outbox.json`, keyed by grants file name.
+  Each value holds `version` and `cards` in the grants format. This file names no scope and contributes
+  nothing to permissions, the files listed by explain or the settings revision.
 - **Shape.** Every scope takes `{ "version": 1, "defaults": {...}, "roles": { "<role>": {...} }, "doors":
   {...}, "queues": {...} }`. Only the machine's own file also takes `accounts` ([note 44](44-limits.md), D30).
   Each provider names an ordered list of accounts with a distinct nonempty `name`, an `env` object
@@ -112,7 +115,10 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   `config.written@1` with the revision then in force and whether the write is (`inForce`): one whose reload cannot read
   is on disk only until a reload reads (A change while running). A grants file a write names is read in the grants'
   shape, and such a write is how the window undoes an "always": a scope's own file is read before its grants, so no
-  cell there takes a matching grant back. An "always" merges into the grants file on disk, retaining earlier cards
+  cell there takes a matching grant back. Before replacing a grants file, configuration makes sure the outbox
+  holds a durable copy of any pending approvals there. If it cannot preserve them, it refuses the replacement.
+  Otherwise it writes the supplied bytes unchanged, even when the replacement drops every card.
+  An "always" merges into the grants file on disk, retaining earlier cards
   and the approved declarations for other roles and doors even when they no longer match. If the file cannot
   be read or parsed, the approval applies once and the answer explains why. A person may also edit any file by hand.
   The watch sees it, and a file that does not parse keeps the last good
@@ -283,14 +289,14 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   making the folder on a first run, opens its watch there (`watch.open@1`, `most` one) before it reads, so no edit
   after the read goes unseen, reads every settings file there (an empty folder is the defaults; a file that does not
   parse is told `config.rejected@1` with its sentence, and with no file good before it, it reads as absent), declares
-  the queues they declare (Sessions, Queues) after recovering missing grant evidence,
-  tells `config.loaded@1` and serves.
+  the queues they declare (Sessions, Queues), tells `config.loaded@1` and serves.
+  The service loop takes the opening files for grant recovery. Publication uses none of the shared start deadline.
 
 ## A change while running
 A write (Who changes them), a grant (Asks and "always") or the watch reloads. Configuration's one loop
-(`ConfigurationService.RunAsync`) waits for whichever comes first, its handle's next read, its watch's next change or
-the window's answer to an ask, each asked for once at a time, and carries it out to its end before asking that one
-again: no pump and no second buffer, so its state has one writer and a reload never runs beside a prepare. Each change
+(`ConfigurationService.RunAsync`) waits for whichever comes first, its handle's next read, its watch's next change,
+the window's answer to an ask or the outbox's next completion. The loop handles each result before asking for
+the next of its kind. Its state has one writer and a reload never runs beside a prepare. Each change
 the watch reports reads the folder again whole (`Folder`), which is why `most` is one: a second change waiting becomes
 the watch's one rescan, and either says only "read again". A file whose bytes are those in force stays as it was, one
 still broken is told again, and one no longer there leaves; the others are read in their names' order, and one that
@@ -357,21 +363,25 @@ offered answer and scope pairs to draw buttons and judge a press. An absent choi
   `allow` only if the final declaration matches both fields. Otherwise the ordinary cells still apply.
   If the door asks again, the card includes the earlier declaration, even for equivalent globs
   such as `act.*` and `act.**`. That explanation leaves the profile hash unchanged.
-  After writing and reloading, configuration publishes `config.grant@1` with `re` naming the window card.
-  `grant` names the scope and `inForce` records whether reload succeeded and the session has those declarations
-  allowed. This fact stands even if withdrawal during reload makes the gate answer late.
-  [Publication](../../src/Daoris.Configuration/GrantSource.cs) uses one key per card and retries
-  rolled-back writes after the same `Policy.Backoff` as the runtime within a configuration lease.
-  If reload throws or publication fails, finish the ask and leave evidence for startup. At start,
-  resend each saved card's evidence under that key and continue past a failed publication.
-  An existing receipt keeps its original reading. A missing receipt reports whether every declaration
-  on the original card still matches and is allowed at restart for its role and place.
+  Configuration answers the gate as soon as reload returns. The [grant outbox](../../src/Daoris.Configuration/GrantOutbox.cs)
+  publishes `config.grant@1` afterwards, even if withdrawal during reload made the answer late.
+  `re` names the window card, `grant` the scope and `inForce` whether reload succeeded and the session has
+  those declarations allowed. A thrown reload leaves the card for recovery without a reading.
+  The loop saves pending cards through its lease and publishes one card at a time. Each send has its own
+  kernel unit so a rollback cannot take an unrelated answer or join with it. Rolled-back sends retry after
+  `Policy.Backoff` within one configuration lease. The loop serves during writes and delays, cancels and
+  awaits outstanding work at shutdown, and retains a failed card for restart while serving the next.
+  At restart, the outbox merges its saved cards with the cards written atomically with the doors.
+  Its own copy wins if a replacement reused a card number. An unreadable outbox is left intact.
+  Only admission retires a pending card. Resending under `config.grant/<card>` returns the first fact
+  unchanged, even after a crash before retirement. A missing receipt reports whether every original
+  declaration still matches and is allowed for that role and place in the opening settings.
   Purge earlier stores and remove grants with per-door sources or name-only approvals before use.
   Older builds over a purged store are unsupported.
   A later reload leaves that receipt intact. The gate answer for always is `once` too. What always stores is the grant in the settings, the one place a permission
   lives. Rejected: the kernel's own `always`, a rule for that exact act which would allow it for the run whatever the
   settings say after.
-- **The loop stays free.** The window's answer is waited for beside the loop, a third thing `RunAsync` waits on, so
+- **The loop stays free.** The window's answer is waited for beside the loop, so
   prepares, reloads and other asks are served while a person thinks; what the answer calls for is carried out in the
   loop. Meanwhile configuration renews its take of the ask each half of its group's lease, and withdraws its request
   once the ask ends first (its held act withdrawn, or its maker ended), so the window's take of it ends too.

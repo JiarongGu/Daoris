@@ -3,7 +3,7 @@ using Daoris.Kernel;
 namespace Daoris.Hal.Protocol;
 
 /// <summary>Retry one rolled-back write or an explicitly repeatable reply.
-/// A deferred retry returns no result and resumes in the inbox under the original deadline.</summary>
+/// Deferring returns no result and gives the callback the delay and the original deadline for resuming the write.</summary>
 public sealed record RecordWrites(Handle Handle, TimeProvider Clock, TimeSpan Lease, TimeSpan Backoff)
 {
     public sealed class Expired() : TimeoutException("the record write lease expired");

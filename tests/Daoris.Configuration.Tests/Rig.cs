@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -51,11 +52,21 @@ sealed class Rig : IAsyncDisposable
     public Handle Window { get; private set; }
 
     /// <summary>The runtime watches what configuration tells while it runs. The window takes asks unless left out.</summary>
-    public static async Task<Rig> Open(MemoryFiles? files = null, bool window = true, TimeSpan? lease = null, Held? store = null, TimeSpan? backoff = null)
+    public static async Task<Rig> Open(MemoryFiles? files = null, bool window = true, TimeSpan? lease = null, Held? store = null, TimeSpan? backoff = null,
+        TimeSpan? configLease = null, CancellationToken starting = default)
     {
         var rig = new Rig(files ?? new MemoryFiles(), store);
         rig.runs.Add((await HalService.OpenAsync(rig.Hal, rig.Platform, new FakeProcesses(rig.Files), 1, FakeClock.Lease, rig.Clock)).RunAsync());
-        rig.runs.Add((await ConfigurationService.OpenAsync(rig.Config, Home, FakeClock.Lease, rig.Clock, backoff ?? Backoff)).RunAsync());
+        try
+        {
+            var service = await ConfigurationService.OpenAsync(rig.Config, Home, configLease ?? FakeClock.Lease, rig.Clock, backoff ?? Backoff, starting);
+            rig.runs.Add(service.RunAsync());
+        }
+        catch
+        {
+            await rig.DisposeAsync();
+            throw;
+        }
         rig.started = [.. rig.Set()];
         await rig.Runtime.SendAdmittedAsync(new Message(Kinds.GroupCreate, Watching)
         {
@@ -193,6 +204,10 @@ sealed class Rig : IAsyncDisposable
     /// after it), and refusing the first commit the one refusal picks, as a full disk would.</summary>
     public sealed class Held : CommitStore
     {
+        readonly ConcurrentDictionary<long, TaskCompletionSource> grants = new();
+        TaskCompletionSource Grant(long card) => grants.GetOrAdd(card, _ => new(TaskCreationOptions.RunContinuationsAsynchronously));
+        public Task Published(long card) => Grant(card).Task.WaitAsync(TimeSpan.FromSeconds(10));
+
         readonly TaskCompletionSource<Changes> reached = new(TaskCreationOptions.RunContinuationsAsynchronously);
         readonly TaskCompletionSource go = new();
         Func<Changes, bool>? which, refusing;
@@ -207,12 +222,21 @@ sealed class Rig : IAsyncDisposable
 
         public void Refuse(Func<Changes, bool> pick) => Volatile.Write(ref refusing, pick);
 
+        public Task Failing(string kind)
+        {
+            var failed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Refuse(c => c.Messages.Any(m => m.Message.Kind == kind) && failed.TrySetResult());
+            return failed.Task.WaitAsync(Patience.Token);
+        }
+
         public override void Commit(Changes changes)
         {
             if (Volatile.Read(ref refusing) is { } refuse && refuse(changes) && Interlocked.CompareExchange(ref refusing, null, refuse) == refuse)
                 throw new IOException("the disk is full");
             if (Volatile.Read(ref which) is { } pick && pick(changes) && reached.TrySetResult(changes)) go.Task.Wait(Patience.Span);
             base.Commit(changes);
+            foreach (var row in changes.Messages)
+                if (row.Message is { Kind: ConfigurationService.Grant, Re: { } card }) Grant(card).TrySetResult();
         }
     }
 }
@@ -224,6 +248,7 @@ sealed class Platform(MemoryFiles inner) : IFiles
     public const string Held = "is held by another program";
 
     string? failing;
+    public Func<FilePath, Task>? BeforeWrite { get; set; }
 
     public void FailNextRead(string name = "") => Volatile.Write(ref failing, name);
 
@@ -234,7 +259,11 @@ sealed class Platform(MemoryFiles inner) : IFiles
             ? throw new FileFault(FileFaultKind.Busy, path, $"'{path}' {Held}") : inner.ReadAsync(path, ct);
 
     public Stream OpenRead(FilePath path) => inner.OpenRead(path);
-    public ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default) => inner.WriteWholeAsync(path, content, ct);
+    public async ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default)
+    {
+        if (BeforeWrite is { } before) await before(path);
+        await inner.WriteWholeAsync(path, content, ct);
+    }
     public ValueTask<Entry?> StatAsync(FilePath path) => inner.StatAsync(path);
     public IAsyncEnumerable<Entry> ListAsync(FilePath folder) => inner.ListAsync(folder);
     public ValueTask CreateFolderAsync(FilePath folder) => inner.CreateFolderAsync(folder);
