@@ -56,8 +56,8 @@ public sealed partial class Codec
         if (kind != RequestKind.CallTool) return;
         var call = message.GetProperty("params");
         var tool = call.GetProperty("_meta").Name("claudecode/toolUseId");
-        Door(tool, call.Name("name"), call.GetProperty("arguments"));
-        incoming = incoming with { ToolUseId = tool };
+        var why = Door(tool, call.Name("name"), call.GetProperty("arguments"));
+        incoming = incoming with { ToolUseId = tool, MustRefuse = why != null, ArgumentError = why };
     }
 
     void Release(string? tool = null)

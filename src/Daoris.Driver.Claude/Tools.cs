@@ -50,10 +50,10 @@ public sealed partial class Codec
         Turn = Turn with { Open = Turn.Open.SetItem(id, use with { ObservedInput = input, Parent = parent }) };
     }
 
-    ToolUse Match(string id, string name, JsonElement input)
+    ToolUse Match(string id, string name, JsonElement input, bool call = false)
     {
         if (StartsTurn(name) || Unavailable.Contains(name)) throw new BrokenLaunch();
-        if (input.ValueKind != JsonValueKind.Object || Turn.Completed.Contains(id)) throw new JsonException();
+        if (!call && input.ValueKind != JsonValueKind.Object || Turn.Completed.Contains(id)) throw new JsonException();
         if (name is "Task" or "Agent" && input.Optional("isolation") == "worktree") throw new BrokenLaunch();
         if (!Turn.Open.TryGetValue(id, out var use))
             return new(name, input, Known(name) ?? ActClass.Other) { Order = Turn.Open.Count + Turn.Completed.Count };
@@ -73,13 +73,20 @@ public sealed partial class Codec
         if (use.Proposed) reports.Add(new ActProposed(Act(id), use.Class, null, input.GetRawText()));
     }
 
-    void Door(string id, string door, JsonElement input)
+    string? Door(string id, string door, JsonElement input)
     {
-        var use = Match(id, DoorPrefix + door, input);
-        if (use.Proposed || !JsonElement.DeepEquals(use.Input, input)) throw new JsonException();
+        var use = Match(id, DoorPrefix + door, input, call: true);
+        if (use.Proposed || use.Refused || !JsonElement.DeepEquals(use.Input, input)) throw new JsonException();
+        string text;
+        try { text = state.Doors[door].ReadInput(input); }
+        catch (JsonException error)
+        {
+            Turn = Turn with { Open = Turn.Open.SetItem(id, use with { Refused = true }) };
+            return error.Message;
+        }
         Turn = Turn with { Open = Turn.Open.SetItem(id, use with { Proposed = true }) };
-        var text = state.Doors[door].ReadInput(input);
         reports.Add(new ActProposed(Act(id), ActClass.Door, door, text));
+        return null;
     }
 
     void ReportUnasked(string id, ToolUse use)

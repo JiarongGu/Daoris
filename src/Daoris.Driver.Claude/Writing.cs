@@ -28,6 +28,7 @@ public sealed partial class Codec
     {
         if (request.MustRefuse)
         {
+            if (request.ArgumentError is { } why) return Result(request, ActEnd.Refused, why);
             if (request.RpcId is null && request.UnknownServer is null)
                 return JsonSerializer.Serialize(new
                 {

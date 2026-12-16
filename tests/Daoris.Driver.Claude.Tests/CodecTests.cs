@@ -55,12 +55,15 @@ public class CodecTests
             {"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"split",
              "arguments":{{{{args}}}},"_meta":{"claudecode/toolUseId":"a"}}}
             """).Wire);
-        var bad = Call("""{"brief":"build","parts":["one"]}""");
-        Assert.Empty(bad.Reports);
-        Assert.True(bad.Request!.MustRefuse);
-        var result = Answer(bad);
-        Assert.True(result.GetProperty("isError").GetBoolean());
-        Assert.Contains("parts", result.GetProperty("content")[0].GetProperty("text").GetString());
+        foreach (var (input, problem) in new[] { ("[]", "object"), ("""{"brief":"build","parts":["one"]}""", "parts") })
+        {
+            var bad = Call(input);
+            Assert.Empty(bad.Reports);
+            Assert.True(bad.Request!.MustRefuse);
+            var result = Answer(bad);
+            Assert.True(result.GetProperty("isError").GetBoolean());
+            Assert.Contains(problem, result.GetProperty("content")[0].GetProperty("text").GetString());
+        }
         const string raw = """{"brief":"build", "parts":[1,2]}""";
         Assert.Equal(raw, Assert.IsType<ActProposed>(Assert.Single(Call(raw).Reports)).Input);
     }

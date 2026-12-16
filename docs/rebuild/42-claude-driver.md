@@ -356,10 +356,12 @@ kind and JSON-RPC id for the error answer. A repeated live id gives a diagnostic
 The original request keeps its one answer. Cancellation frees the request id and leaves
 the proposal on the use.
 
-Give Claude the doors in `RunStart` alone, each with its description and input schema. Start with
-`hand_back(result)`. Offer a server of type `sdk` in `--mcp-config`, answering the `mcp_message` control
+Give Claude the doors in `RunStart` alone. Each `tools/list` item carries the door's
+`name`, `description` and `inputSchema`. Offer a server of type `sdk` in `--mcp-config`, answering the `mcp_message` control
 requests. A call names its use by `_meta["claudecode/toolUseId"]`. The codec reads the arguments
-through `RunDoor.ReadInput`. The driver waits for `Result` and returns the answer, including
+through [`RunDoor.ReadInput`](41-runtime.md#the-driver-interface). A schema mismatch gets
+an immediate tool result with `isError` and the reason in a text block. It proposes no act.
+For valid arguments the driver proposes the returned body, waits for `Result` and returns the answer, including
 a refusal, through the server. The service behind the door does the work. The launch allows
 `mcp__daoris__*` to answer a door's own `can_use_tool`. Only the MCP call asks Daoris for the act.
 For `notifications/initialized` and `notifications/cancelled`, acknowledge the enclosing control
@@ -372,7 +374,7 @@ A control error answers an invalid request. For MCP keep the outer request
 id and the inner string or number id separate. Offer [MCP 2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)
 with just the tools capability. Answer ping with an empty result, list with the offered schemas, and
 a call with one text block and `isError` for a refusal. An unknown server or unsupported method
-gets JSON-RPC error `-32601` in `mcp_response`, bad parameters with an id get `-32602`.
+gets JSON-RPC error `-32601` in `mcp_response`. Malformed RPC parameters with an id get `-32602`.
 The first capture confirms initialization, the initialized notification and listing `hand_back`.
 Ping, cancellation, calls, refusals and errors still await capture.
 
