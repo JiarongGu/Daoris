@@ -48,6 +48,8 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
     /// <summary>What is given, read back from a reply's body as <see cref="ToBody"/> wrote it: how the runtime reads prepare's reply.</summary>
     public static Given FromBody(string body) => JsonSerializer.Deserialize<Given>(body, Wire)!;
 
+    public static Given BuiltIn { get; } = Of(null, Profile.Resolve([], new(), null), "");
+
     public Attrs ConsumerAttrs(string kind, string session, Place place)
     {
         var attrs = Attrs.None.With("kind", kind).With("session", session).With("place", Value.List(place.Names));

@@ -2,7 +2,7 @@
 
 | Message | Sender and result | What orders it | What survives host replacement |
 |---|---|---|---|
-| `OPEN` | Page first requests `workspace` to restore the place. It opens Home with dependency pages by row id or `session/<id>` with a tail and optional anchor. Host returns status and a snapshot or refusal. | One lock orders opens, folds and paints. Only the newest page request can install a reply. | The page keeps its requested place, pages, tail and reading anchor. On Ready it opens them once. |
+| `OPEN` | Page first requests `workspace` to restore the place. It opens `settings`, Home with dependency pages by row id or `session/<id>` with a tail and optional anchor. Host returns status and a snapshot or refusal. | One lock orders opens, folds and paints. Only the newest page request can install a reply. | The page keeps its requested place, pages, tail and reading anchor. On Ready it opens them once. |
 | `CHANGE` | Host sends whole rows to upsert and versioned ids to remove. | Within one stream, snapshots and changes share a consecutive sequence starting at 1. | The last complete picture stays frozen until the new snapshot. Discard the old stream's buffered changes. |
 | `STATUS` | Host sends readiness, all live asks and restart notices. | A rising revision independent of the watch orders whole replacements, including the status in an open reply. | The feed keeps its revision and last eight notices. The page remembers dismissals. The stream number advances and cards must be taken afresh. |
 | `PRESS` | Page sends a row, version, verb, payload and operation id. Host returns a result or refusal. | [Presses](#presses) defines retries. Only an answer spends the displayed version. | Drafts, the folder dialog, pending operations and recorded endings survive. A retry of a card answer still names the original take. |
@@ -23,8 +23,9 @@ defaults to five minutes.
    and window state. A second launch activates the first window. Following
    [Orca's profile lock](../entries/orca-index.md#instance-and-profile-locks), hold `host.lock`
    before opening `record.db` and across the gap between stores.
-2. **Store compatibility.** Record version 18 stores the configuration revision that admitted each
-   session request, repository registrations, Map facts, coverage status and affected repositories. Purge a home from an incompatible build before use. Opening refuses
+2. **Store compatibility.** Record version 19 adds `config.read@1` to the stored configuration
+   subscription and `config.rejected@1` to the window watch. Group subscriptions are fixed for
+   the life of a record. Purge a home from an incompatible build before use. Opening refuses
    an earlier format before creating tables and the native dialog explains why in the system
    language. Returning to an older build on the new store is unsupported
    ([D2](../decisions/D2.md), [build policy](../entries/compatible-builds.md)).
@@ -149,7 +150,8 @@ Only the window entry carries root. The page names no actor. Agents publish thro
 [Host](../../src/Daoris.Host/Presses.cs) uses it as the [bus request key](43-once.md#one-key-for-the-life-of-a-request).
 The page keeps operations by id. A row displays feedback while the runtime judges the call.
 Success or a non-retryable refusal settles the operation. Remove finished feedback when the
-row advances or disappears. A missing row or control leaves an unresolved operation intact.
+row advances or disappears. Settings keeps save feedback across a reload until the next edit.
+A missing row or control leaves an unresolved operation intact.
 The page waits up to 30 seconds per call except when choosing a folder.
 A timeout or retryable failure leaves the result
 uncertain. If the row or control is gone, Home shows the operation once as **Not confirmed**
@@ -163,6 +165,10 @@ may never have reached the host. Discard or a page reload loses the page's key.
 The message may still appear. Sending the words again uses a new key and can repeat them.
 Stop and Resume replace each other's displayed feedback. Send and Interrupt wait independently.
 
+- **Settings** reads the selected scope through `config.read@1` on the first snapshot, a scope switch,
+  reload, refusal or recovery. Only the newest read can supply the [editor](51-surface.md#scoped-settings-slice-2)
+  and General. Root's write carries the draft's original disk hash and a whole replacement.
+  A settled write reads the scope again, including when a stale hash beat the watch.
 - **Choose folder** opens one Shenora picker. A new choice can join the open dialog. Only its current
   key retains the result. While waiting, Retry asks for that key again in case the reply was lost.
   The first definite answer for the key settles the choice. The desktop converts the native path
@@ -249,5 +255,5 @@ sizes until Shenora carries them.
 Run `npm run dev` in `src/Daoris.Page` for the [gallery](http://localhost:3920/gallery.html).
 `npm run capture` refreshes both languages, both themes and the narrow frame under
 `_fixtures/gallery/captures/`. See [first use and the slice record](48-first-use.md).
-Later Settings adds accounts, roles and permission editing. Layer 5 shows program checks
+Settings has a scoped editor. Later slices add dedicated account, role and permission controls. Layer 5 shows program checks
 and role readings on the task alongside landing proofs and the task's history.

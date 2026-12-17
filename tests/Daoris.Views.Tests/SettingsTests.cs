@@ -44,11 +44,49 @@ public sealed class SettingsTests
     }
 
     [Fact]
+    public async Task A_matching_grant_can_win_over_a_modified_cell_without_becoming_the_value_edited_there()
+    {
+        await using var rig = await Rig.Open("""
+            {"version":1,"doors":{"post":{"kind":"act.post@1","is":"tool"}},"roles":{"reader":{"doors":{"post":"ask"}}}}
+            """);
+        const string grant = """
+            {"version":1,"roles":{"reader":{"doors":{"post":{"kind":"act.post@1","is":"tool"}}}}}
+            """;
+        Assert.Equal(ConfigurationService.Written, (await Press(rig, "machine.grants", grant)).Kind);
+        var view = SettingsView.Read((await Press(rig, "machine")).Body);
+        var cell = view.Rows.Single(r => r.Key == "roles.reader.doors.post");
+        Assert.True(cell.Modified);
+        Assert.Equal("\"ask\"", cell.Json);
+        Assert.Equal("allow", cell.Effective.Value);
+        Assert.EndsWith(".grants.json", cell.Effective.File);
+        var workspace = SettingsView.Read((await Press(rig, "workspaces/w")).Body);
+        Assert.Equal("\"allow\"", workspace.Rows.Single(r => r.Key == cell.Key).Json);
+    }
+
+    [Fact]
+    public async Task Outside_constraints_stay_read_only_and_an_override_shows_the_builtin_it_will_reset_to()
+    {
+        await using var rig = await Rig.Open("""{"version":1,"defaults":{"askSeconds":45}}""");
+        var outside = Hal.FilePath.Parse("/work/policy.json");
+        await rig.Files.CreateFolderAsync(outside.Parent!.Value);
+        await rig.Files.WriteWholeAsync(outside, """{"rules":{"act.publish@1":false}}"""u8.ToArray());
+        const string text = """{"version":1,"outsideRules":["/work/policy.json"]}""";
+        Assert.Equal(ConfigurationService.Written, (await Press(rig, "workspaces/w", text)).Kind);
+        var view = SettingsView.Read((await Press(rig, "workspaces/w")).Body);
+        var rule = Assert.Single(view.Rows, row => row.Effective.File == outside.Text && row.Effective.Value == "false");
+        Assert.Contains("act.publish", rule.Effective.Path);
+        Assert.Null(rule.Path);
+        var wait = view.Rows.Single(r => r.Key == "defaults.askSeconds");
+        Assert.Equal(Profile.DefaultAskSeconds.ToString(), Assert.Single(wait.Previous).Value);
+    }
+
+    [Fact]
     public async Task A_conflict_reads_back_the_new_disk_value_without_changing_the_value_in_force_on_refusal()
     {
         const string original = """{"version":1,"general":{"theme":"dark"}}""";
         await using var rig = await Rig.Open(original);
         var first = SettingsView.Read((await Press(rig, "machine")).Body);
+        Assert.Contains(first.General.Theme, first.Rows.Single(r => r.Key == "general.theme").Choices!);
         var disk = original.Replace("dark", "missing");
         await rig.Files.WriteWholeAsync(Hal.FilePath.Parse("/agent-home/settings/machine.json"), System.Text.Encoding.UTF8.GetBytes(disk));
         var refused = await Press(rig, "machine", original.Replace("dark", "light"), first.Hash);

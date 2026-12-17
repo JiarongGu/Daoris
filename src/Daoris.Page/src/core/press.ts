@@ -11,6 +11,11 @@ export type Draft = {
   provider?: string;
   kind?: string;
   key?: string;
+  scope?: string;
+  replaces?: string;
+  source?: string;
+  path?: string[];
+  reset?: boolean;
 };
 export type Invoke = (request: PressRequest) => Promise<PressReply>;
 type ReadReport = Pick<PressRequest, "version" | "payload">;
@@ -76,9 +81,11 @@ export class Actions {
   private started: (id: string) => void;
   private listeners = new Set<() => void>();
   private revision = 0;
-  constructor(invoke: Invoke, started: (id: string) => void) {
+  private settings: (reply: PressReply, verb: string) => void;
+  constructor(invoke: Invoke, started: (id: string) => void, settings = (_reply: PressReply, _verb: string) => {}) {
     this.invoke = invoke;
     this.started = started;
+    this.settings = settings;
   }
   read = () => this.revision;
   subscribe = (listener: () => void) => {
@@ -95,8 +102,15 @@ export class Actions {
     return value;
   }
   edit(row: string, patch: Partial<Draft>) {
+    if (row === "settings" && !this.busy(row, "write")) this.replace(this.operation(row, "write"));
     this.drafts.set(row, { ...this.draft(row), ...patch });
     if (Object.keys(patch).some(key => key !== "text")) this.replace(this.operation(row, "preview"));
+    this.paint();
+  }
+  discardSetting() {
+    if (this.busy("settings", "write")) return;
+    this.drafts.delete("settings");
+    this.replace(this.operation("settings", "write"));
     this.paint();
   }
   operation(row: string, verb: string) {
@@ -112,7 +126,7 @@ export class Actions {
   }
   private replace(op?: Operation) {
     if (!op) return;
-    if (["preview", "select", "seen"].includes(op.request.verb) || definite(op.reply)) {
+    if (["preview", "select", "seen", "read"].includes(op.request.verb) || definite(op.reply)) {
       op.finish?.();
       this.operations.delete(op.request.operationId);
     } else op.absent = "replaced";
@@ -144,6 +158,7 @@ export class Actions {
     for (const op of this.operations.values()) {
       const { row, verb, version, operationId } = op.request;
       if (op.absent === "replaced") continue;
+      if (row === "settings" && verb !== "select") continue;
       if (row.startsWith("ask/")) {
         if (live && live.get(row) !== version) this.replace(op);
       } else if (rows) {
@@ -175,7 +190,7 @@ export class Actions {
     if (verb === "select") for (const op of this.operations.values())
       if (op.request.verb === verb) this.replace(op);
     const prior = this.operation(row, verb);
-    if (prior && !definite(prior.reply)) {
+    if (prior && !definite(prior.reply) && verb !== "read") {
       if (verb !== "seen") return;
       // One press in flight per session. A fresh visit may have seen a newer
       // manual mark even when the transcript itself hasn't moved.
@@ -189,7 +204,7 @@ export class Actions {
     this.replace(prior);
     if (verb === "resume" || verb === "stop") this.replace(this.operation(row, verb === "resume" ? "stop" : "resume"));
     const draft = this.draft(row);
-    const writing = verb === "start" || verb === "send";
+    const writing = verb === "start" || verb === "send" || verb === "write";
     const request = { row, version, verb, payload: payload ?? (writing || verb === "preview" ? draft : undefined),
       operationId: crypto.randomUUID() };
     const op = { request, draft };
@@ -229,6 +244,10 @@ export class Actions {
       operation.finish = () => clearTimeout(timer);
     }
     if (operation.absent && definite(reply)) this.operations.delete(operationId);
+    if (row === "settings" && (verb === "read" || verb === "write") && definite(reply)) {
+      if (verb === "write" && !reply.refusal && operation.draft === this.drafts.get(row)) this.drafts.delete(row);
+      this.settings(reply, verb);
+    }
     if (reply.refusal) return;
     if (verb === "folder" && reply.folder) {
       this.drafts.set(row, { ...this.draft(row), folder: reply.folder });

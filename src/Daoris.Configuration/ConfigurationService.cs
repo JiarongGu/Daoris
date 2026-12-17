@@ -8,13 +8,13 @@ namespace Daoris.Configuration;
 /// <summary>Configuration on the bus (note 39), a charter member. At its start it declares and joins its groups, `config` on the requests it serves and
 /// `config.asks`, which takes the kernel's one ask, registers the allow its sessions' helpers pass by, takes its write lease and its watch on its folder
 /// under Daoris's home through the Hal service, loads every settings file there, declares the queues they declare and tells what it loaded; then it serves
-/// the sessions' prepares and releases and the writes and explains of whoever the gate lets send them, puts each ask to whoever is at the window (a
+/// the sessions' prepares and releases and the reads, writes and explains of whoever the gate lets send them, puts each ask to whoever is at the window (a
 /// restricted session's refused at once) and carries out the answer, and reloads on each change its watch reports.</summary>
 public sealed class ConfigurationService
 {
     public const string Requests = "config", Asks = "config.asks";
     public const string Loaded = "config.loaded@1", Rejected = "config.rejected@1", Answer = "config.answer@1";
-    /// <summary>A change since the last report carries the new listing, cause, changed settings texts and outside hashes.</summary>
+    /// <summary>A change or recovery carries the listing, cause, changed settings texts and outside hashes.</summary>
     public const string Changed = "config.changed@1";
     /// <summary>A grant written from a window card (Re), its scope and whether reload confirmed it in force for the session.</summary>
     public const string Grant = "config.grant@1";
@@ -23,6 +23,8 @@ public sealed class ConfigurationService
     /// the sentence.</summary>
     public const string Prepare = "config.session.prepare@1", Release = "config.session.release@1", Prepared = "config.session.prepared@1",
         Released = "config.session.released@1", Refused = "config.refused@1";
+    /// <summary>A scope name and optional workspace, answered with a <see cref="ScopeReading"/>.</summary>
+    public const string ReadScope = "config.read@1", ScopeRead = "config.scope@1";
     /// <summary>The window's and the assistant's requests, which the gate alone judges, and their answers: a write carries the file it writes by its scope's
     /// name (`scope`, with `.grants` after it for the grants), the hash of the file's bytes it replaces (`replaces`, empty or absent for no file) and the
     /// file's whole text as its body, answered written, its body the revision then in force (`revision`) and whether the write is in force (`inForce`); an
@@ -32,6 +34,7 @@ public sealed class ConfigurationService
     {
         [Prepare] = (s, r) => s.sessions.PrepareAsync(r, s.settings.Files, s.settings.Revision),
         [Release] = (s, r) => s.sessions.ReleaseAsync(r),
+        [ReadScope] = (s, r) => s.ReadScopeAsync(r),
         [Write] = (s, r) => s.WriteAsync(r),
         [Explain] = (s, r) => s.ExplainAsync(r),
     };
@@ -164,7 +167,7 @@ public sealed class ConfigurationService
                     if (next == read)
                     {
                         if (await read.ConfigureAwait(false) is not { } taken) break;
-                        if (taken.Request && taken.Message.Message.Kind == Write)
+                        if (taken.Request && taken.Message.Message.Kind is Write or ReadScope)
                             editor = EditAsync(editor, () => ServeAsync(taken));
                         else
                         {
@@ -213,6 +216,22 @@ public sealed class ConfigurationService
         : handlers.TryGetValue(read.Message.Message.Kind, out var serve) ? serve(this, read)
         : handle.Acknowledge(read.Receipt, Refusal(read.Message.Message, "configuration does not serve it"));
 
+    // Queue behind the same editor as reloads so a read following a rejection
+    // cannot get ahead of the last good snapshot that reload retained.
+    async Task ReadScopeAsync(Read read)
+    {
+        var m = read.Message.Message;
+        Message answer;
+        try
+        {
+            var name = Scope.Named(Sessions.Text(m, "scope"));
+            var scope = await settings.InspectAsync(name, Sessions.Text(m, "workspace")).ConfigureAwait(false);
+            answer = new(ScopeRead, m.Subject) { Body = JsonSerializer.Serialize(scope, Given.Wire) };
+        }
+        catch (Exception e) { answer = Refusal(m, e.Message); }
+        await handle.Acknowledge(read.Receipt, answer).ConfigureAwait(false);
+    }
+
     /// <summary>A write, whoever the gate let send it: the file it names, a scope's or its grants, written whole through the lease where the hash it replaces
     /// is the file's on disk now, not the one in force, so an edit on disk before the write is not overwritten, and its text reads as that file; then a
     /// reload, its cause the write and its sender, and the answer the revision then in force and whether the write is in force (`inForce`): a reload that
@@ -235,11 +254,12 @@ public sealed class ConfigurationService
             await handle.Acknowledge(read.Receipt, Refusal(m, e.Message)).ConfigureAwait(false);
             return;
         }
-        var inForce = await ReloadAsync($$"""{"is":"write","by":{{read.Message.From}}}""").ConfigureAwait(false);
+        var inForce = await ReloadAsync($$"""{"is":"write","by":{{read.Message.From}}}""").ConfigureAwait(false)
+            && settings.ActiveHash(name) == Hashes.Of(System.Text.Encoding.UTF8.GetBytes(m.Body));
         await handle.Acknowledge(read.Receipt, new Message(Written, m.Subject)
         {
             Body = JsonSerializer.Serialize(new { revision = settings.Revision, inForce }),
-            Text = inForce ? null : $"{name} is written and not yet in force: {Scope.Folder} could not be read again, and the next reload that reads it brings the write in",
+            Text = inForce ? null : $"{name} is written but the reload did not put those bytes in force",
         }).ConfigureAwait(false);
     }
 
@@ -398,7 +418,8 @@ public sealed class ConfigurationService
         catch (HalFault e)
         {
             if (cause != Edited) kept ??= cause;
-            await handle.SendAdmittedAsync(new Message(Rejected, Scope.Folder) { Text = $"{Scope.Folder} is not read again: {e.Message}; the files in force stay" })
+            settings.ReadFailure = $"{Scope.Folder} is not read again: {e.Message}; the files in force stay";
+            await handle.SendAdmittedAsync(new Message(Rejected, Scope.Folder) { Text = settings.ReadFailure })
                 .ConfigureAwait(false);
             return false;
         }

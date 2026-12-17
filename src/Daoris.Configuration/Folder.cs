@@ -6,6 +6,14 @@ using Daoris.Kernel;
 
 namespace Daoris.Configuration;
 
+/// <summary>The editable bytes and hash are independent of the sources used to resolve these profiles.</summary>
+public sealed record ScopeReading(string Scope, string? Workspace, string Text, string Hash, string ActiveHash,
+    IReadOnlyList<string> Scopes, IReadOnlyDictionary<string, string> Problems, IReadOnlyDictionary<string, string> Sources,
+    GeneralSettings General, Given Defaults, IReadOnlyDictionary<string, Given> Roles)
+{
+    public static ScopeReading FromBody(string body) => JsonSerializer.Deserialize<ScopeReading>(body, Given.Wire)!;
+}
+
 /// <summary>Configuration's settings folder, read through its lease (note 39): every settings file in it and in each folder in it, a file named as no
 /// scope's left out. Check wider scopes first so a repository conflict stays with that repository.
 /// Refuse conflicts and keep the last good settings where they still fit. With no good snapshot a failed extension blocks
@@ -15,6 +23,35 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
     readonly HalClient hal = new(handle);
     public Services Services { get; } = services;
     SortedDictionary<string, (SettingsFile File, string Hash, string Text)> inForce = new(StringComparer.Ordinal);
+    Dictionary<string, string> problems = [];
+    public string? ReadFailure { get; set; }
+    bool recovered;
+
+    public string ActiveHash(string name) => inForce.TryGetValue(name, out var file) && file.File.Refusal is null ? file.Hash : "";
+
+    public async Task<ScopeReading> InspectAsync(string name, string? workspace)
+    {
+        var bytes = await OnDiskAsync(name).ConfigureAwait(false);
+        var scope = Scope.Of(name)!.Value.Scope;
+        var registered = inForce.GetValueOrDefault(scope.File(false)).File?.Registration;
+        var place = scope.At(workspace ?? registered?.Workspace);
+        var chain = place.Chain(Files);
+        Given Resolve(string? role)
+        {
+            var profile = Profile.Resolve(chain, place, role);
+            return Given.Of(null, profile, Revision) with { Origins = profile.Origins };
+        }
+        var issues = new Dictionary<string, string>(problems);
+        if (ReadFailure is not null) issues[Scope.Folder] = ReadFailure;
+        var scopes = inForce.Keys.Concat(problems.Keys).Append(name).Append(Scope.Machine.File(false))
+            .Select(Scope.Stem).Distinct().Order(StringComparer.Ordinal).ToArray();
+        return new(Scope.Stem(name), place.Workspace,
+            bytes is null ? "" : Encoding.UTF8.GetString(SettingsFile.Content(bytes)),
+            bytes is null ? "" : Hashes.Of(bytes), ActiveHash(name), scopes, issues,
+            chain.Where(f => f.Refusal is null).ToDictionary(f => f.Name, f => inForce[f.Name].Text.TrimStart('\uFEFF')),
+            inForce.GetValueOrDefault(Scope.Machine.File(false)).File?.General ?? new(), Resolve(null),
+            chain.SelectMany(f => f.Roles.Keys).Distinct().ToDictionary(r => r, r => Resolve(r)));
+    }
 
     /// <summary>Each file as last told, by the SHA-256 of its bytes.</summary>
     IReadOnlyDictionary<string, string> told = ImmutableSortedDictionary<string, string>.Empty;
@@ -33,6 +70,7 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
 
     public async Task<Action> ReadAsync(CancellationToken until)
     {
+        var rejected = new Dictionary<string, string>();
         var read = new List<(string Name, Scope Scope, bool Grants, byte[] Bytes, string Hash, bool Unchanged)>();
         foreach (var path in await Listed().ConfigureAwait(false))
         {
@@ -80,11 +118,15 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
                     var blocked = SettingsFile.Read(Services, """{"version":1}""", scope) with { Refusal = why, Registration = file?.Registration };
                     next[name] = (blocked, hash, Encoding.UTF8.GetString(bytes));
                 }
+                rejected[name] = why;
                 await handle.SendAdmittedAsync(new Message(ConfigurationService.Rejected, name) { Text = why }).ConfigureAwait(false);
             }
         }
         return () =>
         {
+            recovered = ReadFailure is not null || problems.Keys.Except(rejected.Keys).Any();
+            ReadFailure = null;
+            problems = rejected;
             inForce = next;
             listing = JsonSerializer.Serialize(Hashed);
         };
@@ -158,15 +200,15 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
     /// <summary>`config.loaded@1`, at a start: the files in force by their hashes and the revision over them.</summary>
     public Task TellLoadedAsync() => TellAsync(ConfigurationService.Loaded, "");
 
-    /// <summary>`config.changed@1` where the files in force differ from those last told: the same, with its cause (an object whose `is` names it) and each
-    /// changed setting whole, a hash for each outside file and null for one that left. Whether it told.</summary>
+    /// <summary>Report changed files and cleared refusals. Return whether files actually changed,
+    /// so a recovery alone cannot spend a pending write's cause.</summary>
     public async Task<bool> TellChangedAsync(string cause)
     {
         var changed = new SortedDictionary<string, string?>(StringComparer.Ordinal);
         var now = Hashed;
         foreach (var name in now.Keys.Union(told.Keys))
             if (now.GetValueOrDefault(name) != told.GetValueOrDefault(name)) changed[name] = inForce.GetValueOrDefault(name).Text ?? now.GetValueOrDefault(name);
-        if (changed.Count > 0) await TellAsync(ConfigurationService.Changed, $$""","cause":{{cause}},"changed":{{JsonSerializer.Serialize(changed)}}""").ConfigureAwait(false);
+        if (changed.Count > 0 || recovered) await TellAsync(ConfigurationService.Changed, $$""","cause":{{cause}},"changed":{{JsonSerializer.Serialize(changed)}}""").ConfigureAwait(false);
         return changed.Count > 0;
     }
 

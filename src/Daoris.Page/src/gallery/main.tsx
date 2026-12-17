@@ -41,7 +41,13 @@ async function draw(id: string, theme: string, lang: string) {
   holdClock(held);
   configureBridge({ fallback: () => ({}) });
   const store = fixture(id);
-  await store.open({ place: homes.includes(id) ? "home" : "session/7" });
+  await store.open({ place: id.startsWith("settings") ? "settings" : homes.includes(id) ? "home" : "session/7" });
+  if (id.startsWith("settings")) {
+    await store.inspect(id === "settings" ? "machine" : "workspaces/garden");
+    if (id === "settings-conflict") store.actions.edit("settings", {
+      scope: "workspaces/garden", replaces: "earlier", text: '{"version":1,"defaults":{"instructions":"夏天"}}',
+    });
+  }
   if (id === "preview" || id === "missing" || id.startsWith("codex-")) {
     store.actions.edit("home", id.startsWith("codex-")
       ? { role: "builder", folder: "/garden", text: "Remember the word violet. Call hand_back once with the result violet." }

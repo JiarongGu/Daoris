@@ -26,7 +26,7 @@ three questions. What needs me? What is moving? What has shipped?
  Ready   8 working · 2 queued    Machine    Usage    English
 ```
 
-Keep the native caption, 280px sidebar and centred 46rem reading column. Tables take the available
+Keep the native caption, 280px sidebar and default centred 46rem reading column. General can widen it. Tables take the available
 width. The resizable right pane starts at 400px. Collapse the sidebar to a drawer first, then the
 pane to a sheet when the column would fall below 320px. Keep selection, drafts, scroll anchors and
 pane choice across visits.
@@ -116,8 +116,9 @@ One searchable editor shows scope, effective value, origin, override, reset and 
 - **Repositories and Plugins** bind folders, workspaces and lines, configure installations, inspect
   schemas and explain effective tool access. Repository-authored edits enter ordinary work.
 
-Add `config.read@1` for editable scope text and disk hashes. Use `config.write` with `replaces`.
-Keep conflicting drafts and distinguish saved from in force.
+The [scoped editor](#scoped-settings-slice-2) reads the editable text and disk hash through
+`config.read@1` and uses `config.write@1` with `replaces`. It keeps conflicting drafts and
+distinguishes saved from in force. Dedicated sign-in, casting and permission controls follow in slices 3 and 4.
 
 ## 2. Keep, change and retire
 
@@ -161,7 +162,7 @@ uses the same sidebar and transcript as the desktop.
 |---|---|
 | Sidebar | Keep one 280px list. At the shell's narrow breakpoint it opens over the page with the page underneath inert. The caption button opens it at Search. Escape or pressing outside returns focus. Choosing a session closes the drawer and focuses the reading area. New session focuses the brief. |
 | Search | Ctrl+K selects the search field, including from a draft. Match every word across the displayed name, last words, folder, repository, role, cast (including effort and missing provider) and translated status, plus the original brief, workspace and group. Up and Down move among results. Enter visits the first match from the field. Ignore composing keys and keep held Enter from activating the destination. Escape clears the query before dismissing. |
-| Work and commands | The same field finds tasks by title and id, the grouping setting, role settings and origins, Start controls and the open session's offered commands. Expand the task on Home or focus the control. The person still presses it. When a card covers the draft, hide its commands here too. The scoped editor joins in slice 2. |
+| Work and commands | The same field finds tasks by title and id, the grouping setting, role preview and origins, scoped settings, Start controls and the open session's offered commands. Expand the task on Home or focus the control. The person still presses it. When a card covers the draft, hide its commands here too. |
 | Groups | Pinned comes first in every grouping. Each session appears once, newest activity first within a group. A live ask brings an unpinned session to Needs you in the attention grouping. A raw folder stands for a missing repository. Unnamed sessions share Ungrouped. Group headings collapse their rows. Search shows all matching rows. |
 | Row options | A labelled button beside the title opens the controls by pointer or keyboard. Escape closes them. Clear and save a name to remove it. A display name leaves the brief intact. Muting removes the session from the caption's live unread count. Its unread mark and outstanding asks stay visible. |
 | States | Show replay until the first list, keep the last picture during recovery, distinguish no matches from no sessions and keep the existing refusal, retry and discard controls. Use Field and Choice, Button at the compact size and Box treatments. Reduced motion uses the existing zero duration. |
@@ -189,6 +190,29 @@ While a report is in flight, retain the newest reading for that session and send
 arrives. Retry a transient failure under the same key until the watch confirms it, a newer reading
 supersedes it or the person discards it. Show the failure and recovery controls outside row options.
 No read spends a permission receipt.
+
+### Scoped settings (slice 2)
+
+Open Settings at the foot of the sidebar. The [gallery](../../src/Daoris.Page/src/gallery/frames.ts)
+shows `settings`, `settings-conflict` and `settings-rejected` in all five frames. The
+[gallery check](../../src/Daoris.Page/capture.ts) exercises keyboard scope changes, IME,
+focus restoration and finding a value beneath an override.
+
+| Piece | Behaviour |
+|---|---|
+| Search | Search settings and Ctrl+K use the same [rows](../../src/Daoris.Page/src/core/settings.ts) in the selected scope. Match every word across name, group, value, origin and earlier values. Try `@modified`, Language or 语言. Escape clears the field. Show No matches for an empty result. Ctrl+K opens and focuses the selected row. |
+| Scope tabs | Person is the machine file. Workspace, Repository and Room offer the known names and a field for a new scope. Choose a workspace for a repository or room. A registered repository supplies its workspace by default. An existing grants file appears beside its scope. Left and Right wrap. Home and End jump to the ends. Tab enters the panel. Ignore composing keys. |
+| Setting row | Show the effective value, winning scope, file and path. Include wider values, built-in defaults and independent outside sources. A blue edge and Modified mark a key in the selected file, even when another source wins. Outside files are read only. Edit or Override starts a draft. Reset stages removal of that key. |
+| General | Use Choice for language, theme, column width and title bar notifications under Person. Apply the values in force to the whole window. Hiding notifications keeps unread marks and live asks visible. |
+| JSON and saves | Edit a scoped value as JSON or use Edit file to add keys and repair broken files. Keep line breaks in Field. Save and Discard use compact buttons and restore focus to the originating row or file button. Keep the draft across navigation. Show permission cards above the editor. |
+| Loading and recovery | Keep the last reading while loading. Show the service's reason on refusal. A reload refusal keeps the last good values. A conflicting save shows the new disk text beside the draft. Only an explicit choice changes its base. Save again or discard. Show saved on disk separately from saved and in force. Retry an uncertain save under its original operation id. |
+
+[Views](../../src/Daoris.Views/SettingsView.cs) takes winners from
+[Configuration](39-configuration.md#the-settings) and pairs each with its authored values from the
+same reading. The window's watch already follows load and change for Map. It also follows
+rejections so an unchanged revision can refresh the editor. The press dispatcher assembles
+row edits against the original text, retaining exact numbers in unrelated schemas. Only
+Configuration reads or writes settings files. Repository declarations stay in ordinary work.
 
 ## 5. Slices
 

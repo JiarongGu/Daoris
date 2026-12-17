@@ -191,6 +191,35 @@ async function checkNavigation() {
   return true;
 }
 
+async function checkSettings() {
+  const frame = () => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+  const tab = () => document.querySelector<HTMLButtonElement>('main [role=tab][aria-selected=true]')!;
+  const next = (composing: boolean) => tab().dispatchEvent(
+    new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true, isComposing: composing }));
+  const edit = document.querySelector<HTMLButtonElement>('[data-command="setting/general.theme"] button:last-child')!;
+  edit.click();
+  await frame();
+  if (!document.activeElement?.matches("[data-row=draft] select")) throw Error("Theme missed its choices");
+  document.querySelector<HTMLButtonElement>("[data-row=draft] button")!.click();
+  await frame();
+  if (document.activeElement !== edit.closest("article")) throw Error("Discard lost the setting");
+  const person = tab();
+  person.focus();
+  next(true);
+  await frame();
+  if (person !== tab()) throw Error("Composition switched scopes");
+  next(false);
+  await frame();
+  if (document.activeElement !== tab() || tab() === person) throw Error("Lost the workspace tab");
+  const input = document.querySelector<HTMLInputElement>('main input[type=search]')!;
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "@modified autumn");
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  await frame();
+  const found = document.querySelectorAll("main article");
+  if (found.length !== 1 || !found[0]!.textContent?.includes("春天")) throw Error("Search missed the overridden value");
+  return true;
+}
+
 async function checkHistory(restarting: boolean) {
   const frame = () => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
   const area = document.querySelector<HTMLElement>("[data-region=transcript] [data-scroll=true]")!;
@@ -298,9 +327,10 @@ async function shoot(browser: Devtools, sessionId: string, url: string, frame: F
   const { data } = await browser.send("Page.captureScreenshot", { format: "png" }, sessionId);
   writeFileSync(file, Buffer.from(data, "base64"));
   const id = new URL(url).searchParams.get("id");
-  if (id === "navigation") {
-    const proof = await browser.send("Runtime.evaluate", { expression: "(" + checkNavigation.toString() + ")()", awaitPromise: true }, sessionId);
-    if (!proof.result.value) throw Error(proof.exceptionDetails?.exception?.description ?? "Navigation check failed.");
+  if (id === "navigation" || id === "settings") {
+    const check = id === "navigation" ? checkNavigation : checkSettings;
+    const proof = await browser.send("Runtime.evaluate", { expression: "(" + check.toString() + ")()", awaitPromise: true }, sessionId);
+    if (!proof.result.value) throw Error(proof.exceptionDetails?.exception?.description ?? id + " check failed.");
   }
   if (id === "refused" || id === "ask") {
     const proof = await browser.send("Runtime.evaluate", { expression: "(" + checkDraft.toString() + ")(" + (id === "ask") + ")", awaitPromise: true }, sessionId);

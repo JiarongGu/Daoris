@@ -327,7 +327,7 @@ without importing its pull request flow or fixed slots. Copies already owns Git.
 admission and Work own processes, capacity and sessions. The old Git library, setup
 editor, scheduler, step judge, file logs, builder check tool, reader, routes, landing
 loop, rows and catalogue leave with that program. Views and Page render the board.
-Record version 18 keeps the admitted revision on open requests, the plugin declarations in a
+Record version 18 introduced the admitted revision on open requests, the plugin declarations in a
 session's given, repository registrations, Map facts, coverage and affected repositories at submission.
 Purge an incompatible store. Opening a purged home with an older build is unsupported.
 

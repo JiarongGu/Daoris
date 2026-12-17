@@ -5,6 +5,7 @@ import { now } from "./clock.ts";
 
 type Key = keyof typeof en;
 const system = navigator.language.toLowerCase().startsWith("zh") ? "zh-Hans" : "en";
+export const languageNames = [en["settings.language"], zh["settings.language"]];
 export let lang: "en" | "zh-Hans" = system;
 let catalogue: Record<Key, string> = lang === "zh-Hans" ? zh : en;
 

@@ -18,6 +18,24 @@ static class Presses
         var text = press.Field("text");
         var attrs = Attrs.None;
         string kind, subject;
+        if (press.Row == "settings" && press.Verb is "read" or "write")
+        {
+            if (press.Field("scope") is not { } scope) return Reject("views.invalid");
+            attrs = attrs.With("scope", scope);
+            var body = "";
+            kind = ConfigurationService.ReadScope;
+            if (press.Verb == "write")
+            {
+                if (press.Field("replaces") is not { } replaces) return Reject("views.invalid");
+                kind = ConfigurationService.Write;
+                attrs = attrs.With("replaces", replaces);
+                try { body = SettingsView.Replacement(press); }
+                catch (JsonException e) { return (null, PressReply.Denied("settings.invalidJson", e.Message)); }
+            }
+            else if (press.Field("workspace") is { } workspace) attrs = attrs.With("workspace", workspace);
+            return (new(kind, "window")
+                { Key = press.OperationId, Request = true, Deadline = deadline, Attrs = attrs, Body = body }, null);
+        }
         if (press.Row.StartsWith("map/", StringComparison.Ordinal) && press.Verb is "refresh" or "add" or "pin" or "reject" or "restore")
         {
             var repository = press.Field("repository");
@@ -62,6 +80,12 @@ static class Presses
 
     static readonly Dictionary<string, Func<Message, string, PressReply>> replies = new()
     {
+        [ConfigurationService.ScopeRead] = (message, _) => new(Settings: SettingsView.Read(message.Body)),
+        [ConfigurationService.Written] = (message, _) =>
+        {
+            var active = JsonElement.Parse(message.Body).GetProperty("inForce").GetBoolean();
+            return new(InForce: active, Outcome: new(active ? "settings.saved" : "settings.diskOnly"));
+        },
         [ConfigurationService.Explained] = (message, _) =>
         {
             var given = Given.FromBody(message.Body);

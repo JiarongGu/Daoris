@@ -1,11 +1,12 @@
 import { Actions, type Invoke, unavailable } from "./press.ts";
-import type { ContextReply, OpenReply, OpenRequest, Refusal, Row, WindowChange, WindowStatus } from "../gen/views.ts";
+import type { ContextReply, OpenReply, OpenRequest, Refusal, Row, SettingsView, WindowChange, WindowStatus } from "../gen/views.ts";
 
 export type Screen = {
   rows: ReadonlyMap<string, Row>;
   place: string;
   status?: WindowStatus;
   refusal?: Refusal;
+  settings?: SettingsView;
 };
 
 type Anchor = (open: () => Promise<boolean>) => Promise<boolean>;
@@ -34,11 +35,33 @@ export class Store {
   }
 
   constructor(ask: Store["ask"], schedule: Store["schedule"], context: Store["context"],
-    invoke: Invoke = async () => ({ refusal: unavailable, retryable: false })) {
+    invoke: Invoke = async () => ({ refusal: unavailable, retryable: false }),
+    apply?: (general: SettingsView["general"]) => void) {
     this.ask = ask;
     this.schedule = schedule;
     this.context = context;
-    this.actions = new Actions(invoke, () => this.visitStarted());
+    this.actions = new Actions(invoke, () => this.visitStarted(), (reply, verb) => {
+      if (reply.settings) {
+        apply?.(reply.settings.general);
+        this.show({ settings: reply.settings });
+      }
+      // A stale refusal can arrive before the file watch. Read the current
+      // bytes on every settled save, even when the revision did not change.
+      if (verb === "write") void this.inspect();
+    });
+  }
+
+  private scope = "machine";
+  private workspace?: string;
+  private settingsStream?: number;
+  inspect(scope?: string, workspace?: string) {
+    if (scope) {
+      this.scope = scope;
+      this.workspace = workspace;
+    }
+    this.settingsStream = this.screen.status?.stream;
+    return this.actions.run("settings", this.screen.rows.get("settings")?.version ?? 0, "read",
+      { scope: this.scope, workspace: this.workspace });
   }
 
   private visitStarted() {
@@ -59,8 +82,12 @@ export class Store {
   };
 
   private show(values: Partial<Screen>) {
+    const refresh = values.rows?.has("settings") &&
+      (values.rows.get("settings")!.version !== this.screen.rows.get("settings")?.version ||
+        values.status && values.status.stream !== this.settingsStream);
     this.actions.reconcile(values.rows, values.status?.asks);
     this.screen = { ...this.screen, ...values };
+    if (refresh) void this.inspect();
     if (values.rows) this.visitStarted();
     if (this.pending) return;
     this.pending = true;

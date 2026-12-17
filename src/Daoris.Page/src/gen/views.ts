@@ -40,12 +40,14 @@ export interface PressRequest {
 
 export interface PressReply {
   folder?: string;
+  inForce?: boolean;
   outcome?: Words;
   preview?: RolePreview;
   refusal?: Refusal;
   retryable: boolean;
   sequence?: number;
   session?: string;
+  settings?: SettingsView;
 }
 
 export interface Refusal {
@@ -104,6 +106,18 @@ export interface RolePreview {
   queues: string[];
   rules: RoleRule[];
   steps: Words[];
+}
+
+export interface SettingsView {
+  activeHash: string;
+  general: GeneralSettings;
+  hash: string;
+  problems: Record<string, string>;
+  rows: SettingRow[];
+  scope: string;
+  scopes: string[];
+  text: string;
+  workspace?: string;
 }
 
 export interface Row {
@@ -196,6 +210,23 @@ export interface RoleRule {
   kind: string;
   permission: Words;
   source: string;
+}
+
+export interface GeneralSettings {
+  language: string;
+  layout: string;
+  notifications: boolean;
+  theme: string;
+}
+
+export interface SettingRow {
+  choices?: string[];
+  effective: RoleSetting;
+  json?: string;
+  key: string;
+  modified: boolean;
+  path?: string[];
+  previous: RoleSetting[];
 }
 
 export interface Dependencies {

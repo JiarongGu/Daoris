@@ -4,7 +4,7 @@
 .button.ghost { border-color: transparent; background: transparent; }
 .button.ghost.sm { justify-content: flex-start; padding-block: var(--space-1); }
 .button:hover { background: var(--hover); color: var(--ink); }
-.button[aria-current="page"] { background: var(--accent-soft); color: var(--accent-ink); }
+.button[aria-current="page"], .button[aria-selected="true"] { background: var(--accent-soft); color: var(--accent-ink); }
 .button[aria-current="page"] :is(.text, .time) { color: inherit; }
 .button:active { background: var(--line); }
 .button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: var(--weight-strong); }

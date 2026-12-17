@@ -2,6 +2,7 @@ import type { Row, SessionNavigation } from "../gen/views.ts";
 import { controls, startControls } from "./press.ts";
 import type { Screen } from "./store.ts";
 import { cast, label, pressLabel, ui } from "./translate.ts";
+import { matching, settingsRows } from "./settings.ts";
 
 type Destination = { place: string; target?: string; title: string };
 export type Listing = { row: Row; display: ReturnType<typeof describe> };
@@ -33,10 +34,7 @@ export function find(screen: Screen, query: string) {
   const list = rows.get("sessions");
   const by = list?.groupBy ?? "attention";
   const terms = query.trim().toLowerCase().match(/\S+/g);
-  function matches(...fields: (string | undefined)[]) {
-    const text = fields.join(" ").toLowerCase();
-    return !terms || terms.every(term => text.includes(term));
-  }
+  const matches = matching(query);
   const sections = new Map<string, Group>();
   function group(key: string, title: string) {
     if (!sections.has(key)) sections.set(key, { key, title, sessions: [] });
@@ -68,11 +66,13 @@ export function find(screen: Screen, query: string) {
     for (const row of rows.values()) if (row.kind === "task" && row.text) link(row.text, "home", row.id);
     link(ui("views.home"), "home");
     link(ui("newSession"), "home", "brief");
-    link(ui("origins") + " · " + ui("press.preview"), "home", "settings");
+    link(ui("views.settings"), "settings", "settingsSearch");
+    for (const { title, target } of settingsRows(screen.settings, query)) links.push({ title, target, place: "settings" });
+    link(ui("origins") + " · " + ui("press.preview"), "home", "origins");
     link(ui("press.groupBy"), place, "groupBy");
     startControls(name => link(pressLabel(name), "home", name));
     const current = rows.get(place);
-    if (current) {
+    if (current?.kind === "session") {
       const { header, composer } = controls(current, status?.asks);
       for (const name of [...header, ...composer]) link(pressLabel(name), place, name);
     }

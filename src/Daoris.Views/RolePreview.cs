@@ -37,8 +37,22 @@ public sealed record RolePreview(Cast Cast, IReadOnlyDictionary<string, RoleSett
     // an account can replace a role's environment entry, including its spelling.
     static IReadOnlyDictionary<string, RoleSetting> Settings(Given given)
     {
+        var values = Values(given);
+        return given.Origins!.ToDictionary(pair => pair.Key,
+            pair => new RoleSetting(pair.Value.File, pair.Value.Path, values.GetValueOrDefault(pair.Key)));
+    }
+
+    internal static Dictionary<string, string?> Values(Given given)
+    {
         var values = new Dictionary<string, string?>
         {
+            ["harness"] = JsonNamingPolicy.CamelCase.ConvertName(given.Harness.ToString()),
+            ["instructions"] = given.Instructions ?? "",
+            ["onLimit"] = JsonSerializer.Serialize(given.OnLimit, Messages.Json),
+            ["cast.next"] = JsonSerializer.Serialize(given.Next, Messages.Json),
+            ["compaction.threshold"] = given.Compaction?.Threshold?.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["compaction.retain"] = given.Compaction?.Retain?.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["compaction.cast"] = given.Compaction?.Cast is { } cast ? JsonSerializer.Serialize(cast, Messages.Json) : null,
             ["cast.provider"] = given.Cast.Provider,
             ["cast.model"] = given.Cast.Model,
             ["cast.effort"] = given.Cast.Effort,
@@ -51,10 +65,12 @@ public sealed record RolePreview(Cast Cast, IReadOnlyDictionary<string, RoleSett
             values[$"declared.doors.{name}"] = $"{door.Kind} · {JsonNamingPolicy.CamelCase.ConvertName(door.Is.ToString())}";
             values[$"doors.{name}"] = door.Cell == Cell.Refused ? "false" : JsonNamingPolicy.CamelCase.ConvertName(door.Cell.ToString());
         }
-        foreach (var (name, kind) in given.Queues) values[$"declared.queues.{name}"] = kind;
-
-        return given.Origins!.ToDictionary(pair => pair.Key,
-            pair => new RoleSetting(pair.Value.File, pair.Value.Path, values.GetValueOrDefault(pair.Key)));
+        foreach (var (name, kind) in given.Queues)
+        {
+            values[$"declared.queues.{name}"] = kind;
+            values[$"queues.{name}"] = "true";
+        }
+        return values;
     }
 
     static Words? Guidance(Given given) => given.Launch switch

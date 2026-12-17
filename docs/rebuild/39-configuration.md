@@ -16,7 +16,7 @@ actors. The kernel gives each consumer an id and records its parent and attribut
 
 ## Its shape
 - **One service.** A charter member, configuration's consumer, reads the kinds it serves through a group of its own,
-  `config` (note 40). Its handlers supply the exact prepare, release, write and explain kinds
+  `config` (note 40). Its handlers supply the exact prepare, release, read, write and explain kinds
   for both the subscription and the reserved queue names. A role can serve
   `config.session.review@1` without competing with configuration. See the
   [store policy](46-thin-window.md#opening-and-quitting) for homes with the former wildcard group. For each
@@ -57,8 +57,12 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   `repositoryFolder`, the checkout whose `daoris.json` contributes doors, plugins, rules and outside
   files to this scope. With that registration it can also name its `workspace` and `mainLine` for
   [Map](49-layer-5.md#map). See [installation and file formats](49-layer-5.md#plugins-and-map).
-  Only the machine's own file also takes `accounts` ([note 44](44-limits.md), D30).
-  Each provider names an ordered list of accounts with a distinct nonempty `name`, an `env` object
+  Only the machine's own file also takes `general` and `accounts` ([note 44](44-limits.md), D30).
+  The optional keys of `general` control the [window](51-surface.md#scoped-settings-slice-2).
+  `language` accepts `system`, `en` or `zh-Hans`. `theme` accepts `system`, `light` or `dark`.
+  Both follow the system by default. `layout` selects `reading` (the default) or `wide`.
+  `notifications` is a boolean, true by default. It controls the title bar's unread count.
+  Under `accounts` each provider names an ordered list of accounts with a distinct nonempty `name`, an `env` object
   of text values and an optional boolean `enabled` (true by default). A block (`defaults` or a role's) holds:
   - `harness`: `"full"` (the default: the agent's own harness, as free as without Daoris) or `"restricted"` (the
     agent works only through Daoris's doors and is never asked);
@@ -133,6 +137,15 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   `declared.doors.<door>`. Every declaration of a
   queue says one kind, and its origin is the narrowest's, `declared.queues.<queue>`, kept whether the role serves it or
   not, as a door's is; a cell of a door, or a queue served, that no file of the place declares is not in the profile.
+- **Reading to edit.** The gate judges `config.read@1` with `scope` named as for a write and an optional
+  `workspace` for a repository or room. A repository defaults to its registered workspace. Configuration
+  answers `config.scope@1` with the [scope reading](../../src/Daoris.Configuration/Folder.cs).
+  `text` and `hash` come from the same disk read under the lease, both empty for an absent file.
+  The hash covers all bytes, including any UTF-8 preamble. The editable text omits the preamble.
+  `activeHash` identifies the selected file in force. `sources` gives the active texts in scope order,
+  including matching scopes' grants. `defaults` and `roles` give the resolved values and origins from
+  the same resolver as explain. The reply includes General, the available scopes and current file
+  and folder refusals. A read opens no consumer. An invalid scope or failed read returns `config.refused@1`.
 - **Who changes them.** Root (the window), or a role the settings give `config.write@1` (an `own` rule on it, or `full`'s
   allow of everything else where no door refuses it), sends it: the file by its scope's name (`scope`: `machine`,
   `workspaces/w`, or `machine.grants` for the grants beside it), the hash of the file's bytes it replaces (`replaces`,
@@ -142,8 +155,9 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   the check and the write is lost. A stale hash is refused `config.refused@1` with a sentence naming the file's hash
   now. Invalid text, unreadable outside files and conflicting extensions give the reader's reason before writing. Otherwise the
   file is written whole through the lease and configuration reloads, its cause the write and its sender, answering
-  `config.written@1` with the revision then in force and whether the write is (`inForce`): one whose reload cannot read
-  is on disk only until a reload reads (A change while running). A grants file a write names is read in the grants'
+  `config.written@1` with the revision then in force. `inForce` requires a successful reload with the
+  submitted bytes active for that file. A write whose reload cannot read is on disk only until a reload
+  reads (A change while running). A grants file a write names is read in the grants'
   shape, and such a write is how the window undoes an "always": a scope's own file is read before its grants, so no
   cell there takes a matching grant back. An "always" merges into the grants file on disk, retaining
   the approved declarations for other roles and doors even when they no longer match. If the file cannot
@@ -342,7 +356,7 @@ actors. The kernel gives each consumer an id and records its parent and attribut
 ## A change while running
 A write (Who changes them), a grant (Asks and "always") or the watch reloads. Configuration's one loop
 (`ConfigurationService.RunAsync`) waits for whichever comes first, its handle's next read, its watch's next change
-or the window's answer to an ask. A single writer orders edits, grants and watch reloads.
+or the window's answer to an ask. A single writer orders scope reads, edits, grants and watch reloads.
 The `config` group accepts concurrent takes so prepares and explains can read the published
 snapshot while a write or a watch reload waits on Hal. Publishing the new snapshot
 and switching live sessions serialize with prepares. Each watch change reads the folder again
@@ -463,7 +477,9 @@ and workspace. A valid registration remains visible when an unreadable checkout 
 Each outside hash is keyed by
 `outside/<scope>/<absolute path>` so two repositories can hold different snapshots of the
 same file. The listing also includes scope files held in refusal at start. A rejected change keeps the last good
-snapshot where it still fits. `config.changed@1` carries the same, the cause (`cause`, an object whose `is`
+snapshot where it still fits. Clearing a file or folder refusal also produces `config.changed@1`,
+even if the edit restored the exact earlier bytes and `changed` is empty.
+`config.changed@1` carries the same, the cause (`cause`, an object whose `is`
 names it: `edit`, an edit on disk; `write`, a write, with `by`, its sender's consumer id; `grant`, an "always", with
 `ask`, the `gate.ask`'s seq) and each file that differs from what was last told (`changed`, its text by its name
 for settings, hash for outside files and null for one that left). The consumer's attributes name its profile, at its open and at each switch, and the prepare reply names the
@@ -482,5 +498,5 @@ The nine slices completed on 2026-12-13. The resulting plans and their executors
 
 ## Left out, and to whom
 How many sessions run (admission), applying what
-is given to a harness (the runtime, drivers); secrets and tokens (drivers, plugins); the settings screens and the
-assistant's conversation (the surface).
+is given to a harness (the runtime, drivers), secrets and tokens (drivers, plugins),
+the [settings editor](51-surface.md#scoped-settings-slice-2) and the assistant's conversation (the surface).

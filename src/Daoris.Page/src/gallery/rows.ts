@@ -182,6 +182,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     const rows = [row("sessions", "list", { groupBy, children: sessions.map(s => s.id) }), ...sessions, ...transcript,
       row("place/" + place, "page", { children: transcript.map(r => r.id),
         detail: state === "empty" ? { key: "empty" } : undefined })];
+    if (place === "settings") rows.push(row("settings", "settings", { acts: ["read", "write"] }));
     if (!selected && state === "dependencies") {
       const fresh = { key: "map.fresh" };
       const location = { repo: "garden", path: "package.json", line: 8, source: "npm", freshness: fresh, commit: "a12b345", blob: "ab7819f" };
@@ -248,6 +249,36 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     fill: 127, limit, waiting: [], entries: [{ n: 2, source: "brief", words: { key: "views.entry.brief" }, text: active.text!, size: 17 }],
   }), async ({ row, version, verb, payload }): Promise<PressReply> => {
     const ok = { retryable: false };
+    if (verb === "read") {
+      const scope = (payload as { scope: string }).scope;
+      const file = "settings/" + scope + ".json", personal = scope === "machine";
+      const general = { language: "system", theme: "light", notifications: true, layout: "reading" };
+      const options: Record<string, string[]> = {
+        language: ["system", "en", "zh-Hans"], theme: ["system", "light", "dark"],
+        layout: ["reading", "wide"], notifications: ["true", "false"],
+      };
+      const path = "defaults.instructions", wider = { file: "settings/machine.json", path, value: "autumn" };
+      const rejected = state === "settings-rejected" && scope === "workspaces/garden";
+      const instructions = personal ? "autumn" : "春天";
+      const setting = { key: path, path: ["defaults", "instructions"], modified: true, previous: personal ? [] : [wider],
+        effective: { file, path, value: instructions } };
+      const choices = Object.entries(general).map(([name, value]) => {
+        const key = "general." + name;
+        return { key, path: personal ? ["general", name] : undefined, modified: personal && name === "theme",
+          effective: { file: name === "theme" ? wider.file : "", path: key, value: String(value) },
+          choices: options[name], json: JSON.stringify(value),
+          previous: name === "theme" ? [{ file: "", path: key, value: "system" }] : [] };
+      });
+      return { ...ok, settings: {
+        scope, scopes: ["machine", "workspaces/garden", "repositories/orchard"], general,
+        problems: rejected ? { [file]: "defaults.instructions is false, where a text is expected" } : {},
+        text: JSON.stringify({ version: 1, defaults: { instructions: rejected ? false : instructions },
+          general: personal ? { theme: general.theme } : undefined }, null, 2),
+        hash: "current", activeHash: rejected ? "earlier" : "current",
+        rows: personal ? [...choices, setting] : [setting, ...choices],
+      } };
+    }
+    if (verb === "write") return { ...ok, inForce: true, outcome: { key: "settings.saved" } };
     if (verb === "select") return ok;
     const text = (payload as { text?: string } | undefined)?.text;
     const item = sessions.find(s => s.id === row);

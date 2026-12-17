@@ -11,11 +11,11 @@ export function Choice({ label, value, edit, options, display }: Props & { optio
   </label>;
 }
 
-export function Field({ label, value, edit, submit, multiline, search }: Props & { search?: Ref<HTMLInputElement> }) {
+export function Field({ label, value, edit, submit, multiline, search, lines = 2 }: Props & { search?: Ref<HTMLInputElement>; lines?: number }) {
   const composing = useRef(false);
   const Editor = multiline ? "textarea" : "input";
   const draft = multiline || search ? label : undefined;
-  const field = <Editor className={multiline ? "draft" : undefined} rows={multiline ? 2 : undefined}
+  const field = <Editor className={multiline ? "draft" : undefined} rows={multiline ? lines : undefined}
     ref={search as never} type={search ? "search" : undefined}
     aria-label={draft} placeholder={draft} value={value ?? ""} onChange={event => edit(event.currentTarget.value)}
     onCompositionStart={() => { composing.current = true; }}

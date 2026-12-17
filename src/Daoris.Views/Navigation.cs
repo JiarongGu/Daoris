@@ -47,7 +47,7 @@ sealed record NavigationEdit(string Verb, string? Text, long Position, long? Mar
         long? mark = press.Value("mark") is { ValueKind: JsonValueKind.Number } m && m.TryGetInt64(out var n) ? n : null;
         var valid = press.Verb switch
         {
-            "select" => session is not null || press.Row == "home",
+            "select" => session is not null || press.Row is "home" or "settings",
             "groupBy" => press.Row == "sessions" && text is "attention" or "repository" or "role" or "named",
             "rename" or "group" => session is not null && text is not null,
             "pin" or "unpin" or "mute" or "unmute" or "unread" => session is not null,

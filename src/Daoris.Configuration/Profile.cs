@@ -30,6 +30,12 @@ public sealed record Place(string? Workspace = null, string? Repository = null, 
     /// <summary>The place as a session's attribute `place` holds it: its scopes by name, widest first, the machine's left out.</summary>
     public IEnumerable<string> Names => Scopes().Skip(1).Select(s => s.Name);
 
+    internal List<SettingsFile> Chain(IEnumerable<SettingsFile> files)
+    {
+        var scopes = Scopes().ToList();
+        return [.. files.Where(f => scopes.Contains(f.Scope)).OrderBy(f => scopes.IndexOf(f.Scope)).ThenBy(f => f.Grants)];
+    }
+
     public static void RequireRepository(Consumer sender, string repository)
     {
         if (sender.Parent is null) return;
@@ -86,7 +92,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
     /// `env`. Only ordinary declarations can replace a wider door. Independent outside constraints survive even grants.
     /// A queue's declaration says the one kind every file gives it (`SettingsFile.Clash`). A
     /// cell of a door, or a queue served, that no file here declares is not in the profile.</summary>
-    public static Profile Resolve(IEnumerable<SettingsFile> files, Place place, string role, Cast? requested = null,
+    public static Profile Resolve(IEnumerable<SettingsFile> files, Place place, string? role, Cast? requested = null,
         IReadOnlyCollection<string>? except = null, bool automatic = false, AccountLoad[]? load = null)
     {
         // A recorded choice must still resolve to that exact account before it can be used without a pin.
@@ -97,11 +103,10 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
     internal static Profile Reload(IEnumerable<SettingsFile> files, Session live) =>
         Resolve(files, live.Place, live.Role, live.Given.Cast, null, live, null);
 
-    static Profile Resolve(IEnumerable<SettingsFile> files, Place place, string role, Cast? requested, IReadOnlyCollection<string>? except,
+    static Profile Resolve(IEnumerable<SettingsFile> files, Place place, string? role, Cast? requested, IReadOnlyCollection<string>? except,
         Session? live, AccountLoad[]? load)
     {
-        var scopes = place.Scopes().ToList();
-        var chain = files.Where(f => scopes.Contains(f.Scope)).OrderBy(f => scopes.IndexOf(f.Scope)).ThenBy(f => f.Grants).ToList();
+        var chain = place.Chain(files);
         var (harness, cast, declared, cells, env, origins) = (Harness.Full, requested ?? new Cast(), new Dictionary<string, Door>(), new Dictionary<string, Cell>(),
             new Dictionary<string, string>(), new Dictionary<string, Origin>());
         var (queued, served) = (new Dictionary<string, string>(), new HashSet<string>());
@@ -226,9 +231,9 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
             && doors.All(door => resolved[door].Cell == Cell.Allow))];
     }
 
-    static IEnumerable<(SettingsFile File, string At, Block Block)> Blocks(SettingsFile file, string role)
+    static IEnumerable<(SettingsFile File, string At, Block Block)> Blocks(SettingsFile file, string? role)
     {
         yield return (file, "defaults", file.Defaults);
-        if (file.Roles.TryGetValue(role, out var mine)) yield return (file, $"roles.{role}", mine);
+        if (role is not null && file.Roles.TryGetValue(role, out var mine)) yield return (file, $"roles.{role}", mine);
     }
 }

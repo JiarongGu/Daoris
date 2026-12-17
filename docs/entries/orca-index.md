@@ -212,8 +212,8 @@ carries it, by topic; *rejected* gives the reason. Notes like `05-lines.md` are 
 ## Settings, stats, browser, CLI selection, WSL and the rest
 
 - **A settings page with one search over every row.** `src/renderer/src/components/settings/search/`,
-  `src/renderer/src/components/settings/navigation/`. Daoris: taken as fewer sections by design; to take: a native-word
-  match for *Language* in the palette.
+  `src/renderer/src/components/settings/navigation/`. The [scoped editor](../rebuild/51-surface.md#scoped-settings-slice-2)
+  and Ctrl+K share one search, including both native names for *Language*.
 - **Keep the computer awake while agents work.** `src/renderer/src/components/settings/agents/behavior/AgentAwakeSetting.tsx`.
   Daoris: to take (the scheduler holds the machine, with a tray); timed work dies on sleep.
 - **MCP servers: one list, chosen per agent and place.** `src/renderer/src/components/settings/mcp-servers/McpServersPane.tsx`,

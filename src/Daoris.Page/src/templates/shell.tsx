@@ -35,7 +35,7 @@ export function Shell({ screen, store, children }: { screen: Screen; store: Stor
   const [dismissed, dismiss] = useState(0);
   const main = useRef<HTMLElement>(null);
   const { rows, status, refusal } = screen;
-  const updates = rows.get("sessions")?.children.flatMap(id => {
+  const updates = screen.settings?.general.notifications === false ? [] : rows.get("sessions")?.children.flatMap(id => {
     const row = rows.get(id);
     return row?.navigation?.unread && !row.navigation.muted ? [row] : [];
   }) ?? [];
@@ -63,6 +63,7 @@ export function Shell({ screen, store, children }: { screen: Screen; store: Stor
   }, [narrow]);
   const visit = async (next: string, target?: string) => {
     setDrawer(false);
+    if (target?.startsWith("setting/")) store.actions.edit("settingsSearch", { text: "" });
     setFocus("main");
     if (await store.open({ place: next }) && target) setFocus(target);
   };
@@ -75,7 +76,8 @@ export function Shell({ screen, store, children }: { screen: Screen; store: Stor
     let element: HTMLElement | null = null;
     if (focus === "return" && previous.current?.isConnected) element = previous.current;
     else if (focus === "brief") element = area.querySelector("textarea");
-    else if (focus === "settings") {
+    else if (focus === "settingsSearch") element = area.querySelector("input[type=search]");
+    else if (focus === "origins") {
       const fold = area.querySelector("[data-setting=origins]")?.closest("details");
       if (fold) fold.open = true;
       element = fold?.querySelector("summary") ?? area.querySelector("[data-region=role-picker] input");

@@ -119,6 +119,8 @@ export function Sessions({ screen, actions, visit, search }: {
           </Box>)}
         </Box>}
       </Box>
+      <Button variant="ghost" full aria-current={place === "settings" ? "page" : undefined}
+        onClick={() => select("settings", "settingsSearch")}><Icon name="settings" />{ui("views.settings")}</Button>
     </Box>
   );
 }

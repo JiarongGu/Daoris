@@ -5,7 +5,7 @@ using Daoris.Runtime.Protocol;
 
 namespace Daoris.Views;
 
-/// <summary>OPEN shows Home or session/&lt;id&gt;. The initial workspace open restores the recorded place.
+/// <summary>OPEN shows Home, Settings or session/&lt;id&gt;. The initial workspace open restores the recorded place.
 /// Earlier asks for a longer tail of the same place.</summary>
 public sealed record OpenRequest(string Place, int? Tail = null, IReadOnlyDictionary<string, int>? Pages = null, string? Anchor = null);
 
@@ -91,7 +91,8 @@ public sealed record PressRequest(string Row, long Version, string Verb, JsonEle
 public sealed record Refusal(Words Words, string? Text = null);
 
 public sealed record PressReply(Refusal? Refusal = null, Words? Outcome = null, long? Sequence = null,
-    string? Session = null, string? Folder = null, RolePreview? Preview = null, bool Retryable = false)
+    string? Session = null, string? Folder = null, RolePreview? Preview = null, bool Retryable = false,
+    SettingsView? Settings = null, bool? InForce = null)
 {
     public static PressReply Denied(string key, string? text = null, bool retryable = false) =>
         new(Refusal: new(new(key), text), Retryable: retryable);

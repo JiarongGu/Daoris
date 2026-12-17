@@ -28,6 +28,17 @@ public sealed record Cast(string? Provider = null, string? Model = null, string?
 
 public sealed record Account(string Name, ImmutableSortedDictionary<string, string> Env, bool Enabled);
 
+public sealed record GeneralSettings(string Language = "system", string Theme = "system", string Layout = "reading", bool Notifications = true)
+{
+    public static IReadOnlyDictionary<string, string[]> Choices { get; } = new Dictionary<string, string[]>
+    {
+        ["language"] = ["system", "en", "zh-Hans"],
+        ["theme"] = ["system", "light", "dark"],
+        ["layout"] = ["reading", "wide"],
+        ["notifications"] = ["true", "false"],
+    };
+}
+
 public enum LimitStep { Account, Agent, Wait, Stop }
 
 public sealed record CompactionSettings(int? Threshold = null, int? Retain = null, Cast? Cast = null);
@@ -66,12 +77,22 @@ public sealed record Scope
     /// <summary>The file's name under Daoris's home: the scope's settings, or the grants beside them.</summary>
     public string File(bool grants) => $"{Folder}/{Name}{(grants ? Grants : "")}{Json}";
 
+    internal static string Stem(string file) => file[(Folder.Length + 1)..^Json.Length];
+
+    internal Place At(string? workspace) => Name.Split('/') switch
+    {
+        [Workspaces, var w] => new(w),
+        [Repositories, var r] => new(workspace, Repository: r),
+        [Rooms, var m] => new(workspace, Room: m),
+        _ => new(),
+    };
+
     /// <summary>The scope a file under Daoris's home is named for, and whether it is the grants, as <see cref="File"/> names them; none for any other
     /// name.</summary>
     public static (Scope Scope, bool Grants)? Of(string file)
     {
         if (!file.StartsWith(Folder + "/", StringComparison.Ordinal) || !file.EndsWith(Json, StringComparison.Ordinal)) return null;
-        var stem = file[(Folder.Length + 1)..^Json.Length];
+        var stem = Stem(file);
         var grants = stem.EndsWith(Grants, StringComparison.Ordinal);
         var (folder, name) = stem[..^(grants ? Grants.Length : 0)].Split('/') switch { [var n] => ("", n), [var f, var n] => (f, n), _ => ("", "") };
         Scope? scope = name.Length == 0 || Reserved(name) ? null : (folder, name) switch
@@ -92,6 +113,7 @@ public sealed partial record SettingsFile(Scope Scope, bool Grants, Block Defaul
     ImmutableSortedDictionary<string, ImmutableArray<Account>> Accounts)
 {
     public string Name => Scope.File(Grants);
+    public GeneralSettings General { get; init; } = new();
 
     static readonly UTF8Encoding Strict = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
@@ -185,12 +207,28 @@ public sealed partial record SettingsFile(Scope Scope, bool Grants, Block Defaul
         {
             var version = Shown(root.ValueKind == JsonValueKind.Object && root.TryGetProperty("version", out var v) ? v : default);
             if (version != "1") throw Refused($"version is {version}", "1");
-            var top = Fields(root, "", grants ? ["version", "roles"] : scope == Scope.Machine ? [.. ScopeKeys, "accounts"] :
+            var top = Fields(root, "", grants ? ["version", "roles"] : scope == Scope.Machine ? [.. ScopeKeys, "accounts", "general"] :
                 scope.Name.StartsWith("repositories/", StringComparison.Ordinal) ? [.. ScopeKeys, "repositoryFolder", "mainLine", "workspace"] : ScopeKeys);
             var settings = new SettingsFile(scope, grants, Block(top.GetValueOrDefault("defaults"), "defaults"), Map(top.GetValueOrDefault("roles"), "roles", Block),
                 Map(top.GetValueOrDefault("doors"), "doors", (v, path) => Declaration(v, path, "doors.")), Map(top.GetValueOrDefault("queues"), "queues", Queue),
                 Map(top.GetValueOrDefault("accounts"), "accounts", ReadAccounts));
+            if (top.TryGetValue("general", out var general)) settings = settings with { General = General(general) };
             return grants ? settings : Extend(settings, top);
+        }
+
+        GeneralSettings General(JsonElement element)
+        {
+            var fields = Fields(element, "general", [.. GeneralSettings.Choices.Keys]);
+            var defaults = new GeneralSettings();
+            string Choice(string name, string fallback)
+            {
+                if (!fields.TryGetValue(name, out var value)) return fallback;
+                var text = Text(value, $"general.{name}", "text");
+                var options = GeneralSettings.Choices[name];
+                return options.Contains(text) ? text : throw Refused($"general.{name} is {Shown(value)}", Listed(options));
+            }
+            return new(Choice("language", defaults.Language), Choice("theme", defaults.Theme), Choice("layout", defaults.Layout),
+                fields.TryGetValue("notifications", out var enabled) ? One(Booleans, enabled, "general.notifications") : defaults.Notifications);
         }
 
         ImmutableArray<Account> ReadAccounts(JsonElement e, string at)

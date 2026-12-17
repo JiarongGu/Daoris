@@ -7,6 +7,11 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- Open Settings from the sidebar or Ctrl+K. Search effective values and their sources, edit
+  General and scoped settings, or reset a key. A stale save keeps your draft beside the new disk
+  copy. A refused reload explains why the last good settings still apply. Record version 19
+  changes the configuration and window subscriptions. Purge an incompatible home before use.
+
 - Find sessions, tasks and commands with Ctrl+K. Pin, rename and group sessions, mark them unread
   or mute their notifications. The desktop reopens at the last selected place.
 

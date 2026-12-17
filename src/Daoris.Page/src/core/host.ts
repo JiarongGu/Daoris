@@ -1,6 +1,7 @@
 import { eventBus, getBridge } from "@shenora/react";
 import type { ContextReply, ContextRequest, OpenReply, OpenRequest, PressReply, PressRequest, WindowChange, WindowStatus } from "../gen/views.ts";
 import { Store } from "./store.ts";
+import { setLanguage } from "./translate.ts";
 
 export async function connect() {
   const bridge = getBridge();
@@ -15,6 +16,11 @@ export async function connect() {
       // Resume queued behind Stop. Detach still ends the call.
       timeoutMs: ["folder", "stop", "interrupt", "resume"].includes(payload.verb) ? Infinity : undefined,
     }),
+    general => {
+      setLanguage(general.language);
+      document.documentElement.dataset.theme = general.theme;
+      document.documentElement.dataset.layout = general.layout;
+    },
   );
   eventBus.subscribe<WindowChange>("VIEWS", "CHANGE", event => { if (event.payload) store.receive(event.payload); });
   eventBus.subscribe<WindowStatus>("VIEWS", "STATUS", event => { if (event.payload) store.status(event.payload); });

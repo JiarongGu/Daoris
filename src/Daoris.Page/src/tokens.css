@@ -98,6 +98,8 @@
   --z-sticky: 1; --z-sheet: 10;
 }
 
+:root[data-layout="wide"] { --size-column: none; }
+
 :lang(zh) {
   --font-ui: "Daoris Han Punct", "Segoe UI Variable Text", "Segoe UI", system-ui, "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
   --leading-caption: 1.125rem;

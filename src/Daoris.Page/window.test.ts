@@ -45,6 +45,74 @@ const status: WindowStatus = { stream: 1, revision: 1, ready: true, asks: [
 ] };
 const context = async () => ({ entries: [], waiting: [], fill: 0 });
 
+test("a superseded read cannot change the window and General applies before the next frame", async t => {
+  const previous = Promise.withResolvers<void>();
+  const root = { dataset: {}, lang: "en" };
+  const bridge = configureBridge({ fallback: async r => {
+    if (r.type === "OPEN") return { status };
+    const { scope } = r.payload.payload;
+    const fresh = scope === "machine";
+    if (!fresh) await previous.promise;
+    return { retryable: false, settings: { scope, general: fresh
+      ? { language: "zh-Hans", theme: "dark", layout: "wide", notifications: false }
+      : { language: "en", theme: "light", layout: "reading", notifications: true } } };
+  } });
+  globalThis.document = { documentElement: root };
+  globalThis.requestAnimationFrame = () => 0;
+  t.after(() => { bridge.dispose(); delete globalThis.requestAnimationFrame; delete globalThis.document; searchLanguage("en"); });
+  const store = await connect();
+  const first = store.inspect("rooms/garden");
+  await store.inspect("machine");
+  previous.resolve();
+  await first;
+  assert.equal(root.lang, "zh-Hans");
+  assert.equal(root.dataset.layout, "wide");
+  assert.equal(root.dataset.theme, "dark");
+  assert.equal(store.read().settings?.scope, "machine");
+});
+
+test("settings search and the palette show the same inherited and modified words in both languages", async t => {
+  const store = fixture("settings", f => f());
+  await store.open({ place: "settings" });
+  await store.inspect("workspaces/garden");
+  assert.ok(!navigation.find(store.read(), "Save settings").links.some(l => l.target === "write"));
+  t.after(() => searchLanguage("en"));
+  for (const [language, words] of [["en", "Modified"], ["zh-Hans", "已修改"]]) {
+    searchLanguage(language);
+    const markup = await render(store, language);
+    const term = words + " instructions";
+    assert.ok(markup.includes(words));
+    assert.match(markup, /春天/);
+    const found = navigation.find(store.read(), term).links;
+    assert.equal(found.length, 1);
+    assert.equal(found[0].place, "settings");
+    assert.ok(markup.includes(found[0].title));
+    assert.ok(navigation.find(store.read(), "machine.json autumn").links.some(l => l.target === found[0].target));
+  }
+});
+
+test("a watch refresh and a stale write keep the draft on its original hash and expose the newer text", async () => {
+  let hash = "old";
+  const view = row("settings", "settings", { acts: ["read", "write"] });
+  const store = new Store(async () => ({ status, snapshot: { place: "settings", seq: 1, rows: [view] } }),
+    f => f(), context, async press => {
+      const settings = { scope: "machine", text: hash, hash, activeHash: hash, rows: [], scopes: ["machine"], problems: {},
+        general: { theme: "system", language: "system", notifications: true, layout: "reading" } };
+      if (press.verb === "read") return { retryable: false, settings };
+      assert.equal((press.payload as { replaces: string }).replaces, "old");
+      return { retryable: false, refusal: { words: { key: "views.denied" }, text: "stale hash" } };
+    });
+  await store.open({ place: "workspace" });
+  const draft = { scope: "machine", replaces: store.read().settings!.hash, text: "my draft" };
+  store.actions.edit("settings", draft);
+  hash = "newer";
+  store.receive({ stream: 1, change: { seq: 2, upsert: [{ ...view, version: 3 }], remove: [] } });
+  await store.actions.run("settings", 3, "write");
+  assert.deepEqual(store.actions.draft("settings"), draft);
+  const html = await render(store, "en");
+  for (const text of ["my draft", "newer", "stale hash"]) assert.ok(html.includes(text), text);
+});
+
 test("only a focused, uncovered foot reports a visible position and a new manual mark survives that visit", () => {
   const nav = { position: 47, seen: 35, completed: 46, unread: true, muted: false, pinned: false };
   const visible = { focused: true, visible: true, foot: true, ready: true };

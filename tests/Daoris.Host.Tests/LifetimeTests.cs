@@ -238,6 +238,27 @@ public sealed class LifetimeTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_setting_press_edits_one_key_preserves_the_rest_and_keeps_its_original_hash_on_retry()
+    {
+        var window = await Interactive();
+        const string scope = "machine";
+        async Task<Views.SettingsView> Read() => (await Press(window, "settings", "read", new { scope })).Settings!;
+        var start = await Read();
+        var change = new { scope, replaces = start.Hash, source = start.Text, path = new[] { "general", "theme" }, text = "\"dark\"" };
+        var saved = await Press(window, "settings", "write", change, "save");
+        Assert.True(saved.InForce);
+        var now = await Read();
+        Assert.Equal("dark", now.General.Theme);
+        Assert.Equal(start.Rows.Single(r => r.Key == "roles.preview.askSeconds").Effective,
+            now.Rows.Single(r => r.Key == "roles.preview.askSeconds").Effective);
+        Assert.Equal(saved.Sequence, (await Press(window, "settings", "write", change, "save")).Sequence);
+        Assert.Contains(now.Hash, (await Press(window, "settings", "write", change)).Refusal?.Text);
+        var reset = new { scope, replaces = now.Hash, source = now.Text, change.path, reset = true };
+        Assert.True((await Press(window, "settings", "write", reset)).InForce);
+        Assert.False((await Read()).Rows.Single(r => r.Key == "general.theme").Modified);
+    }
+
+    [Fact]
     public async Task Preview_carries_the_doors_answer_time_limit_steps_and_launch_guidance_on_the_wire()
     {
         var window = await Interactive();

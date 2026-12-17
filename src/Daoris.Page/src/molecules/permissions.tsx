@@ -5,7 +5,7 @@ import { Box } from "../atoms/box.tsx";
 import { Button } from "../atoms/button.tsx";
 import { Field } from "../atoms/field.tsx";
 import { Time } from "../atoms/time.tsx";
-import { Paragraph, Text } from "../atoms/text.tsx";
+import { Heading, Paragraph, Text } from "../atoms/text.tsx";
 import { Facts, Fold } from "./facts.tsx";
 import { Feedback } from "./press.tsx";
 
@@ -35,6 +35,16 @@ function Details({ card, receipt }: { card: Permission; receipt?: PermissionRece
       [ui("deadline"), card.deadline && <Time iso={card.deadline} />],
     ]} />
   </Fold>;
+}
+
+export function Requests({ cards, actions, receipt }: {
+  cards: Permission[]; actions: Actions; receipt?: PermissionReceipt;
+}) {
+  return cards.length > 0 || receipt ? <Box as="section" edge="section" layout="stack">
+    <Heading>{ui("asks")} <Text tone="faint">{cards.length}</Text></Heading>
+    {cards.map(card => <Ask key={card.version} card={card} actions={actions} />)}
+    {receipt && <Receipt receipt={receipt} />}
+  </Box> : null;
 }
 
 export function Ask({ card, actions }: { card: Permission; actions: Actions }) {

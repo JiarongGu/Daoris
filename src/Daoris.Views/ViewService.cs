@@ -33,6 +33,8 @@ public sealed class ViewService
     readonly Board board = new();
     readonly MapRows map = new();
     readonly Dictionary<string, Row> tasks = [];
+    Row? settings;
+    string? revision;
     OpenRequest? shown;
     Dictionary<string, Row> sent = [];
     TaskCompletionSource changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -43,7 +45,7 @@ public sealed class ViewService
     {
         this.record = record;
         Watch = new([.. SessionFact.Watched, .. PermissionReceipts.Watched, .. Board.Watched, .. Map.RepositoryMap.Watched,
-            WindowAsks.Navigation], Apply, CaughtUp);
+            ConfigurationService.Rejected, WindowAsks.Navigation], Apply, CaughtUp);
     }
 
     SessionHeader? Header(string row) => row.StartsWith("session/", StringComparison.Ordinal) ? headers.GetValueOrDefault(row[8..]) : null;
@@ -111,7 +113,23 @@ public sealed class ViewService
                 if (shown is not null) changed.TrySetResult();
                 return;
             }
-            if (Map.RepositoryMap.Watched.Contains(read.Message.Message.Kind))
+            var message = read.Message.Message;
+            if (message.Kind is ConfigurationService.Loaded or ConfigurationService.Changed or ConfigurationService.Rejected)
+            {
+                // Startup repeats the listing. Preserve the original evidence
+                // for an unchanged revision just as Map does for registrations.
+                var current = message.Kind != ConfigurationService.Rejected &&
+                    JsonElement.Parse(message.Body).TryGetProperty("revision", out var hash) ? hash.GetString() : null;
+                if (current is null || current != revision || message.Kind != ConfigurationService.Loaded)
+                {
+                    revision = current;
+                    settings = new("settings", "settings", position, new("views.settings"), settings?.Since ?? at, at,
+                        new(read.Message.Seq, message.Re)) { Acts = ["read", "write"], Text = message.Text };
+                    if (shown is not null) changed.TrySetResult();
+                }
+                if (message.Kind == ConfigurationService.Rejected) return;
+            }
+            if (Map.RepositoryMap.Watched.Contains(message.Kind))
             {
                 if (map.Apply(read) && shown?.Place == "home") changed.TrySetResult();
                 return;
@@ -190,7 +208,7 @@ public sealed class ViewService
             if (shown?.Place != request.Place)
             {
                 const string prefix = "session/";
-                if (request.Place == "home") transcript = null;
+                if (request.Place is "home" or "settings") transcript = null;
                 else if (request.Place.StartsWith(prefix, StringComparison.Ordinal) && headers.ContainsKey(request.Place[prefix.Length..]))
                     transcript = Transcript(request.Place[prefix.Length..]);
                 else throw new ArgumentException("Unknown place.", nameof(request));
@@ -258,6 +276,7 @@ public sealed class ViewService
         var page = $"place/{request.Place}";
         order ??= [.. recent.Select(id => $"session/{id}")];
         List<Row> rows = [Group("place/shell", "shell", ["sessions", page]), Group("sessions", "list", order, grouping: groupBy)];
+        if (settings is not null) rows.Add(settings);
         var children = new List<string>();
         if (request.Place == "home")
         {
@@ -269,10 +288,15 @@ public sealed class ViewService
             }
         }
         else
-        {
-            // Search needs task titles on every page. Keep the board and its history on Home.
             rows.AddRange(tasks.Values.Select(row => row with { Task = null, Children = [] }));
-            var history = transcript!;
+        if (request.Place == "settings")
+        {
+            if (settings is not null) children.Add(settings.Id);
+            rows.Add(Group(page, "page", children, new("views.settings")));
+            return rows;
+        }
+        if (transcript is { } history)
+        {
             var tail = Math.Max(history.Through(request.Anchor), Math.Max(1, request.Tail ?? 50));
             if (history.Count > tail)
             {

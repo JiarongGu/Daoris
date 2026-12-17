@@ -5,6 +5,7 @@ import { Paragraph } from "../atoms/text.tsx";
 import { Shell } from "../templates/shell.tsx";
 import { Home } from "./home.tsx";
 import { Session } from "./session.tsx";
+import { Settings } from "./settings.tsx";
 
 export function Window({ store }: { store: Store }) {
   const screen = useSyncExternalStore(store.subscribe, store.read, store.read);
@@ -16,6 +17,7 @@ export function Window({ store }: { store: Store }) {
     <Shell screen={screen} store={store}>
       {place === "home" || !place && !!status?.asks.length
         ? <Home page={home} store={store} />
+        : place === "settings" ? <Settings store={store} />
         : session ? <Session key={place} session={session} rows={rows} store={store} />
         : !screen.refusal && <Paragraph tone="soft">{ui("views.replaying")}</Paragraph>}
     </Shell>
