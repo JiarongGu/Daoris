@@ -53,7 +53,8 @@ public sealed partial class WorkService
             await UnstaffedAsync(task);
             return;
         }
-        if (call.Session is { } session && !families.ContainsKey(session))
+        if (call.Session is { } session && (!families.TryGetValue(board.RootOf(session), out var recipient) ||
+            recipient.Root == session && recipient.End is not null))
         {
             await RecordAsync(new(Cleared, id) { Re = attempt, Body = "closed" });
             return;

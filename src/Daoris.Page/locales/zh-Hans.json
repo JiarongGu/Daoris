@@ -112,8 +112,6 @@
   "tasks.settling": "请等待助手结束。",
   "tasks.wait.task": "正在等待",
   "tasks.wait.ask": "等待审批",
-  "tasks.wait.limit": "账户已达限额 · 下次尝试",
-  "tasks.wait.queued": "等待可用资源",
   "tasks.wait.person": "等你处理",
   "tasks.wait.failed": "上次会话失败",
   "tasks.wait.retry": "正在重试启动",

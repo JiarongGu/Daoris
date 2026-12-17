@@ -45,15 +45,20 @@ export function Unconfirmed({ actions }: { actions: Actions }) {
   });
 }
 
+export function OperationFeedback({ actions, operation, children }: {
+  actions: Actions; operation?: Operation; children?: React.ReactNode;
+}) {
+  if (!operation || operation.reply && !operation.reply.refusal && !operation.reply.outcome) return null;
+  const { verb, row } = operation.request;
+  return <Box layout="toolbar" role="status">
+    {!operation.reply?.outcome && verb !== "answer" && <Text tone="strong">{pressLabel(verb)}</Text>}
+    {verb === "seen" && <Text>{ui("sessionId")} · {row.slice(8)}</Text>}
+    {children}
+    <Result reply={operation.reply} />
+    <Retry actions={actions} operation={operation} />
+  </Box>;
+}
+
 export function Feedback({ actions, row, names }: { actions: Actions; row: string; names: string[] }) {
-  return names.map(name => {
-    const operation = actions.operation(row, name);
-    if (!operation || operation.reply && !operation.reply.refusal && !operation.reply.outcome) return null;
-    return <Box key={name} layout="toolbar" role="status">
-      {!operation.reply?.outcome && name !== "answer" && <Text tone="strong">{pressLabel(name)}</Text>}
-      {name === "seen" && <Text>{ui("sessionId")} · {row.slice(8)}</Text>}
-      <Result reply={operation.reply} />
-      <Retry actions={actions} operation={operation} />
-    </Box>;
-  });
+  return names.map(name => <OperationFeedback key={name} actions={actions} operation={actions.operation(row, name)} />);
 }

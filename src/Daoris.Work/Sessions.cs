@@ -11,7 +11,6 @@ public sealed partial class WorkService
     {
         internal readonly string Root = root;
         internal string? Task;
-        internal int Writers = 1;
         internal long? Deferred;
         internal bool Successful;
         internal Retrospective? Review;
@@ -21,7 +20,7 @@ public sealed partial class WorkService
     readonly Dictionary<string, Family> families = [];
     readonly Dictionary<string, Family> writers = [];
     readonly Dictionary<string, (Family Family, long End)> history = [];
-    long replayThrough;
+    long historyThrough;
 
     Family Root(string id) => families.TryGetValue(id, out var family) ? family : families[id] = new(id);
 
@@ -35,6 +34,8 @@ public sealed partial class WorkService
         dispatch[task.Id] = change.Kind == Opened ? new() : dispatch[task.Id].After(task, change, version);
         if (change.Kind == Claimed)
         {
+            // Replay can span several writers before recovery settles the last one.
+            if (writers.TryGetValue(task.Id, out var prior)) families.Remove(prior.Root);
             var family = Root(task.Holder!);
             family.Task = task.Id;
             if (task.Retrospective is { } source) family.Review ??= new(source);
@@ -42,16 +43,13 @@ public sealed partial class WorkService
         }
     }
 
-    string? Observe(SessionFact fact, long pos)
+    string? Observe(SessionFact fact, long pos, long version)
     {
+        var owner = board.RootOf(fact.Session);
+        board.Observe(fact, version);
         if (fact is SessionFact.Requested request)
         {
-            if (request.Parent is { } parent && families.TryGetValue(parent.Session, out var tree))
-            {
-                families.Add(request.Session, tree);
-                tree.Writers++;
-            }
-            else if (request.Lease is { } lease)
+            if (request is { Parent: null, Lease: { } lease })
             {
                 var root = Root(request.Session);
                 // A fast turn can be on record ahead of task.claimed.
@@ -60,7 +58,7 @@ public sealed partial class WorkService
             }
             return null;
         }
-        if (!families.TryGetValue(fact.Session, out var family)) return null;
+        if (!families.TryGetValue(owner, out var family)) return null;
         if (family.Root == fact.Session)
         {
             if (family.End is not null || fact is not (SessionFact.Closed or SessionFact.Became { State: SessionState.Stopped })) return null;
@@ -70,18 +68,17 @@ public sealed partial class WorkService
             family.End = pos;
         }
         else if (fact is not SessionFact.Closed) return null;
-        family.Writers--;
-        if (pos <= replayThrough) history[fact.Session] = (family, pos);
-        if (family.Task is not null || fact.Session != family.Root) families.Remove(fact.Session);
+        if (inbox.Count > 0) historyThrough = pos;
+        if (pos <= historyThrough) history[fact.Session] = (family, pos);
         return family.Task;
     }
 
-    // The first live request past replay has passed all the queued door calls.
-    // Earlier calls may still name a writer or helper whose close we have folded.
+    // Replay and a read through a commit can both pass a queued door call
+    // naming a writer or helper whose close we have already folded.
     Family? FamilyAt(string session, long pos)
     {
-        if (pos > replayThrough) history.Clear();
-        var family = families.GetValueOrDefault(session);
+        if (pos > historyThrough) history.Clear();
+        var family = families.GetValueOrDefault(board.RootOf(session));
         if (history.TryGetValue(session, out var past) && pos < past.End) family = past.Family;
         return family;
     }
@@ -92,7 +89,6 @@ public sealed partial class WorkService
         if (writers.TryGetValue(id, out var family))
         {
             if (family.End is null) return;
-            families.Remove(family.Root);
             if (task.Holder == family.Root)
             {
                 if (task.Retrospective is not null && task.Status == "done" && !task.Stopping &&
@@ -107,7 +103,8 @@ public sealed partial class WorkService
                 });
                 task = board.Find(id)!;
             }
-            if (family.Writers != 0) return;
+            if (task.Settling) return;
+            families.Remove(family.Root);
             writers.Remove(id);
         }
         if (task.Status == "checking" && task.Delivery is { } decision)

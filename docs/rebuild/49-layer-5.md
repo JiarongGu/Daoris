@@ -75,7 +75,11 @@ Work's reader never awaits another service. Only Work [tracks](../../src/Daoris.
 copy leases and the [calls](../../src/Daoris.Work/Calls.cs) it owes to Copies, Runtime or
 Delivery. A copy, offer, clearance or retry leaves the board order and history unchanged
 unless Work adds a note. A new staffing failure reason gets a note alongside the retry.
-The watch orders dispatch behind earlier stops.
+After a commit, Work reads its watch through the last change before serving another call.
+Delivery can record a check between a request and Work's commit. Folding both on the watch
+keeps the check, steering notes and subtree revisions in the same order as Home and replay.
+Calls, settlements and dispatches encountered along the way keep their inbox order, so a
+queued stop still runs before the dispatch it cancels.
 Only a call the watch already deferred for helpers goes out on the last helper's close. The
 reader takes answers and kernel notices in bus order while the claim renews beside it.
 A refusal, timeout, unread request or failed send leaves the call owed. Work records
@@ -143,7 +147,10 @@ If the start already succeeded, send the stop to its new holder.
 
 Pause uses the same stop and records a hold that survives replay. Keep the underlying status,
 dependencies and directions. Allow notes and new directions during the hold. Resume can lift a
-hold after the writer and any cancellation have settled. A stopped session has lost its lease,
+hold after the writer, its helpers and any cancellation have settled. While helpers still use
+the checkout, omit that task from Resume and withhold Claim. Other eligible tasks in the
+subtree can resume. The last helper's close updates the affected subtree revisions.
+A stopped session has lost its lease,
 so a ready task that had a writer or pending claim gets a fresh automatic start. Each staffing
 fact supplies a separate claim number even within one subtree. Idle tasks and unfinished waits
 still need a claim when ready. Stop releases the hold without restarting.

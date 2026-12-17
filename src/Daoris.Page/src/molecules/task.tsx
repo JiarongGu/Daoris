@@ -1,13 +1,13 @@
 import { useLayoutEffect, useRef } from "react";
 import type { Row } from "../gen/views.ts";
 import type { Store } from "../core/store.ts";
-import type { Draft } from "../core/press.ts";
+import type { Destination, Draft } from "../core/press.ts";
 import { pressLabel, say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
 import { Button } from "../atoms/button.tsx";
 import { Choice, Field } from "../atoms/field.tsx";
 import { Paragraph, Text } from "../atoms/text.tsx";
-import { Feedback } from "./press.tsx";
+import { Feedback, OperationFeedback } from "./press.tsx";
 import { Fold } from "./facts.tsx";
 
 export function RoleField({ store, value, edit, submit }: {
@@ -18,23 +18,27 @@ export function RoleField({ store, value, edit, submit }: {
 }
 
 export function Requirements({ store, row, destination }: {
-  store: Store; row: string; destination: Pick<Draft, "repository" | "folder" | "branch">;
+  store: Store; row: string; destination: Destination;
 }) {
   const { actions } = store;
   const { repository, folder, branch } = destination;
-  const operation = actions.operation(row, "requirements");
-  const input = operation?.request.payload as Draft | undefined;
-  const same = input && input.repository === repository && input.folder === folder && input.branch === branch;
-  const reading = same && operation?.reply?.inherited;
+  const { current, outstanding, busy } = actions.requirements(row, destination);
+  const reading = current?.reply?.inherited;
   return <Box layout="stack">
     <Box layout="toolbar">
-      <Button disabled={!folder || !repository || !branch || actions.busy(row, "requirements")}
+      <Button disabled={!folder || !repository || !branch || busy}
         onClick={() => void actions.run(row, 0, "requirements", { repository, folder, branch }, undefined, "independent")}>
         {pressLabel("requirements")}
       </Button>
       <Text tone="caption">{ui("tasks.inherits")}</Text>
     </Box>
-    {same && <Feedback actions={actions} row={row} names={["requirements"]} />}
+    <OperationFeedback actions={actions} operation={current} />
+    {outstanding.map(operation => {
+      const prior = operation.request.payload as Destination;
+      return <OperationFeedback key={operation.request.operationId} actions={actions} operation={operation}>
+        <Text>{prior.repository} · {prior.folder} · {prior.branch}</Text>
+      </OperationFeedback>;
+    })}
     {reading && <Box layout="stack" tone="accent" padding="start">
       <Text tone="muted">{branch} · {reading.head}</Text>
       {!reading.checks.length && <Text>{ui("tasks.noChecks")}</Text>}
@@ -79,13 +83,13 @@ function Split({ store, draft, edit, row }: { store: Store; draft: Draft; edit: 
 function WaitFor({ store, row, names = [], choose, existing }: {
   store: Store; row: Row; names?: string[]; choose: (tasks?: string[]) => void; existing?: boolean;
 }) {
-  const others = [...store.read().rows.values()].filter(r => r.task?.repository === row.task!.repository && (!existing || r.id !== row.id));
+  const { rows } = store.read();
   return <>
     {existing && <Text tone="soft">{ui("tasks.children")}</Text>}
-    <Box layout="toolbar">{others.map(other => {
-      const id = other.id.slice(5), selected = names.includes(id);
+    <Box layout="toolbar">{row.task!.targets.map(id => {
+      const selected = names.includes(id);
       return <Button key={id} variant={selected ? "primary" : "default"} aria-current={selected}
-        onClick={() => choose(selected ? names.length === 1 ? undefined : names.filter(n => n !== id) : [...names, id])}>{other.text}</Button>;
+        onClick={() => choose(selected ? names.length === 1 ? undefined : names.filter(n => n !== id) : [...names, id])}>{rows.get("task/" + id)?.text}</Button>;
     })}</Box>
   </>;
 }
@@ -112,6 +116,10 @@ export function TaskActions({ row, store }: { row: Row; store: Store }) {
       return;
     }
     const offer = task!.steering?.find(s => s.action === action);
+    if (offer && name === action) {
+      actions.edit(id, { tree: task!.revision, subtree: !offer.single || draft.subtree }, action);
+      return;
+    }
     const child = { title: "", brief: "", role: task!.role };
     edit({ kind: action, tree: offer && task!.revision, subtree: offer && !offer.single,
       parts: action === "split" ? [child, child] : undefined, text: "", tasks: [], ordered: false });

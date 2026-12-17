@@ -191,6 +191,7 @@ public sealed class ViewService : IDisposable
                 return;
             }
             var fact = SessionFact.Read(read.Message.Message);
+            if (board.Observe(fact, read.Message.Seq) is { } released) RefreshControls(released);
             var observation = new Observation(fact, position, read.Message.Seq, read.Message.Message.Re, at);
             void Update(string id)
             {
@@ -236,29 +237,43 @@ public sealed class ViewService : IDisposable
                 task.After is { } after ? new("views.task.after", new Dictionary<string, string> { ["task"] = Name(after) }) : null,
                 wait, prior?.Task, entry),
         };
+        RefreshControls(task);
+    }
+
+    // Capacity can change without a record write. Its paint must outrank the
+    // last one, while the revision sent back to Work stays on the record.
+    long TaskVersion(string id) => Math.Max(position, (sent.GetValueOrDefault(id)?.Version ?? 0) + 1);
+
+    void RefreshControls(BoardItem task)
+    {
         for (BoardItem? item = task; item != null; item = item.Parent is { } p ? board[p] : null)
         {
             var row = tasks[$"task/{item.Id}"];
-            var steering = board.Choices(item).ToArray();
             tasks[row.Id] = row with
             {
                 Children = [.. item.Children.Select(child => $"task/{child}")],
-                Version = position, At = at,
-                Task = row.Task! with { Revision = item.Version, Steering = steering },
-                Acts = [.. Board.Actions(item), .. steering.Select(s => s.Action)],
+                Version = TaskVersion(row.Id), At = at,
+                Task = row.Task! with { Revision = item.Version, Steering = [.. board.Choices(item)] },
             };
         }
     }
 
-    Row WithBlockers(Row row)
+    Row WithControls(Row row)
     {
         var item = board[row.Id[5..]];
         var header = item.LastSession is { } id ? headers.GetValueOrDefault(id) : null;
-        var blockers = Board.Blockers(item, header?.Current, header?.Row.Evidence.Close?.Failed,
-            header is null ? [] : receipts.OpenFor(header.Current.Id))
-            .Select(b => new BoardBlocker(new($"tasks.wait.{b.Kind}"), b.Target, b.Text, b.Next)).ToArray();
-        if (row.Task!.Blockers.SequenceEqual(blockers)) return row;
-        return tasks[row.Id] = row with { Version = position, Task = row.Task with { Blockers = blockers } };
+        var blockers = Board.Blockers(item, header?.Row.Evidence.Close?.Failed)
+            .Select(b => new BoardBlocker(new(b.Key), b.Target, b.Text, null))
+            .Concat(header is not null && item.Holder is not null ? header.Blockers(receipts.OpenFor(header.Current.Id)) : []).ToArray();
+        var targets = board.Targets(item);
+        var task = row.Task!;
+        string[] actions = [.. board.Actions(item), .. task.Steering.Select(s => s.Action)];
+        if (row.Acts.SequenceEqual(actions) && task.Blockers.SequenceEqual(blockers) && task.Targets.SequenceEqual(targets)) return row;
+        return tasks[row.Id] = row with
+        {
+            Version = TaskVersion(row.Id), Task = task with { Blockers = blockers, Targets = targets },
+            Acts = actions,
+        };
     }
 
     public SnapshotMsg Open(OpenRequest request)
@@ -347,12 +362,12 @@ public sealed class ViewService : IDisposable
             if (tasks.Count > 0)
             {
                 rows.Add(Group("board", "board", [.. board.Roots.Select(t => $"task/{t.Id}")], Words.Number("views.board", tasks.Count)));
-                rows.AddRange(tasks.Values.Select(WithBlockers));
+                rows.AddRange(tasks.Values.Select(WithControls));
             }
         }
         else
             rows.AddRange(tasks.Values.Select(row => assignments.GetValueOrDefault(request.Place) == row.Id
-                ? WithBlockers(row) : row with { Task = null, Children = [] }));
+                ? WithControls(row) : row with { Task = null, Children = [], Acts = [] }));
         if (request.Place == "settings")
         {
             if (settings is not null) children.Add(settings.Id);

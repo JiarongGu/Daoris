@@ -293,6 +293,8 @@ and line, or choose a folder and name the repository and branch. Give the task a
 brief. Role suggestions come from the loaded settings. Preview the role in the task's scope.
 Preview requirements calls Work's `act.requirements@1`. Copies reads the committed destination
 and Delivery expands each declared reading. Changing the destination hides the old preview.
+If a request failed and can be retried, keep Retry and Discard beside the original repository,
+folder and branch. A new destination can be previewed independently.
 Delivery reads the declaration again when checking a submission.
 
 | Piece | Behaviour |
@@ -301,12 +303,14 @@ Delivery reads the declaration again when checking a submission.
 | Treegrid | Follow Work's root and split order. Filter by title, repository, state, role or holder and keep the ancestors of each match. Up and Down move by visible row, Home and End go to the ends. Left collapses children or visits the parent. Right expands or enters the first child. Enter toggles details. Tab reaches links and compact actions. Leave composing keys and field navigation alone. Use the shared reduced-motion timing. |
 | Links | Show the destination, checks passed and total, predecessor, holder and resolved cast. Follow a blocker to its task, decision or session. Ctrl+K and the session's board link reveal the row even under a collapsed parent or filter. A released session retains its task link. A failed start keeps its explanation beside the role. |
 | Split and wait | Add or remove children in the desired order. Choose independent or ordered siblings. Each child may also wait for existing tasks. A cyclic split keeps the whole draft and creates no children. For an existing task select named waits or leave the list empty for all direct children. A wake removes the satisfied blockers. |
-| Steer | Choose Pause, Resume, Stop or Re-brief. Review the effect and choose one task or the subtree with the affected count before Confirm. Escape cancels and returns focus. A changed tree invalidates the preview. A race leaves the winning notes and the current state visible. |
+| Steer | Choose Pause, Resume, Stop or Re-brief. Review the effect and choose one task or the subtree with the affected count before Confirm. Escape cancels and returns focus. A changed tree invalidates the preview. A race leaves the winning notes and the current state visible. Choose Re-brief again to refresh the preview while keeping the words and scope. |
 | Recovery | During replay and refresh keep the last picture. Distinguish an empty board, no matches, a pending act, a refusal and an uncertain reply. Retry with the original operation id. Keep the draft on refusal. |
 
-The [board](../../src/Daoris.Work/Controls.cs) supplies available acts, targets and waits from
-task transitions, the last holding session and unanswered cards. Views updates those links even
-when no task fact arrived. Page draws them with the [treegrid](../../src/Daoris.Page/src/atoms/treegrid.tsx).
+The [board](../../src/Daoris.Work/Controls.cs) supplies available acts and the same wait targets
+Work accepts for a split or a named wait. It shows when helpers still hold the checkout.
+Views links unanswered cards and uses the [session header](../../src/Daoris.Views/SessionHeader.cs)
+for the holder's wait, including exit and capacity updates between task facts.
+Page draws these links with the [treegrid](../../src/Daoris.Page/src/atoms/treegrid.tsx).
 Apply the [revision check](../entries/orca-index.md#permissions-asks-and-approvals) to the selected
 tree in Work. Its ordered facts already supply both the revision and the result. The
 [steering rules](49-layer-5.md#splits-waits-and-steering) explain how an interrupted writer restarts.

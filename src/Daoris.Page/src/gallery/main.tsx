@@ -72,7 +72,7 @@ async function draw(id: string, theme: string, lang: string) {
   if (id === "task-steer") store.actions.edit("task/2", { kind: "redirect", subtree: true, tree: 18, text: "Use the dates in the log." });
   if (id === "task-split") store.actions.edit("task/2", { kind: "split", ordered: true, parts: [
     { title: "Frost", role: "writer", brief: "Add the first frost." },
-    { title: "Update", role: "reviewer", brief: "Check the changes.", tasks: ["2"] },
+    { title: "Update", role: "reviewer", brief: "Check the changes.", tasks: ["4"] },
   ] });
   if (store.read().status?.ready && store.read().refusal) throw new Error("Could not open the fixture.");
   root.render(<Window store={store} />);

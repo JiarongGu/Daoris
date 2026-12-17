@@ -44,26 +44,21 @@ public sealed partial class WorkService
 
     string[] Outstanding(BoardItem task, string[] ids)
     {
-        // An ordered sibling and a named wait are edges in the same graph.
-        var next = new Stack<string>(ids);
-        var seen = new HashSet<string>();
-        while (next.TryPop(out var id))
+        var targets = board.Targets(task);
+        foreach (var id in ids)
         {
-            if (!seen.Add(id)) continue;
-            if (id == task.Id) throw new Refusal("The task would wait on itself.", "cycle");
-            if (board.Find(id) is not { } other || other.Repository != task.Repository)
+            if (targets.Contains(id)) continue;
+            if (board.Find(id)?.Repository != task.Repository)
                 throw new Refusal($"No task {id} on this board.");
-            foreach (var dependency in other.WaitingFor) next.Push(dependency);
-            // A parent also needs every child to settle before it can finish.
-            if (!other.Settled)
-                foreach (var child in other.Children)
-                    if (!board[child].Settled) next.Push(child);
+            throw new Refusal("The task would wait on itself.", "cycle");
         }
         return ids.Where(id => !board[id].Settled).ToArray();
     }
 
     static Message WaitFor(string id, IEnumerable<string> remaining) =>
         new(Waiting, id) { Body = JsonSerializer.Serialize(remaining, Wire) };
+
+    static Refusal HelpersBusy() => new("Wait for the helpers to finish.", "settling");
 
     Task SteerAsync(Read read, BoardItem task, string action, JsonElement input)
     {
@@ -72,9 +67,9 @@ public sealed partial class WorkService
         var body = JsonSerializer.Serialize(note, Wire);
         var targets = subtree ? board.Tree(task) : [task];
         var changes = targets.Where(t => t.Accepts(action)).Select(t => new Message(Noted, t.Id) { Body = body }).ToArray();
-        if (changes.Length == 0) throw new Refusal("There is no matching task to steer.", "changed");
-        if (action == "resume" && changes.Any(c => writers.ContainsKey(c.Subject)))
-            throw new Refusal("Wait for the helpers to finish.", "settling");
+        if (changes.Length == 0)
+            throw action == "resume" && targets.Any(t => t.Paused && t.Settling)
+                ? HelpersBusy() : new Refusal("There is no matching task to steer.", "changed");
         return AnswerAsync(read, changes.Select(board.After), changes);
     }
 
@@ -115,9 +110,8 @@ public sealed partial class WorkService
             else if (note.Action == "redirect" && !task.Stopping)
             {
                 yield return Offer(task.Id, holder, note.Text);
-                foreach (var (session, family) in families)
-                    if (family.Root == holder && session != holder)
-                        yield return Offer(task.Id, session, note.Text);
+                foreach (var session in board.Helpers(holder))
+                    yield return Offer(task.Id, session, note.Text);
             }
         }
         if (change.Kind is not (Changed or Returned) || board.After(change) is not { Settled: true } ended) yield break;

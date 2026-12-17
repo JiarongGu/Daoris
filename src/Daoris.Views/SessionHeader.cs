@@ -34,7 +34,7 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
     SessionFact.Closed? close;
     Cast? resolved;
     AttemptHashes? hashes;
-    Row? painted;
+    (Row Row, Words? Wait)? painted;
 
     public readonly LinkedListNode<string> Link = new(start.Session);
     public Session Current => latest.Session;
@@ -62,7 +62,8 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
 
     // A burst of fragments can change the session many times before the next paint.
     // Read its preview and guards once for the version the person actually sees.
-    public Row Row => painted ??= Compose();
+    (Row Row, Words? Wait) Header => painted ??= Compose();
+    public Row Row => Header.Row;
 
     public bool RefreshRoom()
     {
@@ -72,10 +73,11 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
         return true;
     }
 
-    Words Detail(Session session, SessionFact.Waiting? limit)
+    Words? Wait(Session session, SessionFact.Waiting? limit)
     {
         if (session.ExitWait) return Words.ExitWait;
         if (limit is not null) return Words.Waiting(limit);
+        if (session.State is not (SessionState.WaitingOnPerson or SessionState.Queued)) return null;
         if (session.State != SessionState.Queued || !waiting.TryGetValue(session.Id, out var room))
             return new($"views.state.{session.State}");
         var scale = room.Reading == "memory" ? 1 << 20 : 1;
@@ -86,10 +88,11 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
         });
     }
 
-    Row Compose()
+    (Row, Words?) Compose()
     {
         var (session, version, at, source) = latest;
         var wait = session.ExitWait ? null : session.LimitWait;
+        var reason = Wait(session, wait);
         var evidence = source with
         {
             Request = start, Close = close, Why = session.Why, Waiting = session.Limits.Wait,
@@ -97,7 +100,7 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
             Resolved = resolved, ProfileHash = hashes?.ProfileHash, GivenHash = hashes?.GivenHash,
             Opening = session.Resident ? session.Runs[^1] : null,
         };
-        return new($"session/{session.Id}", "session", version, new("views.session"), since, at, evidence)
+        return (new($"session/{session.Id}", "session", version, new("views.session"), since, at, evidence)
         {
             Text = Navigation.Name ?? start.Brief,
             Navigation = Navigation,
@@ -108,7 +111,7 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
                 SessionState.Done or SessionState.Failed or SessionState.Stopped => SessionSection.Earlier,
                 _ => SessionSection.Active,
             },
-            Detail = Detail(session, wait),
+            Detail = reason ?? new($"views.state.{session.State}"),
             Until = wait?.Next,
             Limit = wait,
             Queue = [.. PendingInput.States(session).Select(input =>
@@ -117,6 +120,20 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
                 return new PendingInput(entry.N, entry.Text, Words.Author(entry.Kind, entry.From), input.State);
             })],
             Acts = [.. SessionActs.Offered(session)],
-        };
+        }, reason);
+    }
+
+    public IEnumerable<BoardBlocker> Blockers(IEnumerable<long> asks)
+    {
+        var asked = false;
+        foreach (var ask in asks)
+        {
+            asked = true;
+            yield return new(new("tasks.wait.ask"), $"ask/{ask}", null, null);
+        }
+        var (row, reason) = Header;
+        var person = row.Section == SessionSection.NeedsYou;
+        if (reason is not null && !(person && asked))
+            yield return new(reason, row.Id, person ? row.Evidence.Why : row.Limit?.Account, row.Until);
     }
 }

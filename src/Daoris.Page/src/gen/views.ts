@@ -457,6 +457,7 @@ export interface BoardTask {
   revision: number;
   role: string;
   steering: Steer[];
+  targets: string[];
   workspace?: string;
 }
 

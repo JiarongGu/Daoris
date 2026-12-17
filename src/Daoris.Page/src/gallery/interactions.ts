@@ -13,6 +13,9 @@ export const checks = {
 
 async function split() {
   const task = document.querySelector('[data-row="task/2"]')!;
+  const targets = [...task.querySelectorAll("button[aria-current]")];
+  if (!targets.some(b => b.textContent.includes("(#4)")) || targets.some(b => b.textContent.includes("(#2)")))
+    throw Error("The split did not follow the offered wait targets");
   await click(button(ui("tasks.addChild"), task));
   if (task.querySelectorAll("textarea").length !== 3) throw Error("The split lost a child");
   await click(button(ui("roles.remove"), task));

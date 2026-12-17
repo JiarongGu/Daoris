@@ -236,7 +236,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     }
     if (!selected && (state === "board" || state.startsWith("task-"))) {
       const task = { repository: "garden", role: "reviewer", notes: [], branch: "main", folder: "/work/garden",
-        revision: 18, passed: 0, steering: [], blockers: [] };
+        revision: 18, passed: 0, steering: [], blockers: [], targets: [] };
       const splitting = state === "task-split";
       const steering = ["pause", "stop", "redirect"].map(action => ({ action, single: true, count: 5 }));
       const acts = ["note", "split", "wait", ...steering.map(s => s.action)];
@@ -247,6 +247,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
           acts: splitting ? acts : ["note", "pause", "stop", "redirect"],
           state: { key: splitting ? "views.task.working" : "views.task.waiting" }, detail: holder,
           task: { ...task, revision, brief: "Check the planting dates against the weather log.", holder: "session/7", steering,
+            targets: splitting ? ["4", "3", "5", "6", "1"] : [],
             blockers: splitting ? [] : [{ words: { key: "tasks.wait.task" }, target: "task/4" }, { words: { key: "tasks.wait.task" }, target: "task/3" }],
             notes: [...(revision > 18 ? [{ action: { key: "views.task.redirect" }, author: { key: "views.entry.message" }, text: "Check the frost dates." }] : []),
               { action: { key: "views.task.redirect" }, author: { key: "views.entry.message" }, text: "Keep the greenhouse dates." },
@@ -273,9 +274,9 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
         row("task/5", "task", { text: "Weather report (#5)", state: { key: "views.task.working" },
           detail: { key: "views.entry.session", args: { name: "4" } },
           task: { ...task, role: "writer", holder: "session/4", brief: "Record the frost dates.",
-            blockers: [{ words: { key: "tasks.wait.limit" }, target: "session/4", text: "team", next }] } }),
+            blockers: [{ words: sessions.find(s => s.id === "session/4")!.detail!, target: "session/4" }] } }),
         row("task/6", "task", { text: "Harvest log (#6)", state: { key: "views.task.ready" }, acts: ["claim", ...acts],
-          task: { ...task, role: "builder", brief: "Record the harvest.", steering: steering.map(s => ({ ...s, count: 1 })),
+          task: { ...task, role: "builder", brief: "Record the harvest.", targets: ["4", "3", "5", "1"], steering: steering.map(s => ({ ...s, count: 1 })),
             blockers: [{ words: { key: "tasks.wait.failed" }, target: "session/1", text: "No account ready for Orchard" }] } }),
         row("task/1", "task", { text: "Irrigation log (#1)", state: { key: "views.task.done" },
           task: { ...task, brief: "Document the missed readings from last week.", retrospective: { key: "views.record.retrospective" },

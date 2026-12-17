@@ -112,8 +112,6 @@
   "tasks.settling": "Wait for the helpers to finish.",
   "tasks.wait.task": "Waiting for",
   "tasks.wait.ask": "Decision needed",
-  "tasks.wait.limit": "Account limit · next attempt",
-  "tasks.wait.queued": "Queued for capacity",
   "tasks.wait.person": "Waiting for you",
   "tasks.wait.failed": "Last session failed",
   "tasks.wait.retry": "Retrying staffing",

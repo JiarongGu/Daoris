@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using Daoris.Delivery;
 using Daoris.Kernel;
 using Daoris.Records;
+using Daoris.Runtime;
 using static Daoris.Work.WorkService;
 
 namespace Daoris.Work;
@@ -20,13 +21,14 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
     internal bool RestartWriter { get; init; }
     public string? LastSession { get; internal init; }
     internal string? RetryReason { get; init; }
+    internal bool Settling { get; init; }
     public string DisplayState => Paused ? "paused" : Status;
     internal bool Editable => !Paused && Status is "ready" or "working";
-    internal bool Claimable => !Paused && Status is "ready" or "readyToLand" or "person";
+    internal bool Claimable => !Paused && !Settling && Status is "ready" or "readyToLand" or "person";
     internal bool Accepts(string action) => !Settled && ReturnTo is null && action switch
     {
         "pause" => !Paused && Status != "abandoned",
-        "resume" => Paused && Holder is null && Status is not ("staffing" or "checking"),
+        "resume" => Paused && !Settling && Holder is null && Status is not ("staffing" or "checking"),
         "stop" or "redirect" => true,
         _ => false,
     };
@@ -59,6 +61,22 @@ public sealed partial class Board
     public BoardItem this[string id] => items[id];
     internal IEnumerable<BoardItem> All => items.Values;
     internal BoardItem? Find(string id) => items.GetValueOrDefault(id);
+
+    // A helper can outlive its parent. Keep its root until its own close, including
+    // helpers started before the writer's claim made it onto the board.
+    readonly Dictionary<string, string> helpers = [];
+    internal string RootOf(string session) => helpers.GetValueOrDefault(session, session);
+    internal IEnumerable<string> Helpers(string root) => helpers.Where(h => h.Value == root).Select(h => h.Key);
+
+    public BoardItem? Observe(SessionFact fact, long version)
+    {
+        if (fact is SessionFact.Requested { Parent: { } parent })
+            helpers.Add(fact.Session, RootOf(parent.Session));
+        if (fact is not SessionFact.Closed || !helpers.Remove(fact.Session, out var root) || helpers.ContainsValue(root))
+            return null;
+        var released = All.FirstOrDefault(t => t.Settling && t.LastSession == root);
+        return released is null ? null : Update(released with { Settling = false }, version);
+    }
 
     internal IEnumerable<BoardItem> Tree(BoardItem root)
     {
@@ -157,11 +175,24 @@ public sealed partial class Board
         // A single Resume can fund several starts. Delivery keys its jobs by
         // claim alone, so each writer needs its own staffing fact's sequence.
         if (change is { Kind: Staffing, Text: "resume" }) next = next with { Claim = version };
-        if (ReferenceEquals(next, Find(change.Subject))) return next;
-        var task = items[change.Subject] = next with { Version = version };
+        var prior = Find(change.Subject);
+        if (ReferenceEquals(next, prior)) return next;
+        if (prior is null || prior.WaitingFor != next.WaitingFor || prior.Settled != next.Settled)
+        {
+            dependents = null;
+            targets.Clear();
+        }
+        if (prior?.Holder is { } holder && next.Holder is null)
+            next = next with { Settling = helpers.ContainsValue(holder) };
+        return Update(next, version, change.Kind == Opened);
+    }
+
+    BoardItem Update(BoardItem next, long version, bool opened = false)
+    {
+        var task = items[next.Id] = next with { Version = version };
         // A record question can select just the child.
         if (task.Parent is not { } id || !items.ContainsKey(id)) return task;
-        if (change.Kind == Opened)
+        if (opened)
             items[id] = items[id] with { Children = items[id].Children.Add(task.Id) };
         // Every ancestor is a selectable subtree. A change below it invalidates
         // an earlier steering preview, even if the list of children is unchanged.

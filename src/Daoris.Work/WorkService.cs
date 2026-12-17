@@ -30,21 +30,10 @@ public sealed partial class WorkService
     {
         var service = new WorkService(new(handle, clock, lease, TimeSpan.FromMilliseconds(100)));
         const string watch = "work.facts";
-        service.replayThrough = await service.writes.RetryAsync(() => handle.DeclareAndJoinAsync(watch,
+        service.historyThrough = await service.writes.RetryAsync(() => handle.DeclareAndJoinAsync(watch,
             [.. Board.Watched, .. DispatchFacts, .. ReaderFacts, .. RepositoryMap.Watched, CopiesService.Take, Start], fromStart: true, until), until);
-        while (await handle.ReadThroughAsync(watch, service.replayThrough).WaitAsync(until) is { } read)
-        {
-            var message = read.Message.Message;
-            if (RepositoryMap.Watched.Contains(message.Kind)) { service.map.Apply(message); continue; }
-            if (service.ReadingFact(read, replay: true)) continue;
-            if (message.Kind is CopiesService.Take or Start) service.Remember(read.Message);
-            else if (Board.Watched.Contains(message.Kind) || DispatchFacts.Contains(message.Kind))
-            {
-                service.Fold(message, read.Message.Seq);
-                service.Track(message, read.Message.From);
-            }
-            else service.Observe(SessionFact.Read(message), read.Pos);
-        }
+        while (await handle.ReadThroughAsync(watch, service.historyThrough).WaitAsync(until) is { } read)
+            service.Apply(read, replay: true);
         service.attempts.Clear();
         // A staffing receipt stays open until the start. The task's staffing state
         // excludes a second claim without blocking edits or notes on the group.
@@ -52,43 +41,65 @@ public sealed partial class WorkService
         return service;
     }
 
-    // One reader orders claims and edits with the runtime's observations. Replay consumes
-    // Work facts from the watch. Live writes fold at commit, before even an already queued call.
+    // A commit must be visible to the next call, even if that call is already
+    // waiting. Read through the commit on the same watch as Delivery. Keep the
+    // work triggered by those reads in inbox order, especially Stop before dispatch.
+    readonly Queue<(Read Read, string? Settle)> inbox = [];
+    Task<Read?>? next;
+
+    void Apply(Read read, bool replay)
+    {
+        var message = read.Message.Message;
+        if (read.Receipt != 0) inbox.Enqueue((read, null));
+        else if (RepositoryMap.Watched.Contains(message.Kind)) map.Apply(message);
+        else if (ReadingFact(read, replay)) return;
+        else if (message.Kind is CopiesService.Take or Start)
+        {
+            if (replay) Remember(read.Message);
+        }
+        else if (Board.Watched.Contains(message.Kind) || DispatchFacts.Contains(message.Kind))
+        {
+            Fold(message, read.Message.Seq);
+            if (replay) Track(message, read.Message.From);
+            else if (message.Kind == DeliveryService.Finished) inbox.Enqueue((read, message.Subject));
+            else if (message.Kind is Staffing or Copied or Offered or Returning or Checking) inbox.Enqueue((read, null));
+        }
+        else if (Observe(SessionFact.Read(message), read.Pos, read.Message.Seq) is { } id && !replay)
+            inbox.Enqueue((read, id));
+    }
+
+    async Task<long> ReadOneAsync()
+    {
+        var read = await (next ??= Handle.ReadAsync()) ?? throw new ObjectDisposedException(nameof(Handle));
+        next = null;
+        Apply(read, replay: false);
+        return read.Message.Seq;
+    }
+
     public async Task RunAsync()
     {
         try
         {
             foreach (var seat in readings.Values) pending.Add(ReadAsync(seat));
             foreach (var task in board.All.ToArray()) await RecoverAsync(task);
-            Task<Read?>? next = null;
             while (true)
             {
-                next ??= Handle.ReadAsync();
-                if (pending.Count > 0 && await Task.WhenAny([next, .. pending]) is { } completed && completed != next)
+                if (!inbox.TryDequeue(out var item))
                 {
-                    pending.Remove(completed);
-                    if (completed is Task<Outcome> call) await FinishAsync(await call);
-                    else await completed;
+                    next ??= Handle.ReadAsync();
+                    if (pending.Count > 0 && await Task.WhenAny([next, .. pending]) is { } completed && completed != next)
+                    {
+                        pending.Remove(completed);
+                        if (completed is Task<Outcome> call) await FinishAsync(await call);
+                        else await completed;
+                    }
+                    else await ReadOneAsync();
                     continue;
                 }
-                if (await next is not { } read) break;
-                next = null;
+                var (read, settle) = item;
                 using var attachment = read.Attachment;
-                var message = read.Message.Message;
-                if (read.Receipt == 0)
-                {
-                    if (RepositoryMap.Watched.Contains(message.Kind)) { map.Apply(message); continue; }
-                    if (ReadingFact(read, replay: false)) continue;
-                    if (message.Kind is Requested or Closed or Became && Observe(SessionFact.Read(message), read.Pos) is { } id)
-                        await SettleAsync(id);
-                    else if (message.Kind is DeliveryService.Pinned or DeliveryService.Checked or DeliveryService.Landing or DeliveryService.Finished)
-                    {
-                        Fold(message, read.Message.Seq);
-                        if (message.Kind == DeliveryService.Finished) await SettleAsync(message.Subject);
-                    }
-                    else if (message.Kind is Staffing or Copied or Offered or Returning or Checking)
-                        await DispatchAsync(message.Subject, read.Message.Seq);
-                }
+                if (settle is not null) await SettleAsync(settle);
+                else if (read.Receipt == 0) await DispatchAsync(read.Message.Message.Subject, read.Message.Seq);
                 else if (!read.Request) await NoticeAsync(read);
                 else
                 {
@@ -104,6 +115,7 @@ public sealed partial class WorkService
         finally
         {
             closing.Cancel();
+            foreach (var item in inbox) item.Read.Attachment?.Dispose();
             foreach (var claim in claims.Values) claim.Stop();
             try { await Task.WhenAll(pending); }
             catch (OperationCanceledException) { }
@@ -223,7 +235,9 @@ public sealed partial class WorkService
                         throw new Refusal("Read the retrospective's source through record before submitting.");
                     change = new(Changed, id) { Body = Field("status") };
                     break;
-                case "claim" when task.Claimable && !writers.ContainsKey(id):
+                case "claim" when task.Settling:
+                    throw HelpersBusy();
+                case "claim" when task.Claimable:
                     await RecordAsync(new(Staffing, id) { Re = seq });
                     BeginClaim(id, read);
                     return;
@@ -302,8 +316,11 @@ public sealed partial class WorkService
             else throw new Refusal(refused.Reason ?? "Could not commit the task.");
             return;
         }
-        for (var i = 0; i < messages.Length; i++)
-            Fold(messages[i], sent[i].Seq);
+        if (messages.Length > 0)
+        {
+            var last = sent[messages.Length - 1].Seq;
+            while (await ReadOneAsync() != last) { }
+        }
         foreach (var id in stopped)
             if (board[id].Status == "staffing" && !InFlight(dispatch[id].Owed.Single()))
                 await UnstaffedAsync(board[id]);

@@ -27,6 +27,7 @@ public sealed record BoardTask(string Repository, string Role, string Brief, IRe
     public string? Holder { get; init; }
     public string? Predecessor { get; init; }
     public IReadOnlyList<Steer> Steering { get; init; } = [];
+    public IReadOnlyList<string> Targets { get; init; } = [];
     public IReadOnlyList<BoardBlocker> Blockers { get; init; } = [];
     public int Passed { get; init; }
     internal ImmutableList<BoardEvent> Events { get; init; } = [];

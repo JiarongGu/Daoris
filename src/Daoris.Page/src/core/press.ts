@@ -27,6 +27,7 @@ export type Draft = {
   reset?: boolean;
 };
 export type Invoke = (request: PressRequest) => Promise<PressReply>;
+export type Destination = Pick<Draft, "repository" | "folder" | "branch">;
 type ReadReport = Pick<PressRequest, "version" | "payload">;
 const mark = (report: ReadReport) => (report.payload as { mark?: number } | undefined)?.mark;
 
@@ -121,6 +122,19 @@ export class Actions {
     for (const op of this.operations.values())
       if (op.absent !== "replaced" && op.request.row === row && op.request.verb === verb) return op;
   }
+  // A retry belongs to its original checkout. Another line can be previewed
+  // independently, even while an earlier request still has no definite answer.
+  requirements(row: string, destination: Destination) {
+    let current: Operation | undefined;
+    const outstanding: Operation[] = [];
+    for (const op of this.operations.values()) {
+      if (op.request.row !== row || op.request.verb !== "requirements") continue;
+      const { repository, folder, branch } = op.request.payload as Destination;
+      if (repository === destination.repository && folder === destination.folder && branch === destination.branch) current = op;
+      else if (!definite(op.reply)) outstanding.push(op);
+    }
+    return { current, outstanding, busy: !!current && !definite(current.reply) };
+  }
   unconfirmed() {
     return [...this.operations.values()].filter(op => op.absent && op.reply && !definite(op.reply));
   }
@@ -214,7 +228,7 @@ export class Actions {
     // must neither hold up the next visit nor offer a retry back to it.
     if (verb === "select") for (const op of this.operations.values())
       if (op.request.verb === verb) this.replace(op);
-    const prior = this.operation(row, verb);
+    const prior = verb === "requirements" ? this.requirements(row, payload as Destination).current : this.operation(row, verb);
     if (prior && !definite(prior.reply) && verb !== "read") {
       if (verb !== "seen") return;
       // One press in flight per session. A fresh visit may have seen a newer
@@ -227,7 +241,10 @@ export class Actions {
       }
     }
     this.replace(prior);
-    if (row.startsWith("task/")) {
+    if (verb === "requirements") {
+      for (const op of this.operations.values())
+        if (op.request.row === row && op.request.verb === verb && definite(op.reply)) this.replace(op);
+    } else if (row.startsWith("task/")) {
       for (const op of this.operations.values())
         if (op.request.row === row && definite(op.reply)) this.replace(op);
     } else if (verb === "resume" || verb === "stop") this.replace(this.operation(row, verb === "resume" ? "stop" : "resume"));
