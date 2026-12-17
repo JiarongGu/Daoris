@@ -66,7 +66,7 @@ export function Shell({ screen, store, children }: { screen: Screen; store: Stor
     setDrawer(false);
     if (target?.startsWith("setting/") || target === "accounts" || target === "roles" || target === "permissions") {
       store.actions.edit("settingsSearch", { text: "", kind: target.startsWith("setting/") ? "" : target });
-      if (target === "accounts") void store.inspect("machine");
+      if (target === "accounts") void store.editor.inspect("machine");
     }
     setFocus("main");
     if (await store.open({ place: next }) && target) setFocus(target);

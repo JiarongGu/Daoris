@@ -52,12 +52,12 @@ export function ScopeTabs({ store, view, children }: {
   const choose = (scope: string) => {
     create(undefined);
     rename("");
-    void store.inspect(scope);
+    void store.editor.inspect(scope);
   };
   const open = () => {
     if (!name.trim()) return;
     create(undefined);
-    void store.inspect({ scopeKind: kind, name: name.trim() });
+    void store.editor.inspect({ scopeKind: kind, name: name.trim() });
   };
   return <>
     <Tabs panel="scope" label={ui("settings.scope")} value={kind} options={scopes.map(g => g.kind)} display={scopeLabel}
@@ -74,7 +74,7 @@ export function ScopeTabs({ store, view, children }: {
         {!creating && workspaces.length > 0 &&
           <Choice label={ui("workspace")} options={["", ...workspaces]}
             display={s => s || ui("settings.automatic")} value={view.workspace ?? ""}
-            edit={s => void store.inspect(selected.id, s || undefined)} />}
+            edit={s => void store.editor.inspect(selected.id, s || undefined)} />}
         {!creating && canCreate &&
           <Button onClick={() => { rename(""); create(kind); }}>{ui("settings.new")}</Button>}
       </Box>
@@ -95,13 +95,13 @@ export function SettingDraft({ store, view, item, close, children }: {
   const busy = actions.busy("settings", "write");
   const conflict = draft.replaces !== view.hash;
   const changed = draft.revision !== view.revision;
-  const edit = (text: string) => actions.edit("settings", { text });
+  const edit = (text: string) => store.editor.edit({ text });
   const role: RoleCast | undefined = useMemo(() => draft.kind === "cast" ? JSON.parse(draft.text) : undefined, [draft.kind, draft.text]);
   const verdicts = useCasting(store, role);
   if (!draft.scope) return null;
   if (draft.scope !== view.selected.id) return <Box layout="toolbar">
     <Text tone="warning">{ui("settings.draft")}</Text>
-    <Button onClick={() => void store.inspect(draft.scope, draft.workspace)}>{draft.scope}</Button>
+    <Button onClick={() => void store.editor.inspect(draft.scope, draft.workspace)}>{draft.scope}</Button>
   </Box>;
   return <Box layout="panel" tone="accent" data="draft">
     <Text tone="strong">{ui("settings.draft")} · {item?.title ?? draft.key ?? scopeName(view.selected)}</Text>
@@ -125,7 +125,7 @@ export function SettingDraft({ store, view, item, close, children }: {
       <Text tone="notice">{ui("settings.conflict")}</Text>
       <Text tone="strong">{ui(view.hash ? "settings.disk" : "settings.missing")}</Text>
       <Paragraph lines>{view.text}</Paragraph>
-      {!changed && !view.repairAtSource && <Button disabled={busy} onClick={() => actions.edit("settings", { replaces: view.hash, source: sourceText(view) })}>
+      {!changed && !view.repairAtSource && <Button disabled={busy} onClick={() => store.editor.edit({ replaces: view.hash, source: sourceText(view) })}>
         {ui(draft.path ? "settings.rebase" : "settings.replace")}
       </Button>}
     </Box>}
@@ -134,7 +134,7 @@ export function SettingDraft({ store, view, item, close, children }: {
     <Box layout="actions">
       <Button disabled={busy} onClick={close}>{ui("discard")}</Button>
       <Button variant="primary" disabled={busy || conflict || changed || !!role && !verdicts?.every(v => v.canSave) || !store.read().status?.ready}
-        onClick={() => void actions.run("settings", store.read().rows.get("settings")!.version, "write")}>{ui("save")}</Button>
+        onClick={() => void store.editor.save()}>{ui("save")}</Button>
     </Box>
     <Feedback actions={actions} row="settings" names={["write"]} />
   </Box>;

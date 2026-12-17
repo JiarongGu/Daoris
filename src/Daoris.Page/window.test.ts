@@ -62,8 +62,8 @@ test("a superseded read cannot change the window and General applies before the 
   globalThis.requestAnimationFrame = () => 0;
   t.after(() => { bridge.dispose(); delete globalThis.requestAnimationFrame; delete globalThis.document; searchLanguage("en"); });
   const store = await connect();
-  const first = store.inspect("rooms/garden");
-  await store.inspect("machine");
+  const first = store.editor.inspect("rooms/garden");
+  await store.editor.inspect("machine");
   previous.resolve();
   await first;
   assert.equal(root.lang, "zh-Hans");
@@ -75,7 +75,7 @@ test("a superseded read cannot change the window and General applies before the 
 test("settings search and the palette show the same inherited and modified words in both languages", async t => {
   const store = fixture("settings", f => f());
   await store.open({ place: "settings" });
-  await store.inspect("workspaces/garden");
+  await store.editor.inspect("workspaces/garden");
   assert.ok(!navigation.find(store.read(), "Save settings").links.some(l => l.target === "write"));
   t.after(() => searchLanguage("en"));
   for (const [language, words] of [["en", "Modified"], ["zh-Hans", "已修改"]]) {
@@ -94,7 +94,7 @@ test("settings search and the palette show the same inherited and modified words
 
 test("a refused switch leaves both the visible scope and its workspace as the next save's refresh target", async () => {
   const gallery = fixture("settings", f => f());
-  await gallery.inspect("repositories/orchard", "garden");
+  await gallery.editor.inspect("repositories/orchard", "garden");
   const visible = gallery.read().settings!;
   const target = { scope: "repositories/orchard", workspace: "garden" };
   const reads = [];
@@ -107,12 +107,12 @@ test("a refused switch leaves both the visible scope and its workspace as the ne
       return { retryable: false, refusal: { words: { key: "views.denied" }, text: "invalid a/b" } };
     });
   await store.open({ place: "settings" });
-  await store.inspect(target.scope, target.workspace);
+  await store.editor.inspect(target.scope, target.workspace);
   assert.match(renderToStaticMarkup(createElement(Window, { store })), /<option value="field">field<\/option>/);
-  await store.inspect({ scopeKind: "workspace", name: "a/b" });
+  await store.editor.inspect({ scopeKind: "workspace", name: "a/b" });
   assert.equal(store.read().settings, visible);
   assert.match(await render(store, "en"), /invalid a\/b/);
-  await store.actions.run("settings", 1, "write");
+  await store.editor.save();
   assert.deepEqual(reads.at(-1), target);
 });
 
@@ -120,7 +120,7 @@ test("Permissions keeps the verdict beside its source and shows each recorded gr
   const store = fixture("settings-permissions", f => f());
   await store.open({ place: "settings" });
   store.actions.edit("settingsSearch", { kind: "permissions" });
-  await store.inspect("machine", undefined, { permissionRole: "builder", requestKind: "act.publish@1" });
+  await store.editor.inspect("machine", undefined, { permissionRole: "builder", requestKind: "act.publish@1" });
   for (const [language, verdict, revoked] of [["en", "Deny", "Revoked"], ["zh-Hans", "拒绝", "已撤销"]]) {
     store.actions.edit("settingsSearch", { key: "" });
     const rules = await render(store, language);
@@ -135,7 +135,7 @@ test("Permissions keeps the verdict beside its source and shows each recorded gr
 test("a grant still effective for another session shows that session and the reason", async () => {
   const store = fixture("settings-permissions", f => f());
   await store.open({ place: "settings" });
-  await store.inspect("machine", undefined, { permissionRole: "builder" });
+  await store.editor.inspect("machine", undefined, { permissionRole: "builder" });
   store.actions.edit("settingsSearch", { kind: "permissions", key: "history" });
   const receipt = [...store.read().rows.values()].find(r => r.receipt)!.receipt!;
   receipt.revocations = [];
@@ -149,7 +149,7 @@ test("a grant still effective for another session shows that session and the rea
 test("history search uses the action as displayed in the current language", async () => {
   const store = fixture("settings-permissions", f => f());
   await store.open({ place: "settings" });
-  await store.inspect("machine", undefined, { permissionRole: "builder" });
+  await store.editor.inspect("machine", undefined, { permissionRole: "builder" });
   const receipt = [...store.read().rows.values()].find(r => r.receipt)!.receipt!;
   for (const [language, key, text] of [["en", "door.ask", "Ask a question"], ["zh-Hans", "door.helper", "启动助手"]]) {
     receipt.card.action = { key };
@@ -163,7 +163,7 @@ test("history search uses the action as displayed in the current language", asyn
 test("All, Roles and Edit file keep the revision they started with when only the inherited declaration changes", async () => {
   const store = fixture("settings-permissions", f => f());
   await store.open({ place: "settings" });
-  await store.inspect("workspaces/garden", undefined, { permissionRole: "builder" });
+  await store.editor.inspect("workspaces/garden", undefined, { permissionRole: "builder" });
   const view = store.read().settings!;
   const cell = view.settings.find(r => r.key === "roles.builder.doors.publish")!;
   assert.ok(cell.path);
@@ -174,7 +174,7 @@ test("All, Roles and Edit file keep the revision they started with when only the
     view.revision = "exact";
     view.excluded = [{ file: view.selected.file, path: "plugins.garden.rules", value: '{"act.pick@1":false}' }];
     const draft = change(view, kind === "permissions" ? undefined : cell);
-    store.actions.edit("settings", draft);
+    store.editor.edit(draft);
     assert.equal(draft.revision, "exact");
     const editing = markup();
     assert.match(editing, /<textarea/);
@@ -183,16 +183,16 @@ test("All, Roles and Edit file keep the revision they started with when only the
     const stale = markup();
     assert.match(stale, /Discard this draft/);
     assert.match(stale, /<button[^>]*disabled[^>]*>Save<\/button>/);
-    store.actions.discardSetting();
+    store.editor.discard();
   }
 });
 
 test("a conflict shows exact disk text without a rounded version of the value", async () => {
   const store = fixture("settings", f => f());
   await store.open({ place: "settings" });
-  await store.inspect("machine");
+  await store.editor.inspect("machine");
   store.read().settings!.text = '{"doors":{"post": 9007199254740993}}';
-  store.actions.edit("settings", { scope: "machine", path: ["doors", "post"], replaces: "old", text: "{}" });
+  store.editor.edit({ scope: "machine", path: ["doors", "post"], replaces: "old", text: "{}" });
   const html = await render(store, "en");
   assert.match(html, /post&quot;: 9007199254740993/);
   assert.doesNotMatch(html, /9007199254740992/);
@@ -201,7 +201,7 @@ test("a conflict shows exact disk text without a rounded version of the value", 
 test("a watch refresh and a stale write keep the draft on its original hash and expose the newer text", async () => {
   let hash = "old";
   const gallery = fixture("settings", f => f());
-  await gallery.inspect("machine");
+  await gallery.editor.inspect("machine");
   const view = row("settings", "settings", { acts: ["read", "write"] });
   const store = new Store(async () => ({ status, snapshot: { place: "settings", seq: 1, rows: [view] } }),
     f => f(), context, async press => {
@@ -212,10 +212,10 @@ test("a watch refresh and a stale write keep the draft on its original hash and 
     });
   await store.open({ place: "workspace" });
   const draft = { scope: "machine", replaces: store.read().settings!.hash, text: "my draft" };
-  store.actions.edit("settings", draft);
+  store.editor.edit(draft);
   hash = "newer";
   store.receive({ stream: 1, change: { seq: 2, upsert: [{ ...view, version: 3 }], remove: [] } });
-  await store.actions.run("settings", 3, "write");
+  await store.editor.save();
   assert.deepEqual(store.actions.draft("settings"), draft);
   const html = await render(store, "en");
   for (const text of ["my draft", "newer", "stale hash"]) assert.ok(html.includes(text), text);

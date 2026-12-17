@@ -211,8 +211,9 @@ focus restoration and finding a value beneath an override.
 [Configuration](39-configuration.md#the-settings) supplies the scope choices, effective values and
 contributions. [Views](../../src/Daoris.Views/SettingsView.cs) passes Configuration's resolved settings
 through the generated contract, omitting the duplicate winner and separating protected text.
-The window's watch follows load and change for Map and rejections so an unchanged revision can
-refresh the editor. [SettingsEdit](../../src/Daoris.Views/SettingsEdit.cs) assembles row edits
+The [editor](../../src/Daoris.Page/src/core/settings.ts) keeps the draft through watch updates
+and refreshes the last accepted scope after each settled save, including refusals that leave the
+revision unchanged. [SettingsEdit](../../src/Daoris.Views/SettingsEdit.cs) assembles row edits
 against the draft's original text, retaining exact numbers in unrelated schemas. Only
 Configuration reads or writes settings files. Repository declarations stay in ordinary work.
 

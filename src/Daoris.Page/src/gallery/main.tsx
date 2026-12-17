@@ -47,10 +47,10 @@ async function draw(id: string, theme: string, lang: string) {
     if (["roles", "accounts"].includes(panel)) store.actions.edit("settingsSearch", { kind: panel });
     if (["permissions", "grants", "history"].includes(panel)) {
       store.actions.edit("settingsSearch", { kind: "permissions", key: panel === "history" ? "history" : "" });
-      await store.inspect(panel === "grants" ? "machine.grants" : "machine", undefined,
+      await store.editor.inspect(panel === "grants" ? "machine.grants" : "machine", undefined,
         { permissionRole: "builder", requestKind: panel === "permissions" ? "act.publish@1" : undefined });
-    } else await store.inspect(["settings-conflict", "settings-rejected"].includes(id) ? "workspaces/garden" : "machine");
-    if (id === "settings-conflict") store.actions.edit("settings", {
+    } else await store.editor.inspect(["settings-conflict", "settings-rejected"].includes(id) ? "workspaces/garden" : "machine");
+    if (id === "settings-conflict") store.editor.edit({
       scope: "workspaces/garden", replaces: "earlier", text: '{"version":1,"defaults":{"instructions":"夏天"}}',
     });
   }

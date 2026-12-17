@@ -1,6 +1,42 @@
-import type { ScopeChoice, SettingValue, ResolvedSetting, SettingsView } from "../gen/views.ts";
-import type { Draft } from "./press.ts";
+import type { ResolvedSetting, RoleCast, ScopeChoice, SettingValue, SettingsView } from "../gen/views.ts";
+import type { Actions, Draft, Invoke } from "./press.ts";
+import type { Screen } from "./store.ts";
 import { languageNames, say, ui } from "./translate.ts";
+
+export function settingsEditor(actions: Actions, invoke: Invoke, screen: () => Screen, install: (view: SettingsView) => void) {
+  const version = () => screen().rows.get("settings")?.version ?? 0;
+  function inspect(scope?: string | { scopeKind: string; name: string }, workspace?: string,
+    permissions?: { permissionRole: string; requestKind?: string }) {
+    // Only the installed reply owns the refresh target, including its workspace.
+    const current = screen().settings;
+    const target = scope === undefined ? { scope: current?.selected.id, workspace: current?.workspace }
+      : typeof scope === "string" ? { scope, workspace } : scope;
+    if (!permissions && actions.draft("settingsSearch").kind === "permissions")
+      permissions = { permissionRole: current?.permissions?.role ?? "", requestKind: current?.permissions?.request?.kind };
+    return actions.run("settings", version(), "read", { ...target, ...permissions }, reply => {
+      if (!reply.refusal && reply.settings) install(reply.settings);
+    });
+  }
+  function edit(patch?: Partial<Draft>) {
+    const busy = actions.busy("settings", "write");
+    if (patch || !busy) actions.edit("settings", patch, busy ? undefined : "write");
+  }
+  function save() {
+    const draft = actions.draft("settings");
+    return actions.run("settings", version(), "write", draft, reply => {
+      if (!reply.refusal && draft === actions.draft("settings")) actions.edit("settings");
+      // A stale refusal can arrive before the file watch. Refresh after every settled save.
+      void inspect();
+    });
+  }
+  // Each visible role and the draft have independent, replaceable reads.
+  async function casting(version: number, scope: string, workspace: string | undefined, value: RoleCast) {
+    const reply = await invoke({ row: "accounts", verb: "casting", operationId: crypto.randomUUID(), version,
+      payload: { scope, workspace, value } });
+    return reply.casting;
+  }
+  return { inspect, edit, discard: () => edit(), save, casting };
+}
 
 export const scopeLabel = (kind: string) => kind === "person" ? ui("settings.person") : say({ key: kind });
 export const scopeName = ({ kind, name, grants }: ScopeChoice) =>

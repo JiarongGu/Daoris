@@ -1,5 +1,5 @@
 import { IpcErrorCodes, ShenoraError } from "@shenora/react";
-import type { Permission, PressReply, PressRequest, RoleCast, Row } from "../gen/views.ts";
+import type { Permission, PressReply, PressRequest, Row } from "../gen/views.ts";
 
 export type Draft = {
   text: string;
@@ -26,6 +26,7 @@ export type Operation = {
   request: PressRequest;
   draft: Draft;
   reply?: PressReply;
+  settled?: (reply: PressReply) => void;
   nextRead?: ReadReport;
   destination?: string | null;
   // A hidden control may return. A replacement (such as a new take) has its own control.
@@ -82,11 +83,9 @@ export class Actions {
   private started: (id: string) => void;
   private listeners = new Set<() => void>();
   private revision = 0;
-  private settings: (reply: PressReply, verb: string) => void;
-  constructor(invoke: Invoke, started: (id: string) => void, settings = (_reply: PressReply, _verb: string) => {}) {
+  constructor(invoke: Invoke, started: (id: string) => void) {
     this.invoke = invoke;
     this.started = started;
-    this.settings = settings;
   }
   read = () => this.revision;
   subscribe = (listener: () => void) => {
@@ -102,16 +101,11 @@ export class Actions {
     if (!value) this.drafts.set(row, value = { text: "" });
     return value;
   }
-  edit(row: string, patch: Partial<Draft>) {
-    if (row === "settings" && !this.busy(row, "write")) this.replace(this.operation(row, "write"));
-    this.drafts.set(row, { ...this.draft(row), ...patch });
-    if (Object.keys(patch).some(key => key !== "text")) this.replace(this.operation(row, "preview"));
-    this.paint();
-  }
-  discardSetting() {
-    if (this.busy("settings", "write")) return;
-    this.drafts.delete("settings");
-    this.replace(this.operation("settings", "write"));
+  edit(row: string, patch?: Partial<Draft>, clear?: string) {
+    if (clear) this.replace(this.operation(row, clear));
+    if (patch) this.drafts.set(row, { ...this.draft(row), ...patch });
+    else this.drafts.delete(row);
+    if (patch && Object.keys(patch).some(key => key !== "text")) this.replace(this.operation(row, "preview"));
     this.paint();
   }
   operation(row: string, verb: string) {
@@ -159,7 +153,8 @@ export class Actions {
     for (const op of this.operations.values()) {
       const { row, verb, version, operationId } = op.request;
       if (op.absent === "replaced") continue;
-      if (row === "settings" && verb !== "select") continue;
+      // An independent request owns its reply across changes to the visible rows.
+      if (op.settled) continue;
       if (row.startsWith("ask/")) {
         if (live && live.get(row) !== version) this.replace(op);
       } else if (rows) {
@@ -185,13 +180,7 @@ export class Actions {
     const action = this.operation(row, verb);
     return !!action && !definite(action.reply);
   }
-  // Each visible role and the draft have independent, replaceable reads.
-  async casting(version: number, scope: string, workspace: string | undefined, value: RoleCast) {
-    const reply = await this.invoke({ row: "accounts", verb: "casting", operationId: crypto.randomUUID(), version,
-      payload: { scope, workspace, value } });
-    return reply.casting;
-  }
-  async run(row: string, version: number, verb: string, payload?: unknown) {
+  async run(row: string, version: number, verb: string, payload?: unknown, settled?: Operation["settled"]) {
     // Selection belongs to the window. A late receipt for a previous place
     // must neither hold up the next visit nor offer a retry back to it.
     if (verb === "select") for (const op of this.operations.values())
@@ -211,10 +200,9 @@ export class Actions {
     this.replace(prior);
     if (verb === "resume" || verb === "stop") this.replace(this.operation(row, verb === "resume" ? "stop" : "resume"));
     const draft = this.draft(row);
-    const writing = verb === "start" || verb === "send" || verb === "write";
-    const request = { row, version, verb, payload: payload ?? (writing || verb === "preview" ? draft : undefined),
+    const request = { row, version, verb, payload: payload ?? (["start", "send", "preview"].includes(verb) ? draft : undefined),
       operationId: crypto.randomUUID() };
-    const op = { request, draft };
+    const op = { request, draft, settled };
     this.operations.set(request.operationId, op);
     return this.submit(op);
   }
@@ -251,10 +239,7 @@ export class Actions {
       operation.finish = () => clearTimeout(timer);
     }
     if (operation.absent && definite(reply)) this.operations.delete(operationId);
-    if (row === "settings" && (verb === "read" || verb === "write") && definite(reply)) {
-      if (verb === "write" && !reply.refusal && operation.draft === this.drafts.get(row)) this.drafts.delete(row);
-      this.settings(reply, verb);
-    }
+    if (definite(reply)) operation.settled?.(reply);
     if (reply.refusal) return;
     if (verb === "folder" && reply.folder) {
       this.drafts.set(row, { ...this.draft(row), folder: reply.folder });

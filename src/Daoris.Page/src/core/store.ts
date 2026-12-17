@@ -1,4 +1,5 @@
 import { Actions, type Invoke, unavailable } from "./press.ts";
+import { settingsEditor } from "./settings.ts";
 import type { ContextReply, OpenReply, OpenRequest, Refusal, Row, SettingsView, WindowChange, WindowStatus } from "../gen/views.ts";
 
 export type Screen = {
@@ -28,6 +29,7 @@ export class Store {
   private schedule: (paint: () => void) => void;
   readonly context: (session: string) => Promise<ContextReply>;
   readonly actions: Actions;
+  readonly editor: ReturnType<typeof settingsEditor>;
   private readings = new Map<string, Reading>();
   reading(place: string) {
     if (!this.readings.has(place)) this.readings.set(place, {});
@@ -40,29 +42,15 @@ export class Store {
     this.ask = ask;
     this.schedule = schedule;
     this.context = context;
-    this.actions = new Actions(invoke, () => this.visitStarted(), (reply, verb) => {
-      if (verb === "read" && !reply.refusal && reply.settings) {
-        this.settingsStream = this.screen.status?.stream;
-        apply?.(reply.settings.general);
-        this.show({ settings: reply.settings });
-      }
-      // A stale refusal can arrive before the file watch. Read the current
-      // bytes on every settled save, even when the revision did not change.
-      if (verb === "write") void this.inspect();
+    this.actions = new Actions(invoke, () => this.visitStarted());
+    this.editor = settingsEditor(this.actions, invoke, this.read, settings => {
+      this.settingsStream = this.screen.status?.stream;
+      apply?.(settings.general);
+      this.show({ settings });
     });
   }
 
   private settingsStream?: number;
-  inspect(scope?: string | { scopeKind: string; name: string }, workspace?: string,
-    permissions?: { permissionRole: string; requestKind?: string }) {
-    // Only the installed reply owns the refresh target, including its workspace.
-    const current = this.screen.settings;
-    const target = scope === undefined ? { scope: current?.selected.id, workspace: current?.workspace }
-      : typeof scope === "string" ? { scope, workspace } : scope;
-    if (!permissions && this.actions.draft("settingsSearch").kind === "permissions")
-      permissions = { permissionRole: current?.permissions?.role ?? "", requestKind: current?.permissions?.request?.kind };
-    return this.actions.run("settings", this.screen.rows.get("settings")?.version ?? 0, "read", { ...target, ...permissions });
-  }
 
   private visitStarted() {
     if (this.request.place !== "home") return;
@@ -87,7 +75,7 @@ export class Store {
         values.status && values.status.stream !== this.settingsStream);
     this.actions.reconcile(values.rows, values.status?.asks);
     this.screen = { ...this.screen, ...values };
-    if (refresh) void this.inspect();
+    if (refresh) void this.editor.inspect();
     if (values.rows) this.visitStarted();
     if (this.pending) return;
     this.pending = true;

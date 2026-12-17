@@ -71,7 +71,7 @@ export function Accounts({ store, view, providers, start, query }: {
   const matches = matching(query);
   return <>
     <Feedback actions={store.actions} row="accounts" names={["inspect", "login", "cancel", "refresh"]} />
-    {!personal && <Button onClick={() => void store.inspect("machine")}>{ui("settings.person")}</Button>}
+    {!personal && <Button onClick={() => void store.editor.inspect("machine")}>{ui("settings.person")}</Button>}
     {providers.map(({ provider, accounts, homeVariable }) => {
       const edit = () => {
         const row = view.settings.find(r => r.path?.[0] === "accounts" && r.path[1] === provider);

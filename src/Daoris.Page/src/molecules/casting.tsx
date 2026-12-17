@@ -69,7 +69,7 @@ export function useCasting(store: Store, value?: RoleCast) {
   useEffect(() => {
     if (!scope || !value || version === undefined) return;
     let current = true;
-    void store.actions.casting(version, scope, workspace, value).then(
+    void store.editor.casting(version, scope, workspace, value).then(
       verdicts => { if (current) receive({ value, verdicts }); },
       () => { if (current) receive({ value }); });
     return () => { current = false; };

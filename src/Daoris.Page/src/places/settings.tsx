@@ -23,7 +23,7 @@ export function Settings({ store }: { store: Store }) {
   const providers = rows.get("accounts")?.providers ?? [];
   const version = rows.get("settings")?.version;
   useEffect(() => {
-    if (panel === "permissions" && !view?.permissions && status?.ready) void store.inspect();
+    if (panel === "permissions" && !view?.permissions && status?.ready) void store.editor.inspect();
   }, [panel, status?.ready, !!view?.permissions, store]);
   useEffect(() => {
     if (panel === "accounts" && status?.ready) void actions.run("accounts", version ?? 0, "inspect");
@@ -42,7 +42,7 @@ export function Settings({ store }: { store: Store }) {
   }, [editing, draft.scope, view?.selected.id]);
   const edit = (draft: Draft, target?: string) => {
     focus.current = target ?? panel;
-    actions.edit("settings", draft);
+    store.editor.edit(draft);
   };
   const items = panel === "permissions" ? [] : settingsRows(view, query).filter(i => !panel ||
     (panel === "accounts" ? i.row.key.startsWith("accounts.") : /^(roles|defaults)\./.test(i.row.key)));
@@ -56,7 +56,7 @@ export function Settings({ store }: { store: Store }) {
     <Box column="regular" layout="stack">
       <Box layout="split">
         <Heading level={1}>{ui("views.settings")}</Heading>
-        <Button onClick={() => void store.inspect()}>{ui("press.read")}</Button>
+        <Button onClick={() => void store.editor.inspect()}>{ui("press.read")}</Button>
       </Box>
       <Requests actions={actions} cards={status?.asks ?? []} />
       <Field search={search} label={ui("settings.search")} value={query} edit={filter} />
@@ -64,7 +64,7 @@ export function Settings({ store }: { store: Store }) {
         {["", "accounts", "roles", "permissions"].map(kind => <Button key={kind} command={kind || "all"}
           aria-current={kind === (panel ?? "") ? "page" : undefined} onClick={() => {
             actions.edit("settingsSearch", { kind, text: "" });
-            if (kind === "accounts" && view?.selected.id !== "machine") void store.inspect("machine");
+            if (kind === "accounts" && view?.selected.id !== "machine") void store.editor.inspect("machine");
           }}>{ui(kind === "accounts" ? "accounts.title" : kind === "roles" ? "settings.roles"
             : kind === "permissions" ? "settings.permissions" : "settings.all")}</Button>)}
       </Box>
@@ -82,9 +82,9 @@ export function Settings({ store }: { store: Store }) {
           {view.repairAtSource ? <Text tone="warning">{ui("settings.repairAtSource")}</Text>
             : stale && <Text tone="warning">{ui("settings.stale")} {ui("settings.repair")}</Text>}
           <SettingDraft store={store} view={view} item={editing && !draft.kind ? settingsRows(view, "").find(i => i.row.key === draft.key) : undefined}
-            close={() => actions.discardSetting()}>
+            close={store.editor.discard}>
             {draft.kind === "accounts" ? <AccountDraft home={draft.provider!} text={draft.text}
-              edit={text => actions.edit("settings", { text })} /> : undefined}
+              edit={text => store.editor.edit({ text })} /> : undefined}
           </SettingDraft>
           {!editing && actions.operation("settings", "write")?.draft.scope === view.selected.id &&
             <Feedback actions={actions} row="settings" names={["write"]} />}

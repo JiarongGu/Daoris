@@ -56,7 +56,7 @@ export function Permissions({ store, view, query, start }: {
   const grants = view.selected.grants;
   const kind = request ?? sheet.request?.kind ?? "";
   const inspect = (permissionRole: string, requestKind = sheet.request?.kind) =>
-    void store.inspect(undefined, undefined, { permissionRole, requestKind });
+    void store.editor.inspect(undefined, undefined, { permissionRole, requestKind });
   const roleNames = view.casts.map(c => c.role ?? "");
   const prefix = role ? ["roles", role] : ["defaults"];
   const settings = settingsRows(view, "");
@@ -85,7 +85,7 @@ export function Permissions({ store, view, query, start }: {
     <Box layout="split">
       <Heading>{ui(grants ? "permissions.standing" : "permissions.rules")}</Heading>
       <Box layout="actions">
-        <Button command="companion" onClick={() => void store.inspect(companion, view.workspace)}>
+        <Button command="companion" onClick={() => void store.editor.inspect(companion, view.workspace)}>
           {ui(grants ? "permissions.rules" : "permissions.standing")}
         </Button>
         <Button command="history" onClick={() => switchTo("history")}>{ui("permissions.history")}</Button>
