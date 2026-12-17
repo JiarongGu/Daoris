@@ -40,7 +40,7 @@ public sealed partial class PluginService
         var ct = stop.Token;
         var message = read.Message.Message;
         Message? reply = null;
-        var renew = writes.RenewAsync(read, ct, stop.Cancel);
+        var renew = writes.RenewAsync(read, ct, retry: true, lost: stop.Cancel);
         try
         {
             if (read.Group != Member.Name || read.Sender is not { } sender ||

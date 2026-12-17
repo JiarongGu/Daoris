@@ -25,7 +25,7 @@ public sealed partial class WorkService
 
     async Task<Outcome> WatchClaimAsync(string id, Read read, CancellationToken until)
     {
-        await writes.RenewAsync(read, until);
+        await writes.RenewAsync(read, until, retry: false);
         return new(id, read.Message.Seq, null);
     }
 

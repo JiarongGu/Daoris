@@ -11,14 +11,15 @@ public sealed record RecordWrites(Handle Handle, TimeProvider Clock, TimeSpan Le
     public DateTimeOffset Deadline => Clock.GetUtcNow() + Lease;
 
     /// <summary>Keep a take until its owner finishes. A stale receipt or failed renewal ends its work.</summary>
-    public async Task RenewAsync(Read read, CancellationToken until, Action? lost = null)
+    public async Task RenewAsync(Read read, CancellationToken until, bool retry, Action? lost = null)
     {
+        Task<Sent> Renew() => Handle.Renew(read.Receipt);
         try
         {
             for (var wait = read.RenewAfter(Clock.GetUtcNow()); !until.IsCancellationRequested; wait = Lease / 2)
             {
                 await Task.Delay(wait, Clock, until).ConfigureAwait(false);
-                var sent = await RetryAsync(() => Handle.Renew(read.Receipt), until).ConfigureAwait(false);
+                var sent = await (retry ? RetryAsync(Renew, until) : Renew()).ConfigureAwait(false);
                 if (sent.Verdict != Verdict.Admitted) break;
             }
         }
