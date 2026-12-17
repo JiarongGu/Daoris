@@ -14,29 +14,7 @@ public sealed record ReportedAccount(string? Name, IReadOnlyList<UsageWindow> Us
 public sealed record ResetAccount(string? Name, IReadOnlyList<string?> Windows, bool Turn);
 public sealed record SharedReset(DateTimeOffset At, IReadOnlyList<ResetAccount> Accounts);
 public sealed record ProviderView(string Provider, string? HomeVariable, IReadOnlyList<AccountView> Accounts,
-    IReadOnlyList<ReportedAccount> Reported)
-{
-    static IEnumerable<(DateTimeOffset At, string? Account, string? Window, bool Turn)> Resets(ReportedAccount account)
-    {
-        foreach (var usage in account.Usage)
-            if (usage.Quota.Resets is { } reset) yield return (reset, account.Name, usage.Quota.Window, false);
-        if (account.Limit?.Resets is { } at) yield return (at, account.Name, null, true);
-    }
-
-    static IEnumerable<SharedReset> Shared(IEnumerable<ReportedAccount> accounts)
-    {
-        foreach (var instant in accounts.SelectMany(Resets).GroupBy(r => r.At).OrderBy(g => g.Key))
-        {
-            if (instant.Count() < 2) continue;
-            var affected = instant.GroupBy(r => r.Account).Select(account => new ResetAccount(account.Key,
-                [.. account.Where(r => !r.Turn).Select(r => r.Window).Distinct()], account.Any(r => r.Turn)));
-            yield return new(instant.Key, [.. affected]);
-        }
-    }
-
-    public IReadOnlyList<SharedReset> SharedResets { get; } =
-        [.. Shared(Accounts.Select(a => new ReportedAccount(a.Name, a.Usage, a.Limit)).Concat(Reported))];
-}
+    IReadOnlyList<ReportedAccount> Reported, IReadOnlyList<SharedReset> SharedResets);
 
 /// <summary>Join transient driver reports with the window's ordered account.usage facts.
 /// The same row follows every place, including sessions without their transcript open.</summary>
@@ -49,6 +27,13 @@ sealed class AccountRows(TimeProvider clock, Action wake) : IDisposable
         public readonly Dictionary<Window, UsageWindow> Windows = [];
         public TurnLimit? Limit;
         public DateTimeOffset? LimitedSince;
+
+        public IEnumerable<(DateTimeOffset At, AccountFacts Account, string? Window, bool Turn)> Resets()
+        {
+            foreach (var usage in Windows.Values)
+                if (usage.Quota.Resets is { } reset) yield return (reset, this, usage.Quota.Window, false);
+            if (Limit?.Resets is { } at) yield return (at, this, null, true);
+        }
     }
     readonly Dictionary<AccountScope, AccountFacts> facts = [];
     readonly Dictionary<AccountScope, string?> names = [];
@@ -58,6 +43,17 @@ sealed class AccountRows(TimeProvider clock, Action wake) : IDisposable
     public void Dispose() => timer?.Dispose();
 
     AccountFacts For(AccountScope scope) => facts.TryGetValue(scope, out var found) ? found : facts[scope] = new();
+
+    // One facts object per AccountScope. Apply the current display name only after grouping.
+    static IEnumerable<SharedReset> Shared(Dictionary<AccountFacts, string?> visible)
+    {
+        foreach (var instant in visible.Keys.SelectMany(a => a.Resets()).GroupBy(r => r.At).OrderBy(g => g.Key))
+        {
+            if (instant.Count() < 2) continue;
+            yield return new(instant.Key, [.. instant.GroupBy(r => r.Account).Select(account => new ResetAccount(visible[account.Key],
+                [.. account.Where(r => !r.Turn).Select(r => r.Window)], account.Any(r => r.Turn)))]);
+        }
+    }
 
     public void Apply(Session session, SessionFact fact, DateTimeOffset at)
     {
@@ -117,13 +113,18 @@ sealed class AccountRows(TimeProvider clock, Action wake) : IDisposable
         }
         ProviderView Project(ProviderReading provider)
         {
-            UsageWindow[] Windows(AccountFacts? found) => found is null ? [] :
-                [.. found.Windows.Values.Select(w => w with { Percent = provider.ReportsPercent })];
+            Dictionary<AccountFacts, string?> visible = [];
+            UsageWindow[] Windows(AccountFacts? found, string? name)
+            {
+                if (found is null) return [];
+                visible.TryAdd(found, name);
+                return [.. found.Windows.Values.Select(w => w with { Percent = provider.ReportsPercent })];
+            }
             AccountView ProjectAccount(AccountReading account)
             {
                 var report = account.Report;
                 var found = account.AccountId is { } id ? facts.GetValueOrDefault(new(provider.Provider, null, id)) : null;
-                var windows = Windows(found);
+                var windows = Windows(found, account.Name);
                 var limit = found?.Limit;
                 var phase = report.PhaseAt(now);
                 if (phase == AccountPhase.SignedIn) Schedule(report.Expires);
@@ -137,11 +138,11 @@ sealed class AccountRows(TimeProvider clock, Action wake) : IDisposable
                     account.Problem is { } issue ? new(issue) : null, account.ReadAt, report.Expires, limit);
             }
             // Never attach a report from a different or unnamed home to a configured account by name.
-            var others = names.Where(pair => pair.Key.Provider == provider.Provider &&
-                (pair.Key.Id is null || !provider.Accounts.Any(a => a.AccountId == pair.Key.Id)))
-                .Select(pair => new ReportedAccount(pair.Value, Windows(facts[pair.Key]), facts[pair.Key].Limit))
-                .Where(a => a.Usage.Count > 0 || a.Limit is not null);
-            return new(provider.Provider, provider.HomeVariable, [.. provider.Accounts.Select(ProjectAccount)], [.. others]);
+            var accounts = provider.Accounts.Select(ProjectAccount).ToArray();
+            var others = names.Where(pair => pair.Key.Provider == provider.Provider && !visible.ContainsKey(facts[pair.Key]))
+                .Select(pair => new ReportedAccount(pair.Value, Windows(facts[pair.Key], pair.Value), facts[pair.Key].Limit))
+                .Where(a => a.Usage.Count > 0 || a.Limit is not null).ToArray();
+            return new(provider.Provider, provider.HomeVariable, accounts, others, [.. Shared(visible)]);
         }
         Row = new("accounts", "accounts", (Row?.Version ?? 0) + 1, new("accounts.title"), Row?.Since ?? now, now, new(0))
         {

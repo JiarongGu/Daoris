@@ -22,6 +22,8 @@ sealed class SeatOperations
 
     public bool Bind(PressRequest press)
     {
+        // A load sample has no result to rejoin. Respect an existing binding without retaining every poll.
+        if (press is { Row: "home", Verb: "load" }) return !keys.ContainsKey(press.OperationId);
         var act = (press.Row, press.Verb);
         return keys.GetOrAdd(press.OperationId, act) == act;
     }

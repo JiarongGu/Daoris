@@ -171,8 +171,9 @@ The window or the [explicit console](51-surface.md#3-console) judges the press o
 as root. Neither names an actor in a request. Agents publish through their session consumer.
 [Each new press](../../src/Daoris.Page/src/core/press.ts) has a fresh operation id.
 [Host](../../src/Daoris.Host/Presses.cs) uses it as the [bus request key](43-once.md#one-key-for-the-life-of-a-request).
-Both seats check new presses against the current offer in Views. The seat binds each id
+Both seats check new presses against the current offer in Views. The seat binds an operation id
 to its row and verb across host replacements, including local controls and calls still in flight.
+Machine load samples check for a conflicting id but leave no binding. Each poll reads fresh data.
 For a committed id, Host compares the original request before asking the kernel for its
 ending. A different act receives a refusal. A matching retry can retrieve the original
 ending even after the control disappears.

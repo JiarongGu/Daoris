@@ -7,6 +7,18 @@ repository.
 
 Defects before the rebuild (D4) are in the reference area's copy of this file (`local/reference/docs/FIX-LOG.md`).
 
+## Machine polling retained every sample id
+
+Host bound each two-second load sample as a retryable operation for the seat's lifetime.
+Load now checks existing bindings without adding one. The Host test reuses each poll id
+for a disk read and checks that a later poll respects the disk operation.
+
+## Shared resets combined different logins with the same name
+
+Views dropped account identity before grouping windows at a reset. It now groups the
+facts for each account scope before applying display names. The Views test replays a
+previous login alongside its replacement and checks their separate windows.
+
 ## Discard stranded task history on an earlier page
 
 Views could record a continuation before its reply timed out. Discard kept the old page,
