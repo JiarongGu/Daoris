@@ -1,0 +1,2 @@
+[data-region="account-bar"] { position: relative; justify-content: flex-start; }
+[data-region="account-menu"] { position: absolute; bottom: 100%; left: var(--space-2); width: min(var(--size-side), 95vw); max-height: 70dvh; overflow: auto; z-index: var(--z-sheet); }

@@ -74,20 +74,30 @@ public sealed partial class Codec
 
     void Quotas(JsonElement p)
     {
+        foreach (var (id, name, quota) in ReadLimits(p))
+        {
+            // Rolling updates are sparse. A missing secondary tells us nothing about its recovery.
+            state = state with { Limits = state.Limits.SetItem((id, name), quota) };
+            reports.Add(quota);
+        }
+    }
+
+    internal static IEnumerable<(string, string, Quota)> ReadLimits(JsonElement p)
+    {
         var buckets = p.Field("rateLimitsByLimitId");
         if (buckets.ValueKind == JsonValueKind.Object && buckets.GetPropertyCount() > 0)
         {
             // rateLimits mirrors one of these buckets.
-            foreach (var bucket in buckets.EnumerateObject()) Bucket(bucket.Value, bucket.Name);
+            return buckets.EnumerateObject().SelectMany(bucket => Bucket(bucket.Value, bucket.Name));
         }
         else
         {
             var snapshot = p.GetProperty("rateLimits");
-            Bucket(snapshot, snapshot.Optional("limitId") ?? "codex");
+            return Bucket(snapshot, snapshot.Optional("limitId") ?? "codex");
         }
     }
 
-    void Bucket(JsonElement snapshot, string id)
+    static IEnumerable<(string, string, Quota)> Bucket(JsonElement snapshot, string id)
     {
         foreach (var name in new[] { "primary", "secondary" })
         {
@@ -99,9 +109,7 @@ public sealed partial class Codec
             var quota = new Quota(percent >= 100 ? "rejected" : "allowed",
                 window.Has("resetsAt") ? DateTimeOffset.FromUnixTimeSeconds(window.GetProperty("resetsAt").GetInt64()) : null,
                 Utilization: percent / 100d, Window: $"{id}/{duration}");
-            // Rolling updates are sparse. A missing secondary tells us nothing about its recovery.
-            state = state with { Limits = state.Limits.SetItem((id, name), quota) };
-            reports.Add(quota);
+            yield return (id, name, quota);
         }
     }
 

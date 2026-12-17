@@ -39,6 +39,8 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
         await using var kernel = Microkernel.Open(store, clock, Wiring.Core.Charter, retry, leases.Direct);
         var members = Wiring.Core.Attach(kernel);
         using var closing = CancellationTokenSource.CreateLinkedTokenSource(quit);
+        using var views = new ViewService(store.Broadcasts, clock);
+        ProviderAccounts? accounts = null;
         using var stop = new CancellationTokenSource();
         Dictionary<string, Task> readers = [];
         var running = Task.CompletedTask;
@@ -68,23 +70,23 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
             quit.ThrowIfCancellationRequested();
             using var claim = await RuntimeService.ClaimAsync(members[RuntimeService.Member.Name], home.Path.Text, Attach, drivers, policy, leases, clock, quit).ConfigureAwait(false);
             var until = claim.Starting;
+            accounts = claim.ConnectAccounts(views.Accounts, closing.Token);
             // Each open owns cancellation and cleanup through its last commit.
             // Hal's independent act limit bounds concurrent file and process calls.
             var platform = await HalService.OpenAsync(members[HalService.Member.Name], files, programs, load, 4, leases.Runtime, clock, until).ConfigureAwait(false);
             readers.Add(HalService.Member.Name, platform.RunAsync());
-            var configuration = await ConfigurationService.OpenAsync(members[ConfigurationService.Member.Name], Wiring.Core, home.Path.Text, leases.Queue, clock, until, claim.CheckLaunch)
+            var configuration = await ConfigurationService.OpenAsync(members[ConfigurationService.Member.Name], Wiring.Core, home.Path.Text, leases.Queue, clock, until, claim.CheckLaunch, accounts)
                 .ConfigureAwait(false);
             readers.Add(ConfigurationService.Member.Name, configuration.RunAsync());
             var records = await TaskHistory.OpenAsync(members[RecordService.Member.Name], store, leases.Runtime, clock, until).ConfigureAwait(false);
             readers.Add(RecordService.Member.Name, records.RunAsync());
-            var views = new ViewService(store.Broadcasts);
             var admission = await AdmissionService.OpenAsync(members[AdmissionService.Member.Name], home.Path.Text, leases.Runtime, clock, until, views.Room)
                 .ConfigureAwait(false);
             readers.Add(AdmissionService.Member.Name, admission.RunAsync());
             var plugins = await PluginService.OpenAsync(members[PluginService.Member.Name], TimeSpan.FromMinutes(10), clock,
                 until, Environment.GetEnvironmentVariable("PATH")).ConfigureAwait(false);
             readers.Add(PluginService.Member.Name, plugins.RunAsync());
-            stream = await HostWindow.JoinAsync(members[WindowAsks.Member.Name], views, leases.Runtime, clock, closing.Token, picker, until).ConfigureAwait(false);
+            stream = await HostWindow.JoinAsync(members[WindowAsks.Member.Name], views, leases.Runtime, clock, closing.Token, picker, until, accounts).ConfigureAwait(false);
             readers.Add(WindowAsks.Member.Name, stream.ReadAsync(recovered.Task, Watch?.Invoke(views.Watch)));
             return await claim.OpenAsync(folder => FilePath.Parse(folder).Text, home.FolderComparer).ConfigureAwait(false);
         }
@@ -128,7 +130,11 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
         {
             try
             {
-                try { closing.Cancel(); }
+                try
+                {
+                    closing.Cancel();
+                    if (accounts is not null) await accounts.DisposeAsync().ConfigureAwait(false);
+                }
                 finally
                 {
                     if (stream is null) await members[WindowAsks.Member.Name].DisposeAsync().ConfigureAwait(false);

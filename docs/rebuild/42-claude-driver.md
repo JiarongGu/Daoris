@@ -41,8 +41,9 @@ for the whole class needs evidence that every write tool waits on both allow and
 The seven prompts exercise only `Write` in that class. Proving the holds class by class remains open.
 There is no `Catch.Mixed`. A class is held as a whole or seen. The contract checks the denial's
 reason at stdin. Capture checks separately whether the agent can quote it.
-The wiring gives `ClaudeDriver` its models, windows
-and the runtime's `TimeProvider` for the handshake and shutdown bounds.
+The wiring can give `ClaudeDriver` known models and windows. The desktop uses explicit model
+values and [account discovery](#account-access). The runtime supplies its `TimeProvider` for
+the handshake and shutdown bounds.
 
 Each act id is used once in a turn. An ask on an available tool of the provider's own becomes
 an `ActProposed`. Publishing or sending content outside the session belongs to `write`.
@@ -60,6 +61,16 @@ The class summary records whether the CLI waited for both probe answers.
 On allow, the result becomes `ActDone`, even on tool error. On refusal the runtime already has the
 outcome. `Decide` marks the use refused so the reader consumes the denial without a second outcome.
 An explicit success after refusal is malformed.
+
+## Account access
+
+For [Accounts](51-surface.md#accounts-and-roles-slice-3) run
+[`claude auth login`](https://code.claude.com/docs/en/cli-reference) in the configured
+`CLAUDE_CONFIG_DIR` with the account's tool path. Surface the HTTPS address from either stream.
+After success or on a check, read `claude auth status` for the signed-in flag, identity and
+any expiry. A signed-in account can advertise model values in the SDK initialize reply over
+stream-json. Close that program before sending any user input. Read usage from the existing
+`rate_limit_event` during work. An account without that evidence has unreported usage.
 
 ## The launch
 The session's consumer asks Hal through `IMachine`. `Launch.For` builds a value with the program, arguments,
@@ -547,6 +558,6 @@ the first recording's reports through exit.
 ## Left out, and to whom
 [Note 45](45-codex-driver.md#when-an-act-is-proposed) settles when Codex proposes a command. Restricted mode comes with the other
 drivers. The runtime owns trimming and compaction (note 41). Slice 10 decides what to do at a limit.
-Account setup and sign-in stay with the account work. The first recording stopped on turn one.
+[Account setup and sign-in](#account-access) have scripted coverage. The first recording stopped on turn one.
 Class-wide holds, door calls, seed recall, resume, interruption, compaction and malformed input
 still need recordings.

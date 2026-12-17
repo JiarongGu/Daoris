@@ -16,7 +16,7 @@ readonly record struct Observation(SessionFact Fact, long Pos, long Seq, long? R
 
 /// <summary>Single-use for one window watch. After a reader fault or stop, replay into a
 /// fresh service. A snapshot sees a whole step, including both sessions when a helper starts.</summary>
-public sealed class ViewService
+public sealed class ViewService : IDisposable
 {
     readonly Lock gate = new();
     readonly TaskCompletionSource<long> ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -41,8 +41,12 @@ public sealed class ViewService
     long position, painted, seq;
     DateTimeOffset at;
 
-    public ViewService(Broadcasts record)
+    readonly AccountRows accounts;
+    bool closed;
+
+    public ViewService(Broadcasts record, TimeProvider? clock = null)
     {
+        accounts = new(clock ?? TimeProvider.System, RefreshAccounts);
         this.record = record;
         Watch = new([.. SessionFact.Watched, .. PermissionReceipts.Watched, .. Board.Watched, .. Map.RepositoryMap.Watched,
             ConfigurationService.Rejected, WindowAsks.Navigation], Apply, CaughtUp);
@@ -70,6 +74,34 @@ public sealed class ViewService
 
     public RecordWatch Watch { get; }
     public Task<long> Ready => ready.Task;
+
+    public void Dispose()
+    {
+        lock (gate)
+        {
+            closed = true;
+            accounts.Dispose();
+        }
+    }
+
+    void RefreshAccounts()
+    {
+        lock (gate)
+        {
+            if (closed) return;
+            accounts.Refresh();
+            if (shown is not null) changed.TrySetResult();
+        }
+    }
+
+    public void Accounts(IReadOnlyList<ProviderReading> readings)
+    {
+        lock (gate)
+        {
+            accounts.Update(readings);
+            if (shown is not null) changed.TrySetResult();
+        }
+    }
 
     // Recovery can ask for room before the watch reaches the session's request.
     public void Room(string session, RoomWait? reason)
@@ -163,6 +195,8 @@ public sealed class ViewService
                     transcript!.Apply(observation);
             }
             Update(fact.Session);
+            if (fact is SessionFact.AccountUsed or SessionFact.TurnEnded)
+                accounts.Apply(headers[fact.Session].Current, fact, at);
             if (fact is SessionFact.Requested { Parent: { } parent }) Update(parent.Session);
             if (shown is not null) changed.TrySetResult();
         }
@@ -277,6 +311,7 @@ public sealed class ViewService
         order ??= [.. recent.Select(id => $"session/{id}")];
         List<Row> rows = [Group("place/shell", "shell", ["sessions", page]), Group("sessions", "list", order, grouping: groupBy)];
         if (settings is not null) rows.Add(settings);
+        if (accounts.Row is { } reading) rows.Add(reading);
         var children = new List<string>();
         if (request.Place == "home")
         {

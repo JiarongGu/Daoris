@@ -1,4 +1,4 @@
-import type { OpenReply, Permission, PermissionReceipt, PressReply, Row, ScopeGroup, SessionSection, SettingRow, WindowStatus, Words } from "../gen/views.ts";
+import type { AccountView, OpenReply, Permission, PermissionReceipt, PressReply, Row, ScopeGroup, SessionSection, SettingRow, WindowStatus, Words } from "../gen/views.ts";
 import { Store } from "../core/store.ts";
 import { sessionEdits } from "../core/press.ts";
 
@@ -183,6 +183,25 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
       row("place/" + place, "page", { children: transcript.map(r => r.id),
         detail: state === "empty" ? { key: "empty" } : undefined })];
     if (place === "settings") rows.push(row("settings", "settings", { acts: ["read", "write"] }));
+    if (["account-menu", "settings-accounts", "settings-roles"].includes(state)) {
+      const base: AccountView = { name: "day", enabled: true, phase: "signedIn", identity: "Garden", readAt: at,
+        ready: true, busy: false, canConnect: true, discovered: true, models: [{ name: "Spring" }, { name: "Summer" }], usage: [] };
+      rows.push(row("accounts", "accounts", { acts: ["inspect", "login", "cancel", "refresh"], providers: [
+        { provider: "codex", homeVariable: "CODEX_HOME", models: base.models, discovered: true, accounts: [
+          { ...base, models: [{ name: "Spring" }, { name: "Summer", unavailable: { key: "accounts.notOffered" } }],
+            usage: [{ at, percent: true, quota: { window: "codex/300m", status: "allowed", utilization: .35, resets: next } }] },
+          { ...base, name: "night", identity: "Orchard", phase: "limited", ready: false,
+            usage: [{ at, percent: true, quota: { window: "codex/10080m", status: "rejected", utilization: 1, resets: next } }] },
+        ] },
+        { provider: "claude", homeVariable: "CLAUDE_CONFIG_DIR", models: [{ name: "Autumn" }], discovered: false, accounts: [
+          { ...base, identity: undefined, ready: false, phase: "signingIn", busy: true, models: [], discovered: false,
+            prompt: { link: "https://example.org/login", code: "ABCD" } },
+          { ...base, name: "night", ready: false, phase: "expired", models: [{ name: "Autumn" }],
+            usage: [{ at, percent: false, quota: { window: "five_hour", status: "allowed_warning", utilization: .89, overage: "allowed" } }] },
+          { ...base, name: "extra", ready: false, identity: undefined, enabled: false, phase: "signedOut", models: [], discovered: false },
+        ] },
+      ] }));
+    }
     if (!selected && state === "dependencies") {
       const fresh = { key: "map.fresh" };
       const location = { repo: "garden", path: "package.json", line: 8, source: "npm", freshness: fresh, commit: "a12b345", blob: "ab7819f" };
@@ -285,6 +304,8 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
           additive: false, contributions: name === "theme" ? [{ source: { file: "", path: key, value: "system" }, effect: "overridden" }] : [] };
       });
       return { ...ok, settings: {
+        casts: [{ cast: {}, next: [] }, { role: "builder", cast: { provider: "codex", account: "day", model: "Summer" },
+          next: [{ provider: "claude", model: "Autumn" }, { provider: "codex", model: "Spring" }] }],
         selected, scopes, workspace, workspaces: selected.kind === "repository" ? ["garden", "field"] : [], general,
         problems: rejected ? { [file]: "defaults.instructions is false, where a text is expected" } : {},
         text: JSON.stringify({ version: 1, defaults: { instructions: rejected ? false : instructions },
@@ -294,7 +315,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
       } };
     }
     if (verb === "write") return { ...ok, inForce: true, outcome: { key: "settings.saved" } };
-    if (verb === "select") return ok;
+    if (verb === "select" || row === "accounts") return ok;
     const text = (payload as { text?: string } | undefined)?.text;
     const item = sessions.find(s => s.id === row);
     if (verb === "groupBy" && text) {

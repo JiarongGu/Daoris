@@ -45,6 +45,7 @@ public sealed partial class RuntimeService
     readonly Lock gate = new();
     readonly ConcurrentDictionary<string, Life> living = new();
     readonly RunExits exits = new();
+    ProviderAccounts? logins;
     readonly CancellationTokenSource stop = new();
     DateTimeOffset recoveredUntil;
     RestartRequired? restart;
@@ -126,6 +127,10 @@ public sealed partial class RuntimeService
 
         public CancellationToken Starting { get; }
         public LaunchCheck? CheckLaunch(Given given) => service.CheckLaunch(given);
+
+        public ProviderAccounts ConnectAccounts(Action<IReadOnlyList<ProviderReading>> publish, CancellationToken closing) =>
+            service.logins = new(service.drivers.Values.Select(d => d.Driver),
+                new(service.writes, service.stop, acknowledgeExitFirst: false), service.clock, service.home, publish, closing);
 
         internal async Task ResumeAsync(IEnumerable<HeldRequest> held)
         {
@@ -228,9 +233,12 @@ public sealed partial class RuntimeService
                 var m = read.Message.Message;
                 try
                 {
-                    if (!read.Request && m.Kind == HalProtocol.ProcEnded && m.Attrs[HalProtocol.AttrNames.For] is Value.Number owner
+                    if (!read.Request && m.Kind == HalProtocol.ProcEnded && m.Attrs[HalProtocol.AttrNames.For] is Value.Number consumer
                         && m.Attrs[HalProtocol.AttrNames.Tree] is Value.Text tree && m.Attrs[HalProtocol.AttrNames.Code] is Value.Number code)
-                        exits.Ended((long)owner.V, tree.V, (int)code.V);
+                    {
+                        if ((long)consumer.V == handle.Consumer) logins?.Ended(m);
+                        else exits.Ended((long)consumer.V, tree.V, (int)code.V);
+                    }
                     await (!read.Request ? AnswerAsync(read)
                         : stopping.IsCancellationRequested ? ReturnAsync(read)
                         : m.Kind switch

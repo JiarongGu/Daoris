@@ -55,11 +55,16 @@ public sealed class ProgramRunner(RecordWrites writes, CancellationTokenSource l
         // Plugins must see the exit while its grant still covers validation.
         Task Acknowledge() => writes.RetryAsync(() => writes.Handle.Acknowledge(read.Receipt), closing);
         if (acknowledgeExitFirst) await Acknowledge().ConfigureAwait(false);
-        var message = read.Message.Message;
+        Ended(read.Message.Message);
+        if (!acknowledgeExitFirst) await Acknowledge().ConfigureAwait(false);
+    }
+
+    // A service with its own direct reader acknowledges the exit in that reader.
+    public void Ended(Message message)
+    {
         var slash = message.Subject.LastIndexOf('/');
         if (message.Kind == HalProtocol.ProcEnded && slash > 0 && message.Attrs[HalProtocol.AttrNames.For] == Value.Of(writes.Handle.Consumer))
             exits.GetValueOrDefault(message.Subject[..slash])?.TrySetResult(message);
-        if (!acknowledgeExitFirst) await Acknowledge().ConfigureAwait(false);
     }
 
     public delegate Task Retrying(string operation, string reason, CancellationToken until);

@@ -3,10 +3,12 @@ import "./field.css";
 
 type Props = { label: string; value?: string; edit: (text: string) => void; submit?: () => void; multiline?: boolean };
 
-export function Choice({ label, value, edit, options, display }: Props & { options: string[]; display?: (value: string) => string }) {
+export function Choice({ label, value, edit, options, display, disabled }: Props & {
+  options: string[]; display?: (value: string) => string; disabled?: (value: string) => boolean;
+}) {
   return <label className="field">{label}
     <select value={value} onChange={event => edit(event.currentTarget.value)}>
-      {options.map(option => <option key={option} value={option}>{display ? display(option) : option}</option>)}
+      {options.map(option => <option key={option} value={option} disabled={disabled?.(option)}>{display ? display(option) : option}</option>)}
     </select>
   </label>;
 }

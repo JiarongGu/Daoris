@@ -73,7 +73,10 @@ actors. The kernel gives each consumer an id and records its parent and attribut
     300. A narrower block replaces the wait for all the profile's asking rules.
   - `env`: per variable, a text, or `false` to unset an inherited one;
   - `cast` gives the `provider`, `model`, `effort` and optional `account` pin. Its `next` key gives an ordered
-    list of whole casts, each requiring a provider. The list defaults to empty.
+    list of whole casts, each requiring a provider. The list defaults to empty. Write `false`
+    for the primary cast's `account` to restore automatic selection or `effort` to clear a wider choice.
+    Omission inherits. Scope reads return the effective casts and ordered alternatives for defaults
+    and each role, keeping an automatic account empty even when explain has a provisional choice.
   - `onLimit` lists one or more steps in order from `account`, `agent`, `wait` and `stop`. It defaults to `["account","agent","wait"]`.
     A narrower block replaces each of `onLimit` and `cast.next` independently, each list whole.
   - `compaction` overrides the runtime policy (note 41). Its optional keys are `threshold` (integer percent from 1 to 100),
@@ -204,11 +207,12 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   To prepare or explain an already recorded automatic choice, the runtime names the selected account
   with `selection=automatic`. It must still be eligible. The given keeps `pinned` false.
   Configuration resolves the profile from the files in force. Among enabled accounts for
-  the provider outside `except`, it takes the one with the fewest live sessions, breaking ties
+  the provider outside `except`, it skips accounts the driver reports signed out, signing in,
+  expired or missing the requested model. It takes the one with the fewest live sessions, breaking ties
   in file order. The runtime sends [the counts](44-limits.md#which-account-runs) in the body
   of prepare and explain as a list of `provider`, `account` and `sessions`. An absent count
   is zero. A pin needs a provider and admits only its named account. With no eligible
-  account prepare refuses with “no account ready” before opening anything. With no declaration for this
+  account prepare refuses before opening anything, giving the known reason or “no account ready”. With no declaration for this
   provider and no pin, the driver supplies its usual home. An account variable overrides every spelling
   of the same name that differs only in case. Explain gives the winning spelling and its machine file origin.
   Configuration registers the rule set if no live session carries that profile yet. It opens the session's

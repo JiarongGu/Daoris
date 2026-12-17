@@ -109,7 +109,7 @@ One searchable editor shows scope, effective value, origin, override, reset and 
   never holds a credential. Support cancellation, identity and model discovery. Follow Orca's
   [Codex](https://github.com/stablyai/orca/blob/94436098b37/src/main/codex-accounts/login/codex-login-session.ts)
   and [Claude](https://github.com/stablyai/orca/blob/94436098b37/src/main/claude-accounts/sign-in/claude-login-session.ts)
-  flows. Show phase, link or code, readiness, enabled order and usage in the accounts menu.
+  flows. Show the link or code on the sign-in card. Share phase, readiness, enabled order and usage with the accounts menu.
 - **Roles** edits instructions, casts, fallback order, harness, environment, queues and compaction.
 - **Permissions** edits door cells, declarations, answer time and grants. History follows asks through
   verdicts and revocation. Show outside constraints and sources.
@@ -118,7 +118,8 @@ One searchable editor shows scope, effective value, origin, override, reset and 
 
 The [scoped editor](#scoped-settings-slice-2) reads the editable text and disk hash through
 `config.read@1` and uses `config.write@1` with `replaces`. It keeps conflicting drafts and
-distinguishes saved from in force. Dedicated sign-in, casting and permission controls follow in slices 3 and 4.
+distinguishes saved from in force. [Accounts and Roles](#accounts-and-roles-slice-3) use the same editor.
+Dedicated permission controls follow in slice 4.
 
 ## 2. Keep, change and retire
 
@@ -213,6 +214,36 @@ and command palette. The window's watch already follows load and change for Map.
 rejections so an unchanged revision can refresh the editor. The press dispatcher assembles
 row edits against the original text, retaining exact numbers in unrelated schemas. Only
 Configuration reads or writes settings files. Repository declarations stay in ordinary work.
+
+### Accounts and roles (slice 3)
+
+Settings and the status bar share [one account row](../../src/Daoris.Views/Accounts.cs) on every
+open. Views joins the drivers' current readings with replay and live `account.usage` from each
+session, including sessions outside the list. The row wakes at a reported login expiry or quota reset.
+Only Configuration reads the account list and resolves a cast. A new reading affects subsequent
+choices, leaving [prepared attempts](44-limits.md#which-account-runs) intact.
+
+| Piece | Behaviour |
+|---|---|
+| Accounts | Person lists both drivers even before the first account. Add a name, dedicated home and tool search path. Enable, disable, remove or move an account earlier or later. Save the ordered list with the scoped editor. Show the configured position, identity, readiness, available model ids and last check. A missing driver or home explains the disabled actions. |
+| Account phases | Opening Accounts, Roles or the menu checks unread accounts. Distinguish Not checked, Signed out, Signing in, Signed in, Expired and Limited in words. Sign in shows the provider's selectable link and optional code. Cancel addresses just that attempt. Refresh checks without signing in. Keep the last reading with its age on failure or timeout and offer retry. |
+| Usage meter | Give each reported window its own label, status, value and accessible meter. Keep Codex used percent and Claude utilization in their respective forms. Show overage, reset and reading time when present. Without a value omit the bar. Without a reading show Unreported. Never combine allowances or infer a price. |
+| Account menu | Open from the status bar by click, Enter or an arrow. Focus Manage accounts, then offer Refresh for each enabled account alongside its summary. Up and Down wrap among available commands. Home and End jump. Escape closes and returns focus to the button. Leaving the menu closes it. Ignore composing keys. |
+| Roles | Choose defaults or a named role at the selected scope. Edit provider, automatic or pinned account, model and effort together. List whole fallback casts in order with compact Add, Earlier, Later and Remove actions. Keep an unavailable selection visible alongside the reason. When discovery is incomplete, label it and accept an explicit model. Tab through native choices and fields. Save or discard returns focus to the panel button. |
+
+Take the provider-owned browser flow and cancellable prompt from
+[Orca](../entries/orca-index.md#accounts-sign-in-limits-and-switching). Use the
+[Codex app-server](45-codex-driver.md#account-access) completion and
+[Claude CLI](42-claude-driver.md#account-access) exit so Daoris never reads a credential file.
+[Runtime](../../src/Daoris.Runtime/ProviderAccounts.cs) bounds sign-in at ten minutes and a check at one.
+Changing the account's environment or removing it retires its operation. Closing drains these programs
+through [Admission](50-admission.md) with the other local work.
+
+The [gallery](../../src/Daoris.Page/src/gallery/frames.ts) includes `settings-accounts`,
+`settings-roles` and `account-menu`. Its [interaction checks](../../src/Daoris.Page/capture.ts)
+exercise menu focus and a model that becomes unavailable when changing accounts.
+[Views](../../tests/Daoris.Views.Tests/AccountsTests.cs), [Host](../../tests/Daoris.Host.Tests/AccountsTests.cs)
+and [Desktop](../../tests/Daoris.Desktop.Tests/AccountTests.cs) use scripted replies and the stub program.
 
 ## 5. Slices
 

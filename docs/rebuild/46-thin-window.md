@@ -14,7 +14,8 @@
 runs Shenora and embeds the React page. [Desktop](../../src/Daoris.Desktop/ViewsModule.cs) maps the three
 routes and emits the two events. [Host](../../src/Daoris.Host/HostRuntime.cs) runs the services,
 so the [lifetime tests](../../tests/Daoris.Host.Tests/LifetimeTests.cs) can use SQLite, fake programs and a
-controlled clock. The desktop registers [Codex](45-codex-driver.md) with [measured admission](50-admission.md), a five-second
+controlled clock. The desktop registers [Codex](45-codex-driver.md) and [Claude](42-claude-driver.md)
+with [measured admission](50-admission.md), a five-second
 ending bound, thirty-second service leases (ten minutes for Copies, Map, Delivery and Plugins and twenty for Work) and a 100 ms retry. The [answer time](39-configuration.md#asks-and-always)
 defaults to five minutes.
 
@@ -55,7 +56,9 @@ Quitting sends no Stop.
 
 ## First Codex turn
 
-Run `npm ci` in `src/Daoris.Page` before building `Daoris.Rebuild.slnx`. In a fresh home create
+Run `npm ci` in `src/Daoris.Page` before building `Daoris.Rebuild.slnx`. In Settings open Accounts,
+add a dedicated home and tool path, save and sign in. In Roles cast `builder` to a model that
+account offers. To include a door from the start, in a fresh home create
 `settings/machine.json` with the example below. Replace the three placeholders. Use absolute paths
 with forward slashes. Give `CODEX_HOME` a dedicated signed-in account and put the directory containing
 native `codex.exe` on `PATH`. Separate tool directories with semicolons.
@@ -68,13 +71,12 @@ The image behind the startup colour warning in that run is not a Daoris asset.
 {
   "version": 1,
   "accounts": {
-    "codex": [{ "name": "day", "env": { "CODEX_HOME": "<signed-in home>" } }]
+    "codex": [{ "name": "day", "env": { "CODEX_HOME": "<signed-in home>", "PATH": "<tool directories>" } }]
   },
   "doors": { "hand_back": { "kind": "act.hand_back@1", "is": "tool" } },
   "roles": {
     "builder": {
       "cast": { "provider": "codex", "model": "<available model id>", "effort": "high" },
-      "env": { "PATH": "<tool directories>" },
       "doors": { "hand_back": "ask" }
     }
   }
@@ -83,7 +85,8 @@ The image behind the startup colour warning in that run is not a Daoris asset.
 
 Pick a folder, enter `builder`, preview and start with a brief. Saved edits reload. Preview again
 to see them. [Prepared attempts](44-limits.md#which-account-runs) retain their cast and account.
-With no desktop catalogue Codex checks the explicit model. Show fill alone until Codex reports
+Configuration checks a discovered model list. Without a reading Codex checks the explicit model.
+Show fill alone until Codex reports
 capacity for that model. The runtime keeps each provider's measurements separate
 and subtracts its reserve from the [model's own
 window](41-runtime.md#context) when known.
@@ -257,5 +260,6 @@ sizes until Shenora carries them.
 Run `npm run dev` in `src/Daoris.Page` for the [gallery](http://localhost:3920/gallery.html).
 `npm run capture` refreshes both languages, both themes and the narrow frame under
 `_fixtures/gallery/captures/`. See [first use and the slice record](48-first-use.md).
-Settings has a scoped editor. Later slices add dedicated account, role and permission controls. Layer 5 shows program checks
+Settings has a scoped editor with [Accounts and Roles](51-surface.md#accounts-and-roles-slice-3).
+Dedicated permission controls follow in slice 4. Layer 5 shows program checks
 and role readings on the task alongside landing proofs and the task's history.

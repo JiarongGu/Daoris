@@ -9,6 +9,7 @@ namespace Daoris.Runtime;
 public interface IDriver
 {
     Card Describe();
+    AccountAccess? Accounts => null;
 
     /// <summary>Use only this opening's machine for Hal calls. The life retires it on close or mark refusal.</summary>
     Task<IRun> Open(RunStart start, IRunSink sink, IMachine machine, CancellationToken ct);

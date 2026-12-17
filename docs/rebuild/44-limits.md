@@ -32,9 +32,11 @@ The runtime holds no credentials.
 
 [Configuration](39-configuration.md) resolves the cast in `Profile.cs`. A requested cast
 replaces the role's whole choice of provider, model, effort and account. Prepare and explain
-skip disabled accounts and names in `except`, then take the account with the fewest live
+skip disabled accounts and names in `except`. A driver reading can also rule out an account
+that needs sign-in or lacks the requested model. Unknown availability leaves the explicit
+model for the driver to check. Take the eligible account with the fewest live
 sessions. The provider's configured order breaks ties. Enabled
-defaults to true. Naming an account pins it. No eligible choice means “no account ready”.
+defaults to true. Naming an account pins it. No eligible choice gives the reason or “no account ready”.
 With no list and no pin the driver keeps its usual home.
 
 The runtime's [session table](../../src/Daoris.Runtime/SessionTable.cs) folds the resolved
@@ -174,7 +176,7 @@ Orca's periodic sweep because it can commit with the wait and name the exact con
 Reject opt-in account switching because the person asked that work continue. Reject history shared by
 junction because the entries already hold the conversation. A successor session would give a
 second way to hand off work that a new attempt can carry. Live session counts are available
-even when the provider reports no headroom. Set aside a non-generating usage read for unknown resets until a capture proves
-the driver can read usage.
+even when the provider reports no headroom. [Account checks](51-surface.md#accounts-and-roles-slice-3)
+can read Codex usage outside a turn. A window reading alone never resumes a parked session.
 
 Only the rebuild's current record shape is read (D2). Older builds over a purged store are unsupported.

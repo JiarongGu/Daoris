@@ -9,6 +9,25 @@ namespace Daoris.Views.Tests;
 public sealed class AccountsTests
 {
     [Fact]
+    public void A_cast_edit_writes_automatic_over_an_inherited_pin_and_preserves_adjacent_settings()
+    {
+        var edit = new RoleCast("build.web", new("new", "exact"), [new("other", "backup", Account: "day")]);
+        var payload = System.Text.Json.JsonSerializer.SerializeToElement(new
+        {
+            kind = "cast", text = System.Text.Json.JsonSerializer.Serialize(edit, Messages.Json),
+            path = new[] { "roles", edit.Role, "cast" },
+            source = """{"version":1,"roles":{"build.web":{"instructions":"keep"}}}""",
+        });
+        var text = SettingsView.Replacement(new("settings", 0, "write", payload, "save"));
+        var file = SettingsFile.Read(Host.Wiring.Core, text, Scope.Machine);
+        var block = file.Roles[edit.Role!];
+        Assert.True(block.Automatic);
+        Assert.Equal(edit.Cast, block.Cast);
+        Assert.Equal(edit.Next, block.Next!.Value);
+        Assert.Equal("keep", block.Instructions);
+    }
+
+    [Fact]
     public void A_missing_model_stays_named_with_its_reason_even_if_another_account_offers_it()
     {
         var (views, _) = SnapshotTests.Watch();
@@ -23,6 +42,22 @@ public sealed class AccountsTests
         Assert.Null(Assert.Single(day.Models, m => m.Name == "small").Unavailable);
         Assert.NotNull(Assert.Single(day.Models, m => m.Name == "large").Unavailable);
         Assert.False(provider.Accounts[2].Ready);
+    }
+
+    [Fact]
+    public void A_new_identity_in_the_same_slot_does_not_get_the_previous_logins_limits()
+    {
+        var (views, _) = SnapshotTests.Watch();
+        var at = DateTimeOffset.UtcNow;
+        var first = new AccountReading("day", true, new(AccountPhase.SignedIn, "Day", Usage: [new("rejected")]), ReadAt: at);
+        views.Accounts([new("first", "HOME", [first])]);
+        var row = views.Open(new("home")).Rows.Single(r => r.Id == "accounts");
+        Assert.Equal(AccountPhase.Limited, row.Providers![0].Accounts[0].Phase);
+        var second = first with { Report = new(AccountPhase.SignedIn, "Evening"), ReadAt = at.AddMinutes(1) };
+        views.Accounts([new("first", "HOME", [second])]);
+        var changed = views.Paint()!.Upsert.Single(r => r.Id == row.Id).Providers![0].Accounts[0];
+        Assert.Empty(changed.Usage);
+        Assert.True(changed.Ready);
     }
 
     [Fact]
@@ -48,6 +83,10 @@ public sealed class AccountsTests
         var used = row.Providers[1].Accounts[0];
         Assert.Equal(AccountPhase.Limited, used.Phase);
         Assert.Equal([weekly, hourly], used.Usage.Select(r => r.Quota));
+        Send(new Limited("s", 1, "day", reset));
+        Send(new TurnEnded("s", 1, 1, null, "limited") { LimitedAt = reset.AddHours(-1) });
+        var stopped = views.Paint()!.Upsert.Single(r => r.Id == "accounts").Providers![1].Accounts[0];
+        Assert.Equal([weekly, hourly], stopped.Usage.Select(r => r.Quota));
         Send(new AccountUsed("s", 1, "day", hourly with { Overage = "allowed" }));
         Assert.Equal(AccountPhase.SignedIn, views.Paint()!.Upsert.Single(r => r.Id == "accounts").Providers![1].Accounts[0].Phase);
     }

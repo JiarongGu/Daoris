@@ -10,7 +10,7 @@ namespace Daoris.Configuration;
 /// scope's left out. Check wider scopes first so a repository conflict stays with that repository.
 /// Refuse conflicts and keep the last good settings where they still fit. With no good snapshot a failed extension blocks
 /// that scope. Publish the whole read together and compare it with what was last told.</summary>
-sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites writes)
+sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites writes, IAccountCatalog? accounts)
 {
     readonly HalClient hal = new(handle);
     public Services Services { get; } = services;
@@ -39,11 +39,12 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
         var workspaces = scope.Depth == 2 ? choices.Where(c => c.Kind == ScopeKind.Workspace).Select(c => c.Name!)
             .Append(place.Workspace).OfType<string>().Distinct().Order(StringComparer.Ordinal).ToArray() : [];
         var selected = Scope.Choice(name);
+        var casts = new List<RoleCast>();
         return new(selected, workspace, groups, workspaces,
             bytes is null ? "" : Encoding.UTF8.GetString(SettingsFile.Content(bytes)),
             bytes is null ? "" : Hashes.Of(bytes), ActiveHash(name), issues,
             inForce.GetValueOrDefault(Scope.Machine.File(false)).File?.General ?? new(),
-            SettingHistory.Read(selected, sources, chain, place));
+            SettingHistory.Read(selected, sources, chain, place, casts), casts);
     }
 
     /// <summary>Each file as last told, by the SHA-256 of its bytes.</summary>
@@ -121,6 +122,13 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
             ReadFailure = null;
             problems = rejected;
             inForce = next;
+            if (accounts is not null)
+            {
+                var path = Scope.Machine.File(false);
+                if (inForce.TryGetValue(path, out var item))
+                    inForce[path] = (item.File with { Catalog = accounts }, item.Hash, item.Text);
+                accounts.Configure(item.File);
+            }
             listing = JsonSerializer.Serialize(Hashed);
         };
     }

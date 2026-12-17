@@ -1,0 +1,58 @@
+using Daoris.Admission;
+using Daoris.Hal.Protocol;
+
+namespace Daoris.Runtime;
+
+public enum AccountPhase { Unchecked, SignedOut, SigningIn, SignedIn, Expired, Limited }
+public sealed record SignInPrompt(string Link, string? Code = null);
+public sealed record AccountReport(AccountPhase Phase, string? Identity = null, IReadOnlyList<string>? Models = null,
+    IReadOnlyList<Report.Quota>? Usage = null, DateTimeOffset? Expires = null)
+{
+    public AccountPhase PhaseAt(DateTimeOffset now) =>
+        Phase == AccountPhase.SignedIn && Expires <= now ? AccountPhase.Expired : Phase;
+}
+
+/// <summary>A driver can inspect or sign in to one configured home without opening a session.
+/// Only the public challenge and account facts leave the driver's stream protocol.</summary>
+public sealed record AccountAccess(string HomeVariable,
+    Func<AccountProcess, bool, Action<SignInPrompt>, CancellationToken, Task<AccountReport>> Read,
+    bool ReportsPercent = false);
+
+public sealed class AccountProcess(ProgramRunner programs, string folder, string provider, IReadOnlyDictionary<string, string> variables)
+{
+    public async Task<T> RunAsync<T>(string[] command, Func<ProgramStreams, Func<Task<double?>>, CancellationToken, Task<T>> exchange,
+        CancellationToken ct)
+    {
+        var env = new Dictionary<string, string>(await programs.EnvironmentAsync(ct).ConfigureAwait(false), StringComparer.OrdinalIgnoreCase);
+        foreach (var (key, value) in variables) env[key] = value;
+        var demand = new Demand(Demand.ProgramKind, $"account.{provider}", "", "window", Span: TimeSpan.FromMinutes(10));
+        return await programs.RunAsync(demand, "account", async run =>
+        {
+            var result = await run.StartAsync(command, folder, env).ConfigureAwait(false);
+            var process = result.OrThrow() ?? throw new IOException();
+            using var streams = process.Streams ?? throw new IOException();
+            Task<double?> Exit() => run.ExitAsync(process, Task.CompletedTask);
+            var answer = await exchange(streams, Exit, run.Until).ConfigureAwait(false);
+            run.Passed();
+            return answer;
+        }, ct).ConfigureAwait(false);
+    }
+
+    // Both protocols use one JSON object per line. Never send diagnostics or
+    // the raw reply to the window, including when parsing fails.
+    public Task<T> ProtocolAsync<T>(string[] command, Func<StreamReader, StreamWriter, CancellationToken, Task<T>> exchange,
+        CancellationToken ct) => RunAsync(command, async (streams, _, until) =>
+    {
+        using var reader = new StreamReader(streams.Output, leaveOpen: true);
+        using var writer = new StreamWriter(streams.Input, leaveOpen: true) { NewLine = "\n", AutoFlush = true };
+        using var drain = CancellationTokenSource.CreateLinkedTokenSource(until);
+        var error = streams.Error.CopyToAsync(Stream.Null, drain.Token);
+        try { return await exchange(reader, writer, until).ConfigureAwait(false); }
+        finally
+        {
+            drain.Cancel();
+            try { await error.ConfigureAwait(false); }
+            catch (OperationCanceledException) when (drain.IsCancellationRequested) { }
+        }
+    }, ct);
+}

@@ -63,8 +63,8 @@ carries it, by topic; *rejected* gives the reason. Notes like `05-lines.md` are 
   file above; its own file not read), `src/main/provider-process/provider-process-spawn.ts`,
   `src/main/provider-process/provider-stderr-tail.ts`. Daoris: partly taken (Agents spawn through one place); not
   verified that nothing else spawns directly.
-- **Sign-in processes end too.** `src/main/claude-accounts/sign-in/claude-login-process-termination.ts`. Daoris: to
-  take with the Claude sign-in.
+- **Sign-in processes end too.** `src/main/claude-accounts/sign-in/claude-login-process-termination.ts`.
+  Daoris drains the sign-in program's Hal group on cancel, deadline or quit.
 - **A script under a deadline kills its tree.** `src/main/workspace-hooks/hooks.ts`,
   `src/main/automations/dispatch/precheck-runner.ts`. Daoris: taken (bounded, no shell) for the toolchain; to take for
   standing work's precheck (standing work, not built yet).
@@ -97,9 +97,9 @@ carries it, by topic; *rejected* gives the reason. Notes like `05-lines.md` are 
 - **Same login added twice.** `src/main/claude-accounts/` (a `claude-duplicate-account.ts` was named in the digest; its
   path is not verified). Daoris: to take (the accounts page): say a duplicate shares one allowance and is no destination.
 - **Next account at a limit.** `src/main/providers/accounts/automatic-account-switch.ts`, `src/shared/agent-accounts/next-account-in-order.ts`.
-  Walks the owner's order, skips signed-out and spent accounts, holds against bounce until the reset; opt-in. Daoris:
-  taken and stronger (the next ready account, then the role's next agent, then wait for the reset, `31-parking.md`,
-  `05-lines.md`); headroom decides, shown as the order with a *Next* tag (the accounts page).
+  Walks the configured order, skips signed-out and spent accounts and holds against bounce until reset.
+  Daoris follows [the role's limit steps](../rebuild/44-limits.md). Choose the eligible account with the
+  fewest live sessions and break ties by the order shown in Accounts.
 - **"Continue" at the reset.** `src/main/native-chat/agent-session-wire/recovery/structured-agent-session-usage-limit-continue.ts`,
   `src/renderer/src/components/native-chat/usage/`. A paced sweep; the limit card's words (limit hit, back at, auto at;
   *Continue*, *Hand off*). Daoris: taken (parking); to take: show "Auto at {time}" and a per-session *Don't continue*.
@@ -108,8 +108,8 @@ carries it, by topic; *rejected* gives the reason. Notes like `05-lines.md` are 
   that shows the address and code; the Codex app-server login replaces polling.
 - **Usage reads.** `src/main/rate-limits/` (cadence and staleness in `service/service-types.ts`),
   `src/main/rate-limits/providers/codex/codex-rpc-rate-limit-mapper.ts`. About every 15 minutes while focused; other
-  accounts only when the switcher opens. Daoris: different on purpose (accounts in use or asked about, and while the accounts page is open the stale
-  ones: 15 minutes stale, a sweep at most every 5, from Orca's own numbers); to take: a row saying when reads happen.
+  accounts only when the switcher opens. Daoris shows the last check and each reading's age.
+  Check unread accounts on opening Accounts, Roles or the menu. Follow sessions and offer Refresh.
   Rejected: a fixed 15-minute poll with no page open.
 - **Usage statistics.** `src/main/claude-usage/scanner.ts`, `src/main/claude-usage/claude-model-pricing.ts`,
   `src/main/claude-usage/worktree-attribution.ts`, `src/renderer/src/components/stats/`. A scan of the CLIs' transcript

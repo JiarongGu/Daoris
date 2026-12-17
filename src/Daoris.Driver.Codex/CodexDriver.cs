@@ -8,6 +8,7 @@ public sealed class CodexDriver(ImmutableArray<Model> models, TimeProvider clock
     readonly Card card = Launch.Describe(models);
 
     public Card Describe() => card;
+    public AccountAccess Accounts { get; } = new(Launch.AccountHome, Login.ReadAsync, ReportsPercent: true);
 
     public Task<IRun> Open(RunStart start, IRunSink sink, IMachine machine, CancellationToken ct) =>
         StreamRun.StartAsync(machine, clock, async token =>

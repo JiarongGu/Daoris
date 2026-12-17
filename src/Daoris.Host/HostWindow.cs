@@ -2,6 +2,7 @@ using System.Threading.Channels;
 using Daoris.Configuration;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
+using Daoris.Runtime;
 using Daoris.Runtime.Protocol;
 using Daoris.Views;
 using OpenRequest = Daoris.Views.OpenRequest;
@@ -36,6 +37,7 @@ public sealed class HostWindow
     readonly WindowAsks asks;
     readonly FolderPicker picker;
     readonly ViewService views;
+    ProviderAccounts? Accounts { get; init; }
     readonly TimeProvider clock;
     readonly TimeSpan lease;
     readonly Channel<WindowAsk> cards = Channel.CreateUnbounded<WindowAsk>();
@@ -57,10 +59,10 @@ public sealed class HostWindow
     }
 
     internal static async Task<HostWindow> JoinAsync(Handle window, ViewService views, TimeSpan lease, TimeProvider clock,
-        CancellationToken closing, FolderPicker picker, CancellationToken until)
+        CancellationToken closing, FolderPicker picker, CancellationToken until, ProviderAccounts? accounts = null)
     {
         var asks = await WindowAsks.OpenAsync(window, lease, clock, until).ConfigureAwait(false);
-        return new HostWindow(window, views, asks, closing, clock, lease, picker);
+        return new HostWindow(window, views, asks, closing, clock, lease, picker) { Accounts = accounts };
     }
 
     /// <summary>Ends this listener on quit or restart. Pass this token when waiting for Changed or a card.</summary>
@@ -87,6 +89,9 @@ public sealed class HostWindow
         if (!Ready.IsCompletedSuccessfully) return PressReply.Denied("views.replaying", retryable: true);
         try
         {
+            if (press.Row == "accounts")
+                return Accounts?.Press(press.Verb, press.OperationId, press.Field("provider"), press.Field("account"), press.Field("operation")) == true
+                    ? new() : PressReply.Denied("views.stale");
             if (views.Navigation(press) is { } edit)
             {
                 var sent = await window.SendAsync(edit).ConfigureAwait(false);

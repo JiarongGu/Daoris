@@ -1,4 +1,5 @@
-import { Fragment, useLayoutEffect, useRef } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef } from "react";
+import type { Draft } from "../core/press.ts";
 import { change, settingsRows, type Setting } from "../core/settings.ts";
 import type { Store } from "../core/store.ts";
 import { ui } from "../core/translate.ts";
@@ -9,21 +10,27 @@ import { Heading, Paragraph, Text } from "../atoms/text.tsx";
 import { Requests } from "../molecules/permissions.tsx";
 import { Feedback } from "../molecules/press.tsx";
 import { SettingItem } from "../molecules/setting.tsx";
-import { ScopeTabs, SettingDraft } from "../organisms/settings.tsx";
+import { Roles, ScopeTabs, SettingDraft } from "../organisms/settings.tsx";
+import { AccountDraft, Accounts } from "../organisms/accounts.tsx";
 
 export function Settings({ store }: { store: Store }) {
   const { actions } = store;
   const { settings: view, status, rows } = store.read();
   const search = useRef<HTMLInputElement>(null);
-  const query = actions.draft("settingsSearch").text;
+  const { text: query, kind: panel } = actions.draft("settingsSearch");
   const filter = (text: string) => actions.edit("settingsSearch", { text });
+  const providers = rows.get("accounts")?.providers ?? [];
+  const version = rows.get("settings")?.version;
+  useEffect(() => {
+    if (panel && status?.ready) void actions.run("accounts", version ?? 0, "inspect");
+  }, [panel, version, status?.stream, status?.ready, actions]);
   const draft = actions.draft("settings");
   const editing = !!draft.scope;
   const focus = useRef<string>(undefined);
   const area = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     if (editing && draft.scope === view?.selected.id) {
-      area.current?.querySelector<HTMLElement>('[data-row=draft] :is(textarea,select,button)')?.focus();
+      area.current?.querySelector<HTMLElement>('[data-row=draft] :is(input,textarea,select,button)')?.focus();
     } else if (!editing && focus.current) {
       (area.current?.querySelector<HTMLElement>(`[data-command="${CSS.escape(focus.current)}"]`) ?? search.current)?.focus();
       focus.current = undefined;
@@ -34,8 +41,13 @@ export function Settings({ store }: { store: Store }) {
     focus.current = item?.target ?? "file";
     actions.edit("settings", change(view, item?.row, reset));
   };
-  const items = settingsRows(view, query);
+  const items = settingsRows(view, query).filter(i => !panel ||
+    (panel === "accounts" ? i.row.key.startsWith("accounts.") : /^(roles|defaults)\./.test(i.row.key)));
   const stale = !!view && view.hash !== view.activeHash;
+  const start = editing || stale || view?.selected.grants ? undefined : (draft: Draft) => {
+    focus.current = panel;
+    actions.edit("settings", draft);
+  };
   const problems = Object.entries(view?.problems ?? {});
   const notice = rows.get("settings")?.text;
   return <Box scroll reference={area} onKeyDown={event => {
@@ -48,6 +60,13 @@ export function Settings({ store }: { store: Store }) {
       </Box>
       <Requests actions={actions} cards={status?.asks ?? []} />
       <Field search={search} label={ui("settings.search")} value={query} edit={filter} />
+      <Box layout="toolbar">
+        {["", "accounts", "roles"].map(kind => <Button key={kind} command={kind || "all"}
+          aria-current={kind === (panel ?? "") ? "page" : undefined} onClick={() => {
+            actions.edit("settingsSearch", { kind, text: "" });
+            if (kind === "accounts" && view?.selected.id !== "machine") void store.inspect("machine");
+          }}>{ui(kind === "accounts" ? "accounts.title" : kind === "roles" ? "settings.roles" : "settings.all")}</Button>)}
+      </Box>
       <Feedback actions={actions} row="settings" names={["read"]} />
       {notice && !problems.some(([, why]) => why === notice) && <Text tone="warning">{notice}</Text>}
       {problems.map(([file, why]) => <Box key={file} fill="warning" role="alert" padding="compact">
@@ -60,11 +79,16 @@ export function Settings({ store }: { store: Store }) {
             <Button command="file" disabled={editing} onClick={() => edit()}>{ui("settings.file")}</Button>
           </Box>
           {stale && <Text tone="warning">{ui("settings.stale")} {ui("settings.repair")}</Text>}
-          <SettingDraft store={store} view={view} item={editing ? settingsRows(view, "").find(i => i.row.key === draft.key) : undefined}
-            close={() => actions.discardSetting()} />
+          <SettingDraft store={store} view={view} item={editing && !draft.kind ? settingsRows(view, "").find(i => i.row.key === draft.key) : undefined}
+            close={() => actions.discardSetting()}>
+            {draft.kind === "accounts" ? <AccountDraft home={draft.provider!} text={draft.text}
+              edit={text => actions.edit("settings", { text })} /> : undefined}
+          </SettingDraft>
           {!editing && actions.operation("settings", "write")?.draft.scope === view.selected.id &&
             <Feedback actions={actions} row="settings" names={["write"]} />}
-          {!items.length && <Paragraph tone="soft">{ui("noResults")}</Paragraph>}
+          {panel === "accounts" && <Accounts store={store} view={view} providers={providers} query={query} start={start} />}
+          {panel === "roles" && <Roles view={view} providers={providers} query={query} start={start} />}
+          {!items.length && !panel && <Paragraph tone="soft">{ui("noResults")}</Paragraph>}
           {items.map((item, index) => <Fragment key={item.target}>
             {item.group !== items[index - 1]?.group && <Heading>{item.group}</Heading>}
             <SettingItem item={item} locked={editing || stale} edit={reset => edit(item, reset)} />

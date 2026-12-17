@@ -37,6 +37,7 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
     Row? painted;
 
     public readonly LinkedListNode<string> Link = new(start.Session);
+    public Session Current => latest.Session;
     public SessionNavigation Navigation { get; private set; } = new();
 
     public void Edit(NavigationEdit edit, long pos)

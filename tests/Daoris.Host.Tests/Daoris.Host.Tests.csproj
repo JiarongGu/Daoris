@@ -11,8 +11,6 @@
   <ItemGroup>
     <ProjectReference Include="..\Daoris.Testing\Daoris.Testing.csproj" />
     <ProjectReference Include="..\..\src\Daoris.Host\Daoris.Host.csproj" />
-    <ProjectReference Include="..\..\src\Daoris.Driver.Codex\Daoris.Driver.Codex.csproj" />
-    <ProjectReference Include="..\..\src\Daoris.Driver.Claude\Daoris.Driver.Claude.csproj" />
     <Compile Include="..\Daoris.Runtime.Tests\DriverContract.cs" Link="DriverContract.cs" />
     <Compile Include="..\Daoris.Runtime.Tests\Scripted.cs" Link="Scripted.cs" />
     <Compile Include="..\Daoris.Views.Tests\GateCard.cs" Link="GateCard.cs" />

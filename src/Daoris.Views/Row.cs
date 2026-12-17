@@ -103,6 +103,7 @@ public sealed record Row(string Id, string Kind, long Version, Words Words, Date
     public string? Folder => Evidence.Request?.Folder;
     public string? Latest { get; init; }
     public SessionNavigation? Navigation { get; init; }
+    public IReadOnlyList<ProviderView>? Providers { get; init; }
     public string? GroupBy { get; init; }
     public SessionSection? Section { get; init; }
     public Words? State { get; init; }

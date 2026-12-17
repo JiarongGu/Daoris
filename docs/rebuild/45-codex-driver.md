@@ -24,6 +24,17 @@ check the request against `ThreadResumeParams` and the shared fields of the repl
 `ThreadStartResponse`. The [recorded thread](#the-first-recording) exercises the retained
 resume reply and notification order through the production codec.
 
+## Account access
+
+For [Accounts](51-surface.md#accounts-and-roles-slice-3) open a separate
+[app-server](https://developers.openai.com/codex/app-server/) for the configured `CODEX_HOME`.
+Initialize it, start `account/login/start` for ChatGPT and show its address. Match
+`account/login/completed` by login id, even when it arrives before the reply. Cancellation
+closes this server's pipes and group. A check skips login. Read `account/read`, the visible
+models over all pages of `model/list` and `account/rateLimits/read`. Use the session driver's
+bucket reader for both reads. Distinguish a missing list from a reported empty one.
+No thread or turn starts for these requests.
+
 ## The launch
 
 Run `codex app-server --strict-config` so a mistyped override fails. Use the cast's

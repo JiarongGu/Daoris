@@ -166,6 +166,8 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
                 if (block.Cast.Model is { } model) { cast = cast with { Model = model }; Set("cast.model"); }
                 if (block.Cast.Effort is { } effort) { cast = cast with { Effort = effort }; Set("cast.effort"); }
                 if (block.Cast.Account is { } account) { cast = cast with { Account = account }; Set("cast.account"); }
+                if (block.Automatic) { cast = cast with { Account = null }; Set("cast.account", remove: true); }
+                if (block.ClearEffort) { cast = cast with { Effort = null }; Set("cast.effort", remove: true); }
             }
             if (block.Next is { } casts) { next = casts; Set("cast.next"); }
             if (block.OnLimit is { } steps) { onLimit = steps; Set("onLimit"); }
@@ -222,9 +224,17 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
         if (string.IsNullOrWhiteSpace(provider)) return Pinned ? this with { Refusal = "an account needs its provider" } : this;
         Profile Unavailable() => this with { Refusal = $"no account ready for {provider}" };
         if (machine is null || !machine.Accounts.TryGetValue(provider, out var accounts)) return Pinned ? Unavailable() : this;
-        var account = accounts.Where(a => a.Enabled && except?.Contains(a.Name) != true && Cast.OnAccount(a.Name) is not null)
+        string? reason = null;
+        bool Eligible(Account candidate)
+        {
+            if (!candidate.Enabled || except?.Contains(candidate.Name) == true || Cast.OnAccount(candidate.Name) is null) return false;
+            if (machine.Catalog?.Unavailable(provider, candidate.Name, Cast.Model) is not { } why) return true;
+            reason ??= why;
+            return false;
+        }
+        var account = accounts.Where(Eligible)
             .MinBy(a => load?.FirstOrDefault(n => n.Provider == provider && n.Account == a.Name)?.Sessions ?? 0);
-        if (account is null) return Unavailable();
+        if (account is null) return reason is null ? Unavailable() : this with { Refusal = reason };
         var path = $"accounts.{provider}[{accounts.IndexOf(account)}]";
         var selected = WithAccount(account, history) with { Cast = Cast.OnAccount(account.Name)! };
         var origins = selected.Origins.ToBuilder();

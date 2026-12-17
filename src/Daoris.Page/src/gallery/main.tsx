@@ -43,7 +43,9 @@ async function draw(id: string, theme: string, lang: string) {
   const store = fixture(id);
   await store.open({ place: id.startsWith("settings") ? "settings" : homes.includes(id) ? "home" : "session/7" });
   if (id.startsWith("settings")) {
-    await store.inspect(id === "settings" ? "machine" : "workspaces/garden");
+    const panel = id.slice("settings-".length);
+    if (["roles", "accounts"].includes(panel)) store.actions.edit("settingsSearch", { kind: panel });
+    await store.inspect(["settings-conflict", "settings-rejected"].includes(id) ? "workspaces/garden" : "machine");
     if (id === "settings-conflict") store.actions.edit("settings", {
       scope: "workspaces/garden", replaces: "earlier", text: '{"version":1,"defaults":{"instructions":"夏天"}}',
     });
@@ -63,6 +65,10 @@ async function draw(id: string, theme: string, lang: string) {
   await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
   if (id === "board") {
     document.querySelector<HTMLDetailsElement>("[data-region=board] details")!.open = true;
+  }
+  if (id === "account-menu") {
+    document.querySelector<HTMLButtonElement>('[data-command="accountMenu"]')!.click();
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
   }
   if (id === "dependencies") {
     const section = document.querySelector<HTMLElement>("[data-region=dependencies]")!;

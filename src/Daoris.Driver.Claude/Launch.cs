@@ -8,7 +8,7 @@ namespace Daoris.Driver.Claude;
 public sealed record Launch(string Program, ImmutableArray<string> Arguments, string Folder, ImmutableDictionary<string, string> Environment,
     string SessionId, ImmutableSortedDictionary<string, RunDoor> Doors)
 {
-    const string Home = "CLAUDE_CONFIG_DIR";
+    internal const string Home = "CLAUDE_CONFIG_DIR";
 
     public static Launch For(RunStart start, string accountHome, IReadOnlyDictionary<string, string> required)
     {

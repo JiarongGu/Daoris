@@ -8,12 +8,14 @@ public sealed class ClaudeDriver(string accountHome, ImmutableArray<Model> model
 {
     readonly Card card = new("claude")
     {
+        AcceptsNamedModels = models.IsEmpty, LaunchVariables = string.IsNullOrEmpty(accountHome) ? [Launch.Home, "PATH"] : [],
         Models = models, Family = "Claude", Seeding = Seeding.Plain, Resumes = true, MidTurn = false, DeliversRefusalReason = true, ReadOnly = true,
         Catches = Enum.GetValues<ActClass>().ToImmutableDictionary(c => c,
             c => c is ActClass.Write or ActClass.Door ? Catch.Decided : Catch.Seen)
     };
 
     public Card Describe() => card;
+    public AccountAccess Accounts { get; } = new(Launch.Home, new Login(clock).ReadAsync);
 
     public Task<IRun> Open(RunStart start, IRunSink sink, IMachine machine, CancellationToken ct) =>
         StreamRun.StartAsync(machine, clock, async token =>

@@ -23,15 +23,16 @@ public sealed partial class Codec
     }
 
     Reading Finish() => new(state, reports.ToImmutable(), lines.ToImmutable());
-    static string Call(string method, object? data, string? id = null) => JsonSerializer.Serialize(new { id = id ?? method, method, @params = data });
+    internal static string Call(string method, object? data, string? id = null) => JsonSerializer.Serialize(new { id = id ?? method, method, @params = data });
     static string Error(JsonElement id, int code) => JsonSerializer.Serialize(new { id, error = new { code, message = "unsupported or invalid request" } });
     static Reading Stop(Protocol state, string why, string? raw = null) =>
         new(state with { Stage = Stage.Ended }, raw is null ? [new RunEnded(why)] : [new Malformed(raw), new RunEnded(why)], []);
 
-    public static Reading Open(Launch launch, string tree) => new(new(launch, tree), [], [Call("initialize", new
+    public static Reading Open(Launch launch, string tree) => new(new(launch, tree), [], [Initialize]);
+    internal static readonly string Initialize = Call("initialize", new
     {
         clientInfo = new { name = "daoris", title = "Daoris", version = "1" }, capabilities = new { experimentalApi = true }
-    })]);
+    });
 
     /// <summary>One entry per requested directory, containing the text of every *.rules file. Missing means unreadable.</summary>
     public static Reading Rules(Protocol state, IReadOnlyDictionary<string, string[]> files) =>

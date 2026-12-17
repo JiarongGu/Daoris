@@ -442,6 +442,7 @@
         "kernel",
         "hal",
         "hal-windows",
+        "driver-claude",
         "driver-codex"
       ],
       "paths": [

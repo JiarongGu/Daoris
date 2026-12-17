@@ -9,7 +9,7 @@ public sealed record SettingRow(string Key, IReadOnlyList<string>? Path, Setting
 
 public sealed record SettingsView(ScopeChoice Selected, string? Workspace, IReadOnlyList<ScopeGroup> Scopes,
     IReadOnlyList<string> Workspaces, string Text, string Hash, string ActiveHash,
-    IReadOnlyDictionary<string, string> Problems, GeneralSettings General, IReadOnlyList<SettingRow> Rows)
+    IReadOnlyDictionary<string, string> Problems, GeneralSettings General, IReadOnlyList<RoleCast> Casts, IReadOnlyList<SettingRow> Rows)
 {
     static readonly JsonSerializerOptions indented = new()
     {
@@ -21,6 +21,12 @@ public sealed record SettingsView(ScopeChoice Selected, string? Workspace, IRead
     public static string Replacement(PressRequest press)
     {
         var text = press.Field("text");
+        if (press.Field("kind") == "cast")
+        {
+            var edit = JsonSerializer.Deserialize<RoleCast>(text ?? "", Messages.Json);
+            if (edit?.Cast is null || edit.Next is null) throw new JsonException();
+            text = edit.Replacement();
+        }
         if (press.Value("path") is not { } path) return text ?? throw new JsonException();
         if (path.Deserialize<string[]>() is not { Length: > 0 } keys || keys.Any(k => k is null)
             || press.Field("source") is not { } source) throw new JsonException();
@@ -41,7 +47,7 @@ public sealed record SettingsView(ScopeChoice Selected, string? Workspace, IRead
     {
         var read = ScopeReading.FromBody(body);
         return new(read.Selected, read.Workspace, read.Scopes, read.Workspaces, read.Text, read.Hash, read.ActiveHash,
-            read.Problems, read.General, [.. read.Settings.Select(s => new SettingRow(s.Key, s.Path, s.Effective,
+            read.Problems, read.General, read.Casts, [.. read.Settings.Select(s => new SettingRow(s.Key, s.Path, s.Effective,
                 [.. s.Declarations.Where(d => d.Effect != Contribution.Sets)], s.Modified, s.Additive, s.Json, s.Choices))]);
     }
 }

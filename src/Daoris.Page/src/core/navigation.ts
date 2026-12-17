@@ -67,6 +67,8 @@ export function find(screen: Screen, query: string) {
     link(ui("views.home"), "home");
     link(ui("newSession"), "home", "brief");
     link(ui("views.settings"), "settings", "settingsSearch");
+    link(ui("accounts.title"), "settings", "accounts");
+    link(ui("settings.roles"), "settings", "roles");
     for (const { title, target } of settingsRows(screen.settings, query)) links.push({ title, target, place: "settings" });
     link(ui("origins") + " · " + ui("press.preview"), "home", "origins");
     link(ui("press.groupBy"), place, "groupBy");

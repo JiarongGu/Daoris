@@ -110,6 +110,7 @@ export interface RolePreview {
 
 export interface SettingsView {
   activeHash: string;
+  casts: RoleCast[];
   general: GeneralSettings;
   hash: string;
   problems: Record<string, string>;
@@ -138,6 +139,7 @@ export interface Row {
   limit?: Waiting;
   missingReset?: Words;
   navigation?: SessionNavigation;
+  providers?: ProviderView[];
   queue?: PendingInput[];
   receipt?: PermissionReceipt;
   section?: SessionSection;
@@ -211,6 +213,12 @@ export interface RoleRule {
   kind: string;
   permission: Words;
   source: string;
+}
+
+export interface RoleCast {
+  cast: Cast;
+  next: Cast[];
+  role?: string;
 }
 
 export interface GeneralSettings {
@@ -341,6 +349,14 @@ export interface SessionNavigation {
   position: number;
   seen: number;
   unread: boolean;
+}
+
+export interface ProviderView {
+  accounts: AccountView[];
+  discovered: boolean;
+  homeVariable?: string;
+  models: ModelChoice[];
+  provider: string;
 }
 
 export interface PendingInput {
@@ -622,6 +638,29 @@ export interface Usage {
   output: number;
 }
 
+export interface AccountView {
+  busy: boolean;
+  canConnect: boolean;
+  discovered: boolean;
+  enabled: boolean;
+  expires?: string;
+  identity?: string;
+  models: ModelChoice[];
+  name: string;
+  operation?: string;
+  phase: AccountPhase;
+  problem?: Words;
+  prompt?: SignInPrompt;
+  readAt?: string;
+  ready: boolean;
+  usage: UsageWindow[];
+}
+
+export interface ModelChoice {
+  name: string;
+  unavailable?: Words;
+}
+
 export interface BoardEvent {
   at: string;
   author?: Words;
@@ -760,6 +799,19 @@ export interface Quota {
 export interface Parent {
   act: ActId;
   session: string;
+}
+
+export type AccountPhase = "unchecked" | "signedOut" | "signingIn" | "signedIn" | "expired" | "limited";
+
+export interface SignInPrompt {
+  code?: string;
+  link: string;
+}
+
+export interface UsageWindow {
+  at: string;
+  percent: boolean;
+  quota: Quota;
 }
 
 export interface BoardReview {

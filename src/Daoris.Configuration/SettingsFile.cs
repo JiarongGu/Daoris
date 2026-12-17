@@ -28,6 +28,14 @@ public sealed record Cast(string? Provider = null, string? Model = null, string?
 
 public sealed record Account(string Name, ImmutableSortedDictionary<string, string> Env, bool Enabled);
 
+/// <summary>The machine list in force and the driver's latest evidence about each home.
+/// An unchecked account retains the provider's normal launch behaviour.</summary>
+public interface IAccountCatalog
+{
+    void Configure(SettingsFile? machine);
+    string? Unavailable(string provider, string account, string? model);
+}
+
 public sealed record GeneralSettings(string Language = "system", string Theme = "system", string Layout = "reading", bool Notifications = true)
 {
     public static IReadOnlyDictionary<string, string[]> Choices { get; } = new Dictionary<string, string[]>
@@ -47,7 +55,11 @@ public sealed record CompactionSettings(int? Threshold = null, int? Retain = nul
 /// `false`.</summary>
 public sealed record Block(Harness? Harness, ImmutableSortedDictionary<string, DoorSetting> Doors, ImmutableSortedDictionary<string, string?> Env, Cast Cast,
     ImmutableSortedDictionary<string, bool> Queues, CompactionSettings Compaction, ImmutableArray<LimitStep>? OnLimit, ImmutableArray<Cast>? Next,
-    int? AskSeconds, string? Instructions);
+    int? AskSeconds, string? Instructions)
+{
+    public bool Automatic { get; init; }
+    public bool ClearEffort { get; init; }
+}
 
 public enum ScopeKind { Person, Workspace, Repository, Room }
 public sealed record ScopeChoice(string Id, string File, ScopeKind Kind, string? Name, bool Grants);
@@ -138,6 +150,7 @@ public sealed partial record SettingsFile(Scope Scope, bool Grants, Block Defaul
 {
     public string Name => Scope.File(Grants);
     public GeneralSettings General { get; init; } = new();
+    internal IAccountCatalog? Catalog { get; init; }
 
     static readonly UTF8Encoding Strict = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
@@ -274,6 +287,9 @@ public sealed partial record SettingsFile(Scope Scope, bool Grants, Block Defaul
         {
             var keys = Fields(e, at, grants ? ["doors"] : ["harness", "doors", "askSeconds", "env", "cast", "compaction", "queues", "onLimit", "instructions"]);
             var cast = Fields(keys.GetValueOrDefault("cast"), $"{at}.cast", [.. CastKeys, "next"]);
+            bool Clear(string key) => cast.GetValueOrDefault(key).ValueKind == JsonValueKind.False && cast.Remove(key);
+            var automatic = Clear("account");
+            var clearEffort = Clear("effort");
             return new(keys.TryGetValue("harness", out var harness) ? One(Harnesses, harness, Join(at, "harness")) : null,
                 Map(keys.GetValueOrDefault("doors"), Join(at, "doors"), (v, path) => grants
                     ? new DoorSetting(Cell.Allow, Declaration(v, path, $"{at}.doors.").Permission)
@@ -285,7 +301,8 @@ public sealed partial record SettingsFile(Scope Scope, bool Grants, Block Defaul
                 keys.TryGetValue("onLimit", out var steps) ? OnLimit(steps, $"{at}.onLimit") : null,
                 cast.TryGetValue("next", out var next) ? List(next, $"{at}.cast.next", (v, path) => WholeCast(v, path, CastKeys)) : null,
                 Positive(keys, at, "askSeconds", (int)Kernel.Core.AskWait.TotalSeconds),
-                keys.TryGetValue("instructions", out var words) ? Text(words, Join(at, "instructions"), "a text") : null);
+                keys.TryGetValue("instructions", out var words) ? Text(words, Join(at, "instructions"), "a text") : null)
+                { Automatic = automatic, ClearEffort = clearEffort };
         }
 
         ImmutableArray<LimitStep> OnLimit(JsonElement e, string at)

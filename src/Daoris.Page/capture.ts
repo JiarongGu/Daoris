@@ -226,6 +226,34 @@ async function checkSettings() {
   return true;
 }
 
+async function checkAccounts() {
+  const frame = () => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+  const button = (selector: string) => document.querySelector<HTMLButtonElement>(selector)!;
+  const command = (name: string) => button('[data-command="' + name + '"]');
+  if (!document.querySelector("main meter") || !document.querySelector("main [data-row=account] [role=status]"))
+    throw Error("Account usage or sign-in prompt missing");
+  const menu = command("accountMenu");
+  menu.click();
+  await frame();
+  if (!document.activeElement?.matches("[role=menuitem]")) throw Error("Menu missed focus");
+  document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  await frame();
+  if (document.activeElement !== menu || document.querySelector("[role=menu]")) throw Error("Menu did not return focus");
+  command("roles").click();
+  await frame();
+  const edits = document.querySelectorAll<HTMLButtonElement>('main [data-layout=panel] button');
+  edits[edits.length - 1]!.click();
+  await frame();
+  const select = () => document.querySelectorAll<HTMLSelectElement>("[data-row=draft] select");
+  const model = select()[2]!;
+  if (model.value !== "Summer" || !model.selectedOptions[0]?.disabled) throw Error("Missing model silently changed");
+  select()[1]!.value = "night";
+  select()[1]!.dispatchEvent(new Event("change", { bubbles: true }));
+  await frame();
+  if (select()[2]!.value !== "Summer" || select()[2]!.selectedOptions[0]?.disabled) throw Error("Wrong account catalogue");
+  return true;
+}
+
 async function checkHistory(restarting: boolean) {
   const frame = () => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
   const area = document.querySelector<HTMLElement>("[data-region=transcript] [data-scroll=true]")!;
@@ -333,8 +361,8 @@ async function shoot(browser: Devtools, sessionId: string, url: string, frame: F
   const { data } = await browser.send("Page.captureScreenshot", { format: "png" }, sessionId);
   writeFileSync(file, Buffer.from(data, "base64"));
   const id = new URL(url).searchParams.get("id");
-  if (id === "navigation" || id === "settings") {
-    const check = id === "navigation" ? checkNavigation : checkSettings;
+  if (id === "navigation" || id === "settings" || id === "settings-accounts") {
+    const check = id === "navigation" ? checkNavigation : id === "settings" ? checkSettings : checkAccounts;
     const proof = await browser.send("Runtime.evaluate", { expression: "(" + check.toString() + ")()", awaitPromise: true }, sessionId);
     if (!proof.result.value) throw Error(proof.exceptionDetails?.exception?.description ?? id + " check failed.");
   }

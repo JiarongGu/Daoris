@@ -7,6 +7,7 @@ import { Text } from "../atoms/text.tsx";
 import { Feedback } from "../molecules/press.tsx";
 import { Sessions } from "../organisms/sessions.tsx";
 import { TitleStrip } from "../organisms/title-strip.tsx";
+import { AccountMenu } from "../organisms/account-menu.tsx";
 import "./shell.css";
 
 function Notice({ role, children, action, onClick }: {
@@ -63,7 +64,10 @@ export function Shell({ screen, store, children }: { screen: Screen; store: Stor
   }, [narrow]);
   const visit = async (next: string, target?: string) => {
     setDrawer(false);
-    if (target?.startsWith("setting/")) store.actions.edit("settingsSearch", { text: "" });
+    if (target?.startsWith("setting/") || target === "accounts" || target === "roles") {
+      store.actions.edit("settingsSearch", { text: "", kind: target.startsWith("setting/") ? "" : target });
+      if (target === "accounts") void store.inspect("machine");
+    }
     setFocus("main");
     if (await store.open({ place: next }) && target) setFocus(target);
   };
@@ -116,6 +120,7 @@ export function Shell({ screen, store, children }: { screen: Screen; store: Stor
         {drawer && <Box region="backdrop" onPointerDown={dismissSearch} />}
         <Box as="main" region="main" reference={main} tabIndex={-1} inert={drawer}>{children}</Box>
       </Box>
+      {!drawer && <AccountMenu store={store} manage={() => void visit("settings", "accounts")} />}
     </Box>
   );
 }
