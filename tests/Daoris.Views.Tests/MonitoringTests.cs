@@ -49,23 +49,77 @@ public sealed class MonitoringTests
     }
 
     [Fact]
-    public void A_shared_reset_names_each_account_once_without_combining_allowances_or_providers()
+    public void Daily_usage_follows_a_renamed_home_without_merging_a_new_login_under_the_same_name()
+    {
+        var (views, fold) = SnapshotTests.Watch();
+        void Turn(string session, string name, string login, int input)
+        {
+            var cast = new Cast("first", Account: name);
+            fold(new Requested(session, "builder", new(), "/work", "work", cast).ToMessage());
+            fold(new RunOpened(session, 1, cast, null, Opening.Cold, Seeding.Native, [], null, 0) { AccountId = login }.ToMessage());
+            fold(new Used(session, 1, 1, new(1, input, 1)).ToMessage());
+            fold(new TurnEnded(session, 1, 1, new(1, "first", name, "observed", null), "yielded").ToMessage());
+        }
+        Turn("s", "day", "original", 3);
+        Turn("t", "night", "original", 7);
+        Turn("u", "night", "replacement", 5);
+        var groups = views.Open(new("home")).Rows.Select(r => r.Usage).OfType<UsageDay>();
+        Assert.Equal([5L, 10L], groups.Select(g => g.Input).Order());
+        Assert.Equal("night", groups.Single(g => g.Readings.Count == 2).Account);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_shared_reset_names_each_account_once_and_keeps_its_windows_at_each_instant(bool secondAccount)
     {
         var clock = new FakeClock();
         var (views, _) = SnapshotTests.Watch(clock);
         var reset = clock.Now.AddHours(1);
-        AccountReading Account(string name, double? used) => new(name, true, new(AccountPhase.SignedIn,
-            Usage: [new("allowed", reset, Utilization: used, Window: "week")]), ReadAt: clock.Now, Home: "/agent-home/" + name);
-        var day = Account("day", 0);
-        views.Accounts([new("one", "HOME", [day, Account("night", null)]), new("two", "HOME", [day])]);
+        AccountReading Account(string name, params Report.Quota[] windows) => new(name, true, new(AccountPhase.SignedIn,
+            Usage: windows), ReadAt: clock.Now, Home: "/agent-home/" + name);
+        var week = new Report.Quota("allowed", reset, Utilization: 0, Window: "week");
+        var hour = new Report.Quota("allowed", secondAccount ? reset.AddHours(1) : reset, Window: "hour");
+        var day = Account("day", week, hour);
+        views.Accounts([new("one", "HOME", secondAccount ? [day, Account("night", week with { Utilization = null }, hour)] : [day]),
+            new("two", "HOME", [Account("day", week)])]);
         var providers = views.Open(new("home")).Rows.Single(r => r.Id == "accounts").Providers!;
         var first = providers[0];
-        Assert.Equal(0, first.Accounts[0].Usage.Single().Quota.Utilization);
-        Assert.Null(first.Accounts[1].Usage.Single().Quota.Utilization);
-        var shared = Assert.Single(JsonSerializer.SerializeToElement(first, Messages.Json).GetProperty("sharedResets").EnumerateArray());
-        Assert.Equal(reset, shared.GetProperty("at").GetDateTimeOffset());
-        Assert.Equal(["day", "night"], shared.GetProperty("accounts").EnumerateArray().Select(a => a.GetString()));
-        Assert.Empty(JsonSerializer.SerializeToElement(providers[1], Messages.Json).GetProperty("sharedResets").EnumerateArray());
+        Assert.Equal(0, first.Accounts[0].Usage[0].Quota.Utilization);
+        if (secondAccount) Assert.Null(first.Accounts[1].Usage[0].Quota.Utilization);
+        Assert.Equal(secondAccount ? [reset, reset.AddHours(1)] : [reset], first.SharedResets.Select(r => r.At));
+        foreach (var group in first.SharedResets)
+        {
+            var accounts = JsonSerializer.SerializeToElement(group, Messages.Json).GetProperty("accounts").EnumerateArray().ToArray();
+            Assert.Equal(first.Accounts.Select(a => a.Name), accounts.Select(a => a.GetProperty("name").GetString()));
+            foreach (var account in accounts)
+                Assert.Equal(day.Report.Usage!.Where(q => q.Resets == group.At).Select(q => q.Window),
+                    account.GetProperty("windows").EnumerateArray().Select(w => w.GetString()));
+        }
+        Assert.Empty(providers[1].SharedResets);
+    }
+
+    [Fact]
+    public void A_limited_turn_without_measurements_shows_a_separate_outcome_until_a_successful_yield()
+    {
+        var clock = new FakeClock();
+        var (views, fold) = SnapshotTests.Watch(clock);
+        views.Accounts([new("first", "HOME", [])]);
+        var cast = new Cast("first");
+        void Send(SessionFact fact) => fold(fact.ToMessage());
+        Send(new Requested("s", "builder", new(), "/work", "work", cast));
+        Send(new RunOpened("s", 1, cast, null, Opening.Cold, Seeding.Native, [], null, 0));
+        var reset = clock.Now.AddHours(1);
+        Send(new Limited("s", 1, null, reset));
+        Send(new TurnEnded("s", 1, 1, null, "limited") { LimitedAt = clock.Now });
+        ProviderView Provider() => views.Open(new("home")).Rows.Single(r => r.Id == "accounts").Providers!.Single();
+        var account = Assert.Single(Provider().Reported);
+        Assert.Empty(account.Usage);
+        var limit = JsonSerializer.SerializeToElement(account, Messages.Json).GetProperty("limit");
+        Assert.Equal(clock.Now, limit.GetProperty("at").GetDateTimeOffset());
+        Assert.Equal(reset, limit.GetProperty("resets").GetDateTimeOffset());
+        Send(new TurnEnded("s", 1, 2, new(2, "first", null, null, null), "yielded"));
+        Assert.Empty(Provider().Reported);
     }
 
     [Fact]

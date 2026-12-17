@@ -84,9 +84,11 @@ public sealed partial class LifetimeTests
         await StartSession(window);
         await Written(Runtime.Protocol.RuntimeProtocol.TurnRan);
         driver.Current.Report(new Report.Quota("allowed", Window: "week"));
-        driver.Current.Report(new Report.LimitHit(Resets: clock.Now.AddHours(1)));
+        var reset = clock.Now.AddHours(1);
+        driver.Current.Report(new Report.LimitHit(Resets: reset));
         driver.Current.End("limited");
-        await Account(window, "scripted", a => a.Phase == AccountPhase.Limited && a.Usage.Count == 2);
+        var spent = await Account(window, "scripted", a => a.Phase == AccountPhase.Limited);
+        Assert.Equal("week", Assert.Single(spent.Usage).Quota.Window);
         await Quit();
 
         report = report with { Identity = identity };
@@ -99,7 +101,9 @@ public sealed partial class LifetimeTests
         window = await WithAccounts();
         var original = await Account(window, "scripted", a => a.Identity == "Day" && !a.Busy);
         Assert.Equal(AccountPhase.Limited, original.Phase);
-        Assert.Equal(2, original.Usage.Count);
+        Assert.Equal(spent.Usage, original.Usage);
+        Assert.Equal(reset, System.Text.Json.JsonSerializer.SerializeToElement(original, Messages.Json)
+            .GetProperty("limit").GetProperty("resets").GetDateTimeOffset());
     }
 
     [Fact]

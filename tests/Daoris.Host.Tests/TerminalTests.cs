@@ -1,5 +1,6 @@
 using System.Text;
 using Daoris.Configuration;
+using Daoris.Runtime;
 using Daoris.Testing;
 using Daoris.Views;
 using Xunit;
@@ -28,13 +29,14 @@ public sealed partial class LifetimeTests
     {
         var (window, id) = await TerminalSession("ask");
         var row = "terminal/" + id;
-        var payload = new { text = "tool \"cwd;eprint diagnostic;readline;exit 7\"", folder = "/work/other" };
+        var payload = new { text = "tool \"cwd;eprint diagnostic;readline;exit 7\" \"目录/枝 条\"", folder = "/work/other" };
         Assert.Null((await Press(window, row, "run", payload, "one")).Refusal);
         var ask = await window.Asks.ReadAsync(bound.Token);
         var card = Permission.Live(ask);
         Assert.Equal("door.run", card.Action.Key);
         Assert.Equal(id, card.Session);
         Assert.Contains("diagnostic", card.Input);
+        Assert.Contains("目录/枝 条", card.Input);
         Assert.Equal(0, programs.Alive);
         await Press(window, $"ask/{card.Seq}", "answer", new { answer = "once" }, version: ask.Version);
         await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row &&
@@ -47,6 +49,80 @@ public sealed partial class LifetimeTests
         Assert.Equal("7", ended.State!.Args!["code"]);
         Assert.Null((await Press(window, row, "run", payload, "one")).Refusal);
         Assert.Equal(0, programs.Alive);
+    }
+
+    [Fact]
+    public async Task Terminal_shows_a_full_buffer_prompt_before_input_and_decodes_split_characters()
+    {
+        var (window, id) = await TerminalSession();
+        var prompt = new string('?', 1024);
+        programs.Register("prompt", async (io, killed) =>
+        {
+            await io.Output.WriteAsync(Encoding.UTF8.GetBytes(prompt), killed);
+            using var input = new StreamReader(io.Input);
+            await input.ReadLineAsync(killed);
+            var bytes = Encoding.UTF8.GetBytes("a枝");
+            await io.Output.WriteAsync(bytes.AsMemory(0, 2), killed);
+            await input.ReadLineAsync(killed);
+            await io.Output.WriteAsync(bytes.AsMemory(2), killed);
+            return 0;
+        });
+        var row = "terminal/" + id;
+        Assert.Null((await Press(window, row, "run", new { text = "prompt" }, "one")).Refusal);
+        foreach (var expected in new[] { prompt, prompt + "a" })
+        {
+            await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row && r.Text == expected), "session/" + id);
+            Assert.Null((await Press(window, row, "input", new { operation = "one", text = "more" })).Refusal);
+        }
+        var end = await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row && r.State?.Key == "terminal.exited"), "session/" + id);
+        Assert.Equal(prompt + "a枝", end.Text);
+    }
+
+    [Theory]
+    [InlineData("run")]
+    [InlineData("input")]
+    [InlineData("eof")]
+    [InlineData("cancel")]
+    [InlineData("fresh")]
+    public async Task Terminal_retries_and_stale_controls_skip_preparation_and_a_refused_Run_leaves_the_session_parked(string action)
+    {
+        programs.Register("tool", Behaviour.Run);
+        await files.WriteWholeAsync(home.Path / Scope.Machine.File(false), Encoding.UTF8.GetBytes($$$"""
+            {"version":1,"accounts":{"scripted":{{{Homes("day")}}} },"doors":{"run":{"kind":"act.own.run@1","is":"own"}},
+             "defaults":{"cast":{"provider":"scripted","account":"day"},"doors":{"run":"allow"}} }
+            """));
+        driver = new("scripted", new TaskCompletionSource().Task) { Accounts = new("HOME", (_, _, _, _) => Task.FromResult(report)) };
+        host = WithDriver(policy.Backoff);
+        var window = await Open();
+        await Press(window, "accounts", "inspect");
+        await Account(window, "scripted", a => a.Ready);
+        var id = await StartSession(window);
+        await Written(TurnRan);
+        var row = "terminal/" + id;
+        var command = new { text = "tool \"print done\"" };
+        Assert.Null((await Press(window, row, "run", command, "one")).Refusal);
+        await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row && r.State?.Key == "terminal.exited"), "session/" + id);
+        driver.Current.End("yielded");
+        await Written(TurnEnded);
+        failures = 2;
+        await StartSession(window, "/other");
+        window = await windows.Reader.ReadAsync(bound.Token);
+        await window.Ready.WaitAsync(bound.Token);
+        report = new(AccountPhase.Expired);
+        await Press(window, "accounts", "inspect");
+        await Account(window, "scripted", a => a.Phase == AccountPhase.Expired);
+        var prepares = 0;
+        committed = m => { if (m.Kind == ConfigurationService.Prepare && m.Subject == id) Interlocked.Increment(ref prepares); };
+        var reply = action is "run" or "fresh"
+            ? await Press(window, row, "run", command, action == "run" ? "one" : "two")
+            : await Press(window, row, action, new { operation = "one", text = "late" });
+        Assert.Equal(action == "fresh" ? 1 : 0, prepares);
+        Assert.Equal(action == "run", reply.Refusal is null);
+        report = new(AccountPhase.SignedIn, "Day");
+        await Press(window, "accounts", "refresh", new { provider = "scripted", account = "day" });
+        await Account(window, "scripted", a => a.Ready);
+        Assert.Null((await Press(window, row, "run", command, "two")).Refusal);
+        await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row && r.Text?.Contains("done") == true), "session/" + id);
     }
 
     [Theory]
@@ -112,12 +188,29 @@ public sealed partial class LifetimeTests
         var first = new { text = "tool \"print first\"" };
         Assert.Null((await Press(window, row, "run", first, "one")).Refusal);
         await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row && r.State?.Key == "terminal.exited"), "session/" + id);
+        await files.CreateFolderAsync(Hal.FilePath.Parse("/other"));
+        var holder = await StartSession(window, "/other");
+        await Written(TurnRan);
+        var other = "terminal/" + holder;
+        Assert.Null((await Press(window, other, "run", new { text = "tool hang" }, "hold")).Refusal);
+        await Observe(window, rows => rows.SingleOrDefault(r => r.Id == other && r.State?.Key == "terminal.running"), "session/" + holder);
         load.MemoryAvailable = 0;
-        Assert.Null((await Press(window, row, "run", new { text = "tool hang" }, "two")).Refusal);
-        await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row && r.State?.Key == "terminal.queued"), "session/" + id);
+        var launches = 0;
+        programs.Register("queued", (io, killed) => { Interlocked.Increment(ref launches); return Behaviour.Run(io, killed); });
+        Assert.Null((await Press(window, row, "run", new { text = "queued hang" }, "two")).Refusal);
+        MachineView loadAtDecision;
+        do loadAtDecision = (await Press(window, "home", "load")).Load!;
+        while (!loadAtDecision.Places.Any(p => p.Session == id && p.Kind == "program" && p.State.Key == "views.room.memory")
+            && !loadAtDecision.Programs.Any(p => p.Program == "queued"));
+        Assert.Contains(loadAtDecision.Places, p => p.Session == id && p.State.Key == "views.room.memory");
+        Assert.Equal("terminal.queued", window.Open(new("session/" + id)).Snapshot!.Rows.Single(r => r.Id == row).State?.Key);
+        Assert.Null((await Press(window, row, "run", first, "one")).Refusal);
         Assert.Null((await Press(window, row, "cancel", new { operation = "two" })).Refusal);
         await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row && r.State?.Key == "terminal.stopped"), "session/" + id);
         load.MemoryAvailable = load.MemoryTotal;
+        Assert.Null((await Press(window, other, "cancel", new { operation = "hold" })).Refusal);
+        await Observe(window, rows => rows.SingleOrDefault(r => r.Id == other && r.State?.Key == "terminal.stopped"), "session/" + holder);
+        Assert.Equal(0, launches);
         Assert.Null((await Press(window, row, "run", first, "one")).Refusal);
         Assert.Equal("two", window.Open(new("session/" + id)).Snapshot!.Rows.Single(r => r.Id == row).Terminal!.Operation);
         Assert.Equal(0, programs.Alive);
