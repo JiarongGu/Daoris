@@ -1,4 +1,6 @@
+import { IpcErrorCodes, ShenoraError } from "@shenora/react";
 import { lang, pressLabel, setLanguage, ui } from "../core/translate.ts";
+import { impactReads } from "./rows.ts";
 
 // Allow React to commit a scheduled change and the browser to lay it out.
 export const frame = () => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
@@ -161,12 +163,31 @@ async function openTask() {
   if (!preview()?.includes("garden · seeds")) throw Error("Missing affected repositories before opening a task");
   await click(button(ui("newSession")));
   if (!preview()?.includes("garden · seeds")) throw Error("Missing affected repositories beside Start");
+  impactReads.set("Lost read", async () => { throw new ShenoraError({ code: IpcErrorCodes.timeout, message: "timeout" }); });
+  await editText(ui("brief"), "Lost read");
+  if (!preview()?.includes(ui("views.unavailable")) || preview()?.includes(ui("views.pressTimeout")))
+    throw Error("Failed impact read did not show unavailable");
   await click(button(ui("tasks.new")));
+  async function hold(brief: string) {
+    let answer: ((affected: string[]) => void) | undefined;
+    impactReads.set(brief, () => new Promise(resolve => { answer = resolve; }));
+    await editText(ui("brief"), brief);
+    if (!answer) throw Error("Missing impact read for " + brief);
+    return answer;
+  }
+  const older = await hold("Update the seeds");
+  const newer = await hold("Update the orchard");
+  newer(["orchard"]);
+  await frame();
+  if (!preview()?.includes("orchard")) throw Error("Missing current impact");
+  older(["seeds"]);
+  await frame();
+  if (!preview()?.includes("orchard") || preview()?.includes("seeds")) throw Error("Late impact displaced the current result");
   const registered = choice(ui("tasks.registered"));
   registered.value = "";
   registered.dispatchEvent(new Event("change", { bubbles: true }));
   await frame();
-  if (preview()?.includes("seeds")) throw Error("Changed repository kept the old Map preview");
+  if (preview()?.includes("orchard")) throw Error("Changed repository kept the old Map preview");
   if (document.querySelector("main")!.textContent.includes("7a1b940")) throw Error("Changed line kept the old requirements");
 }
 
@@ -217,9 +238,9 @@ async function click(control: HTMLElement) {
 
 export const openAccountMenu = () => click(document.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!);
 
-async function search(label: string, text: string) {
-  const input = document.querySelector<HTMLInputElement>(`input[aria-label="${CSS.escape(label)}"]`)!;
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, text);
+async function editText(label: string, text: string) {
+  const input = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(`:is(input,textarea)[aria-label="${CSS.escape(label)}"]`)!;
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value")!.set!.call(input, text);
   input.dispatchEvent(new Event("input", { bubbles: true }));
   await frame();
   return input;
@@ -262,7 +283,7 @@ async function navigation() {
   const narrow = toggle.ariaExpanded === "false";
   async function find(text: string) {
     await key("k");
-    const input = await search(ui("searchAll"), text);
+    const input = await editText(ui("searchAll"), text);
     if (document.activeElement !== input) throw Error("Search did not take focus");
     return input;
   }
@@ -309,7 +330,7 @@ async function settings() {
   if (person !== tab()) throw Error("Composition switched scopes");
   await key("ArrowRight");
   if (document.activeElement !== tab() || tab() === person) throw Error("Lost the workspace tab");
-  await search(ui("settings.search"), "@modified autumn");
+  await editText(ui("settings.search"), "@modified autumn");
   const found = document.querySelectorAll("main article");
   if (found.length !== 1 || !found[0]!.textContent.includes("春天")) throw Error("Search missed the overridden value");
 }

@@ -768,6 +768,14 @@ test("a frozen session keeps its receipts and another session can ask for permis
   assert.match(frozen, /Allowed once/);
 });
 
+test("a failed disk read reports the bridge diagnostic without a press to retry", async () => {
+  const timeout = new ShenoraError({ code: IpcErrorCodes.timeout, message: "bridge timeout" });
+  const actions = new Actions(async () => { throw timeout; }, assert.fail);
+  const reply = await actions.query("home", 0, "disk");
+  assert.deepEqual(reply.refusal, { words: { key: "views.unavailable" }, text: timeout.message });
+  assert.equal(reply.retryable, false);
+});
+
 test("a timed out Answer keeps both reasons and retries only the same take", async () => {
   const card = status.asks[0]!, row = "ask/" + card.seq, payload = { answer: "refuse", text: "keep this" };
   const sent: PressRequest[] = [];

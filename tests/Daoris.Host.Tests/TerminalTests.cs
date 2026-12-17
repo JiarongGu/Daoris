@@ -55,6 +55,28 @@ public sealed partial class LifetimeTests
     }
 
     [Fact]
+    public async Task Terminal_eof_closes_input_before_the_writer_drains_and_still_allows_cancel()
+    {
+        var (window, id) = await TerminalSession();
+        var row = "terminal/" + id;
+        var place = "session/" + id;
+        var command = new { operation = "one" };
+        Assert.Null((await Press(window, row, "run", new { text = "tool hang" }, command.operation)).Refusal);
+        var running = await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row && r.State?.Key == "terminal.running"), place);
+        Assert.Equal(["cancel", "eof", "input"], running.Acts.Order());
+
+        // Hang never reads stdin. The queued line cannot drain into the fake program's pipe.
+        var text = new string('x', (int)System.IO.Pipelines.PipeOptions.Default.PauseWriterThreshold);
+        Assert.Null((await Press(window, row, "input", new { command.operation, text })).Refusal);
+        Assert.Null((await Press(window, row, "eof", command)).Refusal);
+        Assert.Equal("views.stale", (await Press(window, row, "input", new { command.operation, text = "late" })).Refusal?.Words.Key);
+        Assert.Equal(["cancel"], window.Open(new(place)).Snapshot!.Rows.Single(r => r.Id == row).Acts);
+        Assert.Null((await Press(window, row, "cancel", command)).Refusal);
+        await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row && r.State?.Key == "terminal.stopped"), place);
+        Assert.Equal(0, programs.Alive);
+    }
+
+    [Fact]
     public async Task Terminal_shows_a_full_buffer_prompt_before_input_and_decodes_split_characters()
     {
         var (window, id) = await TerminalSession();
@@ -159,15 +181,20 @@ public sealed partial class LifetimeTests
         Assert.Equal(0, programs.Alive);
     }
 
-    [Fact]
-    public async Task Machine_polls_leave_their_keys_free_but_cannot_reuse_an_operation()
+    [Theory]
+    [InlineData("load")]
+    [InlineData("impact")]
+    public async Task Disposable_reads_leave_their_keys_free_but_cannot_reuse_an_operation(string verb)
     {
         var window = await Interactive();
         foreach (var key in new[] { "first", "next" })
         {
-            Assert.NotNull((await Press(window, "home", "load", key: key)).Load);
+            Task<PressReply> Read() => Press(window, "home", verb, new { repository = "lib", text = key }, key);
+            var reply = await Read();
+            Assert.Null(reply.Refusal);
+            if (verb == "load") Assert.NotNull(reply.Load);
             Assert.NotNull((await Press(window, "home", "disk", key: key)).Disk);
-            Assert.Equal("views.operationConflict", (await Press(window, "home", "load", key: key)).Refusal?.Words.Key);
+            Assert.Equal("views.operationConflict", (await Read()).Refusal?.Words.Key);
         }
     }
 

@@ -3,6 +3,7 @@ import { Store } from "../core/store.ts";
 import { sessionEdits } from "../core/press.ts";
 
 export const held = "2026-12-01T12:00:00Z";
+export const impactReads = new Map<string, () => Promise<string[]>>();
 const at = "2026-12-01T11:52:00Z";
 const orchard = { provider: "Orchard", model: "Spring", effort: "high", account: "team" };
 const wait = { key: "state.waiting-for-exit" };
@@ -392,7 +393,12 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
           diff ? { text: patch } : { text, modified: at, bytes: text.length }),
       } };
     }
-    if (verb === "impact") return { ...ok, impact: { affected: ["garden", "seeds"], coverage: { key: "map.analysed" } } };
+    if (verb === "impact") {
+      const { text } = payload as { text: string };
+      const read = impactReads.get(text);
+      impactReads.delete(text);
+      return { ...ok, impact: { affected: read ? await read() : ["garden", "seeds"], coverage: { key: "map.analysed" } } };
+    }
     if (verb === "record") {
       const cursor = (payload as { cursor?: string }).cursor;
       const current = store.read().rows.get(row)!;

@@ -58,9 +58,9 @@ public sealed partial class LifetimeTests
         await Quit();
         var (human, lines) = await Script("""
             language en
-            press home start
+            press home start #first
             language zh-Hans
-            press home start
+            press home start #second
             press home folder #choice path="/work/枝 条"
             press home select #visit
             open home
@@ -71,8 +71,9 @@ public sealed partial class LifetimeTests
             {"command":"press","row":"home","verb":"start"}
             {"command":"open","place":"home"}
             """);
-        Assert.Contains("Enter a role", human);
-        Assert.Contains("请输入角色", human);
+        var responses = human.Split('\n');
+        Assert.Contains("Enter a role", Assert.Single(responses, line => line.StartsWith("#first ")));
+        Assert.Contains("请输入角色", Assert.Single(responses, line => line.StartsWith("#second ")));
         Assert.Contains(folder.Text, human);
         Assert.Contains("views.started {session}", human);
         Assert.DoesNotContain("retryable", human);
