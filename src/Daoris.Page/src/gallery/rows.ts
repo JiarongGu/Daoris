@@ -110,7 +110,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
   const entry = (kind: string, text: string, n: number) => row("entry/" + n, "entry", {
     text, words: { key: "views.entry." + kind }, evidence: { seq: n, entry: { n, kind, text, pinned: false } },
   });
-  let retries = 0, groupBy = "attention";
+  let retries = 0, groupBy = "attention", revision = 18;
   const store = new Store(async ({ place, tail }): Promise<OpenReply> => {
     if (!status.ready) return { status, refusal: { words: { key: "views.replaying" } } };
     if (state === "restart" && tail) {
@@ -246,9 +246,10 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
         row("task/2", "task", { text: "Planting calendar (#2)", children: ["task/4", "task/3", "task/5", "task/6"],
           acts: splitting ? acts : ["note", "pause", "stop", "redirect"],
           state: { key: splitting ? "views.task.working" : "views.task.waiting" }, detail: holder,
-          task: { ...task, brief: "Check the planting dates against the weather log.", holder: "session/7", steering,
+          task: { ...task, revision, brief: "Check the planting dates against the weather log.", holder: "session/7", steering,
             blockers: splitting ? [] : [{ words: { key: "tasks.wait.task" }, target: "task/4" }, { words: { key: "tasks.wait.task" }, target: "task/3" }],
-            notes: [{ action: { key: "views.task.redirect" }, author: { key: "views.entry.message" }, text: "Keep the greenhouse dates." },
+            notes: [...(revision > 18 ? [{ action: { key: "views.task.redirect" }, author: { key: "views.entry.message" }, text: "Check the frost dates." }] : []),
+              { action: { key: "views.task.redirect" }, author: { key: "views.entry.message" }, text: "Keep the greenhouse dates." },
               { author: holder, text: "The autumn dates have moved." }] } }),
         row("task/4", "task", { text: "Soil readings (#4)", state: { key: "views.task.checking" },
           task: { ...task, brief: "Add the latest soil readings to the log.", commit: "d1ec391e", passed: 2,
@@ -296,7 +297,10 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     const ok = { retryable: false };
     if (verb === "split" && state === "task-split") return { ...ok, refusal: { words: { key: "tasks.cycle" } } };
     if (verb === "redirect" && state === "task-steer") {
-      if (version !== 18 || !(payload as { subtree: boolean }).subtree) throw Error("Wrong preview");
+      if (version !== revision || !(payload as { subtree: boolean }).subtree) throw Error("Wrong preview");
+      if (revision > 18) return ok;
+      revision++;
+      await store.retry();
       return { ...ok, refusal: { words: { key: "tasks.changed" } } };
     }
     if (verb === "requirements") return { ...ok, inherited: { head: "7a1b940", checks: [

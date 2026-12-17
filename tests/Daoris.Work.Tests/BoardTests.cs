@@ -326,6 +326,64 @@ public sealed class BoardTests : IAsyncLifetime
 
     static string Id(JsonElement task) => task.GetProperty("id").GetString()!;
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_check_between_a_redirect_and_its_commit_leaves_only_the_recorded_preview_current(bool subtree)
+    {
+        var task = await Open();
+        var part = (await Ask("split", new { task, children = Parts }))[1];
+        var child = Id(part);
+        var holder = await Staff(child, "used", brief: part.GetProperty("brief").GetString()!);
+        await Ask("status", new { task = child, status = "done" });
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
+        var proof = await Accept(child);
+        var check = new { name = "unit", run = "verify", minutes = 1 };
+        await delivery.SendAdmittedAsync(new("delivery.candidate@1", child) { Re = proof.Re,
+            Body = JsonSerializer.Serialize(new { commit = "abc", tree = "tree", head = "tip", checks = new[] { check }, tries = 3 }) });
+        var request = new Message(Act("redirect"), "caller") { Request = true, Deadline = clock.Now + FakeClock.Lease,
+            Body = JsonSerializer.Serialize(new { task, subtree, text = "Keep the check" }) };
+        using var unit = window.BeginUnit();
+        var steer = unit.Call(request);
+        var index = unit.Send(new("delivery.check@1", child) { Re = proof.Re,
+            Body = JsonSerializer.Serialize(new { commit = "abc", tree = "tree", check, state = "passed" }) }, delivery);
+        var sent = await unit.CommitAsync().WaitAsync(until);
+        Assert.Equal(Done, (await steer.Answer.WaitAsync(until)).Reply!.Message.Kind);
+        var live = await Ask("status", new { task = child });
+        var replay = new Board();
+        foreach (var row in store.Broadcasts(0, long.MaxValue).Where(r => Board.Watched.Contains(r.Kind)))
+            TaskHistory.Apply(replay, store.Get(row.Seq)!);
+        Assert.Equal("passed", live.GetProperty("requirements")[0].GetProperty("state").GetString());
+        Assert.Equal(replay[child].Notes.Count, live.GetProperty("notes").GetArrayLength());
+        Assert.True(replay[task].Version > sent[index].Seq);
+        async Task<string> Redirect(long version) => (await window.CallAsync(request with
+            { Attrs = Attrs.None.With("tree", version.ToString(System.Globalization.CultureInfo.InvariantCulture)) }).WaitAsync(until)).Reply!.Message.Kind;
+        Assert.Equal(Refused, await Redirect(sent[index].Seq));
+        Assert.Equal(Done, await Redirect(replay[task].Version));
+    }
+
+    [Fact]
+    public async Task A_helper_delays_only_its_own_writer_in_a_subtree_resume()
+    {
+        var task = await Open();
+        var parts = await Ask("split", new { task, children = Parts });
+        var child = Id(parts[1]);
+        var holder = await Staff(child, "used", brief: parts[1].GetProperty("brief").GetString()!);
+        await runtime.SendAdmittedAsync(new SessionFact.Requested("helper", "maker", new(), "/work", "help", null,
+            new(holder, new(1, 1, "help"))).ToMessage());
+        await Ask("pause", new { task, subtree = true });
+        await Command(Stop, holder);
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
+        await Unheld(child, "ready");
+        var resumed = await Ask("resume", new { task, subtree = true });
+        Assert.Equal([task, Id(parts[0])], resumed.EnumerateArray().Select(Id));
+        await Ask("stop", new { task = child });
+        var refusal = (await Claim(child)).Reply!.Message;
+        Assert.Equal(Value.Of("settling"), refusal.Attrs["work"]);
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("helper").ToMessage());
+        await Staff(child, "used", reuse: true, brief: parts[1].GetProperty("brief").GetString()!);
+    }
+
     [Fact]
     public async Task A_split_combines_existing_waits_with_sibling_order_and_refuses_an_indirect_cycle_atomically()
     {

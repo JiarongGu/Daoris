@@ -8,11 +8,11 @@ namespace Daoris.Views.Tests;
 
 public sealed class TaskTests
 {
-    static Message Open(string id, string? parent = null, string? after = null) =>
+    static Message Open(string id, string? parent = null, string? after = null, string repository = "lib", string[]? waits = null) =>
         new("task.opened@1", id) { Body = JsonSerializer.Serialize(new
         {
-            repository = "lib", folder = "/work/lib", branch = "next", title = "Same", brief = "Keep {原文}",
-            role = id, parent, after,
+            repository, folder = "/work/lib", branch = "next", title = "Same", brief = "Keep {原文}",
+            role = id, parent, after, waitingFor = waits ?? [],
         }) };
 
     static JsonElement Task(Row row) => JsonSerializer.SerializeToElement(row.Task, Messages.Json);
@@ -58,23 +58,86 @@ public sealed class TaskTests
         Assert.Equal("ask/4", Blocker().GetProperty("target").GetString());
         fold(new(Kinds.RequestClosed, "42") { Re = 4, Body = "ended" });
         fold(new SessionFact.Became("42", SessionState.WaitingOnPerson).ToMessage());
-        Assert.Contains("person", Blocker().ToString());
+        Assert.Contains("person", Blocker().ToString(), StringComparison.OrdinalIgnoreCase);
         fold(new SessionFact.Waiting("42", "day", null, true, 1, default).ToMessage());
         var limit = Blocker();
         Assert.Equal("day", limit.GetProperty("text").GetString());
         Assert.Equal("session/42", limit.GetProperty("target").GetString());
+        fold(new SessionFact.RunWaiting("42", 1).ToMessage());
+        var update = views.Paint()!.Upsert;
+        var exit = Assert.Single(update.Single(r => r.Id == "task/a").Task!.Blockers);
+        Assert.Equal(update.Single(r => r.Id == exit.Target).Detail, exit.Words);
+        Assert.Null(exit.Next);
+        Assert.Null(exit.Text);
+    }
+
+    [Theory]
+    [InlineData(false, "claim")]
+    [InlineData(true, "resume")]
+    public void A_released_checkout_waits_for_its_last_helper_before_offering_a_writer(bool paused, string action)
+    {
+        var (views, fold) = SnapshotTests.Watch();
+        fold(Open("root"));
+        fold(Open("a", "root"));
+        fold(new SessionFact.Requested("42", "a", new(), "/work", "build", null) { Lease = "copy" }.ToMessage());
+        fold(new("task.claimed@1", "a") { Body = "42" });
+        var act = new ActId(1, 1, "help");
+        fold(new SessionFact.ActIntended("42", act, ActClass.Door, Session.HelperStart, "help", Catch.Decided).ToMessage());
+        fold(new SessionFact.Requested("43", "b", new(), "/work", "help", null, new("42", act)).ToMessage());
+        if (paused)
+            foreach (var id in new[] { "root", "a" })
+                fold(new("task.noted@1", id) { Body = """{"author":"person","action":"pause","text":""}""" });
+        fold(new SessionFact.Closed("42").ToMessage());
+        fold(new("task.released@1", "a"));
+        var rows = views.Open(new("home")).Rows;
+        var child = rows.Single(r => r.Id == "task/a");
+        Assert.DoesNotContain(action, child.Acts);
+        Assert.Contains(child.Task!.Blockers, b => b.Words.Key == "tasks.settling");
+        Assert.Contains("redirect", child.Acts);
+        var parent = rows.Single(r => r.Id == "task/root");
+        Assert.Contains(action, parent.Acts);
+        if (paused) Assert.Equal(1, parent.Task!.Steering.Single(s => s.Action == action).Count);
+        fold(new SessionFact.Closed("43").ToMessage());
+        var updates = views.Paint()!.Upsert;
+        var available = updates.Single(r => r.Id == child.Id);
+        Assert.Contains(action, available.Acts);
+        Assert.DoesNotContain(available.Task!.Blockers, b => b.Words.Key == "tasks.settling");
+        if (paused)
+        {
+            var fresh = updates.Single(r => r.Id == parent.Id).Task!;
+            Assert.Equal(2, fresh.Steering.Single(s => s.Action == action).Count);
+            Assert.True(fresh.Revision > parent.Task!.Revision);
+        }
+    }
+
+    [Fact]
+    public void A_new_peer_updates_the_offered_wait_targets_without_offering_self_or_another_repository()
+    {
+        var (views, fold) = SnapshotTests.Watch();
+        fold(Open("a"));
+        fold(Open("other", repository: "elsewhere"));
+        var alone = views.Open(new("home")).Rows.Single(r => r.Id == "task/a");
+        Assert.DoesNotContain("wait", alone.Acts);
+        fold(Open("b"));
+        var updated = views.Paint()!.Upsert.Single(r => r.Id == alone.Id);
+        Assert.Contains("wait", updated.Acts);
+        Assert.Equal(["b"], Task(updated).GetProperty("targets").EnumerateArray().Select(id => id.GetString()));
     }
 
     [Fact]
     public void A_grandchild_steer_changes_the_displayed_subtree_revision_and_the_available_actions()
     {
         var (views, fold) = SnapshotTests.Watch();
-        fold(Open("root"));
-        fold(Open("a", "root"));
-        fold(Open("leaf", "a"));
+        Message[] facts = [
+            Open("root"), Open("a", "root"), Open("peer"), Open("leaf", "a"),
+            Open("next", "a", "leaf", waits: ["peer"]),
+            new("task.noted@1", "leaf") { Body = """{"author":"person","action":"pause","text":""}""" },
+            new("task.noted@1", "next") { Body = """{"author":"person","action":"redirect","text":"Later"}""" },
+        ];
+        foreach (var fact in facts[..^2]) fold(fact);
         var before = views.Open(new("home")).Rows.Single(r => r.Id == "task/a");
         Assert.Contains("pause", before.Acts);
-        fold(new("task.noted@1", "leaf") { Body = """{"author":"person","action":"pause","text":""}""" });
+        foreach (var fact in facts[^2..]) fold(fact);
         var updates = views.Paint()!.Upsert;
         var parent = updates.Single(r => r.Id == before.Id);
         Assert.True(Task(parent).GetProperty("revision").GetInt64() > Task(before).GetProperty("revision").GetInt64());
@@ -82,5 +145,16 @@ public sealed class TaskTests
         Assert.Contains("resume", leaf.Acts);
         Assert.DoesNotContain("claim", leaf.Acts);
         Assert.Equal("views.task.paused", leaf.State!.Key);
+        Assert.Equal(["task/leaf", "task/next"], parent.Children);
+        Assert.Equal(["task/leaf", "task/peer"], updates.Single(r => r.Id == "task/next").Task!.Blockers.Select(b => b.Target));
+        using var replay = new ViewService((_, _, _) => []);
+        long pos = 0;
+        foreach (var fact in facts)
+            replay.Watch.Row(new(new(++pos, null, default, fact), pos, 0, 0, null, false, default, false));
+        replay.Watch.CaughtUp(pos);
+        var fresh = replay.Open(new("home")).Rows;
+        foreach (var row in updates.Where(r => r.Task is not null))
+            Assert.Equal(JsonSerializer.Serialize(row, Messages.Json),
+                JsonSerializer.Serialize(fresh.Single(r => r.Id == row.Id), Messages.Json));
     }
 }

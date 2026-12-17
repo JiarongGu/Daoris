@@ -23,11 +23,18 @@ async function split() {
 
 async function steer() {
   const task = document.querySelector('[data-row="task/2"]')!;
+  const words = task.querySelector("textarea")!.value;
+  const confirm = () => button(ui("tasks.confirm"), task);
   if (choice(ui("tasks.scope")).value !== "tree" || !task.textContent.includes(ui("tasks.effect.redirect")))
     throw Error("Missing subtree preview");
-  await click(button(ui("tasks.confirm"), task));
-  if (!task.textContent.includes(ui("tasks.changed")) || !task.querySelector("textarea")?.value)
-    throw Error("Missing competing steer outcome or words");
+  await click(confirm());
+  if (!task.textContent.includes(ui("tasks.changed")) || !confirm().disabled)
+    throw Error("The competing steer did not invalidate the preview");
+  await click(button(pressLabel("redirect"), task));
+  if (confirm().disabled || task.querySelector("textarea")?.value !== words || choice(ui("tasks.scope")).value !== "tree")
+    throw Error("Refreshing the preview lost the re-brief or its scope");
+  await click(confirm());
+  if (task.querySelector("textarea")) throw Error("The refreshed re-brief was not accepted");
 }
 
 async function openTask() {

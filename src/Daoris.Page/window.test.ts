@@ -78,6 +78,34 @@ test("the board renders a treegrid, linked blockers and only the offered steers"
   assert.doesNotMatch(html, /data-command="resume"/);
 });
 
+test("a failed requirements preview keeps its recovery controls while a different line gets its own preview", async () => {
+  const calls: PressRequest[] = [];
+  const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows: [row("place/home", "page")] } }),
+    f => f(), context, async request => {
+      calls.push(request);
+      return calls.length === 1 ? { retryable: true, refusal: { words: { key: "views.unavailable" } } }
+        : { retryable: false, inherited: { head: request.payload.branch + "-tip", checks: [] } };
+    });
+  await store.open({ place: "home" });
+  setLanguage("en");
+  const preview = async (branch: string) => {
+    const destination = { repository: "garden", folder: "/work", branch };
+    store.actions.edit("home", { ...destination, task: true });
+    await store.actions.run("home", 0, "requirements", destination, undefined, "independent");
+  };
+  const render = () => renderToStaticMarkup(createElement(Window, { store }));
+  await preview("previous");
+  store.actions.edit("home", { branch: "current" });
+  const changed = render();
+  assert.ok(changed.includes(ui("retry")) && changed.includes(ui("discard")) && changed.includes("previous"));
+  assert.doesNotMatch(changed, /<button[^>]*disabled[^>]*>Preview requirements/);
+  await preview("current");
+  assert.ok(render().includes("current-tip") && render().includes(ui("retry")));
+  await store.actions.retry(calls[0].operationId);
+  assert.deepEqual(calls[2], calls[0]);
+  assert.ok(render().includes("current-tip") && !render().includes("previous-tip"));
+});
+
 test("a superseded read cannot change the window and General applies before the next frame", async t => {
   const previous = Promise.withResolvers<void>();
   const root = { dataset: {}, lang: "en" };
