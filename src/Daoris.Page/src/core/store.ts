@@ -129,7 +129,8 @@ export class Store {
         const omitted = history.length && rows.get(history[0]!)?.kind === "earlier" ? 1 : 0;
         this.tail = this.reading(snapshot.place).tail = Math.max(request.tail ?? 50, history.length - omitted);
       }
-      const moved = this.screen.place && this.screen.place !== snapshot.place && request.place !== "workspace";
+      // An explicit visit can win the race with workspace before any place has painted.
+      const moved = request.place !== "workspace" && this.screen.place !== snapshot.place;
       this.show({ place: snapshot.place, rows, status: latest, refusal: undefined });
       if (moved && rows.has("sessions")) void this.actions.run(snapshot.place, snapshot.seq, "select");
       for (const event of early.sort((a, b) => a.change.seq - b.change.seq))

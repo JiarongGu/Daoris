@@ -158,7 +158,7 @@ uses the same sidebar and transcript as the desktop.
 | Piece | Behaviour |
 |---|---|
 | Sidebar | Keep one 280px list. At the shell's narrow breakpoint it opens over the page with the page underneath inert. The caption button opens it at Search. Escape or pressing outside returns focus. Choosing a session closes the drawer and focuses the reading area. New session focuses the brief. |
-| Search | Ctrl+K selects the search field, including from a draft. Match every word across the row, including the original brief, display name, last words, folder, workspace, repository, role, cast and translated state. Up and Down move among results. Enter visits the first match from the field. Ignore composing keys and repeated submits. Escape clears the query before dismissing. |
+| Search | Ctrl+K selects the search field, including from a draft. Match every word across the displayed name, last words, folder, repository, role, cast (including effort and missing provider) and translated status, plus the original brief, workspace and group. Up and Down move among results. Enter visits the first match from the field. Ignore composing keys and keep held Enter from activating the destination. Escape clears the query before dismissing. |
 | Work and commands | The same field finds tasks by title and id, the grouping setting, role settings and origins, Start controls and the open session's offered commands. Expand the task on Home or focus the control. The person still presses it. When a card covers the draft, hide its commands here too. The scoped editor joins in slice 2. |
 | Groups | Pinned comes first in every grouping. Each session appears once, newest activity first within a group. A live ask brings an unpinned session to Needs you in the attention grouping. A raw folder stands for a missing repository. Unnamed sessions share Ungrouped. Group headings collapse their rows. Search shows all matching rows. |
 | Row options | A labelled button beside the title opens the controls by pointer or keyboard. Escape closes them. Clear and save a name to remove it. A display name leaves the brief intact. Muting removes the session from the caption's live unread count. Its unread mark and outstanding asks stay visible. |
@@ -173,7 +173,8 @@ its own unread position. A helper remains a session in its own right.
 dispatcher. [Views](../../src/Daoris.Views/Navigation.cs) folds them in the same watch as session facts.
 Record each changed preference separately. Preserve the header's time and evidence and the list's
 activity order. The first `OPEN workspace` restores the selected place, initially Home. Record the
-new place only after the newest open succeeds. Within a visit to the desktop, keep each draft and
+new place only after the newest open succeeds, even when Home supersedes the initial replay.
+Within a visit to the desktop, keep each draft and
 the first visible row and offset when leaving a conversation. Extend a returning tail through that
 row if necessary. Restart restores the place, preferences and read positions from the local record.
 

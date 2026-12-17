@@ -1,12 +1,12 @@
 import type { PermissionReceipt, Row } from "../gen/views.ts";
 import type { Store } from "../core/store.ts";
-import { controls } from "../core/press.ts";
-import { label, say, ui } from "../core/translate.ts";
+import { controls, startControls } from "../core/press.ts";
+import { cast, label, say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
 import { Field } from "../atoms/field.tsx";
 import { Text } from "../atoms/text.tsx";
 import { Time } from "../atoms/time.tsx";
-import { cast, Fold } from "../molecules/facts.tsx";
+import { Fold } from "../molecules/facts.tsx";
 import { Preview } from "../molecules/preview.tsx";
 import { Ask, Receipt } from "../molecules/permissions.tsx";
 import { command, Feedback } from "../molecules/press.tsx";
@@ -15,13 +15,12 @@ import "./composer.css";
 export function NewSession({ page, store }: { page: Row; store: Store }) {
   const { actions } = store;
   const draft = actions.draft("home");
-  const control = (name: string) => command(actions, "home", page.version, name);
-  const check = control("preview"), start = control("start");
+  const { folder, preview: check, start } = startControls(name => command(actions, "home", page.version, name));
   const preview = actions.operation("home", "preview")?.reply?.preview;
   return <Box as="section" edge="section" layout="stack">
     <Box layout="split">
       <Box layout="grow"><Text tone="soft">{ui("folder")}</Text> <Text tone="strong">{draft.folder}</Text></Box>
-      {control("folder").button}
+      {folder.button}
     </Box>
     <Box region="role-picker">
       <Field label={ui("role")} value={draft.role} edit={role => actions.edit("home", { role })} submit={check.submit} />
@@ -64,7 +63,7 @@ export function Composer({ session, store, receipt }: { session: Row; store: Sto
   const row = session.id, id = session.evidence.request?.session;
   const { status } = store.read();
   const asks = status?.asks ?? [];
-  const { composer } = controls(session);
+  const { composer } = controls(session, asks);
   const commands = composer.map(name => command(actions, row, session.version, name));
   const send = commands.find(item => item.name === "send");
   if (!send && !asks.length && !receipt && !session.limit &&
@@ -77,7 +76,7 @@ export function Composer({ session, store, receipt }: { session: Row; store: Sto
       </Box>)}
       <LimitCard session={session} />
       {receipt && <Receipt receipt={receipt} />}
-      {!asks.some(card => card.session === id) && send && <>
+      {send && <>
           {!!session.queue?.length && <Box region="queue">{session.queue.map(item =>
             <Box key={item.number} layout="toolbar">
               <Text tone="caption">{say(item.state)} · {say(item.author)}</Text>

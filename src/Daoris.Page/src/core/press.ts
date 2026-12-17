@@ -34,10 +34,15 @@ export function canRetry({ request, reply }: Operation) {
 
 // Only presentation belongs here. Draw each offered act in its slot, without
 // interpreting session state or deriving the availability of another act.
-export function controls(row: Row) {
+export function controls(row: Row, asks: Permission[] = []) {
   const header: string[] = [], composer: string[] = [];
   for (const name of row.acts) (name === "send" || name === "interrupt" ? composer : header).push(name);
-  return { header, composer };
+  const covered = asks.some(card => card.session === row.evidence.request?.session);
+  return { header, composer: !covered && composer.includes("send") ? composer : [] };
+}
+
+export function startControls<T>(control: (name: string) => T) {
+  return { folder: control("folder"), preview: control("preview"), start: control("start") };
 }
 
 export const askRow = (card: Permission) => "ask/" + card.seq;

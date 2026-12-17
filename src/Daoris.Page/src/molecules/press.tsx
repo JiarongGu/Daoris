@@ -1,5 +1,5 @@
 import { type Actions, canRetry, type Operation } from "../core/press.ts";
-import { say, ui } from "../core/translate.ts";
+import { pressLabel, say, ui } from "../core/translate.ts";
 import type { PressReply } from "../gen/views.ts";
 import { Button } from "../atoms/button.tsx";
 import { Box } from "../atoms/box.tsx";
@@ -9,7 +9,7 @@ export function command(actions: Actions, row: string, version: number, name: st
   const primary = name === "send" || name === "start" || name === "resume";
   const submit = () => void actions.run(row, version, name);
   const button = <Button key={name} command={name} variant={primary ? "primary" : name === "stop" ? "danger" : "default"}
-    disabled={actions.busy(row, name)} onClick={submit}>{say({ key: "press." + name })}</Button>;
+    disabled={actions.busy(row, name)} onClick={submit}>{pressLabel(name)}</Button>;
   return { name, button, submit };
 }
 
@@ -35,7 +35,7 @@ export function Unconfirmed({ actions }: { actions: Actions }) {
     return <Box as="article" key={operationId} layout="panel" role="status">
       <Box layout="toolbar">
         <Text tone="warning">{ui("notConfirmed")}</Text>
-        <Text tone="strong">{say({ key: "press." + verb })}</Text>
+        <Text tone="strong">{pressLabel(verb)}</Text>
         {row.startsWith("session/") && <Text>{ui("sessionId")} · {row.slice(8)}</Text>}
         {row.startsWith("ask/") && <Text>#{row.slice(4)}</Text>}
         <Retry actions={actions} operation={operation} />
@@ -50,7 +50,7 @@ export function Feedback({ actions, row, names }: { actions: Actions; row: strin
     const operation = actions.operation(row, name);
     if (!operation || operation.reply && !operation.reply.refusal && !operation.reply.outcome) return null;
     return <Box key={name} layout="toolbar" role="status">
-      {!operation.reply?.outcome && name !== "answer" && <Text tone="strong">{say({ key: "press." + name })}</Text>}
+      {!operation.reply?.outcome && name !== "answer" && <Text tone="strong">{pressLabel(name)}</Text>}
       <Result reply={operation.reply} />
       <Retry actions={actions} operation={operation} />
     </Box>;

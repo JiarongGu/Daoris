@@ -1,8 +1,8 @@
 import type { RolePreview } from "../gen/views.ts";
-import { say, ui } from "../core/translate.ts";
+import { cast, say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
 import { Text } from "../atoms/text.tsx";
-import { cast, Facts, Fold } from "./facts.tsx";
+import { Facts, Fold } from "./facts.tsx";
 
 export function Preview({ preview }: { preview: RolePreview }) {
   const { cast: resolved, asking, askSeconds, missing, origins, compaction } = preview;

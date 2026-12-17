@@ -1,43 +1,38 @@
-import { memo, useState, type RefObject } from "react";
-import type { Row } from "../gen/views.ts";
+import { useState, type RefObject } from "react";
 import type { Actions } from "../core/press.ts";
 import type { Screen } from "../core/store.ts";
-import { find } from "../core/navigation.ts";
-import { ui, say, label } from "../core/translate.ts";
+import { find, type Listing } from "../core/navigation.ts";
+import { ui, say } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
 import { Button } from "../atoms/button.tsx";
 import { Choice, Field } from "../atoms/field.tsx";
 import { Icon } from "../atoms/icon.tsx";
 import { Paragraph, Text } from "../atoms/text.tsx";
 import { Time } from "../atoms/time.tsx";
-import { cast } from "../molecules/facts.tsx";
 import { Feedback } from "../molecules/press.tsx";
 import { SessionOptions } from "../molecules/session-options.tsx";
 import "./sessions.css";
 
 type Visit = (place: string, target?: string) => void;
 
-const SessionItem = memo(function SessionItem({ row, current, visit }: { row: Row; current: boolean; visit: Visit }) {
-  const title = label(row.title, row.text);
-  const { request, resolved, missingProvider } = row.evidence;
-  const agent = cast(resolved, missingProvider);
-  const meta = [request?.place.repository ?? row.folder, request?.role, agent].filter(Boolean).join(" · ");
+function SessionItem({ row, display, current, visit }: Listing & { current: boolean; visit: Visit }) {
+  const { title, latest, meta, folder, unread, muted, detail } = display;
   return (
     <Button variant="ghost" full aria-current={current ? "page" : undefined}
-      onClick={() => visit(row.id)} title={[title, row.latest, meta, row.folder].filter(Boolean).join("\n")}>
+      onClick={() => visit(row.id)} title={[title, latest, meta, folder].filter(Boolean).join("\n")}>
       <Box as="span" region="session-item">
         <Text tone="title">{title}</Text><Time brief iso={row.at} />
-        {row.latest && <Box as="span" region="session-preview"><Text tone="preview">{row.latest}</Text></Box>}
+        {latest && <Box as="span" region="session-preview"><Text tone="preview">{latest}</Text></Box>}
         <Box as="span" region="session-meta"><Text tone="preview">{meta}</Text></Box>
         <Box as="span" region="session-detail">
-          {row.navigation?.unread && <Text tone="live">● {ui("unread")}</Text>}
-          {row.navigation?.muted && <Text tone="faint">{ui("muted")}</Text>}
-          <Text tone={row.section === "needsYou" ? "attention" : "state"}>{row.detail && say(row.detail)}</Text>
+          {unread && <Text tone="live">● {unread}</Text>}
+          {muted && <Text tone="faint">{muted}</Text>}
+          <Text tone={row.section === "needsYou" ? "attention" : "state"}>{detail}</Text>
         </Box>
       </Box>
     </Button>
   );
-});
+}
 
 export function Sessions({ screen, actions, visit, search }: {
   screen: Screen; actions: Actions; visit: Visit; search: RefObject<HTMLInputElement | null>;
@@ -54,7 +49,7 @@ export function Sessions({ screen, actions, visit, search }: {
     if (target === "groupBy") search.current?.closest("nav")?.querySelector("select")?.focus();
     else visit(next, target);
   }
-  const first = groups[0]?.sessions[0];
+  const first = groups[0]?.sessions[0]?.row;
   const enter = () => {
     if (first) select(first.id);
     else if (links[0]) select(links[0].place, links[0].target);
@@ -102,11 +97,11 @@ export function Sessions({ screen, actions, visit, search }: {
                 <Text tone={key === "needsYou" ? "attention" : "strong"}>{title}</Text><Text tone="faint">{sessions.length}</Text>
               </Button>
             </Box>
-            {expanded && sessions.map(row => {
-              const description = ui("sessionOptions", { title: label(row.title, row.text) ?? row.id });
+            {expanded && sessions.map(({ row, display }) => {
+              const description = ui("sessionOptions", { title: display.title ?? row.id });
               return <Box key={row.id}>
                 <Box region="session-row" data-result="">
-                  <SessionItem row={row} current={place === row.id} visit={select} />
+                  <SessionItem row={row} display={display} current={place === row.id} visit={select} />
                   {row.navigation && <Button variant="ghost" aria-label={description} title={description}
                     aria-expanded={options === row.id} onClick={() => show(options === row.id ? undefined : row.id)}>
                     <Icon name="more" />

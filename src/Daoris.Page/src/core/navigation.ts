@@ -1,9 +1,22 @@
 import type { Row, SessionNavigation } from "../gen/views.ts";
+import { controls, startControls } from "./press.ts";
 import type { Screen } from "./store.ts";
-import { label, say, ui } from "./translate.ts";
+import { cast, label, pressLabel, ui } from "./translate.ts";
 
 type Destination = { place: string; target?: string; title: string };
-type Group = { key: string; title: string; sessions: Row[] };
+export type Listing = { row: Row; display: ReturnType<typeof describe> };
+type Group = { key: string; title: string; sessions: Listing[] };
+
+function describe(row: Row, repository?: string) {
+  const { request, resolved, missingProvider } = row.evidence;
+  return {
+    title: label(row.title, row.text), latest: row.latest, folder: row.folder,
+    meta: [repository, request?.role, cast(resolved, missingProvider)].filter(Boolean).join(" · "),
+    unread: row.navigation?.unread ? ui("unread") : undefined,
+    muted: row.navigation?.muted ? ui("muted") : undefined,
+    detail: label(row.detail),
+  };
+}
 
 export function readPosition(nav: SessionNavigation, view: {
   focused: boolean; visible: boolean; foot: boolean; ready: boolean;
@@ -35,16 +48,16 @@ export function find(screen: Screen, query: string) {
   for (const id of list?.children ?? []) {
     const row = rows.get(id);
     if (!row) continue;
-    const { navigation: nav, evidence: { request, resolved } } = row;
+    const { navigation: nav, evidence: { request } } = row;
     const section = request && asks.has(request.session) ? "needsYou" : row.section;
     const repository = request?.place.repository ?? row.folder;
-    if (terms && !matches(id, label(row.title, row.text), request?.brief, row.latest, row.folder, repository, request?.place.workspace,
-      request?.role, nav?.group, resolved?.provider, resolved?.account, resolved?.model, label(row.detail),
-      section && ui(section), nav?.unread ? ui("unread") : undefined, nav?.pinned ? pinned.title : undefined)) continue;
+    const display = describe(row, repository);
     const name = by === "repository" ? repository : by === "role" ? request?.role : nav?.group;
     const bucket = nav?.pinned ? pinned : by === "attention" && section ? sections.get(section)!
       : name ? group(by + "/" + name, name) : group("ungrouped", ui("ungrouped"));
-    bucket.sessions.push(row);
+    if (terms && !matches(...Object.values(display), id, request?.brief, request?.place.workspace,
+      nav?.group, section && ui(section), bucket.title)) continue;
+    bucket.sessions.push({ row, display });
   }
   const groups = [...sections.values()].filter(g => g.sessions.length);
   const links: Destination[] = [];
@@ -57,11 +70,11 @@ export function find(screen: Screen, query: string) {
     link(ui("newSession"), "home", "brief");
     link(ui("origins") + " · " + ui("press.preview"), "home", "settings");
     link(ui("press.groupBy"), place, "groupBy");
-    for (const name of ["folder", "preview", "start"]) link(say({ key: "press." + name }), "home", name);
+    startControls(name => link(pressLabel(name), "home", name));
     const current = rows.get(place);
-    for (const name of current?.acts ?? []) {
-      if ((name === "send" || name === "interrupt") && asks.has(current?.evidence.request?.session)) continue;
-      link(say({ key: "press." + name }), place, name);
+    if (current) {
+      const { header, composer } = controls(current, status?.asks);
+      for (const name of [...header, ...composer]) link(pressLabel(name), place, name);
     }
   }
   return { groups, links, by };

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Row } from "../gen/views.ts";
-import { instant, label, say, ui } from "../core/translate.ts";
-import { cast, Facts, fill } from "./facts.tsx";
+import { cast, instant, label, say, ui } from "../core/translate.ts";
+import { Facts, fill } from "./facts.tsx";
 
 // Keep requested and observed tiers distinct even when the provider reported
 // only one field. A missing effort never inherits the requested value.

@@ -89,8 +89,10 @@ export function Shell({ screen, store, children }: { screen: Screen; store: Stor
   }, [focus, rows]);
   return (
     <Box region="shell" data-narrow={narrow || undefined} onKeyDown={event => {
-      if (event.key === "Escape" && !event.nativeEvent.isComposing && event.keyCode !== 229 &&
-          (drawer || search.current === event.target)) dismissSearch();
+      if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+      // Search can move focus onto a native button before Enter comes up.
+      if (event.key === "Enter" && event.repeat) event.preventDefault();
+      if (event.key === "Escape" && (drawer || search.current === event.target)) dismissSearch();
     }}>
       <TitleStrip shown={shown} search={openSearch} updates={updates} visit={visit} toggle={() => {
         if (shown && narrow) dismissSearch();

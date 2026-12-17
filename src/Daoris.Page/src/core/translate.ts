@@ -1,6 +1,6 @@
 import en from "../../locales/en.json" with { type: "json" };
 import zh from "../../locales/zh-Hans.json" with { type: "json" };
-import type { Words } from "../gen/views.ts";
+import type { Cast, Words } from "../gen/views.ts";
 import { now } from "./clock.ts";
 
 type Key = keyof typeof en;
@@ -38,8 +38,14 @@ export function say(words: Words): string {
   return ui(words.key as Key, words.args);
 }
 
+export const pressLabel = (name: string) => say({ key: "press." + name });
+
 export function label(words?: Words, text?: string) {
   return words ? say(words) : text;
+}
+
+export function cast(value?: Cast, missing?: Words) {
+  return [label(missing), value?.provider, value?.model, value?.effort, value?.account].filter(Boolean).join(" · ");
 }
 
 /// A time for a list: the clock when it is today, else the day, as the language writes them. Reading the clock to format is the core's; a wait is never judged by it.
