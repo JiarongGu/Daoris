@@ -148,19 +148,32 @@ async function checkNavigation() {
   const toggle = document.querySelector<HTMLButtonElement>("[data-region=title-strip] button")!;
   const narrow = toggle.getAttribute("aria-expanded") === "false";
   const side = () => document.querySelector("nav");
-  const key = (name: string, composing = false) => document.activeElement!.dispatchEvent(
-    new KeyboardEvent("keydown", { key: name, ctrlKey: name === "k", bubbles: true, isComposing: composing }));
+  const key = (name: string, composing = false, repeat = false) => document.activeElement!.dispatchEvent(
+    new KeyboardEvent("keydown", { key: name, ctrlKey: name === "k", bubbles: true, cancelable: true, isComposing: composing, repeat }));
+  async function search(text: string) {
+    key("k");
+    await frame();
+    const input = side()?.querySelector("input");
+    if (!input || document.activeElement !== input) throw Error("Search did not take focus");
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, text);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await frame();
+    return input;
+  }
   toggle.focus();
   key("k", true);
   await frame();
   if (document.activeElement !== toggle) throw Error("IME opened search");
-  key("k");
-  await frame();
-  const input = side()?.querySelector("input");
-  if (!input || document.activeElement !== input) throw Error("Search did not take focus");
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "greenhouse");
-  input.dispatchEvent(new Event("input", { bubbles: true }));
-  await frame();
+  for (const name of ["stop", "send"]) {
+    const button = document.querySelector<HTMLButtonElement>(`[data-command="${name}"]`)!;
+    await search(button.textContent!);
+    key("Enter");
+    await frame();
+    if (document.activeElement !== button) throw Error("Search missed " + name);
+    if (key("Enter", false, true)) throw Error("Held Enter could activate " + name);
+    if (!key("Enter")) throw Error("A fresh Enter could not activate " + name);
+  }
+  const input = await search("greenhouse");
   if (side()!.querySelectorAll("[data-region=session-item]").length !== 1) throw Error("Last words did not filter sessions");
   key("Enter", true);
   await frame();

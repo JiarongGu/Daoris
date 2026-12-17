@@ -9,6 +9,7 @@ import { configureBridge, IpcErrorCodes, ShenoraError } from "@shenora/react";
 import { connect } from "./src/core/host.ts";
 import { Store } from "./src/core/store.ts";
 import * as navigation from "./src/core/navigation.ts";
+import { setLanguage as searchLanguage } from "./src/core/translate.ts";
 import { Actions } from "./src/core/press.ts";
 import { fixture } from "./src/gallery/rows.ts";
 import type { OpenRequest, PressRequest, Row, WindowStatus } from "./src/gen/views.ts";
@@ -57,6 +58,93 @@ test("only a focused, uncovered foot reports a visible position and a new manual
   assert.equal(navigation.readPosition({ ...nav, marked: 50 }, visible, 50), 47);
 });
 
+for (const retryable of [false, true]) test("only the latest visible position follows a pending read, retryable: " + retryable, async () => {
+  const first = Promise.withResolvers<void>();
+  const sent: PressRequest[] = [];
+  const actions = new Actions(async press => {
+    if (sent.push(press) === 1) {
+      await first.promise;
+      if (retryable) throw Error("offline");
+    }
+    return { retryable: false };
+  }, assert.fail);
+  const pending = actions.run(id, 7, "seen");
+  void actions.run(id, 8, "seen");
+  void actions.run(id, 10, "seen", { mark: 12 });
+  void actions.run(id, 9, "seen");
+  assert.equal(sent.length, 1);
+  first.resolve();
+  await pending;
+  assert.deepEqual(sent.map(p => [p.version, p.payload]), [[7, undefined], [10, { mark: 12 }]]);
+  assert.notEqual(sent[0].operationId, sent[1].operationId);
+});
+
+test("a fresh visit can spend its manual mark while the same position awaits retry", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const sent: PressRequest[] = [];
+  const actions = new Actions(async press => {
+    if (sent.push(press) === 1) throw Error("offline");
+    return { retryable: false };
+  }, assert.fail);
+  await actions.run(id, 7, "seen");
+  await actions.run(id, 7, "seen", { mark: 11 });
+  t.mock.timers.runAll();
+  assert.deepEqual(sent.map(p => p.payload), [undefined, { mark: 11 }]);
+});
+
+test("a failed read offers recovery with options closed and retries its own key automatically", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const sent: PressRequest[] = [];
+  const current = { ...session, navigation: { position: 7, seen: 0, unread: true, muted: false, pinned: false } };
+  const store = new Store(async () => ({ status, snapshot: { place: id, seq: 1, rows: [list, current] } }),
+    f => f(), context, async press => {
+      if (sent.push(press) === 1) throw Error("offline");
+      return { retryable: false };
+    });
+  await store.open({ place: "workspace" });
+  await store.actions.run(id, 7, "seen");
+  const failed = await render(store, "en");
+  t.mock.timers.runAll();
+  assert.match(failed, /Mark read.*offline.*Try again.*Discard/s);
+  assert.deepEqual(sent, [sent[0], sent[0]]);
+  assert.doesNotMatch(await render(store, "en"), /offline|Try again/);
+});
+
+test("the watch confirms a lost read only when it covers the position and any matching manual mark", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const sent: PressRequest[] = [];
+  const actions = new Actions(async press => { sent.push(press); throw Error("lost reply"); }, assert.fail);
+  await actions.run(id, 7, "seen", { mark: 9 });
+  function watch(seen: number, marked?: number) {
+    const navigation = { position: 7, seen, marked, unread: !!marked, muted: false, pinned: false };
+    actions.reconcile(new Map([[id, { ...session, version: 13, navigation }]]));
+  }
+  watch(6);
+  assert.ok(actions.busy(id, "seen"));
+  watch(7, 9);
+  assert.ok(actions.busy(id, "seen"));
+  watch(7, 11);
+  assert.equal(actions.busy(id, "seen"), false);
+  t.mock.timers.runAll();
+  assert.equal(sent.length, 1);
+});
+
+test("Home chosen during replay supersedes and persists over the saved workspace", async () => {
+  const replay = Promise.withResolvers<void>();
+  const sent: PressRequest[] = [];
+  const store = new Store(async ({ place }) => {
+    if (place === "workspace") await replay.promise;
+    return { status, snapshot: { place: place === "workspace" ? id : place, seq: 4, rows: [list, session] } };
+  }, f => f(), context, async press => { sent.push(press); return { retryable: false }; });
+  const restoring = store.open({ place: "workspace" });
+  await store.open({ place: "home" });
+  replay.resolve();
+  await restoring;
+  await store.retry();
+  assert.equal(store.read().place, "home");
+  assert.deepEqual(sent.map(p => [p.row, p.verb]), [["home", "select"]]);
+});
+
 test("a return visit records its selection even while the first receipt is missing", async () => {
   const recorded: string[] = [];
   const receipt = Promise.withResolvers<{ retryable: boolean }>();
@@ -73,6 +161,21 @@ test("a return visit records its selection even while the first receipt is missi
   assert.deepEqual(recorded, [id, "home", id]);
 });
 
+test("the palette matches the displayed effort, missing provider and translated session status", async t => {
+  const current = { ...session, evidence: { ...session.evidence, resolved: { effort: "thorough" },
+    missingProvider: { key: "views.unreported" } }, navigation: { position: 7, seen: 7, pinned: false, muted: true, unread: false } };
+  const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows: [list, current] } }), f => f(), context);
+  await store.open({ place: "workspace" });
+  t.after(() => searchLanguage("en"));
+  for (const language of ["en", "zh-Hans"]) {
+    searchLanguage(language);
+    const text = await render(store, language);
+    const words = language === "en" ? ["Unreported", "thorough", "Muted", "Working"] : ["未报告", "thorough", "已静音", "工作中"];
+    for (const word of words) assert.ok(text.includes(word));
+    assert.equal(navigation.find(store.read(), words.join(" ")).groups.length, 1);
+  }
+});
+
 test("the palette finds task ids and the controls offered here, even while an approval covers Send", () => {
   const current = { ...session, acts: ["stop", "send"] };
   const task = row("task/oak", "task", { text: "Plant another tree (#oak)" });
@@ -84,6 +187,8 @@ test("the palette finds task ids and the controls offered here, even while an ap
   const held = { ...status, asks: [{ ...status.asks[0], session: "7" }] };
   assert.deepEqual(navigation.find({ ...screen, status: held }, "Send").links, []);
   assert.equal(navigation.find({ ...screen, status: held }, "ORCHARD 原样").groups[0].key, "needsYou");
+  screen.rows.set(id, { ...current, acts: ["interrupt"] });
+  assert.deepEqual(navigation.find(screen, "Interrupt").links, []);
 });
 
 test("restart freezes the last complete place and drops late replies before accepting the new stream", async () => {

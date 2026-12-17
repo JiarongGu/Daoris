@@ -15,18 +15,16 @@ public sealed class NavigationTests
     [Fact]
     public void Replay_restores_the_place_and_preferences_without_rewriting_the_brief_or_bumping_recency()
     {
-        var log = new[] { Start("a"), new Became("a", SessionState.Stopped).ToMessage(), Start("b"),
+        const long completed = 22;
+        var messages = new[] { Start("a"), new Became("a", SessionState.Stopped).ToMessage(), Start("b"),
             Edit("pin"), Edit("mute"), Edit("rename", "Review {枝}"), Edit("group", "春"),
-            Edit("groupBy", "named", row: "sessions"), Edit("select"), Edit("seen", position: 2) };
-        var views = new ViewService((_, _, through) => log.Take((int)through).Select((m, i) => ((long)i + 1, new Stored(i + 1, null, default, m))));
-        var pos = 0;
-        foreach (var m in log)
-        {
-            pos++;
-            if (views.Watch.Kinds.Contains(m.Kind))
-                views.Watch.Row(new(new(pos, null, default, m), pos, 0, 0, null, false, default, false));
-        }
-        views.Watch.CaughtUp(pos);
+            Edit("groupBy", "named", row: "sessions"), Edit("select"), Edit("seen", position: completed) };
+        var log = messages.Select((m, i) => (Pos: completed - 1 + i, Message: new Stored(i + 1, null, default, m))).ToList();
+        var views = new ViewService((_, _, through) => log.Where(item => item.Pos <= through));
+        void Watch((long Pos, Stored Message) item) =>
+            views.Watch.Row(new(item.Message, item.Pos, 0, 0, null, false, default, false));
+        log.ForEach(Watch);
+        views.Watch.CaughtUp(log[^1].Pos);
         var opened = views.Open(new("workspace"));
         Assert.Equal("session/a", opened.Place);
         var list = opened.Rows.Single(r => r.Id == "sessions");
@@ -36,7 +34,19 @@ public sealed class NavigationTests
         Assert.Equal(SessionSection.Earlier, first.Section);
         Assert.Equal("Review {枝}", first.Text);
         Assert.Equal("Check {枝}", first.Evidence.Request!.Brief);
-        Assert.True(first.Navigation is { Pinned: true, Muted: true, Group: "春", Seen: 2, Unread: false });
+        Assert.True(first.Navigation is { Pinned: true, Muted: true, Group: "春", Position: completed,
+            Completed: completed, Seen: completed, Unread: false });
+
+        var queued = log[^1].Pos + 1;
+        log.Add((queued, new(log.Count + 1, null, default, new Became("a", SessionState.Queued).ToMessage())));
+        Watch(log[^1]);
+        var before = views.Paint()!.Upsert.Single(r => r.Id == opened.Place);
+        views.Room("a", new("processors", 0.5, 1, "9"));
+        var after = Assert.Single(views.Paint()!.Upsert);
+        Assert.True(after.Version > before.Version);
+        Assert.Equal(queued, after.Navigation!.Position);
+        Assert.Equal(before.Navigation, after.Navigation);
+        Assert.Null(views.Navigation(new(after.Id, after.Version, "seen", null, "ahead")));
     }
 
     [Fact]

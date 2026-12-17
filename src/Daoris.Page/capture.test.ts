@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import { basename, join } from "node:path";
 import { spawnTimed } from "../../tools/timed.mjs";
 
-test("Earlier preserves the anchor on Retry and a refused draft survives IME Enter until submission", t => {
+test("search keeps held Enter off commands, Earlier preserves the anchor and drafts survive IME Enter", t => {
   const gallery = join(import.meta.dirname, "../../_fixtures/gallery");
   mkdirSync(gallery, { recursive: true });
   const output = mkdtempSync(join(gallery, "test-"));

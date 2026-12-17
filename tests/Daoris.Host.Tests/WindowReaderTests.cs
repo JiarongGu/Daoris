@@ -77,6 +77,20 @@ public sealed class WindowReaderTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Serving_other_takes_leaves_the_earlier_watch_row_for_the_follower()
+    {
+        await window.DeclareAndJoinAsync("feed", ["row@1"], fromStart: false, until: Patience.Token);
+        var row = await config.SendAdmittedAsync(new("row@1", "first")).WaitAsync(Patience.Token);
+        var direct = await config.SendAdmittedAsync(new("note@1", "second") { About = window.Consumer }).WaitAsync(Patience.Token);
+        var other = new TaskCompletionSource<Read>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await reader.TakeCardsAsync(_ => Assert.Fail(), read => other.TrySetResult(read), async (handle, _) =>
+        {
+            Assert.Equal(direct.Seq, (await other.Task.WaitAsync(Patience.Token)).Message.Seq);
+            Assert.Equal(row.Seq, (await handle.ReadAsync(Patience.Token, watches: true))!.Message.Seq);
+        }).WaitAsync(Patience.Token);
+    }
+
+    [Fact]
     public async Task Only_configuration_can_publish_a_card_even_with_its_exact_body_link_and_service_attribute()
     {
         var card = await GateCard.Question(kernel, config, clock);
