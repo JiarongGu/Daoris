@@ -345,8 +345,9 @@ fixes the upper boundary and supplies both the current and next cursors. On each
 page read, Host records the visit with the window's navigation edits. Views alone folds the visits
 into a cursor trail and restores it on restart. It gives Page the current and previous addresses,
 page size and original task revision. Page pairs each reply with its matching visit before
-enabling navigation. Opening history reads the
-saved page again through Records. Previous can reach the original first page even if new
+enabling navigation. Opening history reads the saved page again through Records. If the watch
+advances but the reply is lost, Discard rereads the saved page while history is open. Retry
+keeps the original operation and cursor. Previous can reach the original first page even if new
 events arrived while the window was closed. Refresh starts a new trail.
 
 The [gallery](../../src/Daoris.Page/src/gallery/frames.ts) includes `task-output`, `task-timeline`,

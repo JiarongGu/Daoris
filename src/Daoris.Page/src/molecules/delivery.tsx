@@ -1,6 +1,7 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import type { BoardCheck, BoardLanding, BoardNote, FixAttempt, Row, TaskPin } from "../gen/views.ts";
 import type { Store } from "../core/store.ts";
+import type { HistoryMove } from "../core/tasks.ts";
 import { say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
 import { Button } from "../atoms/button.tsx";
@@ -116,17 +117,25 @@ function History({ row, link, store }: Props) {
   const operation = actions.operation(row.id, "record");
   const busy = actions.busy(row.id, "record");
   const controls = useRef<HTMLElement>(null);
-  const read = (cursor?: string) => {
+  const expanded = useRef(false);
+  // Discard removes the uncertain operation. Keep a successful reply in place
+  // while its visit is still on the way from the watch.
+  useEffect(() => {
+    if (expanded.current && !operation && bookmark && !visit) void store.tasks.readRecord(row);
+  }, [store, row, operation, bookmark, visit]);
+  const read = (move: HistoryMove) => {
     controls.current?.focus();
-    void store.tasks.readRecord(row, cursor);
+    void store.tasks.readRecord(row, move);
   };
-  return <Fold summary={<Text tone="strong">{ui("views.record.history")}</Text>}
-    onToggle={open => { if (open && !page && !operation) void store.tasks.readRecord(row, bookmark?.start); }}>
+  return <Fold summary={<Text tone="strong">{ui("views.record.history")}</Text>} onToggle={open => {
+    expanded.current = open;
+    if (open && !busy) void store.tasks.readRecord(row);
+  }}>
     <Box layout="stack" region="timeline">
       <Box layout="toolbar" reference={controls} tabIndex={-1} label={ui("views.record.history")} role="group">
-        <Button disabled={busy} onClick={() => read()}>{ui("press.refresh")}</Button>
-        {visit?.previous && <Button disabled={busy} onClick={() => read(visit.previous)}>{ui("map.previous")}</Button>}
-        {page?.cursor && <Button disabled={busy || !visit} onClick={() => read(page.cursor)}>{ui("tasks.continue")}</Button>}
+        <Button disabled={busy} onClick={() => read("refresh")}>{ui("press.refresh")}</Button>
+        {visit?.previous && <Button disabled={busy} onClick={() => read("previous")}>{ui("map.previous")}</Button>}
+        {page?.cursor && <Button disabled={busy || !visit} onClick={() => read("continue")}>{ui("tasks.continue")}</Button>}
         {visit && visit.revision !== revision && <Text tone="warning">{ui("tasks.newer")}</Text>}
       </Box>
       <OperationFeedback actions={actions} operation={operation} />

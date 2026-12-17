@@ -2,6 +2,7 @@ import type { BoardPage, Row } from "../gen/views.ts";
 import { definite, type Actions, type Draft, type Invoke, type Operation } from "./press.ts";
 
 export type Destination = Pick<Draft, "repository" | "folder" | "branch">;
+export type HistoryMove = "previous" | "continue" | "refresh";
 
 export function taskActions(actions: Actions, invoke: Invoke) {
   const records = new Map<string, BoardPage>();
@@ -39,8 +40,11 @@ export function taskActions(actions: Actions, invoke: Invoke) {
     return { current, outstanding, preview, busy: !!current && !definite(current.reply) };
   }
 
-  function readRecord(row: Row, cursor?: string) {
+  function readRecord(row: Row, move?: HistoryMove) {
     const { repository, revision, bookmark } = row.task!;
+    const cursor = { open: bookmark?.start, previous: bookmark?.previous,
+      continue: records.get(row.id)?.cursor, refresh: undefined }[move ?? "open"];
+    if (move && move !== "refresh" && !cursor) return;
     const place = cursor ? bookmark : undefined;
     return actions.run(row.id, place?.revision ?? revision, "record", { repository, cursor, limit: place?.limit }, reply => {
       if (reply.history) records.set(row.id, reply.history);

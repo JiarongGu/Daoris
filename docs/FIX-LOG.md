@@ -7,6 +7,15 @@ repository.
 
 Defects before the rebuild (D4) are in the reference area's copy of this file (`local/reference/docs/FIX-LOG.md`).
 
+## Discard stranded task history on an earlier page
+
+Views could record a continuation before its reply timed out. Discard kept the old page,
+and the cached page prevented another read on opening. Page now reads the bookmark on
+open and recovers a mismatched page when Discard leaves no operation in flight.
+
+The timeline interaction lost the continuation after the watch in all five frames. It
+now recovers on Discard, continues to the proof, reopens it and returns through Previous.
+
 ## A late Open reply cancelled a manual claim's visit
 
 After leaving Home and returning, a person could claim a task from the watch before
