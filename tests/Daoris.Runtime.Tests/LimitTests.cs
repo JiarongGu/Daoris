@@ -10,6 +10,24 @@ public sealed class LimitTests
     readonly Scripted builder = Held(), reviewer = Held("second");
 
     [Fact]
+    public void A_yield_on_a_replacement_home_cannot_clear_the_previous_runs_limit_on_replay()
+    {
+        var table = new SessionTable(StringComparer.Ordinal);
+        var seq = 0;
+        void Fold(SessionFact fact) => table = table.Fold(fact, ++seq);
+        foreach (var id in new[] { "first", "replacement" })
+        {
+            Fold(new SessionFact.Requested(id, "builder", new(), "/work", "build", null));
+            var opened = new SessionFact.RunOpened(id, 1, new("p", Account: "day"), null, Opening.Cold, Seeding.Native, [], 100, 0)
+                { AccountId = Account.Id(id, "Day") };
+            Fold(SessionFact.Read(opened.ToMessage()));
+            if (id == "first") Fold(new SessionFact.TurnEnded(id, 1, 1, null, "limited") { LimitedAt = DateTimeOffset.UnixEpoch });
+            else Fold(new SessionFact.TurnEnded(id, 1, 1, new(1, "p", "day", "m", null), "yielded"));
+        }
+        Assert.Single(table.Accounts.Values, usage => usage.Limit is not null);
+    }
+
+    [Fact]
     public void Settling_the_last_door_rechecks_an_overdue_wait_even_without_a_probe_answer()
     {
         var now = DateTimeOffset.UnixEpoch;
@@ -228,7 +246,7 @@ public sealed class LimitTests
         async Task StillWaiting(Rig live)
         {
             await live.Service.AttemptAsync(waiter).WaitAsync(Patience.Token);
-            Assert.NotNull(live.Service.Accounts[(Rig.Provider, "other")].Limit);
+            Assert.NotNull(live.Service.Accounts[new(Rig.Provider, "other")].Limit);
             Assert.DoesNotContain(live.Record(), m => m.Seq > probe.Seq && Rig.Written(Entered, waiter)(m));
         }
         await StillWaiting(rig);
@@ -253,7 +271,7 @@ public sealed class LimitTests
         Fold(table.Sessions["s"].Limits.Reset.Waiting("s"));
         Fold(new SessionFact.Entered("s", new(3, Entry.Reset, "continue")));
         Fold(new SessionFact.TurnEnded("s", 1, 2, new(2, provider, account, "m", null), reason) { LimitedAt = DateTimeOffset.UnixEpoch });
-        var home = table.Accounts[("p", "home")];
+        var home = table.Accounts[new("p", "home")];
         Assert.Null(home.Probe);
         Assert.NotNull(home.Limit);
     }
@@ -499,9 +517,9 @@ public sealed class LimitTests
         var hit = new SessionFact.TurnEnded("hit", 1, 1, null, "limited") { LimitedAt = DateTimeOffset.UnixEpoch };
         var end = new SessionFact.TurnEnded("later", 1, 1, ran ? new(1, "p", null, "later", null) : null, reason) { InterruptedBy = source };
         var first = table.Fold(end, 4).Fold(hit, 3);
-        Assert.Equal(clears, first.Accounts[("p", null)].Limit is null);
+        Assert.Equal(clears, first.Accounts[new("p", null)].Limit is null);
         var second = first.Fold(hit, 6).Fold(end, 5);
-        Assert.NotNull(second.Accounts[("p", null)].Limit);
+        Assert.NotNull(second.Accounts[new("p", null)].Limit);
         Assert.Empty(table.Accounts);
         Assert.Equal(clears ? 1 : 2, second.Sessions["hit"].Limits.Current!.Attempts);
     }

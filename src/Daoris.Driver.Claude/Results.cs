@@ -10,12 +10,13 @@ public sealed partial class Codec
     {
         var status = info.Name("status");
         if (status is not ("rejected" or "allowed" or "allowed_warning")) throw new JsonException();
+        var overage = info.Optional("overageStatus");
         var quota = new Quota(status, info.TryGetProperty("resetsAt", out var time) && time.ValueKind != JsonValueKind.Null
-            ? DateTimeOffset.FromUnixTimeSeconds(time.GetInt64()) : null, info.Optional("overageStatus"),
+            ? DateTimeOffset.FromUnixTimeSeconds(time.GetInt64()) : null, overage,
             info.TryGetProperty("utilization", out var used) && used.ValueKind != JsonValueKind.Null ? used.GetDouble() : null,
-            info.Optional("rateLimitType"));
+            info.Optional("rateLimitType"), Blocks: status == "rejected" && overage is not ("allowed" or "allowed_warning"));
         reports.Add(quota);
-        if (status != "rejected" || quota.Overage is "allowed" or "allowed_warning")
+        if (!quota.Blocks)
         {
             if (state.Turn != null) Turn = Turn with { Limited = false };
             return;

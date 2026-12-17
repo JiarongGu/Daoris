@@ -416,7 +416,7 @@ Quota, limits, provider compaction and diagnostics belong to the run.
   | [Open offer deadline](#mid-turn-offers) | `context.unconfirmed` |
   | `ActProposed`, `ActDone` | The intent and the provider's own outcome |
   | `Usage(turn, input, output)` | `turn.usage` with the turn's totals so far, excluding cache tokens |
-  | `Quota(status, resets?, overage?, utilization?, window?)` | `account.usage` with the run's account and the reading |
+  | `Quota(status, resets?, overage?, utilization?, window?, blocks)` | `account.usage` with the run's account, reading and driver's verdict on whether the window blocks use |
   | `Fill(turn, tokens, window, model)` | `context.fill` with the measured model, live count and capacity. Only the selected work model's count applies to its run and cast. A move, a close, compaction or a turn ending without a fresh fill for that model retires the live count and keeps the capacity. |
   | `ProviderCompacted` | `context.compacted` records where the provider compacted |
   | `LimitHit(account?, resets?)` | `account.limited` with the reported or cast account and any known reset |

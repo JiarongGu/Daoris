@@ -20,7 +20,9 @@ sealed class Login(TimeProvider clock)
                 }
             }
             await Task.WhenAll(Follow(streams.Output), Follow(streams.Error)).ConfigureAwait(false);
-            return await exit().ConfigureAwait(false) == 0 ? true : throw new IOException();
+            if (await exit().ConfigureAwait(false) != 0) throw new IOException();
+            process.Authenticated();
+            return true;
         }, ct).ConfigureAwait(false);
 
         var status = await process.RunAsync(["claude", "auth", "status"], async (streams, exit, until) =>
@@ -41,8 +43,9 @@ sealed class Login(TimeProvider clock)
             _ => null,
         };
         var identity = status.Optional("email") ?? status.Optional("authMethod");
-        if (expires <= clock.GetUtcNow()) return new(AccountPhase.Expired, identity, Expires: expires);
-        if (!status.Flag("loggedIn")) return login ? throw new IOException() : new(AccountPhase.SignedOut);
+        if (!status.Flag("loggedIn")) return process.Identified(new(AccountPhase.SignedOut));
+        var signed = process.Identified(new(AccountPhase.SignedIn, identity, Expires: expires));
+        if (process.StatusOnly || expires <= clock.GetUtcNow()) return signed;
 
         // The SDK initialize exchange advertises model values before any user input.
         var models = await process.ProtocolAsync<string[]?>(["claude", "-p", "--verbose", "--input-format", "stream-json",
@@ -60,6 +63,6 @@ sealed class Login(TimeProvider clock)
                 }
                 return null;
             }, ct).ConfigureAwait(false);
-        return new(AccountPhase.SignedIn, identity, models, Expires: expires);
+        return signed with { Models = models ?? throw new IOException() };
     }
 }

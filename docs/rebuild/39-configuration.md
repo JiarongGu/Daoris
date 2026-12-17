@@ -206,9 +206,11 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   attributes supply a whole cast in place of the role's. The role's `cast.next` still applies.
   To prepare or explain an already recorded automatic choice, the runtime names the selected account
   with `selection=automatic`. It must still be eligible. The given keeps `pinned` false.
-  Configuration resolves the profile from the files in force. Among enabled accounts for
-  the provider outside `except`, it skips accounts the driver reports signed out, signing in,
-  expired or missing the requested model. It takes the one with the fewest live sessions, breaking ties
+  Configuration resolves discovery and launch from the same profile. For each account it overlays
+  the account variables after applying defaults, roles and removals at every scope of the place.
+  Runtime checks that environment's home and model. Among enabled accounts for the provider
+  outside `except`, Configuration skips any that need sign-in, a completed discovery after
+  an interruption, a home or the requested model. It takes the one with the fewest live sessions, breaking ties
   in file order. The runtime sends [the counts](44-limits.md#which-account-runs) in the body
   of prepare and explain as a list of `provider`, `account` and `sessions`. An absent count
   is zero. A pin needs a provider and admits only its named account. With no eligible
@@ -311,7 +313,7 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   consumer can resume it. Session `18` on that same queue cannot.
 - **Two hashes.** The profile hash covers door names, kinds, types and cells, the harness
   and the answer time. The given hash covers tool descriptions and input schemas, the
-  selected cast, whether its account is pinned, the merged environment, the two limit lists, the compaction
+  selected cast, its account fingerprint and pin status, the merged environment, the two limit lists, the compaction
   overrides, the queues the role serves and the standing instructions. `Given` computes this hash from its current
   fields so a helper or summary with a different cast has its own hash. A given change
   registers no rule.

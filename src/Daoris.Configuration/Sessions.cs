@@ -25,6 +25,7 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
     public IReadOnlyDictionary<string, Cell>? Effective { get; init; }
     public LaunchCheck? Launch { get; init; }
     public bool Pinned { get; init; }
+    public string? AccountId { get; init; }
     public int AskSeconds { get; init; } = Profile.DefaultAskSeconds;
     public string? Refusal { get; init; }
     public ImmutableArray<LimitStep> OnLimit { get; init; } = Profile.DefaultOnLimit;
@@ -119,7 +120,7 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
     /// <summary>Keep the attempt's permissions and queues when binding a separately resolved cast.</summary>
     public Given WithCastFrom(Given choice) => this with
     {
-        Cast = choice.Cast, Env = choice.Env, Pinned = choice.Pinned, Refusal = choice.Refusal,
+        Cast = choice.Cast, Env = choice.Env, AccountId = choice.AccountId, Pinned = choice.Pinned, Refusal = choice.Refusal,
     };
 
     public Task<Given> ForSummaryAsync(Cast? fallback, Func<Cast, Task<Answer>> explain) =>
@@ -127,7 +128,7 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
 
     internal static Given Of(long? consumer, Profile profile, string revision) =>
         new(consumer, profile.Harness, profile.Doors, profile.Env, profile.Cast, profile.Queues, profile.ProfileHash, revision, profile.Compaction)
-            { Pinned = profile.Pinned, Refusal = profile.Refusal, OnLimit = profile.OnLimit, Next = profile.Next,
+            { Pinned = profile.Pinned, AccountId = profile.AccountId, Refusal = profile.Refusal, OnLimit = profile.OnLimit, Next = profile.Next,
                 AskSeconds = profile.AskSeconds, Instructions = profile.Instructions };
 }
 

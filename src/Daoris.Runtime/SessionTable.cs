@@ -8,7 +8,7 @@ public sealed record AccountUsage
     public sealed record Reset(DateTimeOffset? Until, DateTimeOffset Next, Limit Last)
     {
         internal SessionFact.Waiting Waiting(string id, SessionFact.Moved? move = null) =>
-            new(id, Last.Account, Until, Until is null, Last.Attempts, Next) { OnReset = move };
+            new(id, Last.Account, Until, Until is null, Last.Attempts, Next) { OnReset = move, AccountId = Last.AccountId };
     }
     public Reset? Limit { get; init; }
     public DateTimeOffset? LimitedUntil => Limit?.Until ?? Limit?.Next;
@@ -43,8 +43,7 @@ public sealed record SessionTable
     internal SessionTable Release(string id) => Reserved.ContainsKey(id) ? this with { Reserved = Reserved.Remove(id) } : this;
 
     ImmutableHashSet<string> Probes { get; init; } = [];
-    public ImmutableDictionary<(string Provider, string? Account), AccountUsage> Accounts { get; private init; }
-        = ImmutableDictionary<(string, string?), AccountUsage>.Empty;
+    public ImmutableDictionary<AccountScope, AccountUsage> Accounts { get; private init; } = ImmutableDictionary<AccountScope, AccountUsage>.Empty;
 
     internal AccountUsage.Answer? ProbeAnswer(Session s) => Accounts.GetValueOrDefault(s.Limits.ProbeScope)?.Probe is { } answer
         && answer.Sequence > s.Limits.WaitSequence ? answer : null;
@@ -138,11 +137,11 @@ public sealed record SessionTable
     internal Session BeforeEnd(Session session)
     {
         var hit = session.Limits.AtEnd;
-        var usage = Accounts.GetValueOrDefault((hit.Provider!, hit.Account));
+        var usage = Accounts.GetValueOrDefault(hit.Scope);
         return session with { Limits = session.Limits with { Last = usage?.Limit?.Last } };
     }
 
-    ImmutableDictionary<(string, string?), AccountUsage> Measure(Session session, SessionFact.TurnEnded end, long seq)
+    ImmutableDictionary<AccountScope, AccountUsage> Measure(Session session, SessionFact.TurnEnded end, long seq)
     {
         if (session.Runs.IsEmpty) return Accounts;
         var key = session.Limits.Observed(end);
@@ -150,7 +149,7 @@ public sealed record SessionTable
         if (end is { Reason: "limited", LimitedAt: { } at })
         {
             limit = session.Limits.Current!.Wait(at);
-            key = (limit.Last.Provider!, limit.Last.Account);
+            key = limit.Last.Scope;
         }
         else if (end is not { Reason: "yielded", Ran: not null, InterruptedBy: null }) return Accounts;
         var usage = Accounts.GetValueOrDefault(key) ?? new AccountUsage();

@@ -1,5 +1,5 @@
-import { useState } from "react";
-import type { ProviderView, RoleCast, SettingsView } from "../gen/views.ts";
+import { useMemo, useState } from "react";
+import type { RoleCast, SettingsView } from "../gen/views.ts";
 import type { Draft } from "../core/press.ts";
 import type { Store } from "../core/store.ts";
 import { change, choiceJson, matching, optionLabel, scopeLabel, scopeName, sourceText, type Setting } from "../core/settings.ts";
@@ -10,10 +10,10 @@ import { Choice, Field } from "../atoms/field.tsx";
 import { Paragraph, Text } from "../atoms/text.tsx";
 import { Tabs } from "../molecules/tabs.tsx";
 import { Feedback } from "../molecules/press.tsx";
-import { Casting } from "../molecules/casting.tsx";
+import { Casting, SavedCast, useCasting } from "../molecules/casting.tsx";
 
-export function Roles({ view, providers, start, query }: {
-  view: SettingsView; providers: ProviderView[]; start?: (draft: Draft) => void; query: string;
+export function Roles({ view, store, start, query }: {
+  view: SettingsView; store: Store; start?: (draft: Draft) => void; query: string;
 }) {
   const [name, rename] = useState("");
   const matches = matching(query);
@@ -33,7 +33,7 @@ export function Roles({ view, providers, start, query }: {
           <Text tone="strong">{label}</Text>
           <Button disabled={!start} onClick={() => edit(item)}>{ui("roles.cast")}</Button>
         </Box>
-        <Casting value={item} providers={providers} />
+        <SavedCast value={item} store={store} />
       </Box>;
     })}
   </>;
@@ -94,9 +94,10 @@ export function SettingDraft({ store, view, item, close, children }: {
   const busy = actions.busy("settings", "write");
   const conflict = draft.replaces !== view.hash;
   const edit = (text: string) => actions.edit("settings", { text });
-  const role: RoleCast | undefined = draft.kind === "cast" ? JSON.parse(draft.text) : undefined;
+  const role: RoleCast | undefined = useMemo(() => draft.kind === "cast" ? JSON.parse(draft.text) : undefined, [draft.kind, draft.text]);
   const missing = role && [role.cast, ...role.next].some(c => !c.provider || !c.model?.trim());
-  const conflictPin = role?.cast.account && role.next.some(c => c.provider === role.cast.provider && c.account && c.account !== role.cast.account);
+  const verdicts = useCasting(store, role);
+  const conflictPin = verdicts?.some(v => v.problem === "roles.pinned");
   if (!draft.scope) return null;
   if (draft.scope !== view.selected.id) return <Box layout="toolbar">
     <Text tone="warning">{ui("settings.draft")}</Text>
@@ -104,7 +105,7 @@ export function SettingDraft({ store, view, item, close, children }: {
   </Box>;
   return <Box layout="panel" tone="accent" data="draft">
     <Text tone="strong">{ui("settings.draft")} · {item?.title ?? draft.key ?? scopeName(view.selected)}</Text>
-    {children ?? (role ? <Casting value={role} providers={store.read().rows.get("accounts")?.providers ?? []}
+    {children ?? (role ? <Casting value={role} store={store} verdicts={verdicts}
       edit={value => edit(JSON.stringify(value))} /> : draft.reset ? <Text>{ui("settings.remove")}</Text>
       : item?.choices ? <Choice label={item.title} options={item.choices} display={optionLabel}
         value={String(JSON.parse(draft.text))} edit={value => edit(choiceJson(item.row.key, value))} />
@@ -112,7 +113,7 @@ export function SettingDraft({ store, view, item, close, children }: {
         <Text tone="muted">{ui(draft.path ? "settings.json" : "settings.file")}</Text>
         <Field multiline lines={draft.path ? 3 : 9} label={draft.path ? ui("settings.json") : ui("settings.file")} value={draft.text} edit={edit} />
       </>)}
-    {(missing || conflictPin) && <Text tone="warning">{ui(missing ? "roles.resolve" : "roles.pinned")}</Text>}
+    {missing && <Text tone="warning">{ui("roles.resolve")}</Text>}
     {conflict && <Box layout="stack" fill="warning" padding="compact" role="alert">
       <Text tone="notice">{ui("settings.conflict")}</Text>
       <Text tone="strong">{ui(view.hash ? "settings.disk" : "settings.missing")}</Text>
@@ -123,7 +124,7 @@ export function SettingDraft({ store, view, item, close, children }: {
     </Box>}
     <Box layout="actions">
       <Button disabled={busy} onClick={close}>{ui("discard")}</Button>
-      <Button variant="primary" disabled={busy || conflict || !!missing || !!conflictPin || !store.read().status?.ready}
+      <Button variant="primary" disabled={busy || conflict || !!missing || !!role && !verdicts || !!conflictPin || !store.read().status?.ready}
         onClick={() => void actions.run("settings", store.read().rows.get("settings")!.version, "write")}>{ui("save")}</Button>
     </Box>
     <Feedback actions={actions} row="settings" names={["write"]} />

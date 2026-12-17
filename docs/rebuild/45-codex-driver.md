@@ -30,9 +30,11 @@ For [Accounts](51-surface.md#accounts-and-roles-slice-3) open a separate
 [app-server](https://developers.openai.com/codex/app-server/) for the configured `CODEX_HOME`.
 Initialize it, start `account/login/start` for ChatGPT and show its address. Match
 `account/login/completed` by login id, even when it arrives before the reply. Cancellation
-closes this server's pipes and group. A check skips login. Read `account/read`, the visible
+closes this server's pipes and group. A check skips login. Record the successful completion
+and the identity from `account/read` before discovery. Read the visible
 models over all pages of `model/list` and `account/rateLimits/read`. Use the session driver's
-bucket reader for both reads. Distinguish a missing list from a reported empty one.
+bucket reader for both reads. It marks windows at or above 100 percent as blocking.
+A failed list leaves discovery incomplete. A reported empty list offers no models.
 No thread or turn starts for these requests.
 
 ## The launch

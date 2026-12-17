@@ -22,7 +22,7 @@ export function Settings({ store }: { store: Store }) {
   const providers = rows.get("accounts")?.providers ?? [];
   const version = rows.get("settings")?.version;
   useEffect(() => {
-    if (panel && status?.ready) void actions.run("accounts", version ?? 0, "inspect");
+    if (panel === "accounts" && status?.ready) void actions.run("accounts", version ?? 0, "inspect");
   }, [panel, version, status?.stream, status?.ready, actions]);
   const draft = actions.draft("settings");
   const editing = !!draft.scope;
@@ -87,7 +87,7 @@ export function Settings({ store }: { store: Store }) {
           {!editing && actions.operation("settings", "write")?.draft.scope === view.selected.id &&
             <Feedback actions={actions} row="settings" names={["write"]} />}
           {panel === "accounts" && <Accounts store={store} view={view} providers={providers} query={query} start={start} />}
-          {panel === "roles" && <Roles view={view} providers={providers} query={query} start={start} />}
+          {panel === "roles" && <Roles view={view} store={store} query={query} start={start} />}
           {!items.length && !panel && <Paragraph tone="soft">{ui("noResults")}</Paragraph>}
           {items.map((item, index) => <Fragment key={item.target}>
             {item.group !== items[index - 1]?.group && <Heading>{item.group}</Heading>}

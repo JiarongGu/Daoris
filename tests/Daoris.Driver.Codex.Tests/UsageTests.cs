@@ -223,6 +223,7 @@ public sealed class UsageTests : Rows
         var failed = Codec.Read(spent.State, Event("ErrorNotification", new { threadId, turnId, error, willRetry = false }));
         var updated = Codec.Read(failed.State, Event("AccountRateLimitsUpdatedNotification",
             new { rateLimits = new { secondary = Window(percent, reset, 10080) } }));
+        Assert.Equal(percent >= 100, Assert.Single(updated.Reports.OfType<Quota>()).Blocks);
         Assert.Equal(2, spent.Reports.Concat(updated.Reports).OfType<Quota>().Select(q => q.Window).Distinct().Count());
         var end = End(updated.State, "failed", error);
         Assert.Equal<Report>([new LimitHit(Resets: expected is int n ? At(n) : null), new TurnEnded(7, "limited")], end.Reports);

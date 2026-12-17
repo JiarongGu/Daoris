@@ -101,7 +101,7 @@ public class CodecTests
         yield return ("opening and idle limits", opening, [
             new(Recordings.Ready.Source, Recordings.Ready.Wire) { Check = read => Assert.Equal("s", read.Initialized) },
             new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"allowed"}}""", new Quota("allowed")),
-            new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected"}}""", new Quota("rejected"), new LimitHit())
+            new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected"}}""", new Quota("rejected", Blocks: true), new LimitHit())
         ]);
         yield return ("initialize error", opening, [
             new(Types + "3284", $$$"""{"type":"control_response","response":{"request_id":"{{{open}}}","subtype":"error","error":"failed"}}""")
@@ -309,11 +309,11 @@ public class CodecTests
             new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning","utilization":0.85,"rateLimitType":"five_hour"}}""",
                 new Quota("allowed_warning", Utilization: 0.85, Window: "five_hour")),
             new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1800000000}}""",
-                new Quota("rejected", DateTimeOffset.FromUnixTimeSeconds(1800000000)), new LimitHit(Resets: DateTimeOffset.FromUnixTimeSeconds(1800000000))),
+                new Quota("rejected", DateTimeOffset.FromUnixTimeSeconds(1800000000), Blocks: true), new LimitHit(Resets: DateTimeOffset.FromUnixTimeSeconds(1800000000))),
             new(Inferred + Recordings.ApiError.Source, """{"type":"result","user_message_uuid":"start","subtype":"success","is_error":true,"terminal_reason":"api_error","api_error_status":429}""", new TurnEnded(7, "limited"))
         ]);
         yield return ("captured rejection", captured, [
-            new(Recordings.Rejected.Source, Recordings.Rejected.Wire, new Quota("rejected", DateTimeOffset.FromUnixTimeSeconds(1797660000), "rejected"),
+            new(Recordings.Rejected.Source, Recordings.Rejected.Wire, new Quota("rejected", DateTimeOffset.FromUnixTimeSeconds(1797660000), "rejected", Blocks: true),
                 new LimitHit(Resets: DateTimeOffset.FromUnixTimeSeconds(1797660000))),
             new(Recordings.Synthetic.Source, Recordings.Synthetic.Wire, new Ran(1, "claude", null, null, null)),
             new(Recordings.ApiError.Source, Recordings.ApiError.Wire, new Usage(1, 0, 0), new TurnEnded(1, "limited"))
@@ -368,7 +368,7 @@ public class CodecTests
                 new Ran(7, "claude", null, null, null), TurnEnded.ProviderFailure(7, "failed\ndetails"))
         ]);
         yield return ("optional status", Running, [
-            new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected"}}""", new Quota("rejected"), new LimitHit()),
+            new(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected"}}""", new Quota("rejected", Blocks: true), new LimitHit()),
             new(Types + "1977", """{"type":"result","user_message_uuid":"start","subtype":"error_during_execution","is_error":true,"terminal_reason":"api_error","errors":["unrelated"]}""",
                 TurnEnded.ProviderFailure(7, "unrelated"))
         ]);

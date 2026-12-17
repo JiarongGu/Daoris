@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Threading.Channels;
 using Daoris.Configuration;
 using Daoris.Hal.Protocol;
@@ -89,6 +90,14 @@ public sealed class HostWindow
         if (!Ready.IsCompletedSuccessfully) return PressReply.Denied("views.replaying", retryable: true);
         try
         {
+            if (press is { Row: "accounts", Verb: "casting" } && Accounts is not null)
+            {
+                if (press.Field("scope") is not { } scope || press.Payload is not { ValueKind: JsonValueKind.Object } payload ||
+                    !payload.TryGetProperty("value", out var value) ||
+                    value.Deserialize<RoleCast>(Messages.Json) is not { Cast: not null, Next: not null } role ||
+                    role.Next.Any(c => c is null)) return PressReply.Denied("views.invalid");
+                return new(Casting: Accounts.Judge(scope, press.Field("workspace"), role, press.OperationId));
+            }
             if (press.Row == "accounts")
                 return Accounts?.Press(press.Verb, press.OperationId, press.Field("provider"), press.Field("account"), press.Field("operation")) == true
                     ? new() : PressReply.Denied("views.stale");
@@ -116,7 +125,7 @@ public sealed class HostWindow
         {
             return Closed();
         }
-        catch (Exception e) when (e is ArgumentException or IOException or InvalidOperationException)
+        catch (Exception e) when (e is ArgumentException or IOException or InvalidOperationException or JsonException)
         {
             return PressReply.Denied("views.unavailable", e.Message, retryable: true);
         }

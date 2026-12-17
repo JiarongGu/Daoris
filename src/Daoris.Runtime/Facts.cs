@@ -58,6 +58,8 @@ public abstract record SessionFact(string Session)
         public ImmutableArray<EntrySpan> Sent { get; init; } = Window;
         public bool Seeded { get; init; }
         public bool Pinned { get; init; }
+        public string? AccountId { get; init; }
+        internal string? IdFor(string? account) => account == Cast.Account ? AccountId : null;
         public string? Tree { get; init; }
         public int? Next { get; init; }
         public Pressure? Summary { get; init; }
@@ -80,6 +82,7 @@ public abstract record SessionFact(string Session)
     public sealed record Limited(string Session, int Run, string? Account, DateTimeOffset? Resets) : SessionFact(Session);
     public sealed record Waiting(string Session, string? Account, DateTimeOffset? Until, bool Probe, int Attempt, DateTimeOffset Next) : SessionFact(Session)
     {
+        public string? AccountId { get; init; }
         public string Reason => "limit";
         public Moved? OnReset { get; init; }
     }

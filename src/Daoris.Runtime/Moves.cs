@@ -20,7 +20,7 @@ internal abstract record MovePlan
             var choices = step == LimitStep.Agent ? given.Next : [current with { Account = null }];
             foreach (var cast in choices)
             {
-                var candidate = given.Pinned && cast.Provider == current.Provider ? cast.OnAccount(current.Account) : cast;
+                var candidate = given.Pinned ? Casting.Bind(current, cast) : cast;
                 if (candidate is not null) yield return (candidate, step);
             }
         }
@@ -50,12 +50,6 @@ internal abstract record MovePlan
         {
             var spent = accounts.Where(a => a.Key.Provider == target.Provider && a.Value.Limit?.Next > now)
                 .Select(a => (a.Key.Account, Reset: a.Value.Limit!)).ToList();
-            if (current.Provider == target.Provider)
-            {
-                spent.RemoveAll(a => a.Account == current.Account);
-                spent.Add((current.Account, wait));
-            }
-
             // A future choice is useful only if it beats the best reset already found.
             var times = spent.Select(a => a.Reset.Next).Where(t => t < (earlier?.Next ?? wait.Next)).Distinct().Order().Prepend(now).ToArray();
             return At(0);

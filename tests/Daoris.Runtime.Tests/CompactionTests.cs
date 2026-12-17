@@ -740,7 +740,7 @@ public sealed class CompactionTests
         Assert.Equal(input, driver.Turns.Last().Input.Text);
         if (failure == "limited")
         {
-            var reset = Assert.IsType<AccountUsage.Reset>(rig.Service.Accounts[("recap", null)].Limit);
+            var reset = Assert.IsType<AccountUsage.Reset>(rig.Service.Accounts[new("recap", null)].Limit);
             await Queue(rig, id, driver, "next");
             Assert.Single(recap.Turns);
             Assert.Equal("next", driver.Turns.Last().Input.Text);

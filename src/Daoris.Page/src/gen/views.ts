@@ -39,6 +39,7 @@ export interface PressRequest {
 }
 
 export interface PressReply {
+  casting?: CastVerdict[];
   folder?: string;
   inForce?: boolean;
   outcome?: Words;
@@ -84,6 +85,14 @@ export interface ContextEntry {
   state?: Words;
   text: string;
   words: Words;
+}
+
+export interface CastVerdict {
+  account?: string;
+  discovered: boolean;
+  models: ModelChoice[];
+  problem?: string;
+  scopedPhases?: Record<string, AccountPhase>;
 }
 
 export interface Words {
@@ -183,6 +192,13 @@ export interface Gone {
   id: string;
   version: number;
 }
+
+export interface ModelChoice {
+  name: string;
+  unavailable?: string;
+}
+
+export type AccountPhase = "unchecked" | "signedOut" | "signingIn" | "signedIn" | "expired" | "limited";
 
 export interface Cast {
   account?: string;
@@ -330,6 +346,7 @@ export interface Evidence {
 
 export interface Waiting {
   account?: string;
+  accountId?: string;
   attempt: number;
   next: string;
   onReset?: Moved;
@@ -353,9 +370,7 @@ export interface SessionNavigation {
 
 export interface ProviderView {
   accounts: AccountView[];
-  discovered: boolean;
   homeVariable?: string;
-  models: ModelChoice[];
   provider: string;
 }
 
@@ -560,6 +575,7 @@ export interface Moved {
 }
 
 export interface RunOpened {
+  accountId?: string;
   cast: Cast;
   fill: number;
   how: Opening;
@@ -654,11 +670,6 @@ export interface AccountView {
   readAt?: string;
   ready: boolean;
   usage: UsageWindow[];
-}
-
-export interface ModelChoice {
-  name: string;
-  unavailable?: Words;
 }
 
 export interface BoardEvent {
@@ -789,6 +800,7 @@ export interface Pressure {
 }
 
 export interface Quota {
+  blocks: boolean;
   overage?: string;
   resets?: string;
   status: string;
@@ -800,8 +812,6 @@ export interface Parent {
   act: ActId;
   session: string;
 }
-
-export type AccountPhase = "unchecked" | "signedOut" | "signingIn" | "signedIn" | "expired" | "limited";
 
 export interface SignInPrompt {
   code?: string;

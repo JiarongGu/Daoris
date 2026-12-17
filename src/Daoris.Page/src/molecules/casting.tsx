@@ -1,4 +1,6 @@
-import type { Cast, ProviderView, RoleCast } from "../gen/views.ts";
+import { useEffect, useState } from "react";
+import type { Cast, CastVerdict, ProviderView, RoleCast } from "../gen/views.ts";
+import type { Store } from "../core/store.ts";
 import { cast, say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
 import { Button } from "../atoms/button.tsx";
@@ -24,23 +26,13 @@ export function reorder<T>(items: T[], index: number, to: number) {
 
 const choices = (known: string[], value?: string) => [...new Set(["", ...known, value ?? ""])];
 
-function Entry({ value, providers, edit }: {
-  value: Cast; providers: ProviderView[]; edit?: (change: Cast) => void;
+function Entry({ value, providers, verdict, edit }: {
+  value: Cast; providers: ProviderView[]; verdict?: CastVerdict; edit?: (change: Cast) => void;
 }) {
   const { provider, account, model, effort } = value;
   const driver = providers.find(p => p.provider === provider);
-  const selected = driver?.accounts.find(a => a.name === account);
-  const list = account ? selected : driver;
-  const models = list?.models ?? [];
-  const unavailable = (name: string) => {
-    const choice = models.find(m => m.name === name);
-    if (choice?.unavailable) return say(choice.unavailable);
-    if (name && !choice && list?.discovered) return ui("accounts.notOffered");
-  };
-  const problem = provider && !driver?.homeVariable ? ui("accounts.noDriver")
-    : account && !selected?.enabled ? ui("accounts.noAccount")
-    : selected && ["signedOut", "expired", "signingIn"].includes(selected.phase) ? say({ key: "accounts." + selected.phase })
-    : model && unavailable(model);
+  const models = verdict?.models ?? [];
+  const unavailable = (name: string) => name === model ? verdict?.problem : models.find(m => m.name === name)?.unavailable;
   return <Box layout="stack">
     {edit ? <>
       <Box layout="toolbar">
@@ -50,36 +42,58 @@ function Entry({ value, providers, edit }: {
           disabled={v => !!v && !driver?.accounts.find(a => a.name === v)?.enabled}
           display={v => {
             const item = driver?.accounts.find(a => a.name === v);
-            return item ? item.name + " · " + say({ key: "accounts." + item.phase }) : v || ui("settings.automatic");
+            return item ? item.name + " · " + say({ key: "accounts." + (verdict?.scopedPhases?.[v] ?? item.phase) }) : v ||
+              (!account && verdict?.account ? ui("accounts.inherited", { account: verdict.account }) : ui("accounts.automatic"));
           }} edit={v => edit({ account: v || undefined })} />
       </Box>
       <Box layout="toolbar">
-        {(list?.discovered || models.length > 0) && <Choice label={ui("model")} value={model ?? ""}
+        {(verdict?.discovered || models.length > 0) && <Choice label={ui("model")} value={model ?? ""}
           options={choices(models.map(m => m.name), model)} disabled={v => !!unavailable(v)}
           display={v => unavailable(v) ? v + " · " + ui("accounts.unavailable") : v || ui("roles.choose")}
           edit={v => edit({ model: v || undefined })} />}
-        {!list?.discovered && <Field label={ui("model")} value={model} edit={model => edit({ model })} />}
+        {!verdict?.discovered && <Field label={ui("model")} value={model} edit={model => edit({ model })} />}
         <Field label={ui("effort")} value={effort} edit={v => edit({ effort: v || undefined })} />
       </Box>
     </> : <Text>{cast(value) || ui("settings.none")}</Text>}
-    {problem ? <Text tone="warning">{model} · {ui("accounts.unavailable")} · {problem}</Text>
-      : provider && !list?.discovered && <Text tone="muted">{ui("accounts.unknown")}</Text>}
+    {verdict?.problem ? <Text tone="warning">{model} · {ui("accounts.unavailable")} · {say({ key: verdict.problem })}</Text>
+      : provider && !verdict?.discovered && <Text tone="muted">{ui("accounts.unknown")}</Text>}
   </Box>;
 }
 
-export function Casting({ value, providers, edit }: {
-  value: RoleCast; providers: ProviderView[]; edit?: (value: RoleCast) => void;
+export function useCasting(store: Store, value?: RoleCast) {
+  const { settings, rows, status } = store.read();
+  const scope = settings?.selected.id, workspace = settings?.workspace;
+  const version = rows.get("accounts")?.version;
+  const [result, receive] = useState<{ value: RoleCast; verdicts?: CastVerdict[] }>();
+  useEffect(() => {
+    if (!scope || !value || version === undefined) return;
+    let current = true;
+    void store.actions.casting(version, scope, workspace, value).then(
+      verdicts => { if (current) receive({ value, verdicts }); },
+      () => { if (current) receive({ value }); });
+    return () => { current = false; };
+  }, [store, scope, workspace, value, version, status?.stream]);
+  return result && result.value === value ? result.verdicts : undefined;
+}
+
+export function SavedCast({ value, store }: { value: RoleCast; store: Store }) {
+  return <Casting value={value} store={store} verdicts={useCasting(store, value)} />;
+}
+
+export function Casting({ value, store, verdicts, edit }: {
+  value: RoleCast; store: Store; verdicts?: CastVerdict[]; edit?: (value: RoleCast) => void;
 }) {
+  const providers = store.read().rows.get("accounts")?.providers ?? [];
   const { cast, next } = value;
   return <Box layout="stack">
     <Heading level={3}>{ui("roles.primary")}</Heading>
-    <Entry providers={providers} value={cast} edit={edit && (change => edit({ ...value, cast: { ...cast, ...change } }))} />
+    <Entry providers={providers} verdict={verdicts?.[0]} value={cast} edit={edit && (change => edit({ ...value, cast: { ...cast, ...change } }))} />
     {next.map((fallback, index) => <Box key={index} edge="top" padding="small" layout="stack">
       <Box layout="split">
         <Heading level={3}>{ui("roles.fallback", { number: String(index + 1) })}</Heading>
         {edit && <Order index={index} count={next.length} move={to => edit({ ...value, next: reorder(next, index, to) })} />}
       </Box>
-      <Entry providers={providers} value={fallback} edit={edit && (change =>
+      <Entry providers={providers} verdict={verdicts?.[index + 1]} value={fallback} edit={edit && (change =>
         edit({ ...value, next: next.with(index, { ...fallback, ...change }) }))} />
     </Box>)}
     {edit && <Button onClick={() => edit({ ...value, next: [...next, {}] })}>{ui("roles.add")}</Button>}

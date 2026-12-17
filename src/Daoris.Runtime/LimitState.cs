@@ -3,16 +3,26 @@ using Daoris.Configuration;
 
 namespace Daoris.Runtime;
 
+/// <summary>Configured homes carry their prepared fingerprint across replay and renames.
+/// A provider can also report an independent account outside the configured list.</summary>
+public readonly record struct AccountScope(string Provider, string? Reported, string? Id = null)
+{
+    internal static AccountScope Of(string provider, string? account, string? id) => new(provider, id is null ? account : null, id);
+}
+
 public sealed record Limit(string? Provider, string? Account, bool Summary, DateTimeOffset? Resets, int Attempts, int FailedProbes)
 {
-    internal (string? Provider, string? Account) Scope => (Provider, Account);
+    public string? AccountId { get; init; }
+    internal AccountScope Scope => AccountScope.Of(Provider!, Account, AccountId);
 
     internal static Limit From(Limit? previous, SessionFact.Limited? hit, SessionFact.RunOpened? run)
     {
         var account = hit?.Account ?? run?.Cast.Account;
-        if (previous is not null && previous.Scope != (run?.Provider, account))
+        var id = run?.IdFor(account);
+        if (previous is not null && previous.Scope != AccountScope.Of(run?.Provider!, account, id))
             previous = null;
-        return new(run?.Provider, account, run?.Summary is not null, hit?.Resets, previous?.Attempts ?? 0, previous?.FailedProbes ?? 0);
+        return new(run?.Provider, account, run?.Summary is not null, hit?.Resets, previous?.Attempts ?? 0, previous?.FailedProbes ?? 0)
+            { AccountId = id };
     }
 
     internal Limit End(bool probe) => this with
@@ -41,7 +51,7 @@ public sealed record LimitState(ImmutableArray<LimitStep>? OnLimit = null)
     internal AccountUsage.Reset Reset => Current!.Wait(LimitedAt);
     public SessionFact.Waiting? Wait { get; private init; }
     internal long WaitSequence { get; private init; }
-    internal (string Provider, string? Account) ProbeScope { get; private init; }
+    internal AccountScope ProbeScope { get; private init; }
     internal SessionFact.Moved? Moving { get; private init; }
 
     // Capture the scope once, before a move or a new run replaces the waiting cast.
@@ -49,11 +59,15 @@ public sealed record LimitState(ImmutableArray<LimitStep>? OnLimit = null)
     internal LimitState Waiting(SessionFact.Waiting wait, long seq) => this with
     {
         Wait = wait, WaitSequence = seq, UnknownReset = wait.Probe,
-        ProbeScope = wait.OnReset is { To: var to } ? (to.Provider!, to.Account) : (Run?.Provider!, wait.Account),
+        ProbeScope = AccountScope.Of(wait.OnReset?.To.Provider ?? Run?.Provider!, wait.Account, wait.AccountId),
     };
 
-    internal (string Provider, string? Account) Observed(SessionFact.TurnEnded end) =>
-        (end.Ran?.Provider ?? Run?.Provider!, end.Ran?.Account ?? Run?.Cast.Account);
+    internal AccountScope Observed(SessionFact.TurnEnded end)
+    {
+        var provider = end.Ran?.Provider ?? Run?.Provider!;
+        var account = end.Ran?.Account ?? Run?.Cast.Account;
+        return AccountScope.Of(provider, account, provider == Run?.Provider ? Run?.IdFor(account) : null);
+    }
 
     internal bool AnswersProbe(SessionFact.TurnEnded end, Limit? hit) =>
         Observed(end) == ProbeScope && (hit is null || hit.Scope == ProbeScope);

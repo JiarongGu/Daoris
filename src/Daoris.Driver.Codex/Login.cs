@@ -42,27 +42,30 @@ static class Login
                 show(new(start.Name("authUrl"), start.Optional("userCode")));
                 while (!completions.ContainsKey(id)) await Next().ConfigureAwait(false);
                 if (!completions[id]) throw new IOException();
+                process.Authenticated();
             }
             var status = await Call("account/read", new { refreshToken = true }).ConfigureAwait(false);
             var account = status.GetProperty("account");
-            if (account.ValueKind == JsonValueKind.Null)
-                return login ? throw new IOException() : new(AccountPhase.SignedOut);
+            if (account.ValueKind == JsonValueKind.Null) return process.Identified(new(AccountPhase.SignedOut));
             var identity = account.Optional("email") ?? status.Optional("userId") ?? account.Optional("type");
+            var signed = process.Identified(new(AccountPhase.SignedIn, identity));
+            if (process.StatusOnly) return signed;
             var models = new List<string>();
-            var discovered = true;
             var cursors = new HashSet<string>();
             string? cursor = null;
             do
             {
-                var page = await Call("model/list", new { cursor }, optional: true).ConfigureAwait(false);
-                if (page.ValueKind == JsonValueKind.Undefined) { discovered = false; break; }
+                var page = await Call("model/list", new { cursor }).ConfigureAwait(false);
                 foreach (var item in page.GetProperty("data").EnumerateArray())
                     if (!item.Flag("hidden")) models.Add(item.Optional("model") ?? item.Name("id"));
                 cursor = page.Optional("nextCursor");
                 if (cursor is not null && !cursors.Add(cursor)) throw new JsonException();
             } while (cursor is not null);
             var limits = await Call("account/rateLimits/read", optional: true).ConfigureAwait(false);
-            return new(AccountPhase.SignedIn, identity, discovered ? models : null,
-                limits.Has("rateLimits") || limits.Has("rateLimitsByLimitId") ? [.. Codec.ReadLimits(limits).Select(q => q.Item3)] : null);
+            return signed with
+            {
+                Models = models,
+                Usage = limits.Has("rateLimits") || limits.Has("rateLimitsByLimitId") ? [.. Codec.ReadLimits(limits).Select(q => q.Item3)] : null,
+            };
         }, ct);
 }

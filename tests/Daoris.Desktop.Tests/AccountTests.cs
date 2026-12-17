@@ -23,8 +23,8 @@ public sealed class AccountTests : DesktopFixture, IAsyncLifetime
         await files.CreateFolderAsync(path.Parent!.Value);
         await files.WriteWholeAsync(path, """
             {"version":1,"roles":{
-              "claude":{"cast":{"provider":"claude","account":"day","model":"current"}},
-              "codex":{"cast":{"provider":"codex","account":"day","model":"first"}}},
+              "claude":{"env":{"TOOL":"role"},"cast":{"provider":"claude","account":"day","model":"current"}},
+              "codex":{"env":{"TOOL":"role"},"cast":{"provider":"codex","account":"day","model":"first"}}},
              "accounts":{
               "codex":[{"name":"day","env":{"CODEX_HOME":"/agent-home/codex"}}],
               "claude":[{"name":"day","env":{"CLAUDE_CONFIG_DIR":"/agent-home/claude"}}]}}

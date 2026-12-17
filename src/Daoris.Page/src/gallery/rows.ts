@@ -187,17 +187,17 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
       const base: AccountView = { name: "day", enabled: true, phase: "signedIn", identity: "Garden", readAt: at,
         ready: true, busy: false, canConnect: true, discovered: true, models: [{ name: "Spring" }, { name: "Summer" }], usage: [] };
       rows.push(row("accounts", "accounts", { acts: ["inspect", "login", "cancel", "refresh"], providers: [
-        { provider: "codex", homeVariable: "CODEX_HOME", models: base.models, discovered: true, accounts: [
-          { ...base, models: [{ name: "Spring" }, { name: "Summer", unavailable: { key: "accounts.notOffered" } }],
-            usage: [{ at, percent: true, quota: { window: "codex/300m", status: "allowed", utilization: .35, resets: next } }] },
+        { provider: "codex", homeVariable: "CODEX_HOME", accounts: [
+          { ...base, models: [{ name: "Spring" }, { name: "Summer", unavailable: "accounts.notOffered" }],
+            usage: [{ at, percent: true, quota: { window: "codex/300m", status: "allowed", blocks: false, utilization: .35, resets: next } }] },
           { ...base, name: "night", identity: "Orchard", phase: "limited", ready: false,
-            usage: [{ at, percent: true, quota: { window: "codex/10080m", status: "rejected", utilization: 1, resets: next } }] },
+            usage: [{ at, percent: true, quota: { window: "codex/10080m", status: "rejected", blocks: true, utilization: 1, resets: next } }] },
         ] },
-        { provider: "claude", homeVariable: "CLAUDE_CONFIG_DIR", models: [{ name: "Autumn" }], discovered: false, accounts: [
+        { provider: "claude", homeVariable: "CLAUDE_CONFIG_DIR", accounts: [
           { ...base, identity: undefined, ready: false, phase: "signingIn", busy: true, models: [], discovered: false,
             prompt: { link: "https://example.org/login", code: "ABCD" } },
           { ...base, name: "night", ready: false, phase: "expired", models: [{ name: "Autumn" }],
-            usage: [{ at, percent: false, quota: { window: "five_hour", status: "allowed_warning", utilization: .89, overage: "allowed" } }] },
+            usage: [{ at, percent: false, quota: { window: "five_hour", status: "allowed_warning", blocks: false, utilization: .89, overage: "allowed" } }] },
           { ...base, name: "extra", ready: false, identity: undefined, enabled: false, phase: "signedOut", models: [], discovered: false },
         ] },
       ] }));
@@ -268,6 +268,12 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     fill: 127, limit, waiting: [], entries: [{ n: 2, source: "brief", words: { key: "views.entry.brief" }, text: active.text!, size: 17 }],
   }), async ({ row, version, verb, payload }): Promise<PressReply> => {
     const ok = { retryable: false };
+    if (verb === "casting") {
+      const { account } = (payload as { value: { cast: { account?: string } } }).value.cast;
+      const problem = account === "day" ? "accounts.notOffered" : undefined;
+      const summer = { account, problem, discovered: true, models: [{ name: "Spring" }, { name: "Summer", unavailable: problem }] };
+      return { ...ok, casting: [summer, { discovered: false, models: [{ name: "Autumn" }] }, summer] };
+    }
     if (verb === "read") {
       const { scope = "machine", workspace } = payload as { scope?: string; workspace?: string };
       const scopes: ScopeGroup[] = [

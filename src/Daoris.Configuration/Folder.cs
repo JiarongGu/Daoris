@@ -25,8 +25,7 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
     {
         var bytes = await OnDiskAsync(name).ConfigureAwait(false);
         var scope = Scope.Of(name)!.Value.Scope;
-        var registered = inForce.GetValueOrDefault(scope.File(false)).File?.Registration;
-        var place = scope.At(workspace ?? registered?.Workspace);
+        var place = new AccountSettings(Files).At(scope, workspace);
         var chain = place.Chain(Files);
         var sources = chain.Where(f => f.Refusal is null).ToDictionary(f => f.Name,
             f => JsonElement.Parse(inForce[f.Name].Text.TrimStart('\uFEFF')));
@@ -127,7 +126,7 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
                 var path = Scope.Machine.File(false);
                 if (inForce.TryGetValue(path, out var item))
                     inForce[path] = (item.File with { Catalog = accounts }, item.Hash, item.Text);
-                accounts.Configure(item.File);
+                accounts.Configure(new(Files));
             }
             listing = JsonSerializer.Serialize(Hashed);
         };

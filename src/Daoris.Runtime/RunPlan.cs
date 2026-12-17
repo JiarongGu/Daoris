@@ -54,7 +54,7 @@ public abstract record RunPlan
         if (Excess(window, input, limit) is { } why) return new Failure(why);
 
         var opened = new SessionFact.RunOpened(session.Id, session.Run + 1, cast, null, Opening.Cold, card.Seeding, window.Spans, limit, window.Fill)
-            { Summary = summary, Next = summary is null ? input?.N : null, Pinned = given.Pinned };
+            { Summary = summary, Next = summary is null ? input?.N : null, Pinned = given.Pinned, AccountId = given.AccountId };
         var doors = RunDoor.Offered(given);
         var harness = given.Harness;
         if (session.ReadOnly)
@@ -70,7 +70,7 @@ public abstract record RunPlan
         }
         var start = new RunStart(session.Id, opened.Run, cast, harness, doors, [], null, null, session.Folder, given.Env)
             { ReadOnly = session.ReadOnly };
-        if (summary is null && card.Resumes && session.Resume is { Mark: { } mark } last && last.Cast == cast
+        if (summary is null && card.Resumes && session.Resume is { Mark: { } mark } last && last.Cast == cast && last.AccountId == given.AccountId
             && window.PrefixLength(session.Covered) is { } skip)
             return Send(window, opened with { How = Opening.Warm }, start, skip, mark);
         return Send(window, opened, start);
@@ -103,10 +103,11 @@ public sealed partial class RuntimeService
         if (profile is null) return (null, false, why ?? "No reader profile.");
         if (!profile.OfferedDoors().Any(d => d.Key == Session.HandBack))
             return (null, false, "A reading needs hand_back.");
-        var accounts = Accounts;
+        var accounts = AccountsAt(session);
         var now = clock.GetUtcNow();
         Given? fallback = null;
-        foreach (var cast in profile.Next.Prepend(profile.Pinned ? profile.Cast : profile.Cast with { Account = null }))
+        var primary = profile.Pinned ? profile.Cast : profile.Cast with { Account = null };
+        foreach (var cast in profile.Next.Select(c => Casting.Bind(primary, c)).OfType<Cast>().Prepend(primary))
         {
             if (Describe(cast) is not { } card || !(card.ReadOnly || card.Restrictable)
                 || card.Resolve(cast.Model) is not { } model) continue;
@@ -149,7 +150,8 @@ public sealed partial class RuntimeService
         var plan = RunPlan.Unavailable(given, card) is { } error ? new RunPlan.Failure(error)
             : RunPlan.Decide(session, card!, given, policy.Reserve, opening);
         if (plan is RunPlan.Seed { Opened: { Summary: not null, Cast: var cast } }
-            && Accounts.GetValueOrDefault((cast.Provider!, cast.Account))?.Limit is { Last.Summary: true } reset && reset.Next > clock.GetUtcNow())
+            && Accounts.GetValueOrDefault(AccountScope.Of(cast.Provider!, cast.Account, given.AccountId))?.Limit is { Last.Summary: true } reset
+            && reset.Next > clock.GetUtcNow())
             plan = new RunPlan.Failure("the summary account is limited");
         if (plan is RunPlan.Failure failure)
         {

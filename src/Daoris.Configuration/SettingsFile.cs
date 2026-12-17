@@ -26,14 +26,20 @@ public sealed record Cast(string? Provider = null, string? Model = null, string?
     public Cast? OnAccount(string? name) => Account is null ? this with { Account = name } : Account == name ? this : null;
 }
 
-public sealed record Account(string Name, ImmutableSortedDictionary<string, string> Env, bool Enabled);
+public sealed record Account(string Name, ImmutableSortedDictionary<string, string> Env, bool Enabled)
+{
+    public string? Variable(string name) => Env.LastOrDefault(p => p.Key.Equals(name, StringComparison.OrdinalIgnoreCase)).Value;
+    public static string Id(string home, string? identity) => Hashes.Over(new { home, identity });
+}
+
+public sealed record AccountCheck(string? Id, string? Refusal, string? HomeVariable);
 
 /// <summary>The machine list in force and the driver's latest evidence about each home.
 /// An unchecked account retains the provider's normal launch behaviour.</summary>
 public interface IAccountCatalog
 {
-    void Configure(SettingsFile? machine);
-    string? Unavailable(string provider, string account, string? model);
+    void Configure(AccountSettings settings);
+    AccountCheck Check(string provider, Account account, string? model);
 }
 
 public sealed record GeneralSettings(string Language = "system", string Theme = "system", string Layout = "reading", bool Notifications = true)

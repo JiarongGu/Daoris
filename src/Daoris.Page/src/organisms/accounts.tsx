@@ -30,7 +30,7 @@ export function AccountDraft({ home, text, edit }: { home: string; text: string;
       };
       return <Box key={index} layout="stack" edge="top" padding="compact">
         <Box layout="toolbar">
-          <Field label={ui("settings.name")} value={item.name} edit={name => update({ name })} />
+          <Field label={ui("accounts.name")} value={item.name} edit={name => update({ name })} />
           <Choice label={ui("state")} options={["enabled", "disabled"]} value={item.enabled === false ? "disabled" : "enabled"}
             display={v => ui(v === "enabled" ? "accounts.enabled" : "accounts.disabled")} edit={v => update({ enabled: v === "enabled" })} />
         </Box>

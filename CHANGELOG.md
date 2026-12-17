@@ -10,6 +10,9 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 - Add and sign in to Codex and Claude accounts in Settings. Cancel a login, check available
   models and see each account's reported limits in the status bar. Cast a role to a provider,
   account and model, order its fallbacks and see why a selected model is unavailable.
+  If discovery stops after sign-in, the new identity stays visible. Refresh to finish the check.
+  Record version 20 ties usage and limits to each home and identity. Purge an incompatible
+  home before opening it with this build.
 
 - Open Settings from the sidebar or Ctrl+K. Search effective values and their sources, edit
   General and scoped settings, or reset a key. A stale save keeps your draft beside the new disk

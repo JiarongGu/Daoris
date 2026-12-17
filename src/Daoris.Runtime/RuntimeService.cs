@@ -51,7 +51,7 @@ public sealed partial class RuntimeService
     RestartRequired? restart;
     SessionTable table = null!;
 
-    public IReadOnlyDictionary<(string Provider, string? Account), AccountUsage> Accounts
+    public IReadOnlyDictionary<AccountScope, AccountUsage> Accounts
     {
         get { lock (gate) return table.Accounts; }
     }
@@ -129,7 +129,7 @@ public sealed partial class RuntimeService
         public LaunchCheck? CheckLaunch(Given given) => service.CheckLaunch(given);
 
         public ProviderAccounts ConnectAccounts(Action<IReadOnlyList<ProviderReading>> publish, CancellationToken closing) =>
-            service.logins = new(service.drivers.Values.Select(d => d.Driver),
+            service.logins = new(service.drivers,
                 new(service.writes, service.stop, acknowledgeExitFirst: false), service.clock, service.home, publish, closing);
 
         internal async Task ResumeAsync(IEnumerable<HeldRequest> held)

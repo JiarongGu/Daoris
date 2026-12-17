@@ -31,6 +31,7 @@ public sealed class MoveTests
             new Limit(p, name, false, now.AddMinutes(minutes).AddSeconds(-5), 1, 0).Wait(now);
         var spent = new Dictionary<(string, string?), AccountUsage>
         {
+            [("scripted", "day")] = new() { Limit = Reset("scripted", "day", 60) },
             [("scripted", "spare")] = new() { Limit = spare == 0 ? null : Reset("scripted", "spare", spare) },
             [("second", "night")] = new() { Limit = night == 0 ? null : Reset("second", "night", night) },
         };

@@ -16,7 +16,7 @@ static class Hashes
     // A cast can be rebound after a reply. Keep the profile's ordinal key order across that round trip.
     public static string Given(Given given) => Over(new
     {
-        given.Cast, Env = given.Env.WithComparers(StringComparer.Ordinal), Queues = given.Queues.WithComparers(StringComparer.Ordinal),
+        given.Cast, given.AccountId, Env = given.Env.WithComparers(StringComparer.Ordinal), Queues = given.Queues.WithComparers(StringComparer.Ordinal),
         given.Compaction, given.OnLimit, given.Next, given.Pinned, Instructions = given.Instructions ?? "",
         Tools = given.Doors.WithComparers(StringComparer.Ordinal)
             .Where(d => d.Value.Is != DoorIs.Own && (d.Value.Description != null || d.Value.Input != null))

@@ -106,16 +106,17 @@ public sealed partial class Codec
             var percent = window.GetProperty("usedPercent").GetInt32();
             if (percent < 0) throw new JsonException();
             var duration = window.Has("windowDurationMins") ? $"{window.GetProperty("windowDurationMins").GetInt64()}m" : name;
-            var quota = new Quota(percent >= 100 ? "rejected" : "allowed",
+            var blocks = percent >= 100;
+            var quota = new Quota(blocks ? "rejected" : "allowed",
                 window.Has("resetsAt") ? DateTimeOffset.FromUnixTimeSeconds(window.GetProperty("resetsAt").GetInt64()) : null,
-                Utilization: percent / 100d, Window: $"{id}/{duration}");
+                Utilization: percent / 100d, Window: $"{id}/{duration}", Blocks: blocks);
             yield return (id, name, quota);
         }
     }
 
     DateTimeOffset? Reset()
     {
-        var spent = state.Limits.Values.Where(q => q.Status == "rejected").ToArray();
+        var spent = state.Limits.Values.Where(q => q.Blocks).ToArray();
         return spent.Any(q => q.Resets is null) ? null : spent.Max(q => q.Resets);
     }
 }

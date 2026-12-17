@@ -193,7 +193,7 @@ public sealed class TurnTests
         sink.Report(new Report.LimitHit(Resets: rig.Clock.Now));
         sink.Report(new Report.Usage(1, 30, 9));
         await rig.Until(Rig.Written(Used, id));
-        Assert.Null(rig.Service.Accounts.GetValueOrDefault((Rig.Provider, null))?.LimitedUntil);
+        Assert.Null(rig.Service.Accounts.GetValueOrDefault(new(Rig.Provider, null))?.LimitedUntil);
         sink.Report(new Report.RunEnded("died", 12, ["last"]));
         await rig.Until(Rig.Became(id, SessionState.Failed));
 

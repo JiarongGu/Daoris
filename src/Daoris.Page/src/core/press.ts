@@ -1,5 +1,5 @@
 import { IpcErrorCodes, ShenoraError } from "@shenora/react";
-import type { Permission, PressReply, PressRequest, Row } from "../gen/views.ts";
+import type { Permission, PressReply, PressRequest, RoleCast, Row } from "../gen/views.ts";
 
 export type Draft = {
   text: string;
@@ -183,6 +183,12 @@ export class Actions {
   busy(row: string, verb: string) {
     const action = this.operation(row, verb);
     return !!action && !definite(action.reply);
+  }
+  // Each visible role and the draft have independent, replaceable reads.
+  async casting(version: number, scope: string, workspace: string | undefined, value: RoleCast) {
+    const reply = await this.invoke({ row: "accounts", verb: "casting", operationId: crypto.randomUUID(), version,
+      payload: { scope, workspace, value } });
+    return reply.casting;
   }
   async run(row: string, version: number, verb: string, payload?: unknown) {
     // Selection belongs to the window. A late receipt for a previous place

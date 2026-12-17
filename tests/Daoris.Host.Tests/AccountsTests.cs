@@ -116,7 +116,8 @@ public sealed partial class LifetimeTests
              "defaults":{"env":{"HOME":"/machine","REMOVE":"obsolete"},"cast":{"provider":"scripted","model":"asked","account":"day"}}}
             """u8.ToArray());
         programs.Register("discover", (io, _) => Task.FromResult(io.Environment.ContainsKey("REMOVE") ? 9 :
-            io.Environment["HOME"] switch { "/repo" => 1, "/night" => 2, _ => 3 }));
+            io.Environment.Single(p => p.Key.Equals("HOME", StringComparison.OrdinalIgnoreCase)).Value switch
+                { "/repo" => 1, "/night" => 2, _ => 3 }));
         driver = new("scripted")
         {
             Accounts = new("HOME", async (process, _, _, ct) =>
@@ -127,26 +128,29 @@ public sealed partial class LifetimeTests
         };
         host = WithDriver(FakeClock.Lease);
         var window = await Open();
-        async Task<System.Text.Json.JsonElement> Verdict(string? pin)
+        async Task<IReadOnlyList<CastVerdict>> Verdict(string? pin)
         {
             var role = new RoleCast("builder", new("scripted", "asked", Account: pin), [new("scripted", "small")]);
             var reply = await Press(window, "accounts", "casting", new { scope = "repositories/app", value = role });
             Assert.Null(reply.Refusal);
-            return System.Text.Json.JsonSerializer.SerializeToElement(reply, Messages.Json).GetProperty("casting");
+            return reply.Casting!;
         }
         while (true)
         {
+            window.Open(new("settings"));
             var changed = window.Changed;
-            var pinned = await Verdict("day");
-            if (pinned[0].GetProperty("discovered").GetBoolean() && pinned[1].GetProperty("discovered").GetBoolean())
+            if ((await Verdict(null))[1].Discovered)
             {
-                Assert.False(pinned[0].TryGetProperty("problem", out _));
-                Assert.Equal("accounts.notOffered", pinned[1].GetProperty("problem").GetString());
+                var pinned = await Verdict("day");
+                Assert.Null(pinned[0].Problem);
+                Assert.Equal("accounts.notOffered", pinned[1].Problem);
+                Assert.Equal("day", pinned[1].Account);
+                Assert.NotNull(Assert.Single(pinned[1].Models, m => m.Name == "small").Unavailable);
                 break;
             }
             await changed.WaitAsync(bound.Token);
         }
-        Assert.False((await Verdict(null))[1].TryGetProperty("problem", out _));
+        Assert.Null((await Verdict(null))[1].Problem);
         Assert.Null((await Press(window, "home", "preview", new { role = "builder", repository = "app" })).Refusal);
     }
 

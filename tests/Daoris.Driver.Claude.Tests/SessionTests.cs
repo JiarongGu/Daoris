@@ -70,7 +70,7 @@ public sealed class SessionTests
             Assert.Contains("CLAUDE_CONFIG_DIR=/homes/night", Assert.IsType<Value.Texts>(launch.Message.Attrs[HalProtocol.AttrNames.Env]).V);
         }
         await using var again = await rig.Restart();
-        var account = again.Service.Accounts[("claude", "day")];
+        var account = again.Service.Accounts[new("claude", null, Configuration.Account.Id("/homes/day", null))];
         Assert.Equal(ClaudeReset, account.LimitedUntil);
     }
 

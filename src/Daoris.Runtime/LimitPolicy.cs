@@ -8,6 +8,23 @@ namespace Daoris.Runtime;
 
 public sealed partial class RuntimeService
 {
+    // Explain takes configured names. Map the immutable usage snapshot to the names
+    // at this place now, including the end being decided before its commit.
+    IReadOnlyDictionary<(string Provider, string? Account), AccountUsage> AccountsAt(Session session, AccountUsage.Reset? pending = null)
+    {
+        var snapshot = Accounts;
+        var result = snapshot.Where(p => p.Key.Id is null).ToDictionary(p => (p.Key.Provider, p.Key.Reported), p => p.Value);
+        if (pending is { Last.AccountId: null }) result[(pending.Last.Provider!, pending.Last.Account)] = new() { Limit = pending };
+        if (logins is not null)
+            foreach (var (provider, account, scope) in logins.Scopes(session.Place, session.Role))
+            {
+                if (scope == pending?.Last.Scope) result[(provider, account)] = new() { Limit = pending };
+                else if (snapshot.TryGetValue(scope, out var usage)) result[(provider, account)] = usage;
+                else result.Remove((provider, account));
+            }
+        return result;
+    }
+
     async ValueTask<(Session Before, object? Transition)> LimitInputAsync(Session s, Life life, object? input)
     {
         if (input is Input.FromRun { What: SessionFact.TurnEnded { Reason: "limited" } end } && s.Turning)
@@ -40,7 +57,7 @@ public sealed partial class RuntimeService
     {
         while (plan is MovePlan.Candidate candidate)
         {
-            plan = candidate.Check(Accounts);
+            plan = candidate.Check(AccountsAt(s, s.Limits.Reset));
             while (plan is MovePlan.Explain check)
             {
                 var (choice, _) = await ExplainAsync(s, check.Cast, check.Except, ct).ConfigureAwait(false);
@@ -53,7 +70,7 @@ public sealed partial class RuntimeService
 
     // Serialize the check through the reset entry's commit only. A failed write leaves
     // no provisional probe to undo. A second caller sees the fold before deciding.
-    readonly ConcurrentDictionary<(string Provider, string? Account), SemaphoreSlim> resetting = new();
+    readonly ConcurrentDictionary<AccountScope, SemaphoreSlim> resetting = new();
 
     Task<bool> CommitResetAsync(Session s, Machine.Step step, Func<Machine.Step, CancellationToken, Task<bool>> commit, CancellationToken ct) =>
         SerializedAsync(resetting.GetOrAdd(s.Limits.ProbeScope, static _ => new(1, 1)), async until =>

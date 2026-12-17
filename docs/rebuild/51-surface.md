@@ -219,14 +219,17 @@ Configuration reads or writes settings files. Repository declarations stay in or
 
 Settings and the status bar share [one account row](../../src/Daoris.Views/Accounts.cs) on every
 open. Views joins the drivers' current readings with replay and live `account.usage` from each
-session, including sessions outside the list. The row wakes at a reported login expiry or quota reset.
-Only Configuration reads the account list and resolves a cast. A new reading affects subsequent
+session by provider and [prepared account fingerprint](44-limits.md#which-account-runs), including sessions
+outside the list. The row wakes at a reported login expiry or quota reset. Each driver says whether
+its quota blocks use. Configuration resolves the account environment at the selected scope and role.
+Runtime judges the primary and fallbacks for both saved roles and drafts. On the same provider,
+an omitted fallback account inherits the primary pin. A new reading affects subsequent
 choices, leaving [prepared attempts](44-limits.md#which-account-runs) intact.
 
 | Piece | Behaviour |
 |---|---|
 | Accounts | Person lists both drivers even before the first account. Add a name, dedicated home and tool search path. Enable, disable, remove or move an account earlier or later. Save the ordered list with the scoped editor. Show the configured position, identity, readiness, available model ids and last check. A missing driver or home explains the disabled actions. |
-| Account phases | Opening Accounts, Roles or the menu checks unread accounts. Distinguish Not checked, Signed out, Signing in, Signed in, Expired and Limited in words. Sign in shows the provider's selectable link and optional code. Cancel addresses just that attempt. Refresh checks without signing in. Keep the last reading with its age on failure or timeout and offer retry. |
+| Account phases | Opening Accounts, Roles or the menu checks unread accounts. Distinguish Not checked, Signed out, Signing in, Signed in, Expired and Limited in words. Sign in shows the provider's selectable link and optional code. Cancel addresses just that attempt. Refresh checks without signing in. A reported sign-out stands. Expiry requires a provider report or a reached login deadline. |
 | Usage meter | Give each reported window its own label, status, value and accessible meter. Keep Codex used percent and Claude utilization in their respective forms. Show overage, reset and reading time when present. Without a value omit the bar. Without a reading show Unreported. Never combine allowances or infer a price. |
 | Account menu | Open from the status bar by click, Enter or an arrow. Focus Manage accounts, then offer Refresh for each enabled account alongside its summary. Up and Down wrap among available commands. Home and End jump. Escape closes and returns focus to the button. Leaving the menu closes it. Ignore composing keys. |
 | Roles | Choose defaults or a named role at the selected scope. Edit provider, automatic or pinned account, model and effort together. List whole fallback casts in order with compact Add, Earlier, Later and Remove actions. Keep an unavailable selection visible alongside the reason. When discovery is incomplete, label it and accept an explicit model. Tab through native choices and fields. Save or discard returns focus to the panel button. |
@@ -236,6 +239,10 @@ Take the provider-owned browser flow and cancellable prompt from
 [Codex app-server](45-codex-driver.md#account-access) completion and
 [Claude CLI](42-claude-driver.md#account-access) exit so Daoris never reads a credential file.
 [Runtime](../../src/Daoris.Runtime/ProviderAccounts.cs) bounds sign-in at ten minutes and a check at one.
+If login completes but the identity reply is lost, recheck status alone for up to 15 seconds.
+After authentication, a cancellation, timeout or failed discovery shows the new identity when known
+and the reason the check stopped. Drop the previous models and withhold readiness and casting until
+refresh succeeds. A failed check before any new evidence keeps the prior reading with its age.
 Changing the account's environment or removing it retires its operation. Closing drains these programs
 through [Admission](50-admission.md) with the other local work.
 

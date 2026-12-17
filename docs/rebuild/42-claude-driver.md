@@ -68,9 +68,11 @@ For [Accounts](51-surface.md#accounts-and-roles-slice-3) run
 [`claude auth login`](https://code.claude.com/docs/en/cli-reference) in the configured
 `CLAUDE_CONFIG_DIR` with the account's tool path. Surface the HTTPS address from either stream.
 After success or on a check, read `claude auth status` for the signed-in flag, identity and
-any expiry. A signed-in account can advertise model values in the SDK initialize reply over
+any expiry. Record the login exit and the reported identity before checking models. A signed-out
+reply remains signed out. A signed-in account can advertise model values in the SDK initialize reply over
 stream-json. Close that program before sending any user input. Read usage from the existing
-`rate_limit_event` during work. An account without that evidence has unreported usage.
+`rate_limit_event` during work. The driver reports a blocking rejection only when overage
+does not allow work. An account without that evidence has unreported usage.
 
 ## The launch
 The session's consumer asks Hal through `IMachine`. `Launch.For` builds a value with the program, arguments,

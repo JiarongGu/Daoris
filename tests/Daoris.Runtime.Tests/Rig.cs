@@ -47,6 +47,7 @@ sealed class Rig : IAsyncDisposable
     readonly Microkernel kernel;
     readonly Handle hal, config, admission;
     Handle runtime;
+    ProviderAccounts? accounts;
 
     Rig(Recorded store, FakeClock clock, MemoryFiles files, Policy? policy, IDriver[] drivers)
     {
@@ -167,8 +168,10 @@ sealed class Rig : IAsyncDisposable
             await Files.CreateFolderAsync(settings.Parent!.Value);
             await Files.WriteWholeAsync(settings, Encoding.UTF8.GetBytes(machine));
         }
+        using var claim = await ClaimRuntime(runtimeLease);
+        if (drivers.Any(d => d.Accounts is not null)) accounts = claim.ConnectAccounts(_ => { }, stopping.Token);
         runs.Add((await HalService.OpenAsync(hal, Files, Processes, Load, 1, FakeClock.Lease, clock)).RunAsync());
-        runs.Add((await ConfigurationService.OpenAsync(config, Host.Wiring.Core, Home, QueueLease, clock)).RunAsync());
+        runs.Add((await ConfigurationService.OpenAsync(config, Host.Wiring.Core, Home, QueueLease, clock, accounts: accounts)).RunAsync());
         runs.Add((await AdmissionService.OpenAsync(admission, Home, FakeClock.Lease, clock, Patience.Token)).RunAsync());
         asks = await WindowAsks.OpenAsync(Window, FakeClock.Lease, clock);
         Action<Read>? observe = null;
@@ -180,7 +183,7 @@ sealed class Rig : IAsyncDisposable
             incoming.Writer.TryWrite(new(read.Message, Other: read));
         }));
         opening?.Invoke(this);
-        await RunRuntime(runtimeLease);
+        await RunRuntime(claim);
         return this;
     }
 
@@ -191,10 +194,11 @@ sealed class Rig : IAsyncDisposable
         Store.Taken = null;
         beforeReplay?.Invoke(Store);
         runtime = kernel.Attach(Runtime);
-        await RunRuntime(runtimeLease);
+        using var claim = await ClaimRuntime(runtimeLease);
+        await RunRuntime(claim);
     }
 
-    async Task RunRuntime(TimeSpan? runtimeLease = null)
+    Task<RuntimeService.Claim> ClaimRuntime(TimeSpan? runtimeLease)
     {
         async ValueTask<Handle> Attach(long consumer, CancellationToken until)
         {
@@ -203,7 +207,11 @@ sealed class Rig : IAsyncDisposable
             catch { await agent.DisposeAsync(); throw; }
             return agent;
         }
-        using var claim = await RuntimeService.ClaimAsync(runtime, Home, Attach, drivers, policy, new(runtimeLease ?? FakeClock.Lease, QueueLease, DirectLease), clock);
+        return RuntimeService.ClaimAsync(runtime, Home, Attach, drivers, policy, new(runtimeLease ?? FakeClock.Lease, QueueLease, DirectLease), clock);
+    }
+
+    async Task RunRuntime(RuntimeService.Claim claim)
+    {
         Service = await claim.OpenAsync(folder => FilePath.Parse(folder).Text, Store.Folders);
         running = Service.RunAsync(stopping.Token);
     }
@@ -350,6 +358,7 @@ sealed class Rig : IAsyncDisposable
 
     async Task CloseAsync(bool quit)
     {
+        if (accounts is not null) await accounts.DisposeAsync();
         if (quit)
         {
             await asks.CloseAsync(Stop());

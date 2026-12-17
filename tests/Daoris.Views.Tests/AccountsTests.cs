@@ -13,7 +13,7 @@ public sealed class AccountsTests
     {
         var (views, _) = SnapshotTests.Watch();
         var account = new AccountReading("day", true, new(AccountPhase.SignedIn, "Day",
-            Usage: [new("rejected", Overage: "extra")]), ReadAt: DateTimeOffset.UtcNow);
+            Usage: [new("rejected", Overage: "extra", Blocks: false)]), ReadAt: DateTimeOffset.UtcNow, Home: "/day");
         views.Accounts([new("first", "HOME", [account])]);
         var day = views.Open(new("home")).Rows.Single(r => r.Id == "accounts").Providers![0].Accounts[0];
         Assert.True(day.Ready);
@@ -61,7 +61,7 @@ public sealed class AccountsTests
     {
         var (views, _) = SnapshotTests.Watch();
         var at = DateTimeOffset.UtcNow;
-        var first = new AccountReading("day", true, new(AccountPhase.SignedIn, "Day", Usage: [new("rejected")]), ReadAt: at);
+        var first = new AccountReading("day", true, new(AccountPhase.SignedIn, "Day", Usage: [new("rejected", Blocks: true)]), ReadAt: at, Home: "/day");
         views.Accounts([new("first", "HOME", [first])]);
         var row = views.Open(new("home")).Rows.Single(r => r.Id == "accounts");
         Assert.Equal(AccountPhase.Limited, row.Providers![0].Accounts[0].Phase);
@@ -76,17 +76,17 @@ public sealed class AccountsTests
     public void Usage_follows_the_run_even_on_home_and_keeps_each_reported_window()
     {
         var (views, fold) = SnapshotTests.Watch();
-        var day = new AccountReading("day", true, new(AccountPhase.SignedIn, "Day", ["small"]));
+        var day = new AccountReading("day", true, new(AccountPhase.SignedIn, "Day", ["small"]), Home: "/day");
         views.Accounts([new("first", "HOME", [day]), new("second", "HOME", [day])]);
         var before = views.Open(new("home")).Rows.Single(r => r.Id == "accounts");
         var cast = new Cast("second", "small", Account: "day");
         var reset = DateTimeOffset.UtcNow.AddHours(1);
         Report.Quota weekly = new("allowed_warning", reset, "allowed", .875, "week");
-        Report.Quota hourly = new("rejected", reset, "rejected", 1, "hour");
+        Report.Quota hourly = new("rejected", reset, "rejected", 1, "hour", Blocks: true);
         void Send(SessionFact fact) => fold(fact.ToMessage());
         Send(new Requested("s", "builder", new(), "/work", "build", cast));
         Send(new Opened("s", 1, "builder", new(), cast, 1) { Resolved = cast });
-        Send(new RunOpened("s", 1, cast, null, Opening.Cold, Seeding.Native, [], null, 0));
+        Send(new RunOpened("s", 1, cast, null, Opening.Cold, Seeding.Native, [], null, 0) { AccountId = day.AccountId });
         Send(new AccountUsed("s", 1, "day", weekly));
         Send(new AccountUsed("s", 1, "day", hourly));
         var row = views.Paint()!.Upsert.Single(r => r.Id == "accounts");
@@ -99,7 +99,7 @@ public sealed class AccountsTests
         Send(new TurnEnded("s", 1, 1, null, "limited") { LimitedAt = reset.AddHours(-1) });
         var stopped = views.Paint()!.Upsert.Single(r => r.Id == "accounts").Providers![1].Accounts[0];
         Assert.Equal([weekly, hourly], stopped.Usage.Select(r => r.Quota));
-        Send(new AccountUsed("s", 1, "day", hourly with { Overage = "allowed" }));
+        Send(new AccountUsed("s", 1, "day", hourly with { Overage = "allowed", Blocks = false }));
         Assert.Equal(AccountPhase.SignedIn, views.Paint()!.Upsert.Single(r => r.Id == "accounts").Providers![1].Accounts[0].Phase);
     }
 

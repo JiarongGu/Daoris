@@ -24,8 +24,9 @@ defaults to five minutes.
    and window state. A second launch activates the first window. Following
    [Orca's profile lock](../entries/orca-index.md#instance-and-profile-locks), hold `host.lock`
    before opening `record.db` and across the gap between stores.
-2. **Store compatibility.** Record version 19 adds `config.read@1` to the stored configuration
-   subscription and `config.rejected@1` to the window watch. Group subscriptions are fixed for
+2. **Store compatibility.** Record version 20 adds the account fingerprint to runs and waits
+   and the driver's blocking verdict to quota reports. Version 19 added `config.read@1` to the stored
+   configuration subscription and `config.rejected@1` to the window watch. Group subscriptions are fixed for
    the life of a record. Purge a home from an incompatible build before use. Opening refuses
    an earlier format before creating tables and the native dialog explains why in the system
    language. Returning to an older build on the new store is unsupported
