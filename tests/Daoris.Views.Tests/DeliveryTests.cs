@@ -11,7 +11,7 @@ public sealed class DeliveryTests
     [Fact]
     public void A_merged_pin_supersedes_the_pass_even_when_the_old_result_arrives_again()
     {
-        var (views, fold, _) = Submitted();
+        var (views, fold) = Submitted();
         fold(Result("one", "passed"));
         var first = views.Open(new("home")).Rows.Single(r => r.Kind == "task").Task!;
         var check = Assert.Single(first.Requirements!);
@@ -40,7 +40,7 @@ public sealed class DeliveryTests
     [Fact]
     public void A_replay_without_a_merge_shows_the_original_evidence_and_why_it_counts_for_the_new_pin()
     {
-        var (views, fold, _) = Submitted();
+        var (views, fold) = Submitted();
         fold(Pin("two"));
         var current = views.Open(new("home")).Rows.Single(r => r.Kind == "task").Task!;
         Assert.False(current.Pin!.Merged);
@@ -60,7 +60,7 @@ public sealed class DeliveryTests
     [Fact]
     public void A_moved_tip_retires_the_pass_and_the_checked_pin()
     {
-        var (views, fold, _) = Submitted();
+        var (views, fold) = Submitted();
         fold(Result("one", "passed"));
         fold(new("delivery.finished@1", "a") { Re = 7, Body = "stale" });
         var task = views.Open(new("home")).Rows.Single(r => r.Kind == "task").Task!;
@@ -96,7 +96,7 @@ public sealed class DeliveryTests
     [Fact]
     public void Reclaiming_a_held_candidate_retires_its_pass_and_its_ready_outcome()
     {
-        var (views, fold, _) = Submitted();
+        var (views, fold) = Submitted();
         fold(Result("one", "passed"));
         fold(new("delivery.finished@1", "a") { Re = 7, Body = "readyToLand" });
         fold(new("task.status@1", "a") { Body = "readyToLand" });
@@ -112,7 +112,7 @@ public sealed class DeliveryTests
     [Fact]
     public void The_fix_names_the_failed_check_its_writer_and_the_resubmitted_tree()
     {
-        var (views, fold, _) = Submitted();
+        var (views, fold) = Submitted();
         fold(Result("one", "failed"));
         fold(new("delivery.finished@1", "a") { Re = 7, Body = "fix", Text = "diagnosis",
             Attrs = Attrs.None.With("checks", JsonSerializer.Serialize(new[] { Run })) });
@@ -137,7 +137,7 @@ public sealed class DeliveryTests
     [Fact]
     public void Returning_an_abandoned_checkout_retires_readiness_and_preserves_retrospective_links()
     {
-        var (views, fold, _) = Submitted();
+        var (views, fold) = Submitted();
         fold(new("delivery.finished@1", "a") { Re = 7, Body = "readyToLand" });
         fold(new("task.status@1", "a") { Body = "readyToLand" });
         fold(new("task.returning@1", "a") { Body = "abandoned" });

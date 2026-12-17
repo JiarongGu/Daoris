@@ -720,6 +720,10 @@ public sealed class HalServiceTests
             await taken;
             loose.LetGo();
             Assert.Equal(Fault.NotFound, (await kill.WaitAsync(Patience.Token)).Fault);
+            var record = rig.Record();
+            var killing = record.FindIndex(m => m.Kind == HalProtocol.KillTree) + 1;
+            var rejected = record.FindIndex(m => m.Kind == HalProtocol.Done && m.Re == seq && m.About is null);
+            Assert.InRange(rejected, 0, record.FindIndex(m => m.Kind == HalProtocol.Fault && m.Re == killing) - 1);
             Assert.False((await loose.Next()).Exited.IsCompleted);
         }
         finally { loose.LetGo(); exit.TrySetResult(0); }

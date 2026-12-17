@@ -26,23 +26,26 @@ static class TaskFacts
     public static Message Result(string tree, string state) => new("delivery.check@1", "a") { Re = 7,
         Body = JsonSerializer.Serialize(new { commit = "c-" + tree, tree, check = Run, state, output = "raw {文}" }) };
 
-    // Compare the public record and live projection of the same facts.
-    public static (ViewService, Action<Message>, Func<BoardPage>) Submitted(object[]? checks = null)
+    // Only tests comparing history with the live view need the Records fold.
+    public sealed class History
     {
-        var (views, watch) = SnapshotTests.Watch();
-        var board = new Board();
-        var entries = new List<TaskHistory>();
-        long seq = 0;
-        void Fold(Message message)
+        readonly Board board = new();
+        readonly List<TaskHistory> entries = [];
+        public void Apply(Stored fact)
         {
-            watch(message);
-            if (TaskHistory.Apply(board, new(++seq, null, default, message)) is { } entry) entries.Add(entry);
+            if (TaskHistory.Apply(board, fact) is { } entry) entries.Add(entry);
         }
-        Fold(Open());
-        Fold(new("task.staffing@1", "a") { Re = 7 });
-        Fold(new("task.claimed@1", "a") { Body = "42" });
-        Fold(Checking(7));
-        Fold(Pin("one", checks: checks));
-        return (views, Fold, () => BoardPage.Read(JsonSerializer.Serialize(new { entries, start = $"0/{seq}" }, Messages.Json)));
+        public BoardPage Read() => BoardPage.Read(JsonSerializer.Serialize(new { entries, start = "opening" }, Messages.Json));
+    }
+
+    public static (ViewService, Action<Message>) Submitted(object[]? checks = null, History? history = null)
+    {
+        var watch = SnapshotTests.Watch(history: history);
+        watch.Fold(Open());
+        watch.Fold(new("task.staffing@1", "a") { Re = 7 });
+        watch.Fold(new("task.claimed@1", "a") { Body = "42" });
+        watch.Fold(Checking(7));
+        watch.Fold(Pin("one", checks: checks));
+        return watch;
     }
 }

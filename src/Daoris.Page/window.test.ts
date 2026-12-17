@@ -13,7 +13,7 @@ import { castDraft, change } from "./src/core/settings.ts";
 import { setLanguage as searchLanguage } from "./src/core/translate.ts";
 import { Actions } from "./src/core/press.ts";
 import { fixture } from "./src/gallery/rows.ts";
-import type { OpenRequest, PressRequest, Row, WindowStatus } from "./src/gen/views.ts";
+import type { OpenRequest, PressReply, PressRequest, RoleCast, Row, WindowStatus } from "./src/gen/views.ts";
 
 // Vite replaces the optimised dependencies as a set. A parallel gallery must never serve this server's set.
 const scratch = join(import.meta.dirname, "../../_fixtures");
@@ -100,6 +100,34 @@ test("opening and staffing use separate keys and a refused claim leaves the open
   assert.equal(actions.operation("task/42", "claim")?.reply?.refusal?.text, "no account");
 });
 
+for (const manual of ["absent", "pending", "answered"]) test("late Open on returning Home with a manual claim " + manual, async () => {
+  const opened = Promise.withResolvers<PressReply>(), claimed = Promise.withResolvers<PressReply>();
+  const places: string[] = [], claims: string[] = [];
+  const store = new Store(async ({ place }) => {
+    places.push(place);
+    return { status, snapshot: { place, seq: 1, rows: [] } };
+  }, f => f(), context, request => {
+    if (request.verb === "open") return opened.promise;
+    claims.push(request.row);
+    return claimed.promise;
+  });
+  await store.open({ place: "home" });
+  const opening = store.tasks.open(1, true);
+  await store.open({ place: "settings" });
+  await store.open({ place: "home" });
+  if (manual !== "absent") void store.tasks.run("task/42", 2, "claim", {});
+  const answer = () => claimed.resolve({ retryable: false, session: "7" });
+  if (manual === "answered") answer();
+  opened.resolve({ retryable: false, taskId: "42" });
+  await opening;
+  if (manual !== "answered") answer();
+  await claimed.promise;
+  store.receive({ stream: 1, change: { seq: 2, remove: [], upsert: [session] } });
+  assert.deepEqual(claims, ["task/42"]);
+  assert.equal(store.actions.operation("task/42", "claim")?.reply?.session, "7");
+  assert.equal(places.at(-1), manual === "absent" ? "home" : id);
+});
+
 test("history reopens the bookmarked page and retries its empty continuation with the same key until refresh", async () => {
   const calls: PressRequest[] = [];
   const { actions, tasks } = new Store(assert.fail, f => f(), context, async request => {
@@ -109,14 +137,14 @@ test("history reopens the bookmarked page and retries its empty continuation wit
   });
   const task = row("task/a", "task", { task: { repository: "garden", revision: 14,
     bookmark: { revision: 9, start: "middle", previous: "start", limit: 2 } } });
-  await tasks.readRecord(task, task.task.bookmark.start);
-  await tasks.readRecord(task, tasks.history(task.id)?.cursor);
+  await tasks.readRecord(task);
+  await tasks.readRecord(task, "continue");
   assert.equal(tasks.history(task.id)?.start, "middle");
   await actions.retry(calls[1].operationId);
   assert.notEqual(calls[0].operationId, calls[1].operationId);
   assert.deepEqual(calls[1], calls[2]);
   assert.equal(tasks.history(task.id)?.start, "next");
-  await tasks.readRecord(task);
+  await tasks.readRecord(task, "refresh");
   assert.deepEqual(calls.map(c => [c.version, c.payload.cursor, c.payload.limit]),
     [[9, "middle", 2], [9, "next", 2], [9, "next", 2], [14, undefined, undefined]]);
 });
@@ -236,6 +264,20 @@ test("Permissions keeps the verdict beside its source and shows each recorded gr
   }
 });
 
+test("permission history keeps ending order across out-of-order arrivals and a late update", async () => {
+  const store = fixture("settings-history", f => f());
+  await store.open({ place: "settings" });
+  await store.editor.inspect("machine");
+  store.actions.edit("settingsSearch", { kind: "permissions", key: "history" });
+  const receipt = (card: number, ending: number, version = ending) => row("receipt/" + card, "receipt", {
+    version, evidence: { seq: ending }, receipt: { card: { ...status.asks[0], seq: card },
+      outcome: { key: "views.allowedOnce" }, revocations: [], retained: [] },
+  });
+  store.receive({ stream: 1, change: { seq: 2, remove: [], upsert: [receipt(61, 71), receipt(62, 73), receipt(63, 72)] } });
+  store.receive({ stream: 1, change: { seq: 3, remove: [], upsert: [receipt(61, 71, 74)] } });
+  assert.match(await render(store, "en"), /#62.*#63.*#61/s);
+});
+
 test("a grant still effective for another session shows that session and the reason", async () => {
   const store = fixture("settings-permissions", f => f());
   await store.open({ place: "settings" });
@@ -262,6 +304,16 @@ test("history search uses the action as displayed in the current language", asyn
     store.actions.edit("settingsSearch", { text: text + " missing" });
     assert.ok(!(await render(store, language)).includes("#52"));
   }
+});
+
+test("the gallery gives the saved builder verdict only to the full scripted cast", async () => {
+  const store = fixture("settings-roles", f => f());
+  await store.editor.inspect("machine");
+  const saved = store.read().settings!.casts.find(c => c.role === "builder")!;
+  const casting = (value: RoleCast) => store.editor.casting(1, "machine", undefined, value);
+  assert.ok((await casting(saved))?.every(v => v.canSave));
+  assert.equal(await casting({ ...saved, cast: { ...saved.cast, model: undefined } }), undefined);
+  assert.equal(await casting({ ...saved, next: [saved.next[0], { ...saved.next[1], account: "night" }] }), undefined);
 });
 
 test("a signed-out account and a missing model are both explained in the cast editor", () => {
@@ -1230,6 +1282,7 @@ for (const lang of ["en", "zh-Hans"]) {
     const task = { repository: "garden", role: "editor", brief: "Preserve the dates", notes: [],
       retrospective: { key: "views.record.retrospective" }, pin: { seq: 12, commit: "current" } };
     const entries = [
+        { seq: 9, at, state: { key: "views.task.waiting" }, waitingFor: [{ target: "task/b", words: { key: "tasks.wait.task" } }] },
         { seq: 11, at, state: { key: "views.task.checking" }, pin: { seq: 10, commit: "previous-tip" },
           checks: [{ name: "reader", state: { key: "views.check.failed" }, review: {
             session: "85", provider: "orchard", model: "oak-4", family: "oak", fallback: false,
@@ -1243,6 +1296,7 @@ for (const lang of ["en", "zh-Hans"]) {
     await store.tasks.readRecord(rows.at(-1)!);
     const home = await render(store, lang);
     assert.ok(home.includes(ui("tasks.replaced")));
+    assert.ok(home.includes(ui("tasks.wait.task") + " task/b"));
     assert.match(home, zh ? /复盘.*任务记录.*正在检查.*previous-tip.*会话 85.*oak-4.*Keep &lt;dates&gt; 原样/s
       : /Retrospective.*Task history.*Checking.*previous-tip.*Session 85.*oak-4.*Keep &lt;dates&gt; 原样/s);
     assert.ok(renderToStaticMarkup(createElement(Window, { store })).includes(`dateTime="${at}"`));

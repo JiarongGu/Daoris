@@ -79,7 +79,7 @@ public sealed class SnapshotTests
     public void A_verdict_updates_only_its_scope_and_carries_the_actual_reader_and_findings()
     {
         object Scope(string scope) => new { name = "review", role = "critic", minutes = 10, scope };
-        var (views, fold, _) = Submitted([Scope("wide"), Scope("close")]);
+        var (views, fold) = Submitted([Scope("wide"), Scope("close")]);
         fold(new("delivery.check@1", "a") { Re = 7, Body = JsonSerializer.Serialize(new
         {
             commit = "c-one", tree = "one", check = Scope("close"), state = "failed",
@@ -96,7 +96,8 @@ public sealed class SnapshotTests
     [Fact]
     public void Home_replaces_a_pending_requirement_with_evidence_for_this_claim_only()
     {
-        var (views, fold, read) = Submitted();
+        var history = new History();
+        var (views, fold) = Submitted(history: history);
         var task = views.Open(new("home")).Rows.Single(r => r.Kind == "task").Task!;
         Assert.Equal("views.check.pending", Assert.Single(task.Requirements!).State.Key);
         fold(Result("one", "failed"));
@@ -106,7 +107,7 @@ public sealed class SnapshotTests
         fold(Pin("second", checks: []));
         var updated = views.Paint()!.Upsert.Single(r => r.Kind == "task").Task!;
         Assert.Null(updated.Requirements);
-        var earlier = Assert.Single(read().Entries, row => row.Checks is [{ Output: not null }]);
+        var earlier = Assert.Single(history.Read().Entries, row => row.Checks is [{ Output: not null }]);
         Assert.Equal(task.Pin, earlier.Pin);
         Assert.Equal(updated.Previous, earlier.Pin);
         Assert.Equal(check, Assert.Single(earlier.Checks!));
@@ -115,18 +116,20 @@ public sealed class SnapshotTests
     [Fact]
     public void Stopping_an_unfinished_proof_leaves_its_final_evidence_in_history()
     {
-        var (views, fold, read) = Submitted();
+        var history = new History();
+        var (views, fold) = Submitted(history: history);
         fold(new("task.noted@1", "a") { Body = """{"author":"person","action":"stop","text":""}""" });
         fold(new("delivery.finished@1", "a") { Re = 7, Body = "stopped" });
         var task = views.Open(new("home")).Rows.Single(r => r.Kind == "task").Task!;
-        Assert.Equal(["views.check.pending", "views.check.notRun"], read().Entries.SelectMany(e => e.Checks ?? []).Select(c => c.State.Key));
+        Assert.Equal(["views.check.pending", "views.check.notRun"], history.Read().Entries.SelectMany(e => e.Checks ?? []).Select(c => c.State.Key));
         Assert.Equal("views.check.notRun", Assert.Single(task.Requirements!).State.Key);
     }
 
     [Fact]
     public void Home_grafts_children_in_order_and_clears_the_wait_on_the_wake()
     {
-        var (views, fold) = Watch();
+        var history = new History();
+        var (views, fold) = Watch(history: history);
         fold(Open("a"));
         fold(Open("b"));
         views.Open(new("home"));
@@ -145,6 +148,9 @@ public sealed class SnapshotTests
         Assert.Equal("Same (#c)", sibling.Task!.After!.Args!["task"]);
         fold(new("task.woken@1", "a"));
         Assert.Empty(views.Paint()!.Upsert.Single(r => r.Id == "task/a").Task!.Blockers);
+        var entries = history.Read().Entries;
+        Assert.Equivalent(parent.Task.Blockers, entries[^2].WaitingFor, strict: true);
+        Assert.Null(entries[^1].WaitingFor);
         Assert.Equal(parent.Children, views.Open(new("home")).Rows.Single(r => r.Id == "task/a").Children);
     }
 
@@ -247,7 +253,7 @@ public sealed class SnapshotTests
         Assert.Equal(sent.Seq, Assert.Single(views.Open(new("home")).Rows, r => r.Kind == "receipt").Receipt!.Card.Seq);
     }
 
-    internal static (ViewService Views, Action<Message> Fold) Watch(FakeClock? clock = null)
+    internal static (ViewService Views, Action<Message> Fold) Watch(FakeClock? clock = null, History? history = null)
     {
         var record = new List<(long Pos, Stored Message)>();
         var views = new ViewService((_, _, through) => record.Where(row => row.Pos <= through));
@@ -257,6 +263,7 @@ public sealed class SnapshotTests
         {
             var stored = new Stored(++pos, null, clock?.Now ?? default, message);
             record.Add((pos, stored));
+            history?.Apply(stored);
             if (views.Watch.Kinds.Contains(message.Kind))
                 views.Watch.Row(new(stored, pos, 0, 0, null, false, default, false));
         }
