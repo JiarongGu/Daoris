@@ -53,7 +53,7 @@ test("a superseded read cannot change the window and General applies before the 
     const { scope } = r.payload.payload;
     const fresh = scope === "machine";
     if (!fresh) await previous.promise;
-    return { retryable: false, settings: { scope, general: fresh
+    return { retryable: false, settings: { selected: { id: scope }, general: fresh
       ? { language: "zh-Hans", theme: "dark", layout: "wide", notifications: false }
       : { language: "en", theme: "light", layout: "reading", notifications: true } } };
   } });
@@ -68,7 +68,7 @@ test("a superseded read cannot change the window and General applies before the 
   assert.equal(root.lang, "zh-Hans");
   assert.equal(root.dataset.layout, "wide");
   assert.equal(root.dataset.theme, "dark");
-  assert.equal(store.read().settings?.scope, "machine");
+  assert.equal(store.read().settings?.selected.id, "machine");
 });
 
 test("settings search and the palette show the same inherited and modified words in both languages", async t => {
@@ -107,7 +107,8 @@ test("a refused switch leaves both the visible scope and its workspace as the ne
     });
   await store.open({ place: "settings" });
   await store.inspect(target.scope, target.workspace);
-  await store.inspect("workspaces/a/b");
+  assert.match(renderToStaticMarkup(createElement(Window, { store })), /<option value="field">field<\/option>/);
+  await store.inspect({ scopeKind: "workspace", name: "a/b" });
   assert.equal(store.read().settings, visible);
   assert.match(await render(store, "en"), /invalid a\/b/);
   await store.actions.run("settings", 1, "write");
@@ -127,11 +128,12 @@ test("a conflict shows exact disk text without a rounded version of the value", 
 
 test("a watch refresh and a stale write keep the draft on its original hash and expose the newer text", async () => {
   let hash = "old";
+  const gallery = fixture("settings", f => f());
+  await gallery.inspect("machine");
   const view = row("settings", "settings", { acts: ["read", "write"] });
   const store = new Store(async () => ({ status, snapshot: { place: "settings", seq: 1, rows: [view] } }),
     f => f(), context, async press => {
-      const settings = { scope: "machine", text: hash, hash, activeHash: hash, rows: [], scopes: ["machine"], problems: {},
-        general: { theme: "system", language: "system", notifications: true, layout: "reading" } };
+      const settings = { ...gallery.read().settings!, text: hash, hash, activeHash: hash };
       if (press.verb === "read") return { retryable: false, settings };
       assert.equal((press.payload as { replaces: string }).replaces, "old");
       return { retryable: false, refusal: { words: { key: "views.denied" }, text: "stale hash" } };

@@ -14,10 +14,11 @@ public sealed partial record SettingsFile
     internal ImmutableDictionary<string, Addition> Additions { get; init; } = ImmutableDictionary<string, Addition>.Empty;
     internal Repository? Registration { get; init; }
     internal string? RepositoryFolder => Registration?.Folder;
-    internal ImmutableArray<string> Outside { get; init; } = [];
+    internal sealed record OutsideList(string File, ImmutableArray<string> Paths);
+    internal ImmutableArray<OutsideList> Outside { get; init; } = [];
     internal ImmutableDictionary<string, string> Sources { get; init; } = ImmutableDictionary<string, string>.Empty;
     internal string? Refusal { get; init; }
-    internal bool Extended => RepositoryFolder is not null || !Outside.IsEmpty || !Additions.IsEmpty;
+    internal bool Extended => RepositoryFolder is not null || Outside.Any(list => !list.Paths.IsEmpty) || !Additions.IsEmpty;
 
     // A file may add exact actions. It may never replace another declaration or use an
     // allow on a pattern to authorize unrelated acts. Rules have their own cells.
@@ -145,7 +146,7 @@ public sealed partial record SettingsFile
                 RulesAndDoors(plugin, path);
             }
             var outside = settings.Outside;
-            if (fields.TryGetValue("outsideRules", out var paths)) outside = outside.AddRange(List(paths, "outsideRules", Required));
+            if (fields.TryGetValue("outsideRules", out var paths)) outside = outside.Add(new(file, List(paths, "outsideRules", Required)));
             return settings with { Additions = added.ToImmutable(), Outside = outside };
         }
 

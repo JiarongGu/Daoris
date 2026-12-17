@@ -100,7 +100,7 @@ export interface RolePreview {
   harness: Words;
   missing?: Words;
   next: Cast[];
-  origins: Record<string, RoleSetting>;
+  origins: Record<string, SettingValue>;
   pinned: boolean;
   plugins: InstalledPlugin[];
   queues: string[];
@@ -114,10 +114,11 @@ export interface SettingsView {
   hash: string;
   problems: Record<string, string>;
   rows: SettingRow[];
-  scope: string;
-  scopes: string[];
+  scopes: ScopeGroup[];
+  selected: ScopeChoice;
   text: string;
   workspace?: string;
+  workspaces: string[];
 }
 
 export interface Row {
@@ -194,7 +195,7 @@ export interface CompactionSettings {
   threshold?: number;
 }
 
-export interface RoleSetting {
+export interface SettingValue {
   file: string;
   path: string;
   value?: string;
@@ -220,13 +221,28 @@ export interface GeneralSettings {
 }
 
 export interface SettingRow {
+  additive: boolean;
   choices?: string[];
-  effective: RoleSetting;
+  contributions: SettingDeclaration[];
+  effective: SettingValue;
   json?: string;
   key: string;
   modified: boolean;
   path?: string[];
-  previous: RoleSetting[];
+}
+
+export interface ScopeGroup {
+  canCreate: boolean;
+  choices: ScopeChoice[];
+  kind: ScopeKind;
+}
+
+export interface ScopeChoice {
+  file: string;
+  grants: boolean;
+  id: string;
+  kind: ScopeKind;
+  name?: string;
 }
 
 export interface Dependencies {
@@ -370,6 +386,13 @@ export interface PluginTool {
   permission: Words;
   schema: string;
 }
+
+export interface SettingDeclaration {
+  effect: Contribution;
+  source: SettingValue;
+}
+
+export type ScopeKind = "person" | "workspace" | "repository" | "room";
 
 export interface Unresolved {
   candidates: string[];
@@ -639,6 +662,8 @@ export interface BoardCheck {
 }
 
 export type DoorIs = "tool" | "mcp" | "plugin" | "own";
+
+export type Contribution = "sets" | "removes" | "overridden" | "ignored" | "adds" | "constrains";
 
 export interface Surface {
   key: string;

@@ -50,6 +50,45 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
 
     public static Given BuiltIn { get; } = Of(null, Profile.Resolve([], new(), null), "");
 
+    public IReadOnlyDictionary<string, SettingValue> Settings()
+    {
+        var values = Values();
+        return Origins!.ToDictionary(p => p.Key, p => SettingValue.Of(p.Value, values.GetValueOrDefault(p.Key)));
+    }
+
+    // Explain and the editor use the same launch values, including account substitutions.
+    internal Dictionary<string, JsonElement> Values()
+    {
+        static JsonElement Json<T>(T value) => JsonSerializer.SerializeToElement(value, Wire);
+        var values = new Dictionary<string, JsonElement>
+        {
+            ["harness"] = Json(Harness),
+            ["instructions"] = Json(Instructions ?? ""),
+            ["onLimit"] = Json(OnLimit),
+            ["cast.next"] = Json(Next),
+            ["compaction.threshold"] = Json(Compaction?.Threshold),
+            ["compaction.retain"] = Json(Compaction?.Retain),
+            ["compaction.cast"] = Json(Compaction?.Cast),
+            ["cast.provider"] = Json(Cast.Provider),
+            ["cast.model"] = Json(Cast.Model),
+            ["cast.effort"] = Json(Cast.Effort),
+            ["cast.account"] = Json(Cast.Account),
+            ["askSeconds"] = Json(AskSeconds),
+        };
+        foreach (var (name, value) in Env) values[$"env.{name}"] = Json(value);
+        foreach (var (name, door) in Doors)
+        {
+            values[$"declared.doors.{name}"] = Json($"{door.Kind} · {JsonNamingPolicy.CamelCase.ConvertName(door.Is.ToString())}");
+            values[$"doors.{name}"] = door.Cell == Cell.Refused ? Json(false) : Json(door.Cell);
+        }
+        foreach (var (name, kind) in Queues)
+        {
+            values[$"declared.queues.{name}"] = Json(kind);
+            values[$"queues.{name}"] = Json(true);
+        }
+        return values;
+    }
+
     public Attrs ConsumerAttrs(string kind, string session, Place place)
     {
         var attrs = Attrs.None.With("kind", kind).With("session", session).With("place", Value.List(place.Names));

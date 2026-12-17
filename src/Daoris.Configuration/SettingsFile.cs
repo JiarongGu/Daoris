@@ -49,6 +49,10 @@ public sealed record Block(Harness? Harness, ImmutableSortedDictionary<string, D
     ImmutableSortedDictionary<string, bool> Queues, CompactionSettings Compaction, ImmutableArray<LimitStep>? OnLimit, ImmutableArray<Cast>? Next,
     int? AskSeconds, string? Instructions);
 
+public enum ScopeKind { Person, Workspace, Repository, Room }
+public sealed record ScopeChoice(string Id, string File, ScopeKind Kind, string? Name, bool Grants);
+public sealed record ScopeGroup(ScopeKind Kind, bool CanCreate, IReadOnlyList<ScopeChoice> Choices);
+
 /// <summary>Where a settings file applies: the machine, or a workspace, a repository or a room by name.</summary>
 public sealed record Scope
 {
@@ -59,15 +63,35 @@ public sealed record Scope
 
     /// <summary>The scope's name in the folder: `machine`, or `workspaces/w`, `repositories/r` or `rooms/m`.</summary>
     public string Name { get; }
-    internal int Depth => this == Machine ? 0 : Name.StartsWith(Workspaces + "/", StringComparison.Ordinal) ? 1 : 2;
+    public ScopeKind Kind { get; }
+    internal int Depth => Kind switch { ScopeKind.Person => 0, ScopeKind.Workspace => 1, _ => 2 };
+    readonly string member;
     static bool Reserved(string name) => name.EndsWith(Grants, StringComparison.OrdinalIgnoreCase);
-    Scope(string folder, string name) => Name = Reserved(name)
-        ? throw new ArgumentException($"the name {name} is refused: it is a grants file's, where a name not ending .grants is expected")
-        : folder.Length == 0 ? name : $"{folder}/{name}";
+    Scope(string folder, string name)
+    {
+        if (Reserved(name)) throw new ArgumentException($"the name {name} is refused: it is a grants file's, where a name not ending .grants is expected");
+        Kind = folder switch { Workspaces => ScopeKind.Workspace, Repositories => ScopeKind.Repository, Rooms => ScopeKind.Room, _ => ScopeKind.Person };
+        member = name;
+        Name = folder.Length == 0 ? name : $"{folder}/{name}";
+    }
     public static readonly Scope Machine = new("", "machine");
     public static Scope Workspace(string name) => new(Workspaces, name);
     public static Scope Repository(string name) => new(Repositories, name);
     public static Scope Room(string name) => new(Rooms, name);
+
+    internal static string NewName(string? kind, string name) => kind switch
+    {
+        "workspace" => Workspace(name).Name,
+        "repository" => Repository(name).Name,
+        "room" => Room(name).Name,
+        _ => throw new ArgumentException($"the scope {kind} is refused"),
+    };
+
+    internal static ScopeChoice Choice(string file)
+    {
+        var (scope, grants) = Of(file)!.Value;
+        return new(Stem(file), file, scope.Kind, scope == Machine ? null : scope.member, grants);
+    }
 
     /// <summary>The file a write names, as <see cref="File"/> names it: by its scope's <see cref="Name"/>, or with `.grants` after it for the grants beside
     /// it. A name no scope has is refused.</summary>
@@ -79,11 +103,11 @@ public sealed record Scope
 
     internal static string Stem(string file) => file[(Folder.Length + 1)..^Json.Length];
 
-    internal Place At(string? workspace) => Name.Split('/') switch
+    internal Place At(string? workspace) => Kind switch
     {
-        [Workspaces, var w] => new(w),
-        [Repositories, var r] => new(workspace, Repository: r),
-        [Rooms, var m] => new(workspace, Room: m),
+        ScopeKind.Workspace => new(member),
+        ScopeKind.Repository => new(workspace, Repository: member),
+        ScopeKind.Room => new(workspace, Room: member),
         _ => new(),
     };
 
@@ -208,7 +232,7 @@ public sealed partial record SettingsFile(Scope Scope, bool Grants, Block Defaul
             var version = Shown(root.ValueKind == JsonValueKind.Object && root.TryGetProperty("version", out var v) ? v : default);
             if (version != "1") throw Refused($"version is {version}", "1");
             var top = Fields(root, "", grants ? ["version", "roles"] : scope == Scope.Machine ? [.. ScopeKeys, "accounts", "general"] :
-                scope.Name.StartsWith("repositories/", StringComparison.Ordinal) ? [.. ScopeKeys, "repositoryFolder", "mainLine", "workspace"] : ScopeKeys);
+                scope.Kind == ScopeKind.Repository ? [.. ScopeKeys, "repositoryFolder", "mainLine", "workspace"] : ScopeKeys);
             var settings = new SettingsFile(scope, grants, Block(top.GetValueOrDefault("defaults"), "defaults"), Map(top.GetValueOrDefault("roles"), "roles", Block),
                 Map(top.GetValueOrDefault("doors"), "doors", (v, path) => Declaration(v, path, "doors.")), Map(top.GetValueOrDefault("queues"), "queues", Queue),
                 Map(top.GetValueOrDefault("accounts"), "accounts", ReadAccounts));

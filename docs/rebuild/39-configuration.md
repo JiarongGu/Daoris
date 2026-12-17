@@ -138,14 +138,20 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   queue says one kind, and its origin is the narrowest's, `declared.queues.<queue>`, kept whether the role serves it or
   not, as a door's is; a cell of a door, or a queue served, that no file of the place declares is not in the profile.
 - **Reading to edit.** The gate judges `config.read@1` with `scope` named as for a write and an optional
-  `workspace` for a repository or room. A repository defaults to its registered workspace. Configuration
-  answers `config.scope@1` with the [scope reading](../../src/Daoris.Configuration/Folder.cs).
+  `workspace` for a repository or room. Omit the scope for the initial machine read. Supply `scopeKind`
+  and `name` to open a new scope. A repository defaults to its registered workspace. Configuration
+  answers `config.scope@1` with the [scope reading](../../src/Daoris.Configuration/SettingHistory.cs).
   `text` and `hash` come from the same disk read under the lease, both empty for an absent file.
   The hash covers all bytes, including any UTF-8 preamble. The editable text omits the preamble.
-  `activeHash` identifies the selected file in force. `sources` gives the active texts in scope order,
-  including matching scopes' grants. `defaults` and `roles` give the resolved values and origins from
-  the same resolver as explain. The reply includes General, the available scopes and current file
-  and folder refusals. A read opens no consumer. An invalid scope or failed read returns `config.refused@1`.
+  `activeHash` identifies the selected file in force. Each entry in `settings` gives the effective
+  value and the declarations behind it, with file, path and contribution. The profile resolver
+  records which cells set or remove a value, which were overridden and which never applied.
+  Repeated queue declarations contribute the same kind. Plugins contribute distinct tools.
+  Each `outsideRules` list applies independently, including one from the checkout's `daoris.json`.
+  An edit changes only the selected file's contribution.
+  The reply includes General, current file and folder refusals, scope choices grouped by kind and
+  the workspace names available to a room or repository. A grants file alone supplies a workspace.
+  A read opens no consumer. An invalid scope or failed read returns `config.refused@1`.
 - **Who changes them.** Root (the window), or a role the settings give `config.write@1` (an `own` rule on it, or `full`'s
   allow of everything else where no door refuses it), sends it: the file by its scope's name (`scope`: `machine`,
   `workspaces/w`, or `machine.grants` for the grants beside it), the hash of the file's bytes it replaces (`replaces`,

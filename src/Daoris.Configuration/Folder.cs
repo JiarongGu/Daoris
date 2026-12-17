@@ -6,14 +6,6 @@ using Daoris.Kernel;
 
 namespace Daoris.Configuration;
 
-/// <summary>The editable bytes and hash are independent of the sources used to resolve these profiles.</summary>
-public sealed record ScopeReading(string Scope, string? Workspace, string Text, string Hash, string ActiveHash,
-    IReadOnlyList<string> Scopes, IReadOnlyDictionary<string, string> Problems, IReadOnlyDictionary<string, string> Sources,
-    GeneralSettings General, Given Defaults, IReadOnlyDictionary<string, Given> Roles)
-{
-    public static ScopeReading FromBody(string body) => JsonSerializer.Deserialize<ScopeReading>(body, Given.Wire)!;
-}
-
 /// <summary>Configuration's settings folder, read through its lease (note 39): every settings file in it and in each folder in it, a file named as no
 /// scope's left out. Check wider scopes first so a repository conflict stays with that repository.
 /// Refuse conflicts and keep the last good settings where they still fit. With no good snapshot a failed extension blocks
@@ -36,21 +28,22 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
         var registered = inForce.GetValueOrDefault(scope.File(false)).File?.Registration;
         var place = scope.At(workspace ?? registered?.Workspace);
         var chain = place.Chain(Files);
-        Given Resolve(string? role)
-        {
-            var profile = Profile.Resolve(chain, place, role);
-            return Given.Of(null, profile, Revision) with { Origins = profile.Origins };
-        }
+        var sources = chain.Where(f => f.Refusal is null).ToDictionary(f => f.Name,
+            f => JsonElement.Parse(inForce[f.Name].Text.TrimStart('\uFEFF')));
         var issues = new Dictionary<string, string>(problems);
         if (ReadFailure is not null) issues[Scope.Folder] = ReadFailure;
-        var scopes = inForce.Keys.Concat(problems.Keys).Append(name).Append(Scope.Machine.File(false))
-            .Select(Scope.Stem).Distinct().Order(StringComparer.Ordinal).ToArray();
-        return new(Scope.Stem(name), place.Workspace,
+        var choices = inForce.Keys.Concat(problems.Keys).Append(name).Append(Scope.Machine.File(false))
+            .Distinct().Select(Scope.Choice).OrderBy(c => c.Id, StringComparer.Ordinal).ToArray();
+        var groups = Enum.GetValues<ScopeKind>().Select(kind => new ScopeGroup(kind, kind != ScopeKind.Person,
+            [.. choices.Where(c => c.Kind == kind)])).ToArray();
+        var workspaces = scope.Depth == 2 ? choices.Where(c => c.Kind == ScopeKind.Workspace).Select(c => c.Name!)
+            .Append(place.Workspace).OfType<string>().Distinct().Order(StringComparer.Ordinal).ToArray() : [];
+        var selected = Scope.Choice(name);
+        return new(selected, workspace, groups, workspaces,
             bytes is null ? "" : Encoding.UTF8.GetString(SettingsFile.Content(bytes)),
-            bytes is null ? "" : Hashes.Of(bytes), ActiveHash(name), scopes, issues,
-            chain.Where(f => f.Refusal is null).ToDictionary(f => f.Name, f => inForce[f.Name].Text.TrimStart('\uFEFF')),
-            inForce.GetValueOrDefault(Scope.Machine.File(false)).File?.General ?? new(), Resolve(null),
-            chain.SelectMany(f => f.Roles.Keys).Distinct().ToDictionary(r => r, r => Resolve(r)));
+            bytes is null ? "" : Hashes.Of(bytes), ActiveHash(name), issues,
+            inForce.GetValueOrDefault(Scope.Machine.File(false)).File?.General ?? new(),
+            SettingHistory.Read(selected, sources, chain, place));
     }
 
     /// <summary>Each file as last told, by the SHA-256 of its bytes.</summary>
@@ -166,7 +159,7 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
             }
         }
         if (root is not null) await Include($"{root}/daoris.json", true).ConfigureAwait(false);
-        foreach (var name in file.Outside)
+        foreach (var name in file.Outside.SelectMany(list => list.Paths))
         {
             var path = name.StartsWith('/') || name is [_, ':', '/', ..] ? name :
                 root is not null ? $"{root}/{name}" : throw new FormatException($"{name} needs an absolute path");

@@ -167,8 +167,10 @@ Stop and Resume replace each other's displayed feedback. Send and Interrupt wait
 
 - **Settings** reads the selected scope through `config.read@1` on the first snapshot, a scope switch,
   reload, refusal or recovery. Only the newest read can supply the [editor](51-surface.md#scoped-settings-slice-2)
-  and General. Root's write carries the draft's original disk hash and a whole replacement.
-  A settled write reads the scope again, including when a stale hash beat the watch.
+  and General. A refused switch shows the reason and keeps the last successful scope and workspace
+  for refresh. Language changes update open transcript entries and their evidence in place.
+  Root's write carries the draft's original disk hash and a whole replacement. A settled write reads
+  the scope again, including when a stale hash beat the watch.
 - **Choose folder** opens one Shenora picker. A new choice can join the open dialog. Only its current
   key retains the result. While waiting, Retry asks for that key again in case the reply was lost.
   The first definite answer for the key settles the choice. The desktop converts the native path

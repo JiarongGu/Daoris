@@ -103,8 +103,11 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
     internal static Profile Reload(IEnumerable<SettingsFile> files, Session live) =>
         Resolve(files, live.Place, live.Role, live.Given.Cast, null, live, null);
 
+    internal static Profile Inspect(IEnumerable<SettingsFile> files, Place place, string? role, SettingHistory history) =>
+        Resolve(files, place, role, null, null, null, null, history);
+
     static Profile Resolve(IEnumerable<SettingsFile> files, Place place, string? role, Cast? requested, IReadOnlyCollection<string>? except,
-        Session? live, AccountLoad[]? load)
+        Session? live, AccountLoad[]? load, SettingHistory? history = null)
     {
         var chain = place.Chain(files);
         var (harness, cast, declared, cells, env, origins) = (Harness.Full, requested ?? new Cast(), new Dictionary<string, Door>(), new Dictionary<string, Cell>(),
@@ -118,6 +121,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
         ImmutableArray<Cast> next = [];
         foreach (var file in chain)
         {
+            if (role is null) history?.Declarations(file);
             foreach (var (name, declaration) in file.Doors) (declared[name], origins[$"declared.doors.{name}"]) = (declaration, new(file.Name, $"doors.{name}"));
             foreach (var (name, addition) in file.Additions)
             {
@@ -128,7 +132,12 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
         }
         foreach (var (file, at, block) in chain.SelectMany(f => Blocks(f, role)))
         {
-            void Set(string key) => origins[key] = new(file.Name, $"{at}.{key}");
+            void Set(string key, bool remove = false)
+            {
+                history?.Record(file, at, key, remove ? Contribution.Removes : Contribution.Sets);
+                if (remove) origins.Remove(key);
+                else origins[key] = new(file.Name, $"{at}.{key}");
+            }
             if (block.Harness is { } h) { harness = h; Set("harness"); }
             if (block.Instructions is { } words) { instructions = words; Set("instructions"); }
             if (block.AskSeconds is { } seconds) { askSeconds = seconds; Set("askSeconds"); }
@@ -137,16 +146,19 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
                 if (setting.Approved is { } approved && declared.GetValueOrDefault(door)?.Permission != approved)
                 {
                     earlier[door] = approved;
+                    history?.Record(file, at, $"doors.{door}", Contribution.Ignored);
                     continue;
                 }
                 if (setting.Approved is not null) earlier.Remove(door);
                 cells[door] = setting.Cell;
-                Set($"doors.{door}");
+                if (declared.ContainsKey(door)) Set($"doors.{door}");
+                else history?.Record(file, at, $"doors.{door}", Contribution.Ignored);
             }
             foreach (var (name, value) in block.Env)
             {
-                if (value is null) { env.Remove(name); origins.Remove($"env.{name}"); }
-                else { env[name] = value; Set($"env.{name}"); }
+                if (value is null) env.Remove(name);
+                else env[name] = value;
+                Set($"env.{name}", remove: value is null);
             }
             if (requested is null)
             {
@@ -162,8 +174,10 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
             if (block.Compaction.Cast is { } summary) { compact = compact with { Cast = summary }; Set("compaction.cast"); }
             foreach (var (queue, serves) in block.Queues)
             {
-                if (serves) { served.Add(queue); Set($"queues.{queue}"); }
-                else { served.Remove(queue); origins.Remove($"queues.{queue}"); }
+                if (serves) served.Add(queue);
+                else served.Remove(queue);
+                if (queued.ContainsKey(queue)) Set($"queues.{queue}", remove: !serves);
+                else history?.Record(file, at, $"queues.{queue}", Contribution.Ignored);
             }
         }
         // Outside constraints are independent rules, applied after every personal cell and grant.
@@ -177,22 +191,23 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
             d => d.Value with { Cell = cells.GetValueOrDefault(d.Key, Cell.Allow), Earlier = earlier.GetValueOrDefault(d.Key) },
             StringComparer.Ordinal);
         var queues = served.Where(queued.ContainsKey).ToImmutableSortedDictionary(q => q, q => queued[q], StringComparer.Ordinal);
-        static bool Holds(string key, string prefix, Func<string, bool> holds) => !key.StartsWith(prefix, StringComparison.Ordinal) || holds(key[prefix.Length..]);
         var profile = new Profile(harness, doors, env.ToImmutableSortedDictionary(StringComparer.Ordinal), cast, queues,
-            origins.Where(o => Holds(o.Key, "doors.", doors.ContainsKey) && Holds(o.Key, "queues.", queues.ContainsKey))
-                .ToImmutableSortedDictionary(StringComparer.Ordinal), compact == new CompactionSettings() ? null : compact, onLimit, next,
+            origins.ToImmutableSortedDictionary(StringComparer.Ordinal), compact == new CompactionSettings() ? null : compact, onLimit, next,
             live?.Given.Pinned ?? cast.Account is not null) { AskSeconds = askSeconds, Instructions = instructions };
         if (chain.Select(f => f.Refusal).OfType<string>().FirstOrDefault() is { } reason) return profile with { Refusal = reason };
-        if (live is null) return profile.ChooseAccount(chain.FirstOrDefault(f => f.Scope == Scope.Machine && !f.Grants), except, load);
+        if (live is null) return profile.ChooseAccount(chain.FirstOrDefault(f => f.Scope == Scope.Machine && !f.Grants), except, load, history);
 
         // Reapply the live cast's home over the new ordinary environment.
         return live.Selected is { } selected ? profile.WithAccount(selected) : profile;
     }
 
-    Profile WithAccount(Account account)
+    Profile WithAccount(Account account, SettingHistory? history = null)
     {
         var names = account.Env.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var shadowed = Env.Keys.Where(names.Contains).ToArray();
+        if (history is not null)
+            foreach (var name in shadowed)
+                if (names.TryGetValue(name, out var key) && key != name) history.Shadow(name, key);
         return this with
         {
             Selected = account,
@@ -201,7 +216,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
         };
     }
 
-    Profile ChooseAccount(SettingsFile? machine, IReadOnlyCollection<string>? except, AccountLoad[]? load)
+    Profile ChooseAccount(SettingsFile? machine, IReadOnlyCollection<string>? except, AccountLoad[]? load, SettingHistory? history)
     {
         var provider = Cast.Provider;
         if (string.IsNullOrWhiteSpace(provider)) return Pinned ? this with { Refusal = "an account needs its provider" } : this;
@@ -211,7 +226,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
             .MinBy(a => load?.FirstOrDefault(n => n.Provider == provider && n.Account == a.Name)?.Sessions ?? 0);
         if (account is null) return Unavailable();
         var path = $"accounts.{provider}[{accounts.IndexOf(account)}]";
-        var selected = WithAccount(account) with { Cast = Cast.OnAccount(account.Name)! };
+        var selected = WithAccount(account, history) with { Cast = Cast.OnAccount(account.Name)! };
         var origins = selected.Origins.ToBuilder();
         if (!Pinned) origins["cast.account"] = new(machine.Name, $"{path}.name");
         foreach (var key in account.Env.Keys) origins[$"env.{key}"] = new(machine.Name, $"{path}.env.{key}");

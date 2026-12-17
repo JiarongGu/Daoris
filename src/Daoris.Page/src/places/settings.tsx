@@ -22,13 +22,13 @@ export function Settings({ store }: { store: Store }) {
   const focus = useRef<string>(undefined);
   const area = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
-    if (editing && draft.scope === view?.scope) {
+    if (editing && draft.scope === view?.selected.id) {
       area.current?.querySelector<HTMLElement>('[data-row=draft] :is(textarea,select,button)')?.focus();
     } else if (!editing && focus.current) {
       (area.current?.querySelector<HTMLElement>(`[data-command="${CSS.escape(focus.current)}"]`) ?? search.current)?.focus();
       focus.current = undefined;
     }
-  }, [editing, draft.scope, view?.scope]);
+  }, [editing, draft.scope, view?.selected.id]);
   const edit = (item?: Setting, reset = false) => {
     if (!view || editing) return;
     focus.current = item?.target ?? "file";
@@ -56,13 +56,13 @@ export function Settings({ store }: { store: Store }) {
       {!view ? !actions.operation("settings", "read") && <Text tone="soft">{ui("loading")}</Text>
         : <ScopeTabs store={store} view={view}>
           <Box layout="split">
-            <Text tone="muted">settings/{view.scope}.json</Text>
+            <Text tone="muted">{view.selected.file}</Text>
             <Button command="file" disabled={editing} onClick={() => edit()}>{ui("settings.file")}</Button>
           </Box>
           {stale && <Text tone="warning">{ui("settings.stale")} {ui("settings.repair")}</Text>}
           <SettingDraft store={store} view={view} item={editing ? settingsRows(view, "").find(i => i.row.key === draft.key) : undefined}
             close={() => actions.discardSetting()} />
-          {!editing && actions.operation("settings", "write")?.draft.scope === view.scope &&
+          {!editing && actions.operation("settings", "write")?.draft.scope === view.selected.id &&
             <Feedback actions={actions} row="settings" names={["write"]} />}
           {!items.length && <Paragraph tone="soft">{ui("noResults")}</Paragraph>}
           {items.map((item, index) => <Fragment key={item.target}>

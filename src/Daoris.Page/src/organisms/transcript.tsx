@@ -1,6 +1,6 @@
 import { memo } from "react";
 import type { Row, Words } from "../gen/views.ts";
-import { ui, label, say } from "../core/translate.ts";
+import { ui, label, lang, say } from "../core/translate.ts";
 import { useFollow } from "../core/follow.ts";
 import type { Store } from "../core/store.ts";
 import { Box } from "../atoms/box.tsx";
@@ -11,7 +11,7 @@ import { Evidence } from "../molecules/evidence.tsx";
 import { DetailRow, Fold, Wait } from "../molecules/facts.tsx";
 import "./transcript.css";
 
-const Entry = memo(function Entry({ row }: { row: Row }) {
+const Entry = memo(function Entry({ row }: { row: Row; language: typeof lang }) {
   const { entry, intent, end, action } = row.evidence;
   const state = label(row.state, end?.reason);
   const headline = <>
@@ -48,7 +48,7 @@ export function Transcript({ entries, detail, store, session }: { entries: Row[]
           {detail && <Paragraph tone="soft">{say(detail)}</Paragraph>}
           {entries.map(row => row.kind === "earlier" ?
             <Box region="earlier" key={row.id}><Button onClick={() => store.more(earlier)}>{say(row.words)}</Button></Box> :
-            <Entry key={row.id} row={row} />)}
+            <Entry key={row.id} row={row} language={lang} />)}
         </Box>
       </Box>
       {behind && <Box region="jump" shadow="floating"><Button onClick={toFoot}>{ui("latestMessage")} ↓</Button></Box>}

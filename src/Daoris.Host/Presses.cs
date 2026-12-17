@@ -20,19 +20,18 @@ static class Presses
         string kind, subject;
         if (press.Row == "settings" && press.Verb is "read" or "write")
         {
-            if (press.Field("scope") is not { } scope) return Reject("views.invalid");
-            attrs = attrs.With("scope", scope);
             var body = "";
             kind = ConfigurationService.ReadScope;
             if (press.Verb == "write")
             {
-                if (press.Field("replaces") is not { } replaces) return Reject("views.invalid");
+                if (press.Field("scope") is not { } scope || press.Field("replaces") is not { } replaces) return Reject("views.invalid");
                 kind = ConfigurationService.Write;
-                attrs = attrs.With("replaces", replaces);
+                attrs = attrs.With("scope", scope).With("replaces", replaces);
                 try { body = SettingsView.Replacement(press); }
                 catch (JsonException e) { return (null, PressReply.Denied("settings.invalidJson", e.Message)); }
             }
-            else if (press.Field("workspace") is { } workspace) attrs = attrs.With("workspace", workspace);
+            else foreach (var field in new[] { "scope", "scopeKind", "name", "workspace" })
+                if (press.Field(field) is { } value) attrs = attrs.With(field, value);
             return (new(kind, "window")
                 { Key = press.OperationId, Request = true, Deadline = deadline, Attrs = attrs, Body = body }, null);
         }

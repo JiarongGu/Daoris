@@ -7,8 +7,8 @@ import { Paragraph, Text } from "../atoms/text.tsx";
 export function SettingItem({ item, edit, locked }: {
   item: Setting; edit: (reset: boolean) => void; locked: boolean;
 }) {
-  const { row, title, current, prior, state, target } = item;
-  const action = row.modified ? ui("settings.edit") : ui("settings.override");
+  const { row, title, current, contributions, state, target } = item;
+  const action = row.modified ? ui("settings.edit") : row.additive ? ui("settings.add") : ui("settings.override");
   return <Box as="article" data-command={target} tabIndex={-1} edge="top" padding="compact" layout="stack"
     tone={row.modified ? "accent" : undefined}>
     <Box layout="split">
@@ -24,8 +24,8 @@ export function SettingItem({ item, edit, locked }: {
     </Box>
     <Paragraph lines>{current.value}</Paragraph>
     <Text tone="muted">{[row.modified ? ui("settings.active") : state, current.origin].filter(Boolean).join(" · ")}</Text>
-    {prior.map(({ value, origin }, index) => <Box key={index}>
-      <Text tone="caption">{item.overrides ? ui("settings.overrides") : ui("settings.prior")} · {origin}</Text>
+    {contributions.map(({ value, origin, relation }, index) => <Box key={index}>
+      <Text tone="caption">{relation} · {origin}</Text>
       <Paragraph lines tone="soft">{value}</Paragraph>
     </Box>)}
   </Box>;

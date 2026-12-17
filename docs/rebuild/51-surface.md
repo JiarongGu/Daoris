@@ -201,15 +201,15 @@ focus restoration and finding a value beneath an override.
 | Piece | Behaviour |
 |---|---|
 | Search | Search settings and Ctrl+K use the same [rows](../../src/Daoris.Page/src/core/settings.ts) in the selected scope. Match every word across name, group, value, origin and earlier values. Try `@modified`, Language or 语言. Escape clears the field. Show No matches for an empty result. Ctrl+K opens and focuses the selected row. |
-| Scope tabs | Person is the machine file. Workspace, Repository and Room offer the known names and a field for a new scope. Choose a workspace for a repository or room. A registered repository supplies its workspace by default. An existing grants file appears beside its scope. Left and Right wrap. Home and End jump to the ends. Tab enters the panel. Ignore composing keys. |
-| Setting row | Show the effective value, winning scope, file and path. Include wider values, built-in defaults and independent outside sources. A blue edge and Modified mark a key in the selected file, even when another source wins. Outside files are read only. Edit or Override starts a draft. Reset stages removal of that key. |
+| Scope tabs | Person is the machine file. Workspace, Repository and Room offer known names and a field for a new scope. Choose a workspace for a repository or room, including one with only grants. A registered repository supplies its workspace by default. A refused switch keeps the previous selection for refresh. Left and Right wrap. Home and End jump to the ends. Tab enters the panel. Ignore composing keys. |
+| Setting row | Show the effective value and the files and paths behind it. Distinguish overrides, removals, ignored grants, unions and independent outside rules. A blue edge and Modified mark a key in the selected file, even when another source wins. Outside files are read only. Edit, Add here or Override starts a draft. Reset stages removal from this file. |
 | General | Use Choice for language, theme, column width and title bar notifications under Person. Apply the values in force to the whole window. Hiding notifications keeps unread marks and live asks visible. |
 | JSON and saves | Edit a scoped value as JSON or use Edit file to add keys and repair broken files. Keep line breaks in Field. Save and Discard use compact buttons and restore focus to the originating row or file button. Keep the draft across navigation. Show permission cards above the editor. |
 | Loading and recovery | Keep the last reading while loading. Show the service's reason on refusal. A reload refusal keeps the last good values. A conflicting save shows the new disk text beside the draft. Only an explicit choice changes its base. Save again or discard. Show saved on disk separately from saved and in force. Retry an uncertain save under its original operation id. |
 
-[Views](../../src/Daoris.Views/SettingsView.cs) takes winners from
-[Configuration](39-configuration.md#the-settings) and pairs each with its authored values from the
-same reading. The window's watch already follows load and change for Map. It also follows
+[Configuration](39-configuration.md#the-settings) supplies the scope choices, effective values and
+contributions. [Views](../../src/Daoris.Views/SettingsView.cs) projects them into rows for the editor
+and command palette. The window's watch already follows load and change for Map. It also follows
 rejections so an unchanged revision can refresh the editor. The press dispatcher assembles
 row edits against the original text, retaining exact numbers in unrelated schemas. Only
 Configuration reads or writes settings files. Repository declarations stay in ordinary work.

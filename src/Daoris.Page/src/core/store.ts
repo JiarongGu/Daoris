@@ -41,7 +41,8 @@ export class Store {
     this.schedule = schedule;
     this.context = context;
     this.actions = new Actions(invoke, () => this.visitStarted(), (reply, verb) => {
-      if (reply.settings) {
+      if (verb === "read" && !reply.refusal && reply.settings) {
+        this.settingsStream = this.screen.status?.stream;
         apply?.(reply.settings.general);
         this.show({ settings: reply.settings });
       }
@@ -51,17 +52,13 @@ export class Store {
     });
   }
 
-  private scope = "machine";
-  private workspace?: string;
   private settingsStream?: number;
-  inspect(scope?: string, workspace?: string) {
-    if (scope) {
-      this.scope = scope;
-      this.workspace = workspace;
-    }
-    this.settingsStream = this.screen.status?.stream;
-    return this.actions.run("settings", this.screen.rows.get("settings")?.version ?? 0, "read",
-      { scope: this.scope, workspace: this.workspace });
+  inspect(scope?: string | { scopeKind: string; name: string }, workspace?: string) {
+    // Only the installed reply owns the refresh target, including its workspace.
+    const current = this.screen.settings;
+    const target = scope === undefined ? { scope: current?.selected.id, workspace: current?.workspace }
+      : typeof scope === "string" ? { scope, workspace } : scope;
+    return this.actions.run("settings", this.screen.rows.get("settings")?.version ?? 0, "read", target);
   }
 
   private visitStarted() {

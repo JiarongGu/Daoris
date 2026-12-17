@@ -242,7 +242,7 @@ public sealed class LifetimeTests : IAsyncLifetime
     {
         var window = await Interactive();
         var room = await Press(window, "settings", "read", new { scopeKind = "room", name = "study" });
-        Assert.NotNull(room.Settings);
+        Assert.Equal("rooms/study", room.Settings?.Selected.Id);
         Assert.NotNull((await Press(window, "settings", "read", new { scopeKind = "workspace", name = "a/b" })).Refusal);
         const string scope = "machine";
         async Task<Views.SettingsView> Read() => (await Press(window, "settings", "read", new { scope })).Settings!;

@@ -23,7 +23,8 @@ public sealed class ConfigurationService
     /// the sentence.</summary>
     public const string Prepare = "config.session.prepare@1", Release = "config.session.release@1", Prepared = "config.session.prepared@1",
         Released = "config.session.released@1", Refused = "config.refused@1";
-    /// <summary>A scope name and optional workspace, answered with a <see cref="ScopeReading"/>.</summary>
+    /// <summary>An existing scope, a new kind and name, or the initial machine read. A repository
+    /// or room may specify its workspace. Answered with a <see cref="ScopeReading"/>.</summary>
     public const string ReadScope = "config.read@1", ScopeRead = "config.scope@1";
     /// <summary>The window's and the assistant's requests, which the gate alone judges, and their answers: a write carries the file it writes by its scope's
     /// name (`scope`, with `.grants` after it for the grants), the hash of the file's bytes it replaces (`replaces`, empty or absent for no file) and the
@@ -224,7 +225,9 @@ public sealed class ConfigurationService
         Message answer;
         try
         {
-            var name = Scope.Named(Sessions.Text(m, "scope"));
+            var target = Sessions.Text(m, "name") is { } member ? Scope.NewName(Sessions.Text(m, "scopeKind"), member)
+                : Sessions.Text(m, "scope") ?? Scope.Machine.Name;
+            var name = Scope.Named(target);
             var scope = await settings.InspectAsync(name, Sessions.Text(m, "workspace")).ConfigureAwait(false);
             answer = new(ScopeRead, m.Subject) { Body = JsonSerializer.Serialize(scope, Given.Wire) };
         }

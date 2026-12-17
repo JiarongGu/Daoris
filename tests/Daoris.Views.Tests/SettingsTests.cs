@@ -29,9 +29,11 @@ public sealed class SettingsTests
         var inherited = SettingsView.Read((await Press(rig, "repositories/r")).Body);
         var row = inherited.Rows.Single(r => r.Key == "roles.reader.instructions");
         Assert.False(row.Modified);
-        Assert.Equal(new RoleSetting("settings/workspaces/w.json", "defaults.instructions", "second"), row.Effective);
-        Assert.Contains(row.Previous, p => p.Value == "first");
-        Assert.Equal("false", inherited.Rows.Single(r => r.Key == "roles.reader.env.A.B").Effective.Value);
+        Assert.Equal(new SettingValue("settings/workspaces/w.json", "defaults.instructions", "second"), row.Effective);
+        Assert.Contains(row.Contributions, p => p.Source.Value == "first" && p.Effect == Contribution.Overridden);
+        var removed = inherited.Rows.Single(r => r.Key == "roles.reader.env.A.B");
+        Assert.Equal("false", removed.Effective.Value);
+        Assert.Equal("false", removed.Json);
         Assert.Equal("", inherited.Hash);
         const string edit = """{"version":1,"roles":{"reader":{"instructions":"第三"}}}""";
         Assert.Equal(ConfigurationService.Written, (await Press(rig, "repositories/r", edit)).Kind);
@@ -39,7 +41,7 @@ public sealed class SettingsTests
         var changed = updated.Rows.Single(r => r.Key == row.Key);
         Assert.True(changed.Modified);
         Assert.Equal("第三", changed.Effective.Value);
-        Assert.Contains(row.Effective, changed.Previous);
+        Assert.Contains(new SettingDeclaration(row.Effective, Contribution.Overridden), changed.Contributions);
         Assert.Equal(edit, updated.Text);
     }
 
@@ -61,6 +63,8 @@ public sealed class SettingsTests
         Assert.EndsWith(".grants.json", cell.Effective.File);
         var workspace = SettingsView.Read((await Press(rig, "workspaces/w")).Body);
         Assert.Equal("\"allow\"", workspace.Rows.Single(r => r.Key == cell.Key).Json);
+        var grants = SettingsView.Read((await Press(rig, "workspaces/w.grants")).Body);
+        Assert.Equal("""{"kind":"act.post@1","is":"tool"}""", grants.Rows.Single(r => r.Key == cell.Key).Json);
     }
 
     [Fact]
@@ -79,12 +83,13 @@ public sealed class SettingsTests
         var constraints = view.Rows.Single(r => r.Key == "outsideRules");
         Assert.Contains(outside.Text, constraints.Effective.Value);
         Assert.Contains("/work/room.json", constraints.Effective.Value);
+        Assert.Equal([Contribution.Constrains, Contribution.Constrains], constraints.Contributions.Select(d => d.Effect));
         Assert.Equal("""["/work/room.json"]""", constraints.Json);
         var rule = Assert.Single(view.Rows, row => row.Effective.File == outside.Text && row.Effective.Value == "false");
         Assert.Contains("act.publish", rule.Effective.Path);
         Assert.Null(rule.Path);
         var wait = view.Rows.Single(r => r.Key == "defaults.askSeconds");
-        Assert.Equal(Profile.DefaultAskSeconds.ToString(), Assert.Single(wait.Previous).Value);
+        Assert.Equal(Profile.DefaultAskSeconds.ToString(), Assert.Single(wait.Contributions).Source.Value);
     }
 
     [Fact]

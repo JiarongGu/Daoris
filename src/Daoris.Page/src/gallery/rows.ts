@@ -1,4 +1,4 @@
-import type { OpenReply, Permission, PermissionReceipt, PressReply, Row, SessionSection, WindowStatus, Words } from "../gen/views.ts";
+import type { OpenReply, Permission, PermissionReceipt, PressReply, Row, ScopeGroup, SessionSection, SettingRow, WindowStatus, Words } from "../gen/views.ts";
 import { Store } from "../core/store.ts";
 import { sessionEdits } from "../core/press.ts";
 
@@ -250,8 +250,22 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
   }), async ({ row, version, verb, payload }): Promise<PressReply> => {
     const ok = { retryable: false };
     if (verb === "read") {
-      const scope = (payload as { scope: string }).scope;
-      const file = "settings/" + scope + ".json", personal = scope === "machine";
+      const { scope = "machine", workspace } = payload as { scope?: string; workspace?: string };
+      const scopes: ScopeGroup[] = [
+        { kind: "person", canCreate: false, choices: [
+          { kind: "person", id: "machine", file: "settings/machine.json", grants: false },
+        ] },
+        { kind: "workspace", canCreate: true, choices: [
+          { kind: "workspace", id: "workspaces/garden", name: "garden", file: "settings/workspaces/garden.json", grants: false },
+          { kind: "workspace", id: "workspaces/field.grants", name: "field", file: "settings/workspaces/field.grants.json", grants: true },
+        ] },
+        { kind: "repository", canCreate: true, choices: [
+          { kind: "repository", id: "repositories/orchard", name: "orchard", file: "settings/repositories/orchard.json", grants: false },
+        ] },
+        { kind: "room", canCreate: true, choices: [] },
+      ];
+      const selected = scopes.flatMap(g => g.choices).find(c => c.id === scope)!;
+      const file = selected.file, personal = scope === "machine";
       const general = { language: "system", theme: "light", notifications: true, layout: "reading" };
       const options: Record<string, string[]> = {
         language: ["system", "en", "zh-Hans"], theme: ["system", "light", "dark"],
@@ -260,17 +274,18 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
       const path = "defaults.instructions", wider = { file: "settings/machine.json", path, value: "autumn" };
       const rejected = state === "settings-rejected" && scope === "workspaces/garden";
       const instructions = personal ? "autumn" : "春天";
-      const setting = { key: path, path: ["defaults", "instructions"], modified: true, previous: personal ? [] : [wider],
+      const setting: SettingRow = { key: path, path: ["defaults", "instructions"], modified: true, additive: false,
+        contributions: personal ? [] : [{ source: wider, effect: "overridden" }],
         effective: { file, path, value: instructions } };
-      const choices = Object.entries(general).map(([name, value]) => {
+      const choices = Object.entries(general).map(([name, value]): SettingRow => {
         const key = "general." + name;
         return { key, path: personal ? ["general", name] : undefined, modified: personal && name === "theme",
           effective: { file: name === "theme" ? wider.file : "", path: key, value: String(value) },
           choices: options[name], json: JSON.stringify(value),
-          previous: name === "theme" ? [{ file: "", path: key, value: "system" }] : [] };
+          additive: false, contributions: name === "theme" ? [{ source: { file: "", path: key, value: "system" }, effect: "overridden" }] : [] };
       });
       return { ...ok, settings: {
-        scope, scopes: ["machine", "workspaces/garden", "repositories/orchard"], general,
+        selected, scopes, workspace, workspaces: selected.kind === "repository" ? ["garden", "field"] : [], general,
         problems: rejected ? { [file]: "defaults.instructions is false, where a text is expected" } : {},
         text: JSON.stringify({ version: 1, defaults: { instructions: rejected ? false : instructions },
           general: personal ? { theme: general.theme } : undefined }, null, 2),

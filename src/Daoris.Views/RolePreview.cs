@@ -1,16 +1,14 @@
-using System.Text.Json;
 using Daoris.Configuration;
 
 namespace Daoris.Views;
 
-public sealed record RoleSetting(string File, string Path, string? Value);
 public sealed record PluginTool(string Name, string Description, string Schema, Words Permission);
 public sealed record InstalledPlugin(string Name, string Source, IEnumerable<PluginTool> Tools);
 public sealed record RoleRule(string Kind, Words Permission, string Source);
 
 /// <summary>Explain the draft's resolved settings without preparing a session,
 /// touching an account or probing a program on the person's machine.</summary>
-public sealed record RolePreview(Cast Cast, IReadOnlyDictionary<string, RoleSetting> Origins,
+public sealed record RolePreview(Cast Cast, IReadOnlyDictionary<string, SettingValue> Origins,
     IEnumerable<string> Doors, IReadOnlyList<string> Asking, int AskSeconds, Words Harness, bool Pinned,
     IEnumerable<Words> Steps, IReadOnlyList<Cast> Next, IEnumerable<string> Queues,
     CompactionSettings? Compaction, Words? Missing, IEnumerable<InstalledPlugin> Plugins, IEnumerable<RoleRule> Rules)
@@ -28,50 +26,11 @@ public sealed record RolePreview(Cast Cast, IReadOnlyDictionary<string, RoleSett
                 d.Key, d.Value.Description!, d.Value.Input!.Value.GetRawText(),
                 Words.Status(given.Effective!.GetValueOrDefault(d.Key, Cell.Refused))))));
         var rules = given.Doors.Select(d => new RoleRule(d.Value.Kind, Words.Status(d.Value.Cell), Source(d.Key, true)));
-        return new(given.Cast, Settings(given), given.Doors.Keys, given.Asking!, given.AskSeconds,
+        return new(given.Cast, given.Settings(), given.Doors.Keys, given.Asking!, given.AskSeconds,
             Words.Status(given.Harness), given.Pinned, given.OnLimit.Select(Words.Status),
             given.Next, given.Queues.Keys, given.Compaction, Guidance(given), plugins, rules);
     }
 
-    // Keep each launch value next to its winning file and key. In particular
-    // an account can replace a role's environment entry, including its spelling.
-    static IReadOnlyDictionary<string, RoleSetting> Settings(Given given)
-    {
-        var values = Values(given);
-        return given.Origins!.ToDictionary(pair => pair.Key,
-            pair => new RoleSetting(pair.Value.File, pair.Value.Path, values.GetValueOrDefault(pair.Key)));
-    }
-
-    internal static Dictionary<string, string?> Values(Given given)
-    {
-        var values = new Dictionary<string, string?>
-        {
-            ["harness"] = JsonNamingPolicy.CamelCase.ConvertName(given.Harness.ToString()),
-            ["instructions"] = given.Instructions ?? "",
-            ["onLimit"] = JsonSerializer.Serialize(given.OnLimit, Messages.Json),
-            ["cast.next"] = JsonSerializer.Serialize(given.Next, Messages.Json),
-            ["compaction.threshold"] = given.Compaction?.Threshold?.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            ["compaction.retain"] = given.Compaction?.Retain?.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            ["compaction.cast"] = given.Compaction?.Cast is { } cast ? JsonSerializer.Serialize(cast, Messages.Json) : null,
-            ["cast.provider"] = given.Cast.Provider,
-            ["cast.model"] = given.Cast.Model,
-            ["cast.effort"] = given.Cast.Effort,
-            ["cast.account"] = given.Cast.Account,
-            ["askSeconds"] = given.AskSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture),
-        };
-        foreach (var (name, value) in given.Env) values[$"env.{name}"] = value;
-        foreach (var (name, door) in given.Doors)
-        {
-            values[$"declared.doors.{name}"] = $"{door.Kind} · {JsonNamingPolicy.CamelCase.ConvertName(door.Is.ToString())}";
-            values[$"doors.{name}"] = door.Cell == Cell.Refused ? "false" : JsonNamingPolicy.CamelCase.ConvertName(door.Cell.ToString());
-        }
-        foreach (var (name, kind) in given.Queues)
-        {
-            values[$"declared.queues.{name}"] = kind;
-            values[$"queues.{name}"] = "true";
-        }
-        return values;
-    }
 
     static Words? Guidance(Given given) => given.Launch switch
     {

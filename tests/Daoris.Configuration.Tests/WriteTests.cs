@@ -28,13 +28,14 @@ public sealed class WriteTests
     {
         await using var rig = await Running((Machine, Asking), ("settings/workspaces/w.grants.json", Granted),
             ("settings/rooms/r.grants.json", Granted.Replace("mcp", "tool")));
-        var read = await rig.Served(ReadScope, "scope=rooms/r workspace=w");
-        var data = JsonNode.Parse(read.Body)!;
-        Assert.Equal("w", (string?)Assert.Single(data["workspaces"]!.AsArray()));
-        var door = data["settings"]!.AsArray().Single(s => (string?)s!["key"] == "roles.builder.doors.k")!;
-        Assert.Equal("allow", (string?)door["effective"]!["value"]);
-        Assert.Equal("settings/workspaces/w.grants.json", (string?)door["effective"]!["file"]);
-        Assert.Equal(["overridden", "sets", "ignored"], door["declarations"]!.AsArray().Select(d => (string?)d!["effect"]));
+        var room = ScopeReading.FromBody((await rig.Served(ReadScope, "scope=rooms/r")).Body);
+        var workspace = Assert.Single(room.Workspaces);
+        Assert.Equal("w", workspace);
+        var read = ScopeReading.FromBody((await rig.Served(ReadScope, $"scope=rooms/r workspace={workspace}")).Body);
+        var door = read.Settings.Single(s => s.Key == "roles.builder.doors.k");
+        Assert.Equal("allow", door.Effective.Value);
+        Assert.Equal("settings/workspaces/w.grants.json", door.Effective.File);
+        Assert.Equal([Contribution.Overridden, Contribution.Sets, Contribution.Ignored], door.Declarations.Select(d => d.Effect));
     }
 
     [Fact]
@@ -42,18 +43,18 @@ public sealed class WriteTests
     {
         const string both = """{"version":1,"queues":{"job":"job.run@1"},"defaults":{"queues":{"job":true}}}""";
         await using var rig = await Running((Machine, both), ("settings/workspaces/w.json", both.Replace("true", "false")));
-        var read = JsonNode.Parse((await rig.Served(ReadScope, "scope=workspaces/w")).Body)!;
-        var settings = read["settings"]!.AsArray();
-        var queue = settings.Single(s => (string?)s!["key"] == "queues.job")!;
-        Assert.Equal(["adds", "adds"], queue["declarations"]!.AsArray().Select(d => (string?)d!["effect"]));
-        var serving = settings.Single(s => (string?)s!["key"] == "defaults.queues.job")!;
-        Assert.Equal(["overridden", "removes"], serving["declarations"]!.AsArray().Select(d => (string?)d!["effect"]));
+        var read = ScopeReading.FromBody((await rig.Served(ReadScope, "scope=workspaces/w")).Body);
+        var queue = read.Settings.Single(s => s.Key == "queues.job");
+        Assert.Equal([Contribution.Adds, Contribution.Adds], queue.Declarations.Select(d => d.Effect));
+        var serving = read.Settings.Single(s => s.Key == "defaults.queues.job");
+        Assert.Equal([Contribution.Overridden, Contribution.Removes], serving.Declarations.Select(d => d.Effect));
     }
 
     [Fact]
     public async Task Reading_after_rejection_pairs_the_disk_hash_with_the_bad_text_and_keeps_the_good_source_until_repaired()
     {
-        await using var rig = await Running((Machine, Before));
+        const string good = """{"version":1,"general":{"notifications":false}}""";
+        await using var rig = await Running((Machine, good));
         const string bad = """{"version":1,"general":{"notifications":"sometimes"}}""";
         await rig.Edit(Machine, bad);
         Assert.Equal(Rejected, (await rig.Told()).Kind);
@@ -61,9 +62,10 @@ public sealed class WriteTests
         var data = JsonNode.Parse(result.Body)!;
         Assert.Equal(bad, (string?)data["text"]);
         Assert.Equal(Rig.Sha(bad), (string?)data["hash"]);
-        Assert.Equal(Before, (string?)data["sources"]![Machine]);
+        Assert.Equal(Rig.Sha(good), (string?)data["activeHash"]);
+        Assert.False((bool)data["general"]!["notifications"]!);
         Assert.Contains("general.notifications", (string?)data["problems"]![Machine]);
-        await rig.Edit(Machine, Before);
+        await rig.Edit(Machine, good);
         Assert.Equal(Changed, (await rig.Told()).Kind);
         Assert.Empty(JsonNode.Parse((await rig.Served("config.read@1", "scope=machine")).Body)!["problems"]!.AsObject());
     }

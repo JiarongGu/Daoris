@@ -199,6 +199,12 @@ public sealed class OutsideTests
         var here = Given.FromBody((await rig.Served(Prepare, "session=a attempt=1 role=writer repository=garden")).Body);
         var there = Given.FromBody((await rig.Served(Prepare, "session=b attempt=1 role=writer repository=other")).Body);
         Assert.Equal("Pick fruit", here.Doors["pick"].Description);
+        var read = ScopeReading.FromBody((await rig.Served(ReadScope, "scope=repositories/garden")).Body);
+        var outside = Assert.Single(read.Settings, s => s.Key == "outsideRules");
+        Assert.Equal("/work/daoris.json", Assert.Single(outside.Declarations).Source.File);
+        Assert.Contains("garden.rules.json", outside.Effective.Value);
+        Assert.False(outside.Modified);
+        Assert.Equal("[]", outside.Json);
         Assert.Throws<JsonException>(() => here.Doors["pick"].ValidateInput(JsonElement.Parse("{}")));
         Assert.DoesNotContain("pick", there.Doors.Keys);
         await using var garden = rig.Kernel.Attach(here.Consumer!.Value);
