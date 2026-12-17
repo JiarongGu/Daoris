@@ -35,9 +35,9 @@ export type Operation = {
   draft: Draft;
   reply?: PressReply;
   lifetime: "row" | "independent";
-  settled?: (reply: PressReply) => void;
+  settled?: (reply: PressReply, navigating: boolean) => void;
   nextRead?: ReadReport;
-  destination?: string | null;
+  navigation?: { destination?: string };
   // A hidden control may return. A replacement (such as a new take) has its own control.
   absent?: "hidden" | "replaced";
   finish?: () => void;
@@ -139,15 +139,15 @@ export class Actions {
     } else op.absent = "replaced";
   }
 
-  // Undefined awaits a Start reply. Null ends this operation's right to
-  // navigate, even if a late reply or Retry supplies a session afterwards.
+  // A retry keeps the original press's intent. Leaving Home cancels it even
+  // when the session reply or the row itself arrives after the return.
   leaveHome() {
-    for (const press of this.operations.values())
-      if (["start", "open", "claim"].includes(press.request.verb)) press.destination = null;
+    for (const press of this.operations.values()) press.navigation = undefined;
   }
   takeDestination(rows: ReadonlyMap<string, Row>) {
-    for (const press of this.operations.values()) if (press.destination && rows.has(press.destination)) {
-      const place = press.destination;
+    for (const press of this.operations.values()) {
+      const place = press.navigation?.destination;
+      if (!place || !rows.has(place)) continue;
       this.leaveHome();
       return place;
     }
@@ -187,7 +187,7 @@ export class Actions {
         }
         const navigation = current?.navigation && (verb === "select" || sessionEdits.includes(verb));
         op.absent = row !== "home" && row !== "sessions" && !navigation && !current?.acts.includes(verb) ? "hidden" : undefined;
-        if (definite(op.reply) && (op.absent || current && version < current.version && !op.destination))
+        if (definite(op.reply) && (op.absent || current && version < current.version && !op.navigation?.destination))
           this.operations.delete(operationId);
       }
     }
@@ -200,7 +200,8 @@ export class Actions {
     return !!action && !definite(action.reply);
   }
   async run(row: string, version: number, verb: string, payload?: unknown, settled?: Operation["settled"],
-    lifetime: Operation["lifetime"] = "row", related?: (op: Operation) => boolean) {
+    lifetime: Operation["lifetime"] = "row",
+    { related, navigate = verb === "start" }: { related?: (op: Operation) => boolean; navigate?: boolean } = {}) {
     // Selection belongs to the window. A late receipt for a previous place
     // must neither hold up the next visit nor offer a retry back to it.
     if (verb === "select") for (const op of this.operations.values())
@@ -225,7 +226,7 @@ export class Actions {
     const draft = verb === "send" && payload ? { text: (payload as Draft).text } : this.draft(row);
     const request = { row, version, verb, payload: payload ?? (["start", "send", "preview"].includes(verb) ? draft : undefined),
       operationId: crypto.randomUUID() };
-    const op = { request, draft, settled, lifetime };
+    const op: Operation = { request, draft, settled, lifetime, navigation: navigate ? {} : undefined };
     this.operations.set(request.operationId, op);
     return this.submit(op);
   }
@@ -262,16 +263,16 @@ export class Actions {
       operation.finish = () => clearTimeout(timer);
     }
     if (operation.absent && definite(reply)) this.operations.delete(operationId);
-    if (definite(reply)) operation.settled?.(reply);
+    if (definite(reply)) operation.settled?.(reply, !!operation.navigation);
     if (reply.refusal) return;
     if (verb === "folder" && reply.folder) {
       this.drafts.set(row, { ...this.draft(row), folder: reply.folder });
     }
 
     this.clearSubmitted(operation);
-    if ((verb === "start" || verb === "claim") && reply.session && operation.destination !== null) {
-      operation.destination = "session/" + reply.session;
-      this.started(operation.destination);
+    if (operation.navigation && reply.session) {
+      operation.navigation.destination = "session/" + reply.session;
+      this.started(operation.navigation.destination);
     }
   }
 

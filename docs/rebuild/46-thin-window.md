@@ -169,8 +169,10 @@ Success or a non-retryable refusal settles the operation. Remove finished feedba
 row advances or disappears. Settings keeps save feedback across a reload until the next edit.
 [Task workflows](../../src/Daoris.Page/src/core/tasks.ts) group related operations and keep
 [control feedback](51-surface.md#task-controls-slice-5) until the next edit or act
-on that task, including a refusal that arrives after the board has changed. Reading history
-keeps its own result.
+on that task, including a refusal that arrives after the board has changed. Open passes its
+right to visit a session to the claim it creates. Leaving Home cancels that visit. If the
+watch has already let the person claim the task, the manual claim keeps its own destination.
+Reading history keeps its own result.
 A missing row or control leaves an unresolved operation intact.
 The page waits up to 30 seconds per call except when choosing a folder.
 A timeout or retryable failure leaves the result

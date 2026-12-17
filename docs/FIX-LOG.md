@@ -7,6 +7,16 @@ repository.
 
 Defects before the rebuild (D4) are in the reference area's copy of this file (`local/reference/docs/FIX-LOG.md`).
 
+## A late Open reply cancelled a manual claim's visit
+
+After leaving Home and returning, a person could claim a task from the watch before
+Open replied. Open then cleared the destination on the claim it found by row, or
+submitted another claim if the first had already answered. Each press now receives
+its own navigation intent on creation. Open leaves an existing claim alone.
+
+The Page tests delay Open until before and after the manual answer, then deliver the
+session row. Both cases now visit the session once. Without a manual claim, Home stays put.
+
 ## A failed dependency refresh looked successful on the board
 
 The live task used the presence of a commit to label a scan. Work also discarded the
