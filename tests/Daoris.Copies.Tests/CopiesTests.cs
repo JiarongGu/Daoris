@@ -622,6 +622,7 @@ public sealed class CopiesTests : IAsyncLifetime
         merged = outcome;
         var proof = await land.LandedAsync(copy.Id, Change, Tip, "proof", By, Until);
         Assert.Equal(outcome, proof.State);
+        if (outcome == "landed") Assert.Equal("content", JsonSerializer.SerializeToElement(proof, JsonSerializerOptions.Web).GetProperty("proof").GetString());
         if (outcome == "unknown") Assert.Equal(["src/a b"], proof.Paths);
         Assert.Contains("refs/heads/" + copy.Branch, branches.Keys);
         await Close();

@@ -123,6 +123,18 @@ public sealed class DeliveryTests : IAsyncLifetime
     const string Auto = """{"delivery":{"land":"ship \"two words\""}}""";
 
     [Fact]
+    public async Task A_landing_request_cannot_substitute_a_new_tip_for_the_displayed_candidate()
+    {
+        var request = Request(11, "1");
+        await work.CallAsync(request with { Body = request.Body.Replace("{", "{\"expected\":\"shown\",") }, cancel: Until);
+        await Pin("{}", "other");
+        var answer = await Fact();
+        Assert.Equal("blocked", answer.Body);
+        Assert.Contains("other", answer.Text);
+        Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), m => m.Kind == CopiesService.Prepare);
+    }
+
+    [Fact]
     public async Task Only_a_named_task_checkout_can_be_submitted()
     {
         var request = Request(11, "1");
@@ -220,9 +232,15 @@ public sealed class DeliveryTests : IAsyncLifetime
         Assert.Equal("/work", command.WorkingFolder.Text);
         Assert.Equal(["two words", "daoris/1", "--expected-candidate", "abc", "--expected-tree", "tree",
             "--expected-head", "line-tip", "--line", "release"], command.Arguments);
-        await Answer(prove, new { state, head = "actual", commit = "abc", tree = "tree", paths = new[] { "conflict here" } });
+        await Answer(prove, new { state, head = "actual", commit = "abc", tree = "tree", paths = new[] { "conflict here" },
+            proof = state == "landed" ? "ancestry" : null });
         var finish = await Fact();
         Assert.Equal(outcome, finish.Body);
+        if (state == "landed")
+        {
+            var last = store.Broadcasts(0, long.MaxValue).Last(r => r.Kind == DeliveryService.Landing);
+            Assert.Equal("ancestry", JsonElement.Parse(store.Get(last.Seq)!.Message.Body).GetProperty("proof").GetString());
+        }
         if (state == "unknown") Assert.Contains("conflict here", finish.Text);
         Assert.Equal(0, programs.Alive);
     }
@@ -434,7 +452,11 @@ public sealed class DeliveryTests : IAsyncLifetime
     [InlineData("analysed", "analysed, none found")]
     public async Task A_reader_sees_coverage_and_finished_checks_even_when_proofs_were_requested_together(string coverage, string expected)
     {
-        programs.Register("verify", (_, _) => Task.FromResult(0));
+        programs.Register("verify", async (io, killed) =>
+        {
+            await io.Output.WriteAsync("checked {all}"u8.ToArray(), killed);
+            return 0;
+        });
         await work.DeclareAndJoinAsync("readings", [DeliveryService.Reading], false, Until);
         var requestBody = Request(11, "1");
         var source = JsonSerializer.Deserialize<Dictionary<string, string>>(requestBody.Body)!;
@@ -447,7 +469,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         var (run, read) = first.Message.Message.Key!.Split('/')[2] == "0" ? (first, second) : (second, first);
         files.CreateFolder(FilePath.Parse("/agent-home/copies/program"));
         await Answer(run, new CopyLease("program", "/work", "1", "/agent-home/copies/program", null, "daoris/1", "abc"));
-        await Fact("passed");
+        Assert.Equal("checked {all}", JsonSerializer.Deserialize<Requirement>((await Fact("passed")).Body, Wire)!.Output);
         await Return();
         await Answer(read, new CopyLease("reader", "/work", "1", "/agent-home/copies/reader", null, "daoris/1", "abc"));
         var request = await Reading();

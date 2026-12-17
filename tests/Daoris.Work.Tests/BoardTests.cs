@@ -1239,6 +1239,31 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Equal("analysed", submission.GetProperty("coverage").GetString());
     }
 
+    [Fact]
+    public async Task Landing_resubmits_the_held_candidate_once_through_Delivery_under_a_fresh_claim()
+    {
+        var task = await Open();
+        await Ask("land", new { task }, refused: true);
+        var holder = await Staff(task, "used");
+        await Ask("status", new { task, status = "done" });
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
+        var first = await Accept(task);
+        await delivery.SendAdmittedAsync(new("delivery.candidate@1", task) { Re = first.Re,
+            Body = """{"commit":"abc","tree":"checked","head":"base","checks":[]}""" });
+        await delivery.SendAdmittedAsync(new("delivery.finished@1", task) { Re = first.Re, Body = "readyToLand" });
+        await using var agent = await Agent("12");
+        await Ask("land", new { task }, from: agent, refused: true);
+        await Ask("land", new { task }, "land");
+        await Ask("land", new { task }, "land");
+        var again = await Accept(task);
+        Assert.NotEqual(first.Re, again.Re);
+        var input = JsonElement.Parse(again.Body);
+        Assert.Equal("used", input.GetProperty("lease").GetString());
+        Assert.Equal("abc", input.GetProperty("expected").GetString());
+        await Ask("land", new { task }, refused: true);
+        Assert.Single(store.Broadcasts(0, long.MaxValue), m => m.Kind == Start);
+    }
+
     async Task Pass(string task)
     {
         var proof = await Accept(task);

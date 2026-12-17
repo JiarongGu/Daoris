@@ -16,6 +16,32 @@ namespace Daoris.Host.Tests;
 public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsyncLifetime
 {
     [Fact]
+    public async Task A_window_continues_the_task_record_at_the_original_boundary_and_opens_one_retrospective()
+    {
+        var window = await Interactive();
+        var draft = new { repository = "lib", folder = "/work", branch = "next", title = "Repair", brief = "原文", role = "builder" };
+        var row = "task/" + (await Press(window, "home", "open", draft)).TaskId;
+        await Press(window, row, "note", new { text = "kept" });
+        async Task<JsonElement> Page(object query)
+        {
+            var reply = await Press(window, row, "record", query);
+            Assert.Null(reply.Refusal);
+            return JsonSerializer.SerializeToElement(reply, Views.Messages.Json).GetProperty("history");
+        }
+        var first = await Page(new { draft.repository, limit = 1 });
+        var cursor = first.GetProperty("cursor").GetString();
+        await Press(window, row, "note", new { text = "later" });
+        var next = await Page(new { draft.repository, limit = 1, cursor });
+        Assert.Equal("kept", Assert.Single(next.GetProperty("entries").EnumerateArray()).GetProperty("note").GetProperty("text").GetString());
+        Assert.DoesNotContain("later", next.ToString());
+        await Press(window, row, "status", new { status = "abandoned" });
+        var query = new { draft.repository, draft.title, role = "editor" };
+        var opened = await Press(window, row, "retrospective", query, "review");
+        Assert.NotNull(opened.TaskId);
+        Assert.Equal(opened.TaskId, (await Press(window, row, "retrospective", query, "review")).TaskId);
+    }
+
+    [Fact]
     public async Task Two_window_steers_on_the_same_tree_commit_exactly_one_direction_on_every_row()
     {
         var window = await Interactive();
