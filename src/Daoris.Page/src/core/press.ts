@@ -165,6 +165,10 @@ export class Actions {
     }
   }
 
+  impact(version: number, payload: Pick<Draft, "repository" | "workspace" | "text">) {
+    return this.invoke({ row: "home", verb: "impact", operationId: crypto.randomUUID(), version, payload });
+  }
+
   openTask(version: number, staff: boolean) {
     const draft = this.draft("home");
     const filter = this.draft("board");

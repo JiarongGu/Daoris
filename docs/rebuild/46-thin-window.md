@@ -200,6 +200,9 @@ Session Stop and Resume replace each other's displayed feedback. Send and Interr
   This opens no run and checks no credentials. A raw folder uses machine settings.
   Replacing a preview retires it even if the reply is pending or timed out. Home
   offers no retry for the superseded settings.
+- **Affected repositories** beside Start and Open task uses the window's existing Map fold.
+  The `impact` press reads matches for the repository, workspace and draft brief without
+  recording draft edits. Only a reply for the current brief and Map revision appears.
 - **Start** sends the brief, role, trimmed folder and optional workspace with either repository or room.
   The host converts native separators on a direct Start so the runtime sees the same `/` as from the picker.
   When Start or Resume finds the folder held, show the holding session in the window's language.

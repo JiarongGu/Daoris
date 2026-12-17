@@ -42,6 +42,7 @@ export interface PressReply {
   casting?: CastVerdict[];
   folder?: string;
   history?: BoardPage;
+  impact?: DraftImpact;
   inForce?: boolean;
   inherited?: InheritedChecks;
   outcome?: Words;
@@ -104,6 +105,12 @@ export interface BoardPage {
   cursor?: string;
   entries: BoardEvent[];
   start: string;
+}
+
+export interface DraftImpact {
+  affected: string[];
+  coverage: Words;
+  failure?: string;
 }
 
 export interface InheritedChecks {

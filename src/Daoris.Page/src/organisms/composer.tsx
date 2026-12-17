@@ -1,6 +1,7 @@
-import type { PermissionReceipt, Row } from "../gen/views.ts";
+import { useEffect, useMemo, useState } from "react";
+import type { PermissionReceipt, PressReply, Row } from "../gen/views.ts";
 import type { Store } from "../core/store.ts";
-import { controls, startControls } from "../core/press.ts";
+import { controls, startControls, unavailable } from "../core/press.ts";
 import { cast, label, say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
 import { Choice, Field } from "../atoms/field.tsx";
@@ -13,6 +14,36 @@ import { Preview } from "../molecules/preview.tsx";
 import { Ask, Receipt } from "../molecules/permissions.tsx";
 import { command, Feedback } from "../molecules/press.tsx";
 import "./composer.css";
+
+function Affected({ store }: { store: Store }) {
+  const { actions } = store;
+  const { rows, status } = store.read();
+  const draft = actions.draft("home");
+  const repository = draft.task ? draft.repository : draft.repository?.trim();
+  const workspace = (draft.task ? draft.workspace : draft.workspace?.trim()) || undefined;
+  const version = rows.get("map/" + repository)?.version;
+  const query = useMemo(() => ({ repository, workspace, text: draft.text }), [repository, workspace, draft.text, version, status?.stream]);
+  const [result, receive] = useState<{ query: typeof query; reply: PressReply }>();
+  useEffect(() => {
+    if (!query.repository || version === undefined) return;
+    let current = true;
+    void actions.impact(version, query).then(
+      reply => { if (current) receive({ query, reply }); },
+      () => { if (current) receive({ query, reply: { retryable: false, refusal: unavailable } }); });
+    return () => { current = false; };
+  }, [actions, query, version]);
+  if (!repository) return null;
+  const reply = result?.query === query ? result.reply : undefined;
+  const impact = reply?.impact;
+  return <Box region="draft-impact" layout="toolbar">
+    <Text tone="strong">{ui("tasks.affected")}</Text>
+    {impact ? <>
+      <Text>{impact.affected.join(" · ")}</Text>
+      <Text tone={impact.failure ? "warning" : "muted"}>{say(impact.coverage)} {impact.failure}</Text>
+    </> : <Text tone="muted">{reply?.refusal ? say(reply.refusal.words) :
+      ui(!reply && version !== undefined ? "loading" : "tasks.noMap")}</Text>}
+  </Box>;
+}
 
 export function NewSession({ page, store }: { page: Row; store: Store }) {
   const { actions } = store;
@@ -59,6 +90,7 @@ export function NewSession({ page, store }: { page: Row; store: Store }) {
     {preview && <Preview preview={preview} />}
     <Feedback actions={actions} row="home" names={["folder", "preview"]} />
     <Field multiline label={ui("brief")} value={draft.text} edit={text => actions.edit("home", { text })} submit={draft.task ? undefined : start.submit} />
+    <Affected store={store} />
     {draft.task ? <Box layout="actions">
       <Button disabled={opening} onClick={() => void actions.openTask(page.version, false)}>{ui("press.open")}</Button>
       <Button disabled={opening} variant="primary" onClick={() => void actions.openTask(page.version, true)}>{ui("tasks.openStaff")}</Button>

@@ -93,6 +93,33 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
     }
 
     [Fact]
+    public async Task The_draft_previews_Map_matches_for_the_brief_and_workspace_before_opening_a_task()
+    {
+        foreach (var name in new[] { "app", "lib" })
+        {
+            var file = home.Path / Scope.Repository(name).File(false);
+            await files.CreateFolderAsync(file.Parent!.Value);
+            await files.WriteWholeAsync(file, JsonSerializer.SerializeToUtf8Bytes(new
+                { version = 1, repositoryFolder = "/work/" + name, mainLine = "next", workspace = "garden" }));
+        }
+        var window = await Interactive();
+        var edge = new { repository = "app", provider = "lib", kind = "schema", key = "words", reason = "used" };
+        Assert.Null((await Press(window, "map/app", "add", edge)).Refusal);
+        await Observe(window, rows => rows.FirstOrDefault(r => r.Dependency?.Edge.Surface.Key == edge.key));
+        async Task<string[]> Preview(string text, string workspace = "garden")
+        {
+            var reply = await Press(window, "home", "impact", new { repository = "lib", workspace, text });
+            Assert.Null(reply.Refusal);
+            var result = JsonSerializer.SerializeToElement(reply, Views.Messages.Json);
+            return result.TryGetProperty("impact", out var impact) ? impact.GetProperty("affected").Deserialize<string[]>()! : [];
+        }
+        Assert.Equal(["lib", "app"], await Preview("Edit words."));
+        Assert.Equal(["lib"], await Preview("Edit keywords."));
+        Assert.Empty(await Preview("Edit words.", "other"));
+        Assert.DoesNotContain(window.Open(new("home")).Snapshot!.Rows, r => r.Kind == "task");
+    }
+
+    [Fact]
     public void A_dependency_press_reuses_the_typed_configuration_door_and_the_windows_retry_key()
     {
         var body = JsonSerializer.SerializeToElement(new { repository = "app", provider = "lib", kind = "api", key = "words", reason = "Keep {raw}" });

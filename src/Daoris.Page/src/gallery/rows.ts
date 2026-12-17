@@ -307,6 +307,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     fill: 127, limit, waiting: [], entries: [{ n: 2, source: "brief", words: { key: "views.entry.brief" }, text: active.text!, size: 17 }],
   }), async ({ row, version, verb, payload }): Promise<PressReply> => {
     const ok = { retryable: false };
+    if (verb === "impact") return { ...ok, impact: { affected: ["garden", "seeds"], coverage: { key: "map.analysed" } } };
     if (verb === "record") {
       const cursor = (payload as { cursor?: string }).cursor;
       if (cursor === "first") return { ...ok, history: { start: cursor, entries: [], cursor: "second" } };

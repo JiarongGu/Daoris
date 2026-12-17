@@ -106,6 +106,8 @@ public sealed class HostWindow
                 var sent = await window.SendAsync(edit).ConfigureAwait(false);
                 return sent.Verdict == Verdict.Admitted ? new(Sequence: sent.Seq) : PressReply.Denied("views.denied", sent.Reason);
             }
+            if (press is { Row: "home", Verb: "impact" } && press.Field("repository") is { Length: > 0 } repo)
+                return new(Impact: views.Preview(repo, press.Field("workspace"), press.Field("text") ?? ""));
             if (press is { Row: "home", Verb: "folder" })
             {
                 var path = await picker.Choose(press.OperationId, pick).WaitAsync(Closing).ConfigureAwait(false);

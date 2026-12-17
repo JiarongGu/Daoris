@@ -70,9 +70,16 @@ async function openTask() {
   const repository = choice(ui("tasks.registered"));
   if (repository.value !== "garden" || !document.querySelector("main")!.textContent.includes("7a1b940"))
     throw Error("Missing registered line or requirements");
-  repository.value = "";
-  repository.dispatchEvent(new Event("change", { bubbles: true }));
+  const preview = () => document.querySelector("[data-region=draft-impact]")?.textContent;
+  if (!preview()?.includes("garden · seeds")) throw Error("Missing affected repositories before opening a task");
+  await click(button(ui("newSession")));
+  if (!preview()?.includes("garden · seeds")) throw Error("Missing affected repositories beside Start");
+  await click(button(ui("tasks.new")));
+  const registered = choice(ui("tasks.registered"));
+  registered.value = "";
+  registered.dispatchEvent(new Event("change", { bubbles: true }));
   await frame();
+  if (preview()?.includes("seeds")) throw Error("Changed repository kept the old Map preview");
   if (document.querySelector("main")!.textContent.includes("7a1b940")) throw Error("Changed line kept the old requirements");
 }
 

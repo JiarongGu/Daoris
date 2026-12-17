@@ -19,6 +19,7 @@ public sealed record Unresolved(Surface Surface, Location Location, IReadOnlyLis
 public sealed record Dependencies(Covered Coverage, IReadOnlyList<string> Uses, IReadOnlyList<string> UsedBy,
     IReadOnlyList<Unresolved> Unmatched, IReadOnlyList<Unresolved> Ambiguous,
     IReadOnlyList<string> Providers, IReadOnlyList<string> Kinds, int Page, int Pages);
+public sealed record DraftImpact(IReadOnlyList<string> Affected, Words Coverage, string? Failure);
 public sealed record BoardImpact(IReadOnlyList<string> Affected, Covered Coverage, IReadOnlyList<Dependency> Edges,
     int Page, int Pages)
 {
@@ -63,6 +64,15 @@ sealed class MapRows
             [.. edge.History.Select(h => new Decision(Label(h.Act), Words.Author(Entry.Message, h.By), h.Reason))],
             edge.LocationPage, edge.LocationPages);
 
+    static Words Status(Covered coverage) =>
+        new(coverage.Failure is not null ? "map.failed" : coverage.Analysed ? "map.analysed" : "map.pending");
+
+    public DraftImpact? Preview(string repository, string? workspace, string brief)
+    {
+        var report = map.Impact(repository, workspace, brief);
+        return report is null ? null : new(report.Affected, Status(report.Coverage), report.Coverage.Failure);
+    }
+
     public BoardImpact? Impact(BoardItem task, BoardImpact? prior)
     {
         if (prior?.Version == version && prior.Selection == shown) return prior;
@@ -103,7 +113,7 @@ sealed class MapRows
             result.Add(new(id, "repository", version, new("map.title"), at, at, new(seq))
             {
                 Text = name, Repository = map.Registration(name), Dependencies = list, Children = [.. list.Uses, .. list.UsedBy],
-                State = new(coverage.Failure is not null ? "map.failed" : coverage.Commit is null ? "map.pending" : "map.analysed"),
+                State = Status(coverage),
                 Acts = list.Providers.Count == 0 ? ["refresh"] : ["refresh", "add"],
             });
         }

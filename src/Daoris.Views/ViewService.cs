@@ -62,6 +62,11 @@ public sealed class ViewService : IDisposable
         lock (gate) return NavigationEdit.From(press, Header(press.Row)?.Navigation);
     }
 
+    public DraftImpact? Preview(string repository, string? workspace, string brief)
+    {
+        lock (gate) return map.Preview(repository, workspace, brief);
+    }
+
     SessionRows Transcript(string id)
     {
         var rows = new SessionRows();
