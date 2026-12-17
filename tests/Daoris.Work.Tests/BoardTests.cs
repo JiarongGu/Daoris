@@ -900,6 +900,22 @@ public sealed class BoardTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_rolled_back_claim_renewal_fails_the_reader_without_retrying()
+    {
+        var claim = Claim(await Open());
+        await Take(copies, CopiesService.Take);
+        var due = clock.Now + FakeClock.Lease / 2;
+        await clock.UntilWaiting(due, until);
+        var failure = await store.RollBackBatchAsync(window, () => clock.Now = due, until);
+        var retry = clock.UntilWaiting(clock.Now.AddMilliseconds(100), until);
+        Assert.Same(serving, await Task.WhenAny(serving, retry).WaitAsync(until));
+        Assert.Same(failure, await Assert.ThrowsAsync<IOException>(() => serving));
+        serving = Task.CompletedTask;
+        await work.DisposeAsync();
+        Assert.Equal(Kinds.Interrupted, (await claim).Word);
+    }
+
+    [Fact]
     public async Task A_rolled_back_take_is_retried_and_the_same_reader_accepts_the_next_edit()
     {
         var task = await Open();

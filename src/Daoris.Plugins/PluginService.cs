@@ -17,7 +17,8 @@ public sealed partial class PluginService
     readonly CancellationTokenSource closing = new();
     Handle Handle => writes.Handle;
 
-    PluginService(RecordWrites writes, string? path) => (this.writes, programs, this.path) = (writes, new(writes, closing), path);
+    PluginService(RecordWrites writes, string? path) =>
+        (this.writes, programs, this.path) = (writes, new(writes, closing, acknowledgeExitFirst: false), path);
 
     public static async Task<PluginService> OpenAsync(Handle handle, TimeSpan lease, TimeProvider clock, CancellationToken until,
         string? path = null)

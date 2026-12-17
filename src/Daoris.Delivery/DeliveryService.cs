@@ -94,7 +94,7 @@ public sealed partial class DeliveryService
         this.path = path;
         copies = new(Handle);
         hal = new(Handle);
-        programs = new(writes, closing);
+        programs = new(writes, closing, acknowledgeExitFirst: true);
     }
 
     public static async Task<DeliveryService> OpenAsync(Handle handle, TimeSpan lease, TimeProvider clock,

@@ -24,7 +24,8 @@ and Plugins. It takes the ticket, tracks one Hal group, correlates the exit with
 and reports measured costs. A timeout still needs one group end. Retries stop at grant
 expiry so the ticket and reply can be released. Delivery records the proof before cleanup
 and recovers outstanding groups from its record. Plugins validates its JSON reply before
-reporting success. Both services use the same Hal client and forward their own exit notices.
+reporting success. The runner receives Hal exit notices for both services. It acknowledges
+each exit before waking Delivery's writer and wakes Plugins' worker before acknowledging.
 
 The ticket holds the demand, the estimate fixed at grant and the live group names.
 Grant and withdrawal compete for the same pending ticket. If disposal wins,

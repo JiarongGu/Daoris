@@ -6,7 +6,7 @@ namespace Daoris.Admission;
 
 /// <summary>One admitted program per Hal group. The owning service supplies the stream
 /// protocol and any facts required before launch or cleanup.</summary>
-public sealed class ProgramRunner(RecordWrites writes, CancellationTokenSource lifetime)
+public sealed class ProgramRunner(RecordWrites writes, CancellationTokenSource lifetime, bool acknowledgeExitFirst)
 {
     readonly CancellationToken closing = lifetime.Token;
     readonly HalClient hal = new(writes.Handle);
@@ -51,13 +51,15 @@ public sealed class ProgramRunner(RecordWrites writes, CancellationTokenSource l
     async Task ExitAsync(Read read)
     {
         using var attachment = read.Attachment;
-        // Acknowledge before waking the writer. A rolled-back result must not
-        // put the reader of stops into the same retry.
-        await writes.RetryAsync(() => writes.Handle.Acknowledge(read.Receipt), closing).ConfigureAwait(false);
+        // Delivery keeps its stop reader out of a rolled-back result write.
+        // Plugins must see the exit while its grant still covers validation.
+        Task Acknowledge() => writes.RetryAsync(() => writes.Handle.Acknowledge(read.Receipt), closing);
+        if (acknowledgeExitFirst) await Acknowledge().ConfigureAwait(false);
         var message = read.Message.Message;
         var slash = message.Subject.LastIndexOf('/');
         if (message.Kind == HalProtocol.ProcEnded && slash > 0 && message.Attrs[HalProtocol.AttrNames.For] == Value.Of(writes.Handle.Consumer))
             exits.GetValueOrDefault(message.Subject[..slash])?.TrySetResult(message);
+        if (!acknowledgeExitFirst) await Acknowledge().ConfigureAwait(false);
     }
 
     public delegate Task Retrying(string operation, string reason, CancellationToken until);

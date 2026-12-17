@@ -831,6 +831,24 @@ public sealed class DeliveryTests : IAsyncLifetime
         Assert.Equal(2, store.Broadcasts(0, long.MaxValue).Count(row => row.Kind == HalProtocol.Start));
     }
 
+    [Fact]
+    public async Task An_exit_must_be_acknowledged_before_expiry_to_certify_a_proof()
+    {
+        var retry = TimeSpan.FromMilliseconds(100);
+        var rollback = store.RollBackAcknowledgementAsync(platform, delivery, HalProtocol.ProcEnded,
+            () => clock.Now += TimeSpan.FromMinutes(1) - retry / 2, Until);
+        programs.Register("verify", (_, _) => Task.FromResult(0));
+        await Submit(11);
+        await Pin();
+        var path = await Proof();
+        await rollback;
+        await clock.UntilWaiting(clock.Now + retry, Until);
+        clock.Now += retry;
+        Assert.Equal(path, await Return());
+        Assert.True(JsonElement.Parse((await Fact("failed")).Body).GetProperty("interrupted").GetBoolean());
+        await Fresh(path);
+    }
+
     [Theory]
     [InlineData("running", false)]
     [InlineData("passed", false)]

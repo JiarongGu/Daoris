@@ -302,8 +302,9 @@ subsequent facts on the same task and claim.
    `readyToLand` with its checkout and branch.
 
 Delivery and Plugins use [Admission's program runner](../../src/Daoris.Admission/ProgramRunner.cs)
-to supervise workers, acknowledge each Hal exit before waking the writer and drain workers
-at shutdown. The taking group never waits on another service. The [worker](../../src/Daoris.Delivery/Requirements.cs)
+to supervise workers, handle Hal exits and drain workers at shutdown. For Delivery the runner
+acknowledges the exit before waking the writer so a rolled-back proof cannot delay a Stop.
+The taking group never waits on another service. The [worker](../../src/Daoris.Delivery/Requirements.cs)
 retries unpaid calls with fresh deadlines after a recorded failure and backoff. A launch
 can already have changed the proof when its answer goes missing. Treat that loss, a
 running fact without an outcome on replay, an incomplete observation, a write that
@@ -617,7 +618,8 @@ open receipt and revision. A reload that replaces the revision before launch giv
 `runtime.refused@1` with the reason. A new call with a new key goes through the gate again.
 
 The reader keeps taking requests and Hal exit notices while a worker renews the receipt, waits
-for program admission and runs one process in a tracked Hal group. The requested span is five
+for program admission and runs one process in a tracked Hal group. The runner signals the exit
+before acknowledging it so a retry cannot use up the tool's grant. The requested span is five
 minutes. Entering `Stopping` withdraws the request, cancelling waits and ending the group.
 The withdrawn act ends `cancelled` even while the driver is closing. Retry owed work
 before launch and the reply commit. An uncertain start or interrupted take cannot safely launch

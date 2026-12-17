@@ -181,6 +181,12 @@ public sealed class ToolTests : IAsyncLifetime
         Assert.Equal(Verdict.Denied, opened.Verdict);
     }
 
+    TimeSpan ProgramSpan()
+    {
+        var ask = Assert.Single(rig.Record(), m => m.Message.Kind == AdmissionService.Ask);
+        return JsonSerializer.Deserialize<Demand>(ask.Message.Body, JsonSerializerOptions.Web)!.Span!.Value;
+    }
+
     [Fact]
     public async Task The_grant_bounds_a_hung_tool_and_releases_its_group()
     {
@@ -194,8 +200,7 @@ public sealed class ToolTests : IAsyncLifetime
         await using var agent = await Agent("writer");
         var answer = agent.CallAsync(Call("writer"), cancel: until);
         await began.Task.WaitAsync(until);
-        var ask = rig.Record().Single(m => m.Message.Kind == AdmissionService.Ask);
-        rig.Clock.Now += JsonSerializer.Deserialize<Demand>(ask.Message.Body, JsonSerializerOptions.Web)!.Span!.Value;
+        rig.Clock.Now += ProgramSpan();
         Assert.Equal(Refused, (await answer).Reply?.Message.Kind);
         Assert.Equal(0, rig.Processes.Alive);
     }
@@ -272,6 +277,52 @@ public sealed class ToolTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_rolled_back_renewal_keeps_the_same_tool_running_past_the_original_lease()
+    {
+        var lease = AdmissionService.Beat; // Renew before Admission's next sample.
+        plugins = await PluginService.OpenAsync(rig.Plugins, lease, rig.Clock, until);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Processes.Register("picker", async (io, ct) =>
+        {
+            entered.SetResult();
+            await release.Task.WaitAsync(ct);
+            return await Result()(io, ct);
+        });
+        await using var agent = await Agent("writer");
+        var pending = agent.CallAsync(Call("writer"), cancel: until);
+        var expiry = rig.Clock.Now + lease;
+        await entered.Task.WaitAsync(until);
+        await rig.Store.RollBackBatchAsync(rig.Window, () => rig.Clock.Now += lease / 2, until);
+        await rig.Advance(TimeSpan.FromMilliseconds(100), running);
+        await rig.Clock.UntilWaiting(rig.Clock.Now + lease / 2, until);
+        rig.Clock.Now = expiry;
+        release.SetResult();
+        Assert.Equal("picked", (await pending).Reply?.Message.Text);
+        Assert.Single(rig.Record(), m => m.Message.Kind == HalProtocol.Start);
+    }
+
+    [Fact]
+    public async Task A_successful_tool_exit_survives_an_acknowledgement_retry_past_expiry()
+    {
+        var retry = TimeSpan.FromMilliseconds(100);
+        var cleanup = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Store.Wrote = m => { if (m.Message.Kind == HalProtocol.EndGroup) cleanup.TrySetResult(); };
+        var rollback = rig.Store.RollBackAcknowledgementAsync(rig.HalHandle, rig.Plugins, HalProtocol.ProcEnded,
+            () => rig.Clock.Now += ProgramSpan() - retry / 2, until);
+        rig.Processes.Register("picker", Result());
+        await using var agent = await Agent("writer");
+        var pending = agent.CallAsync(Call("writer"), cancel: until);
+        var failed = await rollback;
+        await rig.Clock.UntilWaiting(rig.Clock.Now + retry, until);
+        // Validation precedes cleanup. Its first end may share the failed batch.
+        if (!failed.Messages.Any(m => m.Message.Kind == HalProtocol.EndGroup))
+            await cleanup.Task.WaitAsync(until);
+        rig.Clock.Now += retry;
+        Assert.Equal("picked", (await pending).Reply?.Message.Text);
+    }
+
+    [Fact]
     public async Task A_rolled_back_reply_retries_only_the_reply()
     {
         rig.Processes.Register("picker", Result());
@@ -293,8 +344,7 @@ public sealed class ToolTests : IAsyncLifetime
         await using var agent = await Agent("writer");
         var pending = agent.CallAsync(Call("writer"), cancel: until);
         await rig.Clock.UntilWaiting(rig.Clock.Now + TimeSpan.FromMilliseconds(100), until);
-        var ask = Assert.Single(rig.Record(), m => m.Message.Kind == AdmissionService.Ask);
-        rig.Clock.Now += JsonSerializer.Deserialize<Demand>(ask.Message.Body, JsonSerializerOptions.Web)!.Span!.Value;
+        rig.Clock.Now += ProgramSpan();
         Assert.Equal("picked", (await pending.WaitAsync(TimeSpan.FromSeconds(10))).Reply?.Message.Text);
         Assert.Single(rig.Record(), m => m.Message.Kind == HalProtocol.Start);
     }

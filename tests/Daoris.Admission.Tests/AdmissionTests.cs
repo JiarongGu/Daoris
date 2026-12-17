@@ -11,7 +11,7 @@ public sealed class AdmissionTests : IAsyncLifetime
 {
     readonly FakeClock clock = new();
     readonly MemoryFiles files = new();
-    readonly Record store = new();
+    readonly Kernel.Tests.CommitStore store = new();
     readonly CancellationTokenSource bound = new(TimeSpan.FromSeconds(15));
     Microkernel kernel = null!;
     FakeLoad load = null!;
@@ -23,16 +23,6 @@ public sealed class AdmissionTests : IAsyncLifetime
     Action<string>? cleared;
     readonly Port port = new();
     FakeProcesses programs = null!;
-
-    sealed class Record : Kernel.Tests.CommitStore
-    {
-        public Action<Changes>? Writing;
-        public override void Commit(Changes changes)
-        {
-            Writing?.Invoke(changes);
-            base.Commit(changes);
-        }
-    }
 
     sealed class Port : ILoad
     {

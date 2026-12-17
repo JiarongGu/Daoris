@@ -382,25 +382,14 @@ sealed class Rig : IAsyncDisposable
         public sealed class Busy : Exception;
         public override bool IsTransient(Exception failure) => failure is Busy || base.IsTransient(failure);
 
-        public void FailOnce(string kind, Exception error) => FailOnce(c => c.Messages.Any(m => m.Message.Kind == kind), error);
-
-        public void FailOnce(Func<Changes, bool> matches, Exception error) => Writing = changes =>
-        {
-            if (!matches(changes)) return;
-            Writing = null;
-            throw error;
-        };
-
         public string? Deny { get; init; }
         public Test[] DenyWhen { get; init; } = [];
-        public Action<Changes>? Writing { get; set; }
         public Action<Take>? Taken { get; set; }
         public Action<Stored>? Wrote { get; set; }
         public ConcurrentQueue<Changes> Commits { get; } = new();
 
         public override void Commit(Changes changes)
         {
-            Writing?.Invoke(changes);
             base.Commit(changes);
             Commits.Enqueue(changes);
             foreach (var take in changes.Taken) Taken?.Invoke(take);
