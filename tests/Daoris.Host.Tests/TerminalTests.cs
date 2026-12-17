@@ -29,14 +29,14 @@ public sealed partial class LifetimeTests
     {
         var (window, id) = await TerminalSession("ask");
         var row = "terminal/" + id;
-        var payload = new { text = "tool \"cwd;eprint diagnostic;readline;exit 7\" \"目录/枝 条\"", folder = "/work/other" };
+        var payload = new { text = "tool \"cwd;eprint diagnostic;readline;exit 7\" \"目录/枝 条🌱\"", folder = "/work/other" };
         Assert.Null((await Press(window, row, "run", payload, "one")).Refusal);
         var ask = await window.Asks.ReadAsync(bound.Token);
         var card = Permission.Live(ask);
         Assert.Equal("door.run", card.Action.Key);
         Assert.Equal(id, card.Session);
         Assert.Contains("diagnostic", card.Input);
-        Assert.Contains("目录/枝 条", card.Input);
+        Assert.Contains("目录/枝 条🌱", card.Input);
         Assert.Equal(0, programs.Alive);
         await Press(window, $"ask/{card.Seq}", "answer", new { answer = "once" }, version: ask.Version);
         await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row &&

@@ -192,7 +192,8 @@ awaits interruption. New decided acts then get cut off. Turn end cuts off unsett
 in intent order. Each cut-off warns that the effect is unknown and needs checking before repetition.
 
 The [session terminal](51-surface.md#commands-machine-and-usage-slice-8) publishes the same
-Run act from the session's consumer, with the arguments and working folder as input. The
+Run act from the session's consumer. The approval shows the working folder followed by
+the actual arguments in double quotes, preserving empty arguments and Unicode. The
 session inbox checks the operation key and the current command before resolving a parked
 attempt. Input, end of input and Stop address an existing command directly. Only a new
 Run can need preparation. A refused preparation leaves the session parked and its key

@@ -1,6 +1,4 @@
 using System.Text;
-using System.Text.Encodings.Web;
-using System.Text.Json;
 using System.Threading.Channels;
 using Daoris.Admission;
 using Daoris.Kernel;
@@ -60,7 +58,6 @@ public sealed partial class RuntimeService
 /// release does Runtime take a program ticket. No agent turn or transcript entry is needed.</summary>
 sealed class TerminalCommand
 {
-    static readonly JsonSerializerOptions Approval = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     readonly CancellationTokenSource stop;
     readonly HashSet<string> seen = [];
     readonly Channel<string> lines = Channel.CreateBounded<string>(64);
@@ -116,7 +113,9 @@ sealed class TerminalCommand
             var ct = linked.Token;
             var act = new Message(RuntimeService.Own(ActClass.Run), session.Id)
             {
-                Key = $"terminal/{command.Operation}", Body = JsonSerializer.Serialize(new { argv, folder = session.Folder }, Approval),
+                Key = $"terminal/{command.Operation}",
+                // The card displays plain text. Quote each parsed argument, including empty ones.
+                Body = session.Folder + "\n" + string.Join(" ", argv.Select(arg => $"\"{arg}\"")),
             };
             var answer = await agent.CallAsync(act, cancel: ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
