@@ -35,6 +35,7 @@ public sealed class ViewService : IDisposable
     readonly Dictionary<string, Row> tasks = [];
     Row? settings;
     string? revision;
+    readonly HashSet<string> switchWarnings = [];
     OpenRequest? shown;
     Dictionary<string, Row> sent = [];
     TaskCompletionSource changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -151,13 +152,22 @@ public sealed class ViewService : IDisposable
                 // Startup repeats the listing. Preserve the original evidence
                 // for an unchanged revision just as Map does for registrations.
                 var body = message.Kind == ConfigurationService.Rejected ? default : JsonElement.Parse(message.Body);
-                if (body.ValueKind == JsonValueKind.Object) receipts.Settings(read, body);
+                if (body.ValueKind == JsonValueKind.Object)
+                {
+                    var failures = body.TryGetProperty("switchFailures", out var failed) ? failed.Deserialize<SwitchFailure[]>(Messages.Json)! : [];
+                    switchWarnings.Clear();
+                    switchWarnings.UnionWith(failures.Select(f => f.Reason));
+                    receipts.Settings(read, body, failures);
+                }
+                else if (message.Attrs["switch"] is Value.Text("failed") && message.Text is { } warning)
+                    switchWarnings.Add(warning);
                 var current = body.ValueKind == JsonValueKind.Object && body.TryGetProperty("revision", out var hash) ? hash.GetString() : null;
-                if (current is null || current != revision || message.Kind != ConfigurationService.Loaded)
+                if (current is null || current != revision || message.Kind != ConfigurationService.Loaded || settings?.Text is not null)
                 {
                     revision = current;
+                    var warnings = switchWarnings.Append(message.Text).OfType<string>().Distinct();
                     settings = new("settings", "settings", position, new("views.settings"), settings?.Since ?? at, at,
-                        new(read.Message.Seq, message.Re)) { Acts = ["read", "write"], Text = message.Text };
+                        new(read.Message.Seq, message.Re)) { Acts = ["read", "write"], Text = switchWarnings.Count == 0 ? message.Text : string.Join("\n", warnings) };
                     if (shown is not null) changed.TrySetResult();
                 }
                 if (message.Kind == ConfigurationService.Rejected) return;

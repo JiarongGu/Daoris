@@ -50,7 +50,8 @@ export type Setting = ReturnType<typeof settingsRows>[number];
 export const sourceText = (view: SettingsView) => view.hash ? view.text : '{\n  "version": 1\n}';
 export function change(view: SettingsView, row?: SettingRow, reset = false): Draft {
   const source = sourceText(view);
-  return { scope: view.selected.id, workspace: view.workspace, replaces: view.hash, source, key: row?.key, path: row?.path, reset,
+  return { scope: view.selected.id, workspace: view.workspace, replaces: view.hash, revision: view.revision,
+    source, key: row?.key, path: row?.path, reset,
     text: row ? row.json ?? JSON.stringify(row.effective.value ?? "") : source };
 }
 

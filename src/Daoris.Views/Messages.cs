@@ -47,13 +47,16 @@ public sealed record Permission(long Seq, long Version, string Kind, string Subj
 }
 
 public sealed record Revocation(string Door, long Seq, DateTimeOffset At);
+public sealed record RetainedGrant(string Door, string Session, string Reason);
 public sealed record PermissionReceipt(Permission Card, Words Outcome, string? Text, long? Late, Words? Choice, string? Word, Words? Grant = null)
 {
     public Words? Author { get; init; }
     public DateTimeOffset? AnsweredAt { get; init; }
     public DateTimeOffset? DecidedAt { get; init; }
+    public DateTimeOffset? EndedAt { get; init; }
     public DateTimeOffset? GrantedAt { get; init; }
     public IReadOnlyList<Revocation> Revocations { get; init; } = [];
+    public IReadOnlyList<RetainedGrant> Retained { get; init; } = [];
 }
 
 public sealed record RestartNotice(long Revision, string Text, IReadOnlyList<RestartNotice>? Previous = null);

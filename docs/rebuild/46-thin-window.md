@@ -24,7 +24,8 @@ defaults to five minutes.
    and window state. A second launch activates the first window. Following
    [Orca's profile lock](../entries/orca-index.md#instance-and-profile-locks), hold `host.lock`
    before opening `record.db` and across the gap between stores.
-2. **Store compatibility.** Record version 21 records the asking role, the answer's author
+2. **Store compatibility.** Record version 22 adds the grants retained by live sessions after
+   failed switches and the change that clears each failure. Version 21 records the asking role, the answer's author
    and the approved declarations at load and on grant changes. Version 20 added the account fingerprint to runs and waits
    and the driver's blocking verdict to quota reports. Version 19 added `config.read@1` to the stored
    configuration subscription and `config.rejected@1` to the window watch. Group subscriptions are fixed for
@@ -174,8 +175,8 @@ Stop and Resume replace each other's displayed feedback. Send and Interrupt wait
   reload, refusal or recovery. Only the newest read can supply the [editor](51-surface.md#scoped-settings-slice-2)
   and General. A refused switch shows the reason and keeps the last successful scope and workspace
   for refresh. Language changes update open transcript entries and their evidence in place.
-  Root's write carries the draft's original disk hash and a whole replacement. Permission drafts
-  also carry the revision that supplied the explanation. A settled write reads
+  Every Settings write carries the draft's original disk hash and revision. The editor shows
+  protected sources separately and Configuration restores them from disk when saving. A settled write reads
   the scope again, including when a stale hash beat the watch.
 - **Choose folder** opens one Shenora picker. A new choice can join the open dialog. Only its current
   key retains the result. While waiting, Retry asks for that key again in case the reply was lost.
@@ -234,7 +235,8 @@ the session. Refusal lets the agent continue.
 
 [Receipts](../../src/Daoris.Views/PermissionReceipts.cs) fold the [card and gate endings](40-bus.md#requests-answers-and-notices)
 in either order. A kernel word settles its card. Otherwise show the choice pending rejudgment.
-An interrupted window take can lead to a fresh card. Ending the old card leaves the new card's gate link intact.
+An interrupted window take can lead to a fresh card. Show the old card's own ending time and
+kernel word. Only a gate ending supplies the verdict time. The new card keeps its gate link.
 If restart interrupts the gate after Always, show the choice and the gate ending with
 [no recorded grant effect](39-configuration.md#asks-and-always).
 Show the actual verdict, including another ask or denial after Once. The separate grant records scope

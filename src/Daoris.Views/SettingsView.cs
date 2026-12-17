@@ -12,10 +12,8 @@ public sealed record SettingsView(ScopeChoice Selected, string? Workspace, IRead
     IReadOnlyDictionary<string, string> Problems, GeneralSettings General, IReadOnlyList<RoleCast> Casts, string Revision,
     RolePermissions? Permissions, IReadOnlyList<SettingRow> Rows)
 {
-    static readonly JsonSerializerOptions indented = new()
-    {
-        WriteIndented = true, NewLine = "\n", Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-    };
+    public IReadOnlyList<SettingValue> Excluded { get; init; } = [];
+    public bool RepairAtSource { get; init; }
 
     // Assemble the whole replacement from the draft's own base, never the
     // latest read. Avoid rounding numbers in untouched schemas in JavaScript.
@@ -48,14 +46,16 @@ public sealed record SettingsView(ScopeChoice Selected, string? Workspace, IRead
                 door["input"] = JsonNode.Parse(input, documentOptions: strict);
             node[keys[^1]] = value;
         }
-        return root.ToJsonString(indented);
+        return SettingsEditor.Format(root);
     }
 
     public static SettingsView Read(string body)
     {
         var read = ScopeReading.FromBody(body);
-        return new(read.Selected, read.Workspace, read.Scopes, read.Workspaces, read.Text, read.Hash, read.ActiveHash,
+        var editable = SettingsEditor.Read(read.Selected.File, read.Text);
+        return new(read.Selected, read.Workspace, read.Scopes, read.Workspaces, editable.Text, read.Hash, read.ActiveHash,
             read.Problems, read.General, read.Casts, read.Revision, read.Permissions, [.. read.Settings.Select(s => new SettingRow(s.Key, s.Path, s.Effective,
-                [.. s.Declarations.Where(d => d.Effect != Contribution.Sets)], s.Modified, s.Additive, s.Json, s.Choices))]);
+                [.. s.Declarations.Where(d => d.Effect != Contribution.Sets)], s.Modified, s.Additive, s.Json, s.Choices))])
+            { Excluded = editable.Excluded, RepairAtSource = editable.RepairAtSource };
     }
 }

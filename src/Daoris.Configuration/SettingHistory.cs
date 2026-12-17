@@ -134,8 +134,10 @@ sealed class SettingHistory(ScopeChoice selected, Dictionary<string, JsonElement
     {
         foreach (var (path, history) in declarations.Values)
         {
-            var writable = !selected.Grants && (path[0] != "accounts" || Personal);
             var entries = history.Entries;
+            var writable = !selected.Grants && (path[0] != "accounts" || Personal)
+                && path[0] is not ("outsideRules" or "repositoryFolder")
+                && !(path[0] == "plugins" && entries.Any(e => e.Value.TryGetProperty("rules", out _)));
             yield return path[0] switch
             {
                 "outsideRules" => history.Resolve(path, writable,

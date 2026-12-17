@@ -60,6 +60,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
   const always = { key: "always", args: { scope: handBack ? "machine" : "garden" } };
   const settled = (choice: Words) => ({
     revocations: [],
+    retained: [],
     outcome: { key: choice.key === "refuse" ? "views.declined" : "views.allowedOnce" },
     grant: choice.key === "always" ? { key: "views.allowedAlways", args: choice.args } : undefined,
   });
@@ -88,7 +89,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
   };
   let receipts: PermissionReceipt[] = ["pending", "receipt", "denied", "reduced", "late", "expired", "hand-back-refused", "hand-back-allowed"].includes(state) ? [{
       card: closedCard, choice: expired ? undefined : choice, late: state === "late" ? 33 : undefined,
-      ...(expired || pending ? { revocations: [], outcome: { key: expired ? "views.ended" : "views.pending" } }
+      ...(expired || pending ? { revocations: [], retained: [], outcome: { key: expired ? "views.ended" : "views.pending" } }
         : settled(state === "reduced" ? { key: "once" } : choice)),
       word: expired ? "kernel.timed_out" : undefined,
       text: state === "denied" ? "Check the dates first." : state === "reduced" ? "The scope changed during approval. Allowed once." : undefined,
@@ -351,7 +352,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
         text: JSON.stringify({ version: 1, defaults: { instructions: rejected ? false : instructions },
           general: personal ? { theme: general.theme } : undefined }, null, 2),
         hash: "current", activeHash: rejected ? "earlier" : "current",
-        rows, permissions, revision: "current",
+        rows, permissions, revision: "current", excluded: [], repairAtSource: false,
       } };
     }
     if (verb === "write") return { ...ok, inForce: true, outcome: { key: "settings.saved" } };

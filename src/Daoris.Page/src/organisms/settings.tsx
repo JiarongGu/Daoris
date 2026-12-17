@@ -94,7 +94,7 @@ export function SettingDraft({ store, view, item, close, children }: {
   const draft = actions.draft("settings");
   const busy = actions.busy("settings", "write");
   const conflict = draft.replaces !== view.hash;
-  const changed = draft.revision !== undefined && draft.revision !== view.revision;
+  const changed = draft.revision !== view.revision;
   const edit = (text: string) => actions.edit("settings", { text });
   const role: RoleCast | undefined = useMemo(() => draft.kind === "cast" ? JSON.parse(draft.text) : undefined, [draft.kind, draft.text]);
   const missing = role && [role.cast, ...role.next].some(c => !c.provider || !c.model?.trim());
@@ -108,12 +108,19 @@ export function SettingDraft({ store, view, item, close, children }: {
   return <Box layout="panel" tone="accent" data="draft">
     <Text tone="strong">{ui("settings.draft")} · {item?.title ?? draft.key ?? scopeName(view.selected)}</Text>
     {children ?? (role ? <Casting value={role} store={store} verdicts={verdicts}
-      edit={value => edit(JSON.stringify(value))} /> : draft.revision ? <PermissionDraft draft={draft} edit={edit} />
+      edit={value => edit(JSON.stringify(value))} /> : draft.kind ? <PermissionDraft draft={draft} edit={edit} />
       : draft.reset ? <Text>{ui("settings.remove")}</Text>
       : item?.choices ? <Choice label={item.title} options={item.choices} display={optionLabel}
         value={String(JSON.parse(draft.text))} edit={value => edit(choiceJson(item.row.key, value))} />
       : <>
         <Text tone="muted">{ui(draft.path ? "settings.json" : "settings.file")}</Text>
+        {!draft.path && view.excluded.length > 0 && <Box layout="stack">
+          <Text tone="warning">{ui("settings.excluded")}</Text>
+          {view.excluded.map(({ file, path, value }) => <Box key={path}>
+            <Text tone="caption">{file} · {path}</Text>
+            <Paragraph lines>{value}</Paragraph>
+          </Box>)}
+        </Box>}
         <Field multiline lines={draft.path ? 3 : 9} label={draft.path ? ui("settings.json") : ui("settings.file")} value={draft.text} edit={edit} />
       </>)}
     {missing && <Text tone="warning">{ui("roles.resolve")}</Text>}
@@ -121,7 +128,7 @@ export function SettingDraft({ store, view, item, close, children }: {
       <Text tone="notice">{ui("settings.conflict")}</Text>
       <Text tone="strong">{ui(view.hash ? "settings.disk" : "settings.missing")}</Text>
       <Paragraph lines>{view.text}</Paragraph>
-      {!changed && <Button disabled={busy} onClick={() => actions.edit("settings", { replaces: view.hash, source: sourceText(view) })}>
+      {!changed && !view.repairAtSource && <Button disabled={busy} onClick={() => actions.edit("settings", { replaces: view.hash, source: sourceText(view) })}>
         {ui(draft.path ? "settings.rebase" : "settings.replace")}
       </Button>}
     </Box>}

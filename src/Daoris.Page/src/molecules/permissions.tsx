@@ -35,6 +35,7 @@ function Details({ card, receipt }: { card: Permission; receipt?: PermissionRece
       [ui("choice"), receipt?.choice && say(receipt.choice)],
       [ui("permissions.answered"), receipt?.answeredAt && <>{receipt.author && say(receipt.author)} <Time iso={receipt.answeredAt} /></>],
       [ui("permissions.verdict"), receipt?.decidedAt && <>{say(receipt.outcome)} · <Time iso={receipt.decidedAt} /></>],
+      [ui("permissions.ended"), receipt?.endedAt && <Time iso={receipt.endedAt} />],
       [ui("settings.grants"), receipt?.grantedAt && <Time iso={receipt.grantedAt} />],
       [ui("end"), receipt?.word],
       [ui("deadline"), card.deadline && <Time iso={card.deadline} />],
@@ -86,6 +87,9 @@ export function Ask({ card, actions }: { card: Permission; actions: Actions }) {
 export function Receipt({ receipt }: { receipt: PermissionReceipt }) {
   return <Box layout="stack">
     <Details card={receipt.card} receipt={receipt} />
+    {receipt.retained.map((item, i) => <Text key={i} tone="warning">
+      {ui("permissions.retained")} · {item.door} · {ui("sessionId")} {item.session} · {item.reason}
+    </Text>)}
     {receipt.revocations.map(item => <Text key={item.door} tone="warning">
       {ui("permissions.revoked")} · {item.door} · #{item.seq} · <Time iso={item.at} />
     </Text>)}

@@ -9,8 +9,11 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 - In Settings → Permissions, choose a scope and role, edit doors and answer times, and grant or
   revoke standing access. Explain a request to see the deciding rules and their sources. Permission
-  history shows who answered, when, the verdict and each grant or revocation. Record version 21
-  adds the evidence for this history. Purge an incompatible home before opening it with this build.
+  history distinguishes an interrupted card from a gate verdict and shows who answered and when.
+  A removed grant stays marked effective for any session still using it, with the reason.
+  Settings refuses stale drafts across scopes. Change outside references and plugin rules at their
+  source. Record version 22 adds live switch evidence to version 21's approval history.
+  Purge an incompatible home before opening it with this build.
 
 - Add and sign in to Codex and Claude accounts in Settings. Cancel a login, check available
   models and see each account's reported limits in the status bar. Cast a role to a provider,

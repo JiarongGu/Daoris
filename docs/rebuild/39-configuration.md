@@ -165,16 +165,22 @@ actors. The kernel gives each consumer an id and records its parent and attribut
 - **Who changes them.** Root (the window), or a role the settings give `config.write@1` (an `own` rule on it, or `full`'s
   allow of everything else where no door refuses it), sends it: the file by its scope's name (`scope`: `machine`,
   `workspaces/w`, or `machine.grants` for the grants beside it), the hash of the file's bytes it replaces (`replaces`,
-  empty for a file that does not exist yet) and the file's whole text as its body. A permission
-  draft includes `revision` from the read. A different revision in force refuses the write with
+  empty for a file that does not exist yet) and the proposed text as its body. The window marks
+  every Settings write with `editor=settings` and requires the draft's original `revision`.
+  A different revision in force refuses the write with
   `currentRevision` even if the selected file still has that hash. The gate judges the sender, and
   nothing else does. The hash is checked against the file on disk now, not the one in force, so an edit on disk before
   the write is not overwritten, one the watch has yet to report or one that does not parse; a save that lands between
   the check and the write is lost. A stale hash is refused `config.refused@1` with a sentence naming the file's hash
-  now. Invalid text, unreadable outside files and conflicting extensions give the reader's reason before writing. Otherwise the
+  now. For Settings, [the editor](../../src/Daoris.Configuration/SettingsEditor.cs) leaves
+  `outsideRules`, `repositoryFolder` and each plugin's `rules` out of the draft. After the hash
+  check Configuration restores those fields from disk. It refuses attempts to insert them or
+  remove a plugin whose rules must be kept. Other writers supply the whole file.
+  Invalid text, unreadable outside files and conflicting extensions give the reader's reason before writing. Otherwise the
   file is written whole through the lease and configuration reloads, its cause the write and its sender, answering
   `config.written@1` with the revision then in force. `inForce` requires a successful reload with the
-  submitted bytes active for that file. A write whose reload cannot read is on disk only until a reload
+  written bytes active for that file. Session switches are reported separately.
+  A write whose reload cannot read is on disk only until a reload
   reads (A change while running). A grants file a write names is read in the grants'
   shape, and such a write is how the window undoes an "always": a scope's own file is read before its grants, so no
   cell there takes a matching grant back. An "always" merges into the grants file on disk, retaining
@@ -419,8 +425,10 @@ A reload that fails partway leaves every session on one set. The new set is regi
 switch is one verb, so a session is on its old set until its switch is admitted and on the new from then. A step that
 fails before the switch leaves its session as it was, on its old set (the set it registered judges no one, as at a
 prepare). A failed retirement leaves the session on the new set. Either failure produces
-`config.rejected@1` with the session, reason and effective profile. Later prepares resolve from the files
-in force. The next reload retries a failed switch because the session still carries the old revision.
+`config.rejected@1` with the session, reason and effective profile. A failed switch carries
+`switch=failed` so the window can keep all affected sessions visible while it awaits the listing.
+Later prepares resolve from the files in force. The next reload retries a failed switch because
+the session still carries the old revision.
 A switch refused because the session's consumer ended (a session may end itself) is told as any other; the
 session is forgotten at its release, which finds the consumer ended. Rejected: undoing the sessions already switched
 when a later one fails, which adds steps that can fail and leaves the new settings in force for no one; and stopping
@@ -496,19 +504,25 @@ offered answer and scope pairs to draw buttons and judge a press. An absent choi
 `config.loaded@1`, told at each start, carries each file in force by its name and the SHA-256 of its bytes (`files`),
 the revision (the SHA-256 of `files` as told) and the full `repositories` list with name, folder, line
 and workspace. A valid registration remains visible when an unreadable checkout blocks its scope.
-At load and whenever a grants file changes, `grants` lists every stored approval by scope, role,
-door and approved kind and type. Views follows the exact approvals on a card from `config.grant@1`
-until that listing first omits or replaces each one. A shadowed or ignored approval remains listed.
+At load, on a grants file change and when failed switches change, `grants` lists every stored
+approval by scope, role, door and approved kind and type. A shadowed or ignored approval remains listed.
+Each change also reports `switchFailures` from the live attempts. Each failure names the session,
+the reason and the exact grants that supplied allows in its installed profile. A successful switch
+uses the current listing, so only an older profile can still carry a removed grant. A retry at the
+same revision, a consumer's release or a new attempt can clear the failure without a file edit.
+Views follows each approval on a card from `config.grant@1` until it leaves both the stored list
+and the rules in force for every session. History records the change that first confirms both.
 A removal between runs first appears at the next load. A later approval leaves the earlier revocation intact.
 Each outside hash is keyed by
 `outside/<scope>/<absolute path>` so two repositories can hold different snapshots of the
 same file. The listing also includes scope files held in refusal at start. A rejected change keeps the last good
 snapshot where it still fits. Clearing a file or folder refusal also produces `config.changed@1`,
 even if the edit restored the exact earlier bytes and `changed` is empty.
-`config.changed@1` carries the same, the cause (`cause`, an object whose `is`
-names it: `edit`, an edit on disk; `write`, a write, with `by`, its sender's consumer id; `grant`, an "always", with
-`ask`, the `gate.ask`'s seq) and each file that differs from what was last told (`changed`, its text by its name
-for settings, hash for outside files and null for one that left). The consumer's attributes name its profile, at its open and at each switch, and the prepare reply names the
+`config.changed@1` identifies the cause in `cause.is`. An edit on disk gives `edit`. A `write`
+names the sender's consumer id in `by`. A `grant` names the `gate.ask` sequence in `ask`.
+A release or new attempt that clears a failed switch gives `session`. The `changed` map carries
+the text of each changed settings file, the hash of each changed outside file and null for each
+removed file. The consumer's attributes name its profile at open and at each switch. The prepare reply names the
 profile and the revision too, so the record says which settings a session ran under and when they changed; a rejection,
 an ask, its answer and its grant are linked by what each follows from: `config.ask@1` follows from its `gate.ask`, the
 window's answer from `config.ask@1`, and a grant's cause names the `gate.ask`.

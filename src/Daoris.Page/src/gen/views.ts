@@ -120,10 +120,12 @@ export interface RolePreview {
 export interface SettingsView {
   activeHash: string;
   casts: RoleCast[];
+  excluded: SettingValue[];
   general: GeneralSettings;
   hash: string;
   permissions?: RolePermissions;
   problems: Record<string, string>;
+  repairAtSource: boolean;
   revision: string;
   rows: SettingRow[];
   scopes: ScopeGroup[];
@@ -398,10 +400,12 @@ export interface PermissionReceipt {
   card: Permission;
   choice?: Words;
   decidedAt?: string;
+  endedAt?: string;
   grant?: Words;
   grantedAt?: string;
   late?: number;
   outcome: Words;
+  retained: RetainedGrant[];
   revocations: Revocation[];
   text?: string;
   word?: string;
@@ -705,6 +709,12 @@ export interface AccountView {
   readAt?: string;
   ready: boolean;
   usage: UsageWindow[];
+}
+
+export interface RetainedGrant {
+  door: string;
+  reason: string;
+  session: string;
 }
 
 export interface Revocation {

@@ -208,15 +208,16 @@ public sealed partial record SettingsFile(Scope Scope, bool Grants, Block Defaul
     }
 
     /// <summary>A write's text for a file, by its name under Daoris's home, as the file will be read, checked against the file's bytes now (none where there
-    /// is no file): refused where the hash it replaces is not theirs (empty for no file), with a sentence naming theirs, then where it does not read.</summary>
-    public static SettingsFile Replacing(Services services, string text, string file, string replaces, byte[]? now)
+    /// is no file). Check the hash before restoring the editor's protected sources. Return the validated file and the exact text to write.</summary>
+    public static (SettingsFile File, string Text) Replacing(Services services, string text, string file, string replaces, byte[]? now, bool editor = false)
     {
         var current = now is null ? "" : Hashes.Of(now);
         if (replaces != current)
             throw new InvalidOperationException($"{file} is refused: it replaces {(replaces == "" ? "no file" : replaces)}, where {(current == ""
                 ? "there is no file now" : $"the file's hash now is {current}")}");
         var (scope, grants) = Scope.Of(file)!.Value;
-        return Read(services, Encoding.UTF8.GetBytes(text), scope, grants);
+        if (editor) text = SettingsEditor.Restore(file, text, now);
+        return (Read(services, Encoding.UTF8.GetBytes(text), scope, grants), text);
     }
 
     /// <summary>Why the file is refused beside the others, none where it is not: a queue it declares that one of them declares with another kind, since a

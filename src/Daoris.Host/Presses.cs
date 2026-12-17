@@ -24,10 +24,10 @@ static class Presses
             kind = ConfigurationService.ReadScope;
             if (press.Verb == "write")
             {
-                if (press.Field("scope") is not { } scope || press.Field("replaces") is not { } replaces) return Reject("views.invalid");
+                if (press.Field("scope") is not { } scope || press.Field("replaces") is not { } replaces ||
+                    press.Field("revision") is not { Length: > 0 } revision) return Reject("views.invalid");
                 kind = ConfigurationService.Write;
-                attrs = attrs.With("scope", scope).With("replaces", replaces);
-                if (press.Field("revision") is { } revision) attrs = attrs.With("revision", revision);
+                attrs = attrs.With("scope", scope).With("replaces", replaces).With("revision", revision).With("editor", "settings");
                 try { body = SettingsView.Replacement(press); }
                 catch (JsonException e) { return (null, PressReply.Denied("settings.invalidJson", e.Message)); }
             }

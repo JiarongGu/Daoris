@@ -30,20 +30,27 @@ sealed class PermissionReceipts
             .Concat(tail ?? []).Select(id => rows[id]).OrderByDescending(r => r.Evidence.Seq);
     }
 
-    public void Settings(Read read, JsonElement body)
+    public void Settings(Read read, JsonElement body, SwitchFailure[] failures)
     {
         if (standing.Count == 0 || !body.TryGetProperty("grants", out var grants)) return;
         var now = grants.Deserialize<HashSet<StandingGrant>>(Messages.Json)!;
-        foreach (var key in standing.Keys.Where(k => !now.Contains(k)).ToArray())
+        var held = failures.SelectMany(f => f.Grants.Select(g => (Grant: g, Failure: f)))
+            .ToLookup(p => p.Grant, p => new RetainedGrant(p.Grant.Door, p.Failure.Session, p.Failure.Reason));
+        foreach (var (key, ids) in standing)
         {
-            foreach (var id in standing[key])
+            var removed = !now.Contains(key);
+            var retained = removed ? held[key].ToArray() : [];
+            var ended = removed && retained.Length == 0;
+            foreach (var id in ids)
             {
                 var row = rows[id];
                 var receipt = row.Receipt!;
-                var revoked = new Revocation(key.Door, read.Message.Seq, read.Message.At);
-                rows[id] = row with { Version = read.Pos, Receipt = receipt with { Revocations = [.. receipt.Revocations, revoked] } };
+                if (!ended && receipt.Retained.Where(r => r.Door == key.Door).SequenceEqual(retained)) continue;
+                var updated = receipt with { Retained = [.. receipt.Retained.Where(r => r.Door != key.Door), .. retained] };
+                if (ended) updated = updated with { Revocations = [.. receipt.Revocations, new(key.Door, read.Message.Seq, read.Message.At)] };
+                rows[id] = row with { Version = read.Pos, Receipt = updated };
             }
-            standing.Remove(key);
+            if (ended) standing.Remove(key);
         }
     }
 
@@ -86,7 +93,7 @@ sealed class PermissionReceipts
             if (message.Body.Length > 0)
             {
                 Unlink(card);
-                receipt = receipt with { Outcome = new("views.ended"), Word = message.Body, DecidedAt = read.Message.At };
+                receipt = receipt with { Outcome = new("views.ended"), Word = message.Body, EndedAt = read.Message.At };
             }
             else if (early.Remove(gate, out var end)) receipt = Resolve(receipt, end);
         }

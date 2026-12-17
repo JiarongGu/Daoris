@@ -142,6 +142,20 @@ sealed record Session(string Role, Place Place, Attrs Attrs, bool Ruled, Given G
     public long Consumer => Given.Consumer!.Value;
     public string Profile => Given.ProfileHash;
     public ImmutableSortedDictionary<string, Door> Doors { get; init; } = Given.Doors;
+    public ImmutableArray<StandingGrant> Grants { get; init; } = [];
+    public string? SwitchError { get; set; }
+
+    // Keep the winning origins with the installed rules. A later read can no longer
+    // tell which scope granted an allow, or distinguish it from an ordinary allow.
+    public Session WithRules(Profile profile)
+    {
+        var grants = new List<StandingGrant>();
+        foreach (var (name, door) in profile.Doors)
+            if (door.Cell == Cell.Allow && profile.Origins.TryGetValue($"doors.{name}", out var source)
+                && Scope.Of(source.File) is ({ } scope, true))
+                grants.Add(new(scope.Name, Role, name, door.Permission));
+        return this with { Doors = profile.Doors, Grants = [.. grants], SwitchError = null };
+    }
 }
 
 /// <summary>The sessions configuration prepares (note 39), each by its session's id and attempt: a consumer can stay across a move, with the
@@ -152,6 +166,10 @@ sealed record Session(string Role, Place Place, Attrs Attrs, bool Ruled, Given G
 sealed class Sessions(Handle handle, TimeSpan lease)
 {
     readonly Dictionary<Key, Session> live = [];
+
+    // Only sessions left on older profiles can still hold a grant absent from the listing.
+    public SwitchFailure[] Failures => [.. live.Where(p => p.Value.SwitchError is not null)
+        .Select(p => new SwitchFailure(p.Key.Session, p.Value.SwitchError!, p.Value.Grants))];
 
     /// <summary>Each registered profile's set: the id the kernel gave its first rule, and its doors in their rules' order, so a rule an ask names maps back to
     /// its door.</summary>
@@ -241,12 +259,18 @@ sealed class Sessions(Handle handle, TimeSpan lease)
             try
             {
                 if (Plans.Switch(live, key, settings, revision) is { } plan) await CarryAsync(key, plan).ConfigureAwait(false);
+                else live[key].SwitchError = null;
             }
             catch (Exception e)
             {
+                var installed = live[key];
+                var why = $"session {key.Session}'s settings are not all in force: {e.Message}; it is judged by profile {installed.Profile}";
+                // Retirement can fail after the switch. Only the installed profile judges the next act.
+                var failed = installed.Given.Revision != revision;
+                if (failed) installed.SwitchError = why;
                 await handle.SendAdmittedAsync(new Message(ConfigurationService.Rejected, key.Session)
                 {
-                    Text = $"session {key.Session}'s settings are not all in force: {e.Message}; it is judged by profile {live[key].Profile}",
+                    Text = why, Attrs = failed ? Attrs.None.With("switch", "failed") : Attrs.None,
                 }).ConfigureAwait(false);
             }
     }

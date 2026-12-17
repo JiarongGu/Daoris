@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef } from "react";
 import type { Draft } from "../core/press.ts";
-import { change, settingsRows, type Setting } from "../core/settings.ts";
+import { change, settingsRows } from "../core/settings.ts";
 import type { Store } from "../core/store.ts";
 import { ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
@@ -40,18 +40,14 @@ export function Settings({ store }: { store: Store }) {
       focus.current = undefined;
     }
   }, [editing, draft.scope, view?.selected.id]);
-  const edit = (item?: Setting, reset = false) => {
-    if (!view || editing) return;
-    focus.current = item?.target ?? "file";
-    actions.edit("settings", change(view, item?.row, reset));
+  const edit = (draft: Draft, target?: string) => {
+    focus.current = target ?? panel;
+    actions.edit("settings", draft);
   };
   const items = panel === "permissions" ? [] : settingsRows(view, query).filter(i => !panel ||
     (panel === "accounts" ? i.row.key.startsWith("accounts.") : /^(roles|defaults)\./.test(i.row.key)));
   const stale = !!view && view.hash !== view.activeHash;
-  const start = editing || stale || (view?.selected.grants && panel !== "permissions") ? undefined : (draft: Draft, target?: string) => {
-    focus.current = target ?? panel;
-    actions.edit("settings", draft);
-  };
+  const start = editing || stale || (view?.selected.grants && panel !== "permissions") ? undefined : edit;
   const problems = Object.entries(view?.problems ?? {});
   const notice = rows.get("settings")?.text;
   return <Box scroll reference={area} onKeyDown={event => {
@@ -81,9 +77,10 @@ export function Settings({ store }: { store: Store }) {
         : <ScopeTabs store={store} view={view}>
           <Box layout="split">
             <Text tone="muted">{view.selected.file}</Text>
-            <Button command="file" disabled={editing} onClick={() => edit()}>{ui("settings.file")}</Button>
+            <Button command="file" disabled={editing || view.repairAtSource} onClick={() => edit(change(view), "file")}>{ui("settings.file")}</Button>
           </Box>
-          {stale && <Text tone="warning">{ui("settings.stale")} {ui("settings.repair")}</Text>}
+          {view.repairAtSource ? <Text tone="warning">{ui("settings.repairAtSource")}</Text>
+            : stale && <Text tone="warning">{ui("settings.stale")} {ui("settings.repair")}</Text>}
           <SettingDraft store={store} view={view} item={editing && !draft.kind ? settingsRows(view, "").find(i => i.row.key === draft.key) : undefined}
             close={() => actions.discardSetting()}>
             {draft.kind === "accounts" ? <AccountDraft home={draft.provider!} text={draft.text}
@@ -97,7 +94,7 @@ export function Settings({ store }: { store: Store }) {
           {!items.length && !panel && <Paragraph tone="soft">{ui("noResults")}</Paragraph>}
           {items.map((item, index) => <Fragment key={item.target}>
             {item.group !== items[index - 1]?.group && <Heading>{item.group}</Heading>}
-            <SettingItem item={item} locked={editing || stale} edit={reset => edit(item, reset)} />
+            <SettingItem item={item} locked={editing || stale} edit={reset => edit(change(view, item.row, reset), item.target)} />
           </Fragment>)}
         </ScopeTabs>}
     </Box>

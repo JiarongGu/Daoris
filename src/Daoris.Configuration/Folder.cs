@@ -56,6 +56,8 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
 
     /// <summary>Each file as last told, by the SHA-256 of its bytes.</summary>
     IReadOnlyDictionary<string, string> told = ImmutableSortedDictionary<string, string>.Empty;
+    SwitchFailure[] failures = [];
+    public bool HasFailedSwitches => failures.Length > 0;
 
     /// <summary>The files in force as told: each by its name and the SHA-256 of its bytes.</summary>
     string listing = "{}";
@@ -210,15 +212,22 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
 
     /// <summary>Report changed files and cleared refusals. Return whether files actually changed,
     /// so a recovery alone cannot spend a pending write's cause.</summary>
-    public async Task<bool> TellChangedAsync(string cause)
+    public async Task<bool> TellChangedAsync(string cause, SwitchFailure[] currentFailures)
     {
         var changed = new SortedDictionary<string, string?>(StringComparer.Ordinal);
         var now = Hashed;
         foreach (var name in now.Keys.Union(told.Keys))
             if (now.GetValueOrDefault(name) != told.GetValueOrDefault(name)) changed[name] = inForce.GetValueOrDefault(name).Text ?? now.GetValueOrDefault(name);
-        if (changed.Count > 0 || recovered) await TellAsync(ConfigurationService.Changed,
-            $$""","cause":{{cause}},"changed":{{JsonSerializer.Serialize(changed)}}""",
-            changed.Keys.Any(key => Scope.Of(key)?.Grants == true)).ConfigureAwait(false);
+        // A successful retry or release can end the last live grant without changing a file.
+        var switched = !failures.SequenceEqual(currentFailures);
+        if (changed.Count > 0 || recovered || switched)
+        {
+            await TellAsync(ConfigurationService.Changed,
+                $$""","cause":{{cause}},"changed":{{JsonSerializer.Serialize(changed)}},"switchFailures":{{JsonSerializer.Serialize(currentFailures, Given.Wire)}}""",
+                switched || changed.Keys.Any(key => Scope.Of(key)?.Grants == true)).ConfigureAwait(false);
+            failures = currentFailures;
+            recovered = false;
+        }
         return changed.Count > 0;
     }
 

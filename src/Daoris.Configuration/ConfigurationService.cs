@@ -28,7 +28,8 @@ public sealed class ConfigurationService
     public const string ReadScope = "config.read@1", ScopeRead = "config.scope@1";
     /// <summary>The window's and the assistant's requests, which the gate alone judges, and their answers: a write carries the file it writes by its scope's
     /// name (`scope`, with `.grants` after it for the grants), the hash of the file's bytes it replaces (`replaces`, empty or absent for no file) and the
-    /// file's whole text as its body, answered written, its body the revision then in force (`revision`) and whether the write is in force (`inForce`); an
+    /// proposed text as its body. Settings supplies its revision and omits protected sources. Written gives the revision
+    /// then in force (`revision`) and whether the file is active (`inForce`). An
     /// explain carries the role, place, requested cast and exclusions of a prepare, answered explained, its body <see cref="Given"/>.</summary>
     public const string Write = "config.write@1", Explain = "config.explain@1", Written = "config.written@1", Explained = "config.explained@1";
     static readonly Dictionary<string, Func<ConfigurationService, Read, Task>> handlers = new()
@@ -176,7 +177,13 @@ public sealed class ConfigurationService
                             try
                             {
                                 if (taken.Request && taken.Message.Message.Kind == Kinds.Ask) asks.Add(AskAsync(taken));
-                                else await Quietly(ServeAsync(taken)).ConfigureAwait(false);
+                                else
+                                {
+                                    await Quietly(ServeAsync(taken)).ConfigureAwait(false);
+                                    // Releasing a consumer or reusing it for the next attempt can retire stale rules.
+                                    if (settings.HasFailedSwitches && taken.Message.Message.Kind is Release or Prepare)
+                                        await Quietly(settings.TellChangedAsync("""{"is":"session"}""", sessions.Failures)).ConfigureAwait(false);
+                                }
                             }
                             finally { state.Release(); }
                         }
@@ -250,15 +257,17 @@ public sealed class ConfigurationService
             await handle.Acknowledge(read.Receipt, stale).ConfigureAwait(false);
             return;
         }
-        string name;
+        string name, text;
         try
         {
             name = Scope.Named(Sessions.Text(m, "scope"));
-            var file = SettingsFile.Replacing(settings.Services, m.Body, name, Sessions.Text(m, "replaces") ?? "", await settings.OnDiskAsync(name).ConfigureAwait(false));
+            var (file, replacement) = SettingsFile.Replacing(settings.Services, m.Body, name, Sessions.Text(m, "replaces") ?? "",
+                await settings.OnDiskAsync(name).ConfigureAwait(false), Sessions.Text(m, "editor") == "settings");
+            text = replacement;
             using var cancel = CancellationTokenSource.CreateLinkedTokenSource(read.Ended, closing.Token);
             await settings.ExtendAsync(file, settings.Files.Where(f => f.Name != name && f.Scope.Depth <= file.Scope.Depth), cancel.Token).ConfigureAwait(false);
             cancel.Token.ThrowIfCancellationRequested();
-            await settings.WriteAsync(name, m.Body).ConfigureAwait(false);
+            await settings.WriteAsync(name, text).ConfigureAwait(false);
         }
         catch (Exception e)
         {
@@ -266,7 +275,7 @@ public sealed class ConfigurationService
             return;
         }
         var inForce = await ReloadAsync($$"""{"is":"write","by":{{read.Message.From}}}""").ConfigureAwait(false)
-            && settings.ActiveHash(name) == Hashes.Of(System.Text.Encoding.UTF8.GetBytes(m.Body));
+            && settings.ActiveHash(name) == Hashes.Of(System.Text.Encoding.UTF8.GetBytes(text));
         await handle.Acknowledge(read.Receipt, new Message(Written, m.Subject)
         {
             Body = JsonSerializer.Serialize(new { revision = settings.Revision, inForce }),
@@ -440,7 +449,7 @@ public sealed class ConfigurationService
             apply();
             await sessions.DeclareAsync(settings.Files).ConfigureAwait(false);
             await sessions.ReloadAsync(settings.Files, settings.Revision).ConfigureAwait(false);
-            if (await settings.TellChangedAsync(kept ?? cause).ConfigureAwait(false)) kept = null;
+            if (await settings.TellChangedAsync(kept ?? cause, sessions.Failures).ConfigureAwait(false)) kept = null;
         }
         finally { state.Release(); }
         return true;

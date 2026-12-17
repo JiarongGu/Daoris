@@ -71,7 +71,7 @@ static class Plans
             return new([new Step.Switch(child), new Step.Keep(new(at.Role, at.Place, child, false, given, profile.Selected))]);
         }
         var attrs = Agent(given, key.Session, at.Role, at.Place);
-        var keep = new Step.Keep(new(at.Role, at.Place, attrs, !rules.IsEmpty, given, profile.Selected) { Doors = profile.Doors });
+        var keep = new Step.Keep(new Session(at.Role, at.Place, attrs, !rules.IsEmpty, given, profile.Selected).WithRules(profile));
         var joins = profile.Queues.Keys.Select(q => new Step.Join(q, queues.GetValueOrDefault(q).Refused));
         if (reuse is not null)
         {
@@ -94,8 +94,8 @@ static class Plans
         var profile = Profile.Reload(settings, was);
         if (profile.Refusal is { } reason) throw new InvalidOperationException(reason);
         var rules = Compiler.Compile(profile);
-        var now = was with { Attrs = was.Attrs.With("profile", profile.ProfileHash).With("revision", revision), Ruled = !rules.IsEmpty,
-            Given = ForRun(was.Consumer, profile, revision), Doors = profile.Doors };
+        var now = was.WithRules(profile) with { Attrs = was.Attrs.With("profile", profile.ProfileHash).With("revision", revision), Ruled = !rules.IsEmpty,
+            Given = ForRun(was.Consumer, profile, revision) };
         var switches = now.Profile != was.Profile;
         return new([.. Registers(live, profile, rules), new Step.Switch(now.Attrs), new Step.Keep(now),
             .. If(switches, Retires(live, key))]);

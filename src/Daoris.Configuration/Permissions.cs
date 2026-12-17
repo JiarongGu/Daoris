@@ -1,9 +1,11 @@
+using System.Collections.Immutable;
 using Daoris.Kernel;
 using Daoris.Runtime.Protocol;
 
 namespace Daoris.Configuration;
 
 public sealed record StandingGrant(string Scope, string Role, string Door, Declaration Approved);
+public sealed record SwitchFailure(string Session, string Reason, ImmutableArray<StandingGrant> Grants);
 
 public sealed record DecidingRule(string Kind, string? Name, Origin? Source, long? Charter = null);
 public sealed record PermissionDecision(string Kind, Cell Verdict, IReadOnlyList<DecidingRule> By, bool Restricted, bool Lacking);

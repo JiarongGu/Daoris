@@ -19,8 +19,9 @@ function History({ store, query }: { store: Store; query: string }) {
   const receipts = [...rows.values()].filter(r => r.receipt).sort((a, b) => b.evidence.seq - a.evidence.seq)
     .flatMap(r => r.receipt ? [r.receipt] : []).filter(r => {
       const c = r.card;
-      return matches("#" + c.seq, c.kind, c.session, c.role, c.input, ...c.doors, say(r.outcome),
+      return matches("#" + c.seq, c.kind, say(c.action), c.session, c.role, c.input, ...c.doors, say(r.outcome),
         r.author && say(r.author), r.choice && say(r.choice), r.grant && say(r.grant),
+        ...r.retained.flatMap(g => [ui("permissions.retained"), g.door, g.session, g.reason]),
         r.revocations.length ? ui("permissions.revoked") : "", r.text);
     });
   return <>
@@ -66,12 +67,12 @@ export function Permissions({ store, view, query, start }: {
   const visible = new Set(settingsRows(view, query).map(i => i.row.key));
   const begin = (kind: string, item: Setting, reset: boolean, text?: string) => {
     const draft = change(view, item.row, reset);
-    start?.({ ...draft, revision: view.revision, kind, text: text ?? draft.text }, item.target);
+    start?.({ ...draft, kind, text: text ?? draft.text }, item.target);
   };
   const declare = (door?: PermissionDoor, reset = false) => {
     const key = door?.name ?? name.trim();
     const value = door ? { ...door.declaration, description: door.description, input: door.input } : { kind: "", is: "tool" };
-    start?.({ ...change(view), kind: "declaration", key, revision: view.revision, path: ["doors", key], reset,
+    start?.({ ...change(view), kind: "declaration", key, path: ["doors", key], reset,
       text: JSON.stringify(value) }, door ? "declaration/" + key : "addDoor");
   };
   const items = doors.filter(d => {
