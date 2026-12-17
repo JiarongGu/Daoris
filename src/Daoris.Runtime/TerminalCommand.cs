@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Threading.Channels;
 using Daoris.Admission;
@@ -12,6 +13,11 @@ public sealed class CommandHistory
 {
     readonly HashSet<(string Session, string Key)> started = [];
 
+    internal bool Seen(string session, string key)
+    {
+        lock (started) return started.Contains((session, key));
+    }
+
     internal bool First(string session, string key)
     {
         lock (started) return started.Add((session, key));
@@ -24,28 +30,28 @@ public sealed record CommandUpdate(string Session, string Operation, CommandPhas
 
 public sealed partial class RuntimeService
 {
-    // Resolve the attempt in the session inbox, including a parked session whose consumer was released.
+    // Check the key and command in inbox order. Only a new Run needs a consumer.
     public async Task<bool> TerminalAsync(string id, string key, string verb, string[]? argv, string? operation, string? text,
         string? path, CommandHistory history, Action<CommandUpdate> show, CancellationToken closing)
     {
         using var deadline = new CancellationTokenSource(leases.Runtime, clock);
         using var until = CancellationTokenSource.CreateLinkedTokenSource(deadline.Token, closing, stop.Token);
-        bool Press(Life life, Session session)
+        async Task<bool> Press(Life life, Session session)
         {
-            if (until.IsCancellationRequested || !session.CanRunCommand) return false;
-            if (life.Command is { } current)
-            {
-                if (current.Seen(key)) return true;
-                if (verb != "run") return current.Control(operation, key, verb, text);
-                if (!current.Ended.IsCompleted) return false;
-            }
-            if (verb != "run" || argv is not [var program, ..] || string.IsNullOrWhiteSpace(program) ||
+            if (until.IsCancellationRequested || !session.CanRunCommand || string.IsNullOrWhiteSpace(key)) return false;
+            if (verb != "run") return life.Command?.Control(operation, key, verb, text) == true;
+            if (history.Seen(id, key)) return true;
+            if (life.Command is { Ended.IsCompleted: false } || argv is not [var program, ..] || string.IsNullOrWhiteSpace(program) ||
                 argv.Any(a => a is null)) return false;
+            if (life.Agent is null && session.Listening)
+                await PrepareAsync(id, life, Machine.Prepare(session), forCommand: true).ConfigureAwait(false);
+            session = Table()[id];
+            if (until.IsCancellationRequested || life.Agent is null || !session.CanRunCommand || life.Prepared != session.Attempt) return false;
             if (history.First(id, key)) life.Command = new(session, key, argv, path, life, programs, clock, show, closing);
             return true;
         }
-        var lookup = new Life.Lookup { Press = Press };
-        try { return Post(id, lookup) && await lookup.Task.WaitAsync(until.Token).ConfigureAwait(false) is not null; }
+        var lookup = new Life.Lookup<bool>(Press);
+        try { return Post(id, lookup) && await lookup.Task.WaitAsync(until.Token).ConfigureAwait(false); }
         catch (OperationCanceledException) { return false; }
     }
 }
@@ -54,6 +60,7 @@ public sealed partial class RuntimeService
 /// release does Runtime take a program ticket. No agent turn or transcript entry is needed.</summary>
 sealed class TerminalCommand
 {
+    static readonly JsonSerializerOptions Approval = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     readonly CancellationTokenSource stop;
     readonly HashSet<string> seen = [];
     readonly Channel<string> lines = Channel.CreateBounded<string>(64);
@@ -74,8 +81,6 @@ sealed class TerminalCommand
         Ended = ExecuteAsync(session, life.Agent!, life.Given!.Env, runner, path, clock);
     }
 
-    public bool Seen(string key) => seen.Contains(key);
-
     public void Cancel()
     {
         try { stop.Cancel(); }
@@ -84,7 +89,9 @@ sealed class TerminalCommand
 
     public bool Control(string? operation, string key, string verb, string? text)
     {
-        if (command.Operation != operation || Ended.IsCompleted) return false;
+        if (command.Operation != operation) return false;
+        if (seen.Contains(key)) return true;
+        if (Ended.IsCompleted) return false;
         if (verb == "cancel") Cancel();
         else if (!accepting || inputClosed) return false;
         else if (verb == "eof")
@@ -109,7 +116,7 @@ sealed class TerminalCommand
             var ct = linked.Token;
             var act = new Message(RuntimeService.Own(ActClass.Run), session.Id)
             {
-                Key = $"terminal/{command.Operation}", Body = JsonSerializer.Serialize(new { argv, folder = session.Folder }),
+                Key = $"terminal/{command.Operation}", Body = JsonSerializer.Serialize(new { argv, folder = session.Folder }, Approval),
             };
             var answer = await agent.CallAsync(act, cancel: ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
@@ -163,10 +170,19 @@ sealed class TerminalCommand
 
     async Task ReadAsync(Stream stream, CancellationToken ct)
     {
-        using var reader = new StreamReader(stream, leaveOpen: true);
-        var buffer = new char[4096];
-        while (await reader.ReadAsync(buffer, ct).ConfigureAwait(false) is var n && n > 0)
-            show(command with { Phase = CommandPhase.Running, Output = new string(buffer, 0, n), InputClosed = inputClosed });
+        // A prompt can fill a buffer exactly and then wait for input. Publish each pipe
+        // read immediately, retaining only an incomplete UTF-8 sequence until the next.
+        var bytes = new byte[4096];
+        var chars = new char[Encoding.UTF8.GetMaxCharCount(bytes.Length)];
+        var decoder = Encoding.UTF8.GetDecoder();
+        while (true)
+        {
+            var n = await stream.ReadAsync(bytes, ct).ConfigureAwait(false);
+            var count = decoder.GetChars(bytes, 0, n, chars, 0, flush: n == 0);
+            if (count > 0)
+                show(command with { Phase = CommandPhase.Running, Output = new string(chars, 0, count), InputClosed = inputClosed });
+            if (n == 0) return;
+        }
     }
 
     async Task WriteAsync(Stream stream, CancellationToken ct)

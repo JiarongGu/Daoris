@@ -99,10 +99,19 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
     }
 
     public sealed record Attempt(Handle Agent, Given Given);
-    public sealed class Lookup : TaskCompletionSource<Attempt?>
+    public interface Lookup
     {
-        public Lookup() : base(TaskCreationOptions.RunContinuationsAsynchronously) { }
-        public Func<Life, Session, bool>? Press { get; init; }
+        bool Completed { get; }
+        Task ResolveAsync(Life life, Session session);
+        void Refuse();
+    }
+
+    public sealed class Lookup<T>(Func<Life, Session, Task<T>> resolve)
+        : TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously), Lookup
+    {
+        public bool Completed => Task.IsCompleted;
+        public async Task ResolveAsync(Life life, Session session) => TrySetResult(await resolve(life, session).ConfigureAwait(false));
+        public void Refuse() => TrySetResult(default!);
     }
 
     public TerminalCommand? Command { get; set; }
@@ -250,7 +259,7 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
     {
         inbox.Writer.TryComplete();
         if (replacement is not null) (replacement.Place, Place) = (Place, null);
-        if (lookup is { Task.IsCompleted: false }) deferred.AddFirst(lookup);
+        if (lookup is { Completed: false }) deferred.AddFirst(lookup);
         if (InHand is { } held) deferred.AddFirst(held);
         while (inbox.Reader.TryRead(out var incoming)) deferred.AddLast(incoming);
         var left = new List<Asked>();
@@ -258,7 +267,7 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
             if (item is Asked ask && (replacement is null || session?.Accepted(ask.Read.Message) == true)) left.Add(ask);
             else if (replacement is not null && item is Lookup or Asked)
                 replacement.Post(item is Asked verb ? verb with { Interrupted = null } : item);
-            else if (item is Lookup pending) pending.TrySetResult(null);
+            else if (item is Lookup pending) pending.Refuse();
         return [.. left];
     }
 

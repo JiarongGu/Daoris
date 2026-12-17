@@ -297,7 +297,12 @@ public sealed partial class RuntimeService
 
     internal Task<Life.Attempt?> AttemptAsync(string id)
     {
-        var ready = new Life.Lookup();
+        var ready = new Life.Lookup<Life.Attempt?>(async (life, session) =>
+        {
+            if (life.Agent is null && session.Listening)
+                await PrepareAsync(id, life, Machine.Prepare(session)).ConfigureAwait(false);
+            return life.Agent is { } agent ? new(agent, life.Given!) : null;
+        });
         return Post(id, ready) ? ready.Task : Task.FromResult<Life.Attempt?>(null);
     }
 
@@ -463,14 +468,7 @@ public sealed partial class RuntimeService
         }
         if (item is Life.Lookup ready)
         {
-            if (ready.Press is not null && !s.CanRunCommand)
-            {
-                ready.TrySetResult(null);
-                return;
-            }
-            if (life.Agent is null && s.Listening) await PrepareAsync(id, life, Machine.Prepare(s)).ConfigureAwait(false);
-            ready.TrySetResult(life.Agent is { } agent && ready.Press?.Invoke(life, Table()[id]) != false
-                ? new(agent, life.Given!) : null);
+            await ready.ResolveAsync(life, s).ConfigureAwait(false);
             return;
         }
         var input = item switch

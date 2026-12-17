@@ -137,7 +137,7 @@ public sealed partial class RuntimeService
         return AccountLoad.Body(assigned.Remove(id).Values);
     }
 
-    async Task PrepareAsync(string id, Life life, Do.Prepare p)
+    async Task PrepareAsync(string id, Life life, Do.Prepare p, bool forCommand = false)
     {
         var session = Table()[id];
         (Given? Given, Handle? Agent, string? Why, long? Prepare, bool SingleFamily) opened;
@@ -174,7 +174,8 @@ public sealed partial class RuntimeService
         }
         if (opened.Why is { } why)
         {
-            await StepAsync(id, life, new Input.Unprepared(why)).ConfigureAwait(false);
+            // A parked session owes no turn to a terminal press. Refuse just that Run.
+            if (!forCommand) await StepAsync(id, life, new Input.Unprepared(why)).ConfigureAwait(false);
             return;
         }
         life.Prepared = p.Attempt;

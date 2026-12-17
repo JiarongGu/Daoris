@@ -193,7 +193,10 @@ in intent order. Each cut-off warns that the effect is unknown and needs checkin
 
 The [session terminal](51-surface.md#commands-machine-and-usage-slice-8) publishes the same
 Run act from the session's consumer, with the arguments and working folder as input. The
-session inbox resolves a parked attempt and orders the launch against Stop. The command
+session inbox checks the operation key and the current command before resolving a parked
+attempt. Input, end of input and Stop address an existing command directly. Only a new
+Run can need preparation. A refused preparation leaves the session parked and its key
+available for retry. The inbox orders the launch against Stop. The command
 belongs to the session across turns. Drain it before committing a stop or terminal transition
 that can release the copy to Work. No provider turn is required.
 
