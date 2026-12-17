@@ -16,6 +16,31 @@ namespace Daoris.Host.Tests;
 public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsyncLifetime
 {
     [Fact]
+    public async Task Two_window_steers_on_the_same_tree_commit_exactly_one_direction_on_every_row()
+    {
+        var window = await Interactive();
+        var draft = new { repository = "lib", folder = "/work", branch = "next", title = "Repair", brief = "保留", role = "builder" };
+        var opened = await Press(window, "home", "open", draft, "open");
+        Assert.Null(opened.Refusal);
+        Assert.Equal(opened.Sequence, (await Press(window, "home", "open", draft, "open")).Sequence);
+        var row = $"task/{opened.Sequence}";
+        var parts = new[] { new { title = "One", brief = "first", role = "writer" }, new { title = "Two", brief = "last", role = "reader" } };
+        Assert.Null((await Press(window, row, "split", new { children = parts, ordered = true })).Refusal);
+        var parent = await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row && r.Children.Count == 2));
+        var cycle = await Press(window, parent.Children[0], "wait", new { tasks = new[] { parent.Children[1][5..] } });
+        Assert.Contains("cycle", cycle.Refusal!.Words.Key);
+        var version = JsonSerializer.SerializeToElement(parent.Task, Views.Messages.Json).GetProperty("revision").GetInt64();
+        Task<Views.PressReply> Redirect(string text) =>
+            Press(window, row, "redirect", new { subtree = true, text }, text, version);
+        var results = await Task.WhenAll(Redirect("first"), Redirect("second"));
+        Assert.Equal("tasks.changed", Assert.Single(results, r => r.Refusal != null).Refusal!.Words.Key);
+        var won = Assert.Single(results, r => r.Refusal == null);
+        var current = await Observe(window, rows => rows.Count(r => r.Task?.Notes.Count == 1) == 3 ? rows : null);
+        Assert.All(current.Where(r => r.Task != null), r =>
+            Assert.Equal(won == results[0] ? "first" : "second", Assert.Single(r.Task!.Notes).Text));
+    }
+
+    [Fact]
     public void A_dependency_press_reuses_the_typed_configuration_door_and_the_windows_retry_key()
     {
         var body = JsonSerializer.SerializeToElement(new { repository = "app", provider = "lib", kind = "api", key = "words", reason = "Keep {raw}" });

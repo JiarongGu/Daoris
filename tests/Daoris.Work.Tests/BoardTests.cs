@@ -325,6 +325,51 @@ public sealed class BoardTests : IAsyncLifetime
     }
 
     static string Id(JsonElement task) => task.GetProperty("id").GetString()!;
+
+    [Fact]
+    public async Task A_child_cannot_wait_on_its_own_ancestor_even_before_an_explicit_parent_wait()
+    {
+        var task = await Open();
+        var child = Id((await Ask("split", new { task, children = Parts }))[0]);
+        await Ask("wait", new { task = child, tasks = new[] { task } }, refused: true);
+        await Unheld(child, "ready");
+    }
+
+    [Fact]
+    public async Task Pause_holds_the_tree_across_restart_and_resume_restarts_only_the_previous_writer()
+    {
+        var task = await Open();
+        var idle = Id((await Ask("split", new { task, children = Parts }))[0]);
+        var holder = await Staff(task, "used");
+        await Ask("pause", new { task, subtree = true });
+        await Command(Stop, holder);
+        await runtime.SendAdmittedAsync(new SessionFact.Became(holder, SessionState.Stopped).ToMessage());
+        await Unheld(task, "ready");
+        await Detach();
+        await StartWork(bus.Attach(work.Consumer));
+        await Ask("claim", new { task = idle }, refused: true);
+        await Ask("redirect", new { task, text = "more" });
+        await Ask("resume", new { task, subtree = true });
+        await Answer(runtime, await StartIn("used", Brief + "\n\n[person]\nmore"), new(Started, "fresh"));
+        await Unheld(idle, "ready");
+        Assert.Equal("fresh", (await Ask("status", new { task })).GetProperty("holder").GetString());
+    }
+
+    [Fact]
+    public async Task The_inherited_checks_are_read_from_the_selected_line_with_delivery_scope_expansion()
+    {
+        Assert.Contains("requirements", WorkService.Doors.Keys);
+        var reading = Ask("requirements", new { repository = "lib", folder = "/work", branch = "next" });
+        var source = await Take(copies, CopiesService.Candidate);
+        Assert.Equal("next", JsonElement.Parse(source.Message.Message.Body).GetProperty("line").GetString());
+        await Answer(copies, source, new(CopiesService.Done, source.Message.Message.Subject)
+        {
+            Body = JsonSerializer.Serialize(new CandidateSource("tip", "tree", "tip",
+                """{"checks":[{"name":"review","role":"reader","readings":["wide","close"]}]}"""), Wire),
+        });
+        var checks = (await reading).GetProperty("checks");
+        Assert.Equal(["wide", "close"], checks.EnumerateArray().Select(c => c.GetProperty("scope").GetString()));
+    }
     static readonly object[] Parts = [
         new { title = "First", brief = "  Count\n原样", role = "counter" },
         new { title = "Second", brief = "Sum", role = "maker" },
