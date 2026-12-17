@@ -51,6 +51,7 @@
   "usage.turns": "每日完成的轮次（UTC）",
   "usage.cost": "提供方报告的总费用",
   "usage.shared": "共同重置时间",
+  "usage.turnLimit": "该轮次已达限额",
   "usage.partial": "部分轮次未报告令牌用量",
   "usage.empty": "没有已完成的轮次",
   "usage.default": "默认账号",

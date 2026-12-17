@@ -78,9 +78,16 @@ public sealed class AccountsTests
         Assert.Equal([weekly, hourly], used.Usage.Select(r => r.Quota));
         Send(new Limited("s", 1, "day", reset));
         Send(new TurnEnded("s", 1, 1, null, "limited") { LimitedAt = reset.AddHours(-1) });
-        var stopped = views.Paint()!.Upsert.Single(r => r.Id == "accounts").Providers![1].Accounts[0];
+        var provider = views.Paint()!.Upsert.Single(r => r.Id == "accounts").Providers![1];
+        var stopped = provider.Accounts[0];
         Assert.Equal([weekly, hourly], stopped.Usage.Select(r => r.Quota));
+        Assert.Equal(reset, stopped.Limit?.Resets);
+        var affected = Assert.Single(Assert.Single(provider.SharedResets).Accounts);
+        Assert.True(affected.Turn);
+        Assert.Equal(["week", "hour"], affected.Windows);
         Send(new AccountUsed("s", 1, "day", hourly with { Overage = "allowed", Blocks = false }));
-        Assert.Equal(AccountPhase.SignedIn, views.Paint()!.Upsert.Single(r => r.Id == "accounts").Providers![1].Accounts[0].Phase);
+        var refreshed = views.Paint()!.Upsert.Single(r => r.Id == "accounts").Providers![1].Accounts[0];
+        Assert.Equal(AccountPhase.SignedIn, refreshed.Phase);
+        Assert.Equal(stopped.Limit, refreshed.Limit);
     }
 }

@@ -90,11 +90,9 @@ public sealed class MonitoringTests
         Assert.Equal(secondAccount ? [reset, reset.AddHours(1)] : [reset], first.SharedResets.Select(r => r.At));
         foreach (var group in first.SharedResets)
         {
-            var accounts = JsonSerializer.SerializeToElement(group, Messages.Json).GetProperty("accounts").EnumerateArray().ToArray();
-            Assert.Equal(first.Accounts.Select(a => a.Name), accounts.Select(a => a.GetProperty("name").GetString()));
-            foreach (var account in accounts)
-                Assert.Equal(day.Report.Usage!.Where(q => q.Resets == group.At).Select(q => q.Window),
-                    account.GetProperty("windows").EnumerateArray().Select(w => w.GetString()));
+            Assert.Equal(first.Accounts.Select(a => a.Name), group.Accounts.Select(a => a.Name));
+            foreach (var account in group.Accounts)
+                Assert.Equal(day.Report.Usage!.Where(q => q.Resets == group.At).Select(q => q.Window), account.Windows);
         }
         Assert.Empty(providers[1].SharedResets);
     }
@@ -115,9 +113,7 @@ public sealed class MonitoringTests
         ProviderView Provider() => views.Open(new("home")).Rows.Single(r => r.Id == "accounts").Providers!.Single();
         var account = Assert.Single(Provider().Reported);
         Assert.Empty(account.Usage);
-        var limit = JsonSerializer.SerializeToElement(account, Messages.Json).GetProperty("limit");
-        Assert.Equal(clock.Now, limit.GetProperty("at").GetDateTimeOffset());
-        Assert.Equal(reset, limit.GetProperty("resets").GetDateTimeOffset());
+        Assert.Equal(new TurnLimit(clock.Now, reset), account.Limit);
         Send(new TurnEnded("s", 1, 2, new(2, "first", null, null, null), "yielded"));
         Assert.Empty(Provider().Reported);
     }

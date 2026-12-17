@@ -95,6 +95,7 @@ public sealed partial class LifetimeTests
         window = await WithAccounts(Machine(folder));
         var replacement = await Account(window, "scripted", a => a.Identity == identity && !a.Busy);
         Assert.Empty(replacement.Usage);
+        Assert.Null(replacement.Limit);
         Assert.True(replacement.Ready);
         await Quit();
         report = report with { Identity = "Day" };
@@ -102,8 +103,7 @@ public sealed partial class LifetimeTests
         var original = await Account(window, "scripted", a => a.Identity == "Day" && !a.Busy);
         Assert.Equal(AccountPhase.Limited, original.Phase);
         Assert.Equal(spent.Usage, original.Usage);
-        Assert.Equal(reset, System.Text.Json.JsonSerializer.SerializeToElement(original, Messages.Json)
-            .GetProperty("limit").GetProperty("resets").GetDateTimeOffset());
+        Assert.Equal(reset, original.Limit?.Resets);
     }
 
     [Fact]

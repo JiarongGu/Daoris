@@ -51,6 +51,7 @@
   "usage.turns": "Completed turns by day (UTC)",
   "usage.cost": "Provider-reported total cost",
   "usage.shared": "Shared reset",
+  "usage.turnLimit": "Turn hit a limit",
   "usage.partial": "Some turns have no token reading",
   "usage.empty": "No completed turns",
   "usage.default": "Default account",

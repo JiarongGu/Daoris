@@ -975,6 +975,7 @@ export interface AccountView {
   enabled: boolean;
   expires?: string;
   identity?: string;
+  limit?: TurnLimit;
   models?: string[];
   name: string;
   operation?: string;
@@ -987,12 +988,13 @@ export interface AccountView {
 }
 
 export interface ReportedAccount {
+  limit?: TurnLimit;
   name?: string;
   usage: UsageWindow[];
 }
 
 export interface SharedReset {
-  accounts: (string | null)[];
+  accounts: ResetAccount[];
   at: string;
 }
 
@@ -1179,6 +1181,11 @@ export interface ReportedCost {
   currency: string;
 }
 
+export interface TurnLimit {
+  at: string;
+  resets?: string;
+}
+
 export interface SignInPrompt {
   code?: string;
   link: string;
@@ -1188,6 +1195,12 @@ export interface UsageWindow {
   at: string;
   percent: boolean;
   quota: Quota;
+}
+
+export interface ResetAccount {
+  name?: string;
+  turn: boolean;
+  windows: (string | null)[];
 }
 
 export type ActEnd = "done" | "refused" | "cancelled";

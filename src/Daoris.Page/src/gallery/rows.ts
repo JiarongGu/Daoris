@@ -239,10 +239,12 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
       const base: AccountView = { name: "day", enabled: true, phase: "signedIn", identity: "Garden", readAt: at,
         ready: true, busy: false, canConnect: true, models: ["Spring", "Summer"], usage: [] };
       rows.push(row("accounts", "accounts", { acts: ["inspect", "login", "cancel", "refresh"], providers: [
-        { provider: "codex", reported: [], sharedResets: [{ at: next, accounts: ["day", "night"] }], homeVariable: "CODEX_HOME", accounts: [
+        { provider: "codex", reported: [], sharedResets: [{ at: next, accounts: [
+          { name: "day", windows: ["codex/300m"], turn: false }, { name: "night", windows: ["codex/10080m"], turn: true },
+        ] }], homeVariable: "CODEX_HOME", accounts: [
           { ...base, models: ["Spring"],
             usage: [{ at, percent: true, quota: { window: "codex/300m", status: "allowed", blocks: false, utilization: .35, resets: next } }] },
-          { ...base, name: "night", identity: "Orchard", phase: "limited", ready: false,
+          { ...base, name: "night", identity: "Orchard", phase: "limited", ready: false, limit: { at, resets: next },
             usage: [{ at, percent: true, quota: { window: "codex/10080m", status: "rejected", blocks: true, utilization: 1, resets: next } }] },
         ] },
         { provider: "claude", reported: [], sharedResets: [], homeVariable: "CLAUDE_CONFIG_DIR", accounts: [

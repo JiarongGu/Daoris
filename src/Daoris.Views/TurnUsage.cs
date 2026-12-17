@@ -14,7 +14,7 @@ public sealed record UsageDay(string Day, string Provider, string? Account, stri
 sealed class TurnUsage
 {
     readonly Dictionary<string, (SessionFact.Used Used, DateTimeOffset At)> latest = [];
-    readonly record struct Key(string Day, string Provider, string? Account, string? Id, string? Repo, string Role, string? Model);
+    readonly record struct Key(string Day, AccountScope Scope, string? Repo, string Role, string? Model);
     readonly Dictionary<Key, Row> groups = [];
     public IEnumerable<Row> Rows => groups.Values;
 
@@ -33,10 +33,8 @@ sealed class TurnUsage
             reading?.Input, reading?.Output, reading?.Cost);
         var day = read.At.UtcDateTime.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
         var scope = session.Limits.Observed(end);
-        var provider = scope.Provider;
         var account = end.Ran?.Account ?? run.Cast.Account;
-        var key = new Key(day, provider, account, scope.Id,
-            session.Place.Repository, session.Role, end.Ran?.Model);
+        var key = new Key(day, scope, session.Place.Repository, session.Role, end.Ran?.Model);
         var prior = groups.GetValueOrDefault(key);
         var totals = prior?.Usage;
         var turns = totals?.Readings as ImmutableList<TurnReading> ?? ImmutableList<TurnReading>.Empty;
@@ -44,7 +42,7 @@ sealed class TurnUsage
         groups[key] = new(prior?.Id ?? $"usage/{read.Seq}", "usage", read.Pos, new("usage"),
             prior?.Since ?? read.At, read.At, new(read.Seq))
         {
-            Usage = new(day, provider, account, key.Repo, session.Role, key.Model,
+            Usage = new(day, scope.Provider, account, key.Repo, session.Role, key.Model,
                 Add(totals?.Input, turn.Input), Add(totals?.Output, turn.Output), turns.Add(turn)),
         };
     }

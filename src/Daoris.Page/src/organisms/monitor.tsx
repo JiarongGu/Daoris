@@ -152,7 +152,7 @@ function Usage({ store }: { store: Store }) {
       {!accounts.length && !reported.length && <Text tone="caption">{ui("usage.none")}</Text>}
       {[...accounts, ...reported].map((a, i) => <Box key={i} layout="stack" edge="top">
         <Text tone="strong">{a.name ?? ui("usage.default")} {i >= accounts.length && "· " + ui("usage.fromRun")}</Text>
-        <Allowances usage={a.usage} shared={sharedResets} />
+        <Allowances account={a} shared={sharedResets} />
       </Box>)}
     </Box>)}
     <Heading level={3}>{ui("usage.turns")}</Heading>
