@@ -72,7 +72,14 @@ public sealed class SettingsTests
         await rig.Files.WriteWholeAsync(outside, """{"rules":{"act.publish@1":false}}"""u8.ToArray());
         const string text = """{"version":1,"outsideRules":["/work/policy.json"]}""";
         Assert.Equal(ConfigurationService.Written, (await Press(rig, "workspaces/w", text)).Kind);
-        var view = SettingsView.Read((await Press(rig, "workspaces/w")).Body);
+        await rig.Files.WriteWholeAsync(Hal.FilePath.Parse("/work/room.json"), """{"rules":{"act.send@1":"ask"}}"""u8.ToArray());
+        const string room = """{"version":1,"outsideRules":["/work/room.json"]}""";
+        Assert.Equal(ConfigurationService.Written, (await Press(rig, "rooms/m", room)).Kind);
+        var view = SettingsView.Read((await Press(rig, "rooms/m")).Body);
+        var constraints = view.Rows.Single(r => r.Key == "outsideRules");
+        Assert.Contains(outside.Text, constraints.Effective.Value);
+        Assert.Contains("/work/room.json", constraints.Effective.Value);
+        Assert.Equal("""["/work/room.json"]""", constraints.Json);
         var rule = Assert.Single(view.Rows, row => row.Effective.File == outside.Text && row.Effective.Value == "false");
         Assert.Contains("act.publish", rule.Effective.Path);
         Assert.Null(rule.Path);
@@ -88,13 +95,22 @@ public sealed class SettingsTests
         var first = SettingsView.Read((await Press(rig, "machine")).Body);
         Assert.Contains(first.General.Theme, first.Rows.Single(r => r.Key == "general.theme").Choices!);
         var disk = original.Replace("dark", "missing");
+        var rejection = new TaskCompletionSource<Message>(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Store.Wrote = row =>
+        {
+            if (row.Message.Kind == ConfigurationService.Rejected) rejection.TrySetResult(row.Message);
+        };
         await rig.Files.WriteWholeAsync(Hal.FilePath.Parse("/agent-home/settings/machine.json"), System.Text.Encoding.UTF8.GetBytes(disk));
+        var rejected = await rejection.Task.WaitAsync(Patience.Token);
         var refused = await Press(rig, "machine", original.Replace("dark", "light"), first.Hash);
         Assert.Equal(ConfigurationService.Refused, refused.Kind);
         var current = SettingsView.Read((await Press(rig, "machine")).Body);
         Assert.Contains(current.Hash, refused.Text);
         Assert.NotEqual(first.Hash, current.Hash);
         Assert.Equal(disk, current.Text);
+        Assert.Equal(rejected.Text, current.Problems["settings/machine.json"]);
+        Assert.Equal(first.Hash, current.ActiveHash);
+        Assert.Equal(first.General, current.General);
         Assert.Equal("dark", current.Rows.Single(r => r.Key == "general.theme").Effective.Value);
     }
 

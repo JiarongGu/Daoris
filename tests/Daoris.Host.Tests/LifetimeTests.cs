@@ -241,6 +241,9 @@ public sealed class LifetimeTests : IAsyncLifetime
     public async Task A_setting_press_edits_one_key_preserves_the_rest_and_keeps_its_original_hash_on_retry()
     {
         var window = await Interactive();
+        var room = await Press(window, "settings", "read", new { scopeKind = "room", name = "study" });
+        Assert.NotNull(room.Settings);
+        Assert.NotNull((await Press(window, "settings", "read", new { scopeKind = "workspace", name = "a/b" })).Refusal);
         const string scope = "machine";
         async Task<Views.SettingsView> Read() => (await Press(window, "settings", "read", new { scope })).Settings!;
         var start = await Read();

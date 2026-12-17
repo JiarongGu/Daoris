@@ -91,6 +91,40 @@ test("settings search and the palette show the same inherited and modified words
   }
 });
 
+test("a refused switch leaves both the visible scope and its workspace as the next save's refresh target", async () => {
+  const gallery = fixture("settings", f => f());
+  await gallery.inspect("repositories/orchard", "garden");
+  const visible = gallery.read().settings!;
+  const target = { scope: "repositories/orchard", workspace: "garden" };
+  const reads = [];
+  const store = new Store(async () => ({ status, snapshot: { place: "settings", seq: 1, rows: [] } }),
+    f => f(), context, async ({ verb, payload }) => {
+      if (verb === "read") {
+        reads.push(payload);
+        if (payload.scope === target.scope) return { retryable: false, settings: visible };
+      }
+      return { retryable: false, refusal: { words: { key: "views.denied" }, text: "invalid a/b" } };
+    });
+  await store.open({ place: "settings" });
+  await store.inspect(target.scope, target.workspace);
+  await store.inspect("workspaces/a/b");
+  assert.equal(store.read().settings, visible);
+  assert.match(await render(store, "en"), /invalid a\/b/);
+  await store.actions.run("settings", 1, "write");
+  assert.deepEqual(reads.at(-1), target);
+});
+
+test("a conflict shows exact disk text without a rounded version of the value", async () => {
+  const store = fixture("settings", f => f());
+  await store.open({ place: "settings" });
+  await store.inspect("machine");
+  store.read().settings!.text = '{"doors":{"post": 9007199254740993}}';
+  store.actions.edit("settings", { scope: "machine", path: ["doors", "post"], replaces: "old", text: "{}" });
+  const html = await render(store, "en");
+  assert.match(html, /post&quot;: 9007199254740993/);
+  assert.doesNotMatch(html, /9007199254740992/);
+});
+
 test("a watch refresh and a stale write keep the draft on its original hash and expose the newer text", async () => {
   let hash = "old";
   const view = row("settings", "settings", { acts: ["read", "write"] });

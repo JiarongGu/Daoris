@@ -24,6 +24,33 @@ public sealed class WriteTests
         await rig.Files.ReadAsync(FilePath.Parse(Rig.Home) / name) is { } bytes ? Encoding.UTF8.GetString(bytes) : null;
 
     [Fact]
+    public async Task A_room_can_choose_a_workspace_with_only_grants_and_distinguishes_a_stale_grant_from_an_override()
+    {
+        await using var rig = await Running((Machine, Asking), ("settings/workspaces/w.grants.json", Granted),
+            ("settings/rooms/r.grants.json", Granted.Replace("mcp", "tool")));
+        var read = await rig.Served(ReadScope, "scope=rooms/r workspace=w");
+        var data = JsonNode.Parse(read.Body)!;
+        Assert.Equal("w", (string?)Assert.Single(data["workspaces"]!.AsArray()));
+        var door = data["settings"]!.AsArray().Single(s => (string?)s!["key"] == "roles.builder.doors.k")!;
+        Assert.Equal("allow", (string?)door["effective"]!["value"]);
+        Assert.Equal("settings/workspaces/w.grants.json", (string?)door["effective"]!["file"]);
+        Assert.Equal(["overridden", "sets", "ignored"], door["declarations"]!.AsArray().Select(d => (string?)d!["effect"]));
+    }
+
+    [Fact]
+    public async Task A_repeated_queue_declaration_contributes_to_the_union_even_when_a_role_stops_serving_it()
+    {
+        const string both = """{"version":1,"queues":{"job":"job.run@1"},"defaults":{"queues":{"job":true}}}""";
+        await using var rig = await Running((Machine, both), ("settings/workspaces/w.json", both.Replace("true", "false")));
+        var read = JsonNode.Parse((await rig.Served(ReadScope, "scope=workspaces/w")).Body)!;
+        var settings = read["settings"]!.AsArray();
+        var queue = settings.Single(s => (string?)s!["key"] == "queues.job")!;
+        Assert.Equal(["adds", "adds"], queue["declarations"]!.AsArray().Select(d => (string?)d!["effect"]));
+        var serving = settings.Single(s => (string?)s!["key"] == "defaults.queues.job")!;
+        Assert.Equal(["overridden", "removes"], serving["declarations"]!.AsArray().Select(d => (string?)d!["effect"]));
+    }
+
+    [Fact]
     public async Task Reading_after_rejection_pairs_the_disk_hash_with_the_bad_text_and_keeps_the_good_source_until_repaired()
     {
         await using var rig = await Running((Machine, Before));

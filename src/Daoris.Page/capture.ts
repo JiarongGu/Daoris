@@ -137,9 +137,15 @@ async function checkDraft(ask: boolean) {
   enter(false, true);
   await frame();
   if (draft.value !== original) throw Error("Key repeat submitted the draft");
+  const entry = document.querySelector<HTMLDetailsElement>('[data-row="attempt"] details')!;
+  entry.open = true;
+  const { setLanguage, lang, ui } = await import("/core/translate.ts");
+  setLanguage(lang === "en" ? "zh-Hans" : "en");
   if (enter(false)) throw Error("Enter did not submit");
   await frame();
   if (draft.value || !document.querySelector('[role="status"]')) throw Error("A successful Send did not clear the draft");
+  if (!entry.isConnected || !entry.open || !entry.querySelector("summary")!.textContent!.includes(ui("views.attempt", { number: "1" }))
+    || entry.querySelector("dt")!.textContent !== ui("record")) throw Error("The open transcript kept the previous language");
   return true;
 }
 
