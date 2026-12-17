@@ -30,7 +30,7 @@ public sealed class Services(params Service[] members)
     internal string? Conflict(string pattern) => direct.Contains(pattern)
         ? pattern : reserved.FirstOrDefault(kind => Glob.Overlap(pattern, kind));
 
-    internal Conditions Firm => field ??= new(Charter.Rules);
+    internal Conditions Firm => field ??= new(Charter.NumberedRules());
 
     public IReadOnlyDictionary<string, Handle> Attach(Microkernel kernel) =>
         Charter.Members.Zip(kernel.Members).ToDictionary(pair => ((Value.Text)pair.First[Attr]!).V, pair => kernel.Attach(pair.Second));

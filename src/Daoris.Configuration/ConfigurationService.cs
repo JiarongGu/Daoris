@@ -228,7 +228,8 @@ public sealed class ConfigurationService
             var target = Sessions.Text(m, "name") is { } member ? Scope.NewName(Sessions.Text(m, "scopeKind"), member)
                 : Sessions.Text(m, "scope") ?? Scope.Machine.Name;
             var name = Scope.Named(target);
-            var scope = await settings.InspectAsync(name, Sessions.Text(m, "workspace")).ConfigureAwait(false);
+            var scope = await settings.InspectAsync(name, Sessions.Text(m, "workspace"), Sessions.Text(m, "permissionRole"),
+                Sessions.Text(m, "requestKind")).ConfigureAwait(false);
             answer = new(ScopeRead, m.Subject) { Body = JsonSerializer.Serialize(scope, Given.Wire) };
         }
         catch (Exception e) { answer = Refusal(m, e.Message); }
@@ -242,6 +243,13 @@ public sealed class ConfigurationService
     async Task WriteAsync(Read read)
     {
         var m = read.Message.Message;
+        if (Sessions.Text(m, "revision") is { } revision && revision != settings.Revision)
+        {
+            var stale = Refusal(m, $"settings changed. The revision now is {settings.Revision}") with
+                { Attrs = Attrs.None.With("currentRevision", settings.Revision) };
+            await handle.Acknowledge(read.Receipt, stale).ConfigureAwait(false);
+            return;
+        }
         string name;
         try
         {
@@ -310,7 +318,7 @@ public sealed class ConfigurationService
             Body = JsonSerializer.Serialize(new WindowCard(kind, subject, [.. doors], true, true,
                 [.. asked.Offered.Select(s => s.Name)], (asked.Session?.Attrs["session"] as Value.Text)?.V,
                 m.Re!.Value, act["body"]!.GetValue<string>(), act["attrs"]?["deliversRefusalReason"]?.ToString() == "true",
-                asked.Declarations, asked.Earlier), JsonSerializerOptions.Web),
+                asked.Declarations, asked.Earlier, asked.Session?.Role), JsonSerializerOptions.Web),
         }).ConfigureAwait(false);
         return () => CarryAsync(ask, answer, asked);
     }

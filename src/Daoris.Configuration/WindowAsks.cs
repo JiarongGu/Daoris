@@ -12,7 +12,7 @@ public sealed record WindowAsk(Stored Message, long Version, Task Closed);
 /// <summary>The choices shown and the answers accepted are the same pairs.</summary>
 public sealed record WindowCard(string Kind, string Subject, string[] Doors, bool Once, bool Refuse,
     string[]? Always, string? Session, long Held, string Input, bool DeliversRefusalReason,
-    Dictionary<string, Declaration>? Declarations, Dictionary<string, Declaration>? Earlier = null)
+    Dictionary<string, Declaration>? Declarations, Dictionary<string, Declaration>? Earlier = null, string? Role = null)
 {
     public static WindowCard Read(Message request) => JsonSerializer.Deserialize<WindowCard>(request.Body, JsonSerializerOptions.Web)!;
 
@@ -119,7 +119,7 @@ public sealed class WindowAsks
         if (closeReason is { } reason) return new(seq, Verdict.Denied, reason);
         if (!WindowCard.Read(pending.Take.Message.Message).Offered().Contains((answer, scope)))
             return new(seq, Verdict.Denied, "the ask did not offer that answer");
-        var attrs = Attrs.None.With("answer", answer);
+        var attrs = Attrs.None.With("answer", answer).With("author", Runtime.Protocol.RuntimeProtocol.Person);
         if (scope is not null) attrs = attrs.With("scope", scope);
         var reply = new Message(ConfigurationService.Answer, Services.Window) { Attrs = attrs, Text = text };
         try

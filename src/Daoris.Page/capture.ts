@@ -226,6 +226,30 @@ async function checkSettings() {
   return true;
 }
 
+async function checkPermissions() {
+  const frame = () => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+  const button = (selector: string) => document.querySelector<HTMLButtonElement>(selector)!;
+  const outside = document.querySelector("[data-row=constraint]")!;
+  if (outside.querySelector("button, select") || !outside.textContent?.includes("/work/limits.json"))
+    throw Error("Outside constraint lost its source or offered edits");
+  const edit = button("[data-row=rule] article button:last-child");
+  edit.click();
+  await frame();
+  const cell = document.querySelector<HTMLSelectElement>("[data-row=draft] select")!;
+  if (cell !== document.activeElement || cell.value !== "ask" || cell.options.length !== 3)
+    throw Error("The gate verdict displaced the local door setting");
+  button("[data-row=draft] button").click();
+  await frame();
+  if (document.activeElement !== edit.closest("article")) throw Error("Lost the permission row");
+  button("[data-command=companion]").click();
+  await frame();
+  button("[data-row=rule] article button").click();
+  await frame();
+  if (!document.querySelector("[data-row=draft]")?.textContent?.includes("act.*"))
+    throw Error("Revocation did not show the original declaration");
+  return true;
+}
+
 async function checkAccounts() {
   const frame = () => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
   const button = (selector: string) => document.querySelector<HTMLButtonElement>(selector)!;
@@ -364,8 +388,9 @@ async function shoot(browser: Devtools, sessionId: string, url: string, frame: F
   const { data } = await browser.send("Page.captureScreenshot", { format: "png" }, sessionId);
   writeFileSync(file, Buffer.from(data, "base64"));
   const id = new URL(url).searchParams.get("id");
-  if (id === "navigation" || id === "settings" || id === "settings-accounts") {
-    const check = id === "navigation" ? checkNavigation : id === "settings" ? checkSettings : checkAccounts;
+  if (id === "navigation" || id === "settings" || id === "settings-accounts" || id === "settings-permissions") {
+    const check = id === "navigation" ? checkNavigation : id === "settings" ? checkSettings :
+      id === "settings-permissions" ? checkPermissions : checkAccounts;
     const proof = await browser.send("Runtime.evaluate", { expression: "(" + check.toString() + ")()", awaitPromise: true }, sessionId);
     if (!proof.result.value) throw Error(proof.exceptionDetails?.exception?.description ?? id + " check failed.");
   }

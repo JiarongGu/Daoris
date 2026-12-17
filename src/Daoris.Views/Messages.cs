@@ -17,7 +17,7 @@ public sealed record SnapshotMsg(string Place, long Seq, IReadOnlyList<Row> Rows
 public sealed record Permission(long Seq, long Version, string Kind, string Subject, IReadOnlyList<string> Doors,
     IReadOnlyList<Words> Choices, DateTimeOffset? Deadline, string? Session = null, long? Gate = null, long? Held = null,
     string? Input = null, bool DeliversRefusalReason = false, IReadOnlyDictionary<string, Declaration>? Declarations = null,
-    IReadOnlyDictionary<string, Declaration>? Earlier = null)
+    IReadOnlyDictionary<string, Declaration>? Earlier = null, string? Role = null, DateTimeOffset? AskedAt = null)
 {
     public static Permission Live(WindowAsk take) => From(take.Message, take.Version);
 
@@ -27,7 +27,7 @@ public sealed record Permission(long Seq, long Version, string Kind, string Subj
         return new(row.Seq, version, card.Kind, card.Subject, card.Doors,
             version == 0 ? [] : [.. card.Offered().Select(o => Scope(o.Answer, o.Scope))],
             row.Message.Deadline, card.Session ?? card.Subject, row.Message.Re, card.Held, card.Input,
-            card.DeliversRefusalReason, card.Declarations, card.Earlier);
+            card.DeliversRefusalReason, card.Declarations, card.Earlier, card.Role, row.At);
     }
 
     internal static Words Scope(string key, string? scope) =>
@@ -46,7 +46,15 @@ public sealed record Permission(long Seq, long Version, string Kind, string Subj
     public Words? Prompt => Kind == RuntimeProtocol.HandBack && Choices.Count > 0 ? new("views.handBack") : null;
 }
 
-public sealed record PermissionReceipt(Permission Card, Words Outcome, string? Text, long? Late, Words? Choice, string? Word, Words? Grant = null);
+public sealed record Revocation(string Door, long Seq, DateTimeOffset At);
+public sealed record PermissionReceipt(Permission Card, Words Outcome, string? Text, long? Late, Words? Choice, string? Word, Words? Grant = null)
+{
+    public Words? Author { get; init; }
+    public DateTimeOffset? AnsweredAt { get; init; }
+    public DateTimeOffset? DecidedAt { get; init; }
+    public DateTimeOffset? GrantedAt { get; init; }
+    public IReadOnlyList<Revocation> Revocations { get; init; } = [];
+}
 
 public sealed record RestartNotice(long Revision, string Text, IReadOnlyList<RestartNotice>? Previous = null);
 public sealed record WindowStatus(long Stream, long Revision, bool Ready, IReadOnlyList<Permission> Asks, RestartNotice? Restart);

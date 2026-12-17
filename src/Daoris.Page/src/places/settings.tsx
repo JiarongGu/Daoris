@@ -12,6 +12,7 @@ import { Feedback } from "../molecules/press.tsx";
 import { SettingItem } from "../molecules/setting.tsx";
 import { Roles, ScopeTabs, SettingDraft } from "../organisms/settings.tsx";
 import { AccountDraft, Accounts } from "../organisms/accounts.tsx";
+import { Permissions } from "../organisms/permissions.tsx";
 
 export function Settings({ store }: { store: Store }) {
   const { actions } = store;
@@ -21,6 +22,9 @@ export function Settings({ store }: { store: Store }) {
   const filter = (text: string) => actions.edit("settingsSearch", { text });
   const providers = rows.get("accounts")?.providers ?? [];
   const version = rows.get("settings")?.version;
+  useEffect(() => {
+    if (panel === "permissions" && !view?.permissions && status?.ready) void store.inspect();
+  }, [panel, status?.ready, !!view?.permissions, store]);
   useEffect(() => {
     if (panel === "accounts" && status?.ready) void actions.run("accounts", version ?? 0, "inspect");
   }, [panel, version, status?.stream, status?.ready, actions]);
@@ -41,11 +45,11 @@ export function Settings({ store }: { store: Store }) {
     focus.current = item?.target ?? "file";
     actions.edit("settings", change(view, item?.row, reset));
   };
-  const items = settingsRows(view, query).filter(i => !panel ||
+  const items = panel === "permissions" ? [] : settingsRows(view, query).filter(i => !panel ||
     (panel === "accounts" ? i.row.key.startsWith("accounts.") : /^(roles|defaults)\./.test(i.row.key)));
   const stale = !!view && view.hash !== view.activeHash;
-  const start = editing || stale || view?.selected.grants ? undefined : (draft: Draft) => {
-    focus.current = panel;
+  const start = editing || stale || (view?.selected.grants && panel !== "permissions") ? undefined : (draft: Draft, target?: string) => {
+    focus.current = target ?? panel;
     actions.edit("settings", draft);
   };
   const problems = Object.entries(view?.problems ?? {});
@@ -61,11 +65,12 @@ export function Settings({ store }: { store: Store }) {
       <Requests actions={actions} cards={status?.asks ?? []} />
       <Field search={search} label={ui("settings.search")} value={query} edit={filter} />
       <Box layout="toolbar">
-        {["", "accounts", "roles"].map(kind => <Button key={kind} command={kind || "all"}
+        {["", "accounts", "roles", "permissions"].map(kind => <Button key={kind} command={kind || "all"}
           aria-current={kind === (panel ?? "") ? "page" : undefined} onClick={() => {
             actions.edit("settingsSearch", { kind, text: "" });
             if (kind === "accounts" && view?.selected.id !== "machine") void store.inspect("machine");
-          }}>{ui(kind === "accounts" ? "accounts.title" : kind === "roles" ? "settings.roles" : "settings.all")}</Button>)}
+          }}>{ui(kind === "accounts" ? "accounts.title" : kind === "roles" ? "settings.roles"
+            : kind === "permissions" ? "settings.permissions" : "settings.all")}</Button>)}
       </Box>
       <Feedback actions={actions} row="settings" names={["read"]} />
       {notice && !problems.some(([, why]) => why === notice) && <Text tone="warning">{notice}</Text>}
@@ -88,6 +93,7 @@ export function Settings({ store }: { store: Store }) {
             <Feedback actions={actions} row="settings" names={["write"]} />}
           {panel === "accounts" && <Accounts store={store} view={view} providers={providers} query={query} start={start} />}
           {panel === "roles" && <Roles view={view} store={store} query={query} start={start} />}
+          {panel === "permissions" && <Permissions store={store} view={view} query={query} start={start} />}
           {!items.length && !panel && <Paragraph tone="soft">{ui("noResults")}</Paragraph>}
           {items.map((item, index) => <Fragment key={item.target}>
             {item.group !== items[index - 1]?.group && <Heading>{item.group}</Heading>}

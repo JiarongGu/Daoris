@@ -588,7 +588,9 @@ Give a plugin an absolute `folder` if there is no `repositoryFolder` to default 
 are absolute or relative to that repository folder. Configuration reads them through Hal at start
 and on every settings reload. After changing only an outside file or `daoris.json`, save the scope
 file again or reopen Daoris. Preview the role and repository on Home to see the installations,
-tools, argument schemas, effective permissions and rules with their sources.
+tools, argument schemas, effective permissions and rules with their sources. In
+[Settings → Permissions](51-surface.md#permissions-and-history-slice-4), explain a request kind
+to see the deciding rules. Outside constraints stay read only there.
 
 ### What can change
 

@@ -11,6 +11,7 @@ import { Paragraph, Text } from "../atoms/text.tsx";
 import { Tabs } from "../molecules/tabs.tsx";
 import { Feedback } from "../molecules/press.tsx";
 import { Casting, SavedCast, useCasting } from "../molecules/casting.tsx";
+import { PermissionDraft } from "../molecules/permission-editor.tsx";
 
 export function Roles({ view, store, start, query }: {
   view: SettingsView; store: Store; start?: (draft: Draft) => void; query: string;
@@ -93,6 +94,7 @@ export function SettingDraft({ store, view, item, close, children }: {
   const draft = actions.draft("settings");
   const busy = actions.busy("settings", "write");
   const conflict = draft.replaces !== view.hash;
+  const changed = draft.revision !== undefined && draft.revision !== view.revision;
   const edit = (text: string) => actions.edit("settings", { text });
   const role: RoleCast | undefined = useMemo(() => draft.kind === "cast" ? JSON.parse(draft.text) : undefined, [draft.kind, draft.text]);
   const missing = role && [role.cast, ...role.next].some(c => !c.provider || !c.model?.trim());
@@ -106,7 +108,8 @@ export function SettingDraft({ store, view, item, close, children }: {
   return <Box layout="panel" tone="accent" data="draft">
     <Text tone="strong">{ui("settings.draft")} · {item?.title ?? draft.key ?? scopeName(view.selected)}</Text>
     {children ?? (role ? <Casting value={role} store={store} verdicts={verdicts}
-      edit={value => edit(JSON.stringify(value))} /> : draft.reset ? <Text>{ui("settings.remove")}</Text>
+      edit={value => edit(JSON.stringify(value))} /> : draft.revision ? <PermissionDraft draft={draft} edit={edit} />
+      : draft.reset ? <Text>{ui("settings.remove")}</Text>
       : item?.choices ? <Choice label={item.title} options={item.choices} display={optionLabel}
         value={String(JSON.parse(draft.text))} edit={value => edit(choiceJson(item.row.key, value))} />
       : <>
@@ -118,13 +121,15 @@ export function SettingDraft({ store, view, item, close, children }: {
       <Text tone="notice">{ui("settings.conflict")}</Text>
       <Text tone="strong">{ui(view.hash ? "settings.disk" : "settings.missing")}</Text>
       <Paragraph lines>{view.text}</Paragraph>
-      <Button disabled={busy} onClick={() => actions.edit("settings", { replaces: view.hash, source: sourceText(view) })}>
+      {!changed && <Button disabled={busy} onClick={() => actions.edit("settings", { replaces: view.hash, source: sourceText(view) })}>
         {ui(draft.path ? "settings.rebase" : "settings.replace")}
-      </Button>
+      </Button>}
     </Box>}
+    {changed && actions.operation("settings", "write")?.reply?.refusal?.words.key !== "permissions.changed" &&
+      <Box role="alert" fill="warning" padding="compact"><Text tone="notice">{ui("permissions.changed")}</Text></Box>}
     <Box layout="actions">
       <Button disabled={busy} onClick={close}>{ui("discard")}</Button>
-      <Button variant="primary" disabled={busy || conflict || !!missing || !!role && !verdicts || !!conflictPin || !store.read().status?.ready}
+      <Button variant="primary" disabled={busy || conflict || changed || !!missing || !!role && !verdicts || !!conflictPin || !store.read().status?.ready}
         onClick={() => void actions.run("settings", store.read().rows.get("settings")!.version, "write")}>{ui("save")}</Button>
     </Box>
     <Feedback actions={actions} row="settings" names={["write"]} />

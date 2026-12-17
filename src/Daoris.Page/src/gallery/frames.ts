@@ -18,6 +18,7 @@ export const homes = ["home", "empty", "sessions", "board", "dependencies", "pre
   "replay", "approval-replay"];
 export const states = [...homes, "navigation", "settings", "settings-conflict", "settings-rejected",
   "settings-accounts", "settings-roles", "account-menu",
+  "settings-permissions", "settings-grants", "settings-history",
   "session", "turns", "stream", "queued", "refused", "exit", "stopped",
   "hand-back", "hand-back-allowed", "hand-back-refused",
   "ask", "pending", "receipt", "denied", "reduced", "late", "expired", "limit", "probe", "evidence", "history", "restart", "retry"];

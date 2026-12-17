@@ -27,10 +27,11 @@ static class Presses
                 if (press.Field("scope") is not { } scope || press.Field("replaces") is not { } replaces) return Reject("views.invalid");
                 kind = ConfigurationService.Write;
                 attrs = attrs.With("scope", scope).With("replaces", replaces);
+                if (press.Field("revision") is { } revision) attrs = attrs.With("revision", revision);
                 try { body = SettingsView.Replacement(press); }
                 catch (JsonException e) { return (null, PressReply.Denied("settings.invalidJson", e.Message)); }
             }
-            else foreach (var field in new[] { "scope", "scopeKind", "name", "workspace" })
+            else foreach (var field in new[] { "scope", "scopeKind", "name", "workspace", "permissionRole", "requestKind" })
                 if (press.Field(field) is { } value) attrs = attrs.With(field, value);
             return (new(kind, "window")
                 { Key = press.OperationId, Request = true, Deadline = deadline, Attrs = attrs, Body = body }, null);
@@ -80,6 +81,8 @@ static class Presses
     static readonly Dictionary<string, Func<Message, string, PressReply>> replies = new()
     {
         [ConfigurationService.ScopeRead] = (message, _) => new(Settings: SettingsView.Read(message.Body)),
+        [ConfigurationService.Refused] = (message, _) => message.Attrs["currentRevision"] is Value.Text current
+            ? PressReply.Denied("permissions.changed", current.V) : PressReply.Denied("views.denied", message.Text),
         [ConfigurationService.Written] = (message, _) =>
         {
             var active = JsonElement.Parse(message.Body).GetProperty("inForce").GetBoolean();

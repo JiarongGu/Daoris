@@ -115,6 +115,22 @@ test("a refused switch leaves both the visible scope and its workspace as the ne
   assert.deepEqual(reads.at(-1), target);
 });
 
+test("Permissions keeps the verdict beside its source and shows each recorded grant ending in both languages", async () => {
+  const store = fixture("settings-permissions", f => f());
+  await store.open({ place: "settings" });
+  store.actions.edit("settingsSearch", { kind: "permissions" });
+  await store.inspect("machine", undefined, { permissionRole: "builder", requestKind: "act.publish@1" });
+  for (const [language, verdict, revoked] of [["en", "Deny", "Revoked"], ["zh-Hans", "拒绝", "已撤销"]]) {
+    store.actions.edit("settingsSearch", { key: "" });
+    const rules = await render(store, language);
+    assert.ok(rules.includes(verdict) && rules.includes("/work/limits.json"));
+    assert.match(rules, /act\.publish@1.*act\.pub\*/s);
+    store.actions.edit("settingsSearch", { key: "history" });
+    const history = await render(store, language);
+    assert.ok(history.includes(revoked) && history.includes("#52") && history.includes("builder"));
+  }
+});
+
 test("a conflict shows exact disk text without a rounded version of the value", async () => {
   const store = fixture("settings", f => f());
   await store.open({ place: "settings" });
@@ -514,7 +530,7 @@ test("a refused resume explains that the session is still settling in either lan
 });
 
 test("a frozen session keeps its receipts and another session can ask for permission", async () => {
-  const receipt = { card: status.asks[0]!, outcome: { key: "views.allowedOnce" } };
+  const receipt = { card: status.asks[0]!, outcome: { key: "views.allowedOnce" }, revocations: [] };
   const store = new Store(async () => ({ status: { ...status, asks: [] }, snapshot: { place: id, seq: 1,
     rows: [session, row(page, "page"), row("receipt/8", "receipt", { receipt })] } }), f => f(), context);
   await store.open({ place: id });
@@ -812,7 +828,7 @@ test("an older Stop reply cannot describe a session that has already resumed", a
 for (const lang of ["en", "zh-Hans"]) {
   const zh = lang !== "en";
   test(lang + " a pending answer stays visible across replacement until the next whole snapshot", async () => {
-    const receipt = { card: status.asks[0]!, outcome: { key: "views.pending" } };
+    const receipt = { card: status.asks[0]!, outcome: { key: "views.pending" }, revocations: [] };
     const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1,
       rows: [row("receipt/8", "receipt", { receipt })] } }), f => f(), context);
     await store.open({ place: "home" });
@@ -875,7 +891,7 @@ for (const lang of ["en", "zh-Hans"]) {
     assert.match(asking, zh ? /先前的授权不再匹配.*basket · act\.\* · own/s : /Earlier grant no longer matches.*basket · act\.\* · own/s);
     assert.doesNotMatch(asking, /my draft/);
     store.status({ ...status, revision: 2, asks: [] });
-    const receipt = { card, outcome: { key: "views.allowedOnce" }, text: "edited", late: 18 };
+    const receipt = { card, outcome: { key: "views.allowedOnce" }, text: "edited", late: 18, revocations: [] };
     store.receive({ stream: 1, change: { seq: 2, upsert: [row("receipt/8", "receipt", { receipt })], remove: [] } });
     const approved = await render(store, lang);
     assert.match(approved, /:\d\d:00\b.*:\d\d:05\b/s);

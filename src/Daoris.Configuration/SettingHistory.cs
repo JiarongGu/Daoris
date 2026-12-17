@@ -6,7 +6,8 @@ namespace Daoris.Configuration;
 /// following the repository's registration on the next read.</summary>
 public sealed record ScopeReading(ScopeChoice Selected, string? Workspace, IReadOnlyList<ScopeGroup> Scopes,
     IReadOnlyList<string> Workspaces, string Text, string Hash, string ActiveHash, IReadOnlyDictionary<string, string> Problems,
-    GeneralSettings General, IReadOnlyList<ResolvedSetting> Settings, IReadOnlyList<RoleCast> Casts)
+    GeneralSettings General, IReadOnlyList<ResolvedSetting> Settings, IReadOnlyList<RoleCast> Casts, string Revision,
+    RolePermissions? Permissions)
 {
     public static ScopeReading FromBody(string body) => JsonSerializer.Deserialize<ScopeReading>(body, Given.Wire)!;
 }
@@ -187,7 +188,7 @@ sealed class SettingHistory(ScopeChoice selected, Dictionary<string, JsonElement
     }
 
     public static IReadOnlyList<ResolvedSetting> Read(ScopeChoice selected, Dictionary<string, JsonElement> sources,
-        List<SettingsFile> chain, Place place, List<RoleCast> casts)
+        List<SettingsFile> chain, Place place, string? extraRole, Action<string?, Profile> include)
     {
         var defaults = new SettingHistory(selected, sources, null);
         var rows = new List<ResolvedSetting>();
@@ -195,11 +196,13 @@ sealed class SettingHistory(ScopeChoice selected, Dictionary<string, JsonElement
         void Include(SettingHistory history, string? role)
         {
             var profile = Profile.Inspect(chain, place, role, history);
-            casts.Add(new(role, profile.Pinned ? profile.Cast : profile.Cast with { Account = null }, profile.Next));
+            include(role, profile);
             rows.AddRange(history.Block(profile));
         }
         Include(defaults, null);
-        foreach (var role in chain.SelectMany(f => f.Roles.Keys).Distinct()) Include(new(selected, sources, role), role);
+        var roles = chain.SelectMany(f => f.Roles.Keys);
+        if (!string.IsNullOrWhiteSpace(extraRole)) roles = roles.Append(extraRole);
+        foreach (var role in roles.Distinct()) Include(new(selected, sources, role), role);
         rows.AddRange(defaults.Top());
         if (!defaults.Personal) rows.AddRange(defaults.General());
         return rows;

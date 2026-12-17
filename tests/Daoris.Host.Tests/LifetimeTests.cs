@@ -238,6 +238,32 @@ public sealed partial class LifetimeTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_permission_draft_keeps_the_revision_of_the_explanation_across_files()
+    {
+        var window = await Interactive();
+        var file = (await Press(window, "settings", "read", new
+        {
+            scope = "rooms/r", permissionRole = "preview", requestKind = "act.send@1",
+        })).Settings!;
+        Assert.Equal(Cell.Ask, file.Permissions!.Request!.Verdict);
+        var changed = await Press(window, "settings", "write", new
+        {
+            scope = file.Selected.Id, replaces = file.Hash, revision = file.Revision, source = """{"version":1}""",
+            path = new[] { "doors", "post" }, kind = "declaration",
+            text = """{"kind":"act.post@1","is":"tool","input":"{\u0022minimum\u0022:9007199254740993}"}""",
+        });
+        Assert.True(changed.InForce, changed.Refusal?.Text);
+        var now = (await Press(window, "settings", "read", new { scope = file.Selected.Id })).Settings!;
+        Assert.Contains("9007199254740993", now.Text);
+        var stale = await Press(window, "settings", "write", new
+        {
+            scope = file.Permissions.Companion, replaces = "", revision = file.Revision, text = """{"version":1}""",
+        });
+        Assert.Equal("permissions.changed", stale.Refusal?.Words.Key);
+        Assert.Contains(now.Revision, stale.Refusal?.Text);
+    }
+
+    [Fact]
     public async Task A_setting_press_edits_one_key_preserves_the_rest_and_keeps_its_original_hash_on_retry()
     {
         var window = await Interactive();

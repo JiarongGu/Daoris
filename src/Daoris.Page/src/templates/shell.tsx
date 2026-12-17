@@ -64,7 +64,7 @@ export function Shell({ screen, store, children }: { screen: Screen; store: Stor
   }, [narrow]);
   const visit = async (next: string, target?: string) => {
     setDrawer(false);
-    if (target?.startsWith("setting/") || target === "accounts" || target === "roles") {
+    if (target?.startsWith("setting/") || target === "accounts" || target === "roles" || target === "permissions") {
       store.actions.edit("settingsSearch", { text: "", kind: target.startsWith("setting/") ? "" : target });
       if (target === "accounts") void store.inspect("machine");
     }

@@ -40,6 +40,10 @@ public sealed class SettingsTests
         Assert.Equal(Cell.Ask, sheet.Request!.Verdict);
         Assert.Equal("roles.a.b.doors.batch", Assert.Single(sheet.Request.By).Source!.Path);
         Assert.Equal(new[] { "roles", "a.b", "doors", "post" }, view.Rows.Single(r => r.Key == "roles.a.b.doors.post").Path);
+        var defaults = await Press(rig, "machine", options: Attrs.None.With("permissionRole", "").With("requestKind", ConfigurationService.Grant));
+        var reserved = SettingsView.Read(defaults.Body).Permissions!.Request!;
+        Assert.Equal(Cell.Refused, reserved.Verdict);
+        Assert.All(reserved.By, r => Assert.True(r.Charter < 0 && r.Kind == ConfigurationService.Grant));
     }
 
     [Fact]
@@ -61,10 +65,12 @@ public sealed class SettingsTests
     [Fact]
     public async Task Revoking_one_of_two_matching_rules_changes_the_next_request_and_survives_replay()
     {
-        await using var rig = await Rig.Open("""
+        var store = new Rig.Recorded();
+        using var live = new ViewService(store.Broadcasts);
+        await using var rig = await Rig.Open(store, """
             {"version":1,"doors":{"post":{"kind":"act.post@1","is":"tool"},"all":{"kind":"act.*","is":"own"}},
              "defaults":{"doors":{"post":"ask","all":"ask"}}}
-            """);
+            """, null, [], history: RestartTests.Follow(live.Watch)).WaitAsync(Patience.Token);
         var prepared = await rig.Window.CallAsync(new(ConfigurationService.Prepare, "s")
         {
             Request = true, Deadline = rig.Clock.Now.AddMinutes(1),
@@ -78,6 +84,7 @@ public sealed class SettingsTests
         rig.Clock.Now += TimeSpan.FromSeconds(2);
         await rig.Answer(card, "always", "machine");
         await rig.Until(m => m.Message.Kind == ConfigurationService.Grant);
+        Assert.Empty(live.Open(new("settings")).Rows.Single(r => r.Receipt != null).Receipt!.Revocations);
         Assert.Equal(Verdict.Admitted, (await Send()).Verdict);
         const string scope = "machine.grants";
         var file = SettingsView.Read((await Press(rig, scope)).Body);

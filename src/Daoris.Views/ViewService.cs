@@ -150,8 +150,9 @@ public sealed class ViewService : IDisposable
             {
                 // Startup repeats the listing. Preserve the original evidence
                 // for an unchanged revision just as Map does for registrations.
-                var current = message.Kind != ConfigurationService.Rejected &&
-                    JsonElement.Parse(message.Body).TryGetProperty("revision", out var hash) ? hash.GetString() : null;
+                var body = message.Kind == ConfigurationService.Rejected ? default : JsonElement.Parse(message.Body);
+                if (body.ValueKind == JsonValueKind.Object) receipts.Settings(read, body);
+                var current = body.ValueKind == JsonValueKind.Object && body.TryGetProperty("revision", out var hash) ? hash.GetString() : null;
                 if (current is null || current != revision || message.Kind != ConfigurationService.Loaded)
                 {
                     revision = current;
@@ -327,6 +328,10 @@ public sealed class ViewService : IDisposable
         if (request.Place == "settings")
         {
             if (settings is not null) children.Add(settings.Id);
+            var count = Math.Max(1, request.Tail ?? 50);
+            if (receipts.Count > count)
+                rows.Add(Group($"{page}/earlier", "earlier", [], Words.Number("views.earlier", receipts.Count - count)));
+            rows.AddRange(receipts.History.Take(count));
             rows.Add(Group(page, "page", children, new("views.settings")));
             return rows;
         }

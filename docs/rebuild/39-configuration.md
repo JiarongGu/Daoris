@@ -155,10 +155,19 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   The reply includes General, current file and folder refusals, scope choices grouped by kind and
   the workspace names available to a room or repository. A grants file alone supplies a workspace.
   A read opens no consumer. An invalid scope or failed read returns `config.refused@1`.
+  The reply carries the active revision. Supply `permissionRole` (empty for defaults) for a
+  [permission reading](../../src/Daoris.Configuration/Permissions.cs) with the companion scope,
+  declarations, independent constraints and decisions. An undeclared role inherits defaults.
+  The optional `requestKind` tests one publication as written. Both this reading and explain use
+  [Plans.Judge](../../src/Daoris.Configuration/Plans.cs) with the compiled profile and charter.
+  It maps the gate's deciding ids back to doors and their winning origins, the harness or the numbered
+  charter rules. It reports an ask refused by the restricted harness and levels without an allow.
 - **Who changes them.** Root (the window), or a role the settings give `config.write@1` (an `own` rule on it, or `full`'s
   allow of everything else where no door refuses it), sends it: the file by its scope's name (`scope`: `machine`,
   `workspaces/w`, or `machine.grants` for the grants beside it), the hash of the file's bytes it replaces (`replaces`,
-  empty for a file that does not exist yet) and the file's whole text as its body. The gate judges the sender, and
+  empty for a file that does not exist yet) and the file's whole text as its body. A permission
+  draft includes `revision` from the read. A different revision in force refuses the write with
+  `currentRevision` even if the selected file still has that hash. The gate judges the sender, and
   nothing else does. The hash is checked against the file on disk now, not the one in force, so an edit on disk before
   the write is not overwritten, one the watch has yet to report or one that does not parse; a save that lands between
   the check and the write is lost. A stale hash is refused `config.refused@1` with a sentence naming the file's hash
@@ -422,11 +431,12 @@ Every ask is one `gate.ask`, which configuration's group `config.asks` reads. A 
 with a sentence, the session found by a level the ask names (a rule asked there, or none allowing there), so a helper's
 is found by its session's level. Otherwise configuration sends `config.ask@1` with `re` pointing to the ask.
 The [window's entry](46-thin-window.md#permission-answers) takes it through `window.asks`.
-Its body records the held input and sequence, kind, subject, session, names and declarations
+Its body records the held input and sequence, kind, subject, session, role when known, names and declarations
 of the doors reached, flags for `once`, `refuse` and delivery of refusal reasons, and the
 names of the scopes for `always`. The page supplies the labels. Each scope is offered only where the session's cell resolves to `allow` with the grant written there, since a cell set after it, in a
 narrower file, overrides it. An ask that names no session configuration prepared is offered no scope. The window
-acknowledges its take with `config.answer@1`. Its `answer` is `once`, `refuse` or `always`. Only `always` carries
+acknowledges its take with `config.answer@1` and stamps `author=person` at that entry.
+Its `answer` is `once`, `refuse` or `always`. Only `always` carries
 `scope`, one of those offered. The optional text is the person's sentence. The window uses the same
 offered answer and scope pairs to draw buttons and judge a press. An absent choice leaves the take open.
 - **From a rule to its door.** The compiler puts the doors' rules first, in the profile's order of its doors, and
@@ -486,6 +496,10 @@ offered answer and scope pairs to draw buttons and judge a press. An absent choi
 `config.loaded@1`, told at each start, carries each file in force by its name and the SHA-256 of its bytes (`files`),
 the revision (the SHA-256 of `files` as told) and the full `repositories` list with name, folder, line
 and workspace. A valid registration remains visible when an unreadable checkout blocks its scope.
+At load and whenever a grants file changes, `grants` lists every stored approval by scope, role,
+door and approved kind and type. Views follows the exact approvals on a card from `config.grant@1`
+until that listing first omits or replaces each one. A shadowed or ignored approval remains listed.
+A removal between runs first appears at the next load. A later approval leaves the earlier revocation intact.
 Each outside hash is keyed by
 `outside/<scope>/<absolute path>` so two repositories can hold different snapshots of the
 same file. The listing also includes scope files held in refusal at start. A rejected change keeps the last good
@@ -511,4 +525,5 @@ The nine slices completed on 2026-12-13. The resulting plans and their executors
 ## Left out, and to whom
 How many sessions run (admission), applying what
 is given to a harness (the runtime, drivers), secrets and tokens (drivers, plugins),
-the [settings editor](51-surface.md#scoped-settings-slice-2) and the assistant's conversation (the surface).
+the [settings editor](51-surface.md#scoped-settings-slice-2), [permission history](51-surface.md#permissions-and-history-slice-4)
+and the assistant's conversation (the surface).

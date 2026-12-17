@@ -118,8 +118,8 @@ One searchable editor shows scope, effective value, origin, override, reset and 
 
 The [scoped editor](#scoped-settings-slice-2) reads the editable text and disk hash through
 `config.read@1` and uses `config.write@1` with `replaces`. It keeps conflicting drafts and
-distinguishes saved from in force. [Accounts and Roles](#accounts-and-roles-slice-3) use the same editor.
-Dedicated permission controls follow in slice 4.
+distinguishes saved from in force. [Accounts and Roles](#accounts-and-roles-slice-3) and
+[Permissions](#permissions-and-history-slice-4) use the same editor.
 
 ## 2. Keep, change and retire
 
@@ -252,6 +252,32 @@ exercise menu focus and a model that becomes unavailable when changing accounts.
 [Views](../../tests/Daoris.Views.Tests/AccountsTests.cs), [Host](../../tests/Daoris.Host.Tests/AccountsTests.cs)
 and [Desktop](../../tests/Daoris.Desktop.Tests/AccountTests.cs) use scripted replies and the stub program.
 
+### Permissions and history (slice 4)
+
+Open Permissions from Settings or Ctrl+K. Use the [scope tabs](#scoped-settings-slice-2) for Person,
+Workspace, Repository or Room. Choose session defaults, an existing role or enter a new role name.
+Opening a name previews inheritance. Saving creates the override. Keep live requests above the editor.
+
+| Piece | Behaviour |
+|---|---|
+| Door rules | Show the declaration, its source, the effective cell and the gate's verdict separately. Edit opens the local Allow, Ask or Deny choice even when another rule decides. Reset removes the local cell. Show the answer time in seconds. A new wait applies to future asks. |
+| Declaration | Add a name or edit the declaration shared by roles in this scope. Enter the request kind or glob, type, description and optional JSON input schema. Use an own rule for a class of native acts. Reset reveals the wider declaration. Keep outside constraints and sources read only. |
+| Explain request | Enter a kind and press Enter or Explain request. Show the returned kind, verdict and each deciding rule with its source. Identify charter rules, full harness, missing allows and restricted refusals. A tool has a concrete publication even under a wildcard. For a native glob, enter a sample kind. |
+| Standing grants | Open the companion file at the same scope and workspace. Choose a named role. Show each saved declaration even when ignored or superseded. Grant the current declaration or revoke the saved one. Confirm the scope and declaration in the draft before saving. The next request uses the reloaded rules. |
+| Permission history | Show the latest fifty receipts across roles and scopes. Earlier extends the list. Search the loaded receipts by card, action, role, session, input or outcome. Expand a receipt for the request, author and answer time, choice, verdict, grant and deadline. Keep each revoked door and its record number and time beside the original result. |
+| Keyboard and recovery | Use the shared compact buttons and native fields. Skip composing Enter. Focus the draft on edit and restore the originating control or row on return. Keep the last picture during refresh. Show empty, no matches, the service's refusal or the keyed retry as in scoped settings. A changed revision keeps the draft visible and requires review of the new rules before a fresh edit. |
+
+[Configuration](39-configuration.md#the-settings) supplies the same gate explanation for the scoped
+read and role preview. A request containing wildcard characters goes to the gate as entered. The
+window never expands it. The permission draft carries the displayed revision and disk hash together.
+Views keeps exact schema numbers through edits and joins [grant evidence](39-configuration.md#what-the-record-shows)
+to the existing [receipts](46-thin-window.md#permission-answers).
+
+The [gallery](../../src/Daoris.Page/src/gallery/frames.ts) shows `settings-permissions`,
+`settings-grants` and `settings-history` in all five frames. The [interaction check](../../src/Daoris.Page/capture.ts)
+opens an asking cell under an outside denial, checks the read-only source and focus return, and
+opens the saved grant for revocation.
+
 ## 5. Slices
 
 Write failing Views model tests first throughout. Unit tests use in-memory stand-ins. Main-window
@@ -263,7 +289,7 @@ the real run in slice 10. No suite starts it.
 | 1 | Navigate, pin and find sessions | Replay, unread positions, take selection and narrow navigation |
 | 2 | Read and edit scoped settings | Origin, inheritance, conflicting writes and reload refusal |
 | 3 | Sign in and cast either provider | Scripted login, cancellation, account selection and unavailable models |
-| 4 | Edit permissions and inspect history | Wildcard requests, stale receipts and grant reversal |
+| 4 | [Edit permissions and inspect history](#permissions-and-history-slice-4) | Wildcard requests, stale receipts and grant reversal |
 | 5 | Open, staff, split, wait and steer tasks | Cycles, partial staffing and subtree races |
 | 6 | Inspect checks, fixes, landings and retrospectives | Candidate replacement, drift, referrals and cursor continuation |
 | 7 | Inspect files, changes, plans, artifacts and previews | Missing evidence and changed checkouts |

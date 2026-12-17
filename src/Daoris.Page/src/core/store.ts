@@ -53,12 +53,15 @@ export class Store {
   }
 
   private settingsStream?: number;
-  inspect(scope?: string | { scopeKind: string; name: string }, workspace?: string) {
+  inspect(scope?: string | { scopeKind: string; name: string }, workspace?: string,
+    permissions?: { permissionRole: string; requestKind?: string }) {
     // Only the installed reply owns the refresh target, including its workspace.
     const current = this.screen.settings;
     const target = scope === undefined ? { scope: current?.selected.id, workspace: current?.workspace }
       : typeof scope === "string" ? { scope, workspace } : scope;
-    return this.actions.run("settings", this.screen.rows.get("settings")?.version ?? 0, "read", target);
+    if (!permissions && this.actions.draft("settingsSearch").kind === "permissions")
+      permissions = { permissionRole: current?.permissions?.role ?? "", requestKind: current?.permissions?.request?.kind };
+    return this.actions.run("settings", this.screen.rows.get("settings")?.version ?? 0, "read", { ...target, ...permissions });
   }
 
   private visitStarted() {

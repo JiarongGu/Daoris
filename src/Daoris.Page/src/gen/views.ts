@@ -122,7 +122,9 @@ export interface SettingsView {
   casts: RoleCast[];
   general: GeneralSettings;
   hash: string;
+  permissions?: RolePermissions;
   problems: Record<string, string>;
+  revision: string;
   rows: SettingRow[];
   scopes: ScopeGroup[];
   selected: ScopeChoice;
@@ -165,6 +167,7 @@ export interface Row {
 
 export interface Permission {
   action: Words;
+  askedAt?: string;
   choices: Words[];
   deadline?: string;
   declarations?: Record<string, Declaration>;
@@ -176,6 +179,7 @@ export interface Permission {
   input?: string;
   kind: string;
   prompt?: Words;
+  role?: string;
   seq: number;
   session?: string;
   subject: string;
@@ -242,6 +246,13 @@ export interface GeneralSettings {
   layout: string;
   notifications: boolean;
   theme: string;
+}
+
+export interface RolePermissions {
+  companion: string;
+  doors: PermissionDoor[];
+  request?: PermissionDecision;
+  role: string;
 }
 
 export interface SettingRow {
@@ -382,11 +393,16 @@ export interface PendingInput {
 }
 
 export interface PermissionReceipt {
+  answeredAt?: string;
+  author?: Words;
   card: Permission;
   choice?: Words;
+  decidedAt?: string;
   grant?: Words;
+  grantedAt?: string;
   late?: number;
   outcome: Words;
+  revocations: Revocation[];
   text?: string;
   word?: string;
 }
@@ -416,6 +432,25 @@ export interface PluginTool {
   name: string;
   permission: Words;
   schema: string;
+}
+
+export interface PermissionDoor {
+  cell: Cell;
+  constraint: boolean;
+  decision?: PermissionDecision;
+  declaration: Declaration;
+  description?: string;
+  input?: string;
+  name: string;
+  source: Origin;
+}
+
+export interface PermissionDecision {
+  by: DecidingRule[];
+  kind: string;
+  lacking: boolean;
+  restricted: boolean;
+  verdict: Cell;
 }
 
 export interface SettingDeclaration {
@@ -672,6 +707,12 @@ export interface AccountView {
   usage: UsageWindow[];
 }
 
+export interface Revocation {
+  at: string;
+  door: string;
+  seq: number;
+}
+
 export interface BoardEvent {
   at: string;
   author?: Words;
@@ -712,6 +753,20 @@ export interface BoardCheck {
 }
 
 export type DoorIs = "tool" | "mcp" | "plugin" | "own";
+
+export type Cell = "refused" | "ask" | "allow";
+
+export interface Origin {
+  file: string;
+  path: string;
+}
+
+export interface DecidingRule {
+  charter?: number;
+  kind: string;
+  name?: string;
+  source?: Origin;
+}
 
 export type Contribution = "sets" | "removes" | "overridden" | "ignored" | "adds" | "constrains";
 

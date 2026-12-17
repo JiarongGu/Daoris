@@ -1,4 +1,4 @@
-import type { AccountView, OpenReply, Permission, PermissionReceipt, PressReply, Row, ScopeGroup, SessionSection, SettingRow, WindowStatus, Words } from "../gen/views.ts";
+import type { AccountView, OpenReply, Permission, PermissionReceipt, PressReply, RolePermissions, Row, ScopeGroup, SessionSection, SettingRow, WindowStatus, Words } from "../gen/views.ts";
 import { Store } from "../core/store.ts";
 import { sessionEdits } from "../core/press.ts";
 
@@ -59,6 +59,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
   }
   const always = { key: "always", args: { scope: handBack ? "machine" : "garden" } };
   const settled = (choice: Words) => ({
+    revocations: [],
     outcome: { key: choice.key === "refuse" ? "views.declined" : "views.allowedOnce" },
     grant: choice.key === "always" ? { key: "views.allowedAlways", args: choice.args } : undefined,
   });
@@ -87,11 +88,18 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
   };
   let receipts: PermissionReceipt[] = ["pending", "receipt", "denied", "reduced", "late", "expired", "hand-back-refused", "hand-back-allowed"].includes(state) ? [{
       card: closedCard, choice: expired ? undefined : choice, late: state === "late" ? 33 : undefined,
-      ...(expired || pending ? { outcome: { key: expired ? "views.ended" : "views.pending" } }
+      ...(expired || pending ? { revocations: [], outcome: { key: expired ? "views.ended" : "views.pending" } }
         : settled(state === "reduced" ? { key: "once" } : choice)),
       word: expired ? "kernel.timed_out" : undefined,
       text: state === "denied" ? "Check the dates first." : state === "reduced" ? "The scope changed during approval. Allowed once." : undefined,
     }] : [];
+  if (state === "settings-history" || state === "settings-permissions") {
+    const answer = { key: "always", args: { scope: "machine" } };
+    receipts.push({ ...settled(answer), choice: answer, author: { key: "views.entry.message" },
+      card: { ...closedCard, askedAt: at, role: "builder", declarations: { all: { kind: "act.*", is: "own" } } },
+      answeredAt: "2026-12-01T11:52:27Z", decidedAt: "2026-12-01T11:52:28Z", grantedAt: "2026-12-01T11:52:28Z",
+      revocations: [{ door: "all", seq: 52, at: held }] });
+  }
   if (state === "hand-back-allowed") {
     const earlier = { ...closedCard, seq: 18, gate: 17, held: 16, input: "Move the date to April 1." };
     const refusal = { key: "refuse" };
@@ -275,10 +283,13 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
       return { ...ok, casting: [summer, { discovered: false, models: [{ name: "Autumn" }] }, summer] };
     }
     if (verb === "read") {
-      const { scope = "machine", workspace } = payload as { scope?: string; workspace?: string };
+      const { scope = "machine", workspace, permissionRole, requestKind } = payload as {
+        scope?: string; workspace?: string; permissionRole?: string; requestKind?: string;
+      };
       const scopes: ScopeGroup[] = [
         { kind: "person", canCreate: false, choices: [
           { kind: "person", id: "machine", file: "settings/machine.json", grants: false },
+          { kind: "person", id: "machine.grants", file: "settings/machine.grants.json", grants: true },
         ] },
         { kind: "workspace", canCreate: true, choices: [
           { kind: "workspace", id: "workspaces/garden", name: "garden", file: "settings/workspaces/garden.json", grants: false },
@@ -309,6 +320,29 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
           choices: options[name], json: JSON.stringify(value),
           additive: false, contributions: name === "theme" ? [{ source: { file: "", path: key, value: "system" }, effect: "overridden" }] : [] };
       });
+      const rows = personal ? [...choices, setting] : [setting, ...choices];
+      let permissions: RolePermissions | undefined;
+      if (permissionRole !== undefined) {
+        const prefix = permissionRole ? ["roles", permissionRole] : ["defaults"];
+        const declaration = { kind: "act.*", is: "tool" } as const;
+        const source = { file: "/work/limits.json", path: "rules.act.pub*" };
+        const by = [{ kind: "act.pub*", name: "limit", source }];
+        const decision = { kind: "act.publish@1", verdict: "refused", by, restricted: false, lacking: false } as const;
+        const scoped = (path: string[], value: string, json: string, modified = true): SettingRow =>
+          ({ key: path.join("."), path, json, effective: { file, path: path.join("."), value }, contributions: [], modified, additive: false });
+        if (!selected.grants) rows.push(scoped([...prefix, "askSeconds"], "120", "120"),
+          scoped(["doors", "publish"], JSON.stringify(declaration), JSON.stringify(declaration)));
+        rows.push(scoped([...prefix, "doors", "publish"], selected.grants ? "allow" : "ask",
+          selected.grants ? JSON.stringify(declaration) : '"ask"'),
+          { ...scoped([...prefix, "doors", "limit"], "false", "false", false), path: undefined, effective: { ...source, value: "false" } });
+        permissions = { role: permissionRole, companion: selected.grants ? "machine" : "machine.grants",
+          request: requestKind ? { ...decision, kind: requestKind } : undefined,
+          doors: [
+            { name: "publish", declaration, source: { file: wider.file, path: "doors.publish" },
+              constraint: false, cell: selected.grants ? "allow" : "ask", decision },
+            { name: "limit", declaration: { kind: "act.pub*", is: "own" }, source, constraint: true, cell: "refused" },
+          ] };
+      }
       return { ...ok, settings: {
         casts: [{ cast: {}, next: [] }, { role: "builder", cast: { provider: "codex", account: "day", model: "Summer" },
           next: [{ provider: "claude", model: "Autumn" }, { provider: "codex", model: "Summer" }] }],
@@ -317,7 +351,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
         text: JSON.stringify({ version: 1, defaults: { instructions: rejected ? false : instructions },
           general: personal ? { theme: general.theme } : undefined }, null, 2),
         hash: "current", activeHash: rejected ? "earlier" : "current",
-        rows: personal ? [...choices, setting] : [setting, ...choices],
+        rows, permissions, revision: "current",
       } };
     }
     if (verb === "write") return { ...ok, inForce: true, outcome: { key: "settings.saved" } };

@@ -9,7 +9,8 @@ public sealed record SettingRow(string Key, IReadOnlyList<string>? Path, Setting
 
 public sealed record SettingsView(ScopeChoice Selected, string? Workspace, IReadOnlyList<ScopeGroup> Scopes,
     IReadOnlyList<string> Workspaces, string Text, string Hash, string ActiveHash,
-    IReadOnlyDictionary<string, string> Problems, GeneralSettings General, IReadOnlyList<RoleCast> Casts, IReadOnlyList<SettingRow> Rows)
+    IReadOnlyDictionary<string, string> Problems, GeneralSettings General, IReadOnlyList<RoleCast> Casts, string Revision,
+    RolePermissions? Permissions, IReadOnlyList<SettingRow> Rows)
 {
     static readonly JsonSerializerOptions indented = new()
     {
@@ -39,7 +40,14 @@ public sealed record SettingsView(ScopeChoice Selected, string? Workspace, IRead
             node = node[key] as JsonObject ?? throw new JsonException();
         }
         if (press.Value("reset") is { ValueKind: JsonValueKind.True }) node.Remove(keys[^1]);
-        else node[keys[^1]] = JsonNode.Parse(text ?? throw new JsonException(), documentOptions: strict);
+        else
+        {
+            var value = JsonNode.Parse(text ?? throw new JsonException(), documentOptions: strict);
+            if (press.Field("kind") == "declaration" && value is JsonObject door &&
+                door["input"] is JsonValue schema && schema.TryGetValue<string>(out var input))
+                door["input"] = JsonNode.Parse(input, documentOptions: strict);
+            node[keys[^1]] = value;
+        }
         return root.ToJsonString(indented);
     }
 
@@ -47,7 +55,7 @@ public sealed record SettingsView(ScopeChoice Selected, string? Workspace, IRead
     {
         var read = ScopeReading.FromBody(body);
         return new(read.Selected, read.Workspace, read.Scopes, read.Workspaces, read.Text, read.Hash, read.ActiveHash,
-            read.Problems, read.General, read.Casts, [.. read.Settings.Select(s => new SettingRow(s.Key, s.Path, s.Effective,
+            read.Problems, read.General, read.Casts, read.Revision, read.Permissions, [.. read.Settings.Select(s => new SettingRow(s.Key, s.Path, s.Effective,
                 [.. s.Declarations.Where(d => d.Effect != Contribution.Sets)], s.Modified, s.Additive, s.Json, s.Choices))]);
     }
 }

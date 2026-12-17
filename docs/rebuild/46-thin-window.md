@@ -24,7 +24,8 @@ defaults to five minutes.
    and window state. A second launch activates the first window. Following
    [Orca's profile lock](../entries/orca-index.md#instance-and-profile-locks), hold `host.lock`
    before opening `record.db` and across the gap between stores.
-2. **Store compatibility.** Record version 20 adds the account fingerprint to runs and waits
+2. **Store compatibility.** Record version 21 records the asking role, the answer's author
+   and the approved declarations at load and on grant changes. Version 20 added the account fingerprint to runs and waits
    and the driver's blocking verdict to quota reports. Version 19 added `config.read@1` to the stored
    configuration subscription and `config.rejected@1` to the window watch. Group subscriptions are fixed for
    the life of a record. Purge a home from an incompatible build before use. Opening refuses
@@ -173,7 +174,8 @@ Stop and Resume replace each other's displayed feedback. Send and Interrupt wait
   reload, refusal or recovery. Only the newest read can supply the [editor](51-surface.md#scoped-settings-slice-2)
   and General. A refused switch shows the reason and keeps the last successful scope and workspace
   for refresh. Language changes update open transcript entries and their evidence in place.
-  Root's write carries the draft's original disk hash and a whole replacement. A settled write reads
+  Root's write carries the draft's original disk hash and a whole replacement. Permission drafts
+  also carry the revision that supplied the explanation. A settled write reads
   the scope again, including when a stale hash beat the watch.
 - **Choose folder** opens one Shenora picker. A new choice can join the open dialog. Only its current
   key retains the result. While waiting, Retry asks for that key again in case the reply was lost.
@@ -232,14 +234,15 @@ the session. Refusal lets the agent continue.
 
 [Receipts](../../src/Daoris.Views/PermissionReceipts.cs) fold the [card and gate endings](40-bus.md#requests-answers-and-notices)
 in either order. A kernel word settles its card. Otherwise show the choice pending rejudgment.
-An interrupted window take can lead to a fresh card. Eviction releases only the old card's own gate link.
+An interrupted window take can lead to a fresh card. Ending the old card leaves the new card's gate link intact.
 If restart interrupts the gate after Always, show the choice and the gate ending with
 [no recorded grant effect](39-configuration.md#asks-and-always).
 Show the actual verdict, including another ask or denial after Once. The separate grant records scope
 and whether reload confirmed it in force, even on withdrawal. Show an unconfirmed effect when
 that check fails. A late reply advances evidence without reordering
-endings. Home shows the latest receipt. A session keeps pending answers and eight resolutions,
-newest beside the draft and older ones under Session evidence.
+endings. Home shows the latest receipt. A session shows pending answers and eight resolutions,
+newest beside the draft and older ones under Session evidence. Settings opens the latest fifty
+receipts across sessions. Earlier extends that history by fifty at a time.
 
 ## What appears where
 
@@ -261,6 +264,6 @@ sizes until Shenora carries them.
 Run `npm run dev` in `src/Daoris.Page` for the [gallery](http://localhost:3920/gallery.html).
 `npm run capture` refreshes both languages, both themes and the narrow frame under
 `_fixtures/gallery/captures/`. See [first use and the slice record](48-first-use.md).
-Settings has a scoped editor with [Accounts and Roles](51-surface.md#accounts-and-roles-slice-3).
-Dedicated permission controls follow in slice 4. Layer 5 shows program checks
+Settings has a scoped editor with [Accounts and Roles](51-surface.md#accounts-and-roles-slice-3)
+and [Permissions and history](51-surface.md#permissions-and-history-slice-4). Layer 5 shows program checks
 and role readings on the task alongside landing proofs and the task's history.

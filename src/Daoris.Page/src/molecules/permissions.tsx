@@ -25,12 +25,17 @@ function Details({ card, receipt }: { card: Permission; receipt?: PermissionRece
       [ui("kind"), card.kind],
       [ui("subject"), card.subject],
       [ui("sessionId"), card.session],
+      [ui("role"), card.role],
+      [ui("permissions.asked"), card.askedAt && <Time iso={card.askedAt} />],
       [ui("gate"), card.gate],
       [ui("held"), card.held],
       [ui("take"), card.version || undefined],
       [ui("doors"), card.doors.length > 0 && card.doors.map(name => rule(name, card.declarations?.[name])).join(", ")],
       [ui("input"), card.input],
       [ui("choice"), receipt?.choice && say(receipt.choice)],
+      [ui("permissions.answered"), receipt?.answeredAt && <>{receipt.author && say(receipt.author)} <Time iso={receipt.answeredAt} /></>],
+      [ui("permissions.verdict"), receipt?.decidedAt && <>{say(receipt.outcome)} · <Time iso={receipt.decidedAt} /></>],
+      [ui("settings.grants"), receipt?.grantedAt && <Time iso={receipt.grantedAt} />],
       [ui("end"), receipt?.word],
       [ui("deadline"), card.deadline && <Time iso={card.deadline} />],
     ]} />
@@ -81,6 +86,9 @@ export function Ask({ card, actions }: { card: Permission; actions: Actions }) {
 export function Receipt({ receipt }: { receipt: PermissionReceipt }) {
   return <Box layout="stack">
     <Details card={receipt.card} receipt={receipt} />
+    {receipt.revocations.map(item => <Text key={item.door} tone="warning">
+      {ui("permissions.revoked")} · {item.door} · #{item.seq} · <Time iso={item.at} />
+    </Text>)}
     {receipt.word && <Text tone="soft">{receipt.word}</Text>}
     {receipt.text && <Paragraph lines>{receipt.text}</Paragraph>}
   </Box>;

@@ -13,6 +13,7 @@ export type Draft = {
   key?: string;
   scope?: string;
   replaces?: string;
+  revision?: string;
   source?: string;
   path?: string[];
   reset?: boolean;

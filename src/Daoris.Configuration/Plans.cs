@@ -123,20 +123,40 @@ static class Plans
 
     // Model the prepared child and its charter parent. Every offered door publishes a concrete kind,
     // so an overlapping own rule can veto an ask even when its name differs.
-    public static Given Preview(Given given, Profile profile, string role, Place place, Services services)
+    public static Func<string, PermissionDecision> Judge(Given given, Profile profile, string role, Place place, Services services)
     {
         const string id = "preview";
         var parent = new Consumer(1, null, services.Charter.Members.Single(a => a[Services.Attr] == Value.Of(Services.Config)), default);
         var agent = new Consumer(2, parent.Id, Agent(given, id, role, place), default);
         var rules = Compiler.Compile(profile).Select((r, i) => r with { Id = i + 1, SetBy = parent.Id });
         var authority = new Authority(services.Firm, new(rules), _ => [parent]);
-        var decisions = given.OfferedDoors().ToDictionary(door => door.Key, door =>
-            Gate.Decide(new([agent, parent], door.Value.Kind, id, Attrs.None, default), authority).Judged switch
+        var names = profile.Doors.Keys.ToArray();
+        DecidingRule Explain(long rule)
+        {
+            if (rule < 0) return new(services.Firm.All[(int)(-rule - 1)].Match.Kind, null, null, rule);
+            if (rule > names.Length) return new("*", null, profile.Origins.GetValueOrDefault("harness"));
+            var name = names[rule - 1];
+            return new(profile.Doors[name].Kind, name, profile.Origins.GetValueOrDefault($"doors.{name}")
+                ?? profile.Origins[$"declared.doors.{name}"]);
+        }
+        return kind =>
+        {
+            var result = Gate.Decide(new([agent, parent], kind, id, Attrs.None, default), authority);
+            var restricted = result.Judged == Judged.Asked && NeverAsk(given);
+            var verdict = result.Judged switch
             {
                 Judged.Allowed => Cell.Allow,
-                Judged.Asked when !NeverAsk(given) => Cell.Ask,
+                Judged.Asked when !restricted => Cell.Ask,
                 _ => Cell.Refused,
-            });
+            };
+            return new(kind, verdict, [.. result.By.Select(Explain)], restricted, result.Ask?.Lacking.Length > 0);
+        };
+    }
+
+    public static Given Preview(Given given, Profile profile, string role, Place place, Services services)
+    {
+        var judge = Judge(given, profile, role, place, services);
+        var decisions = given.OfferedDoors().ToDictionary(door => door.Key, door => judge(door.Value.Kind).Verdict);
         return given with { Effective = decisions, Asking = [.. decisions.Where(p => p.Value == Cell.Ask).Select(p => p.Key)] };
     }
 

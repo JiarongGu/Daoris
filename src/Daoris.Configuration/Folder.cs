@@ -21,7 +21,7 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
 
     public string ActiveHash(string name) => inForce.TryGetValue(name, out var file) && file.File.Refusal is null ? file.Hash : "";
 
-    public async Task<ScopeReading> InspectAsync(string name, string? workspace)
+    public async Task<ScopeReading> InspectAsync(string name, string? workspace, string? permissionRole, string? request)
     {
         var bytes = await OnDiskAsync(name).ConfigureAwait(false);
         var scope = Scope.Of(name)!.Value.Scope;
@@ -39,11 +39,19 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
             .Append(place.Workspace).OfType<string>().Distinct().Order(StringComparer.Ordinal).ToArray() : [];
         var selected = Scope.Choice(name);
         var casts = new List<RoleCast>();
+        RolePermissions? permissions = null;
+        var rows = SettingHistory.Read(selected, sources, chain, place, permissionRole, (role, profile) =>
+        {
+            casts.Add(new(role, profile.Pinned ? profile.Cast : profile.Cast with { Account = null }, profile.Next));
+            if ((role ?? "") == permissionRole)
+                permissions = RolePermissions.Inspect(Services, profile, place, permissionRole, Revision,
+                    Scope.Stem(scope.File(!selected.Grants)), chain, request);
+        });
         return new(selected, workspace, groups, workspaces,
             bytes is null ? "" : Encoding.UTF8.GetString(SettingsFile.Content(bytes)),
             bytes is null ? "" : Hashes.Of(bytes), ActiveHash(name), issues,
             inForce.GetValueOrDefault(Scope.Machine.File(false)).File?.General ?? new(),
-            SettingHistory.Read(selected, sources, chain, place, casts), casts);
+            rows, casts, Revision, permissions);
     }
 
     /// <summary>Each file as last told, by the SHA-256 of its bytes.</summary>
@@ -208,14 +216,25 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
         var now = Hashed;
         foreach (var name in now.Keys.Union(told.Keys))
             if (now.GetValueOrDefault(name) != told.GetValueOrDefault(name)) changed[name] = inForce.GetValueOrDefault(name).Text ?? now.GetValueOrDefault(name);
-        if (changed.Count > 0 || recovered) await TellAsync(ConfigurationService.Changed, $$""","cause":{{cause}},"changed":{{JsonSerializer.Serialize(changed)}}""").ConfigureAwait(false);
+        if (changed.Count > 0 || recovered) await TellAsync(ConfigurationService.Changed,
+            $$""","cause":{{cause}},"changed":{{JsonSerializer.Serialize(changed)}}""",
+            changed.Keys.Any(key => Scope.Of(key)?.Grants == true)).ConfigureAwait(false);
         return changed.Count > 0;
     }
 
-    async Task TellAsync(string kind, string more)
+    async Task TellAsync(string kind, string more, bool includeGrants = true)
     {
         var telling = Hashed;
         var repositories = JsonSerializer.Serialize(Files.Select(f => f.Registration).OfType<Repository>(), JsonSerializerOptions.Web);
+        // A load also catches removals made between runs. Report the approvals themselves,
+        // including ones currently shadowed by another scope or a different declaration.
+        if (includeGrants)
+        {
+            var grants = from file in Files where file.Grants
+                         from role in file.Roles from door in role.Value.Doors
+                         select new StandingGrant(file.Scope.Name, role.Key, door.Key, door.Value.Approved!);
+            more += $$""","grants":{{JsonSerializer.Serialize(grants, Given.Wire)}}""";
+        }
         await handle.SendAdmittedAsync(new Message(kind, Scope.Folder) { Body = $$"""{"revision":"{{Revision}}","files":{{listing}},"repositories":{{repositories}}{{more}}}""" })
             .ConfigureAwait(false);
         told = telling;

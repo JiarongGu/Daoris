@@ -1,5 +1,7 @@
+using System.Text.Json;
 using Daoris.Configuration;
 using Daoris.Kernel;
+using Daoris.Runtime;
 
 namespace Daoris.Views;
 
@@ -10,15 +12,39 @@ sealed class PermissionReceipts
     public static readonly string[] Watched = [ConfigurationService.Ask, ConfigurationService.Grant, Kinds.RequestClosed, Kinds.RequestLate];
     readonly Dictionary<long, Permission> open = [];
     readonly Dictionary<long, long> gates = [];
-    readonly Dictionary<long, Message> early = [];
+    readonly Dictionary<long, Stored> early = [];
     readonly Dictionary<long, Row> rows = [];
+    readonly Dictionary<StandingGrant, List<long>> standing = [];
+    readonly SortedSet<(long Order, long Id)> endings = [];
     readonly Dictionary<string, Queue<long>> tails = [];
+    readonly HashSet<long> pending = [];
 
+    public int Count => rows.Count;
+    public IEnumerable<Row> History => endings.Select(e => rows[e.Id]);
     public IEnumerable<Row> Shown(string place)
     {
-        var ordered = rows.Values.Where(r => place == "home" || $"session/{r.Receipt!.Card.Session}" == place)
-            .OrderByDescending(r => r.Evidence.Seq);
-        return place == "home" ? ordered.Take(1) : ordered;
+        if (place == "home") return History.Take(1);
+        // Stream paints only need this session's tail, even after a long history replay.
+        var tail = tails.GetValueOrDefault(place);
+        return pending.Where(id => $"session/{rows[id].Receipt!.Card.Session}" == place)
+            .Concat(tail ?? []).Select(id => rows[id]).OrderByDescending(r => r.Evidence.Seq);
+    }
+
+    public void Settings(Read read, JsonElement body)
+    {
+        if (standing.Count == 0 || !body.TryGetProperty("grants", out var grants)) return;
+        var now = grants.Deserialize<HashSet<StandingGrant>>(Messages.Json)!;
+        foreach (var key in standing.Keys.Where(k => !now.Contains(k)).ToArray())
+        {
+            foreach (var id in standing[key])
+            {
+                var row = rows[id];
+                var receipt = row.Receipt!;
+                var revoked = new Revocation(key.Door, read.Message.Seq, read.Message.At);
+                rows[id] = row with { Version = read.Pos, Receipt = receipt with { Revocations = [.. receipt.Revocations, revoked] } };
+            }
+            standing.Remove(key);
+        }
     }
 
     public bool Fold(Read read)
@@ -40,7 +66,7 @@ sealed class PermissionReceipts
             if (prior is null) return false;
             var updated = message.Kind == Kinds.RequestLate
                 ? prior with { Late = long.Parse(message.Body, System.Globalization.CultureInfo.InvariantCulture) }
-                : prior with { Grant = GrantEffect(message.Attrs) };
+                : Grant(prior, read.Message);
             rows[id] = rows[id] with { Version = read.Pos, Receipt = updated };
             return true;
         }
@@ -52,21 +78,25 @@ sealed class PermissionReceipts
             var gate = card.Gate!.Value;
             var choice = message.Attrs["answer"] is Value.Text answer
                 ? Permission.Scope(answer.V, (message.Attrs["scope"] as Value.Text)?.V) : null;
-            receipt = new(card, new("views.pending"), null, null, choice, null);
+            receipt = new(card, new("views.pending"), message.Text, null, choice, null)
+            {
+                Author = message.Attrs["author"] is Value.Text by ? Words.Author(Entry.Message, by.V) : null,
+                AnsweredAt = choice is null ? null : read.Message.At,
+            };
             if (message.Body.Length > 0)
             {
                 Unlink(card);
-                receipt = receipt with { Outcome = new("views.ended"), Word = message.Body };
+                receipt = receipt with { Outcome = new("views.ended"), Word = message.Body, DecidedAt = read.Message.At };
             }
             else if (early.Remove(gate, out var end)) receipt = Resolve(receipt, end);
         }
         else if (prior is null)
         {
             // Withdrawal can end the gate before the card's answer reaches configuration.
-            early[link] = message;
+            early[link] = read.Message;
             return false;
         }
-        else receipt = Resolve(prior, message);
+        else receipt = Resolve(prior, read.Message);
 
         Record(read, receipt);
         return true;
@@ -84,27 +114,39 @@ sealed class PermissionReceipts
     {
         var (seq, _, at, message) = read.Message;
         var id = receipt.Card.Seq;
+        if (rows.TryGetValue(id, out var previous)) endings.Remove((-previous.Evidence.Seq, id));
+        endings.Add((-seq, id));
         rows[id] = new($"receipt/{id}", "receipt", read.Pos, receipt.Outcome, at, at, new(seq, message.Re)) { Receipt = receipt };
-        if (receipt.Outcome.Key == "views.pending") return;
-        var session = receipt.Card.Session!;
-        if (!tails.TryGetValue(session, out var tail)) tails[session] = tail = new();
-        tail.Enqueue(id);
-        if (tail.Count > 8)
+        if (receipt.Outcome.Key == "views.pending") pending.Add(id);
+        else
         {
-            var expired = tail.Dequeue();
-            if (rows.Remove(expired, out var old)) Unlink(old.Receipt!.Card);
+            pending.Remove(id);
+            var place = $"session/{receipt.Card.Session}";
+            if (!tails.TryGetValue(place, out var tail)) tails[place] = tail = new();
+            tail.Enqueue(id);
+            if (tail.Count > 8) tail.Dequeue();
         }
     }
 
-    static Words GrantEffect(Attrs attrs)
+    PermissionReceipt Grant(PermissionReceipt receipt, Stored evidence)
     {
+        var attrs = evidence.Message.Attrs;
         var scope = ((Value.Text)attrs["grant"]!).V;
         var applied = attrs["inForce"] is Value.Text("true");
-        return Permission.Scope(applied ? "views.allowedAlways" : "views.grantInactive", scope);
+        if (receipt.Card is { Role: { } role, Declarations: { } doors })
+            foreach (var (door, approved) in doors)
+            {
+                var key = new StandingGrant(scope, role, door, approved);
+                if (!standing.TryGetValue(key, out var ids)) standing[key] = ids = [];
+                ids.Add(receipt.Card.Seq);
+            }
+        var effect = Permission.Scope(applied ? "views.allowedAlways" : "views.grantInactive", scope);
+        return receipt with { Grant = effect, GrantedAt = evidence.At };
     }
 
-    static PermissionReceipt Resolve(PermissionReceipt receipt, Message end)
+    static PermissionReceipt Resolve(PermissionReceipt receipt, Stored row)
     {
+        var end = row.Message;
         var attrs = end.Attrs;
         var outcome = attrs["answer"] switch
         {
@@ -121,7 +163,7 @@ sealed class PermissionReceipts
         };
         return receipt with
         {
-            Outcome = outcome, Text = end.Text, Word = end.Body.Length == 0 ? null : end.Body,
+            Outcome = outcome, Text = end.Text ?? receipt.Text, DecidedAt = row.At, Word = end.Body.Length == 0 ? null : end.Body,
             Grant = attrs["changed"] is Value.Text("true") ? new("views.declarationChanged") : receipt.Grant,
         };
     }

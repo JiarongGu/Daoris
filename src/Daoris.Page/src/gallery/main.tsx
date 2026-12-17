@@ -45,7 +45,11 @@ async function draw(id: string, theme: string, lang: string) {
   if (id.startsWith("settings")) {
     const panel = id.slice("settings-".length);
     if (["roles", "accounts"].includes(panel)) store.actions.edit("settingsSearch", { kind: panel });
-    await store.inspect(["settings-conflict", "settings-rejected"].includes(id) ? "workspaces/garden" : "machine");
+    if (["permissions", "grants", "history"].includes(panel)) {
+      store.actions.edit("settingsSearch", { kind: "permissions", key: panel === "history" ? "history" : "" });
+      await store.inspect(panel === "grants" ? "machine.grants" : "machine", undefined,
+        { permissionRole: "builder", requestKind: panel === "permissions" ? "act.publish@1" : undefined });
+    } else await store.inspect(["settings-conflict", "settings-rejected"].includes(id) ? "workspaces/garden" : "machine");
     if (id === "settings-conflict") store.actions.edit("settings", {
       scope: "workspaces/garden", replaces: "earlier", text: '{"version":1,"defaults":{"instructions":"夏天"}}',
     });
@@ -66,6 +70,12 @@ async function draw(id: string, theme: string, lang: string) {
   if (id === "board") {
     document.querySelector<HTMLDetailsElement>("[data-region=board] details")!.open = true;
   }
+  if (id === "settings-history") {
+    const details = document.querySelector<HTMLDetailsElement>("main details")!;
+    details.open = true;
+    details.scrollIntoView();
+  }
+  if (id === "settings-grants") document.querySelector("main [data-row=rule]")!.scrollIntoView();
   if (id === "account-menu") {
     document.querySelector<HTMLButtonElement>('[data-command="accountMenu"]')!.click();
     await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));

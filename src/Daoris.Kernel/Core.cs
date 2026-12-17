@@ -219,7 +219,7 @@ public static partial class Core
         s.Lease = lease;
         s.RequestScope = charter.RequestScope;
         s.RequestRevision = charter.RequestRevision;
-        var rules = charter.Rules.Select((c, i) => c with { Id = -1 - i, SetBy = null, Origin = "charter" }).ToList();
+        var rules = charter.NumberedRules().ToList();
         if (rules.SelectMany(c => Gate.Validate(c)).ToList() is { Count: > 0 } wrong) throw new ArgumentException($"the charter's rules: {string.Join("; ", wrong)}");
         s.Firm = new Conditions(rules);
     }
