@@ -58,6 +58,11 @@ async function draw(id: string, theme: string, lang: string) {
   if (id === "board") {
     document.querySelector<HTMLDetailsElement>("[data-region=board] details")!.open = true;
   }
+  if (id === "dependencies") {
+    const section = document.querySelector<HTMLElement>("[data-region=dependencies]")!;
+    for (const fold of [...section.querySelectorAll("details")].slice(0, 2)) fold.open = true;
+    section.scrollIntoView();
+  }
   if (id === "hand-back-allowed") {
     // Show the earlier refusal under Session evidence beside the latest receipt in the dock.
     document.querySelector<HTMLDetailsElement>("[data-region=session-head] details")!.open = true;

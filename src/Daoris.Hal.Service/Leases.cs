@@ -112,6 +112,8 @@ sealed class Leases(IFiles files, Table table)
 
         public ValueTask<byte[]?> ReadAsync(string path, CancellationToken ct = default) => Use(path, false, at => files.ReadAsync(at, ct));
 
+        public ValueTask<Stream> OpenReadAsync(string path) => Use(path, false, at => ValueTask.FromResult(files.OpenRead(at)));
+
         public ValueTask<FileEntry?> StatAsync(string path) =>
             Use<FileEntry?>(path, false, async at => await files.StatAsync(at).ConfigureAwait(false) is { } e ? Files.Of(e) : null);
 

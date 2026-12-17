@@ -25,6 +25,7 @@ public sealed class MapTests : IAsyncLifetime
     Handle window = null!, map = null!;
     Task[] running = [];
     Task serving = Task.CompletedTask;
+    int libTips;
     const string App = """{"dependencies":{"KIT":"1","other":"*","missing":"*"}}""";
     const string Kit = """{"name":"kit"}""";
     const string Declared = """{"consumes":[{"kind":"asset","key":"tiles"}]}""";
@@ -78,7 +79,7 @@ public sealed class MapTests : IAsyncLifetime
             await Put($"/work/{name}/daoris.json", "{}"u8.ToArray());
         }
         await Put($"{Home}/settings/machine.json", """
-            {"version":1,"defaults":{"cast":{"provider":"fake"}},"doors":{
+            {"version":1,"defaults":{"harness":"restricted","cast":{"provider":"fake"}},"doors":{
              "read_dependencies":{"is":"tool","kind":"act.read_dependencies@1"}},
              "roles":{"reader":{"doors":{"read_dependencies":"allow"}},"guest":{"doors":{"read_dependencies":false}}}}
             """u8.ToArray());
@@ -96,6 +97,10 @@ public sealed class MapTests : IAsyncLifetime
         var config = await ConfigurationService.OpenAsync(members["config"], services, Home, FakeClock.Lease, clock, ct);
         running = [.. running, config.RunAsync()];
         await window.DeclareAndJoinAsync("scans", [MapService.Scanned], fromStart: false, ct);
+        files.ReadFile += path =>
+        {
+            if (path.Text == "/work/lib/.git/refs/heads/release") Interlocked.Increment(ref libTips);
+        };
         await Start();
     }
 
@@ -151,6 +156,25 @@ public sealed class MapTests : IAsyncLifetime
         var brief = await Ask("read_dependencies", new { repository = "app", brief = "Change tiles." });
         Assert.Equal(["app", "lib"], List(brief, "affected").Select(x => x.GetString()));
         Assert.Equal("tiles", Assert.Single(List(brief, "surfaces")).GetProperty("key").GetString());
+        var other = await Ask("read_dependencies", new { repository = "app", brief = "Change npm/kit.client and atlas.tiles." });
+        Assert.Empty(List(other, "surfaces"));
+    }
+
+    [Fact]
+    public async Task An_unchanged_commit_needs_only_the_tip_and_reports_need_no_files()
+    {
+        await window.ReadAsync().WaitAsync(ct);
+        var reads = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        files.ReadFile += path =>
+        {
+            if (path.Text.StartsWith("/work/lib/.git/")) reads.Enqueue(path.Text);
+        };
+        await Refresh("lib");
+        Assert.Equal(2, libTips); // one startup batch after subscribing and one requested refresh
+        Assert.DoesNotContain(reads, path => path.Contains("/objects/"));
+        reads.Clear();
+        await Report("lib");
+        Assert.Empty(reads);
     }
 
     [Fact]
@@ -188,6 +212,36 @@ public sealed class MapTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_busy_read_retries_off_the_reader_and_a_withdrawal_releases_the_next_batch()
+    {
+        await Refresh();
+        var blocked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var faults = 0;
+        files.ReadFile += path =>
+        {
+            if (path.Text != "/work/app/.git/refs/heads/release" || Interlocked.Increment(ref faults) > 2) return;
+            blocked.TrySetResult();
+            throw new FileFault(FileFaultKind.Busy, path, "busy");
+        };
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var first = window.CallAsync(new(MapService.Refresh, "app")
+        {
+            Request = true, Key = "cut", Deadline = clock.Now + FakeClock.Lease, Body = """{"repository":"app"}""",
+        }, cancel: stop.Token);
+        await blocked.Task.WaitAsync(ct);
+        var report = await Report();
+        Assert.True(report.GetProperty("coverage").GetProperty("analysed").GetBoolean());
+        var retry = clock.Now.AddMilliseconds(100);
+        await clock.UntilWaiting(retry, ct);
+        clock.Now = retry;
+        await clock.UntilWaiting(retry.AddMilliseconds(100), ct);
+        stop.Cancel();
+        Assert.Equal(Kinds.Ended, (await first.WaitAsync(ct)).Word);
+        await Refresh();
+        Assert.Equal(3, faults);
+    }
+
+    [Fact]
     public async Task Corrections_have_one_author_and_survive_replay_and_a_loss_of_evidence()
     {
         await Refresh();
@@ -198,6 +252,7 @@ public sealed class MapTests : IAsyncLifetime
         Assert.Equal(["app"], List(rejected, "affected").Select(x => x.GetString()));
         Assert.Contains(List(rejected, "uses"), e => e.GetProperty("status").GetString() == "suppressed");
         await Ask("correct_dependency", Correction("pin"));
+        Assert.Equal(Refused, (await Call("correct_dependency", Correction("pin"))).Reply!.Message.Kind);
         await map.DisposeAsync();
         await serving.WaitAsync(ct);
         map = bus.Attach(map.Consumer);
@@ -216,21 +271,23 @@ public sealed class MapTests : IAsyncLifetime
     [Fact]
     public async Task The_gate_scope_and_schema_apply_even_to_direct_calls()
     {
-        async Task<Handle> Agent(string role)
+        async Task<Handle> Agent(string role, string workspace = "garden")
         {
             var answer = await window.CallAsync(new(ConfigurationService.Prepare, role)
             {
                 Request = true, Deadline = clock.Now + FakeClock.Lease,
-                Attrs = Attrs.None.With("role", role).With("attempt", 1).With("session", role).With("repository", "app").With("workspace", "garden"),
+                Attrs = Attrs.None.With("role", role).With("attempt", 1).With("session", role + workspace).With("repository", "app").With("workspace", workspace),
             }, cancel: ct);
             return bus.Attach(Given.FromBody(answer.Reply!.Message.Body).Consumer!.Value);
         }
         await using var guest = await Agent("guest");
         await using var reader = await Agent("reader");
+        await using var outside = await Agent("reader", "other");
         var query = new { repository = "app" };
         Assert.Equal(Kinds.Refused, (await Call("read_dependencies", query, guest)).Word);
         Assert.Equal(Kinds.Refused, (await Call("correct_dependency", Correction("pin"), reader)).Word);
         Assert.Equal(Done, (await Call("read_dependencies", query, reader)).Reply!.Message.Kind);
+        Assert.Equal(Refused, (await Call("read_dependencies", query, outside)).Reply!.Message.Kind);
         foreach (var bad in new object[] { new { repository = "lib" }, new { repository = "app", extra = true }, new { } })
             Assert.Equal(Refused, (await Call("read_dependencies", bad, reader)).Reply!.Message.Kind);
     }

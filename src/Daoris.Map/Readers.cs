@@ -20,10 +20,10 @@ internal sealed record MapDeclaration(IReadOnlyList<string> Exclude, IReadOnlyLi
 /// what it saw and could not turn into a key it reports as a note, which coverage shows.</summary>
 internal static partial class Readers
 {
-    [GeneratedRegex(@"^(docker-)?compose(\..+)?\.ya?ml$", RegexOptions.IgnoreCase)] private static partial Regex ComposeName();
+    [GeneratedRegex(@"^(docker-)?compose.*\.ya?ml$", RegexOptions.IgnoreCase)] private static partial Regex ComposeName();
     [GeneratedRegex(@"^([\w.\-]*[.\-_])?(openapi|swagger)\.(json|ya?ml)$", RegexOptions.IgnoreCase)] private static partial Regex SpecName();
 
-    static readonly JsonDocumentOptions Lenient = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
+    static readonly JsonDocumentOptions Lenient = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true, AllowDuplicateProperties = false };
     static readonly string[] NpmSections = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
 
     /// <summary>Each reader's version: a change re-reads that reader's files though their blobs match, and tries again the files it could not read.</summary>
@@ -83,16 +83,36 @@ internal static partial class Readers
                 _ => Declared(text, kinds),
             }, notes);
         }
-        catch (Exception e) when (e is JsonException or XmlException) { throw new Unreadable(e.Message); }
+        catch (JsonException e) { throw new Unreadable($"Invalid JSON at line {e.LineNumber + 1}."); }
+        catch (XmlException e) { throw new Unreadable($"Invalid XML at line {e.LineNumber}."); }
     }
 
     static Found Make(Side side, string kind, string key, int line) => new(side, new Surface(kind, key), line);
 
-    /// <summary>The line of the first `needle` at or after the offset `from` (the offset itself where it is not found).</summary>
-    static (int Line, int At) Find(string text, string needle, int from = 0)
+    // JsonDocument gives values but no locations. Follow property tokens at the
+    // relevant depth, so comments, escapes and repeated values cannot move evidence.
+    static Dictionary<(string Section, string Name), Queue<int>> Lines(string text)
     {
-        var at = Math.Max(text.IndexOf(needle, from, StringComparison.Ordinal), from);
-        return (1 + text.AsSpan(0, at).Count('\n'), at);
+        var bytes = System.Text.Encoding.UTF8.GetBytes(text);
+        var reader = new Utf8JsonReader(bytes, new JsonReaderOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+        var positions = new Dictionary<(string, string), Queue<int>>();
+        var section = "";
+        int line = 1, from = 0;
+        while (reader.Read())
+        {
+            if (reader.TokenType != JsonTokenType.PropertyName) continue;
+            var name = reader.GetString()!;
+            var depth = reader.CurrentDepth;
+            if (depth == 1) section = name;
+            else if (depth != 2 && !(depth == 3 && name == "key")) continue;
+            var at = (int)reader.TokenStartIndex;
+            line += bytes.AsSpan(from, at - from).Count((byte)'\n');
+            from = at;
+            var key = (depth == 1 ? "" : section, name);
+            if (!positions.TryGetValue(key, out var queue)) positions[key] = queue = new();
+            queue.Enqueue(line);
+        }
+        return positions;
     }
 
     static JsonElement Root(JsonDocument document) =>
@@ -103,14 +123,15 @@ internal static partial class Readers
         using var document = JsonDocument.Parse(text, Lenient);
         var root = Root(document);
         var found = new List<Found>();
+        var lines = Lines(text);
         if (root.TryGetProperty("name", out var name) && name.ValueKind == JsonValueKind.String && name.GetString() is { Length: > 0 } provided)
-            found.Add(Make(Side.Provides, "package", "npm/" + provided, Find(text, "\"name\"").Line));
+            found.Add(Make(Side.Provides, "package", "npm/" + provided, lines[("", "name")].Dequeue()));
         foreach (var section in NpmSections)
         {
-            if (!root.TryGetProperty(section, out var deps) || deps.ValueKind != JsonValueKind.Object) continue;
-            var from = Find(text, $"\"{section}\"").At;
+            if (!root.TryGetProperty(section, out var deps)) continue;
+            if (deps.ValueKind != JsonValueKind.Object) throw new Unreadable($"{section} must be an object");
             foreach (var dep in deps.EnumerateObject())
-                found.Add(Make(Side.Consumes, "package", "npm/" + dep.Name, Find(text, $"\"{dep.Name}\"", from).Line));
+                found.Add(Make(Side.Consumes, "package", "npm/" + dep.Name, lines[(section, dep.Name)].Dequeue()));
         }
         return found;
     }
@@ -138,7 +159,7 @@ internal static partial class Readers
             if (Resolved(package.Attribute("Include")!.Value, package) is { } id) found.Add(Make(Side.Consumes, "package", "nuget/" + id, LineOf(package)));
         foreach (var reference in Named("ProjectReference").Where(e => e.Attribute("Include") is not null))
             if (Resolved(reference.Attribute("Include")!.Value, reference) is { } target && Leaves(path, target.Replace('\\', '/')))
-                found.Add(Make(Side.Consumes, "package", "nuget/" + Path.GetFileNameWithoutExtension(target), LineOf(reference)));
+                found.Add(Make(Side.Consumes, "package", "nuget/" + Path.GetFileNameWithoutExtension(target.Replace('\\', '/')), LineOf(reference)));
         return found;
     }
 
@@ -156,7 +177,7 @@ internal static partial class Readers
     {
         using var document = JsonDocument.Parse(text, Lenient);
         var title = Root(document).TryGetProperty("info", out var info) && info.ValueKind == JsonValueKind.Object && info.TryGetProperty("title", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() : null;
-        return string.IsNullOrWhiteSpace(title) ? throw new Unreadable("it has no info.title") : [Make(Side.Provides, "api", title, Find(text, "\"title\"", Find(text, "\"info\"").At).Line)];
+        return string.IsNullOrWhiteSpace(title) ? throw new Unreadable("it has no info.title") : [Make(Side.Provides, "api", title, Lines(text)[("info", "title")].Dequeue())];
     }
 
     static IReadOnlyList<Found> Declared(string text, IReadOnlyCollection<string> kinds)
@@ -164,19 +185,19 @@ internal static partial class Readers
         using var document = JsonDocument.Parse(text, Lenient);
         var root = Root(document);
         if (MapOf(root) is { } map && KindsOf(map) is null) throw new Unreadable("map.kinds must list nonempty kind names");
+        var lines = Lines(text);
         var found = new List<Found>();
         foreach (var (section, side) in new[] { ("provides", Side.Provides), ("consumes", Side.Consumes) })
         {
             if (!root.TryGetProperty(section, out var list)) continue;
             if (list.ValueKind != JsonValueKind.Array) throw new Unreadable($"{section} is not a list");
-            var from = Find(text, $"\"{section}\"").At;
             foreach (var entry in list.EnumerateArray())
             {
                 string? Of(string name) => entry.ValueKind == JsonValueKind.Object && entry.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
                 var (kind, key) = (Of("kind"), Of("key"));
                 if (string.IsNullOrWhiteSpace(key)) throw new Unreadable($"an entry of {section} has no key");
                 if (kind is null || !kinds.Contains(kind, StringComparer.OrdinalIgnoreCase)) throw new Unreadable($"{section}: the kind '{kind}' is not one this workspace lists ({string.Join(", ", kinds)})");
-                found.Add(Make(side, kind, key, Find(text, $"\"{key}\"", from).Line));
+                found.Add(Make(side, kind, key, lines[(section, "key")].Dequeue()));
             }
         }
         return found;

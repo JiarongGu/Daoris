@@ -8,6 +8,9 @@ export type Draft = {
   workspace?: string;
   repository?: string;
   room?: string;
+  provider?: string;
+  kind?: string;
+  key?: string;
 };
 export type Invoke = (request: PressRequest) => Promise<PressReply>;
 export type Operation = {
@@ -168,7 +171,7 @@ export class Actions {
     this.paint();
   }
   private clearSubmitted({ request: { row, verb }, draft }: Operation) {
-    if ((verb === "start" || verb === "send") && draft === this.drafts.get(row))
+    if ((verb === "start" || verb === "send" || row.startsWith("map/") && verb !== "refresh") && draft === this.drafts.get(row))
       this.drafts.set(row, { ...draft, text: "" });
   }
   private completed(operation: Operation, reply: PressReply) {

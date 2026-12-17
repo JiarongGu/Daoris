@@ -15,7 +15,7 @@ runs Shenora and embeds the React page. [Desktop](../../src/Daoris.Desktop/Views
 routes and emits the two events. [Host](../../src/Daoris.Host/HostRuntime.cs) runs the services,
 so the [lifetime tests](../../tests/Daoris.Host.Tests/LifetimeTests.cs) can use SQLite, fake programs and a
 controlled clock. The desktop registers [Codex](45-codex-driver.md) with [measured admission](50-admission.md), a five-second
-ending bound, thirty-second service leases (ten minutes for Copies, Delivery and Plugins and twenty for Work) and a 100 ms retry. The [answer time](39-configuration.md#asks-and-always)
+ending bound, thirty-second service leases (ten minutes for Copies, Map, Delivery and Plugins and twenty for Work) and a 100 ms retry. The [answer time](39-configuration.md#asks-and-always)
 defaults to five minutes.
 
 1. [Resolve the home](../../src/Daoris.Host/Home.cs) from `DAORIS_HOME`, defaulting to
@@ -23,8 +23,8 @@ defaults to five minutes.
    and window state. A second launch activates the first window. Following
    [Orca's profile lock](../entries/orca-index.md#instance-and-profile-locks), hold `host.lock`
    before opening `record.db` and across the gap between stores.
-2. **Store compatibility.** Record version 17 stores the configuration revision that admitted each
-   session request. Purge a home from an incompatible build before use. Opening refuses
+2. **Store compatibility.** Record version 18 stores the configuration revision that admitted each
+   session request, repository registrations, Map facts and affected repositories. Purge a home from an incompatible build before use. Opening refuses
    an earlier format before creating tables and the native dialog explains why in the system
    language. Returning to an older build on the new store is unsupported
    ([D2](../decisions/D2.md), [build policy](../entries/compatible-builds.md)).
@@ -36,6 +36,7 @@ defaults to five minutes.
    separate write deadline to acquire the [results lease](../../src/Daoris.Runtime/RuntimeService.cs).
    It clears that deadline before replay, which can span many renewals. Once the runtime is running,
    [Copies](49-layer-5.md#copies) replays its own facts and resumes cleanup.
+   [Map](49-layer-5.md#map) restores the latest snapshots and corrections and watches the registered lines.
    [Delivery](49-layer-5.md#delivery) recovers pending proofs. [Work](49-layer-5.md#work)
    then rebuilds the board and follows the runtime's sessions. Start the window history
    watch when recovery finishes. Startup failure, expiry or quit releases the claim.
@@ -47,7 +48,7 @@ defaults to five minutes.
 
 **Drain in this order.** Stop accepting presses. Interrupted callers hear *quitting* or *restarting*.
 Committed replies stand. Keep Hal reporting exits and the window taking and renewing cards while
-the runtime stops. Detach the window, Work, Records, Delivery, Plugins, configuration, Copies, admission and Hal, then join their readers. Keep the runtime
+the runtime stops. Detach the window, Work, Map, Records, Delivery, Plugins, configuration, Copies, admission and Hal, then join their readers. Keep the runtime
 and started-work handles attached until kernel shutdown so their receipts survive. Close the store last.
 Quitting sends no Stop.
 
@@ -115,6 +116,7 @@ timeout or refusal needs another open before changes can apply. Coalesce renders
 
 | Row | What the person can inspect |
 |---|---|
+| Dependencies | On Home expand a registered repository for uses, users, unmatched consumes, ambiguous candidates and coverage. Distinguish pending and failed reads from zero counts. Disclose each edge for both sets of locations, freshness and correction history. Refresh, add, pin, reject and restore through [Map](49-layer-5.md#map). The gallery's `dependencies` fixture shows both languages and the narrow layout. |
 | Task | Home folds Work and Delivery facts into one board across repositories. A change brings the tree to the front. Children stay beneath their parent in split order. Titles show the same task ids as predecessor and wait labels. Each row names its repository, role, status and holding session. Expand for the brief, candidate commit, landings, requirements in declaration order, attributed notes and steering. Give each role scope its own row. Translate states, verdicts and the single-family explanation. Preserve check names, roles, scopes, output, findings and diagnostics verbatim. Expand a reading for the reader session, model, effort, family and findings. With automatic landing off, passing checks leave the task Ready to land. |
 | Task history | Expand the record within a task for dated changes, newest first, including evidence from previous candidates. [Retrospectives](49-layer-5.md#running-a-retrospective) carry a translated label on an ordinary task. Their brief gives the source query. |
 | Landing | Within the task, show each attempt newest first. Translate waiting, running, stopped, referral to the person and the three proof outcomes. Name the destination. Expand for the candidate, observed destination head, checked tree, paths and diagnostic. A fix keeps the previous proof visible. A proven landing settles as Done when Copies accepts the return. |

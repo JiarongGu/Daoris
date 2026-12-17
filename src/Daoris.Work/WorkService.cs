@@ -4,6 +4,7 @@ using Daoris.Copies;
 using Daoris.Delivery;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
+using Daoris.Map;
 using Daoris.Runtime;
 using static Daoris.Runtime.Protocol.RuntimeProtocol;
 
@@ -13,6 +14,7 @@ public sealed partial class WorkService
 {
     readonly RecordWrites writes;
     readonly Board board = new();
+    readonly RepositoryMap map = new();
     Handle Handle => writes.Handle;
     static JsonSerializerOptions Wire => JsonSerializerOptions.Web;
     WorkService(RecordWrites writes) => this.writes = writes;
@@ -29,10 +31,11 @@ public sealed partial class WorkService
         var service = new WorkService(new(handle, clock, lease, TimeSpan.FromMilliseconds(100)));
         const string watch = "work.facts";
         service.replayThrough = await service.writes.RetryAsync(() => handle.DeclareAndJoinAsync(watch,
-            [.. Board.Watched, .. ReaderFacts, CopiesService.Take, Start], fromStart: true, until), until);
+            [.. Board.Watched, .. ReaderFacts, .. RepositoryMap.Watched, CopiesService.Take, Start], fromStart: true, until), until);
         while (await handle.ReadThroughAsync(watch, service.replayThrough).WaitAsync(until) is { } read)
         {
             var message = read.Message.Message;
+            if (RepositoryMap.Watched.Contains(message.Kind)) { service.map.Apply(message); continue; }
             if (service.ReadingFact(read, replay: true)) continue;
             if (message.Kind is CopiesService.Take or Start) service.Remember(read.Message);
             else if (Board.Watched.Contains(message.Kind))
@@ -74,6 +77,7 @@ public sealed partial class WorkService
                 var message = read.Message.Message;
                 if (read.Receipt == 0)
                 {
+                    if (RepositoryMap.Watched.Contains(message.Kind)) { map.Apply(message); continue; }
                     if (ReadingFact(read, replay: false)) continue;
                     if (message.Kind is Requested or Closed or Became && Observe(SessionFact.Read(message), read.Pos) is { } id)
                         await SettleAsync(id);
@@ -162,7 +166,7 @@ public sealed partial class WorkService
             return;
         }
         Message change;
-        if (name == "open") change = new(Opened, id) { Body = message.Body };
+        if (name == "open") change = Opening(id, input.Deserialize<BoardItem>(Wire)!);
         else
         {
             id = input.TryGetProperty("task", out _) ? Field("task") : own?.Task ?? throw new Refusal("Name a task.");
@@ -215,6 +219,12 @@ public sealed partial class WorkService
         await AnswerAsync(read, board.After(change), change);
         if (change.Kind == Returning) await SettleAsync(id);
     }
+
+    IReadOnlyList<string> Affected(BoardItem item) =>
+        map.Report(item.Repository, item.StartBrief)?.Affected ?? [item.Repository];
+
+    Message Opening(string id, BoardItem item) => new(Opened, id)
+        { Body = JsonSerializer.Serialize(item with { Affected = Affected(item) }, Wire) };
 
     Task AnswerAsync(Read read, object result, params Message[] changes) =>
         CommitAsync([.. changes.Select(c => c with

@@ -55,7 +55,8 @@ actors. The kernel gives each consumer an id and records its parent and attribut
 - **Shape.** Every scope takes `{ "version": 1, "defaults": {...}, "roles": { "<role>": {...} }, "doors":
   {...}, "queues": {...}, "plugins": {...}, "outsideRules": [...] }`. Only a repository file takes
   `repositoryFolder`, the checkout whose `daoris.json` contributes doors, plugins, rules and outside
-  files to this scope. See [installation and file formats](49-layer-5.md#plugins-and-map).
+  files to this scope. With that registration it can also name its `workspace` and `mainLine` for
+  [Map](49-layer-5.md#map). See [installation and file formats](49-layer-5.md#plugins-and-map).
   Only the machine's own file also takes `accounts` ([note 44](44-limits.md), D30).
   Each provider names an ordered list of accounts with a distinct nonempty `name`, an `env` object
   of text values and an optional boolean `enabled` (true by default). A block (`defaults` or a role's) holds:
@@ -325,7 +326,7 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   `hal`, `config`, `runtime`, [`window`](46-thin-window.md#opening-and-quitting),
   [`admission`](50-admission.md), [`copies`](49-layer-5.md#copies),
   [`work`](49-layer-5.md#work), [`delivery`](49-layer-5.md#delivery),
-  [`records`](49-layer-5.md#reading-the-record) and [`plugins`](49-layer-5.md#plugins-and-map) in that order.
+  [`records`](49-layer-5.md#reading-the-record), [`plugins`](49-layer-5.md#plugins-and-map) and [`map`](49-layer-5.md#map) in that order.
   Each member declares and joins its own groups (Hal's
   `hal` and `hal.ends`, in `HalService.OpenAsync`; configuration's `config`, a taking group on the kinds it serves,
   and `config.asks`, a taking group on `gate.ask`, its limit as Asks and "always" says). Configuration
@@ -457,7 +458,9 @@ offered answer and scope pairs to draw buttons and judge a press. An absent choi
 
 ## What the record shows
 `config.loaded@1`, told at each start, carries each file in force by its name and the SHA-256 of its bytes (`files`),
-and the revision, the SHA-256 of `files` as told. Each outside hash is keyed by
+the revision (the SHA-256 of `files` as told) and the full `repositories` list with name, folder, line
+and workspace. A valid registration remains visible when an unreadable checkout blocks its scope.
+Each outside hash is keyed by
 `outside/<scope>/<absolute path>` so two repositories can hold different snapshots of the
 same file. The listing also includes scope files held in refusal at start. A rejected change keeps the last good
 snapshot where it still fits. `config.changed@1` carries the same, the cause (`cause`, an object whose `is`

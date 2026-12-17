@@ -3,6 +3,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Daoris.Host.Tests" />
     <ProjectReference Include="..\Daoris.Kernel\Daoris.Kernel.csproj" />
+    <ProjectReference Include="..\Daoris.Map\Daoris.Map.csproj" />
     <ProjectReference Include="..\Daoris.Hal\Daoris.Hal.csproj" />
     <ProjectReference Include="..\Daoris.Hal.Windows\Daoris.Hal.Windows.csproj" />
     <ProjectReference Include="..\Daoris.Hal.Service\Daoris.Hal.Service.csproj" />

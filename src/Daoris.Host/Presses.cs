@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Daoris.Configuration;
 using Daoris.Kernel;
+using Daoris.Map;
 using Daoris.Runtime.Protocol;
 using Daoris.Views;
 
@@ -21,6 +22,18 @@ static class Presses
         var text = press.Field("text");
         var attrs = Attrs.None;
         string kind, subject;
+        if (press.Row.StartsWith("map/", StringComparison.Ordinal) && press.Verb is "refresh" or "add" or "pin" or "reject" or "restore")
+        {
+            var repository = press.Field("repository");
+            var refresh = press.Verb == "refresh";
+            var body = refresh ? JsonSerializer.Serialize(new { repository }) : JsonSerializer.Serialize(new
+            {
+                repository, action = press.Verb, provider = press.Field("provider"), kind = press.Field("kind"),
+                key = press.Field("key"), reason = press.Field("reason"),
+            });
+            return (new(refresh ? MapService.Refresh : MapService.Correct, "window")
+                { Key = press.OperationId, Request = true, Deadline = deadline, Body = body }, null);
+        }
         if (press.Row == "home" && press.Verb is "preview" or "start")
         {
             subject = "window";
@@ -60,6 +73,7 @@ static class Presses
         },
         [RuntimeProtocol.Started] = (message, _) => new(Session: message.Subject, Outcome: new("views.started")),
         [RuntimeProtocol.CarriedOut] = (_, verb) => new(Outcome: new($"views.done.{verb}")),
+        [RuntimeProtocol.Done] = (_, verb) => new(Outcome: new($"map.done.{verb}")),
         [RuntimeProtocol.Refused] = (message, verb) => message.Attrs["settling"] is Value.Text root
             ? new(Refusal: new(new("views.folderSettling", new Dictionary<string, string> { ["session"] = root.V })))
             : message.Attrs["holder"] is Value.Text holder

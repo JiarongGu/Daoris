@@ -1,5 +1,5 @@
 .field { display: grid; gap: var(--space-1); min-width: 0; color: var(--ink-soft); font-size: var(--text-small); flex: 1; }
-.draft, .field input { min-width: 0; width: 100%; min-height: var(--size-control); color: var(--ink); background: var(--raised); font: inherit; border: 1px solid var(--line-strong); border-radius: var(--radius-control); padding: var(--space-1) var(--space-2); }
+.draft, .field input, .field select { min-width: 0; width: 100%; min-height: var(--size-control); color: var(--ink); background: var(--raised); font: inherit; border: 1px solid var(--line-strong); border-radius: var(--radius-control); padding: var(--space-1) var(--space-2); }
 .draft { display: block; padding: var(--space-2) var(--space-3); resize: vertical; max-height: 25vh; line-height: var(--leading-body); }
 .draft::placeholder { color: var(--ink-faint); }
 .draft:hover, .field input:hover { border-color: var(--accent); }

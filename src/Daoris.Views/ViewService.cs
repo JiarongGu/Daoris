@@ -28,6 +28,7 @@ public sealed class ViewService
     SessionRows? transcript;
     readonly PermissionReceipts receipts = new();
     readonly Board board = new();
+    readonly MapRows map = new();
     readonly Dictionary<string, Row> tasks = [];
     OpenRequest? shown;
     Dictionary<string, Row> sent = [];
@@ -38,7 +39,7 @@ public sealed class ViewService
     public ViewService(Broadcasts record)
     {
         this.record = record;
-        Watch = new([.. SessionFact.Watched, .. PermissionReceipts.Watched, .. Board.Watched], Apply, CaughtUp);
+        Watch = new([.. SessionFact.Watched, .. PermissionReceipts.Watched, .. Board.Watched, .. Map.RepositoryMap.Watched], Apply, CaughtUp);
     }
 
     SessionRows Transcript(string id)
@@ -86,6 +87,11 @@ public sealed class ViewService
             if (read.Pos <= position) return;
             position = read.Pos;
             at = read.Message.At;
+            if (Map.RepositoryMap.Watched.Contains(read.Message.Message.Kind))
+            {
+                if (map.Apply(read) && shown?.Place == "home") changed.TrySetResult();
+                return;
+            }
             if (Board.Watched.Contains(read.Message.Message.Kind))
             {
                 ApplyTask(read.Message);
@@ -230,6 +236,7 @@ public sealed class ViewService
         if (request.Place == "home")
         {
             if (order.Length > 0) children.Add(order[0]);
+            rows.AddRange(map.Rows);
             if (tasks.Count > 0)
             {
                 rows.Add(Group("board", "board", [.. board.Roots.Select(t => $"task/{t.Id}")], Words.Number("views.board", tasks.Count)));

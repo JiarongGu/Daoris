@@ -21,6 +21,7 @@
     <Compile Include="..\Daoris.Runtime.Tests\WaitFixture.cs" Link="WaitFixture.cs" />
     <Compile Include="..\Daoris.Runtime.Tests\Scripted.cs" Link="Scripted.cs" />
     <Compile Include="..\..\src\Daoris.Host\Wiring.cs" Link="Wiring.cs" />
+    <Compile Include="..\..\src\Daoris.Map\Member.cs" Link="MapMember.cs" />
     <Compile Include="..\..\src\Daoris.Plugins\Member.cs" Link="PluginsMember.cs" />
     <Compile Include="..\..\src\Daoris.Copies\Member.cs" Link="CopiesMember.cs" />
     <Compile Include="..\..\src\Daoris.Work\Member.cs" Link="WorkMember.cs" />

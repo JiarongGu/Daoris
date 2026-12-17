@@ -73,6 +73,7 @@ public sealed class RunMachineTests
         public readonly TaskCompletionSource<byte[]?> Release = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public int Reads;
         public string Name => "rules";
+        public ValueTask<Stream> OpenReadAsync(string path) => throw new NotSupportedException();
         public ValueTask<FileEntry?> StatAsync(string path) => new(new FileEntry(true, 0, default));
         public ValueTask<IReadOnlyList<(string Path, FileEntry Entry)>> ListAsync(string path = "") =>
             new([("one.rules", new(false, 1, default)), ("two.rules", new(false, 1, default))]);

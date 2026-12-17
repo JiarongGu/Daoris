@@ -26,6 +26,7 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
     public string Id { get; internal init; } = "";
     public string Status { get; internal init; } = "ready";
     public string? Holder { get; internal init; }
+    public IReadOnlyList<string> Affected { get; init; } = [Repository];
     public ImmutableList<string> Children { get; internal init; } = [];
     public ImmutableList<string> WaitingFor { get; internal init; } = [];
     public ImmutableList<Note> Notes { get; internal init; } = [];
@@ -145,6 +146,7 @@ public sealed class Board
             Woken => task with { Status = task.Holder is null ? "ready" : "working", WaitingFor = [] },
             Changed => task with { Status = change.Body, WaitingFor = [] },
             Checking => task with { Holder = null, Builder = change.Body, Status = "checking", Delivery = null, Verdict = 0,
+                Affected = ((Value.Texts)change.Attrs["affected"]!).V,
                 Commit = null, Requirements = [], Owed = [new(seq, DeliveryService.Prove)] },
             // An accepted submission still owns the copy until Finished. Only an unsent
             // submission can be dropped here. A racing acceptance is settled by its reply.

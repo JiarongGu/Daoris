@@ -1,7 +1,6 @@
 namespace Daoris.Map;
 
-/// <summary>The smallest YAML the two files that need it hold (a compose file's services, a spec's title): block mappings by indent, plain or quoted scalars, `#` comments, list items and
-/// literal blocks skipped. What it cannot read it refuses (a tab, an anchor, an alias, a merge key, a service written in flow style), so a file is never read as having nothing.</summary>
+/// <summary>Block mappings, plain or quoted scalars and comments. Refuse unsupported constructs throughout the file.</summary>
 internal static class Yaml
 {
     sealed record Entry(int Indent, string Key, string Value, int Line);
@@ -9,24 +8,31 @@ internal static class Yaml
     static IReadOnlyList<Entry> Entries(string text)
     {
         var entries = new List<Entry>();
-        var skipBelow = -1;   // inside a literal block (`|` or `>`): deeper lines are text
+        var levels = new Stack<(int Indent, HashSet<string> Keys)>();
+        levels.Push((0, []));
+        var ended = false;
         var lines = text.Split('\n');
         for (var i = 0; i < lines.Length; i++)
         {
             var line = lines[i].TrimEnd('\r');
             var body = line.TrimStart(' ');
-            if (body.Length == 0 || body[0] == '#' || body is "---" or "...") continue;
+            if (body.Length == 0 || body[0] == '#' || body == "---" && entries.Count == 0) continue;
+            if (body == "...") { ended = true; continue; }
+            if (ended) throw new Unreadable($"line {i + 1} begins another document");
             var indent = line.Length - body.Length;
-            if (indent <= skipBelow) skipBelow = -1;
-            if (skipBelow >= 0) continue;
-            if (body[0] == '\t' || line[..indent].Contains('\t')) throw new Unreadable($"line {i + 1} is indented with a tab");
-            if (body[0] is '-' && (body.Length == 1 || body[1] == ' ')) continue;   // a list item: nothing needed lives in one
+            if (indent > levels.Peek().Indent && entries.LastOrDefault() is { Value.Length: 0 }) levels.Push((indent, []));
+            while (indent < levels.Peek().Indent) levels.Pop();
+            if (indent != levels.Peek().Indent || body[0] == '\t') throw new Unreadable($"line {i + 1} has invalid indentation");
+            if (body[0] is '-' or '[' or '{' or '?') throw new Unreadable($"line {i + 1} needs a block mapping");
             if (body[0] is '&' or '*') throw new Unreadable($"line {i + 1} uses an anchor or an alias");
             var colon = KeyEnd(body);
-            if (colon < 0) continue;
+            if (colon <= 0) throw new Unreadable($"line {i + 1} needs a mapping key");
             var (key, value) = (Unquote(body[..colon]), body[(colon + 1)..].Trim());
+            if (!levels.Peek().Keys.Add(key)) throw new Unreadable($"line {i + 1} repeats a key");
             if (key == "<<" || value.StartsWith('&') || value.StartsWith('*')) throw new Unreadable($"line {i + 1} uses an anchor, an alias or a merge key");
-            if (value.Length > 0 && value[0] is '|' or '>') skipBelow = indent;
+            if (value.Length > 0 && value[0] is '|' or '>' or '[' or '{' or '!')
+                throw new Unreadable($"line {i + 1} needs a scalar or block mapping to read image or title");
+            if (value.StartsWith('#')) value = "";
             entries.Add(new Entry(indent, key, Unquote(value), i + 1));
         }
         return entries;
@@ -52,7 +58,9 @@ internal static class Yaml
         if (value.Length > 0 && value[0] is '"' or '\'')
         {
             var end = value.IndexOf(value[0], 1);
-            return end > 0 ? value[1..end] : value[1..];
+            if (end < 0 || value[(end + 1)..].Trim() is { Length: > 0 } rest && !rest.StartsWith('#'))
+                throw new Unreadable("Unsupported quoted scalar");
+            return value[1..end];
         }
         var comment = value.IndexOf(" #", StringComparison.Ordinal);
         return (comment >= 0 ? value[..comment] : value).Trim();
@@ -90,11 +98,12 @@ internal static class Yaml
         {
             if (service.Value.Length > 0) throw new Unreadable($"line {service.Line}: the service {service.Key} is written in flow style");
             var props = Children([service, .. below], 0).Select(c => c.Entry).ToList();
-            var image = props.FirstOrDefault(p => p.Key == "image" && p.Value.Length > 0);
+            var image = props.FirstOrDefault(p => p.Key == "image");
+            if (image is { Value.Length: 0 }) throw new Unreadable($"line {image.Line} needs an image name");
             if (image is not null && image.Value.Contains('$'))
             {
                 notes.Add($"line {image.Line}: the image of {service.Key} is written with a variable, so its name is not known");   // said, never read as a key
-                image = null;
+                continue;
             }
             var builds = props.Any(p => p.Key == "build");
             if (builds) found.Add(new Found(Side.Provides, new Surface("infra", "image/" + (image is null ? service.Key : ImageName(image.Value))), (image ?? service).Line));

@@ -97,6 +97,8 @@ public sealed record Row(string Id, string Kind, long Version, Words Words, Date
 {
     public string? Text { get; init; }
     public BoardTask? Task { get; init; }
+    public Dependencies? Dependencies { get; init; }
+    public Dependency? Dependency { get; init; }
     public Words? Title => Kind == "session" && string.IsNullOrWhiteSpace(Text) ? Words : null;
     public string? Folder => Evidence.Request?.Folder;
     public string? Latest { get; init; }

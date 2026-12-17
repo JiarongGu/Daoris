@@ -9,6 +9,7 @@ import { cast, Facts } from "../molecules/facts.tsx";
 import { Ask, Receipt } from "../molecules/permissions.tsx";
 import { Unconfirmed } from "../molecules/press.tsx";
 import { Board } from "../organisms/board.tsx";
+import { Dependencies } from "../organisms/dependencies.tsx";
 import { NewSession } from "../organisms/composer.tsx";
 
 export function Home({ page, latest, store, visit }: { page?: Row; latest?: Row; store: Store; visit: (id: string) => void }) {
@@ -27,6 +28,7 @@ export function Home({ page, latest, store, visit }: { page?: Row; latest?: Row;
         </Box>}
         {page && <NewSession store={store} page={page} />}
         {board && <Board board={board} rows={rows} />}
+        <Dependencies rows={rows} actions={store.actions} />
         {page && <Box as="section" edge="section" layout="stack">
           <Heading>{ui("latest")}</Heading>
           {latest && <>

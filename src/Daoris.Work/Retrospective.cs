@@ -41,7 +41,7 @@ public sealed partial class WorkService
         // Accept the opening and the obligation together. The usual staffing watch
         // dispatches after earlier stops, even when the caller has already gone.
         return AnswerAsync(read, item with { Id = id, Status = "staffing" },
-            new(Opened, id) { Body = JsonSerializer.Serialize(item, Wire) }, new(Staffing, id) { Text = "retrospective" });
+            Opening(id, item), new(Staffing, id) { Text = "retrospective" });
     }
 
     // Finish reading and incur the writer's obligation together. Replay can find
@@ -58,7 +58,7 @@ public sealed partial class WorkService
         var writer = new BoardItem(review.Repository, review.Folder, review.Branch, review.Title, brief, review.Role, review.Workspace);
         return CommitAsync([
             new(Returning, review.Id) { Body = "done" },
-            new(Opened, id) { Body = JsonSerializer.Serialize(writer, Wire) },
+            Opening(id, writer),
             new(Staffing, id) { Re = review.Version, Text = "proposal" },
         ]);
     }

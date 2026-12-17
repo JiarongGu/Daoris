@@ -27,6 +27,9 @@ public interface ILease : IDisposable
     /// <summary>None where nothing is.</summary>
     ValueTask<byte[]?> ReadAsync(string path, CancellationToken ct = default);
 
+    /// <summary>A seekable read of a file too large to buffer. The caller closes it.</summary>
+    ValueTask<Stream> OpenReadAsync(string path);
+
     ValueTask<FileEntry?> StatAsync(string path);
 
     /// <summary>What the folder named holds, each path under the lease's folder.</summary>

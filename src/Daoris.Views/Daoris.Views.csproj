@@ -7,5 +7,6 @@
     <ProjectReference Include="..\Daoris.Admission\Daoris.Admission.csproj" />
     <ProjectReference Include="..\Daoris.Configuration\Daoris.Configuration.csproj" />
     <ProjectReference Include="..\Daoris.Kernel\Daoris.Kernel.csproj" />
+    <ProjectReference Include="..\Daoris.Map\Daoris.Map.csproj" />
   </ItemGroup>
 </Project>

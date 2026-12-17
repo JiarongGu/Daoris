@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "doors": {
+    "read_dependencies": {
+      "kind": "act.read_dependencies@1", "is": "tool",
+      "description": "Read uses, users, evidence, corrections, unresolved consumes and coverage for your repository. An optional brief selects affected repositories and surfaces by exact surface keys.",
+      "input": {
+        "type": "object", "additionalProperties": false, "required": ["repository"],
+        "properties": {
+          "repository": { "type": "string", "minLength": 1 },
+          "brief": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "refresh_dependencies": {
+      "kind": "act.refresh_dependencies@1", "is": "tool",
+      "description": "Refresh your repository's dependencies at the configured main line. Returns coverage.",
+      "input": {
+        "type": "object", "additionalProperties": false, "required": ["repository"],
+        "properties": { "repository": { "type": "string", "minLength": 1 } }
+      }
+    },
+    "correct_dependency": {
+      "kind": "act.correct_dependency@1", "is": "tool",
+      "description": "Configure one dependency from your repository to a provider. Give a reason to add, pin, reject or restore the analysis.",
+      "input": {
+        "type": "object", "additionalProperties": false, "required": ["repository", "provider", "kind", "key", "action", "reason"],
+        "properties": {
+          "repository": { "type": "string", "minLength": 1 },
+          "provider": { "type": "string", "minLength": 1 },
+          "kind": { "type": "string", "minLength": 1 },
+          "key": { "type": "string", "minLength": 1 },
+          "action": { "type": "string", "enum": ["pin", "reject", "add", "restore"] },
+          "reason": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

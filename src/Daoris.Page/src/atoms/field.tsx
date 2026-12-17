@@ -3,6 +3,14 @@ import "./field.css";
 
 type Props = { label: string; value?: string; edit: (text: string) => void; submit?: () => void; multiline?: boolean };
 
+export function Choice({ label, value, edit, options }: Props & { options: string[] }) {
+  return <label className="field">{label}
+    <select value={value} onChange={event => edit(event.currentTarget.value)}>
+      {options.map(option => <option key={option}>{option}</option>)}
+    </select>
+  </label>;
+}
+
 export function Field({ label, value, edit, submit, multiline }: Props) {
   const composing = useRef(false);
   const Editor = multiline ? "textarea" : "input";

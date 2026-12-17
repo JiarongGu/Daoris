@@ -6,12 +6,14 @@ using Daoris.Runtime.Protocol;
 namespace Daoris.Configuration;
 
 public sealed record Plugin(string Id, string Tool, string Folder, ImmutableArray<string> Command);
+public sealed record Repository(string Name, string Folder, string Line, string? Workspace);
 
 public sealed partial record SettingsFile
 {
     internal sealed record Addition(Door Door, Origin Origin);
     internal ImmutableDictionary<string, Addition> Additions { get; init; } = ImmutableDictionary<string, Addition>.Empty;
-    internal string? RepositoryFolder { get; init; }
+    internal Repository? Registration { get; init; }
+    internal string? RepositoryFolder => Registration?.Folder;
     internal ImmutableArray<string> Outside { get; init; } = [];
     internal ImmutableDictionary<string, string> Sources { get; init; } = ImmutableDictionary<string, string>.Empty;
     internal string? Refusal { get; init; }
@@ -65,7 +67,12 @@ public sealed partial record SettingsFile
         public SettingsFile Extend(SettingsFile settings, Dictionary<string, JsonElement> top)
         {
             if (top.TryGetValue("repositoryFolder", out var folder))
-                settings = settings with { RepositoryFolder = Required(folder, "repositoryFolder") };
+                settings = settings with { Registration = new(settings.Scope.Name["repositories/".Length..],
+                    Required(folder, "repositoryFolder"),
+                    top.TryGetValue("mainLine", out var line) ? Required(line, "mainLine") : "main",
+                    top.TryGetValue("workspace", out var workspace) ? Required(workspace, "workspace") : null) };
+            else if (top.ContainsKey("mainLine") || top.ContainsKey("workspace"))
+                throw Refused("mainLine and workspace need a repositoryFolder", "a registered repository");
             return Extensions(settings, top, "", false);
         }
 

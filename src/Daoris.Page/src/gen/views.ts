@@ -109,6 +109,8 @@ export interface Row {
   at: string;
   attemptAt?: Words;
   children: string[];
+  dependencies?: Dependencies;
+  dependency?: Dependency;
   detail?: Words;
   evidence: Evidence;
   folder?: string;
@@ -190,6 +192,25 @@ export interface RoleRule {
   kind: string;
   permission: Words;
   source: string;
+}
+
+export interface Dependencies {
+  ambiguous: Unresolved[];
+  coverage: Covered;
+  kinds: string[];
+  providers: string[];
+  unmatched: Unresolved[];
+  usedBy: string[];
+  uses: string[];
+}
+
+export interface Dependency {
+  consumed: Location[];
+  edge: EdgeKey;
+  freshness: Words;
+  history: Decision[];
+  provided: Location[];
+  rung: Words;
 }
 
 export interface Evidence {
@@ -297,6 +318,47 @@ export interface PluginTool {
   name: string;
   permission: Words;
   schema: string;
+}
+
+export interface Unresolved {
+  candidates: string[];
+  location: Location;
+  surface: Surface;
+}
+
+export interface Covered {
+  analysed: boolean;
+  at?: string;
+  commit?: string;
+  excluded: number;
+  failure?: string;
+  notes: FileIssue[];
+  readers: Record<string, number>;
+  repo: string;
+  unread: Record<string, number>;
+  unreadable: FileIssue[];
+}
+
+export interface Location {
+  blob: string;
+  commit: string;
+  freshness: Words;
+  line: number;
+  path: string;
+  repo: string;
+  source: string;
+}
+
+export interface EdgeKey {
+  consumer: string;
+  provider: string;
+  surface: Surface;
+}
+
+export interface Decision {
+  action: Words;
+  author: Words;
+  reason: string;
 }
 
 export interface Answered {
@@ -525,6 +587,16 @@ export interface BoardCheck {
 }
 
 export type DoorIs = "tool" | "mcp" | "plugin" | "own";
+
+export interface Surface {
+  key: string;
+  kind: string;
+}
+
+export interface FileIssue {
+  path: string;
+  why: string;
+}
 
 export interface AttemptHashes {
   givenHash: string;

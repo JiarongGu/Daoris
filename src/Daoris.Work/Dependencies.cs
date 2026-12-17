@@ -20,7 +20,7 @@ public sealed partial class WorkService
             var child = new BoardItem(parent.Repository, parent.Folder, branch, Field("title"),
                 brief + "\n\n" + Field("brief"), Field("role"), parent.Workspace, parent.Id, after);
             var id = FormattableString.Invariant($"{read.Message.Seq}.{changes.Count + 1}");
-            changes.Add(new(Opened, id) { Body = JsonSerializer.Serialize(child, Wire) });
+            changes.Add(Opening(id, child));
             if (ordered) after = id;
         }
         return AnswerAsync(read, changes.Select(board.After), [.. changes]);

@@ -8,7 +8,8 @@ using Daoris.Kernel;
 
 namespace Daoris.Delivery;
 
-public sealed record Submission(string Repository, string Folder, string Branch, string Line, string Session, string Lease, string? Brief = null);
+public sealed record Submission(string Repository, string Folder, string Branch, string Line, string Session, string Lease,
+    string? Brief = null, IReadOnlyList<string>? Affected = null);
 public sealed record Candidate(string Commit, string Tree, string Head, Check[] Checks, int Tries, string? Land, MergeRules Rules,
     Requirement[]? Replay = null);
 public sealed record LandingProof(string State, string Line, string Commit, string Head, string Tree, string[] Paths,

@@ -76,7 +76,8 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
                 {
                     // No good snapshot exists. Losing a declared restriction must
                     // not silently make full-harness sessions possible here.
-                    var blocked = SettingsFile.Read(Services, """{"version":1}""", scope) with { Refusal = why };
+                    // The registration survives a missing checkout. Map must be able to report that failure.
+                    var blocked = SettingsFile.Read(Services, """{"version":1}""", scope) with { Refusal = why, Registration = file?.Registration };
                     next[name] = (blocked, hash, Encoding.UTF8.GetString(bytes));
                 }
                 await handle.SendAdmittedAsync(new Message(ConfigurationService.Rejected, name) { Text = why }).ConfigureAwait(false);
@@ -172,7 +173,8 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
     async Task TellAsync(string kind, string more)
     {
         var telling = Hashed;
-        await handle.SendAdmittedAsync(new Message(kind, Scope.Folder) { Body = $$"""{"revision":"{{Revision}}","files":{{listing}}{{more}}}""" })
+        var repositories = JsonSerializer.Serialize(Files.Select(f => f.Registration).OfType<Repository>(), JsonSerializerOptions.Web);
+        await handle.SendAdmittedAsync(new Message(kind, Scope.Folder) { Body = $$"""{"revision":"{{Revision}}","files":{{listing}},"repositories":{{repositories}}{{more}}}""" })
             .ConfigureAwait(false);
         told = telling;
     }

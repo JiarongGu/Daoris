@@ -16,6 +16,21 @@ namespace Daoris.Host.Tests;
 public sealed class LifetimeTests : IAsyncLifetime
 {
     [Fact]
+    public void A_dependency_press_reuses_the_typed_configuration_door_and_the_windows_retry_key()
+    {
+        var body = JsonSerializer.SerializeToElement(new { repository = "app", provider = "lib", kind = "api", key = "words", reason = "Keep {raw}" });
+        var press = new Views.PressRequest("map/app/edge", 2, "pin", body, "op");
+        var (call, error) = Presses.Request(press, default);
+        Assert.Null(error);
+        Assert.Equal(("act.correct_dependency@1", "op"), (call!.Kind, call.Key));
+        var input = JsonElement.Parse(call.Body);
+        Assert.Equal("pin", input.GetProperty("action").GetString());
+        Assert.Equal("Keep {raw}", input.GetProperty("reason").GetString());
+        Assert.Equal("map.done.pin", Presses.Reply(press,
+            new(9, new(10, null, default, new(Done, "window")), null, null, null)).Outcome?.Key);
+    }
+
+    [Fact]
     public void A_resume_waiting_for_its_own_helpers_uses_the_settling_words()
     {
         var reply = Presses.Reply(new("session/s", 2, "resume", null, "op"),

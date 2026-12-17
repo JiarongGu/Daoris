@@ -175,6 +175,28 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     const rows = [row("sessions", "list", { children: sessions.map(s => s.id) }), ...sessions, ...transcript,
       row("place/" + place, "page", { children: (selected ? transcript : sessions.slice(0, 1)).map(r => r.id),
         detail: state === "empty" ? { key: "empty" } : undefined })];
+    if (!selected && state === "dependencies") {
+      const fresh = { key: "map.fresh" };
+      const location = { repo: "garden", path: "package.json", line: 8, source: "npm", freshness: fresh, commit: "a12b345", blob: "ab7819f" };
+      const coverage = { repo: "garden", analysed: true, excluded: 4, notes: [], readers: { npm: 1 }, unreadable: [], unread: { ".ts": 5 } };
+      const list = { kinds: ["package", "api"], providers: ["seeds"], unmatched: [], ambiguous: [], uses: [], usedBy: [] };
+      rows.push(row("map", "map", { children: ["map/garden", "map/seeds", "map/tools"] }),
+        row("map/garden", "repository", { text: "garden", acts: ["refresh", "add"], state: { key: "map.analysed" },
+          dependencies: { ...list, coverage: { ...coverage, at, commit: location.commit }, uses: ["map/edge"],
+            unmatched: [{ surface: { kind: "package", key: "npm/rain" }, location, candidates: [] }] } }),
+        row("map/edge", "dependency", { text: "seeds", acts: ["reject", "restore"], dependency: {
+          edge: { consumer: "garden", provider: "seeds", surface: { kind: "package", key: "npm/seed-kit" } },
+          consumed: [location], provided: [{ ...location, repo: "seeds", line: 2, commit: "cef243d" }],
+          freshness: fresh, rung: { key: "map.pinned" },
+          history: [{ author: { key: "views.entry.message" }, action: { key: "map.pin" }, reason: "keep {raw}" }],
+        } }),
+        row("map/seeds", "repository", { text: "seeds", state: { key: "map.analysed" }, acts: ["refresh"],
+          dependencies: { ...list, coverage: { ...coverage, repo: "seeds", commit: "cef243d", at }, usedBy: ["map/reverse"] } }),
+        row("map/tools", "repository", { text: "tools", state: { key: "map.pending" }, acts: ["refresh"],
+          dependencies: { ...list, coverage: { ...coverage, repo: "tools", analysed: false, readers: {}, excluded: 0, unread: {} } } }));
+      const edge = rows.find(item => item.id === "map/edge")!;
+      rows.push({ ...edge, id: "map/reverse", text: "garden" });
+    }
     if (!selected && state === "board") {
       const task = { repository: "garden", role: "reviewer", notes: [] };
       const holder = { key: "views.entry.session", args: { name: "7" } };

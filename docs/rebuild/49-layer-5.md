@@ -320,8 +320,8 @@ without importing its pull request flow or fixed slots. Copies already owns Git.
 admission and Work own processes, capacity and sessions. The old Git library, setup
 editor, scheduler, step judge, file logs, builder check tool, reader, routes, landing
 loop, rows and catalogue leave with that program. Views and Page render the board.
-Record version 17 keeps the admitted revision on open requests alongside the Plugins charter
-member and the plugin declarations in a session's given.
+Record version 18 keeps the admitted revision on open requests, the plugin declarations in a
+session's given, repository registrations, Map facts and the affected repositories at submission.
 Purge an incompatible store. Opening a purged home with an older build is unsupported.
 
 ### Role requirements (slice 9, built)
@@ -634,7 +634,51 @@ permission check, process manager or window surface.
 
 ### Map
 
-Map comes last and supplies the relationships between repositories and the code that briefs need.
+[Map](33-map.md) completes layer 5. Register each main checkout as in [Plugins](#install-a-plugin-slice-12-built).
+For example, `settings/repositories/garden.json` can contain
+`{"version":1,"repositoryFolder":"/work/garden","workspace":"orchard","mainLine":"release"}`.
+The default line is `main`. A repository without a workspace joins the unnamed workspace.
+Use its committed `daoris.json` to [declare extra surfaces and exclusions](33-map.md#where-halves-come-from).
+
+Give roles the [typed doors](../../src/Daoris.Map/Doors.json) and choose each permission in settings.
+Use the same keyed requests, deadlines and replies as Work. The gate judges each concrete kind.
+A session names its stamped repository and, for a named workspace, must be in that workspace.
+
+| Door | Arguments | Result |
+|---|---|---|
+| `act.read_dependencies@1` | `repository`, optional `brief` | Uses, users, evidence, rungs, history, unresolved consumes and coverage. `affected` and `surfaces` give the selection for a brief. |
+| `act.refresh_dependencies@1` | `repository` | Read the configured line. Return coverage or refuse with the reason recorded on failure. |
+| `act.correct_dependency@1` | Consumer `repository`, `provider`, surface `kind` and `key`, `action` and nonblank `reason` | Configure an edge with `add`, `pin`, `reject` or `restore`. Commit the attributed correction and its answer together. |
+
+For example, `{"repository":"garden","brief":"Update npm/seed-kit."}` selects the matching
+surface on either side of garden. Match complete keys ignoring case. Omit the brief to include
+all its surfaces. The affected list starts with the repository, followed by distinct direct
+neighbours through the selected, unsuppressed edges. Ambiguous consumes supply candidates only.
+The full report stays available beside the selection. Check coverage before drawing conclusions.
+
+Work follows the same registrations, snapshot batches and correction facts as Map and Views.
+At task opening and again on submission it selects from the brief, including directions.
+The board and the keyed submission keep the affected names. Delivery includes them in the
+reader's brief and its reuse comparison. The task still runs and lands in one repository.
+
+The [reader](../../src/Daoris.Map/MapService.cs) serves the last complete fold while a worker
+reads commits. It renews requests, coalesces refreshes and cancels work on shutdown, replacement
+of registrations or withdrawal of the last caller for a requested batch. Retry unavailable
+Hal calls and busy reads under the lease. A lost watch reopens with a fresh read. See
+[freshness and coverage](33-map.md#freshness). Home shows [dependencies](33-map.md#dependencies-in-the-window)
+and sends corrections and refreshes through the same doors.
+
+Keep the frozen surface and evidence model to preserve exact case-insensitive joins and locations.
+Keep its single matcher so no reader can choose a provider by name similarity. The in-house
+JSON, XML and small YAML readers need no installation or execution. JSON token positions distinguish
+escaped keys and repeated values. Unsupported YAML and variable images cannot create a partial match.
+Keep blob reuse to avoid rereading unchanged inputs and the last correction per edge so refreshing
+cannot undo a decision. Copies' process runner cannot provide a read that launches nothing.
+Its [commit reader](../../src/Daoris.Copies/CommitTree.cs) uses Hal files directly.
+The kernel record replaces private snapshots and logs. The gate and runtime supply permissions
+and attribution. The old feed, actor ports, English report and separate catalogue leave with those
+stores. Views, generated types and Page supply one window path. Drawing a graph and ordering work
+across repositories remain later.
 
 ## Slices in order
 
@@ -650,4 +694,4 @@ Map comes last and supplies the relationships between repositories and the code 
 10. Land (built). Exclusive landings, generated globs, records by row id and proof by content.
 11. The record reader and the retrospective (built). Filtered task history, a role's documents proposal through Delivery and history on Home.
 12. Plugins with outside rules (built). Scoped declarations, gated program calls and role preview on Home.
-13. Map.
+13. Map (built). Committed dependency evidence, coverage, corrections, affected repositories in briefs and the list on Home.

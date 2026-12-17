@@ -74,7 +74,7 @@ public sealed class CommitTest
                     Request = true, Deadline = clock.GetUtcNow() + span, Body = """{"repository":"app"}""",
                 }, cancel: ct);
                 Assert.True(answer.Reply?.Message.Kind == Done, answer.Reply?.Message.Text);
-                return JsonElement.Parse(answer.Reply.Message.Text!);
+                return JsonElement.Parse(answer.Reply!.Message.Text!);
             }
             await Ask("refresh_dependencies");
             var half = Assert.Single((await Ask("read_dependencies")).GetProperty("unmatched").EnumerateArray());

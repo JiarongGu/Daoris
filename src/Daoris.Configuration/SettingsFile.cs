@@ -186,7 +186,7 @@ public sealed partial record SettingsFile(Scope Scope, bool Grants, Block Defaul
             var version = Shown(root.ValueKind == JsonValueKind.Object && root.TryGetProperty("version", out var v) ? v : default);
             if (version != "1") throw Refused($"version is {version}", "1");
             var top = Fields(root, "", grants ? ["version", "roles"] : scope == Scope.Machine ? [.. ScopeKeys, "accounts"] :
-                scope.Name.StartsWith("repositories/", StringComparison.Ordinal) ? [.. ScopeKeys, "repositoryFolder"] : ScopeKeys);
+                scope.Name.StartsWith("repositories/", StringComparison.Ordinal) ? [.. ScopeKeys, "repositoryFolder", "mainLine", "workspace"] : ScopeKeys);
             var settings = new SettingsFile(scope, grants, Block(top.GetValueOrDefault("defaults"), "defaults"), Map(top.GetValueOrDefault("roles"), "roles", Block),
                 Map(top.GetValueOrDefault("doors"), "doors", (v, path) => Declaration(v, path, "doors.")), Map(top.GetValueOrDefault("queues"), "queues", Queue),
                 Map(top.GetValueOrDefault("accounts"), "accounts", ReadAccounts));

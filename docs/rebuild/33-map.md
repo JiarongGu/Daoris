@@ -1,8 +1,8 @@
 # Map: which repository depends on which, with evidence (design 40, slices 1a and 1b)
 
-Purpose: the workspace's repositories rely on one another (a web app on an API's client package, a game on an engine's
-asset format, a compose file on an image). Today the owner holds that by hand. The Map unit knows it, says on what
-evidence, and says where it did not look. It reads files at the main line's commit and runs nothing.
+The workspace's repositories rely on one another. A web app uses an API's client package, a game an engine's
+asset format, a compose file an image. [Map](49-layer-5.md#map) shows that relationship, its evidence and
+where it did not look. It reads files at the main line's commit and runs nothing.
 
 Orca has no repository or code dependency analysis (`docs/entries/orca-index.md`): there is nothing to take; this is
 ours. The old product's rule is kept (an edge stands on evidence, never on a pointer or a similar name), none of its code.
@@ -58,53 +58,64 @@ and the doctrine ignore these keys.
 
 ## Freshness
 
-Copies stays the one git caller. It gains one port, `ISnapshots`, read in-process by libgit2 through `SlotGit.OpenTrusted`, as the rest of
-Copies reads (no git process starts): the commit a line stands at, the files and blob ids at a commit, and a blob's text. The Map reads the
-repository's line at its declared name (`main` where none is declared).
+Register a main checkout with `repositoryFolder` in its [repository settings](39-configuration.md#the-settings).
+Use `mainLine` to override `main`. Optionally name a `workspace`. Repositories without one share the unnamed
+workspace. Each workspace has its own kinds, candidates and edges. Configuration publishes the complete
+registrations with each load and change. A missing checkout still has a registration and can show a failure.
+
+Copies owns Git. Its [CommitTree](../../src/Daoris.Copies/CommitTree.cs) reads the local branch by name,
+including packed refs, through a read lease on the main checkout's `.git` directory. It follows the commit's
+tree to blob ids, reading loose objects and packs with v2 indexes. A seekable Hal stream lets it read a
+delta chain without loading the whole pack. A linked worktree with a `.git` file is not a main checkout.
+Neither the checked-out branch nor an uncommitted manifest can supply evidence.
 
 - A **refresh** opens the repository, reads the line's tip, lists its files with blob ids and reads only the files a reader claims whose blob
-  differs from the one kept, whose reader's version changed, or that could not be read before (all of them where the workspace's kinds
-  changed). It drops deleted files and reads new ones. A refresh of one repository also revisits the others if its declaration changes the
-  workspace's kinds. It lists a whole tree where needed, so it runs on few triggers.
+  differs from the one kept, whose reader's version changed, or that could not be read before.
+  It drops deleted files and reads new ones. Evidence for an unchanged blob carries the new commit.
+  An unchanged, fully read tip needs no new tree listing. A change to the workspace's kinds reinterprets
+  every member's declaration. The other readers use fixed kinds.
 - A **report or a row asks git for nothing**: it works out the edges from the kept halves. Edges are never stored.
-- **Triggers** are the Host's start, registration, a session's end in Work, `daoris map refresh [repository]`, and the
-  repository's *Refresh* button. One batch runs at a time and at most one waits behind it. The waiting batch merges
-  requests by repository or reads the whole workspace when a trigger asks for it. The refresh runs in the desktop process.
-- A repository that cannot be read (its folder gone, no main line, git refusing) is recorded in its coverage with the reason, and every other
-  repository is read all the same; `map refresh` lists it as not read. A background failure is shown, never dropped.
-- The kept state is one snapshot per repository in the home's `map` folder and in memory. It holds the halves each file gave,
-  the readers' versions, the repository's map options, and the kinds used to read it. Refresh rebuilds snapshots that lack the map
-  options. Older builds over a rebuilt snapshot are unsupported.
+- **Triggers** include host start, changed registrations, session close, a Hal watch of the branch and
+  packed refs, and the [refresh door](49-layer-5.md#map) behind the window button. Recheck after opening
+  a watch and after losing one. One batch runs while the next collects names.
+- A failed repository reports the reason in coverage. Other repositories still refresh. Earlier evidence
+  stays visible as stale. A first failure has no commit. An unanalysed repository has no successful counts.
+- Each `map.scanned@1` batch replaces the named snapshots in the fold. Keep the halves by file, blob,
+  reader and version, the options, kinds and coverage in the kernel record. A changed registration drops
+  that checkout's snapshot. No former Map store is read.
 
 ## Corrections
 
-Facts in a FactLog of the home (`map/corrections`), never edits to derived data: add an edge (a reason, no evidence
-needed), suppress one (it stays in the answer as "suppressed, still found"), pin one (it holds the `pinned` rung and says
-"pinned, no evidence now" when the files stop showing it), restore (back to what analysis says). Each fact keeps the actor's id (worded by the kernel's actor wording where it is shown) and
-why; the fold per edge is its last act. A rebuild of the snapshot never touches them.
+Map configuration lives in `map.corrected@1` facts. Add an edge with a reason alone, reject a found
+edge, pin one across loss of evidence, or restore the analysis. Rejection leaves a still-evidenced edge
+visible as suppressed and excludes it from affected repositories. A pin retains the pinned rung even
+when the evidence disappears. Each fact records the stamped author and the reason. The last correction
+controls the edge. Rebuilding a snapshot leaves the history intact.
 
 ## Queries and the tool
 
-The map's reads are `Coverage(repo)` and the report; there is no query a caller asks for one repository's edges. The assistant's
-`read_dependencies` gives her a repository's uses and users with evidence and rung, unmatched and ambiguous consumes, and coverage.
-The report and the window's `MapRows` read the same match and overlay.
+The [typed tool](../../src/Daoris.Map/Doors.json) `read_dependencies` returns both directions, rungs, evidence,
+unmatched and ambiguous consumes, coverage and corrections. Supply a brief to select affected repositories
+and surfaces by key. Work, the tool and [MapRows](../../src/Daoris.Views/Dependencies.cs) use the same
+[fold](../../src/Daoris.Map/RepositoryMap.cs) and [matcher](../../src/Daoris.Map/Matcher.cs).
 
 ## Dependencies in the window
 
-From Settings, Repositories, open a repository to see its *Dependencies* section. *Uses* and *Used by* name the other
+On Home, expand a repository under *Dependencies*. *Uses* and *Used by* name the other
 repository, the surface kind and key, the rung and freshness. Unmatched and ambiguous consumes have their own rows.
 An ambiguous row names the candidate providers. Coverage gives the commit, when it was read, the readers and their
 counts, skipped and unread files, and the reason for a failed read. A repository that has yet to be analysed says so.
 
 An edge opens in place on both halves and its correction history. Each half names its repository, relative file path,
 line, commit, source and freshness. *Add a dependency* takes another registered repository, a workspace kind, a key
-and a reason. Open an edge to pin, suppress or restore it where the overlay allows the act. Each correction requires
+and a reason. Open an edge to pin, reject or restore it where the overlay allows the act. Each correction requires
 a reason and answers with what it did. A suppressed edge that analysis still finds remains visible, labelled
 *Suppressed, still found*. *Refresh* reads the repository again and reports the outcome.
-The gate decides who may press these: the actor must hold `configure`, and whoever the policy gives it does. Today the window's presses carry root and the pipe's verbs are anonymous, so no granted role presses them yet.
+The window presses as root. The kernel judges each session's read, refresh or correction under its own role.
 
-Views brings the Map's rows into the repository's main pane. The page uses its section, disclosure and composer to draw
-them. The Map chooses the rows and judges every correction. English and Chinese catalogues word the chrome.
+Views projects the reports onto Home. The [Page component](../../src/Daoris.Page/src/organisms/dependencies.tsx)
+draws the sections, disclosures and fields. Map decides which corrections are available and checks them again
+on the bus. The English and Chinese catalogues word the chrome.
 
 ## Later slices
 

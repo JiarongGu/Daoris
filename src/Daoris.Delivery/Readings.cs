@@ -31,6 +31,7 @@ public sealed partial class DeliveryService
             Read {candidate.Commit} against {candidate.Head} in this read-only proof.
             Role: {check.Role}. Requirement: {check.Name}. Scope: {check.Scope}.
             Task: {job.Source.Brief}
+            Affected repositories: {string.Join(", ", job.Source.Affected ?? [job.Source.Repository])}
             Program checks:
             {string.Join('\n', outcomes)}
             Call hand_back with result set to JSON text containing verdict ("pass" or "fix")

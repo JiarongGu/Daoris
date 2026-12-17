@@ -99,7 +99,7 @@ public sealed partial class WorkService
                 {
                     "abandoned" => new(Returning, id) { Body = task.Status },
                     "done" when task.Retrospective is null && family.Successful && !task.Stopping =>
-                        new(Checking, id) { Re = task.Claim, Body = family.Root },
+                        new(Checking, id) { Re = task.Claim, Body = family.Root, Attrs = Attrs.None.With("affected", Value.List(Affected(task))) },
                     _ => new(Released, id),
                 });
                 task = board.Find(id)!;

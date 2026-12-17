@@ -13,6 +13,28 @@ namespace Daoris.Views.Tests;
 public sealed class SnapshotTests
 {
     [Fact]
+    public void Home_shows_pending_registrations_and_a_correction_on_both_ends_until_deregistration()
+    {
+        var (views, fold) = Watch();
+        fold(new(ConfigurationService.Loaded, "settings") { Body = """
+            {"repositories":[{"name":"app","folder":"/work/app","line":"main"},{"name":"lib","folder":"/work/lib","line":"main"}]}
+            """ });
+        var rows = views.Open(new("home")).Rows;
+        Assert.Equal(2, rows.Count(row => row.State?.Key == "map.pending"));
+        fold(new("map.corrected@1", "app") { Body = """
+            {"act":"pin","edge":{"consumer":"app","provider":"lib","surface":{"kind":"schema","key":"words"}},
+             "reason":"shared contract","by":"person"}
+            """ });
+        var changes = views.Paint()!.Upsert.Where(row => row.Kind == "dependency").ToArray();
+        Assert.Equal(["app", "lib"], changes.Select(r => r.Text).Order());
+        Assert.All(changes, row => Assert.Equal("map.pinnedNoEvidence", row.State?.Key));
+        Assert.All(changes, row => Assert.Equal(["restore"], row.Acts));
+        fold(new(ConfigurationService.Changed, "settings") { Body = """{"repositories":[]}""" });
+        var removed = views.Paint()!.Remove;
+        Assert.All(changes, row => Assert.Contains(removed, gone => gone.Id == row.Id));
+    }
+
+    [Fact]
     public void A_verdict_updates_only_its_scope_and_carries_the_actual_reader_and_findings()
     {
         var (views, fold) = Watch();
@@ -20,7 +42,7 @@ public sealed class SnapshotTests
             {"repository":"lib","folder":"/work","branch":"main","title":"Task","brief":"fix it","role":"builder"}
             """ });
         fold(new("task.staffing@1", "a") { Re = 7 });
-        fold(new("task.checking@1", "a") { Body = "42" });
+        fold(new("task.checking@1", "a") { Body = "42", Attrs = Attrs.None.With("affected", Value.List(["lib"])) });
         object Scope(string scope) => new { name = "review", role = "critic", minutes = 10, scope };
         fold(new("delivery.candidate@1", "a") { Re = 7, Body = JsonSerializer.Serialize(new
             { commit = "abc", tree = "def", head = "h", checks = new[] { Scope("wide"), Scope("close") }, tries = 2 }) });
@@ -49,7 +71,7 @@ public sealed class SnapshotTests
             """ });
         fold(new("task.staffing@1", "a") { Re = 7 });
         fold(new("task.claimed@1", "a") { Body = "42" });
-        fold(new("task.checking@1", "a") { Body = "42" });
+        fold(new("task.checking@1", "a") { Body = "42", Attrs = Attrs.None.With("affected", Value.List(["lib"])) });
         fold(new("delivery.candidate@1", "a") { Re = 7, Body = """
             {"commit":"abc","tree":"def","head":"xyz","checks":[{"name":"测试","run":"tool","minutes":15}],"tries":3}
             """ });
@@ -82,7 +104,7 @@ public sealed class SnapshotTests
             {"repository":"lib","folder":"/work","branch":"main","title":"Task","brief":"fix it","role":"builder"}
             """ });
         fold(new("task.staffing@1", "a") { Re = 7 });
-        fold(new("task.checking@1", "a") { Body = "42" });
+        fold(new("task.checking@1", "a") { Body = "42", Attrs = Attrs.None.With("affected", Value.List(["lib"])) });
         fold(new("delivery.candidate@1", "a") { Re = 7, Body = """
             {"commit":"abc","tree":"tree","head":"tip","checks":[{"name":"unit","run":"verify","minutes":1}],"tries":3}
             """ });

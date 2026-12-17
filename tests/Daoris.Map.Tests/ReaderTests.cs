@@ -20,6 +20,9 @@ public class ReaderTests
     [InlineData("services:\n  app:\n    image: [web]")]
     [InlineData("services:\n  app:\n    image: 'broken")]
     [InlineData("services:\n  - image: db")]
+    [InlineData("services:\n  app:\n    image: old\n    image: new")]
+    [InlineData("services:\n  app:\n    image: kit\n---\nservices:\n  app:\n    image: two")]
+    [InlineData("services:\n  app:\n    image: $REGISTRY\n  cache:\n    image: # unspecified")]
     public void Unsupported_yaml_cannot_leave_a_partial_answer(string text) =>
         Assert.Throws<Unreadable>(() => Read("compose.yml", text));
 

@@ -5,6 +5,7 @@ using Daoris.Delivery;
 using Daoris.Hal;
 using Daoris.Hal.Service;
 using Daoris.Kernel;
+using Daoris.Map;
 using Daoris.Plugins;
 using Daoris.Records;
 using Daoris.Runtime;
@@ -98,6 +99,8 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
             var copies = await CopiesService.OpenAsync(members[CopiesService.Member.Name], home.Path.Text, CopyBudgetBytes,
                 copyLease, clock, quit, Environment.GetEnvironmentVariable("PATH")).ConfigureAwait(false);
             readers.Add(CopiesService.Member.Name, copies.RunAsync());
+            var map = await MapService.OpenAsync(members[MapService.Member.Name], copyLease, clock, quit).ConfigureAwait(false);
+            readers.Add(MapService.Member.Name, map.RunAsync());
             var delivery = await DeliveryService.OpenAsync(members[DeliveryService.Member.Name], copyLease, clock, quit,
                 Environment.GetEnvironmentVariable("PATH")).ConfigureAwait(false);
             readers.Add(DeliveryService.Member.Name, delivery.RunAsync());
@@ -136,6 +139,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
                 // Hal reports exits through runtime shutdown and drains the programs here.
                 // Runtime and started work stay attached until kernel disposal, before store disposal.
                 await members[WorkService.Member.Name].DisposeAsync().ConfigureAwait(false);
+                await members[MapService.Member.Name].DisposeAsync().ConfigureAwait(false);
                 await members[RecordService.Member.Name].DisposeAsync().ConfigureAwait(false);
                 await members[DeliveryService.Member.Name].DisposeAsync().ConfigureAwait(false);
                 await members[PluginService.Member.Name].DisposeAsync().ConfigureAwait(false);

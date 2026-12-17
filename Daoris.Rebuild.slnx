@@ -23,6 +23,9 @@
     <Project Path="src/Daoris.Plugins/Daoris.Plugins.csproj" />
     <Project Path="tests/Daoris.Plugins.Tests/Daoris.Plugins.Tests.csproj" />
     <Project Path="tests/Daoris.Plugins.Windows.Tests/Daoris.Plugins.Windows.Tests.csproj" />
+    <Project Path="src/Daoris.Map/Daoris.Map.csproj" />
+    <Project Path="tests/Daoris.Map.Tests/Daoris.Map.Tests.csproj" />
+    <Project Path="tests/Daoris.Map.Windows.Tests/Daoris.Map.Windows.Tests.csproj" />
     <Project Path="tests/Daoris.Configuration.Tests/Daoris.Configuration.Tests.csproj" />
     <Project Path="src/Daoris.Runtime.Protocol/Daoris.Runtime.Protocol.csproj" />
     <Project Path="src/Daoris.Runtime/Daoris.Runtime.csproj" />

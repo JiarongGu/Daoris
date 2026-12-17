@@ -335,13 +335,18 @@
       "id": "map",
       "references": [
         "kernel",
+        "configuration",
+        "runtime",
+        "hal-service",
+        "hal-protocol",
         "copies"
       ],
       "paths": [
         "src/Daoris.Map/"
       ],
       "tests": [
-        "tests/Daoris.Map.Tests/"
+        "tests/Daoris.Map.Tests/",
+        "tests/Daoris.Map.Windows.Tests/"
       ],
       "ceiling": {
         "production": 930,
@@ -352,6 +357,7 @@
     {
       "id": "work",
       "references": [
+        "map",
         "kernel",
         "records",
         "hal-protocol",
@@ -400,6 +406,7 @@
     {
       "id": "host",
       "references": [
+        "map",
         "kernel",
         "plugins",
         "records",
@@ -454,6 +461,7 @@
     {
       "id": "views",
       "references": [
+        "map",
         "kernel",
         "delivery",
         "work",
