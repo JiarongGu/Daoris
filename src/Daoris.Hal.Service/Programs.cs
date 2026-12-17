@@ -105,16 +105,13 @@ sealed class Programs(Table table, IProcesses processes, ILoad? load, TimeProvid
         if (started is StartResult.NotStarted no) return Reply.Failed(no.Why, no.Detail);
         var tree = ((StartResult.Started)started).Tree;
         var name = Table.Generated(seq, group);
-        var release = table.HoldTree(name, asker, tree);
-        var streams = new ProgramStreams(tree.Input, tree.Output, tree.Error, () => release(rejected: false));
+        var (drop, answer) = table.HoldTree(name, asker, tree);
+        var streams = new ProgramStreams(tree.Input, tree.Output, tree.Error, drop);
         return new(null, HalProtocol.ToBody(new ProgramStarted(name, tree.Id)), streams,
             accepted =>
             {
-                if (!accepted)
-                {
-                    release(rejected: true);
-                    return Task.CompletedTask;
-                }
+                answer(accepted);
+                if (!accepted) return Task.CompletedTask;
                 _ = TellExit(name, tree, new Message(HalProtocol.ProcEnded, name)
                 {
                     About = tell, Re = seq, Attrs = Attrs.None.With(HalProtocol.AttrNames.Tree, name).With(HalProtocol.AttrNames.Program, program).With(HalProtocol.AttrNames.For, asker),

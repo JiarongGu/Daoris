@@ -12,7 +12,7 @@ sealed class Table(Handle handle, TimeProvider clock)
 
     sealed record Held(string Name, long Holder, IAsyncDisposable Thing)
     {
-        public bool Rejected;
+        public bool Unclaimed;
         public Task? Releasing;
     }
 
@@ -57,8 +57,7 @@ sealed class Table(Handle handle, TimeProvider clock)
     {
         lock (held)
         {
-            // A rejected start remains in the drain until release, but no caller acquired its tree.
-            if (!held.TryGetValue(name, out var h) || h.Rejected || h.Thing is not T thing)
+            if (!held.TryGetValue(name, out var h) || h.Unclaimed || h.Thing is not T thing)
                 throw new KeyNotFoundException($"Hal holds no such thing as '{name}'");
             ObjectDisposedException.ThrowIf(h.Releasing is not null, thing);
             return thing;
@@ -75,24 +74,26 @@ sealed class Table(Handle handle, TimeProvider clock)
             }
     }
 
-    // The streams retain the entry even after exit removes it from the table. A rejected
-    // reply marks the same release for the group end before the next overlapping act.
-    public delegate void DropTree(bool rejected);
-
-    public DropTree HoldTree(string name, long holder, ITree tree)
+    // The kernel can dispose the streams before it reports rejection. Publish
+    // the name only on acceptance, while keeping the tree in every drain.
+    public (Action Drop, Action<bool> Answer) HoldTree(string name, long holder, ITree tree)
     {
-        var entry = new Held(name, holder, tree);
+        var entry = new Held(name, holder, tree) { Unclaimed = true };
         Add(entry);
-        return rejected => _ = DropAsync(rejected);
+        return (Drop, Answer);
 
-        async Task DropAsync(bool rejected)
+        void Answer(bool accepted)
+        {
+            if (!accepted) Drop();
+            else lock (held) entry.Unclaimed = false;
+        }
+
+        void Drop() => _ = DropAsync();
+
+        async Task DropAsync()
         {
             Task release;
-            lock (held)
-            {
-                entry.Rejected |= rejected;
-                release = Release(entry);
-            }
+            lock (held) release = Release(entry);
             try { await release.ConfigureAwait(false); }
             catch (Exception) { }   // The group end or drain retries a failed release.
         }
@@ -130,7 +131,7 @@ sealed class Table(Handle handle, TimeProvider clock)
         if (h.Thing is IGroup group)
         {
             var ending = group.EndAsync(deadline);
-            var rejected = Sweep(other => other.Rejected && Programs.Within(other.Name, h.Name));
+            var rejected = Sweep(other => other.Unclaimed && Programs.Within(other.Name, h.Name));
             await deadline.WaitAsync(Task.WhenAll(rejected.Append(ending))).ConfigureAwait(false);
         }
         else if (h.Thing is ITree tree) await deadline.WaitAsync(tree.DisposeAsync().AsTask()).ConfigureAwait(false);

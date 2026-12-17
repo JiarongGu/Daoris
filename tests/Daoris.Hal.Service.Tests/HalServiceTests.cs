@@ -698,6 +698,34 @@ public sealed class HalServiceTests
     }
 
     [Fact]
+    public async Task An_ungrouped_start_is_hidden_when_the_kernel_disposes_streams_before_reporting_rejection()
+    {
+        var exit = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var rig = await Rig.Open(serve: false);
+        var platform = new FakeProcesses((MemoryFiles)rig.Files) { Clock = rig.Clock };
+        platform.Register(Stub, (_, _) => exit.Task.WaitAsync(Patience.Token));
+        var table = new Table(rig.HalHandle, rig.Clock);
+        var programs = new Programs(table, platform, rig.Load, rig.Clock);
+        using var withdraw = new CancellationTokenSource();
+        var start = rig.Hal.StartAsync(Stub, [], "/work", NoVariables, rig.Until, cancel: withdraw.Token);
+        var taken = (await rig.HalHandle.ReadAsync(Patience.Token))!;
+        var reply = await programs.Act(taken, rig.CallerId);
+        withdraw.Cancel();
+        Assert.Equal(Fault.Ended, (await start.WaitAsync(Patience.Token)).Fault);
+        try
+        {
+            reply.Beside!.Dispose();
+            Assert.Throws<KeyNotFoundException>(() => table.Find<ITree>($"~{taken.Message.Seq}"));
+        }
+        finally
+        {
+            await reply.After!(false);
+            exit.TrySetResult(0);
+            await table.Stop().WaitAsync(Patience.Token);
+        }
+    }
+
+    [Fact]
     public async Task A_rejected_tree_that_cannot_exit_fails_the_overlapping_end_and_allows_a_retry()
     {
         Loose loose = null!;

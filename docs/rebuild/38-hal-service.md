@@ -172,7 +172,7 @@ end, the service waits for the acts in flight, then ends all it holds (sections 
   carries the group's name too, as in `session/launch/~5140`. A caller can use `5140` even when
   an ungrouped start is about to claim `~5140`.
   Section 5 orders acts whose names coincide or one lies under the other. An open reaches both its new
-  name and its parent, a start its group. An end therefore waits for an earlier open or start through
+  name and its parent, a start its group or its generated tree name when ungrouped. An end therefore waits for an earlier open or start through
   acceptance or rejection of its answer. A program's act never overlaps a file's.
 - **The acts**, each a request with a deadline that Hal's group `hal` reads, whose subject is the name it acts on (`hal`
   where it acts in the machine's place, a start's its program); an attribute of another kind than the act reads is
@@ -243,7 +243,8 @@ end, the service waits for the acts in flight, then ends all it holds (sections 
     `kernel.interrupted`, never handed to another, and the take's token fires; a start does not read the token: the
     kernel refuses its answer and disposes its streams, which releases the tree. The tree is held before the answer, so a
     consumer's end or the stop still reaches it; once the answer is sent, the act is told whether it was accepted (an
-    acknowledgement that throws counts as rejection). A rejected open ends its group. For a rejected start,
+    acknowledgement that throws counts as rejection). The tree name stays hidden until acceptance, even
+    when stream disposal starts first. A rejected open ends its group. For a rejected start,
     Hal registers tree cleanup before the next overlapping act and tells no exit. A stop or
     kill by that tree's name answers `NotFound` even while cleanup is pending. The group end waits for
     that cleanup alongside the kill under [one deadline](37-platform.md#the-parts). A whole write, its

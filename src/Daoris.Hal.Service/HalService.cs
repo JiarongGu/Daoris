@@ -55,7 +55,7 @@ public sealed class HalService
                 flight.Add(([], End(holder, read)));
                 continue;
             }
-            var reach = Reach(read.Message.Message);
+            var reach = Reach(read.Message);
             Task[] earlier = [.. flight.Where(a => a.Reach.Any(p => reach.Any(q => Overlap(p, q)))).Select(a => a.Finished)];
             flight.Add((reach, Carry(read, earlier)));
         }
@@ -127,7 +127,13 @@ public sealed class HalService
 
     /// <summary>The places an act reaches: its paths (a lease's or a watch's its folder), or the name of the group or tree it reaches; none where it names
     /// none.</summary>
-    static object[] Reach(Message m) => HalProtocol.ProgramActs.Contains(m.Kind) ? Programs.Reach(m) : Files.Reach(m);
+    static object[] Reach(Stored row)
+    {
+        var m = row.Message;
+        if (!HalProtocol.ProgramActs.Contains(m.Kind)) return Files.Reach(m);
+        var reach = Programs.Reach(m);
+        return m.Kind == HalProtocol.Start && reach.Length == 0 ? [Table.Generated(row.Seq)] : reach;
+    }
 
     /// <summary>Two places overlap where one is the other or under it, a path a path's, a name a name's (`launch/~5133` under `launch`); a path and a name never.</summary>
     static bool Overlap(object a, object b) => (a, b) switch
