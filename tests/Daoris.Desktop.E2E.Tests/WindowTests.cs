@@ -200,30 +200,32 @@ public sealed class WindowTests : DesktopFixture
                                     text = type == "keyDown" && key == "Enter" ? "\r" : "" })).WaitAsync(until.Token);
                     }
                     const string trigger = "document.querySelector('[data-command=inspect]')";
-                    await Script("document.querySelector('[data-region=session-item]').closest('button').click()");
+                    await Script("document.querySelector('[data-region=session-item]').click()");
                     await Wait(trigger);
                     await Script(trigger + ".focus()");
                     await Key("E", 69, 10);
-                    const string file = "[...document.querySelectorAll('#inspector button')].find(b => b.innerText === 'calendar.md')";
+                    const string controls = "[...document.querySelectorAll('#inspector *')].filter(el => el.tabIndex >= 0)";
+                    const string file = controls + ".find(b => b.innerText === 'calendar.md')";
+                    const string output = "document.querySelector('#inspector [role=region][aria-label=\"calendar.md\"]')";
                     await Wait(file);
                     await Script(file + ".focus()");
                     await Key("Enter", 13);
-                    await Wait("document.querySelector('#inspector pre')?.textContent.startsWith('aaa')");
+                    await Wait(output + "?.textContent.startsWith('aaa')");
                     if (args is ["previous"])
                     {
                         await machine.Files.WriteWholeAsync(calendar, Enumerable.Repeat((byte)'b', 80000).ToArray(), until.Token);
                         const string alert = "document.querySelector('#inspector [role=alert]')";
-                        const string previous = "[...document.querySelectorAll('#inspector button')].find(b => /Previous|上一页/.test(b.innerText))";
-                        await Script("[...document.querySelectorAll('#inspector button')].find(b => /Next|下一页/.test(b.innerText)).focus()");
+                        const string previous = controls + ".find(b => /Previous|上一页/.test(b.innerText))";
+                        await Script(controls + ".find(b => /Next|下一页/.test(b.innerText)).focus()");
                         await Key("Enter", 13);
                         await Wait(alert);
                         await Script(previous + ".focus()");
                         await Key("Enter", 13);
                         // React can reuse the same alert for the second refusal. Wait for the first offset.
-                        await Wait($"!{previous} && ({alert} || document.querySelector('#inspector pre'))");
+                        await Wait($"!{previous} && ({alert} || {output})");
                         Assert.Equal("true", await Script("!!" + alert));
                     }
-                    Assert.Equal("true", await Script("!!document.activeElement.closest('aside')"));
+                    Assert.Equal("true", await Script("document.querySelector('#inspector').contains(document.activeElement)"));
                     if (args is ["previous"]) await Script("document.activeElement.blur()");
                     await Key("Escape", 27);
                     await Wait("!document.querySelector('#inspector')");

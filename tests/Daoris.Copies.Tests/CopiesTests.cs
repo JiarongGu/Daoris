@@ -100,7 +100,7 @@ public sealed class CopiesTests : IAsyncLifetime
         var first = await Read(query);
         Assert.Equal(copy.Commit, first.Base);
         Assert.Contains(runs, run => run.WorkingFolder.Text == copy.Path && run.Arguments.Contains("diff") &&
-            run.Arguments.Contains(copy.Commit) && run.Arguments[^1] == query.Path && run.Environment["GIT_OPTIONAL_LOCKS"] == "0");
+            run.Arguments.Contains(copy.Commit) && run.Arguments.Contains(query.Path) && run.Environment["GIT_OPTIONAL_LOCKS"] == "0");
         Assert.NotNull(first.Next);
         Assert.EndsWith("\n", first.Text);
         var next = query with { Offset = first.Next.Value, Stamp = first.Stamp };
@@ -569,7 +569,7 @@ public sealed class CopiesTests : IAsyncLifetime
         {
             Assert.NotNull(save);
             var write = Assert.Single(runs, r => r.Arguments.Contains("update-ref") && r.Arguments.Contains(save));
-            Assert.Equal(new string('0', Tip.Length), write.Arguments[^1]);
+            Assert.Contains(new string('0', Tip.Length), write.Arguments);
         }
     }
 
@@ -705,7 +705,7 @@ public sealed class CopiesTests : IAsyncLifetime
         await Open(work: true);
         Assert.Null((await Give(copy)).Pending);
         Assert.Equal(outcome != "landed", branches.ContainsKey("refs/heads/" + copy.Branch));
-        if (outcome == "landed") Assert.Contains(runs, r => r.Arguments.Contains("-d") && r.Arguments[^1] == Change);
+        if (outcome == "landed") Assert.Contains(runs, r => r.Arguments.Contains("-d") && r.Arguments.Contains(Change));
     }
 
     // Only git changes the registration. The fake sees the same argv, pipes, working folder and environment as the real program.

@@ -157,6 +157,18 @@ public sealed partial class LifetimeTests
     }
 
     [Fact]
+    public async Task Machine_polls_leave_their_keys_free_but_cannot_reuse_an_operation()
+    {
+        var window = await Interactive();
+        foreach (var key in new[] { "first", "next" })
+        {
+            Assert.NotNull((await Press(window, "home", "load", key: key)).Load);
+            Assert.NotNull((await Press(window, "home", "disk", key: key)).Disk);
+            Assert.Equal("views.operationConflict", (await Press(window, "home", "load", key: key)).Refusal?.Words.Key);
+        }
+    }
+
+    [Fact]
     public async Task Machine_reports_the_admission_reservation_and_Hal_tree_beside_the_copy_budget()
     {
         var (window, id) = await TerminalSession();

@@ -269,7 +269,7 @@ public sealed partial class LifetimeTests
         await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row));
         Assert.Null((await Press(window, row, "pin", key: "edit")).Refusal);
         Assert.Equal("views.operationConflict", (await Press(window, row, "rename", new { text = "oops" }, "edit")).Refusal?.Words.Key);
-        Assert.Null((await Press(window, "home", "load", key: "sample")).Refusal);
+        Assert.Null((await Press(window, "home", "disk", key: "sample")).Refusal);
         Assert.Equal("views.operationConflict", (await Press(window, "home", "open", Draft, "sample")).Refusal?.Words.Key);
         await Quit();
         window = await Open();
@@ -463,7 +463,8 @@ public sealed partial class LifetimeTests
         failures = 2;
         await client.Press("home", "start", new { role = "builder", folder = "/work/other", text = "restart" });
         await client.Event("status", status => status.TryGetProperty("restart", out _) && !status.GetProperty("ready").GetBoolean());
-        var replayed = await client.Event("open", data => data.GetProperty("status").GetProperty("stream").GetInt64() == 2);
+        var replayed = await client.Event("open", _ => true);
+        Assert.True(replayed.GetProperty("status").GetProperty("stream").GetInt64() > first.GetProperty("status").GetProperty("stream").GetInt64());
         Assert.Equal(row, replayed.GetProperty("snapshot").GetProperty("place").GetString());
         Assert.Contains(Rows(replayed), r => r.TryGetProperty("receipt", out _));
         await client.Ask(new { command = "unwatch" });

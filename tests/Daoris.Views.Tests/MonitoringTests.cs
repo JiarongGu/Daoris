@@ -98,6 +98,24 @@ public sealed class MonitoringTests
     }
 
     [Fact]
+    public void A_shared_reset_keeps_the_windows_of_same_named_logins_separate()
+    {
+        var clock = new FakeClock();
+        var (views, fold) = SnapshotTests.Watch(clock);
+        var reset = clock.Now.AddHours(1);
+        var cast = new Cast("first", Account: "day");
+        fold(new Requested("s", "builder", new(), "/work", "work", cast).ToMessage());
+        fold(new RunOpened("s", 1, cast, null, Opening.Cold, Seeding.Native, [], null, 0) { AccountId = "old" }.ToMessage());
+        fold(new AccountUsed("s", 1, "day", new("allowed", reset, Window: "week")).ToMessage());
+        views.Accounts([new("first", "HOME", [new("day", true, new(AccountPhase.SignedIn,
+            Usage: [new("allowed", reset, Window: "hour")]), ReadAt: clock.Now, Home: "/replacement")])]);
+        var provider = views.Open(new("home")).Rows.Single(r => r.Id == "accounts").Providers!.Single();
+        var affected = Assert.Single(provider.SharedResets).Accounts;
+        Assert.All(affected, account => Assert.Equal("day", account.Name));
+        Assert.Equal(["hour", "week"], affected.Select(a => Assert.Single(a.Windows)).Order());
+    }
+
+    [Fact]
     public void A_limited_turn_without_measurements_shows_a_separate_outcome_until_a_successful_yield()
     {
         var clock = new FakeClock();

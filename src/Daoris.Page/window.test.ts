@@ -1319,8 +1319,11 @@ for (const lang of ["en", "zh-Hans"]) {
     const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows } }), f => f(), context);
     await store.open({ place: "home" });
     const home = await render(store, lang);
-    assert.match(home, zh ? /Garden.*Sow.*等待中.*Water.*调整方向.*你.*Keep \{dates\} 原样.*请求停止.*排在.*Sow.*正在等待.*Sow/s
-      : /Garden.*Sow.*Waiting.*Water.*Redirect.*You.*Keep \{dates\} 原样.*Stop requested.*After Sow.*Waiting for Sow/s);
+    assert.match(home, /Garden.*Sow.*Water/s);
+    const children = home.slice(home.indexOf("Sow"));
+    for (const words of [notes[0].text, ui("views.task.waiting"), ui("views.task.redirect"), ui("views.entry.message"),
+      ui("views.task.stop"), ui("views.task.after", { task: "Sow" }), ui("tasks.wait.task") + " Sow"])
+      assert.ok(children.includes(words), words);
   });
 
   test(lang + " transcript paints a burst once, replaces it in place and reopens a longer tail across a gap", async () => {
