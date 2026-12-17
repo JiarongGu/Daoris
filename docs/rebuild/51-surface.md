@@ -135,7 +135,9 @@ Retire Home's duplicate Latest, free-text-only casting and unbounded inline task
 ## 3. Console
 
 Restore `daoris-host serve --seat console` under [D8](../decisions/D8.md). This explicit seat replaces
-the desktop for that home. Share Host, Views and the press dispatcher. Support readable commands and
+the desktop for that home. The console has the window's authority. As in the
+[actor model](../../ROADMAP.md), a press through either channel is judged once at entry as root,
+with every act. Share Host, Views and the press dispatcher. Support readable commands and
 JSON lines for snapshots, watch, context, evidence, queries and each offered act. Accept paths in
 place of native pickers. Return operation ids, receipts and refusal reasons. Leave stdin inactive
 without the flag. Quit drains the host.
