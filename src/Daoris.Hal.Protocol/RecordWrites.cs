@@ -10,6 +10,22 @@ public sealed record RecordWrites(Handle Handle, TimeProvider Clock, TimeSpan Le
 
     public DateTimeOffset Deadline => Clock.GetUtcNow() + Lease;
 
+    /// <summary>Keep a take until its owner finishes. A stale receipt or failed renewal ends its work.</summary>
+    public async Task RenewAsync(Read read, CancellationToken until, Action? lost = null)
+    {
+        try
+        {
+            for (var wait = read.RenewAfter(Clock.GetUtcNow()); !until.IsCancellationRequested; wait = Lease / 2)
+            {
+                await Task.Delay(wait, Clock, until).ConfigureAwait(false);
+                var sent = await RetryAsync(() => Handle.Renew(read.Receipt), until).ConfigureAwait(false);
+                if (sent.Verdict != Verdict.Admitted) break;
+            }
+        }
+        catch (OperationCanceledException) when (until.IsCancellationRequested) { }
+        finally { if (!until.IsCancellationRequested) lost?.Invoke(); }
+    }
+
     public async Task<T> RetryAsync<T>(Func<Task<T>> write, CancellationToken until = default, DateTimeOffset? deadline = null, Predicate<T>? repeat = null) =>
         (await TryAsync(write, until, deadline, repeat).ConfigureAwait(false))!;
 

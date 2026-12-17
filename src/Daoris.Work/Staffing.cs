@@ -25,17 +25,7 @@ public sealed partial class WorkService
 
     async Task<Outcome> WatchClaimAsync(string id, Read read, CancellationToken until)
     {
-        try
-        {
-            var wait = read.RenewAfter(writes.Clock.GetUtcNow());
-            while (true)
-            {
-                await Task.Delay(wait, writes.Clock, until);
-                if ((await Handle.Renew(read.Receipt)).Verdict != Verdict.Admitted) break;
-                wait = writes.Lease / 2;
-            }
-        }
-        catch (OperationCanceledException) when (until.IsCancellationRequested) { }
+        await writes.RenewAsync(read, until);
         return new(id, read.Message.Seq, null);
     }
 

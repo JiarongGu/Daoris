@@ -40,7 +40,7 @@ public sealed partial class PluginService
         var ct = stop.Token;
         var message = read.Message.Message;
         Message? reply = null;
-        var renew = RenewAsync(read, stop);
+        var renew = writes.RenewAsync(read, ct, stop.Cancel);
         try
         {
             if (read.Group != Member.Name || read.Sender is not { } sender ||
@@ -95,25 +95,5 @@ public sealed partial class PluginService
         }
         if (!closing.IsCancellationRequested)
             await writes.RetryAsync(() => Handle.Acknowledge(read.Receipt, read.Ended.IsCancellationRequested ? null : reply), closing.Token);
-    }
-
-    async Task RenewAsync(Read read, CancellationTokenSource stop)
-    {
-        try
-        {
-            var wait = read.RenewAfter(writes.Clock.GetUtcNow());
-            while (!stop.IsCancellationRequested)
-            {
-                await Task.Delay(wait, writes.Clock, stop.Token);
-                if ((await writes.RetryAsync(() => Handle.Renew(read.Receipt), stop.Token)).Verdict != Verdict.Admitted)
-                {
-                    stop.Cancel();
-                    return;
-                }
-                wait = writes.Lease / 2;
-            }
-        }
-        catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
-        catch { stop.Cancel(); throw; }
     }
 }
