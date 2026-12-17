@@ -179,7 +179,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
       const fresh = { key: "map.fresh" };
       const location = { repo: "garden", path: "package.json", line: 8, source: "npm", freshness: fresh, commit: "a12b345", blob: "ab7819f" };
       const coverage = { repo: "garden", analysed: true, excluded: 4, notes: [], readers: { npm: 1 }, unreadable: [], unread: { ".ts": 5 } };
-      const list = { kinds: ["package", "api"], providers: ["seeds"], unmatched: [], ambiguous: [], uses: [], usedBy: [] };
+      const list = { kinds: ["package", "api"], providers: ["seeds"], unmatched: [], ambiguous: [], uses: [], usedBy: [], page: 0, pages: 1 };
       rows.push(row("map", "map", { children: ["map/garden", "map/seeds", "map/tools"] }),
         row("map/garden", "repository", { text: "garden", acts: ["refresh", "add"], state: { key: "map.analysed" },
           dependencies: { ...list, coverage: { ...coverage, at, commit: location.commit }, uses: ["map/edge"],
@@ -187,7 +187,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
         row("map/edge", "dependency", { text: "seeds", acts: ["reject", "restore"], dependency: {
           edge: { consumer: "garden", provider: "seeds", surface: { kind: "package", key: "npm/seed-kit" } },
           consumed: [location], provided: [{ ...location, repo: "seeds", line: 2, commit: "cef243d" }],
-          freshness: fresh, rung: { key: "map.pinned" },
+          freshness: fresh, rung: { key: "map.pinned" }, locationPage: 0, locationPages: 1,
           history: [{ author: { key: "views.entry.message" }, action: { key: "map.pin" }, reason: "keep {raw}" }],
         } }),
         row("map/seeds", "repository", { text: "seeds", state: { key: "map.analysed" }, acts: ["refresh"],

@@ -46,6 +46,16 @@ function Gaps({ title, items }: { title: string; items: Unresolved[] }) {
 }
 
 type Props = { actions: Actions; row: Row };
+type Paging = { turn: (id: string, page: number) => void };
+
+function Pages({ id, page, pages, turn }: Paging & { id: string; page: number; pages: number }) {
+  if (pages <= 1) return null;
+  return <Box layout="toolbar">
+    <Button disabled={page === 0} onClick={() => turn(id, page - 1)}>{ui("map.previous")}</Button>
+    <Text tone="muted">{page + 1} / {pages}</Text>
+    <Button disabled={page + 1 === pages} onClick={() => turn(id, page + 1)}>{ui("map.next")}</Button>
+  </Box>;
+}
 
 function Controls({ actions, row }: Props) {
   const { id, version, dependency, dependencies: list } = row;
@@ -78,7 +88,7 @@ function Controls({ actions, row }: Props) {
   </>;
 }
 
-function Edge({ row, actions }: Props) {
+function Edge({ row, actions, turn }: Props & Paging) {
   const data = row.dependency!;
   const { surface } = data.edge;
   return <Box edge="top" data={row.id}>
@@ -89,6 +99,7 @@ function Edge({ row, actions }: Props) {
       {row.state && <Text tone="state">{say(row.state)}</Text>}
     </>}>
       <Box layout="stack" padding="start" tone="accent">
+        <Pages id={row.id} page={data.locationPage} pages={data.locationPages} turn={turn} />
         {data.consumed.length > 0 && <Text tone="strong">{ui("map.consumed")}</Text>}
         {data.consumed.map((at, i) => <Where key={i} at={at} />)}
         {data.provided.length > 0 && <Text tone="strong">{ui("map.provided")}</Text>}
@@ -104,7 +115,7 @@ function Edge({ row, actions }: Props) {
   </Box>;
 }
 
-export function Dependencies({ rows, actions }: { rows: ReadonlyMap<string, Row>; actions: Actions }) {
+export function Dependencies({ rows, actions, turn }: Paging & { rows: ReadonlyMap<string, Row>; actions: Actions }) {
   const map = rows.get("map");
   if (!map) return null;
   return <Box as="section" region="dependencies" edge="section" layout="stack">
@@ -113,8 +124,8 @@ export function Dependencies({ rows, actions }: { rows: ReadonlyMap<string, Row>
       const row = rows.get(id)!;
       const list = row.dependencies!;
       const group = (title: string, ids: string[]) => <>
-        <Text tone="strong">{title}{list.coverage.commit && <> · {ids.length}</>}</Text>
-        {ids.map(child => <Edge key={child} actions={actions} row={rows.get(child)!} />)}
+        <Text tone="strong">{title}{list.coverage.commit && list.pages === 1 && <> · {ids.length}</>}</Text>
+        {ids.map(child => <Edge key={child} actions={actions} row={rows.get(child)!} turn={turn} />)}
       </>;
       return <Fold key={id} summary={<>
         <Text tone="strong">{row.text}</Text>
@@ -122,6 +133,7 @@ export function Dependencies({ rows, actions }: { rows: ReadonlyMap<string, Row>
       </>}>
         <Box layout="stack" padding="start">
           {list.coverage.failure && <Text tone="warning">{ui("map.failure")}</Text>}
+          <Pages id={id} page={list.page} pages={list.pages} turn={turn} />
           {group(ui("map.uses"), list.uses)}
           {group(ui("map.usedBy"), list.usedBy)}
           <Gaps title={ui("map.unmatched")} items={list.unmatched} />

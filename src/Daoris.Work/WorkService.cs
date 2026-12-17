@@ -222,8 +222,7 @@ public sealed partial class WorkService
 
     BoardItem WithDependencies(BoardItem item, string? brief = null)
     {
-        var report = map.InWorkspace(item.Repository, new Place(item.Workspace).Names)
-            ? map.Report(item.Repository, brief ?? item.StartBrief) : null;
+        var report = map.Impact(item.Repository, item.Workspace, brief ?? item.StartBrief);
         var coverage = report?.Coverage switch
         {
             { Analysed: true, Failure: { } reason } => $"stale ({reason})",

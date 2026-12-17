@@ -6,7 +6,7 @@ using Daoris.Runtime.Protocol;
 namespace Daoris.Views;
 
 /// <summary>OPEN shows Home or session/&lt;id&gt;. Earlier asks for a longer tail of the same place.</summary>
-public sealed record OpenRequest(string Place, int? Tail = null);
+public sealed record OpenRequest(string Place, int? Tail = null, IReadOnlyDictionary<string, int>? Pages = null);
 
 /// <summary>A place whole, flat by id, each row naming its children.</summary>
 public sealed record SnapshotMsg(string Place, long Seq, IReadOnlyList<Row> Rows);

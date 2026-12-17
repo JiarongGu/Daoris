@@ -4,6 +4,8 @@
   "views.home": "主页",
   "views.board": "任务看板",
   "map.title": "依赖关系",
+  "map.previous": "上一页",
+  "map.next": "下一页",
   "map.uses": "使用的仓库",
   "map.usedBy": "使用此仓库的仓库",
   "map.pending": "尚未分析",

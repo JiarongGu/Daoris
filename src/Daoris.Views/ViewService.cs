@@ -236,7 +236,7 @@ public sealed class ViewService
         if (request.Place == "home")
         {
             if (order.Length > 0) children.Add(order[0]);
-            rows.AddRange(map.Rows);
+            rows.AddRange(map.Rows(request.Pages));
             if (tasks.Count > 0)
             {
                 rows.Add(Group("board", "board", [.. board.Roots.Select(t => $"task/{t.Id}")], Words.Number("views.board", tasks.Count)));

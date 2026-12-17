@@ -109,6 +109,12 @@ unmatched and ambiguous consumes, coverage and corrections. Supply a brief to se
 and surfaces by key. Work, the tool and [MapRows](../../src/Daoris.Views/Dependencies.cs) use the same
 [fold](../../src/Daoris.Map/RepositoryMap.cs) and [matcher](../../src/Daoris.Map/Matcher.cs).
 
+Start with `page` and `locationPage` at zero. A report gives up to 20 entries per list
+for uses, users, unresolved consumes, surfaces, file issues and notes. Increment `page` while
+it is below `pages - 1`. For each edge, `locationPage` selects up to 20 locations per side.
+The edge returns that index and `locationPages`. Requests past the end return the last
+page. Brief selection, corrections and freshness use the whole fold.
+
 ## Dependencies in the window
 
 On Home, expand a repository under *Dependencies*. *Uses* and *Used by* name the other
@@ -116,7 +122,8 @@ repository, the surface kind and key, the rung and freshness. Unmatched and ambi
 An ambiguous row names the candidate providers. Coverage gives the commit, when it was read, the readers and their
 counts, skipped and unread files, and the reason for a failed read. A repository that has yet to be analysed says so.
 
-An edge opens in place on both halves and its correction history. Each half names its repository, relative file path,
+Page through a repository's lists with *Previous* and *Next*. An edge opens in place on both halves
+and its correction history, with independent paging for its locations. Each half names its repository, relative file path,
 line, commit, source and freshness. *Add a dependency* takes another registered repository, a workspace kind, a key
 and a reason. Open an edge to pin, reject or restore it where the overlay allows the act. Each correction requires
 a reason and answers with what it did. A suppressed edge that analysis still finds remains visible, labelled

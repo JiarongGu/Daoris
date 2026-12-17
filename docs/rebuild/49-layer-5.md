@@ -649,7 +649,7 @@ workspace. Check again when delivering a refresh after a registration change.
 
 | Door | Arguments | Result |
 |---|---|---|
-| `act.read_dependencies@1` | `repository`, optional `brief` | Uses, users, evidence, rungs, history, unresolved consumes and coverage. `affected` and `surfaces` give the selection for a brief. |
+| `act.read_dependencies@1` | `repository`, optional `brief`, `page` and `locationPage` | [Paged](33-map.md#queries-and-the-tool) uses, users, evidence, rungs, history, unresolved consumes and coverage. `affected` covers the whole selection for a brief. `surfaces` gives the current page of selected keys. |
 | `act.refresh_dependencies@1` | `repository` | Read the configured line. Return coverage or refuse with the reason recorded on failure. |
 | `act.correct_dependency@1` | Consumer `repository`, `provider`, surface `kind` and `key`, `action` and nonblank `reason` | Configure an edge with `add`, `pin`, `reject` or `restore`. Commit the attributed correction and its answer together. |
 

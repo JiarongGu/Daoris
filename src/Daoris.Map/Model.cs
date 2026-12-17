@@ -39,12 +39,16 @@ public sealed record EdgeKey(string Consumer, string Provider, Surface Surface);
 /// <summary>An edge with both halves where available and its corrections in record order.</summary>
 public sealed record Edge(EdgeKey Key, Rung Rung, EdgeStatus Status, IReadOnlyList<Evidence> Consumed, IReadOnlyList<Evidence> Provided, IReadOnlyList<Correction> History)
 {
-    public bool Stale => Consumed.Concat(Provided).Any(e => e.Stale);
+    // A later page can have evidence on only one side. Keep the full edge's status and actions.
+    public bool Stale { get; } = Consumed.Concat(Provided).Any(e => e.Stale);
+    public bool HasEvidence { get; } = Consumed.Count != 0;
+    public int LocationPage { get; init; }
+    public int LocationPages { get; } = MapReport.CountPages(Math.Max(Consumed.Count, Provided.Count));
 
     public IEnumerable<string> Actions()
     {
         if (Rung != Rung.Pinned) yield return "pin";
-        if (Status != EdgeStatus.Suppressed && Consumed.Count > 0) yield return "reject";
+        if (Status != EdgeStatus.Suppressed && HasEvidence) yield return "reject";
         if (History.LastOrDefault() is { Act: not CorrectionAct.Restore }) yield return "restore";
     }
 }
@@ -70,4 +74,34 @@ public sealed record Covered(string Repo, string? Commit, DateTimeOffset? At, IR
 
 public sealed record MapReport(string Repository, Covered Coverage, IReadOnlyList<Edge> Uses, IReadOnlyList<Edge> UsedBy,
     IReadOnlyList<Half> Unmatched, IReadOnlyList<Ambiguity> Ambiguous, IReadOnlyList<string> Affected,
-    IReadOnlyList<Surface> Surfaces, IReadOnlyList<string> Kinds, IReadOnlyList<string> Others);
+    IReadOnlyList<Surface> Surfaces, IReadOnlyList<string> Kinds, IReadOnlyList<string> Others)
+{
+    const int Size = 20;
+    public int Page { get; init; }
+    public int Pages { get; init; } = 1;
+
+    internal static int CountPages(int count) => 1 + Math.Max(0, count - 1) / Size;
+    static IEnumerable<T> Part<T>(IReadOnlyList<T> list, int page) => list.Skip(page * Size).Take(Size);
+
+    // Select affected repositories before paging. Clamp after a live refresh shrinks the list.
+    internal MapReport Slice(int page, Func<EdgeKey, int> locations, bool includeSurfaces)
+    {
+        var pages = CountPages(new[] { Uses.Count, UsedBy.Count, Unmatched.Count, Ambiguous.Count,
+            Coverage.Unreadable.Count, Coverage.Notes.Count, includeSurfaces ? Surfaces.Count : 0 }.Max());
+        page = Math.Clamp(page, 0, pages - 1);
+        Edge SliceEdge(Edge edge)
+        {
+            if (edge.LocationPages == 1) return edge;
+            int at = Math.Clamp(locations(edge.Key), 0, edge.LocationPages - 1);
+            return edge with { LocationPage = at, Consumed = [.. Part(edge.Consumed, at)], Provided = [.. Part(edge.Provided, at)] };
+        }
+        return this with
+        {
+            Page = page, Pages = pages,
+            Uses = [.. Part(Uses, page).Select(SliceEdge)], UsedBy = [.. Part(UsedBy, page).Select(SliceEdge)],
+            Unmatched = [.. Part(Unmatched, page)], Ambiguous = [.. Part(Ambiguous, page)],
+            Surfaces = includeSurfaces ? [.. Part(Surfaces, page)] : [],
+            Coverage = Coverage with { Unreadable = [.. Part(Coverage.Unreadable, page)], Notes = [.. Part(Coverage.Notes, page)] },
+        };
+    }
+}

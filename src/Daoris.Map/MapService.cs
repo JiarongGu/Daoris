@@ -198,7 +198,7 @@ public sealed partial class MapService
                         else if (replaced) waiting.Add((name, request));
                         else
                         {
-                            var coverage = state.Report(name)!.Coverage;
+                            var coverage = state.Kept.GetValueOrDefault(name)?.Coverage ?? Empty(name);
                             await ReplyAsync(request, coverage, coverage.Failure);
                         }
                     }
@@ -263,9 +263,16 @@ public sealed partial class MapService
             var name = Field("repository");
             Place.RequireRepository(read.Sender!, name);
             if (Refusal(read, name) is { } reason) throw new JsonException(reason);
-            var report = state.Report(name, input.TryGetProperty("brief", out _) ? Field("brief") : null)!;
-            if (request.Kind == Query) { await ReplyAsync(read, report); return; }
+            if (request.Kind == Query)
+            {
+                int Page(string key) => !input.TryGetProperty(key, out var value) ? 0 :
+                    value.TryGetInt32(out var page) ? page : throw new JsonException($"Give an integer {key}.");
+                await ReplyAsync(read, state.Report(name, input.TryGetProperty("brief", out _) ? Field("brief") : null,
+                    Page("page"), Page("locationPage")));
+                return;
+            }
             if (request.Kind == Refresh) { waiting.Add((name, read)); return; }
+            var report = state.Full(name)!;
             var edge = new EdgeKey(name, Field("provider"), new(Field("kind"), Field("key")));
             if (edge.Surface.Problem() is { } problem) throw new JsonException(problem);
             var act = Enum.Parse<CorrectionAct>(Field("action"), true);

@@ -3,12 +3,14 @@
   "doors": {
     "read_dependencies": {
       "kind": "act.read_dependencies@1", "is": "tool",
-      "description": "Read uses, users, evidence, corrections, unresolved consumes and coverage for your repository. An optional brief selects affected repositories and surfaces by exact surface keys.",
+      "description": "Read dependencies and coverage. Page through each list with page and each edge's evidence with locationPage, starting at zero. See pages and locationPages for the respective totals. An optional brief selects affected repositories by exact surface keys across all pages.",
       "input": {
         "type": "object", "additionalProperties": false, "required": ["repository"],
         "properties": {
           "repository": { "type": "string", "minLength": 1 },
-          "brief": { "type": "string", "minLength": 1 }
+          "brief": { "type": "string", "minLength": 1 },
+          "page": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+          "locationPage": { "type": "integer", "minimum": 0, "maximum": 2147483647 }
         }
       }
     },

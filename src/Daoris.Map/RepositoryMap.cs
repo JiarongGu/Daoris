@@ -55,17 +55,27 @@ public sealed class RepositoryMap
         return true;
     }
 
-    public IEnumerable<MapReport> Reports => Registered.Select(r => Report(r.Name)!);
+    public IEnumerable<string> Repositories => Registered.Select(r => r.Name);
 
     // A missing workspace denotes the unnamed workspace, never a wildcard.
-    public bool InWorkspace(string name, IEnumerable<string> places)
+    internal bool InWorkspace(string name, IEnumerable<string> places)
     {
         if (Registered.FirstOrDefault(r => r.Name == name) is not { } repo) return false;
         var workspace = places.FirstOrDefault(p => p.StartsWith(Scope.Workspace("").Name, StringComparison.Ordinal));
         return workspace == (repo.Workspace is null ? null : Scope.Workspace(repo.Workspace).Name);
     }
 
-    public MapReport? Report(string name, string? brief = null)
+    public (Covered Coverage, IReadOnlyList<string> Affected)? Impact(string name, string? workspace, string brief) =>
+        InWorkspace(name, new Place(workspace).Names) && Full(name, brief) is { } report
+            ? (report.Coverage, report.Affected) : null;
+
+    public MapReport? Report(string name, string? brief = null, int page = 0, int locationPage = 0) =>
+        Full(name, brief)?.Slice(page, _ => locationPage, includeSurfaces: true);
+
+    public MapReport ForList(string name, int page, Func<EdgeKey, int> locations) =>
+        Full(name)!.Slice(page, locations, includeSurfaces: false);
+
+    internal MapReport? Full(string name, string? brief = null)
     {
         if (!reports.TryGetValue(name, out var report))
         {

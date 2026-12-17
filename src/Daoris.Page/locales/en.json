@@ -4,6 +4,8 @@
   "views.home": "Home",
   "views.board": "Work board",
   "map.title": "Dependencies",
+  "map.previous": "Previous",
+  "map.next": "Next",
   "map.uses": "Uses",
   "map.usedBy": "Used by",
   "map.pending": "Not analysed",

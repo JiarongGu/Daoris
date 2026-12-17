@@ -1,6 +1,7 @@
 // Generated from Daoris.Views by Daoris.Views.Generator. Do not edit.
 
 export interface OpenRequest {
+  pages?: Record<string, number>;
   place: string;
   tail?: number;
 }
@@ -198,6 +199,8 @@ export interface Dependencies {
   ambiguous: Unresolved[];
   coverage: Covered;
   kinds: string[];
+  page: number;
+  pages: number;
   providers: string[];
   unmatched: Unresolved[];
   usedBy: string[];
@@ -209,6 +212,8 @@ export interface Dependency {
   edge: EdgeKey;
   freshness: Words;
   history: Decision[];
+  locationPage: number;
+  locationPages: number;
   provided: Location[];
   rung: Words;
 }

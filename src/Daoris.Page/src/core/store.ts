@@ -80,6 +80,8 @@ export class Store {
   private anchor?: Anchor;
   retry = () => this.open(this.request, this.anchor);
   more = (anchor?: Anchor) => this.open({ place: this.screen.place, tail: (this.tail ?? 50) + 50 }, anchor);
+  dependencyPage = (id: string, page: number) =>
+    this.open({ place: "home", pages: { ...this.request.pages, [id]: page } });
 
   open(request: OpenRequest, anchor?: Anchor) {
     if (request.place !== "home") this.actions.leaveHome();
