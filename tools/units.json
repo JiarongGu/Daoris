@@ -79,7 +79,7 @@
       ],
       "tests": [],
       "ceiling": {
-        "production": 397,
+        "production": 400,
         "tests": 0,
         "ratio": 0
       }
@@ -98,9 +98,9 @@
         "tests/Daoris.Hal.Service.Tests/"
       ],
       "ceiling": {
-        "production": 759,
+        "production": 768,
         "tests": 1352,
-        "ratio": 1.79
+        "ratio": 1.77
       }
     },
     {
@@ -148,7 +148,7 @@
       ],
       "tests": [],
       "ceiling": {
-        "production": 64,
+        "production": 65,
         "tests": 0,
         "ratio": 0
       }
@@ -192,9 +192,9 @@
         "tests/Daoris.Runtime.Tests/"
       ],
       "ceiling": {
-        "production": 5472,
-        "tests": 7907,
-        "ratio": 1.45
+        "production": 5548,
+        "tests": 7909,
+        "ratio": 1.43
       }
     },
     {
@@ -210,9 +210,9 @@
         "tests/Daoris.Driver.Claude.Tests/"
       ],
       "ceiling": {
-        "production": 956,
-        "tests": 1599,
-        "ratio": 1.68
+        "production": 983,
+        "tests": 1620,
+        "ratio": 1.65
       }
     },
     {
@@ -228,9 +228,9 @@
         "tests/Daoris.Driver.Codex.Tests/"
       ],
       "ceiling": {
-        "production": 1187,
-        "tests": 1807,
-        "ratio": 1.53
+        "production": 1206,
+        "tests": 1822,
+        "ratio": 1.52
       }
     },
     {
@@ -304,9 +304,9 @@
         "tests/Daoris.Land.Windows.Tests/"
       ],
       "ceiling": {
-        "production": 1244,
-        "tests": 1196,
-        "ratio": 0.97
+        "production": 1491,
+        "tests": 1229,
+        "ratio": 0.83
       }
     },
     {
@@ -427,9 +427,9 @@
         "tests/Daoris.Host.Tests/"
       ],
       "ceiling": {
-        "production": 793,
-        "tests": 1387,
-        "ratio": 1.75
+        "production": 823,
+        "tests": 1409,
+        "ratio": 1.72
       }
     },
     {
@@ -453,9 +453,9 @@
         "tests/Daoris.Desktop.E2E.Tests/"
       ],
       "ceiling": {
-        "production": 293,
-        "tests": 650,
-        "ratio": 2.22
+        "production": 301,
+        "tests": 701,
+        "ratio": 2.33
       }
     },
     {
@@ -478,9 +478,9 @@
         "tests/Daoris.Views.Tests/"
       ],
       "ceiling": {
-        "production": 1763,
-        "tests": 2114,
-        "ratio": 1.2
+        "production": 1828,
+        "tests": 2212,
+        "ratio": 1.22
       }
     },
     {
@@ -508,9 +508,9 @@
       ],
       "tests": [],
       "ceiling": {
-        "production": 6238,
-        "tests": 1707,
-        "ratio": 0.28
+        "production": 6704,
+        "tests": 1726,
+        "ratio": 0.26
       }
     },
     {
