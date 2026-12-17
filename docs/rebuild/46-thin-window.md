@@ -24,7 +24,8 @@ defaults to five minutes.
    and window state. A second launch activates the first window. Following
    [Orca's profile lock](../entries/orca-index.md#instance-and-profile-locks), hold `host.lock`
    before opening `record.db` and across the gap between stores.
-2. **Store compatibility.** Record version 28 stores the analysis flag and refresh failure separately
+2. **Store compatibility.** Record version 29 stores optional token counts and a provider's reported
+   amount and currency in turn usage. Version 28 stored the analysis flag and refresh failure separately
    on task openings, submissions and checking facts. Version 27 added `copies.blob@1` to the Copies request group
    and recorded the blob ID alongside each retained result. Browse replies keep references only.
    Version 26 added `copies.browse@1` to the Copies request group
@@ -135,6 +136,8 @@ timeout or refusal needs another open before changes can apply. Coalesce renders
 
 | Row | What the person can inspect |
 |---|---|
+| Terminal | One live session command, its arguments, output tail and exit. Stop, input and end of input address the current operation. Host replacement drains the program and drops the output. The window remembers accepted Run keys through replacement. |
+| Usage | Home groups completed turns by UTC day, provider, account, repository, role and observed model. Each report retains its own time and amount. Machine and disk readings travel in query replies. [Controls and bounds](51-surface.md#commands-machine-and-usage-slice-8). |
 | Dependencies | On Home expand a registered repository for paged uses, users, unmatched consumes, ambiguous candidates and coverage. Distinguish pending and failed reads from zero counts. Disclose each edge for pages of locations, freshness and correction history. Refresh, add, pin, reject and restore through [Map](49-layer-5.md#map). The gallery's `dependencies` fixture shows both languages and the narrow layout. |
 | Task | Home folds Work and Delivery facts into one board across repositories. A change brings the tree to the front. Children stay beneath their parent in split order. Titles show the same task ids as predecessor and wait labels. Each row names its repository, role, status and holding session. Expand for the brief, candidate commit, landings, requirements in declaration order, attributed notes and steering. Give each role scope its own row. Translate states, verdicts and the single-family explanation. Preserve check names, roles, scopes, output, findings and diagnostics verbatim. Expand a reading for the reader session, model, effort, family and findings. With automatic landing off, Ready to land requires passing checks and a fresh confirmation of the tip. |
 | Task history | Expand the record to page through dated changes in admission order, including evidence from replaced candidates. Follow a [retrospective](49-layer-5.md#running-a-retrospective) to its proposal task and back to the source. Its brief gives the source query. |

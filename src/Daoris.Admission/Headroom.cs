@@ -2,6 +2,15 @@ using Daoris.Hal.Protocol;
 
 namespace Daoris.Admission;
 
+public sealed record PlaceReading(string Kind, string Key, string Repository, string Session, Cost Estimate, Cost? Reserved,
+    IReadOnlyList<string> Groups, RoomWait? Wait, bool Squeezed);
+public sealed record LoadReading(DateTimeOffset At, long Total, long Available, int Processors, double Idle,
+    IReadOnlyList<PlaceReading> Places, IReadOnlyList<ProgramReading> Programs)
+{
+    public Cost Headroom => new(Math.Max(0, Available - Places.Sum(p => p.Reserved?.Memory ?? 0)),
+        Math.Max(0, Idle - Places.Sum(p => p.Reserved?.Processors ?? 0)));
+}
+
 sealed class Headroom(Costs costs, TimeProvider clock, Action<string, RoomWait?>? show)
 {
     readonly long began = clock.GetTimestamp();
@@ -53,6 +62,13 @@ sealed class Headroom(Costs costs, TimeProvider clock, Action<string, RoomWait?>
     sealed record Entry(Ticket Place, Cost Cost, string[]? Groups)
     {
         public Demand Ask => Place.Ask;
+
+        public Cost Reservation(Reading reading)
+        {
+            var live = Groups!.Select(g => reading.Live.GetValueOrDefault(g)).OfType<Cost>().ToArray();
+            return new(Math.Max(0, Cost.Memory - live.Sum(g => g.Memory)),
+                Math.Max(0, Cost.Processors - live.Sum(g => g.Processors)));
+        }
     }
 
     sealed record Decision(Entry Entry, Grant? Grant, RoomWait? Wait);
@@ -68,9 +84,9 @@ sealed class Headroom(Costs costs, TimeProvider clock, Action<string, RoomWait?>
             processors = reading.Idle;
             foreach (var t in held)
             {
-                var live = t.Groups!.Select(g => reading.Live.GetValueOrDefault(g)).OfType<Cost>().ToArray();
-                memory -= Math.Max(0, t.Cost.Memory - live.Sum(g => g.Memory));
-                processors -= Math.Max(0, t.Cost.Processors - live.Sum(g => g.Processors));
+                var reserved = t.Reservation(reading);
+                memory -= reserved.Memory;
+                processors -= reserved.Processors;
             }
         }
 
@@ -116,15 +132,37 @@ sealed class Headroom(Costs costs, TimeProvider clock, Action<string, RoomWait?>
         return decisions;
     }
 
+    Entry[] Entries() => [.. tickets.Where(t => !t.Ended)
+        .Select(t => new Entry(t, t.Estimate ?? costs.Estimate(t.Ask), t.Estimate is null ? null : t.Running()))];
+
+    async Task<MachineReading?> SampleAsync(Entry[] entries, HalClient hal, DateTimeOffset deadline, CancellationToken until)
+    {
+        var result = await hal.LoadAsync(entries.SelectMany(t => t.Groups ?? []), deadline, until).ConfigureAwait(false);
+        if (!result.Done) throw new HalFault(result.Fault!.Value, result.Reason);
+        previous = Reading.From(result.Value, previous);
+        return result.Value;
+    }
+
+    // Share the rate baseline and the reservation calculation. Inspection never judges a ticket.
+    public async Task<LoadReading?> InspectAsync(HalClient hal, DateTimeOffset deadline, CancellationToken until)
+    {
+        var entries = Entries();
+        var sample = await SampleAsync(entries, hal, deadline, until).ConfigureAwait(false);
+        if (sample is null || previous is not { } reading) return null;
+        PlaceReading Describe(Entry e) => new(e.Ask.Kind, e.Ask.Key, e.Ask.Repository, e.Ask.Session, e.Cost,
+            e.Groups is null ? null : e.Reservation(reading), e.Groups ?? [], e.Place.Wait,
+            e.Place.Granted.IsCompletedSuccessfully && e.Place.Granted.Result.Squeezed);
+        return new(clock.GetUtcNow(), sample.MemoryTotal, sample.MemoryAvailable, sample.Processors, reading.Idle,
+            [.. entries.Where(e => !e.Place.Ended).Select(Describe)], sample.Programs);
+    }
+
     public async Task<TimeSpan> LookAsync(HalClient hal, DateTimeOffset deadline, CancellationToken until)
     {
         // A release with nobody waiting must not put a load in the next prepare's write batch.
         if (tickets.All(t => t.Estimate is not null || t.Ended)) return Now;
-        var entries = tickets.Select(t => new Entry(t, t.Estimate ?? costs.Estimate(t.Ask), t.Estimate is null ? null : t.Running())).ToArray();
-        var result = await hal.LoadAsync(entries.SelectMany(t => t.Groups ?? []), deadline, until).ConfigureAwait(false);
-        if (!result.Done) throw new HalFault(result.Fault!.Value, result.Reason);
+        var entries = Entries();
+        await SampleAsync(entries, hal, deadline, until).ConfigureAwait(false);
         var looked = Now;
-        previous = Reading.From(result.Value, previous);
         var decisions = Judge(previous, [.. entries.Where(t => !t.Place.Ended)], looked);
         foreach (var d in decisions) Explain(d.Entry.Place, d.Wait);
         foreach (var d in decisions)

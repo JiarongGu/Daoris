@@ -66,6 +66,8 @@ public sealed record Row(string Id, string Kind, long Version, Words Words, Date
     public string? Latest { get; init; }
     public SessionNavigation? Navigation { get; init; }
     public IReadOnlyList<ProviderView>? Providers { get; init; }
+    public UsageDay? Usage { get; init; }
+    public TerminalView? Terminal { get; init; }
     public string? GroupBy { get; init; }
     public SessionSection? Section { get; init; }
     public Words? State { get; init; }

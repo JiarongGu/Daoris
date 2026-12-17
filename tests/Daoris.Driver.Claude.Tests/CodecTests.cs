@@ -308,6 +308,10 @@ public class CodecTests
             Broken(Ts + "sdkconversationresetmessage", reset), new(Stream, text)
         ]);
         var badUsage = finish.Replace("input_tokens", "missing");
+        yield return ("reported cost", Running, [
+            new(Result, finish.Replace("\"usage\"", "\"total_cost_usd\":0.01230,\"usage\""),
+                new Usage(7, 5, 2) { Cost = new("0.01230", "USD") }, new TurnEnded(7, "yielded"))
+        ]);
         yield return ("bad usage", Running, [
             new(Inferred + Result, badUsage, new Malformed(badUsage), new TurnEnded(7, "yielded")) { Check = read => Assert.Null(read.State.Turn) }
         ]);

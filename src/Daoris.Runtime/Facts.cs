@@ -61,7 +61,7 @@ public abstract record SessionFact(string Session)
         public bool Seeded { get; init; }
         public bool Pinned { get; init; }
         public string? AccountId { get; init; }
-        internal string? IdFor(string? account) => account == Cast.Account ? AccountId : null;
+        public string? IdFor(string? account) => account == Cast.Account ? AccountId : null;
         public string? Tree { get; init; }
         public int? Next { get; init; }
         public Pressure? Summary { get; init; }

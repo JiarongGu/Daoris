@@ -47,11 +47,15 @@ public sealed class ViewService : IDisposable
     DateTimeOffset at;
 
     readonly AccountRows accounts;
+    readonly TurnUsage usage = new();
+    readonly Dictionary<string, TerminalRow> terminals = [];
+    readonly TimeProvider time;
     bool closed;
 
     public ViewService(Broadcasts record, TimeProvider? clock = null)
     {
-        accounts = new(clock ?? TimeProvider.System, RefreshAccounts);
+        time = clock ?? TimeProvider.System;
+        accounts = new(time, RefreshAccounts);
         this.record = record;
         Watch = new([.. SessionFact.Watched, .. PermissionReceipts.Watched, .. Board.Watched, .. Map.RepositoryMap.Watched,
             ConfigurationService.Rejected, WindowAsks.Navigation], Apply, CaughtUp);
@@ -138,6 +142,18 @@ public sealed class ViewService : IDisposable
         {
             accounts.Update(readings);
             if (shown is not null) changed.TrySetResult();
+        }
+    }
+
+    TerminalRow Terminal(string id) => terminals.TryGetValue(id, out var row) ? row : terminals[id] = new();
+
+    public void Command(CommandUpdate update)
+    {
+        lock (gate)
+        {
+            if (closed) return;
+            Terminal(update.Session).Apply(update, time.GetUtcNow());
+            if (shown?.Place == $"session/{update.Session}") changed.TrySetResult();
         }
     }
 
@@ -251,6 +267,8 @@ public sealed class ViewService : IDisposable
                     transcript!.Apply(observation);
             }
             Update(fact.Session);
+            if (fact is SessionFact.Used or SessionFact.TurnEnded)
+                usage.Apply(headers[fact.Session].Current, observation);
             if (fact is SessionFact.AccountUsed or SessionFact.TurnEnded)
                 accounts.Apply(headers[fact.Session].Current, fact, at);
             if (fact is SessionFact.Requested { Parent: { } parent }) Update(parent.Session);
@@ -415,6 +433,7 @@ public sealed class ViewService : IDisposable
         var children = new List<string>();
         if (request.Place == "home")
         {
+            rows.AddRange(usage.Rows);
             rows.AddRange(map.Rows(request.Pages));
             if (tasks.Count > 0)
             {
@@ -437,6 +456,8 @@ public sealed class ViewService : IDisposable
         }
         if (transcript is { } history)
         {
+            var current = Header(request.Place)!.Current;
+            rows.Add(Terminal(current.Id).Project(current));
             var tail = Math.Max(history.Through(request.Anchor), Math.Max(1, request.Tail ?? 50));
             if (history.Count > tail)
             {

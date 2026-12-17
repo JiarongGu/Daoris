@@ -9,8 +9,6 @@ public sealed partial class ProviderAccounts
     readonly List<Task> jobs = [];
     bool closed;
 
-    internal void Ended(Message message) => programs.Ended(message);
-
     void Inspect(Slot slot, Account resolved, string key)
     {
         if (slot.State.Report.Phase == AccountPhase.Unchecked && slot.State.Problem is null && slot.Stop is null)

@@ -99,6 +99,7 @@ export function Shell({ screen, store, children }: { screen: Screen; store: Stor
     }
     setFocus("main");
     if (await store.open({ place: next }) && target) {
+      if (target === "machine" || target === "usage") store.actions.edit("monitor", { kind: target });
       if (target.startsWith("task/")) store.actions.edit("board", { text: "", key: target });
       else setFocus(target);
     }
@@ -124,7 +125,7 @@ export function Shell({ screen, store, children }: { screen: Screen; store: Stor
     }
     else if (focus !== "main") element = area.querySelector(`[data-command="${CSS.escape(focus)}"]`);
     (element ?? area).focus();
-    element?.scrollIntoView({ block: "nearest" });
+    element?.scrollIntoView({ block: focus === "machine" || focus === "usage" ? "start" : "nearest" });
   }, [focus, rows]);
   return (
     <Box region="shell" data-narrow={narrow || undefined} onKeyDown={event => {
@@ -155,11 +156,12 @@ export function Shell({ screen, store, children }: { screen: Screen; store: Stor
         {session && pane && !drawer && <>
           {!overlay && <Splitter width={size} max={width - 352} resize={resize} />}
           <Sheet width={size} overlay={overlay} close={close}>
-            <Inspector key={session.id} session={session} store={store} pane={pane} close={close} />
+            <Inspector key={session.id} session={session} store={store} pane={pane} close={close} overlay={overlay} />
           </Sheet>
         </>}
       </Box>
-      {!drawer && <AccountMenu store={store} manage={() => void visit("settings", "accounts")} />}
+      {!drawer && <AccountMenu store={store} manage={() => void visit("settings", "accounts")}
+        visit={target => void visit("home", target)} />}
     </Box>
   );
 }

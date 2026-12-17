@@ -178,7 +178,11 @@ public abstract record Report
     }
     public sealed record ActDone(ActId Act, string Result, int? Tokens = null) : ForAct(Act);
     /// <summary>Turn totals so far. Cache reads and writes are not counted yet.</summary>
-    public sealed record Usage(int Turn, long Input, long Output) : ForTurn(Turn);
+    public sealed record Usage(int Turn, long? Input, long? Output) : ForTurn(Turn)
+    {
+        public ReportedCost? Cost { get; init; }
+    }
+    public sealed record ReportedCost(string Amount, string Currency);
     public sealed record Quota(string Status, DateTimeOffset? Resets = null, string? Overage = null, double? Utilization = null,
         string? Window = null, bool Blocks = false) : Report;
     public sealed record Fill(int Turn, long Tokens, int Window, string Model) : ForTurn(Turn);

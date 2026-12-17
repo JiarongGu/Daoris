@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
 
@@ -12,6 +13,24 @@ public sealed class ProgramRunner(RecordWrites writes, CancellationTokenSource l
     readonly HalClient hal = new(writes.Handle);
     readonly ConcurrentDictionary<string, TaskCompletionSource<Message>> exits = [];
     readonly List<Task> workers = [];
+
+    // Split at whitespace outside double quotes. Preserve an empty quoted argument.
+    public static string[]? Arguments(string command)
+    {
+        var words = new List<string>();
+        var word = new StringBuilder();
+        var quoted = false;
+        var started = false;
+        foreach (var c in command)
+        {
+            if (c == '"') { quoted = !quoted; started = true; }
+            else if (char.IsWhiteSpace(c) && !quoted) { if (started) words.Add(word.ToString()); word.Clear(); started = false; }
+            else { word.Append(c); started = true; }
+        }
+        if (quoted) return null;
+        if (started) words.Add(word.ToString());
+        return words.Count == 0 || string.IsNullOrWhiteSpace(words[0]) ? [] : [.. words];
+    }
 
     // Only the service reader adds workers, including jobs recovered before the first read.
     public void Track(Task worker) => workers.Add(worker);

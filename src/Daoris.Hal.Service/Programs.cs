@@ -10,6 +10,8 @@ namespace Daoris.Hal.Service;
 sealed class Programs(Table table, IProcesses processes, ILoad? load, TimeProvider clock)
 {
     readonly long began = clock.GetTimestamp();
+    readonly Dictionary<string, ProgramReading> running = [];
+    readonly Queue<ProgramReading> recent = [];
 
     public static bool Within(string name, string around) => name == around || name.StartsWith(around + "/", StringComparison.Ordinal);
 
@@ -64,8 +66,9 @@ sealed class Programs(Table table, IProcesses processes, ILoad? load, TimeProvid
             live[name] = new(usage.Memory, usage.MemoryPeak, usage.Processor, usage.Processes);
         }
         var m = load.Machine();
-        return new(null, "", new MachineReading(m.MemoryTotal, m.MemoryAvailable, m.ProcessorBusy, m.ProcessorTime,
-            m.Processors, live, clock.GetElapsedTime(began)));
+        lock (running)
+            return new(null, "", new MachineReading(m.MemoryTotal, m.MemoryAvailable, m.ProcessorBusy, m.ProcessorTime,
+                m.Processors, live, clock.GetElapsedTime(began)) { Programs = [.. running.Values, .. recent.Reverse()] });
     }
 
     async Task<Reply> Open(Message m, long seq, long asker)
@@ -112,6 +115,7 @@ sealed class Programs(Table table, IProcesses processes, ILoad? load, TimeProvid
             {
                 answer(accepted);
                 if (!accepted) return Task.CompletedTask;
+                lock (running) running[name] = new(name, tree.Id, program, clock.GetUtcNow());
                 _ = TellExit(name, tree, new Message(HalProtocol.ProcEnded, name)
                 {
                     About = tell, Re = seq, Attrs = Attrs.None.With(HalProtocol.AttrNames.Tree, name).With(HalProtocol.AttrNames.Program, program).With(HalProtocol.AttrNames.For, asker),
@@ -124,6 +128,13 @@ sealed class Programs(Table table, IProcesses processes, ILoad? load, TimeProvid
     async Task TellExit(string name, ITree tree, Message ended)
     {
         var exit = await tree.Exited.ConfigureAwait(false);
+        lock (running)
+        {
+            var program = running[name];
+            running.Remove(name);
+            recent.Enqueue(program with { End = exit.Kind.ToString(), Code = exit.Code, Ended = clock.GetUtcNow() });
+            if (recent.Count > 50) recent.Dequeue();
+        }
         table.Leave(name, tree);
         await table.Say(ended with { Attrs = ended.Attrs.With(HalProtocol.AttrNames.End, exit.Kind.ToString()).With(HalProtocol.AttrNames.Code, exit.Code) }).ConfigureAwait(false);
     }

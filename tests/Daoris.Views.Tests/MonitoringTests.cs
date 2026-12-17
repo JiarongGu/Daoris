@@ -26,7 +26,7 @@ public sealed class MonitoringTests
         clock.Now += TimeSpan.FromMinutes(1);
         Send(End(1));
         Send(End(2));
-        Send(new Used("s", 1, 3, new(3, 4, 3)));
+        Send(new Used("s", 1, 3, new(3, 4, 3) { Cost = new("0.0320", "USD") }));
         var row = Assert.Single(views.Open(new("home")).Rows, r => r.Kind == "usage");
         JsonElement Day(Row r) => JsonSerializer.SerializeToElement(r, Messages.Json).GetProperty("usage");
         var day = Day(row);
@@ -42,6 +42,7 @@ public sealed class MonitoringTests
         Send(End(3));
         var next = Day(views.Paint()!.Upsert.Single(r => r.Id == row.Id));
         Assert.Equal(11, next.GetProperty("input").GetInt64());
+        Assert.Equal("0.0320", next.GetProperty("readings")[2].GetProperty("cost").GetProperty("amount").GetString());
         clock.Now += TimeSpan.FromDays(1);
         Send(End(4));
         Assert.False(Day(Assert.Single(views.Paint()!.Upsert, r => r.Kind == "usage")).TryGetProperty("input", out _));
@@ -65,6 +66,45 @@ public sealed class MonitoringTests
         Assert.Equal(reset, shared.GetProperty("at").GetDateTimeOffset());
         Assert.Equal(["day", "night"], shared.GetProperty("accounts").EnumerateArray().Select(a => a.GetString()));
         Assert.Empty(JsonSerializer.SerializeToElement(providers[1], Messages.Json).GetProperty("sharedResets").EnumerateArray());
+    }
+
+    [Fact]
+    public void A_provider_can_report_limits_for_the_default_account_and_an_independent_account()
+    {
+        var clock = new FakeClock();
+        var (views, fold) = SnapshotTests.Watch(clock);
+        views.Accounts([new("first", "HOME", [], true)]);
+        var cast = new Cast("first");
+        void Send(SessionFact fact) => fold(fact.ToMessage());
+        Send(new Requested("s", "builder", new(), "/work", "work", cast));
+        Send(new RunOpened("s", 1, cast, null, Opening.Cold, Seeding.Native, [], null, 0));
+        Send(new AccountUsed("s", 1, null, new("allowed", null, Utilization: .125)));
+        Send(new AccountUsed("s", 1, "night", new("allowed", null)));
+        var provider = views.Open(new("home")).Rows.Single(r => r.Id == "accounts").Providers!.Single();
+        Assert.Empty(provider.Accounts);
+        Assert.Collection(provider.Reported,
+            a => { Assert.Null(a.Name); Assert.True(a.Usage.Single().Percent); Assert.Equal(.125, a.Usage[0].Quota.Utilization); },
+            a => { Assert.Equal("night", a.Name); Assert.Null(a.Usage.Single().Quota.Utilization); });
+    }
+
+    [Fact]
+    public void Terminal_keeps_a_bounded_tail_across_visits_without_reviving_an_earlier_program()
+    {
+        var clock = new FakeClock();
+        var (views, fold) = SnapshotTests.Watch(clock);
+        fold(new Requested("s", "builder", new(), "/work", "work", null).ToMessage());
+        fold(new Opened("s", 1, "builder", new(), null, 3).ToMessage());
+        views.Open(new("home"));
+        var command = new CommandUpdate("s", "current", CommandPhase.Permission, Argv: ["tool"]);
+        views.Command(command);
+        clock.Now += TimeSpan.FromSeconds(1);
+        views.Command(command with { Phase = CommandPhase.Running, Output = "🌱" + new string('a', 65535) });
+        views.Command(command with { Operation = "previous", Phase = CommandPhase.Exited, Code = 0 });
+        var row = views.Open(new("session/s")).Rows.Single(r => r.Kind == "terminal");
+        Assert.Equal(clock.Now, row.At);
+        Assert.True(row.Terminal!.Truncated);
+        Assert.Equal(new string('a', 65535), row.Text);
+        Assert.Contains("cancel", row.Acts);
     }
 
     [Fact]

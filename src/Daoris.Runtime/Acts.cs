@@ -21,7 +21,7 @@ public static partial class Machine
         if (open.Intent.Door is null)
         {
             if (s.Inactive || answer.Word == Kinds.Ended) return Nothing;
-            if (answer.Word is null or Kinds.Released) return new([], [new Do.Decide(act, true, null)]);
+            if (Allowed(answer)) return new([], [new Do.Decide(act, true, null)]);
             var why = Why(answer);
             return Settled(s, held, Outcome(s, act, ActEnd.Refused, why), [new Do.Decide(act, false, why)]);
         }
@@ -42,6 +42,7 @@ public static partial class Machine
         return Settled(s, held, Outcome(s, act, end, text, question: question), then, recovery);
     }
 
+    internal static bool Allowed(Answer answer) => answer.Word is null or Kinds.Released;
     internal static string Why(Answer answer) => answer.Reason is null ? answer.Word ?? "" : $"{answer.Word}: {answer.Reason}";
 
     static SessionFact.ActEnded Outcome(Session s, ActId act, ActEnd end, string text, int? tokens = null, long? question = null) =>

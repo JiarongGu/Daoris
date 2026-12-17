@@ -12,7 +12,7 @@ export type Screen = {
 };
 
 type Anchor = (open: () => Promise<boolean>) => Promise<boolean>;
-export type Pane = { tab: "file" | "changes" | "plan" | "artifacts" | "preview"; path?: string; line?: number;
+export type Pane = { tab: "file" | "changes" | "plan" | "artifacts" | "preview" | "terminal"; path?: string; line?: number;
   observation?: number; committed?: boolean };
 export type Reading = { row?: string; top?: number; tail?: number; pane?: Pane };
 

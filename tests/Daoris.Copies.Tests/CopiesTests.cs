@@ -310,6 +310,7 @@ public sealed class CopiesTests : IAsyncLifetime
         fail = "update-ref";
         var waiting = await Give(copy);
         Assert.Contains("failed", waiting.Pending);
+        Assert.Equal(waiting.Pending, Assert.Single((await client.UsageAsync(By, Until)).Returns).Pending);
         Assert.NotNull(await files.StatAsync(FilePath.Parse(copy.Path)));
         Assert.DoesNotContain(runs, r => r.Arguments.Contains("remove"));
         await Close();
@@ -318,6 +319,9 @@ public sealed class CopiesTests : IAsyncLifetime
         Assert.Null(await files.StatAsync(FilePath.Parse(copy.Path)));
         var done = await Give(copy);
         Assert.Null(done.Pending);
+        var saved = Assert.Single((await client.UsageAsync(By, Until)).Returns);
+        Assert.Equal(done.Save, saved.Save);
+        Assert.Null(saved.Pending);
         Assert.StartsWith($"refs/daoris/saves/{copy.Id}/", done.Save);
         Assert.Empty(done.AtRisk);
         Assert.DoesNotContain(runs, r => r.Arguments.Contains("-d"));

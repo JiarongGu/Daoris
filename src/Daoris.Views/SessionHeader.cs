@@ -80,6 +80,11 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
         if (session.State is not (SessionState.WaitingOnPerson or SessionState.Queued)) return null;
         if (session.State != SessionState.Queued || !waiting.TryGetValue(session.Id, out var room))
             return new($"views.state.{session.State}");
+        return Room(room);
+    }
+
+    internal static Words Room(RoomWait room)
+    {
         var scale = room.Reading == "memory" ? 1 << 20 : 1;
         string Number(double n) => (n / scale).ToString("0.##", CultureInfo.InvariantCulture);
         return new($"views.room.{room.Reading}", new Dictionary<string, string>

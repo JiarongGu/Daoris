@@ -204,7 +204,7 @@ The ten requests take JSON bodies and answer `copies.done@1` with the result or
 | `copies.landed@1` | Delivery names the same copy, prepared `commit` and original destination `head` | Ancestry or content proof against the current line with its head, diagnostic and conflict paths |
 | `copies.settled@1` | Delivery names a copy after withdrawing preparation | The single Copies reader has finished the preceding work, including Git shutdown |
 | `copies.return@1` | Occupant id from either lease | Release with cleanup pending. A repeated return reports the last save ref, ignored paths at risk and any pending reason, and retries unfinished cleanup |
-| `copies.usage@1` | `{}` | Bytes held and the budget in bytes |
+| `copies.usage@1` | `{}` | Bytes held, budget in bytes and returns with a save or pending cleanup, including paths at risk |
 
 [Browsing](../../src/Daoris.Copies/Browse.cs) shares the reader with returns. A copy id
 must still be held. Check directory identity, branch and tip around the read. Compare a
@@ -354,7 +354,7 @@ subsequent facts on the same task and claim.
    notes. On success enter Land if enabled. Otherwise the unheld task stays
    `readyToLand` with its checkout and branch.
 
-Delivery and Plugins use [Admission's program runner](../../src/Daoris.Admission/ProgramRunner.cs)
+Delivery and Plugins share [Admission's program runner](../../src/Daoris.Admission/ProgramRunner.cs) with Runtime
 to supervise workers, handle Hal exits and drain workers at shutdown. For Delivery the runner
 acknowledges the exit before waking the writer so a rolled-back proof cannot delay a Stop.
 The taking group never waits on another service. The [worker](../../src/Daoris.Delivery/Requirements.cs)

@@ -196,7 +196,10 @@ end, the service waits for the acts in flight, then ends all it holds (sections 
     and peak committed bytes, processor time and process count. A start can delay its
     group's reading while unrelated releases proceed. Hal then reads the machine's total
     and available bytes, cumulative busy and total processor times and processor count,
-    and stamps the reading with the monotonic clock.
+    and stamps the reading with the monotonic clock. Include the accepted program trees still
+    running and the last fifty exits in this Hal, newest exit first. Give the program name,
+    tree, process id, start, and where available the end time, kind and exit code. The accepted
+    start and the same exit observation that sends `proc.ended@1` maintain this list.
     The [measurements](37-platform.md#the-parts) travel together beside done. Both
     bodies stay empty. Only a platform without a load port answers done without a reading.
   - `proc.start@1`: its subject and `program` the program as the platform takes it (a bare name found on the

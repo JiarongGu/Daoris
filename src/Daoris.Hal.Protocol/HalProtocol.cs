@@ -96,8 +96,12 @@ public sealed record LoadGroups(ImmutableArray<string> Names) : IDisposable
 public sealed record MachineReading(long MemoryTotal, long MemoryAvailable, TimeSpan ProcessorBusy, TimeSpan ProcessorTime,
     int Processors, IReadOnlyDictionary<string, GroupUsage> Groups, TimeSpan SampledAt) : IDisposable
 {
+    public IReadOnlyList<ProgramReading> Programs { get; init; } = [];
     public void Dispose() { }
 }
+
+public sealed record ProgramReading(string Tree, int Pid, string Program, DateTimeOffset Started,
+    string? End = null, int? Code = null, DateTimeOffset? Ended = null);
 
 public sealed record GroupUsage(long Memory, long MemoryPeak, TimeSpan Processor, int Processes);
 

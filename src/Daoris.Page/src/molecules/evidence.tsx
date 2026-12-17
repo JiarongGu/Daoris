@@ -28,7 +28,8 @@ export function Evidence({ row }: { row: Row }) {
     facts.push([ui("actual"), [ran?.provider, ran?.account].filter(Boolean).join(" · ") || missing],
       [ui("model"), ran?.model?.trim() ? ran.model : missing],
       [ui("effort"), ran?.effort?.trim() ? ran.effort : missing],
-      [ui("usage"), e.usage ? `${e.usage.input} / ${e.usage.output}` : missing],
+      [ui("usage"), e.usage?.input != null ? `${e.usage.input} / ${e.usage.output ?? missing}` : missing],
+      [ui("usage.cost"), e.usage?.cost ? e.usage.cost.amount + " " + e.usage.cost.currency : missing],
       [ui("end"), e.end && [label(e.endReason, e.end.reason), e.end.detail, label(e.interruptedBy)].filter(Boolean).join(" · ")]);
   }
   if (i) facts.push([ui("sessionId"), i.session], [ui("run"), i.act.run], [ui("turn"), i.act.turn],

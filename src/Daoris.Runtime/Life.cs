@@ -99,7 +99,21 @@ sealed class Life(CancellationToken stopping, Life? previous = null) : IDisposab
     }
 
     public sealed record Attempt(Handle Agent, Given Given);
-    public sealed class Lookup() : TaskCompletionSource<Attempt?>(TaskCreationOptions.RunContinuationsAsynchronously);
+    public sealed class Lookup : TaskCompletionSource<Attempt?>
+    {
+        public Lookup() : base(TaskCreationOptions.RunContinuationsAsynchronously) { }
+        public Func<Life, Session, bool>? Press { get; init; }
+    }
+
+    public TerminalCommand? Command { get; set; }
+
+    public async Task EndCommandAsync()
+    {
+        if (Command is not { } command) return;
+        command.Cancel();
+        await command.Ended.ConfigureAwait(false);
+        Command = null;
+    }
 
     Lookup? lookup;
 

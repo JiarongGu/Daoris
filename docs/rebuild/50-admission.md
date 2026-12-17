@@ -20,12 +20,13 @@ uses its declared name as cost key, the task repository and the builder session.
 Its run bound starts at the grant and uses the adjusted minutes.
 
 [ProgramRunner](../../src/Daoris.Admission/ProgramRunner.cs) owns that lifecycle for Delivery,
-Plugins and Runtime's [account programs](51-surface.md#accounts-and-roles-slice-3).
+Plugins, Runtime's [account programs](51-surface.md#accounts-and-roles-slice-3) and
+[session commands](51-surface.md#commands-machine-and-usage-slice-8).
 It takes the ticket, tracks one Hal group, correlates the exit with the tree
 and reports measured costs. A timeout still needs one group end. Retries stop at grant
 expiry so the ticket and reply can be released. Delivery records the proof before cleanup
 and recovers outstanding groups from its record. Plugins validates its JSON reply before
-reporting success. Runtime forwards account program exits from its direct reader and acknowledges
+reporting success. Runtime forwards account and terminal program exits from its direct reader and acknowledges
 them there. The runner receives Hal exit notices directly for Delivery and Plugins. It acknowledges
 each exit before waking Delivery's writer and wakes Plugins' worker before acknowledging.
 
@@ -72,6 +73,11 @@ therefore let another ask in early. We accept that risk.
 `LookAsync` fetches the reading and applies the grants and waits from
 `Judge(reading, tickets, now)`. The judge is pure. It takes no further readings
 and uses the same instant for every ask.
+
+An open Machine view asks the same judge loop for a sample even with no waiters.
+Use its rate baseline, reservation calculation and latest wait explanations. Include the
+held and queued demands and Hal's trees. Inspection issues no grants and changes no waits.
+Each inspection adds one load call, independent of the queue's beat.
 
 1. Machine free is available physical bytes and idle processors. Divide the change
    in idle time (total less busy) by the change in total processor time and multiply

@@ -8,6 +8,7 @@ import { Unconfirmed } from "../molecules/press.tsx";
 import { Board } from "../organisms/board.tsx";
 import { Dependencies } from "../organisms/dependencies.tsx";
 import { NewSession } from "../organisms/composer.tsx";
+import { Monitor } from "../organisms/monitor.tsx";
 
 export function Home({ page, store }: { page?: Row; store: Store }) {
   const { status, rows } = store.read();
@@ -24,6 +25,7 @@ export function Home({ page, store }: { page?: Row; store: Store }) {
       {board ? <Board board={board} store={store} /> : page && <Box column="compact"><Paragraph tone="soft">{ui("tasks.empty")}</Paragraph></Box>}
       <Box column="regular">
         <Dependencies rows={rows} actions={store.actions} turn={store.dependencyPage} />
+        {page && <Monitor store={store} />}
         {page?.detail && <Paragraph tone="soft">{say(page.detail)}</Paragraph>}
       </Box>
     </Box>

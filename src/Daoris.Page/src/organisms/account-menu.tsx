@@ -4,16 +4,16 @@ import { ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
 import { Button } from "../atoms/button.tsx";
 import { Heading, Text } from "../atoms/text.tsx";
-import { AccountSummary } from "../molecules/account.tsx";
+import { AccountSummary, Resets } from "../molecules/account.tsx";
 import { Feedback } from "../molecules/press.tsx";
 import "./account-menu.css";
 
-export function AccountMenu({ store, manage }: { store: Store; manage: () => void }) {
+export function AccountMenu({ store, manage, visit }: { store: Store; manage: () => void; visit: (target: string) => void }) {
   const [open, toggle] = useState(false);
   const bar = useRef<HTMLElement>(null);
   const row = store.read().rows.get("accounts");
   const active = row?.providers?.flatMap(p => p.accounts.flatMap((item, index) =>
-    item.enabled ? [{ provider: p.provider, item, order: index + 1 }] : [])) ?? [];
+    item.enabled ? [{ provider: p.provider, item, order: index + 1, shared: p.sharedResets }] : [])) ?? [];
   useLayoutEffect(() => {
     if (!open) return;
     bar.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
@@ -45,13 +45,17 @@ export function AccountMenu({ store, manage }: { store: Store; manage: () => voi
     }}>
     <Button variant="ghost" command="accountMenu" aria-controls="account-menu" aria-haspopup="menu" aria-expanded={open}
       onClick={() => toggle(!open)}>{ui("accounts.title")} · {active.length}</Button>
+    {(["machine", "usage"] as const).map(target =>
+      <Button key={target} variant="ghost" command={"show-" + target}
+        onClick={() => { toggle(false); visit(target); }}>{ui(target === "machine" ? "machine.title" : "usage.title")}</Button>)}
     {open && <Box region="account-menu" id="account-menu" role="menu" label={ui("accounts.title")}
       layout="panel" shadow="floating">
       <Button role="menuitem" onClick={() => { toggle(false); manage(); }}>{ui("accounts.manage")}</Button>
       {!active.length && <Text tone="muted">{ui("accounts.empty")}</Text>}
-      {active.map(({ provider, item, order }) => <Box key={JSON.stringify([provider, item.name])} layout="stack" edge="bottom" padding="compact">
+      {active.map(({ provider, item, order, shared }, i) => <Box key={JSON.stringify([provider, item.name])} layout="stack" edge="bottom" padding="compact">
         <Heading level={3}>{provider}</Heading>
-        <AccountSummary item={item} order={order} />
+        {active[i - 1]?.provider !== provider && <Resets shared={shared} />}
+        <AccountSummary item={item} order={order} shared={shared} />
         <Button role="menuitem" variant="ghost" disabled={item.busy || !item.canConnect}
           onClick={() => void store.actions.run("accounts", row.version, "refresh", { provider, account: item.name })}>
           {ui("press.refresh")} · {item.name}

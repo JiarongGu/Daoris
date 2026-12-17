@@ -32,6 +32,7 @@ public sealed record Session(string Id)
     internal (SessionFact.Closed Fact, long Seq)? Close { get; init; }
     internal bool Ended => State is SessionState.Done or SessionState.Failed;
     internal bool Inactive => Ended || State is SessionState.Stopping or SessionState.Stopped;
+    public bool CanRunCommand => !Inactive && !ReadOnly && Consumer != 0;
     public int Attempt { get; init; }
     public long Consumer { get; init; }
     internal bool Serves { get; init; }

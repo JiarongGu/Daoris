@@ -53,12 +53,18 @@ public sealed partial class Codec
             _ => Unknown(reason)
         };
 
+        // The provider's total can span turns. Preserve its precision and unit even without tokens.
+        var cost = result.TryGetProperty("total_cost_usd", out var amount) && amount.ValueKind == JsonValueKind.Number
+            ? new ReportedCost(amount.GetRawText(), "USD") : null;
+        Usage? reading = null;
         if (result.TryGetProperty("usage", out var usage))
         {
             if (usage.ReadCount("input_tokens") is { } input && usage.ReadCount("output_tokens") is { } output)
-                reports.Add(new Usage(Turn.Number, input, output));
+                reading = new(Turn.Number, input, output);
             else if (reports is not [.., Malformed]) reports.Add(new Malformed(line));
         }
+        if (cost is not null || reading is not null)
+            reports.Add((reading ?? new Usage(Turn.Number, null, null)) with { Cost = cost });
         if (end.Reason == "limited" && !Turn.Limited) reports.Add(new LimitHit());
         ReportOpenUses();
         Release();

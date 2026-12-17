@@ -47,6 +47,7 @@ public sealed partial class RuntimeService
     readonly Lock gate = new();
     readonly ConcurrentDictionary<string, Life> living = new();
     readonly RunExits exits = new();
+    readonly Admission.ProgramRunner programs;
     ProviderAccounts? logins;
     readonly CancellationTokenSource stop = new();
     DateTimeOffset recoveredUntil;
@@ -61,6 +62,7 @@ public sealed partial class RuntimeService
     RuntimeService(RecordWrites writes, string home, Func<long, CancellationToken, ValueTask<Handle>> attach, Policy policy, TakeLeases leases)
     {
         this.writes = writes;
+        programs = new(writes, stop, acknowledgeExitFirst: false);
         handle = writes.Handle;
         this.home = home;
         this.attach = attach;
@@ -131,8 +133,7 @@ public sealed partial class RuntimeService
         public LaunchCheck? CheckLaunch(Given given) => service.CheckLaunch(given);
 
         public ProviderAccounts ConnectAccounts(Action<IReadOnlyList<ProviderReading>> publish, CancellationToken closing) =>
-            service.logins = new(service.drivers,
-                new(service.writes, service.stop, acknowledgeExitFirst: false), service.clock, service.home, publish, closing);
+            service.logins = new(service.drivers, service.programs, service.clock, service.home, publish, closing);
 
         internal async Task ResumeAsync(IEnumerable<HeldRequest> held)
         {
@@ -241,7 +242,7 @@ public sealed partial class RuntimeService
                     if (!read.Request && m.Kind == HalProtocol.ProcEnded && m.Attrs[HalProtocol.AttrNames.For] is Value.Number consumer
                         && m.Attrs[HalProtocol.AttrNames.Tree] is Value.Text tree && m.Attrs[HalProtocol.AttrNames.Code] is Value.Number code)
                     {
-                        if ((long)consumer.V == handle.Consumer) logins?.Ended(m);
+                        if ((long)consumer.V == handle.Consumer) programs.Ended(m);
                         else exits.Ended((long)consumer.V, tree.V, (int)code.V);
                     }
                     await (!read.Request ? AnswerAsync(read)
@@ -346,6 +347,7 @@ public sealed partial class RuntimeService
             try { await LiveAsync(id, life).ConfigureAwait(false); }
             catch (Exception e) { failure = e; life.Current?.Abandon(); }
             life.Cancel();
+            await life.EndCommandAsync().ConfigureAwait(false);
             using var old = life;
             var s = Table()[id];
             var lost = !stop.IsCancellationRequested && (!s.Ended || s.Busy || s.HasChildren);
@@ -461,8 +463,14 @@ public sealed partial class RuntimeService
         }
         if (item is Life.Lookup ready)
         {
+            if (ready.Press is not null && !s.CanRunCommand)
+            {
+                ready.TrySetResult(null);
+                return;
+            }
             if (life.Agent is null && s.Listening) await PrepareAsync(id, life, Machine.Prepare(s)).ConfigureAwait(false);
-            ready.TrySetResult(life.Agent is { } agent ? new(agent, life.Given!) : null);
+            ready.TrySetResult(life.Agent is { } agent && ready.Press?.Invoke(life, Table()[id]) != false
+                ? new(agent, life.Given!) : null);
             return;
         }
         var input = item switch

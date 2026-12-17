@@ -125,7 +125,15 @@ public sealed partial class CopiesService
                         reply = Answer(message.Subject, report);
                         if (report.Pending is not null) cleanup = give.Id;
                     }
-                    else if (message.Kind == Usage) reply = Answer(message.Subject, await UsageAsync(ct));
+                    else if (message.Kind == Usage)
+                    {
+                        var usage = await UsageAsync(ct);
+                        reply = Answer(message.Subject, usage with
+                        {
+                            Returns = [.. occupants.Values.Select(o => o.State.Return)
+                                .OfType<CopyReturn>().Where(r => r.Save is not null || r.Pending is not null)],
+                        });
+                    }
                     else throw new ArgumentException("Invalid Copies request");
                 }
                 catch (Exception error)

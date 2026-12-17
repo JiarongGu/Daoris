@@ -40,12 +40,14 @@ export interface PressRequest {
 
 export interface PressReply {
   casting?: CastVerdict[];
+  disk?: CopyUsage;
   folder?: string;
   history?: BoardPage;
   impact?: DraftImpact;
   inForce?: boolean;
   index?: PaneIndex;
   inherited?: InheritedChecks;
+  load?: MachineView;
   outcome?: Words;
   page?: CopyPage;
   preview?: RolePreview;
@@ -105,6 +107,12 @@ export interface CastVerdict {
   scopedPhases?: Record<string, AccountPhase>;
 }
 
+export interface CopyUsage {
+  budget: number;
+  bytes: number;
+  returns: CopyReturn[];
+}
+
 export interface BoardPage {
   cursor?: string;
   entries: BoardEvent[];
@@ -128,6 +136,17 @@ export interface PaneIndex {
 export interface InheritedChecks {
   checks: Check[];
   head: string;
+}
+
+export interface MachineView {
+  at: string;
+  available: number;
+  headroom: Cost;
+  idle: number;
+  places: AdmissionPlace[];
+  processors: number;
+  programs: ProgramReading[];
+  total: number;
 }
 
 export interface Words {
@@ -211,9 +230,11 @@ export interface Row {
   since: string;
   state?: Words;
   task?: BoardTask;
+  terminal?: TerminalView;
   text?: string;
   title?: Words;
   until?: string;
+  usage?: UsageDay;
   version: number;
   wait?: Words;
   words: Words;
@@ -257,6 +278,13 @@ export interface ModelChoice {
 }
 
 export type AccountPhase = "unchecked" | "signedOut" | "signingIn" | "signedIn" | "expired" | "limited";
+
+export interface CopyReturn {
+  atRisk: string[];
+  id: string;
+  pending?: string;
+  save?: string;
+}
 
 export interface BoardEvent {
   at: string;
@@ -307,6 +335,32 @@ export interface Check {
   role?: string;
   run?: string;
   scope?: string;
+}
+
+export interface Cost {
+  memory: number;
+  processors: number;
+}
+
+export interface AdmissionPlace {
+  estimate: Cost;
+  groups: string[];
+  key: string;
+  kind: string;
+  repository: string;
+  reserved?: Cost;
+  session: string;
+  state: Words;
+}
+
+export interface ProgramReading {
+  code?: number;
+  end?: string;
+  ended?: string;
+  pid: number;
+  program: string;
+  started: string;
+  tree: string;
 }
 
 export interface CopyItem {
@@ -496,6 +550,8 @@ export interface ProviderView {
   accounts: AccountView[];
   homeVariable?: string;
   provider: string;
+  reported: ReportedAccount[];
+  sharedResets: SharedReset[];
 }
 
 export interface PendingInput {
@@ -564,6 +620,25 @@ export interface BoardTask {
   steering: Steer[];
   targets: string[];
   workspace?: string;
+}
+
+export interface TerminalView {
+  argv: string[];
+  operation: string;
+  problem?: string;
+  truncated: boolean;
+}
+
+export interface UsageDay {
+  account?: string;
+  day: string;
+  input?: number;
+  model?: string;
+  output?: number;
+  provider: string;
+  readings: TurnReading[];
+  repository?: string;
+  role: string;
 }
 
 export interface Declaration {
@@ -889,8 +964,9 @@ export interface TurnStarted {
 }
 
 export interface Usage {
-  input: number;
-  output: number;
+  cost?: ReportedCost;
+  input?: number;
+  output?: number;
 }
 
 export interface AccountView {
@@ -908,6 +984,16 @@ export interface AccountView {
   readAt?: string;
   ready: boolean;
   usage: UsageWindow[];
+}
+
+export interface ReportedAccount {
+  name?: string;
+  usage: UsageWindow[];
+}
+
+export interface SharedReset {
+  accounts: (string | null)[];
+  at: string;
 }
 
 export interface RetainedGrant {
@@ -942,6 +1028,16 @@ export interface Steer {
   action: string;
   count: number;
   single: boolean;
+}
+
+export interface TurnReading {
+  at?: string;
+  cost?: ReportedCost;
+  ended: string;
+  input?: number;
+  output?: number;
+  session: string;
+  turn: number;
 }
 
 export type DoorIs = "tool" | "mcp" | "plugin" | "own";
@@ -1076,6 +1172,11 @@ export interface Quota {
 export interface Parent {
   act: ActId;
   session: string;
+}
+
+export interface ReportedCost {
+  amount: string;
+  currency: string;
 }
 
 export interface SignInPrompt {

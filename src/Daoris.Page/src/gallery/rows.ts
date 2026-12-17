@@ -224,17 +224,28 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
         detail: state === "empty" ? { key: "empty" } : undefined })];
     if (selected && state.startsWith("inspect-")) rows.push(row("task/2", "task", { text: "Review the changes" }));
     if (place === "settings") rows.push(row("settings", "settings", { acts: ["read", "write"] }));
-    if (["account-menu", "settings-accounts", "settings-roles"].includes(state)) {
+    if (selected && state === "inspect-terminal") rows.push(row("terminal/7", "terminal", {
+      terminal: { operation: "command-1", argv: ["node", "calendar.js"], truncated: false },
+      text: "Checking the calendar…\n24 entries.\nWhich month?", acts: ["input", "eof", "cancel"], state: { key: "terminal.running" },
+    }));
+    if (state === "usage") rows.push(row("usage/2", "usage", { usage: {
+      day: at.slice(0, 10), provider: "claude", account: "day", repository: "garden", role: "builder",
+      model: "Autumn", input: 213, output: 0, readings: [
+        { session: "7", turn: 1, at, ended: at, input: 213, output: 0, cost: { currency: "USD", amount: "0.0081" } },
+        { session: "7", turn: 2, ended: at },
+      ],
+    } }));
+    if (["account-menu", "settings-accounts", "settings-roles", "usage", "machine"].includes(state)) {
       const base: AccountView = { name: "day", enabled: true, phase: "signedIn", identity: "Garden", readAt: at,
         ready: true, busy: false, canConnect: true, models: ["Spring", "Summer"], usage: [] };
       rows.push(row("accounts", "accounts", { acts: ["inspect", "login", "cancel", "refresh"], providers: [
-        { provider: "codex", homeVariable: "CODEX_HOME", accounts: [
+        { provider: "codex", reported: [], sharedResets: [{ at: next, accounts: ["day", "night"] }], homeVariable: "CODEX_HOME", accounts: [
           { ...base, models: ["Spring"],
             usage: [{ at, percent: true, quota: { window: "codex/300m", status: "allowed", blocks: false, utilization: .35, resets: next } }] },
           { ...base, name: "night", identity: "Orchard", phase: "limited", ready: false,
             usage: [{ at, percent: true, quota: { window: "codex/10080m", status: "rejected", blocks: true, utilization: 1, resets: next } }] },
         ] },
-        { provider: "claude", homeVariable: "CLAUDE_CONFIG_DIR", accounts: [
+        { provider: "claude", reported: [], sharedResets: [], homeVariable: "CLAUDE_CONFIG_DIR", accounts: [
           { ...base, identity: undefined, ready: false, phase: "signingIn", busy: true, models: undefined,
             prompt: { link: "https://example.org/login", code: "ABCD" } },
           { ...base, name: "night", ready: false, phase: "expired", models: ["Autumn"],
@@ -328,8 +339,29 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     return { status, snapshot: { place, seq, rows } };
   }, frame, async () => ({
     fill: 127, limit, waiting: [], entries: [{ n: 2, source: "brief", words: { key: "views.entry.brief" }, text: active.text!, size: 17 }],
-  }), async ({ row, version, verb, payload }): Promise<PressReply> => {
+  }), async ({ row, version, verb, payload, operationId }): Promise<PressReply> => {
     const ok = { retryable: false };
+    if (row === "terminal/7") {
+      const current = store.read().rows.get(row)!;
+      const next = verb === "cancel" && (payload as { operation: string }).operation === current.terminal?.operation
+        ? { acts: ["run"], state: { key: "terminal.stopped" } }
+        : verb === "run" && (payload as { text: string }).text === "node"
+        ? { acts: ["input", "eof", "cancel"], state: { key: "terminal.running" }, text: "ready",
+            terminal: { operation: operationId, argv: ["node"], truncated: false } } : undefined;
+      if (!next) return { ...ok, refusal: { words: { key: "views.invalid" } } };
+      store.receive({ stream: status.stream, change: { seq: ++seq, remove: [],
+        upsert: [{ ...current, ...next, version: version + 1 }] } });
+      return ok;
+    }
+    if (verb === "load") return { ...ok, load: {
+      at, total: 17179869184, available: 8589934592, processors: 8, idle: 5.6, headroom: { memory: 8053063680, processors: 5.1 },
+      places: [{ kind: "program", key: "check", repository: "garden", session: "7", groups: ["check"],
+        estimate: { memory: 1073741824, processors: 1 }, reserved: { memory: 536870912, processors: .5 }, state: { key: "machine.holding" } }],
+      programs: [{ pid: 1248, tree: "check", program: "node", started: at },
+        { pid: 742, tree: "read", program: "git", started: at, end: "Finished", code: 0, ended: at }],
+    } };
+    if (verb === "disk") return { ...ok, readAt: at, disk: { bytes: 14942332, budget: 8589934592,
+      returns: [{ id: "garden", save: "/work/saved", atRisk: [] }] } };
     if (verb === "inspect" && row.startsWith("session/")) {
       const { mode, path } = payload as { mode: string; path: string };
       if (state === "inspect-changed") return { ...ok, refusal: { words: { key: "inspect.changed" } } };

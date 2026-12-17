@@ -191,6 +191,12 @@ Reporting completion after refusal breaks the card. A seen act can finish even w
 awaits interruption. New decided acts then get cut off. Turn end cuts off unsettled own acts
 in intent order. Each cut-off warns that the effect is unknown and needs checking before repetition.
 
+The [session terminal](51-surface.md#commands-machine-and-usage-slice-8) publishes the same
+Run act from the session's consumer, with the arguments and working folder as input. The
+session inbox resolves a parked attempt and orders the launch against Stop. The command
+belongs to the session across turns. Drain it before committing a stop or terminal transition
+that can release the copy to Work. No provider turn is required.
+
 Only the originating running turn receives a door result. A door can outlive the run and hold
 its consumer until settlement. `Results.cs` keeps results longer than `Policy.Whole` (16,384
 characters) through Hal at `results/<session>/<intent-seq>.txt`. Before writing, the host
@@ -419,7 +425,7 @@ Quota, limits, provider compaction and diagnostics belong to the run.
   | `SayNotTaken(entry)` | `context.deferred` for an open offer |
   | [Open offer deadline](#mid-turn-offers) | `context.unconfirmed` |
   | `ActProposed`, `ActDone` | The intent with any reported paths and lines, and the provider's own outcome |
-  | `Usage(turn, input, output)` | `turn.usage` with the turn's totals so far, excluding cache tokens |
+  | `Usage(turn, input?, output?)` with optional `Cost` | `turn.usage` with reported token totals so far, excluding cache tokens, and any provider amount in its original currency |
   | `Quota(status, resets?, overage?, utilization?, window?, blocks)` | `account.usage` with the run's account, reading and driver's verdict on whether the window blocks use |
   | `Fill(turn, tokens, window, model)` | `context.fill` with the measured model, live count and capacity. Only the selected work model's count applies to its run and cast. A move, a close, compaction or a turn ending without a fresh fill for that model retires the live count and keeps the capacity. |
   | `ProviderCompacted` | `context.compacted` records where the provider compacted |

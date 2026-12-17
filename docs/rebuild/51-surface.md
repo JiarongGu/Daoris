@@ -23,7 +23,7 @@ three questions. What needs me? What is moving? What has shipped?
  Accounts            │ Send a message               │
  Settings            └──────────────────────────────┘
 ─────────────────────────────────────────────────────────────────────
- Ready   8 working · 2 queued    Machine    Usage    English
+ Ready   8 working · 2 queued    Accounts    Machine    Costs and limits
 ```
 
 Keep the native caption, 280px sidebar and default centred 46rem reading column. General can widen it. Tables take the available
@@ -41,7 +41,8 @@ completion clears unread. Reading never resolves an ask. Ctrl+K finds sessions, 
 offered commands.
 
 **Home.** Outstanding decisions come first, earliest deadline first. Follow with a compact company-wide
-task tree, Dependencies, Machine and Usage. Filter by repository, state, role or holder. A first-use
+task tree, Dependencies and the two status bar views, **Machine** and **Costs and limits**.
+Filter by repository, state, role or holder. A first-use
 checklist leads through provider, account, repository, role and first brief. Keep New session at hand.
 
 **Start.** Choose a folder or registered repository, workspace or room, role, provider, model, effort
@@ -94,9 +95,10 @@ Read earlier attempts through `act.record` and start a documents proposal throug
 and corrections. Show the brief's affected repositories beside Start and the submission. Use
 `act.read_dependencies`, `refresh_dependencies` and `correct_dependency`.
 
-**Machine and Usage.** Extend Admission's live reading with holders, queued programs and sessions,
+**[Machine](#commands-machine-and-usage-slice-8).** Extend Admission's live reading with holders, queued programs and sessions,
 measured headroom, reservations and shortfalls. Show `copies.usage`, saves and pending cleanup.
-Aggregate final turn usage by day, repository, role, model and account. Show quota windows, overage
+
+**Costs and limits.** Aggregate final turn usage by day, repository, role, model and account. Show quota windows, overage
 and reading age. Drivers report amounts and currency where the provider supplies them. Missing cost
 stays unknown.
 
@@ -358,7 +360,7 @@ proposal links in [interactions](../../src/Daoris.Page/src/gallery/interactions.
 ### Session inspection (slice 7)
 
 Use **Inspect** or Ctrl+Shift+E in a session. One [pane](../../src/Daoris.Page/src/organisms/inspector.tsx)
-opens on the right. Choose Files, Changes, Plan, Artifacts or Preview with the same tabs as
+opens on the right. Choose Files, Changes, Terminal, Plan, Artifacts or Preview with the same tabs as
 Settings. Switching sessions remembers the choice and path for each visit in this window.
 Opening a path keeps focus in the pane. Escape anywhere in the window, the close button
 or the shortcut closes it. Return to the control that held focus
@@ -391,6 +393,35 @@ a fresh first page. The [gallery](../../src/Daoris.Page/src/gallery/frames.ts) i
 and `inspect-changed`. Exercise the sheet, splitter, draft, selection and focus in
 [interactions](../../src/Daoris.Page/src/gallery/interactions.ts).
 
+### Commands, machine and usage (slice 8)
+
+Choose Terminal in Inspect. The status bar opens Machine or Costs and limits on Home and
+focuses the corresponding button. The two Home buttons also switch or collapse the section.
+Follow the pane's keyboard and focus rules. Keep output and amounts selectable and avoid
+animated scrolling. A fresh stream replaces readings and clears terminal output.
+
+| Piece | Behaviour |
+|---|---|
+| [Terminal](../../src/Daoris.Page/src/molecules/terminal.tsx) | Show the session folder. Enter or Run submits one program in a live writable session. Double quotes keep spaces together. Start the program directly with the same argument splitting as checks. Explain unfinished quotes. Keep the draft across tabs. Show permission, queue, start, running, refused, stopped, timed out, failed or exited with the code. An ask uses the session's usual card, also inside a narrow sheet. Stop remains available from the permission wait through execution. |
+| [Output viewer](../../src/Daoris.Page/src/atoms/timeline.tsx) | Share the scrollable, focusable text region with task output. Join standard output and error as chunks arrive. Preserve line breaks. Follow the end while the reader stays there. Label truncation beyond the latest 65,536 UTF-16 units. Send a line with Enter or Send line, or close input. Ignore composing and repeated Enter. Leaving the pane keeps the command running. |
+| [Machine](../../src/Daoris.Page/src/organisms/monitor.tsx) | While open, take another sample two seconds after each reply. Show time, available and total memory, idle and total processors, remaining capacity, estimates, outstanding reservations, waits and holders. Match live groups to program trees. Include process id, start, end and status for live programs and the last fifty exits. Show missing, loading, empty and failed readings explicitly. Read copy bytes, budget, saves and pending cleanup separately on opening and Refresh to avoid walking the copies on every sample. |
+| [Usage meter](../../src/Daoris.Page/src/molecules/account.tsx) | Reuse the account meter in Settings, the status menu and Costs and limits. Name the provider, account and quota window. Include the exact reading time and age. Show one reset per provider and shared instant with all affected names. Keep independent session reports separate from configured homes. Without a value omit the bar and show Unreported. Distinguish a reported zero and an absent reset. |
+| [Completed turns](../../src/Daoris.Views/TurnUsage.cs) | Sum final reported token counts by UTC completion day, repository, role, observed model, provider and account. Mark partial groups. Expand for the session, turn, observation time and individual amounts. A missing time, token count or cost reads Unreported. Provider totals can span turns, so retain each amount and currency without summing, converting or pricing tokens. |
+
+[Runtime](../../src/Daoris.Runtime/TerminalCommand.cs) sends the command and folder through the
+session's Run permission once, then requests an admitted program. Give it ten minutes of
+run time subject to Admission's adjustment and one hour overall including the permission
+and capacity waits. Stop the Hal group before returning a session's copy or closing the host.
+Keep accepted command keys for the window lifetime because a lost reply can be retried after
+a different command or a new stream. Record version 29 adds the provider amount and currency
+to usage and permits missing token counts. Older builds over a purged store are unsupported.
+
+The [gallery](../../src/Daoris.Page/src/gallery/frames.ts) includes `inspect-terminal`,
+`machine` and `usage` in all five frames. Its [checks](../../src/Daoris.Page/src/gallery/interactions.ts)
+cover output focus, input across tabs, disk refresh and a shared reset beside a missing
+reading. [Host tests](../../tests/Daoris.Host.Tests/TerminalTests.cs) use the fake clock and
+program door to exercise asks, retries, both streams, admission, exit and shutdown.
+
 ## 5. Slices
 
 Write failing Views model tests first throughout. Unit tests use in-memory stand-ins. Main-window
@@ -406,6 +437,6 @@ the real run in slice 10. No suite starts it.
 | 5 | [Open, staff, split, wait and steer tasks](#task-controls-slice-5) | Cycles, partial staffing and subtree races |
 | 6 | [Inspect checks, fixes, landings and retrospectives](#delivery-evidence-slice-6) | Candidate replacement, drift, referrals and cursor continuation |
 | 7 | [Inspect files, changes, plans, artifacts and previews](#session-inspection-slice-7) | Missing evidence and changed checkouts |
-| 8 | Run commands and inspect machine, costs and limits | Shutdown, missing readings and shared resets |
+| 8 | [Run commands and inspect machine, costs and limits](#commands-machine-and-usage-slice-8) | Shutdown, missing readings and shared resets |
 | 9 | Operate headlessly | The same journeys over console input, restart and replay |
 | 10 | Complete a real repository change with a real provider from sign-in through another-family review and proven landing | The person-started layer-end check, both languages and themes |

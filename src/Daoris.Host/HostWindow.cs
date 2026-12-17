@@ -40,6 +40,9 @@ public sealed class HostWindow
     readonly FolderPicker picker;
     readonly ViewService views;
     ProviderAccounts? Accounts { get; init; }
+    internal RuntimeService? Sessions { private get; set; }
+    internal Admission.AdmissionService? Admission { private get; set; }
+    internal CommandHistory Commands { private get; set; } = new();
     string? Home { get; init; }
     readonly TimeProvider clock;
     readonly TimeSpan lease;
@@ -92,6 +95,20 @@ public sealed class HostWindow
         if (!Ready.IsCompletedSuccessfully) return PressReply.Denied("views.replaying", retryable: true);
         try
         {
+            if (press is { Row: "home", Verb: "load" } && Admission is not null)
+                return new(Load: MachineView.Of(await Admission.InspectAsync(Closing).ConfigureAwait(false)));
+            if (press is { Row: "home", Verb: "disk" })
+                return new(Disk: await new CopyClient(window).UsageAsync(clock.GetUtcNow() + lease, Closing).ConfigureAwait(false),
+                    ReadAt: clock.GetUtcNow());
+            if (press.Row.StartsWith("terminal/", StringComparison.Ordinal) && Sessions is { } sessions)
+            {
+                var argv = press.Verb == "run" ? Daoris.Admission.ProgramRunner.Arguments(press.Field("text") ?? "") : null;
+                if (press.Verb == "run" && argv is null) return PressReply.Denied("terminal.quote");
+                if (argv is []) return PressReply.Denied("views.needText");
+                return await sessions.TerminalAsync(press.Row[9..], press.OperationId, press.Verb, argv,
+                    press.Field("operation"), press.Field("text"), Environment.GetEnvironmentVariable("PATH"), Commands, views.Command, Closing)
+                    .ConfigureAwait(false) ? new() : PressReply.Denied("views.stale");
+            }
             if (press.Verb == "inspect" && press.Row.StartsWith("session/", StringComparison.Ordinal))
                 return await InspectAsync(press).ConfigureAwait(false);
             if (press is { Row: "accounts", Verb: "casting" } && Accounts is not null)
@@ -137,7 +154,8 @@ public sealed class HostWindow
         {
             return Closed();
         }
-        catch (Exception e) when (e is ArgumentException or IOException or InvalidOperationException or JsonException or CopyRefusedException or HalFault)
+        catch (Exception e) when (e is ArgumentException or IOException or InvalidOperationException or JsonException or CopyRefusedException or HalFault
+            or TimeoutException or OperationCanceledException)
         {
             return PressReply.Denied("views.unavailable", e.Message, retryable: true);
         }

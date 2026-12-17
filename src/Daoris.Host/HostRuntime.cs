@@ -29,10 +29,11 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
     {
         using var held = home.TakeLock();
         var picker = new FolderPicker();
-        while (!quit.IsCancellationRequested && await RunOnceAsync(picker, opened, report, quit).ConfigureAwait(false)) { }
+        var commands = new CommandHistory();
+        while (!quit.IsCancellationRequested && await RunOnceAsync(picker, commands, opened, report, quit).ConfigureAwait(false)) { }
     }
 
-    async Task<bool> RunOnceAsync(FolderPicker picker, Action<HostWindow> opened,
+    async Task<bool> RunOnceAsync(FolderPicker picker, CommandHistory commands, Action<HostWindow> opened,
         Action<RuntimeService.RestartRequired> report, CancellationToken quit)
     {
         using var store = OpenStore(Path.Combine(home.Folder, "record.db"));
@@ -88,6 +89,8 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
                 until, Environment.GetEnvironmentVariable("PATH")).ConfigureAwait(false);
             readers.Add(PluginService.Member.Name, plugins.RunAsync());
             stream = await HostWindow.JoinAsync(members[WindowAsks.Member.Name], views, leases.Runtime, clock, closing.Token, picker, until, accounts, home.Path.Text).ConfigureAwait(false);
+            stream.Admission = admission;
+            stream.Commands = commands;
             readers.Add(WindowAsks.Member.Name, stream.ReadAsync(recovered.Task, Watch?.Invoke(views.Watch)));
             return await claim.OpenAsync(folder => FilePath.Parse(folder).Text, home.FolderComparer, OpenBlobs).ConfigureAwait(false);
         }
@@ -105,6 +108,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
         try
         {
             var sessions = await StartAsync().ConfigureAwait(false);
+            stream!.Sessions = sessions;
             running = sessions.RunAsync(stop.Token);
             readers.Add(RuntimeService.Member.Name, running);
             var map = await MapService.OpenAsync(members[MapService.Member.Name], copyLease, clock, quit,

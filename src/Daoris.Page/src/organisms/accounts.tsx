@@ -8,7 +8,7 @@ import { Button } from "../atoms/button.tsx";
 import { Choice, Field } from "../atoms/field.tsx";
 import { Heading, Text } from "../atoms/text.tsx";
 import { Time } from "../atoms/time.tsx";
-import { AccountSummary } from "../molecules/account.tsx";
+import { AccountSummary, Resets } from "../molecules/account.tsx";
 import { Order, reorder } from "../molecules/casting.tsx";
 import { Feedback } from "../molecules/press.tsx";
 
@@ -43,11 +43,11 @@ export function AccountDraft({ home, text, edit }: { home: string; text: string;
   </>;
 }
 
-function Account({ item, order, provider, store }: { item: AccountView; order: number; provider: string; store: Store }) {
+function Account({ item, order, provider, store }: { item: AccountView; order: number; provider: ProviderView; store: Store }) {
   const press = (verb: string) => void store.actions.run("accounts", store.read().rows.get("accounts")!.version, verb,
-    { provider, account: item.name, operation: item.operation });
+    { provider: provider.provider, account: item.name, operation: item.operation });
   return <Box layout="panel" data="account">
-    <AccountSummary item={item} order={order} />
+    <AccountSummary item={item} order={order} shared={provider.sharedResets} />
     {item.expires && <Text tone="muted">{ui("accounts.expires")} <Time iso={item.expires} /></Text>}
     <Text tone="muted">{ui("accounts.models")} · {item.models?.join(", ") || ui(item.models ? "settings.none" : "views.unreported")}</Text>
     {item.prompt && <Box layout="stack" fill="warning" padding="compact" role="status">
@@ -72,7 +72,8 @@ export function Accounts({ store, view, providers, start, query }: {
   return <>
     <Feedback actions={store.actions} row="accounts" names={["inspect", "login", "cancel", "refresh"]} />
     {!personal && <Button onClick={() => void store.editor.inspect("machine")}>{ui("settings.person")}</Button>}
-    {providers.map(({ provider, accounts, homeVariable }) => {
+    {providers.map(group => {
+      const { provider, accounts, homeVariable } = group;
       const edit = () => {
         const row = view.settings.find(r => r.path?.[0] === "accounts" && r.path[1] === provider);
         start?.({ ...change(view, row), path: ["accounts", provider], key: provider, kind: "accounts",
@@ -88,7 +89,8 @@ export function Accounts({ store, view, providers, start, query }: {
         </Box>
         {!homeVariable && <Text tone="warning">{ui("accounts.noDriver")}</Text>}
         {!accounts.length && <Text tone="soft">{ui("accounts.empty")}</Text>}
-        {accounts.map((item, index) => <Account key={item.name} item={item} provider={provider} order={index + 1} store={store} />)}
+        <Resets shared={group.sharedResets} />
+        {accounts.map((item, index) => <Account key={item.name} item={item} provider={group} order={index + 1} store={store} />)}
       </Box>;
     })}
   </>;

@@ -14,13 +14,15 @@ import { Time } from "../atoms/time.tsx";
 import { Tabs } from "../molecules/tabs.tsx";
 import { Facts } from "../molecules/facts.tsx";
 import { Feedback } from "../molecules/press.tsx";
+import { Terminal } from "../molecules/terminal.tsx";
+import { Requests } from "../molecules/permissions.tsx";
 import "./inspector.css";
 
 type Props = { store: Store; pane: Pane; session: Row };
-const tabs: Pane["tab"][] = ["file", "changes", "plan", "artifacts", "preview"];
+const tabs: Pane["tab"][] = ["file", "changes", "terminal", "plan", "artifacts", "preview"];
 const title = (name: string) => say({ key: "inspect." + name });
 
-export function Inspector({ store, pane, session, close }: Props & { close: () => void }) {
+export function Inspector({ store, pane, session, close, overlay }: Props & { close: () => void; overlay: boolean }) {
   const { status, refusal } = store.read();
   const panel = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
@@ -42,7 +44,9 @@ export function Inspector({ store, pane, session, close }: Props & { close: () =
     </Box>
     <Box id="inspector" region="inspection" role="tabpanel" aria-labelledby={"inspector-" + pane.tab}
       reference={panel} tabIndex={0} padding="regular">
-      {status?.ready && !refusal ?
+      {overlay && <Requests cards={status?.asks ?? []} actions={store.actions} />}
+      {status?.ready && !refusal ? pane.tab === "terminal" ?
+        <Terminal actions={store.actions} row={store.read().rows.get("terminal/" + session.id.slice(8))} folder={session.folder} /> :
         <Reading key={JSON.stringify([pane, status.stream])} store={store} pane={pane} session={session} />
         : <Paragraph>{ui("views.replaying")}</Paragraph>}
     </Box>
@@ -109,7 +113,7 @@ function Reading({ store, pane, session }: Props) {
   const paging = useRef<HTMLElement>(null);
   useEffect(() => {
     let active = true;
-    void store.actions.inspect(session, { mode, path, offset, stamp: query.stamp, line, observation: pane.observation?.toString() }).then(reply => {
+    void store.actions.query(session.id, session.version, "inspect", { mode, path, offset, stamp: query.stamp, line, observation: pane.observation?.toString() }).then(reply => {
       if (active) show({ reply, position });
     });
     return () => { active = false; };

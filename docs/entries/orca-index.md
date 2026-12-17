@@ -113,8 +113,9 @@ carries it, by topic; *rejected* gives the reason. Notes like `05-lines.md` are 
   Rejected: a fixed 15-minute poll with no page open.
 - **Usage statistics.** `src/main/claude-usage/scanner.ts`, `src/main/claude-usage/claude-model-pricing.ts`,
   `src/main/claude-usage/worktree-attribution.ts`, `src/renderer/src/components/stats/`. A scan of the CLIs' transcript
-  files with checkpoints and an estimated price. Daoris: taken as facts, not a scan (`TurnTokens`, `TierRan` in Lines);
-  to take: a Usage page by day, model, role and repository, shares of the window, no money (the accounts page).
+  files with checkpoints and an estimated price. Daoris groups final turn facts by UTC day,
+  repository, provider, account, model and role. [Costs and limits](../rebuild/51-surface.md#commands-machine-and-usage-slice-8)
+  keeps the amounts the drivers report. Token counts supply no price.
 - **Account location (Windows or WSL).** `src/main/claude-accounts/profiles/wsl/claude-profile-wsl-paths.ts`,
   `src/shared/execution-host/project-runtime-preference.ts`, `src/shared/file-access/wsl-paths.ts`. Daoris: later, only
   when a repository or an agent CLI lives in WSL; the first slice would be a lane on the account.

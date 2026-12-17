@@ -38,6 +38,7 @@ public sealed record Permission(long Seq, long Version, string Kind, string Subj
     public Words Action => Kind == RuntimeProtocol.HandBack ? new("door.handBack")
         : Kind == RuntimeProtocol.Ask ? new("door.ask")
         : Kind == RuntimeProtocol.HelperStart ? new("door.helper")
+        : Kind == Runtime.RuntimeService.Own(Runtime.ActClass.Run) ? new("door.run")
         : new("views.action", new Dictionary<string, string>
         {
             ["name"] = Kind.StartsWith("act.", StringComparison.Ordinal) && Kind.EndsWith("@1", StringComparison.Ordinal) ? Kind[4..^2] : Kind,
@@ -105,7 +106,8 @@ public sealed record PressReply(Refusal? Refusal = null, Words? Outcome = null, 
     string? Session = null, string? Folder = null, RolePreview? Preview = null, bool Retryable = false,
     SettingsView? Settings = null, bool? InForce = null, IReadOnlyList<Runtime.CastVerdict>? Casting = null,
     string? TaskId = null, InheritedChecks? Inherited = null, BoardPage? History = null, DraftImpact? Impact = null,
-    PaneIndex? Index = null, Copies.CopyPage? Page = null, Words? Warning = null, DateTimeOffset? ReadAt = null)
+    PaneIndex? Index = null, Copies.CopyPage? Page = null, Words? Warning = null, DateTimeOffset? ReadAt = null,
+    MachineView? Load = null, Copies.CopyUsage? Disk = null)
 {
     public static PressReply Denied(string key, string? text = null, bool retryable = false) =>
         new(Refusal: new(new(key), text), Retryable: retryable);

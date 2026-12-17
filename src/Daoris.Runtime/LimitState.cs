@@ -7,7 +7,7 @@ namespace Daoris.Runtime;
 /// A provider can also report an independent account outside the configured list.</summary>
 public readonly record struct AccountScope(string Provider, string? Reported, string? Id = null)
 {
-    internal static AccountScope Of(string provider, string? account, string? id) => new(provider, id is null ? account : null, id);
+    public static AccountScope Of(string provider, string? account, string? id) => new(provider, id is null ? account : null, id);
 }
 
 public sealed record Limit(string? Provider, string? Account, bool Summary, DateTimeOffset? Resets, int Attempts, int FailedProbes)
@@ -62,7 +62,7 @@ public sealed record LimitState(ImmutableArray<LimitStep>? OnLimit = null)
         ProbeScope = AccountScope.Of(wait.OnReset?.To.Provider ?? Run?.Provider!, wait.Account, wait.AccountId),
     };
 
-    internal AccountScope Observed(SessionFact.TurnEnded end)
+    public AccountScope Observed(SessionFact.TurnEnded end)
     {
         var provider = end.Ran?.Provider ?? Run?.Provider!;
         var account = end.Ran?.Account ?? Run?.Cast.Account;

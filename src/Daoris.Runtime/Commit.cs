@@ -116,6 +116,10 @@ public sealed partial class RuntimeService
 
     async Task ApplyAsync(Session s, Life life, Machine.Step step, object? input, Receipt? delivery, Life.FromRun? proof)
     {
+        // A close or stop can release the checkout to Work as soon as it commits.
+        if (life.Command is not null && (step.Terminal is not null ||
+            step.Written.Any(f => f is SessionFact.Became { State: SessionState.Stopping })))
+            await life.EndCommandAsync().ConfigureAwait(false);
         var agent = life.Agent;
         var start = step.StartsWork && life.Work is { Started: false } ? life.Work : null;
         var calls = new List<Task<Input>>();

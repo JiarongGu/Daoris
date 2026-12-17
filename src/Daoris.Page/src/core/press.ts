@@ -153,9 +153,9 @@ export class Actions {
     }
   }
 
-  inspect(session: Row, payload: unknown) {
-    return this.invoke({ row: session.id, verb: "inspect", operationId: crypto.randomUUID(), version: session.version, payload })
-      .catch(error => failedPress("inspect", error));
+  query(row: string, version: number, verb: string, payload?: unknown) {
+    return this.invoke({ row, verb, operationId: crypto.randomUUID(), version, payload })
+      .catch(error => failedPress(verb, error));
   }
 
   sendLines(session: Row, path: string, lines: string) {

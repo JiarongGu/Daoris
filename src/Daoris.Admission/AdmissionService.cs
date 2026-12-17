@@ -18,6 +18,7 @@ public sealed class AdmissionService
     sealed record Release(Ticket Ticket) : Change;
     sealed record Sample(string Key, Cost Cost) : Change;
     sealed record Ended(long Owner) : Change;
+    sealed record Inspect(TaskCompletionSource<LoadReading?> Reply) : Change;
     readonly Channel<Change?> changes = Channel.CreateUnbounded<Change?>();
     readonly Handle handle;
     readonly TimeProvider clock;
@@ -81,6 +82,13 @@ public sealed class AdmissionService
 
     static void Report(Exception error) => System.Diagnostics.Trace.TraceError($"admission: {error}");
 
+    public Task<LoadReading?> InspectAsync(CancellationToken until)
+    {
+        var reply = new TaskCompletionSource<LoadReading?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!changes.Writer.TryWrite(new Inspect(reply))) throw new ObjectDisposedException(nameof(AdmissionService));
+        return reply.Task.WaitAsync(lease, clock, until);
+    }
+
     // The judge opens costs on the first arrival. The taker keeps answering through the read and later loads.
     async Task JudgeAsync()
     {
@@ -115,6 +123,10 @@ public sealed class AdmissionService
                 var deadline = clock.GetUtcNow() + lease;
                 switch (change)
                 {
+                    case Inspect inspect:
+                        try { inspect.Reply.TrySetResult(await room.InspectAsync(hal, deadline, bound.Token).ConfigureAwait(false)); }
+                        catch (Exception e) { inspect.Reply.TrySetException(e); }
+                        continue;
                     case Sample sample:
                         await costs.LearnAsync(sample.Key, sample.Cost, bound.Token).ConfigureAwait(false);
                         continue;

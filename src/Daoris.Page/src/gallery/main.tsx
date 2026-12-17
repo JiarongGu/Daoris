@@ -44,6 +44,7 @@ async function draw(id: string, theme: string, lang: string) {
   configureBridge({ fallback: () => ({}) });
   const store = fixture(id);
   await store.open({ place: id.startsWith("settings") ? "settings" : homes.includes(id) ? "home" : "session/7" });
+  if (id === "machine" || id === "usage") store.actions.edit("monitor", { kind: id });
   if (id.startsWith("inspect-")) {
     const tab = id === "inspect-changed" ? "file" : id.slice(8) as Pane["tab"];
     store.choosePane({ tab, path: ["changes", "preview", "file"].includes(tab) ? "calendar.md" : undefined });
@@ -85,6 +86,10 @@ async function draw(id: string, theme: string, lang: string) {
   await document.fonts.ready;
   await frame();
   if (id.startsWith("inspect-")) await frame();
+  if (id === "machine" || id === "usage") {
+    await frame();
+    document.querySelector("[data-region=monitor]")!.scrollIntoView();
+  }
   if (id === "board" || id === "task-steer" || id === "task-split") {
     document.querySelector<HTMLElement>("[data-region=board]")!.scrollIntoView();
   }

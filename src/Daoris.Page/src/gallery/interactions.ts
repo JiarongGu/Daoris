@@ -6,12 +6,54 @@ export const frame = () => new Promise<void>(done => requestAnimationFrame(() =>
 // Run in the browser after saving the still. Capture and its test share this list.
 export const checks = {
   "inspect-changes": inspect,
+  "inspect-terminal": terminal, machine, usage,
   board, "task-split": split, "task-steer": steer, "task-open": openTask,
   "task-timeline": timeline, "task-proposal": proposal, "task-output": output,
   navigation, settings, "settings-accounts": accounts, "settings-permissions": permissions,
   refused: () => draft(false), ask: () => draft(true),
   history: () => history(false), restart: () => history(true),
 };
+
+async function terminal() {
+  const pane = () => document.querySelector<HTMLElement>("[data-region=terminal]")!;
+  if (pane().querySelector("pre")?.tabIndex !== 0) throw Error("Cannot focus program output");
+  const input = pane().querySelector("input")!;
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "April");
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  input.focus();
+  await key("Enter", true);
+  await click(button(ui("inspect.plan")));
+  await click(button(ui("inspect.terminal")));
+  if (pane().querySelector("input")?.value !== "April") throw Error("Terminal lost input across tabs");
+  await click(button(ui("press.stop"), pane()));
+  const command = pane().querySelector("input")!;
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(command, "node");
+  command.dispatchEvent(new Event("input", { bubbles: true }));
+  await frame();
+  command.focus();
+  await key("Enter");
+  await frame();
+  if (pane().querySelector("pre")?.textContent !== "ready" || pane().querySelector("input")?.value !== "")
+    throw Error("New command inherited earlier output or pending input");
+}
+
+const monitor = () => document.querySelector<HTMLElement>("[data-region=monitor]")!;
+async function machine() {
+  await click(button(ui("press.refresh"), monitor()));
+  if (!monitor().textContent.includes("1248") || !monitor().textContent.includes("/work/saved"))
+    throw Error("Machine lost programs or saved work");
+  await click(document.querySelector<HTMLElement>("[data-command=show-usage]")!);
+  if (document.activeElement !== button(ui("usage.title"), monitor()) || !monitor().querySelector("meter"))
+    throw Error("Status bar did not focus costs and limits");
+}
+
+async function usage() {
+  if (monitor().querySelectorAll("[data-row=shared-reset]").length !== 1 || !monitor().querySelector("meter"))
+    throw Error("Missing usage or repeated shared reset");
+  await click(monitor().querySelector("summary")!);
+  const text = monitor().querySelector("details")!.innerText;
+  if (!text.includes("0.0081") || !text.includes(ui("views.unreported"))) throw Error("Lost reported or missing cost");
+}
 
 async function inspect() {
   const draft = document.querySelector<HTMLTextAreaElement>("[data-region=dock] textarea")!;

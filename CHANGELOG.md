@@ -7,8 +7,12 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- Run a command from a session's Terminal, answer permission requests, send input, follow
+  output and stop the program. Open Machine from the status bar for load, programs and
+  storage. Costs and limits shows reported usage, amounts and reset times by account.
+  Record version 29 stores reported costs and needs a fresh home or a purge before use.
 - Task coverage now reports a failed dependency refresh even when an earlier scan still supplies
-  evidence. Record version 28 requires a fresh home or purging an incompatible one before use.
+  evidence.
 - Open a session's right-hand pane with Ctrl+Shift+E. Browse files and previews, compare
   changes with the copy's base, send selected lines and follow plans and artifacts by turn.
   The pane checks file contents and plan revisions and keeps browse pages out of the record.

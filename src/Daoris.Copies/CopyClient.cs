@@ -14,11 +14,14 @@ sealed class Attachment<T>(T value) : IDisposable
 public sealed record CopyRequest(string Repository, string Task, string Branch, bool Detached = false);
 public sealed record CandidateSource(string Commit, string Tree, string Head, string? Declaration);
 public sealed record CopyLease(string Id, string Repository, string Task, string Path, string? Branch, string Source, string Commit);
-public sealed record CopyUsage(long Bytes, long Budget);
+public sealed record CopyUsage(long Bytes, long Budget)
+{
+    public IReadOnlyList<CopyReturn> Returns { get; init; } = [];
+}
 public sealed record Inspection(bool Clean, string? Patch, string? Reason, string? PatchId = null);
 public sealed record LandResult(string State, string Head, string Commit, string Tree, string[] Paths, string? Reason = null,
     bool Resolved = false, string? Proof = null);
-public sealed record CopyReturn(string Id, string? Save, string[] AtRisk, string? Pending = null);
+public sealed record CopyReturn(string Id, string? Save, IReadOnlyList<string> AtRisk, string? Pending = null);
 public sealed class CopyRefusedException(string reason) : Exception(reason);
 
 /// <summary>Creation keys identify attempts across restarts. A return names only the occupant.

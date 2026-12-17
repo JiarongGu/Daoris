@@ -16,13 +16,13 @@ export const height = 720;
 
 export const homes = ["home", "empty", "sessions", "board", "task-open", "task-split", "task-steer",
   "task-output", "task-timeline", "task-landing", "task-proposal",
-  "dependencies", "preview", "missing", "codex-preview", "codex-incomplete",
+  "dependencies", "machine", "usage", "preview", "missing", "codex-preview", "codex-incomplete",
   "replay", "approval-replay"];
 export const states = [...homes, "navigation", "settings", "settings-conflict", "settings-rejected",
   "settings-accounts", "settings-roles", "account-menu",
   "settings-permissions", "settings-grants", "settings-history",
   "session", "turns", "stream", "queued", "refused", "exit", "stopped",
-  "inspect-file", "inspect-changes", "inspect-plan", "inspect-artifacts", "inspect-preview", "inspect-changed",
+  "inspect-file", "inspect-changes", "inspect-terminal", "inspect-plan", "inspect-artifacts", "inspect-preview", "inspect-changed",
   "hand-back", "hand-back-allowed", "hand-back-refused",
   "ask", "pending", "receipt", "denied", "reduced", "late", "expired", "limit", "probe", "evidence", "history", "restart", "retry"];
 

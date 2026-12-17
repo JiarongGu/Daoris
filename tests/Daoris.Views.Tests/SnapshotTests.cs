@@ -256,7 +256,7 @@ public sealed class SnapshotTests
     internal static (ViewService Views, Action<Message> Fold) Watch(FakeClock? clock = null, History? history = null)
     {
         var record = new List<(long Pos, Stored Message)>();
-        var views = new ViewService((_, _, through) => record.Where(row => row.Pos <= through));
+        var views = new ViewService((_, _, through) => record.Where(row => row.Pos <= through), clock);
         views.Watch.CaughtUp(0);
         long pos = 0;
         void Fold(Message message)

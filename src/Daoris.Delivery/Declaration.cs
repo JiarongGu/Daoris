@@ -1,5 +1,5 @@
-using System.Text;
 using System.Text.Json;
+using Daoris.Admission;
 using Daoris.Copies;
 
 namespace Daoris.Delivery;
@@ -14,24 +14,12 @@ public sealed record Check(string Name, string? Run, int Minutes, string? Role =
 
     internal string Key => JsonSerializer.Serialize(new[] { Name, Scope });
 
-    // Split at whitespace outside double quotes. Preserve an empty quoted argument.
-    internal string[] Arguments()
+    internal string[] Arguments() => ProgramRunner.Arguments(Run!) switch
     {
-        var words = new List<string>();
-        var word = new StringBuilder();
-        var quoted = false;
-        var started = false;
-        foreach (var c in Run!)
-        {
-            if (c == '"') { quoted = !quoted; started = true; }
-            else if (char.IsWhiteSpace(c) && !quoted) { if (started) words.Add(word.ToString()); word.Clear(); started = false; }
-            else { word.Append(c); started = true; }
-        }
-        if (quoted) throw new DeclarationRefused($"Unclosed quote in {Name}.");
-        if (started) words.Add(word.ToString());
-        if (words.Count == 0 || string.IsNullOrWhiteSpace(words[0])) throw new DeclarationRefused($"Name a program for {Name}.");
-        return [.. words];
-    }
+        null => throw new DeclarationRefused($"Unclosed quote in {Name}."),
+        [] => throw new DeclarationRefused($"Name a program for {Name}."),
+        var argv => argv,
+    };
 }
 
 sealed class DeclarationRefused(string message) : Exception(message);
