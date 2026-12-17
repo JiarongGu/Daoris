@@ -216,10 +216,11 @@ public sealed partial class RuntimeService
     /// A failed or exhausted recovery faults the service with <see cref="RestartRequired"/>.</summary>
     public async Task RunAsync(CancellationToken stopping = default)
     {
-        using var registration = stopping.Register(stop.Cancel);
-        stopping = stop.Token;
         try
         {
+            // Detachment can end the loop before the host stops. Retire its callback before cleanup disposes stop.
+            using var registration = stopping.Register(stop.Cancel);
+            stopping = stop.Token;
             lock (gate)
                 foreach (var (id, life) in living) Begin(id, life);
             while (await handle.ReadAsync(stopping).ConfigureAwait(false) is { } read)
