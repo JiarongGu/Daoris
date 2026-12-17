@@ -15,7 +15,7 @@ export function settingsEditor(actions: Actions, invoke: Invoke, screen: () => S
       permissions = { permissionRole: current?.permissions?.role ?? "", requestKind: current?.permissions?.request?.kind };
     return actions.run("settings", version(), "read", { ...target, ...permissions }, reply => {
       if (!reply.refusal && reply.settings) install(reply.settings);
-    });
+    }, "independent");
   }
   function edit(patch?: Partial<Draft>) {
     const busy = actions.busy("settings", "write");
@@ -27,7 +27,7 @@ export function settingsEditor(actions: Actions, invoke: Invoke, screen: () => S
       if (!reply.refusal && draft === actions.draft("settings")) actions.edit("settings");
       // A stale refusal can arrive before the file watch. Refresh after every settled save.
       void inspect();
-    });
+    }, "independent");
   }
   // Each visible role and the draft have independent, replaceable reads.
   async function casting(version: number, scope: string, workspace: string | undefined, value: RoleCast) {

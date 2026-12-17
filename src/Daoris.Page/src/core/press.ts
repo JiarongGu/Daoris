@@ -26,6 +26,7 @@ export type Operation = {
   request: PressRequest;
   draft: Draft;
   reply?: PressReply;
+  lifetime: "row" | "independent";
   settled?: (reply: PressReply) => void;
   nextRead?: ReadReport;
   destination?: string | null;
@@ -152,9 +153,7 @@ export class Actions {
     const live = cards && new Map(cards.map(card => [askRow(card), card.version]));
     for (const op of this.operations.values()) {
       const { row, verb, version, operationId } = op.request;
-      if (op.absent === "replaced") continue;
-      // An independent request owns its reply across changes to the visible rows.
-      if (op.settled) continue;
+      if (op.absent === "replaced" || op.lifetime === "independent") continue;
       if (row.startsWith("ask/")) {
         if (live && live.get(row) !== version) this.replace(op);
       } else if (rows) {
@@ -180,7 +179,8 @@ export class Actions {
     const action = this.operation(row, verb);
     return !!action && !definite(action.reply);
   }
-  async run(row: string, version: number, verb: string, payload?: unknown, settled?: Operation["settled"]) {
+  async run(row: string, version: number, verb: string, payload?: unknown, settled?: Operation["settled"],
+    lifetime: Operation["lifetime"] = "row") {
     // Selection belongs to the window. A late receipt for a previous place
     // must neither hold up the next visit nor offer a retry back to it.
     if (verb === "select") for (const op of this.operations.values())
@@ -202,7 +202,7 @@ export class Actions {
     const draft = this.draft(row);
     const request = { row, version, verb, payload: payload ?? (["start", "send", "preview"].includes(verb) ? draft : undefined),
       operationId: crypto.randomUUID() };
-    const op = { request, draft, settled };
+    const op = { request, draft, settled, lifetime };
     this.operations.set(request.operationId, op);
     return this.submit(op);
   }
