@@ -13,6 +13,38 @@ namespace Daoris.Views.Tests;
 public sealed class SnapshotTests
 {
     [Fact]
+    public void Home_opens_another_page_of_edges_or_evidence_without_shipping_the_whole_fold()
+    {
+        var (views, fold) = Watch();
+        var repos = new[] { new Repository("app", "/work/app", "main", null), new Repository("lib", "/work/lib", "main", null) };
+        fold(new(ConfigurationService.Loaded, "settings") { Body = JsonSerializer.Serialize(new { repositories = repos }, Messages.Json) });
+        var keys = Enumerable.Range(0, 31).Select(i => "key" + i).ToArray();
+        var scans = repos.Select(repository => new
+        {
+            repository, coverage = new { repo = repository.Name, commit = "tip", unreadable = Array.Empty<object>(), notes = Array.Empty<object>() },
+            declaration = new { kinds = Array.Empty<string>() },
+            files = keys.Select(path => new { path, reader = "declared", blob = "blob", found = keys.Select(key => new
+                { side = repository.Name == "lib" ? "provides" : "consumes", surface = new { kind = "api", key }, line = 1 }) }),
+        });
+        fold(new("map.scanned@1", "map") { Body = JsonSerializer.Serialize(scans, Messages.Json) });
+        Row[] Edges(string id, int page)
+        {
+            var request = JsonSerializer.Deserialize<OpenRequest>(JsonSerializer.Serialize(new
+                { place = "home", pages = new Dictionary<string, int> { [id] = page } }), Messages.Json)!;
+            return [.. views.Open(request).Rows.Where(r => r.Dependency?.Edge.Consumer == "app" && r.Text == "lib")];
+        }
+        var first = Edges("map/app", 0);
+        Assert.InRange(first.Length, 1, keys.Length - 1);
+        Assert.Equal(keys.Order(), first.Concat(Edges("map/app", 1)).Select(r => r.Dependency!.Edge.Surface.Key).Order());
+        var locations = first[0].Dependency!.Consumed;
+        Assert.InRange(locations.Count, 1, keys.Length - 1);
+        var second = Edges(first[0].Id, 1).Single(row => row.Id == first[0].Id).Dependency!;
+        Assert.Equal(keys.Order(), locations.Concat(second.Consumed).Select(l => l.Path).Order());
+        Assert.Equal(locations.Count, first[0].Dependency!.Provided.Count);
+        Assert.Contains("reject", first[0].Acts);
+    }
+
+    [Fact]
     public void Home_shows_pending_registrations_and_a_correction_on_both_ends_until_deregistration()
     {
         var (views, fold) = Watch();
@@ -42,7 +74,7 @@ public sealed class SnapshotTests
             {"repository":"lib","folder":"/work","branch":"main","title":"Task","brief":"fix it","role":"builder"}
             """ });
         fold(new("task.staffing@1", "a") { Re = 7 });
-        fold(new("task.checking@1", "a") { Body = "42", Attrs = Attrs.None.With("affected", Value.List(["lib"])) });
+        fold(new("task.checking@1", "a") { Body = "42", Attrs = Attrs.None.With("affected", Value.List(["lib"])).With("coverage", "not analysed") });
         object Scope(string scope) => new { name = "review", role = "critic", minutes = 10, scope };
         fold(new("delivery.candidate@1", "a") { Re = 7, Body = JsonSerializer.Serialize(new
             { commit = "abc", tree = "def", head = "h", checks = new[] { Scope("wide"), Scope("close") }, tries = 2 }) });
@@ -71,7 +103,7 @@ public sealed class SnapshotTests
             """ });
         fold(new("task.staffing@1", "a") { Re = 7 });
         fold(new("task.claimed@1", "a") { Body = "42" });
-        fold(new("task.checking@1", "a") { Body = "42", Attrs = Attrs.None.With("affected", Value.List(["lib"])) });
+        fold(new("task.checking@1", "a") { Body = "42", Attrs = Attrs.None.With("affected", Value.List(["lib"])).With("coverage", "not analysed") });
         fold(new("delivery.candidate@1", "a") { Re = 7, Body = """
             {"commit":"abc","tree":"def","head":"xyz","checks":[{"name":"测试","run":"tool","minutes":15}],"tries":3}
             """ });
@@ -104,7 +136,7 @@ public sealed class SnapshotTests
             {"repository":"lib","folder":"/work","branch":"main","title":"Task","brief":"fix it","role":"builder"}
             """ });
         fold(new("task.staffing@1", "a") { Re = 7 });
-        fold(new("task.checking@1", "a") { Body = "42", Attrs = Attrs.None.With("affected", Value.List(["lib"])) });
+        fold(new("task.checking@1", "a") { Body = "42", Attrs = Attrs.None.With("affected", Value.List(["lib"])).With("coverage", "not analysed") });
         fold(new("delivery.candidate@1", "a") { Re = 7, Body = """
             {"commit":"abc","tree":"tree","head":"tip","checks":[{"name":"unit","run":"verify","minutes":1}],"tries":3}
             """ });

@@ -7,6 +7,50 @@ public class ReaderTests
     static readonly string[] Kinds = [.. RepositoryMap.StarterKinds, "asset"];
 
     [Fact]
+    public void Aliases_consume_the_target_at_the_alias_line_including_scoped_packages()
+    {
+        Assert.Equal(["consumes package npm/other@2", "consumes package npm/@team/lib@3", "consumes package npm/@team/core@3"],
+            Read("package.json", """
+                {"dependencies":{
+                "kit":"npm:other@1"},"devDependencies":{
+                "web":"npm:@team/lib@^3","db":"npm:@team/core"}}
+                """));
+        Assert.Throws<Unreadable>(() => Read("package.json", """{"dependencies":{"kit":"npm:"}}"""));
+    }
+
+    [Fact]
+    public void A_self_provider_leaves_the_external_candidates_to_the_matcher()
+    {
+        Half Offer(string repo) => new(Side.Provides, new("api", "shop"), new(repo, "openapi.yml", 1, "tip", "blob", "openapi"));
+        var use = Offer("app") with { Side = Side.Consumes };
+        Assert.Empty(Matcher.Match([use, Offer("app")]).Unmatched);
+        Assert.Equal("one", Assert.Single(Matcher.Match([use, Offer("app"), Offer("one")]).Edges).Key.Provider);
+        var result = Matcher.Match([use, Offer("app"), Offer("one"), Offer("two")]);
+        Assert.Empty(result.Edges);
+        Assert.Equal(["one", "two"], Assert.Single(result.Ambiguous).Candidates);
+    }
+
+    [Theory]
+    [InlineData("kit")]
+    [InlineData("npm/")]
+    [InlineData("/kit")]
+    [InlineData("@scope/kit")]
+    public void A_declared_package_needs_an_ecosystem_and_a_name(string key)
+    {
+        var error = Assert.Throws<Unreadable>(() => Read("daoris.json",
+            $$"""{"provides":[{"kind":"Package","key":"{{key}}"}]}"""));
+        Assert.Contains("ecosystem", error.Message);
+    }
+
+    [Fact]
+    public void Double_quoted_yaml_decodes_keys_and_scalars_before_matching()
+    {
+        Assert.Equal(["consumes infra image/web@3"], Read("compose.yml", "\"serv\\u0069ces\":\n  app:\n    image: \"w\\x65b:2\""));
+        Assert.Equal(["provides api A \"B\" # 测@2"], Read("openapi.yaml", "info:\n  title: \"A \\\"B\\\" # \\U00006D4B\" # note"));
+        Assert.Throws<Unreadable>(() => Read("openapi.yaml", "info:\n  title: \"\\q\""));
+    }
+
+    [Fact]
     public void Locations_follow_JSON_properties_even_after_a_nested_namesake_and_through_escapes()
     {
         Assert.Equal(["provides package npm/right@3", "consumes package npm/a@5"],
@@ -104,7 +148,7 @@ public class ReaderTests
     [Fact]
     public void A_spec_with_no_title_is_unreadable()
     {
-        Assert.Contains("title", Assert.Throws<Unreadable>(() => Readers.Read("openapi.yaml", "openapi: 3.0.3\npaths: {}\n", Kinds)).Message);
+        Assert.Contains("info.title", Assert.Throws<Unreadable>(() => Read("openapi.yaml", "openapi: 3.0.3\ninfo:\n  version: 1\n")).Message);
     }
 
     [Fact]

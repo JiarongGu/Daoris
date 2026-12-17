@@ -1,4 +1,3 @@
-using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -19,7 +18,18 @@ public sealed class MapTests : IAsyncLifetime
     readonly FakeClock clock = new();
     readonly MemoryFiles files = new();
     readonly CancellationToken ct = Patience.Token;
-    readonly SqliteStore record = new(":memory:");
+    sealed class Record : CommitStore
+    {
+        sealed class Busy() : Exception("record busy");
+        public Func<Message, bool>? Block;
+        public override bool IsTransient(Exception failure) => failure is Busy || base.IsTransient(failure);
+        public override void Commit(Changes changes)
+        {
+            if (changes.Messages.Any(m => Block?.Invoke(m.Message) == true)) throw new Busy();
+            base.Commit(changes);
+        }
+    }
+    readonly Record record = new();
     readonly Services services = new(HalService.Member, ConfigurationService.Member, MapService.Member, WindowAsks.Member);
     Microkernel bus = null!;
     Handle window = null!, map = null!;
@@ -39,34 +49,37 @@ public sealed class MapTests : IAsyncLifetime
         await files.WriteWholeAsync(file, bytes, ct);
     }
 
-    // Build loose Git objects in the in-memory tree. The checkout deliberately disagrees.
+    // The stand-in serves Git's output by id. Only the ref lives in the watched folder.
     async Task<string> Commit(string name, params (string Path, string Text)[] entries)
     {
-        var git = $"/work/{name}/.git";
-        async Task<string> Save(string type, byte[] content)
+        async Task<string> Save(string text)
         {
-            byte[] data = [.. Encoding.UTF8.GetBytes($"{type} {content.Length}\0"), .. content];
+            var data = Encoding.UTF8.GetBytes(text);
             var id = Convert.ToHexStringLower(SHA1.HashData(data));
-            using var stream = new MemoryStream();
-            using (var deflate = new ZLibStream(stream, CompressionLevel.Fastest, leaveOpen: true)) deflate.Write(data);
-            await Put($"{git}/objects/{id[..2]}/{id[2..]}", stream.ToArray());
+            await Put($"/work/objects/{id}", data);
             return id;
         }
-        async Task<string> Tree(string prefix)
-        {
-            var data = new List<byte>();
-            foreach (var group in entries.Where(f => f.Path.StartsWith(prefix)).GroupBy(f => f.Path[prefix.Length..].Split('/')[0]))
-            {
-                var folder = group.First().Path != prefix + group.Key;
-                var id = folder ? await Tree(prefix + group.Key + "/") : await Save("blob", Encoding.UTF8.GetBytes(group.Single().Text));
-                data.AddRange(Encoding.UTF8.GetBytes((folder ? "40000 " : "100644 ") + group.Key + "\0"));
-                data.AddRange(Convert.FromHexString(id));
-            }
-            return await Save("tree", [.. data]);
-        }
-        var commit = await Save("commit", Encoding.UTF8.GetBytes($"tree {await Tree("")}\n\nsample\n"));
-        await Put($"{git}/refs/heads/release", Encoding.UTF8.GetBytes(commit + "\n"));
+        var tree = new StringBuilder();
+        foreach (var (path, text) in entries) tree.Append($"100644 blob {await Save(text)}\t{path}\0");
+        var commit = await Save(tree.ToString());
+        await Put($"/work/{name}/.git/refs/heads/release", Encoding.UTF8.GetBytes(commit + "\n"));
         return commit;
+    }
+
+    async Task<int> Git(ProgramIo io, CancellationToken killed)
+    {
+        var args = io.Arguments.ToArray();
+        while (args[0] == "-c") args = args[2..];
+        if (args[0] == "check-ref-format") return 0;
+        var path = args switch
+        {
+            ["rev-parse", .., "refs/heads/release^{commit}"] => $"{io.WorkingFolder.Text}/.git/refs/heads/release",
+            ["ls-tree" or "cat-file", .., var id] => "/work/objects/" + id,
+            _ => throw new InvalidOperationException(string.Join(" ", args)),
+        };
+        if (await files.ReadAsync(FilePath.Parse(path), killed) is not { } data) return 1;
+        await io.Output.WriteAsync(data, killed);
+        return 0;
     }
 
     public async Task InitializeAsync()
@@ -77,11 +90,13 @@ public sealed class MapTests : IAsyncLifetime
             await Put($"{Home}/settings/repositories/{name}.json", JsonSerializer.SerializeToUtf8Bytes(
                 new { version = 1, repositoryFolder = "/work/" + name, mainLine = "release", workspace }));
             await Put($"/work/{name}/daoris.json", "{}"u8.ToArray());
+            await files.CreateFolderAsync(FilePath.Parse($"/work/{name}/.git"));
         }
         await Put($"{Home}/settings/machine.json", """
             {"version":1,"defaults":{"harness":"restricted","cast":{"provider":"fake"}},"doors":{
-             "read_dependencies":{"is":"tool","kind":"act.read_dependencies@1"}},
-             "roles":{"reader":{"doors":{"read_dependencies":"allow"}},"guest":{"doors":{"read_dependencies":false}}}}
+             "read_dependencies":{"is":"tool","kind":"act.read_dependencies@1"},
+             "refresh_dependencies":{"is":"tool","kind":"act.refresh_dependencies@1"}},
+             "roles":{"reader":{"doors":{"read_dependencies":"allow","refresh_dependencies":"allow"}},"guest":{"doors":{"read_dependencies":false}}}}
             """u8.ToArray());
         await Commit("lib", ("package.json", Kit), ("daoris.json", Tiles));
         await Commit("away", ("package.json", Kit));
@@ -92,7 +107,9 @@ public sealed class MapTests : IAsyncLifetime
         var members = services.Attach(bus);
         window = members["window"];
         map = members["map"];
-        var hal = await HalService.OpenAsync(members["hal"], files, new FakeProcesses(files), null, 2, FakeClock.Lease, clock, ct);
+        var programs = new FakeProcesses(files);
+        programs.Register("git", Git);
+        var hal = await HalService.OpenAsync(members["hal"], files, programs, null, 2, FakeClock.Lease, clock, ct);
         running = [hal.RunAsync()];
         var config = await ConfigurationService.OpenAsync(members["config"], services, Home, FakeClock.Lease, clock, ct);
         running = [.. running, config.RunAsync()];
@@ -152,7 +169,7 @@ public sealed class MapTests : IAsyncLifetime
         Assert.Equal("bad/package.json", Assert.Single(List(coverage, "unreadable")).GetProperty("path").GetString());
         Assert.Single(List(coverage, "notes"));
         Assert.Contains("release", (await Report("lost")).GetProperty("coverage").GetProperty("failure").GetString());
-        Assert.DoesNotContain(record.Broadcasts(0, long.MaxValue), m => m.Kind == HalProtocol.Start);
+        Assert.Contains(record.Broadcasts(0, long.MaxValue), m => m.Kind == HalProtocol.Start);
         var brief = await Ask("read_dependencies", new { repository = "app", brief = "Change tiles." });
         Assert.Equal(["app", "lib"], List(brief, "affected").Select(x => x.GetString()));
         Assert.Equal("tiles", Assert.Single(List(brief, "surfaces")).GetProperty("key").GetString());
@@ -167,7 +184,7 @@ public sealed class MapTests : IAsyncLifetime
         var reads = new System.Collections.Concurrent.ConcurrentQueue<string>();
         files.ReadFile += path =>
         {
-            if (path.Text.StartsWith("/work/lib/.git/")) reads.Enqueue(path.Text);
+            reads.Enqueue(path.Text);
         };
         await Refresh("lib");
         Assert.Equal(2, libTips); // one startup batch after subscribing and one requested refresh
@@ -191,7 +208,7 @@ public sealed class MapTests : IAsyncLifetime
         var kept = Assert.Single(List(report, "uses"));
         Assert.Equal(commit, Assert.Single(List(kept, "provided")).GetProperty("commit").GetString());
         Assert.Contains(List(report.GetProperty("coverage"), "unreadable"), f => f.GetProperty("path").GetString() == "daoris.json");
-        lock (reads) Assert.DoesNotContain(reads, p => p.EndsWith(blob[2..]));
+        lock (reads) Assert.DoesNotContain(reads, p => p.EndsWith(blob));
         await Commit("app", ("daoris.json", """{"map":{"kinds":42,"exclude":["nested"]}}"""), ("nested/package.json", Kit));
         await Refresh();
         Assert.Empty(List(await Report(), "uses"));
@@ -217,11 +234,11 @@ public sealed class MapTests : IAsyncLifetime
         await Refresh();
         var blocked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var faults = 0;
-        files.ReadFile += path =>
+        record.Block = message =>
         {
-            if (path.Text != "/work/app/.git/refs/heads/release" || Interlocked.Increment(ref faults) > 2) return;
+            if (message.Kind != HalProtocol.Stat || message.Subject != "/work/app/.git" || Interlocked.Increment(ref faults) > 2) return false;
             blocked.TrySetResult();
-            throw new FileFault(FileFaultKind.Busy, path, "busy");
+            return true;
         };
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var first = window.CallAsync(new(MapService.Refresh, "app")
@@ -269,17 +286,108 @@ public sealed class MapTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_failed_watch_marks_evidence_until_the_retry_covers_the_gap()
+    {
+        await Refresh();
+        await map.DisposeAsync();
+        await serving.WaitAsync(ct);
+        record.Block = m => m.Kind == HalProtocol.OpenWatch && m.Subject == "/work/app/.git";
+        map = bus.Attach(map.Consumer);
+        await Start();
+        var reply = (await Call("refresh_dependencies", new { repository = "app" })).Reply!.Message;
+        Assert.Equal(Refused, reply.Kind);
+        var report = await Report();
+        var failure = report.GetProperty("coverage").GetProperty("failure").GetString();
+        Assert.Contains("watch", failure, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("busy", failure, StringComparison.OrdinalIgnoreCase);
+        Assert.All(List(report, "uses"), edge => Assert.True(edge.GetProperty("stale").GetBoolean()));
+        var tip = await Commit("app", ("package.json", App));
+        record.Block = null;
+        var retry = clock.Now.AddSeconds(5);
+        await clock.UntilWaiting(retry, ct);
+        clock.Now = retry;
+        while (!(await window.ReadAsync().WaitAsync(ct))!.Message.Message.Body.Contains(tip)) { }
+        var recovered = await Report();
+        Assert.Null(recovered.GetProperty("coverage").GetProperty("failure").GetString());
+        Assert.False(Assert.Single(List(recovered, "uses")).GetProperty("stale").GetBoolean());
+    }
+
+    [Fact]
+    public async Task A_refresh_waiting_through_a_workspace_move_cannot_read_the_new_registration()
+    {
+        await Refresh();
+        await using var reader = await Agent("reader");
+        record.Block = m => m.Kind == HalProtocol.Stat && m.Subject == "/work/app/.git";
+        var refresh = Call("refresh_dependencies", new { repository = "app" }, reader);
+        await clock.UntilWaiting(clock.Now.AddMilliseconds(100), ct);
+        record.Block = null;
+        await Put($"{Home}/settings/repositories/app.json", """
+            {"version":1,"repositoryFolder":"/work/app","mainLine":"release","workspace":"other"}
+            """u8.ToArray());
+        var answer = (await refresh).Reply!.Message;
+        Assert.Equal(Refused, answer.Kind);
+        Assert.Contains("workspace", answer.Text);
+        Assert.Contains("away", List(await Report(), "others").Select(r => r.GetString()));
+    }
+
+    [Fact]
+    public async Task An_oversize_blob_is_unreadable_and_the_next_blob_still_arrives()
+    {
+        await Commit("app", ("large/package.json", App + new string(' ', 4 << 20)), ("small/package.json", App));
+        var coverage = await Refresh();
+        Assert.Equal(1, coverage.GetProperty("readers").GetProperty("npm").GetInt32());
+        var problem = Assert.Single(List(coverage, "unreadable"));
+        Assert.Equal("large/package.json", problem.GetProperty("path").GetString());
+        Assert.Contains("limit", problem.GetProperty("why").GetString());
+    }
+
+    [Fact]
+    public async Task The_correction_door_refuses_an_unqualified_package_with_a_reason()
+    {
+        var answer = (await Call("correct_dependency", new { repository = "app", provider = "lib", kind = "package",
+            key = "kit", action = "add", reason = "contract" })).Reply!.Message;
+        Assert.Equal(Refused, answer.Kind);
+        Assert.Contains("ecosystem", answer.Text);
+    }
+
+    [Fact]
+    public async Task A_report_pages_edges_and_locations_without_losing_selection_or_correction_targets()
+    {
+        var keys = Enumerable.Range(1, 31).Select(i => "item" + i).ToArray();
+        var manifest = JsonSerializer.Serialize(new { dependencies = keys.ToDictionary(key => key, _ => "*") });
+        await Commit("lib", [.. keys.Select(key => ($"{key}/package.json", JsonSerializer.Serialize(new { name = key })))]);
+        await Commit("app", [.. keys.Select(key => ($"{key}/package.json", manifest))]);
+        await Refresh("lib");
+        await Refresh();
+        var first = List(await Report(), "uses");
+        Assert.InRange(first.Length, 1, keys.Length - 1);
+        var second = await Ask("read_dependencies", new { repository = "app", page = 1, brief = "npm/item1" });
+        var rest = List(second, "uses");
+        string Key(JsonElement e) => e.GetProperty("key").GetProperty("surface").GetProperty("key").GetString()!;
+        Assert.Equal(keys.Select(k => "npm/" + k).Order(), first.Concat(rest).Select(Key).Order());
+        Assert.Equal(["app", "lib"], List(second, "affected").Select(n => n.GetString()));
+        var more = await Ask("read_dependencies", new { repository = "app", locationPage = 1 });
+        var locations = List(first[0], "consumed");
+        Assert.InRange(locations.Length, 1, keys.Length - 1);
+        Assert.Equal(keys.Length, locations.Concat(List(List(more, "uses")[0], "consumed"))
+            .Select(l => l.GetProperty("path").GetString()).Distinct().Count());
+        await Ask("correct_dependency", new { repository = "app", provider = "lib", kind = "package",
+            key = Key(rest[0]), action = "pin", reason = "contract" });
+    }
+
+    async Task<Handle> Agent(string role, string workspace = "garden")
+    {
+        var answer = await window.CallAsync(new(ConfigurationService.Prepare, role)
+        {
+            Request = true, Deadline = clock.Now + FakeClock.Lease,
+            Attrs = Attrs.None.With("role", role).With("attempt", 1).With("session", role + workspace).With("repository", "app").With("workspace", workspace),
+        }, cancel: ct);
+        return bus.Attach(Given.FromBody(answer.Reply!.Message.Body).Consumer!.Value);
+    }
+
+    [Fact]
     public async Task The_gate_scope_and_schema_apply_even_to_direct_calls()
     {
-        async Task<Handle> Agent(string role, string workspace = "garden")
-        {
-            var answer = await window.CallAsync(new(ConfigurationService.Prepare, role)
-            {
-                Request = true, Deadline = clock.Now + FakeClock.Lease,
-                Attrs = Attrs.None.With("role", role).With("attempt", 1).With("session", role + workspace).With("repository", "app").With("workspace", workspace),
-            }, cancel: ct);
-            return bus.Attach(Given.FromBody(answer.Reply!.Message.Body).Consumer!.Value);
-        }
         await using var guest = await Agent("guest");
         await using var reader = await Agent("reader");
         await using var outside = await Agent("reader", "other");

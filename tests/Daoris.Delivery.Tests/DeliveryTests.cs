@@ -429,12 +429,18 @@ public sealed class DeliveryTests : IAsyncLifetime
         }
     }
 
-    [Fact]
-    public async Task A_reader_sees_finished_checks_even_when_the_proofs_were_requested_together()
+    [Theory]
+    [InlineData("not analysed", "not analysed")]
+    [InlineData("analysed", "analysed, none found")]
+    public async Task A_reader_sees_coverage_and_finished_checks_even_when_proofs_were_requested_together(string coverage, string expected)
     {
         programs.Register("verify", (_, _) => Task.FromResult(0));
         await work.DeclareAndJoinAsync("readings", [DeliveryService.Reading], false, Until);
-        await Submit(11);
+        var requestBody = Request(11, "1");
+        var source = JsonSerializer.Deserialize<Dictionary<string, string>>(requestBody.Body)!;
+        source["coverage"] = coverage;
+        var accepted = await work.CallAsync(requestBody with { Body = JsonSerializer.Serialize(source) }, cancel: Until);
+        Assert.Equal("delivery.accepted@1", accepted.Reply?.Message.Kind);
         await Pin("""{"checks":[{"name":"unit","run":"verify"},{"name":"design","role":"critic"}]}""");
         var first = await Take(CopiesService.Proof);
         var second = await Take(CopiesService.Proof);
@@ -446,6 +452,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         await Answer(read, new CopyLease("reader", "/work", "1", "/agent-home/copies/reader", null, "daoris/1", "abc"));
         var request = await Reading();
         Assert.Contains("unit: passed", request.Brief);
+        Assert.Contains("Dependency coverage: " + expected, request.Brief);
         await Report(11, request, "reader");
         Assert.Equal("readyToLand", (await Fact()).Body);
     }

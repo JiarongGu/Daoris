@@ -987,7 +987,7 @@ public sealed class BoardTests : IAsyncLifetime
     {
         var start = await Take(runtime, Start);
         var m = start.Message.Message;
-        Assert.Equal(brief, m.Body);
+        Assert.Equal(brief, m.Body.Split("\n\nDependency coverage: ")[0]);
         Assert.Equal([$"/agent-home/copies/{lease}", role, "lib", lease],
             new[] { "folder", "role", "repository", "lease" }.Select(k => (m.Attrs[k] as Value.Text)?.V));
         return start;
@@ -1033,8 +1033,10 @@ public sealed class BoardTests : IAsyncLifetime
         return proof.Message.Message;
     }
 
-    [Fact]
-    public async Task Work_and_the_submission_name_affected_repositories_from_the_same_map()
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("other", false)]
+    public async Task Work_and_the_submission_name_only_neighbours_in_the_task_workspace(string? workspace, bool visible)
     {
         await config.SendAdmittedAsync(new(ConfigurationService.Loaded, "settings")
         {
@@ -1050,14 +1052,43 @@ public sealed class BoardTests : IAsyncLifetime
                  "reason":"shared contract","by":"person"}
                 """,
         });
-        var task = await Open();
+        var task = workspace is null ? await Open() : (await Ask("open", new
+        {
+            repository = "lib", workspace, folder = "/work", branch = "line", title = "Repair", brief = Brief, role = "maker",
+        })).GetProperty("id").GetString()!;
         var holder = await Staff(task, "used");
         await Ask("status", new { task, status = "done" });
         await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
         var submission = JsonElement.Parse((await Accept(task)).Body);
         var item = await Ask("status", new { task });
         foreach (var value in new[] { item, submission })
-            Assert.Equal(["lib", "client"], value.GetProperty("affected").EnumerateArray().Select(a => a.GetString()));
+        {
+            Assert.Equal(visible ? ["lib", "client"] : ["lib"], value.GetProperty("affected").EnumerateArray().Select(a => a.GetString()));
+            Assert.Equal("not analysed", value.GetProperty("coverage").GetString());
+        }
+        var start = store.Broadcasts(0, long.MaxValue).Single(r => r.Kind == Start);
+        var brief = store.Get(start.Seq)!.Message.Body;
+        Assert.Contains("not analysed", brief);
+        Assert.Equal(visible, brief.Contains("client"));
+    }
+
+    [Fact]
+    public async Task A_completed_empty_scan_between_opening_and_staffing_reaches_builder_and_submission()
+    {
+        var repository = new Repository("lib", "/work", "line", null);
+        await config.SendAdmittedAsync(new(ConfigurationService.Loaded, "settings")
+            { Body = JsonSerializer.Serialize(new { repositories = new[] { repository } }, Wire) });
+        var task = await Open();
+        var snapshot = new { repository, coverage = new { repo = "lib", commit = "tip" },
+            declaration = new { kinds = Array.Empty<string>() }, files = Array.Empty<object>() };
+        await map.SendAdmittedAsync(new("map.scanned@1", "map") { Body = JsonSerializer.Serialize(new[] { snapshot }, Wire) });
+        var holder = await Staff(task, "used");
+        var start = store.Broadcasts(0, long.MaxValue).Single(r => r.Kind == Start);
+        Assert.Contains("analysed, none found", store.Get(start.Seq)!.Message.Body);
+        await Ask("status", new { task, status = "done" });
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
+        var submission = JsonElement.Parse((await Accept(task)).Body);
+        Assert.Equal("analysed", submission.GetProperty("coverage").GetString());
     }
 
     async Task Pass(string task)

@@ -687,7 +687,11 @@ for (const lang of ["en", "zh-Hans"]) {
   test(lang + " Dependencies names the other side, shows evidence and keeps unanalysed distinct", async () => {
     const store = fixture("dependencies", f => f());
     await store.open({ place: "home" });
+    const rows = store.read().rows;
+    Object.assign(rows.get("map/garden")!.dependencies!, { page: 0, pages: 2 });
+    Object.assign(rows.get("map/edge")!.dependency!, { locationPage: 1, locationPages: 2 });
     const home = await render(store, lang);
+    for (const word of zh ? ["上一页", "下一页"] : ["Previous", "Next"]) assert.ok(home.includes(word), word);
     for (const word of ["garden", "seeds", "npm/seed-kit", "package.json", "a12b345", "keep {raw}",
       ...(zh ? ["依赖关系", "使用的仓库", "使用此仓库的仓库", "尚未分析", "已固定", "更正历史", "刷新"]
         : ["Dependencies", "Uses", "Used by", "Not analysed", "Pinned", "Correction history", "Refresh"])])

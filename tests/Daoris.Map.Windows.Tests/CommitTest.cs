@@ -38,6 +38,7 @@ public sealed class CommitTest
         Directory.CreateDirectory(scratch.Sub("source/app"));
         await Git("init", "-b", "main");
         await File.WriteAllTextAsync(scratch.Sub("source/daoris.json"), "{}", ct);
+        await File.WriteAllTextAsync(scratch.Sub("source/package.json"), "{}" + new string(' ', 4 << 20), ct);
         var manifest = scratch.Sub("source/app/package.json");
         var padding = new string('a', 1024);
         await File.WriteAllTextAsync(manifest, $$$"""
@@ -76,14 +77,21 @@ public sealed class CommitTest
                 Assert.True(answer.Reply?.Message.Kind == Done, answer.Reply?.Message.Text);
                 return JsonElement.Parse(answer.Reply!.Message.Text!);
             }
-            await Ask("refresh_dependencies");
+            var coverage = await Ask("refresh_dependencies");
+            var large = Assert.Single(coverage.GetProperty("unreadable").EnumerateArray());
+            Assert.Equal("package.json", large.GetProperty("path").GetString());
+            Assert.Contains("limit", large.GetProperty("why").GetString());
             var half = Assert.Single((await Ask("read_dependencies")).GetProperty("unmatched").EnumerateArray());
             Assert.Equal("npm/kept", half.GetProperty("surface").GetProperty("key").GetString());
             var proof = half.GetProperty("evidence");
             Assert.Equal(tip, proof.GetProperty("commit").GetString());
             Assert.Equal("app/package.json", proof.GetProperty("path").GetString());
             Assert.Equal(2, proof.GetProperty("line").GetInt32());
-            Assert.DoesNotContain(record.Broadcasts(0, long.MaxValue), row => row.Kind == HalProtocol.Start);
+            var commands = record.Broadcasts(0, long.MaxValue).Where(row => row.Kind == HalProtocol.Start)
+                .Select(row => record.Get(row.Seq)!.Message).ToArray();
+            Assert.All(commands, command => Assert.Equal("git", command.Subject));
+            foreach (var name in new[] { "rev-parse", "ls-tree", "cat-file" })
+                Assert.Contains(commands, command => ((Value.Texts)command.Attrs["args"]!).V.Contains(name));
         }
         finally
         {
