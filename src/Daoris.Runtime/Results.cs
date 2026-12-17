@@ -9,7 +9,7 @@ public sealed partial class RuntimeService
     public const string Results = "results";
 
     /// <summary>A fact as it is written: an act's result longer than the policy holds whole kept whole in a file through the runtime's lease, its entry
-    /// holding its head and the path or the reason the write failed. Other facts pass through unchanged.</summary>
+    /// holding its head, path and blob ID or the reason it could not be kept. Other facts pass through unchanged.</summary>
     async Task<SessionFact> Kept(SessionFact fact)
     {
         if (fact is not SessionFact.ActEnded { Result: var result } ended || result.Text.Length <= policy.Whole) return fact;
@@ -17,11 +17,13 @@ public sealed partial class RuntimeService
         var head = result.Head(policy.Whole);
         try
         {
+            var bytes = Encoding.UTF8.GetBytes(result.Text);
+            var blob = await resultBlob(bytes, writes.Deadline, stop.Token).ConfigureAwait(false);
             await results.CreateFolderAsync(ended.Session).ConfigureAwait(false);
-            await results.WriteWholeAsync(path, Encoding.UTF8.GetBytes(result.Text)).ConfigureAwait(false);
-            return ended with { Result = head with { Kept = $"{Results}/{path}" } };
+            await results.WriteWholeAsync(path, bytes).ConfigureAwait(false);
+            return ended with { Result = head with { Kept = $"{Results}/{path}", Blob = blob } };
         }
-        catch (HalFault fault)
+        catch (Exception fault) when (fault is HalFault or IOException)
         {
             return ended with { Result = head with { NotKept = fault.Message } };
         }

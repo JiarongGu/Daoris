@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using Daoris.Desktop.Tests;
 using Daoris.Host;
 using Microsoft.Web.WebView2.WinForms;
@@ -9,11 +10,13 @@ namespace Daoris.Desktop.E2E.Tests;
 
 public sealed class WindowTests : DesktopFixture
 {
-    [Fact]
-    public async Task The_session_shortcut_opens_a_local_file_and_escape_restores_the_trigger()
+    [Theory]
+    [InlineData("inspect")]
+    [InlineData("previous")]
+    public async Task Keyboard_inspection_keeps_focus_and_never_pages_back_into_changed_evidence(string scenario)
     {
         await Seed();
-        using var child = Start("dotnet", typeof(WindowTests).Assembly.Location, "inspect");
+        using var child = Start("dotnet", typeof(WindowTests).Assembly.Location, scenario);
         await Passed(child);
     }
 
@@ -110,13 +113,15 @@ public sealed class WindowTests : DesktopFixture
         if (!profile.Folder.StartsWith(Path.Combine(Root(), "_fixtures") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return (2, null);
         bool verified = false, opened = false, reported = false;
         Process? browser = null;
-        if (args is not ["fault"]) Application.Idle += Inspect;
         var machine = new Machine();
-        if (args is ["inspect"])
+        var calendar = Hal.FilePath.Parse("/work/garden/calendar.md");
+        if (args is not ["fault"]) Application.Idle += Inspect;
+        if (args is ["inspect" or "previous"])
         {
             var folder = Hal.FilePath.Parse("/work/garden");
+            machine.Programs.Register("git", machine.Programs.HashObject);
             machine.Files.CreateFolder(folder);
-            machine.Files.WriteWholeAsync(folder / "calendar.md", "# Autumn"u8.ToArray()).GetAwaiter().GetResult();
+            machine.Files.WriteWholeAsync(calendar, Enumerable.Repeat((byte)'a', 80000).ToArray()).GetAwaiter().GetResult();
         }
         try { Program.Run(profile, machine.Host(profile), args, Created); }
         catch (Exception error) when (args is ["fault"])
@@ -144,7 +149,7 @@ public sealed class WindowTests : DesktopFixture
         {
             if (Application.OpenForms.OfType<MainForm>().FirstOrDefault() is not { } form) return;
             Application.Idle -= Inspect;
-            if (args is not ["first" or "picker" or "inspect"]) { form.Close(); return; }
+            if (args is not ["first" or "picker" or "inspect" or "previous"]) { form.Close(); return; }
             using var until = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             var view = form.Controls.OfType<WebView2>().Single();
             var loaded = new TaskCompletionSource();
@@ -169,39 +174,60 @@ public sealed class WindowTests : DesktopFixture
                 core.DocumentTitleChanged += (_, _) => { if (core.DocumentTitle == "drawn") visible.TrySetResult(); };
                 await view.ExecuteScriptAsync(drawn).WaitAsync(until.Token);
                 await visible.Task.WaitAsync(until.Token);
-                if (args is ["inspect"])
+                if (args is ["inspect" or "previous"])
                 {
-                    var proof = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                    core.DocumentTitleChanged += (_, _) => { if (core.DocumentTitle == "inspected") proof.TrySetResult(); };
-                    await view.ExecuteScriptAsync("""
-                        (() => {
-                          let step = 0;
-                          const read = new MutationObserver(() => {
-                            const button = document.querySelector('[data-command="inspect"]');
-                            if (!button) return;
-                            const file = [...document.querySelectorAll('#inspector button')].find(b => b.innerText === 'calendar.md');
-                            if (step === 0) {
-                              step++;
-                              requestAnimationFrame(() => {
-                                button.focus();
-                                button.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', ctrlKey: true, shiftKey: true, bubbles: true }));
-                              });
-                            } else if (step === 1 && file) {
-                              step++;
-                              file.click();
-                            } else if (step === 2 && document.querySelector('#inspector pre')?.textContent === '# Autumn') {
-                              step++;
-                              document.querySelector('#inspector').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-                            } else if (step === 3 && !document.querySelector('#inspector') && document.activeElement === button) {
-                              read.disconnect();
-                              document.title = 'inspected';
-                            }
-                          });
-                          read.observe(document, { childList: true, subtree: true });
-                          document.querySelector('[data-region=session-item]').closest('button').click();
-                        })();
-                        """).WaitAsync(until.Token);
-                    await proof.Task.WaitAsync(until.Token);
+                    Task<string> Script(string js) => view.ExecuteScriptAsync(js).WaitAsync(until.Token);
+                    async Task Wait(string condition)
+                    {
+                        Console.WriteLine("Waiting for " + condition);
+                        var expression = $$"""
+                            new Promise(resolve => {
+                              const check = () => { if ({{condition}}) { observer.disconnect(); resolve(true); } };
+                              const observer = new MutationObserver(check);
+                              observer.observe(document, { childList: true, subtree: true, attributes: true });
+                              check();
+                            })
+                            """;
+                        var result = await core.CallDevToolsProtocolMethodAsync("Runtime.evaluate",
+                            JsonSerializer.Serialize(new { expression, awaitPromise = true })).WaitAsync(until.Token);
+                        Assert.True(JsonElement.Parse(result).GetProperty("result").GetProperty("value").GetBoolean());
+                    }
+                    async Task Key(string key, int windowsVirtualKeyCode, int modifiers = 0)
+                    {
+                        foreach (var type in new[] { "keyDown", "keyUp" })
+                            await core.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent",
+                                JsonSerializer.Serialize(new { type, key, windowsVirtualKeyCode, modifiers,
+                                    text = type == "keyDown" && key == "Enter" ? "\r" : "" })).WaitAsync(until.Token);
+                    }
+                    const string trigger = "document.querySelector('[data-command=inspect]')";
+                    await Script("document.querySelector('[data-region=session-item]').closest('button').click()");
+                    await Wait(trigger);
+                    await Script(trigger + ".focus()");
+                    await Key("E", 69, 10);
+                    const string file = "[...document.querySelectorAll('#inspector button')].find(b => b.innerText === 'calendar.md')";
+                    await Wait(file);
+                    await Script(file + ".focus()");
+                    await Key("Enter", 13);
+                    await Wait("document.querySelector('#inspector pre')?.textContent.startsWith('aaa')");
+                    if (args is ["previous"])
+                    {
+                        await machine.Files.WriteWholeAsync(calendar, Enumerable.Repeat((byte)'b', 80000).ToArray(), until.Token);
+                        const string alert = "document.querySelector('#inspector [role=alert]')";
+                        const string previous = "[...document.querySelectorAll('#inspector button')].find(b => /Previous|上一页/.test(b.innerText))";
+                        await Script("[...document.querySelectorAll('#inspector button')].find(b => /Next|下一页/.test(b.innerText)).focus()");
+                        await Key("Enter", 13);
+                        await Wait(alert);
+                        await Script(previous + ".focus()");
+                        await Key("Enter", 13);
+                        // React can reuse the same alert for the second refusal. Wait for the first offset.
+                        await Wait($"!{previous} && ({alert} || document.querySelector('#inspector pre'))");
+                        Assert.Equal("true", await Script("!!" + alert));
+                    }
+                    Assert.Equal("true", await Script("!!document.activeElement.closest('aside')"));
+                    if (args is ["previous"]) await Script("document.activeElement.blur()");
+                    await Key("Escape", 27);
+                    await Wait("!document.querySelector('#inspector')");
+                    Assert.Equal("true", await Script("document.activeElement === " + trigger));
                     verified = true;
                     return;
                 }
@@ -219,6 +245,7 @@ public sealed class WindowTests : DesktopFixture
                 verified = true;
             }
             catch (OperationCanceledException) { }
+            catch (Exception error) { Console.WriteLine(error); }
             finally { form.Close(); }
         }
     }

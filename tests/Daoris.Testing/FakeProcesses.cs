@@ -28,6 +28,16 @@ public sealed class FakeProcesses(MemoryFiles files) : IProcesses
         lock (programs) programs[name] = program;
     }
 
+    // An opaque id for the same bytes on stdin or in the working folder. GitTests checks real Git ids.
+    public async Task<int> HashObject(ProgramIo io, CancellationToken killed)
+    {
+        if (!io.Arguments.Contains("hash-object")) return 1;
+        using var file = io.Arguments.Contains("--stdin") ? null : files.OpenRead(io.WorkingFolder / io.Arguments[^1]);
+        var digest = await System.Security.Cryptography.SHA256.HashDataAsync(file ?? io.Input, killed);
+        await io.Output.WriteAsync(System.Text.Encoding.ASCII.GetBytes(Convert.ToHexString(digest)), killed);
+        return 0;
+    }
+
     public StartResult Start(StartSpec spec) => Start(spec, []);
 
     StartResult Start(StartSpec spec, IReadOnlyList<Meter> around)

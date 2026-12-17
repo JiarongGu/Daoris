@@ -59,6 +59,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
         }
 
         var recovered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var copyLease = TimeSpan.FromMinutes(10);
         ValueTask<Handle> Attach(long id, CancellationToken until)
         {
             until.ThrowIfCancellationRequested();
@@ -88,7 +89,17 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
             readers.Add(PluginService.Member.Name, plugins.RunAsync());
             stream = await HostWindow.JoinAsync(members[WindowAsks.Member.Name], views, leases.Runtime, clock, closing.Token, picker, until, accounts, home.Path.Text).ConfigureAwait(false);
             readers.Add(WindowAsks.Member.Name, stream.ReadAsync(recovered.Task, Watch?.Invoke(views.Watch)));
-            return await claim.OpenAsync(folder => FilePath.Parse(folder).Text, home.FolderComparer).ConfigureAwait(false);
+            return await claim.OpenAsync(folder => FilePath.Parse(folder).Text, home.FolderComparer, OpenBlobs).ConfigureAwait(false);
+        }
+
+        // Recovery can settle a helper's large result before the first live turn.
+        async Task<RuntimeService.ResultBlob> OpenBlobs(CancellationToken until)
+        {
+            var copies = await CopiesService.OpenAsync(members[CopiesService.Member.Name], home.Path.Text, CopyBudgetBytes,
+                copyLease, clock, until, Environment.GetEnvironmentVariable("PATH")).ConfigureAwait(false);
+            readers.Add(CopiesService.Member.Name, copies.RunAsync());
+            var blobs = new CopyClient(members[RuntimeService.Member.Name]);
+            return (bytes, by, ct) => blobs.BlobAsync(home.Path.Text, bytes, by, ct);
         }
 
         try
@@ -96,11 +107,6 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
             var sessions = await StartAsync().ConfigureAwait(false);
             running = sessions.RunAsync(stop.Token);
             readers.Add(RuntimeService.Member.Name, running);
-            // History can span many renewals. Claim stopped sessions and waiting window asks before another replay.
-            var copyLease = TimeSpan.FromMinutes(10);
-            var copies = await CopiesService.OpenAsync(members[CopiesService.Member.Name], home.Path.Text, CopyBudgetBytes,
-                copyLease, clock, quit, Environment.GetEnvironmentVariable("PATH")).ConfigureAwait(false);
-            readers.Add(CopiesService.Member.Name, copies.RunAsync());
             var map = await MapService.OpenAsync(members[MapService.Member.Name], copyLease, clock, quit,
                 Environment.GetEnvironmentVariable("PATH")).ConfigureAwait(false);
             readers.Add(MapService.Member.Name, map.RunAsync());

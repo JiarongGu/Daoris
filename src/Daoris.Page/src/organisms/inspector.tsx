@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Pane, Store } from "../core/store.ts";
 import { controls } from "../core/press.ts";
 import { label, say, ui } from "../core/translate.ts";
@@ -22,6 +22,11 @@ const title = (name: string) => say({ key: "inspect." + name });
 
 export function Inspector({ store, pane, session, close }: Props & { close: () => void }) {
   const { status, refusal } = store.read();
+  const panel = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    // The button that opened this path was part of the previous reading.
+    if (!panel.current?.closest("aside")?.contains(document.activeElement)) panel.current?.focus();
+  }, [pane]);
   return <>
     <Box padding="regular" edge="bottom" layout="stack">
       <Box layout="split">
@@ -36,7 +41,7 @@ export function Inspector({ store, pane, session, close }: Props & { close: () =
         }} />
     </Box>
     <Box id="inspector" region="inspection" role="tabpanel" aria-labelledby={"inspector-" + pane.tab}
-      tabIndex={0} padding="regular">
+      reference={panel} tabIndex={0} padding="regular">
       {status?.ready && !refusal ?
         <Reading key={JSON.stringify([pane, status.stream])} store={store} pane={pane} session={session} />
         : <Paragraph>{ui("views.replaying")}</Paragraph>}
@@ -90,7 +95,7 @@ function Reading({ store, pane, session }: Props) {
   const { tab, path = "", line, committed } = pane;
   const diff = tab === "changes";
   const file = tab === "file" || tab === "preview";
-  const mode = tab === "plan" || tab === "artifacts" && !path ? "index" :
+  const mode = tab === "artifacts" && !path ? "index" :
     tab === "artifacts" ? "artifact" : diff && committed ? "committed" : tab;
   const [address, edit] = useState(path);
   const [query, change] = useState<{ trail: number[]; stamp?: string }>({ trail: [0] });
@@ -107,18 +112,19 @@ function Reading({ store, pane, session }: Props) {
     return () => { active = false; };
   }, [query]);
   const { page, index, refusal, readAt, warning } = result?.reply ?? {};
+  const stamp = page?.stamp ?? index?.stamp ?? query.stamp;
+  const stalePlan = index?.tasks.some(task => store.read().rows.get(task.id)?.version !== task.version);
   useEffect(() => {
-    if (!page?.stamp) return;
-    // A return from another application can follow an edit or a checkout switch.
-    const validate = () => change({ trail: query.trail, stamp: page.stamp });
+    if (!stamp || !result || refusal) return;
+    const validate = () => change({ trail: query.trail, stamp });
     window.addEventListener("focus", validate);
     return () => window.removeEventListener("focus", validate);
-  }, [page, query]);
+  }, [stamp, query, result, refusal]);
   const next = page?.next ?? index?.next;
   const turnPage = (trail: number[]) => {
     paging.current?.focus();
     show(undefined);
-    change({ trail, stamp: page?.stamp ?? index?.stamp });
+    change({ trail, stamp });
   };
   const open = (path: string) => store.choosePane({ tab, path, committed });
   const send = controls(session, store.read().status?.asks).composer.includes("send") &&
@@ -139,7 +145,7 @@ function Reading({ store, pane, session }: Props) {
       {path && <Button onClick={() => open(file ? path.split("/").slice(0, -1).join("/") : "")}>
         ↑ {file ? ui("folder") : title(tab)}
       </Button>}
-      <Button onClick={refresh}>{ui(refusal ? "retry" : "press.refresh")}</Button>
+      <Button onClick={refresh}>{ui("press.refresh")}</Button>
       {query.trail.length > 1 && <Button onClick={() => turnPage(query.trail.slice(0, -1))}>{ui("map.previous")}</Button>}
       {next != null && <Button onClick={() => turnPage([...query.trail, next])}>{ui("map.next")}</Button>}
     </Box>
@@ -147,8 +153,8 @@ function Reading({ store, pane, session }: Props) {
     {!result ? <Box role="status">{ui("loading")}</Box> : refusal ?
       <Box role="alert" fill="warning" padding="regular">{say(refusal.words)} {refusal.text}</Box> : <>
       {readAt && <Text tone="caption">{ui("inspect.snapshot")} · <Time iso={readAt} /></Text>}
-      {(warning || result.position !== position) && <Box fill="warning" padding="compact" role="status">
-        {label(warning) ?? ui("inspect.activity")}
+      {(warning || result.position !== position || stalePlan) && <Box fill="warning" padding="compact" role="status">
+        {stalePlan ? ui("inspect.stalePlan") : label(warning) ?? ui("inspect.activity")}
       </Box>}
       {index && (tab === "plan" ? <Plan index={index} store={store} session={session} /> : <Artifacts store={store} index={index} />)}
       {page && <>

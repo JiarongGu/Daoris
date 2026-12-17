@@ -17,6 +17,7 @@ public sealed class CopiesTests : IAsyncLifetime
     readonly Record record = new();
     readonly CancellationTokenSource bound = new(TimeSpan.FromSeconds(20));
     readonly List<ProgramIo> runs = [];
+    FakeProcesses processes = null!;
     Microkernel kernel = null!;
     Handle caller = null!;
     Task services = null!;
@@ -53,7 +54,7 @@ public sealed class CopiesTests : IAsyncLifetime
         var owner = work ? Attrs.None.With("service", "work") : Attrs.None;
         kernel = Microkernel.Open(record, clock, new([Attrs.None, Attrs.None, owner, Attrs.None.With("service", "delivery")],
             [new(0, Effect.Allow, new("*", []))]), FakeClock.Retry, FakeClock.Lease);
-        var processes = new FakeProcesses(files)
+        processes = new FakeProcesses(files)
         {
             Clock = clock,
             RequiredEnvironment = new Dictionary<string, string> { ["git_dir"] = "/work/other", ["GIT_INDEX_FILE"] = "/work/index" },
@@ -95,12 +96,13 @@ public sealed class CopiesTests : IAsyncLifetime
         var copy = await Take();
         Task<CopyPage> Read(CopyRead query) => client.BrowseAsync(new(copy.Path, copy.Id, null, "main", query), By, Until);
         var query = new CopyRead("source", Mode: "changes");
-        patchText = new string('+', 100000);
+        patchText = "+one\n-" + new string('x', 24000) + "\n+" + new string('y', 48000);
         var first = await Read(query);
         Assert.Equal(copy.Commit, first.Base);
         Assert.Contains(runs, run => run.WorkingFolder.Text == copy.Path && run.Arguments.Contains("diff") &&
             run.Arguments.Contains(copy.Commit) && run.Arguments[^1] == query.Path && run.Environment["GIT_OPTIONAL_LOCKS"] == "0");
         Assert.NotNull(first.Next);
+        Assert.EndsWith("\n", first.Text);
         var next = query with { Offset = first.Next.Value, Stamp = first.Stamp };
         Assert.Equal(patchText, first.Text + (await Read(next)).Text);
         patchText = "-" + patchText[1..];
@@ -110,6 +112,43 @@ public sealed class CopiesTests : IAsyncLifetime
     }
 
     string patchText = "patch";
+
+    [Fact]
+    public async Task An_oversized_patch_line_cannot_be_sent_as_separate_fragments()
+    {
+        patchText = "+" + new string('x', 65536) + "\n";
+        var page = await client.BrowseAsync(new("/work", null, null, null, new("a", Mode: "changes")), By, Until);
+        Assert.Equal("large", page.Issue);
+        Assert.Null(page.Next);
+    }
+
+    [Theory]
+    [InlineData("file", "text.md")]
+    [InlineData("preview", "image.png")]
+    public async Task Browse_delivers_the_page_only_to_its_caller_and_records_the_reference(string mode, string name)
+    {
+        const string content = "Only the inspecting window needs these bytes.";
+        await Write("/work/" + name, content);
+        var replies = new List<Message>();
+        record.Writing = changes => replies.AddRange(changes.Messages.Select(m => m.Message).Where(m => m.Kind == CopiesService.Done));
+        var page = await client.BrowseAsync(new("/work", null, null, null, new(name, Mode: mode)), By, Until);
+        var payload = mode == "file" ? content : Convert.ToBase64String(Encoding.UTF8.GetBytes(content));
+        Assert.Contains(payload, page.Text ?? page.Image);
+        var recorded = Assert.Single(replies);
+        Assert.DoesNotContain(payload, recorded.Body);
+        Assert.Contains(page.Stamp!, recorded.Body);
+    }
+
+    [Theory]
+    [InlineData("bad\0\nvisible", 2)]
+    [InlineData("visible", 1)]
+    public async Task A_line_link_or_first_page_cannot_skip_binary_bytes(string text, int line)
+    {
+        await Write("/work/blob", line == 2 ? text : text + new string('x', 70000) + "\0");
+        var page = await client.BrowseAsync(new("/work", null, null, null, new("blob", Line: line)), By, Until);
+        Assert.Equal("binary", page.Issue);
+    }
+
     async Task<CopyReturn> Give(CopyLease copy)
     {
         await client.ReturnAsync(copy.Id, By, Until).WaitAsync(Until);
@@ -681,6 +720,7 @@ public sealed class CopiesTests : IAsyncLifetime
         var code = 0;
         switch (args)
         {
+            case ["hash-object", ..]: return await processes.HashObject(io, killed);
             case ["rev-parse", ..] when changed is not null && !args[^1].StartsWith("refs/daoris/", StringComparison.Ordinal):
                 var value = args[^1];
                 output = value.Contains("daoris/T1") || value == "HEAD" ? Change :

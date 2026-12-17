@@ -354,7 +354,8 @@ proposal links in [interactions](../../src/Daoris.Page/src/gallery/interactions.
 Use **Inspect** or Ctrl+Shift+E in a session. One [pane](../../src/Daoris.Page/src/organisms/inspector.tsx)
 opens on the right. Choose Files, Changes, Plan, Artifacts or Preview with the same tabs as
 Settings. Switching sessions remembers the choice and path for each visit in this window.
-Escape, the close button or the shortcut closes it. Return to the control that held focus
+Opening a path keeps focus in the pane. Escape anywhere in the window, the close button
+or the shortcut closes it. Return to the control that held focus
 before the shortcut, falling back to Inspect. Ignore composing keys and held shortcuts.
 
 | Piece | Behaviour |
@@ -367,14 +368,18 @@ before the shortcut, falling back to Inspect. Ignore composing keys and held sho
 | [Preview](../../src/Daoris.Page/src/atoms/document.tsx) | Show text and Markdown headings, static single-page HTML in a sandbox, and PNG, JPEG, WebP and GIF up to 2 MiB. Show longer HTML as source. Follow an HTTP or HTTPS link in the system browser. |
 
 [Copies](49-layer-5.md#copies) supplies snapshots on demand. Show loading while changing pages.
-Keep focus on the paging controls and use saved offsets for Previous. Check the source version
-on continuation and on window focus. Replace missing or changed evidence with an explanation
+Keep focus on the paging controls and use saved offsets for Previous. Both directions keep
+the query stamp after a refusal. Refresh starts over. Check the source version on continuation
+and on window focus. Replace missing or changed evidence with an explanation
 and offer a fresh read. Warn when a file is newer than the session's recorded read or when
 the session has advanced. Ignore replies for a pane or session that has since closed.
 
 The [runtime](41-runtime.md) supplies reports even outside the displayed transcript tail.
-Views indexes 50 artifacts per page with short excerpts. Open recorded text in pages of
-up to 65,536 UTF-16 units and retained files through a read lease. A changed index requires
+Views reads only the requested projection. A plan follows the reported steps and every
+displayed task revision, even when only a child changes. Walk its snapshot outside the watch
+lock. Show 50 artifacts per page with short excerpts. Open recorded text in pages of
+up to 65,536 UTF-16 units and retained files through Copies against the recorded blob ID.
+A changed index requires
 a fresh first page. The [gallery](../../src/Daoris.Page/src/gallery/frames.ts) includes
 `inspect-file`, `inspect-changes`, `inspect-plan`, `inspect-artifacts`, `inspect-preview`
 and `inspect-changed`. Exercise the sheet, splitter, draft, selection and focus in

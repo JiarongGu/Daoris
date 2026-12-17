@@ -154,7 +154,8 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
     }
 
     readonly FakeClock clock = new();
-    readonly MemoryFiles files = new();
+    readonly FakeClock fileClock = new();
+    MemoryFiles files = null!;
     Scripted driver = new("scripted", new TaskCompletionSource().Task, Scripted.Deaf, probe: true);
     readonly Channel<HostWindow> windows = Channel.CreateUnbounded<HostWindow>();
     readonly Channel<Stored> writes = Channel.CreateUnbounded<Stored>();
@@ -177,6 +178,7 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
 
     public async Task InitializeAsync()
     {
+        files = new(fileClock);
         var root = AppContext.BaseDirectory;
         while (!File.Exists(Path.Combine(root, "Daoris.Rebuild.slnx"))) root = Path.GetDirectoryName(root)!;
         home = Home.Resolve(Path.Combine(root, "_fixtures", $"host-{Guid.NewGuid():N}"));
@@ -192,6 +194,7 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
             """));
         await files.CreateFolderAsync(FilePath.Parse("/work"));
         programs = new(files) { Clock = clock };
+        programs.Register("git", programs.HashObject);
         load = new(files, clock);
         programs.Register("probe", (_, killed) => new TaskCompletionSource<int>().Task.WaitAsync(killed).WaitAsync(bound.Token));
         host = WithDriver(policy.Backoff);
@@ -438,6 +441,28 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
             wire.GetProperty("steps").EnumerateArray().Select(step => step.GetProperty("key").GetString()));
         var limited = await Preview("limited");
         Assert.Equal("views.needFullHarness", limited.GetProperty("missing").GetProperty("key").GetString());
+    }
+
+    [Fact]
+    public async Task A_retained_result_survives_replay_but_an_older_same_size_replacement_is_refused()
+    {
+        var whole = new string('x', Policy.WholeResult + 1);
+        // Keep the filesystem clock behind the committed fact, even after SQLite truncation.
+        clock.Now += TimeSpan.FromSeconds(1);
+        var window = await Interactive(new("scripted", acts: [ActClass.Run], output: whole));
+        var row = "session/" + await StartSession(window);
+        var outcome = await Written(ActOutcome);
+        var kept = JsonElement.Parse(outcome.Message.Body).GetProperty("result").GetProperty("kept").GetString()!;
+        await Quit();
+        window = await Open();
+        window.Open(new(row));
+        Task<Views.PressReply> Read() => Press(window, row, "inspect", new { mode = "artifact", path = outcome.Seq.ToString() });
+        Assert.Equal(whole, (await Read()).Page?.Text);
+        await files.WriteWholeAsync(home.Path / kept, Encoding.UTF8.GetBytes(whole[..^1] + "y"));
+        Assert.Equal("inspect.changed", (await Read()).Refusal?.Words.Key);
+        fileClock.Now = clock.Now.AddTicks(1);
+        await files.WriteWholeAsync(home.Path / kept, Encoding.UTF8.GetBytes(whole));
+        Assert.Equal(whole, (await Read()).Page?.Text);
     }
 
     [Fact]

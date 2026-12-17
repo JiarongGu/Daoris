@@ -18,6 +18,26 @@ public sealed class TaskTests
     static JsonElement Task(Row row) => JsonSerializer.SerializeToElement(row.Task, Messages.Json);
 
     [Fact]
+    public void The_plan_tracks_a_child_wait_even_when_the_session_has_no_new_facts()
+    {
+        var (views, fold) = SnapshotTests.Watch();
+        fold(Open("root"));
+        fold(Open("first", "root"));
+        fold(Open("second", "root"));
+        fold(new SessionFact.Requested("42", "builder", new(), "/work", "build", null) { Task = "root" }.ToMessage());
+        views.Open(new("session/42"));
+        PressReply Plan(string? stamp = null) => views.Inspect("session/42", new("", Stamp: stamp, Mode: "plan"))!.Reply!;
+        var initial = Plan().Index!;
+        fold(new("task.waiting@1", "second") { Body = """["first"]""" });
+        var changed = Plan().Index!;
+        Assert.NotNull(changed.Tasks.Single(t => t.Id == "task/second").Wait);
+        Assert.NotEqual(initial.Stamp, changed.Stamp);
+        Assert.Equal("inspect.stalePlan", Plan(initial.Stamp).Refusal?.Words.Key);
+        var child = views.Paint()!.Upsert.Single(r => r.Id == "task/second");
+        Assert.Equal(child.Version, changed.Tasks.Single(t => t.Id == child.Id).Version);
+    }
+
+    [Fact]
     public void A_session_links_back_to_its_task_even_after_a_failed_cast_releases_the_claim()
     {
         var (views, fold) = SnapshotTests.Watch();

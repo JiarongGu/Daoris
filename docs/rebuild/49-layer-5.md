@@ -198,7 +198,8 @@ The ten requests take JSON bodies and answer `copies.done@1` with the result or
 | `copies.candidate@1` | Main checkout, task id, task `branch` and destination `line` | Candidate commit and tree, destination head and the declaration read at that exact head, null when absent |
 | `copies.proof@1` | Same fields plus the full commit id on the named branch | A separate locked worktree detached at that commit. Returning it leaves the source branch alone |
 | `copies.inspect@1` | Held proof id as subject and destination `head` in the body | Cleanliness, patch from the merge base and stable patch id, or the reason the proof could not be verified. Only the holder can inspect it. |
-| `copies.browse@1` | Session folder and identity, optional copy id and destination, relative path, mode and page | A read-only folder, file, preview, changed paths or patch page with its version, or an explanation |
+| `copies.browse@1` | Folder and identity, optional copy id, destination and expected blob ID, relative path, mode and page | A live folder, file, preview, changed paths or patch page with its version, or an explanation |
+| `copies.blob@1` | Folder as subject and the result bytes as a live attachment | Git blob ID of those bytes |
 | `copies.prepare@1` | Delivery names Work's held copy as subject and supplies `commit`, `head` and merge `rules` | Prepared commit and tree, a moved line, a referral to the person or the result of comparing the change |
 | `copies.landed@1` | Delivery names the same copy, prepared `commit` and original destination `head` | Ancestry or content proof against the current line with its head, diagnostic and conflict paths |
 | `copies.settled@1` | Delivery names a copy after withdrawing preparation | The single Copies reader has finished the preceding work, including Git shutdown |
@@ -210,10 +211,18 @@ must still be held. Check directory identity, branch and tip around the read. Co
 writer with its reserved commit and a detached proof with the merge base of its candidate
 and destination. A direct folder has only working changes against HEAD. Use Git through Hal
 for committed or combined changes, including untracked files in the combined view.
-This read cannot certify a proof or change the holder.
+Git's `--relative` confines tracked changes to the session folder and gives them the
+same paths as untracked files. This read cannot certify a proof or change the holder.
+
+Pass pages as [live attachments](38-hal-service.md#2-attachments). The recorded answer
+names the version, revisions or issue. Use the same Hal Git runner for `hash-object`
+on a path with `--no-filters` and on retained bytes with `--stdin`. Check the blob ID
+around each file read. Cache the whole file's NUL and UTF-8 classification by blob ID.
+Length, modification time and a matching prefix cannot identify a version.
 
 Return up to 100 paths or 64 KiB of UTF-8 at a time, with at most 400 selectable diff
-lines. Bind continuation to the directory listing, file version or digest of the patch.
+lines. Split patches only between lines and report an overlong line as too large.
+Bind continuation to the directory listing, file blob and checkout, or digest of the patch.
 Limit directories to 32,768 entries, line searches to 16 MiB and each Git listing or patch
 to 32 MiB. Report an exceeded limit instead of presenting partial evidence as complete.
 

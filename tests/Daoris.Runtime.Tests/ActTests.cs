@@ -102,6 +102,7 @@ public sealed class ActTests
         var result = Rig.Body(read[^1])["result"]!;
 
         Assert.Equal(whole[..8], result["text"]!.GetValue<string>());
+        Assert.False(string.IsNullOrEmpty(result["blob"]?.GetValue<string>()));
         Assert.Equal($"{Results}/{id}/{read.Single(Rig.Written(ActIntent, id)).Seq}.txt", result["kept"]!.GetValue<string>());
         Assert.Equal(whole, Encoding.UTF8.GetString((await rig.Files.ReadAsync(FilePath.Parse(Rig.Home) / result["kept"]!.GetValue<string>()))!));
     }

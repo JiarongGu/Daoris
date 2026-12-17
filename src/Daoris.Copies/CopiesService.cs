@@ -17,6 +17,7 @@ public sealed partial class CopiesService
     readonly Dictionary<string, (string Kind, Occupant State)> occupants = [];
     readonly RecordWrites writes;
     readonly Programs programs;
+    readonly CopyFiles browser;
     readonly Worktrees trees;
     readonly string root;
     readonly long budget;
@@ -28,6 +29,7 @@ public sealed partial class CopiesService
         this.budget = budget;
         root = $"{home.TrimEnd('/')}/copies";
         programs = new(writes, path);
+        browser = new(programs);
         trees = new(programs, writes);
     }
 
@@ -82,6 +84,7 @@ public sealed partial class CopiesService
                 using var working = CancellationTokenSource.CreateLinkedTokenSource(read.Ended, bound.Token);
                 var message = read.Message.Message;
                 Message reply;
+                Attachment<CopyPage>? live = null;
                 string? cleanup = null;
                 try
                 {
@@ -102,7 +105,13 @@ public sealed partial class CopiesService
                             await CheckoutFiles.DeclarationAsync(programs, repo, head, ct)));
                     }
                     else if (message.Kind == Browse && JsonSerializer.Deserialize<BrowseRequest>(message.Body, Wire) is { } browse)
-                        reply = Answer(message.Subject, await BrowseAsync(browse, ct));
+                    {
+                        var page = await BrowseAsync(browse, ct);
+                        reply = Answer(message.Subject, new { page.Stamp, page.Issue, page.Base, page.Candidate, page.Head });
+                        live = new(page);
+                    }
+                    else if (message.Kind == Blob && attachment is Attachment<byte[]> bytes)
+                        reply = Answer(message.Subject, await programs.BlobAsync(message.Subject, ct, input: bytes.Value));
                     else if (message.Kind is Prepare or Landed)
                         reply = Answer(message.Subject, await LandAsync(read, ct));
                     // This single reader can answer only after the withdrawn preparation has unwound.
@@ -123,7 +132,7 @@ public sealed partial class CopiesService
                 {
                     reply = new(Refused, message.Subject) { Text = error.Message };
                 }
-                await writes.RetryAsync(() => writes.Handle.Acknowledge(read.Receipt, reply));
+                await writes.RetryAsync(() => writes.Handle.Acknowledge(read.Receipt, reply, live));
                 if (cleanup is not null) await CleanupAsync(cleanup);
             }
         }

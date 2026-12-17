@@ -145,28 +145,27 @@ public sealed class HostWindow
 
     async Task<PressReply> InspectAsync(PressRequest press)
     {
-        if (views.Inspect(press.Row) is not { } pane) return PressReply.Denied("views.stale");
         if (press.Payload?.Deserialize<CopyRead>(Messages.Json) is not { Path: not null, Offset: >= 0 } read)
             return PressReply.Denied("views.invalid");
+        long? observation = long.TryParse(press.Field("observation"), out var seq) ? seq : null;
+        if (views.Inspect(press.Row, read, observation) is not { } pane) return PressReply.Denied("views.stale");
+        if (pane.Reply is not null) return pane.Reply;
         var source = pane.Source;
         var now = clock.GetUtcNow();
-        if (read.Mode == "index" && read.Offset <= int.MaxValue) return pane.Index((int)read.Offset, read.Stamp);
-        if (read.Mode == "artifact" && long.TryParse(read.Path, out var seq))
+        var copies = new CopyClient(window);
+        if (read.Mode == "artifact")
         {
-            var output = pane.Artifacts.FirstOrDefault(a => a.Seq == seq && a.Path is null);
-            if (output is null) return PressReply.Denied("inspect.missing");
-            if (output.Kept is null) return pane.Recorded(output, read.Offset);
-            if (Home is null) return PressReply.Denied("inspect.missing");
-            using var files = (await new HalClient(window).OpenLeaseAsync(Home, now + lease, cancel: Closing)).OrThrow()!;
-            var result = await CopyFiles.ReadAsync(files, read with { Path = output.Kept }, Closing);
-            return result.Modified > output.At ? PressReply.Denied("inspect.changed") : PaneView.Project(result);
+            if (pane.Artifact is not { } output) return PressReply.Denied("inspect.missing");
+            if (output.Kept is null) return PaneView.Recorded(output, read.Offset);
+            if (Home is null || output.Blob is null) return PressReply.Denied("inspect.missing");
+            var result = await copies.BrowseAsync(new(Home, null, null, null, read with { Path = output.Kept }, output.Blob),
+                now + lease, Closing).ConfigureAwait(false);
+            return PaneView.Project(result);
         }
         if (read.Mode is not ("file" or "changes" or "committed" or "preview")) return PressReply.Denied("views.invalid");
-        var page = await new CopyClient(window).BrowseAsync(new(source.Folder, source.Lease,
+        var page = await copies.BrowseAsync(new(source.Folder, source.Lease,
             source.FolderIdentity, pane.Destination, read), now + lease, Closing).ConfigureAwait(false);
-        var specific = long.TryParse(press.Field("observation"), out var observation);
-        var seen = pane.Artifacts.FirstOrDefault(a => a.Path == read.Path && a.Kind == "read" && (!specific || a.Seq == observation));
-        return PaneView.Project(page, seen?.At) with { ReadAt = now };
+        return PaneView.Project(page, pane.Observed) with { ReadAt = now };
     }
 
     /// <summary>Read the runtime's current model window only on disclosure. A trim

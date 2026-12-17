@@ -193,8 +193,10 @@ in intent order. Each cut-off warns that the effect is unknown and needs checkin
 
 Only the originating running turn receives a door result. A door can outlive the run and hold
 its consumer until settlement. `Results.cs` keeps results longer than `Policy.Whole` (16,384
-characters) through Hal at `results/<session>/<intent-seq>.txt`. The entry retains a head
-and a path or write error. Live door calls receive the whole result.
+characters) through Hal at `results/<session>/<intent-seq>.txt`. Before writing, the host
+asks [Copies](49-layer-5.md#copies) for the Git blob ID of those exact UTF-8 bytes.
+The entry retains a head with the path and blob ID, or the reason hashing or writing failed.
+Live door calls receive the whole result.
 
 `Helper.cs` accepts `helper.start` with a brief and optional cast. The caller gets the child id.
 For every start, including a helper's, `WriteAsync` reserves the inbox before publishing
@@ -430,6 +432,9 @@ Quota, limits, provider compaction and diagnostics belong to the run.
 inspection. It keeps the last reported plan and each turn's latest patch alongside completed
 action results, their file locations and hand-backs. Each carries its source sequence and
 time. The model window can drop an entry while its recorded evidence remains readable.
+Index by turn and sequence as each fact arrives. Look up a result by sequence and a file
+observation by path and optional sequence. Replacing or retracting a patch removes its
+old result and advances the artifact revision.
 
 ## On the bus
 

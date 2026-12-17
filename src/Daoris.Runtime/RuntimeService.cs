@@ -37,6 +37,8 @@ public sealed partial class RuntimeService
     readonly string home;
     Func<string, string> canonicalFolder = null!;
     ILease results = null!; // Acquired after claiming receipts, before OpenAsync returns.
+    public delegate Task<string> ResultBlob(byte[] bytes, DateTimeOffset by, CancellationToken until);
+    ResultBlob resultBlob = null!;
     readonly Func<long, CancellationToken, ValueTask<Handle>> attach;
     readonly Dictionary<string, (IDriver Driver, Card Card)> drivers = [];
     readonly Policy policy;
@@ -165,8 +167,10 @@ public sealed partial class RuntimeService
 
         /// <summary>The wiring supplies Hal's printed path form for starts and folder comparison for both replay and live requests.
         /// After the other services have started, acquire the results lease and replay.
-        /// A long history may span many renewals. Recovery writes have their own deadline.</summary>
-        public async Task<RuntimeService> OpenAsync(Func<string, string> canonicalFolder, StringComparer folders)
+        /// Both the blob service and the runtime can replay a history spanning many renewals.
+        /// Recovery writes have their own deadline.</summary>
+        public async Task<RuntimeService> OpenAsync(Func<string, string> canonicalFolder, StringComparer folders,
+            Func<CancellationToken, Task<ResultBlob>> openBlobs)
         {
             Starting.ThrowIfCancellationRequested();
             service.canonicalFolder = canonicalFolder;
@@ -188,6 +192,7 @@ public sealed partial class RuntimeService
             try
             {
                 Starting.ThrowIfCancellationRequested();
+                service.resultBlob = await openBlobs(Starting).ConfigureAwait(false);
                 await service.ReplayAsync(boot, verbs, Starting).ConfigureAwait(false);
                 return service;
             }

@@ -25,12 +25,13 @@ async function loadWindow() {
     try {
       const { Window } = await vite.ssrLoadModule("/src/places/window.tsx");
       const { Casting } = await vite.ssrLoadModule("/src/molecules/casting.tsx");
+      const { Diff } = await vite.ssrLoadModule("/src/atoms/diff.tsx");
       const { setLanguage, ui } = await vite.ssrLoadModule("/src/core/translate.ts");
-      return { Window, Casting, setLanguage, ui };
+      return { Window, Casting, Diff, setLanguage, ui };
     } finally { await vite.close(); }
   } finally { rmSync(cacheDir, { recursive: true, force: true, maxRetries: 5 }); }
 }
-const { Window, Casting, setLanguage, ui } = await loadWindow();
+const { Window, Casting, Diff, setLanguage, ui } = await loadWindow();
 const at = "2026-12-01T04:12:00Z";
 function row(id: string, kind: string, values: Partial<Row> = {}): Row {
   return { id, kind, words: { key: "views." + kind }, version: 1, children: [], acts: [], at, since: at, evidence: { seq: 1 }, ...values };
@@ -46,6 +47,20 @@ const status: WindowStatus = { stream: 1, revision: 1, ready: true, asks: [
   { seq: 8, version: 9, kind: "act.pick@1", action: { key: "views.action", args: { name: "pick" } }, subject: "7", doors: ["basket"], choices: [{ key: "refuse" }], deadline: at, deliversRefusalReason: false },
 ] };
 const context = async () => ({ entries: [], waiting: [], fill: 0 });
+
+test("a final newline adds no selectable diff line", () => {
+  const count = (text: string) => renderToStaticMarkup(createElement(Diff, { text, send() {} })).match(/type="checkbox"/g)?.length;
+  assert.equal(count("+one\n \n-two\n"), count("+one\n \n-two"));
+});
+
+test("a stale view and a changed artifact list tell the reader what to refresh in either language", () => {
+  for (const lang of ["en", "zh-Hans"]) {
+    setLanguage(lang);
+    assert.match(ui("views.stale"), lang === "en" ? /view/i : /视图/);
+    assert.match(ui("inspect.staleIndex"), lang === "en" ? /artifact list/i : /产物列表/);
+  }
+  setLanguage("en");
+});
 
 test("the session keeps one pane through visits and sending a selection preserves the draft", async () => {
   const sent: PressRequest[] = [];

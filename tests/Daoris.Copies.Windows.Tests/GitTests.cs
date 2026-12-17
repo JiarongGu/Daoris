@@ -23,6 +23,9 @@ public sealed class GitTests
 
     [Theory]
     [InlineData("save")]
+    [InlineData("relative")]
+    [InlineData("tracked")]
+    [InlineData("untracked")]
     [InlineData("linked root")]
     [InlineData("held deletion")]
     [InlineData("partial deletion")]
@@ -75,6 +78,47 @@ public sealed class GitTests
                     return await client.ReturnAsync(id, by, ct);
                 }
                 var ask = new CopyRequest(repo.Text, "test", "main");
+                if (scenario == "relative")
+                {
+                    var sub = repo / "sub";
+                    await files.CreateFolderAsync(sub);
+                    await File.WriteAllTextAsync($"{sub}/tracked", "before", ct);
+                    await Git(repo, "add", "sub");
+                    await Git(repo, "commit", "-m", "subdirectory");
+                    await File.WriteAllTextAsync($"{sub}/tracked", "changed", ct);
+                    await File.WriteAllTextAsync($"{sub}/new", "added", ct);
+                    await File.WriteAllTextAsync($"{repo}/daoris.json", "outside", ct);
+                    Task<CopyPage> Changes(string path) => client.BrowseAsync(new(sub.Text, null, null, null,
+                        new(path, Mode: "changes")), by, ct);
+                    var listed = await Changes("");
+                    Assert.True(listed.Issue is null, listed.Reason ?? listed.Issue);
+                    Assert.Equal(["new", "tracked"], listed.Items!.Select(i => i.Path));
+                    Assert.Contains("+changed", (await Changes("tracked")).Text);
+                    Assert.Contains("+added", (await Changes("new")).Text);
+                    return;
+                }
+                if (scenario is "tracked" or "untracked")
+                {
+                    var path = $"{repo}/evidence";
+                    var prefix = new string('x', 80000);
+                    await File.WriteAllTextAsync(path, prefix + "a", ct);
+                    if (scenario == "tracked") await Git(repo, "add", "evidence");
+                    var modified = File.GetLastWriteTimeUtc(path);
+                    Task<CopyPage> Read(long at = 0, string? stamp = null) =>
+                        client.BrowseAsync(new(repo.Text, null, null, null, new("evidence", at, stamp)), by, ct);
+                    var first = await Read();
+                    Assert.NotNull(first.Next);
+                    await File.WriteAllTextAsync(path, prefix + "b", ct);
+                    File.SetLastWriteTimeUtc(path, modified);
+                    Assert.Equal("changed", (await Read(first.Next.Value, first.Stamp)).Issue);
+                    await File.WriteAllTextAsync(path, prefix + "a", ct);
+                    File.SetLastWriteTimeUtc(path, modified.AddMinutes(1));
+                    Assert.EndsWith("a", (await Read(first.Next.Value, first.Stamp)).Text);
+                    var blob = await Git(repo, "hash-object", "--no-filters", "evidence");
+                    Assert.Contains(blob, first.Stamp);
+                    Assert.Equal(blob, await client.BlobAsync(repo.Text, await File.ReadAllBytesAsync(path, ct), by, ct));
+                    return;
+                }
                 if (scenario == "held deletion")
                 {
                     var trash = root / "checkout.trash";

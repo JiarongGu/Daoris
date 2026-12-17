@@ -1,6 +1,8 @@
+using System.Collections.Immutable;
 using System.Text.Json;
 using Daoris.Admission;
 using Daoris.Configuration;
+using Daoris.Copies;
 using Daoris.Kernel;
 using Daoris.Runtime;
 using Daoris.Runtime.Protocol;
@@ -32,7 +34,7 @@ public sealed class ViewService : IDisposable
     readonly PermissionReceipts receipts = new();
     readonly Board board = new();
     readonly MapRows map = new();
-    readonly Dictionary<string, Row> tasks = [];
+    ImmutableDictionary<string, Row> tasks = ImmutableDictionary<string, Row>.Empty;
     readonly Dictionary<string, IReadOnlyList<string>> retrospectives = [];
     readonly Dictionary<string, string> assignments = [];
     Row? settings;
@@ -67,25 +69,32 @@ public sealed class ViewService : IDisposable
         lock (gate) return map.Preview(repository, workspace, brief);
     }
 
-    public PaneView? Inspect(string row)
+    public PaneView? Inspect(string row, CopyRead read, long? observation = null)
     {
+        SessionFact.Requested source;
+        Row? assigned;
+        ImmutableDictionary<string, Row> snapshot;
+        IReadOnlyList<PlanStep> steps;
+        long version;
         lock (gate)
         {
-            if (shown?.Place != row || transcript is null || Header(row)?.Row.Evidence.Request is not { } source) return null;
+            if (shown?.Place != row || transcript is null || Header(row)?.Row.Evidence.Request is not { } request) return null;
+            source = request;
+            var outputs = transcript.Outputs;
+            if (read.Mode == "index") return new(source, Reply: PaneView.Index(outputs, read));
+            if (read.Mode == "artifact")
+                return new(source, Artifact: long.TryParse(read.Path, out var seq) ? outputs.Result(seq) : null);
             var root = source;
             while (root.Parent is { } parent && headers[parent.Session].Row.Evidence.Request is { } start) root = start;
             var task = root.Task is { } key ? $"task/{key}" : assignments.GetValueOrDefault($"session/{root.Session}");
-            var assigned = task is null ? null : tasks.GetValueOrDefault(task);
-            var plan = new List<PlanTask>();
-            void Add(Row item, int depth)
-            {
-                plan.Add(new(item.Id, item.Text!, item.State!, item.Wait, depth));
-                foreach (var child in item.Children) Add(tasks[child], depth + 1);
-            }
-            if (assigned is not null) Add(assigned, 0);
-            return new(source with { Lease = root.Lease, FolderIdentity = root.FolderIdentity },
-                assigned?.Task?.Branch, plan, transcript.Outputs.Steps, transcript.Outputs.Artifacts);
+            assigned = task is null ? null : tasks.GetValueOrDefault(task);
+            if (read.Mode != "plan")
+                return new(source with { Lease = root.Lease, FolderIdentity = root.FolderIdentity },
+                    assigned?.Task?.Branch, Observed: outputs.ReadAt(read.Path, observation));
+            // Take the current rows by reference. Only a plan walks them, outside the watch.
+            (snapshot, steps, version) = (tasks, outputs.Steps, outputs.PlanVersion);
         }
+        return new(source, Reply: PaneView.Plan(snapshot, assigned, steps, version, read.Stamp));
     }
 
     SessionRows Transcript(string id)
@@ -169,8 +178,8 @@ public sealed class ViewService : IDisposable
                 else if (edit.Visit is { } visit && tasks.TryGetValue(navigation.Subject, out var row))
                 {
                     var task = row.Task!;
-                    tasks[row.Id] = row with { Version = TaskVersion(row.Id),
-                        Task = task with { Bookmark = HistoryBookmark.Apply(task.Bookmark, edit.Position, visit) } };
+                    PutTask(row with { Version = TaskVersion(row.Id),
+                        Task = task with { Bookmark = HistoryBookmark.Apply(task.Bookmark, edit.Position, visit) } });
                 }
                 else if (Header(navigation.Subject) is { } header)
                 {
@@ -249,6 +258,12 @@ public sealed class ViewService : IDisposable
         }
     }
 
+    Row PutTask(Row row)
+    {
+        tasks = tasks.SetItem(row.Id, row);
+        return row;
+    }
+
     void ApplyTask(Stored fact)
     {
         var task = board.Fold(fact.Message, fact.Seq);
@@ -261,7 +276,7 @@ public sealed class ViewService : IDisposable
         string Name(string key) => $"{board[key].Title} (#{key})";
         var wait = task.WaitingFor.IsEmpty ? null : new Words("views.task.wait", new Dictionary<string, string>
             { ["tasks"] = string.Join(" · ", task.WaitingFor.Select(Name)) });
-        tasks[id] = new(id, "task", position, new("views.board"), prior?.Since ?? at, at, new(fact.Seq, fact.Message.Re))
+        PutTask(new(id, "task", position, new("views.board"), prior?.Since ?? at, at, new(fact.Seq, fact.Message.Re))
         {
             Children = prior?.Children ?? [],
             Text = Name(task.Id),
@@ -271,7 +286,7 @@ public sealed class ViewService : IDisposable
             Task = BoardTask.Of(task,
                 task.After is { } after ? new("views.task.after", new Dictionary<string, string> { ["task"] = Name(after) }) : null)
                 with { Bookmark = prior?.Task?.Bookmark },
-        };
+        });
         RefreshControls(task);
     }
 
@@ -284,12 +299,12 @@ public sealed class ViewService : IDisposable
         for (BoardItem? item = task; item != null; item = item.Parent is { } p ? board[p] : null)
         {
             var row = tasks[$"task/{item.Id}"];
-            tasks[row.Id] = row with
+            PutTask(row with
             {
                 Children = [.. item.Children.Select(child => $"task/{child}")],
                 Version = TaskVersion(row.Id), At = at,
                 Task = row.Task! with { Revision = item.Version, Steering = [.. board.Choices(item)] },
-            };
+            });
         }
     }
 
@@ -308,12 +323,12 @@ public sealed class ViewService : IDisposable
         string[] actions = [.. board.Actions(item), .. task.Steering.Select(s => s.Action)];
         if (task.Retrospectives == reviews && task.Proposal == proposal && impact == task.Impact && row.Acts.SequenceEqual(actions) &&
             task.Blockers.SequenceEqual(blockers) && task.Targets.SequenceEqual(targets)) return row;
-        return tasks[row.Id] = row with
+        return PutTask(row with
         {
             Version = TaskVersion(row.Id), Task = task with
                 { Blockers = blockers, Targets = targets, Proposal = proposal, Retrospectives = reviews, Impact = impact },
             Acts = actions,
-        };
+        });
     }
 
     public SnapshotMsg Open(OpenRequest request)

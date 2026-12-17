@@ -24,7 +24,9 @@ defaults to five minutes.
    and window state. A second launch activates the first window. Following
    [Orca's profile lock](../entries/orca-index.md#instance-and-profile-locks), hold `host.lock`
    before opening `record.db` and across the gap between stores.
-2. **Store compatibility.** Record version 26 adds `copies.browse@1` to the Copies request group
+2. **Store compatibility.** Record version 27 adds `copies.blob@1` to the Copies request group
+   and records the blob ID alongside each retained result. Browse replies keep references only.
+   Version 26 added `copies.browse@1` to the Copies request group
    and `turn.reported@1` to the session facts. Version 25 distinguishes a prepared merge from a replay and
    records the target and reason for reusing evidence. It also stores page visits in
    window navigation. Version 24 added `act.land@1` to Work's stored request group.
@@ -45,8 +47,9 @@ defaults to five minutes.
    between commits and releases its resources on failure. Join `window.asks` and start taking cards **before**
    [runtime recovery](41-runtime.md#failures), which can itself ask permission. The runtime sets a
    separate write deadline to acquire the [results lease](../../src/Daoris.Runtime/RuntimeService.cs).
-   It clears that deadline before replay, which can span many renewals. Once the runtime is running,
-   [Copies](49-layer-5.md#copies) replays its own facts and resumes cleanup.
+   It clears that deadline before replay, which can span many renewals.
+   [Copies](49-layer-5.md#copies) replays its facts and resumes cleanup first so it can
+   name a helper result retained during runtime recovery. Once the runtime is running,
    [Map](49-layer-5.md#map) restores the latest snapshots and corrections and watches the registered lines.
    [Delivery](49-layer-5.md#delivery) recovers pending proofs. [Work](49-layer-5.md#work)
    then rebuilds the board and follows the runtime's sessions. Start the window history

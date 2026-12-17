@@ -199,6 +199,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     const rows = [row("sessions", "list", { groupBy, children: sessions.map(s => s.id) }), ...sessions, ...transcript,
       row("place/" + place, "page", { children: transcript.map(r => r.id),
         detail: state === "empty" ? { key: "empty" } : undefined })];
+    if (selected && state.startsWith("inspect-")) rows.push(row("task/2", "task", { text: "Review the changes" }));
     if (place === "settings") rows.push(row("settings", "settings", { acts: ["read", "write"] }));
     if (["account-menu", "settings-accounts", "settings-roles"].includes(state)) {
       const base: AccountView = { name: "day", enabled: true, phase: "signedIn", identity: "Garden", readAt: at,
@@ -312,10 +313,13 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
       if (state === "inspect-changed") return { ...ok, refusal: { words: { key: "inspect.changed" } } };
       const text = "# Garden calendar\n\n## Autumn\n\nPlant bulbs in March.\nCheck the greenhouse log.\n";
       const patch = "@@ -2,3 +2,3 @@\n ## Autumn\n-Plant bulbs in April.\n+Plant bulbs in March.\n Check the greenhouse log.";
-      if (mode === "index") return { ...ok, index: {
-        stamp: "3/7",
+      if (mode === "plan") return { ...ok, index: {
+        stamp: "plan/7", artifacts: [],
         steps: [{ text: "Check the planting dates", status: "completed" }, { text: "Update the calendar", status: "inProgress" }],
-        tasks: [{ id: "task/2", title: "Review the changes", depth: 0, state: { key: "views.task.working" } }],
+        tasks: [{ id: "task/2", version: 1, title: "Review the changes", depth: 0, state: { key: "views.task.working" } }],
+      } };
+      if (mode === "index") return { ...ok, index: {
+        stamp: "artifacts/7", steps: [], tasks: [],
         artifacts: [
           { seq: 7, turn: 2, at, kind: "handBack", text: "Dates corrected." },
           { seq: 6, turn: 2, at, kind: "patch", text: patch },

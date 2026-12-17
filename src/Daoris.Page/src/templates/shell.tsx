@@ -67,6 +67,12 @@ export function Shell({ screen, store, children }: { screen: Screen; store: Stor
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
       if (event.isComposing || event.keyCode === 229) return;
+      if (event.key === "Escape" && pane && !drawer && !event.defaultPrevented && !event.repeat) {
+        event.preventDefault();
+        event.stopPropagation();
+        close();
+        return;
+      }
       if (session && !drawer && event.ctrlKey && event.shiftKey && event.key.toLowerCase() === "e") {
         event.preventDefault();
         if (event.repeat) return;
@@ -81,8 +87,8 @@ export function Shell({ screen, store, children }: { screen: Screen; store: Stor
       event.preventDefault();
       if (!event.repeat) openSearch();
     }
-    window.addEventListener("keydown", shortcut);
-    return () => window.removeEventListener("keydown", shortcut);
+    window.addEventListener("keydown", shortcut, true);
+    return () => window.removeEventListener("keydown", shortcut, true);
   }, [narrow, session, pane, drawer, store]);
   const visit = async (next: string, target?: string) => {
     setDrawer(false);
@@ -125,8 +131,7 @@ export function Shell({ screen, store, children }: { screen: Screen; store: Stor
       if (event.nativeEvent.isComposing || event.keyCode === 229) return;
       // Search can move focus onto a native button before Enter comes up.
       if (event.key === "Enter" && event.repeat) event.preventDefault();
-      if (event.key === "Escape" && (drawer || search.current === event.target)) dismissSearch();
-      else if (event.key === "Escape" && pane && !event.defaultPrevented && !event.repeat) close();
+      if (event.key === "Escape" && (drawer || !pane && search.current === event.target)) dismissSearch();
     }}>
       <TitleStrip shown={shown} search={openSearch} updates={updates} visit={visit} toggle={() => {
         if (shown && narrow) dismissSearch();

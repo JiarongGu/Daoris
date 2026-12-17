@@ -120,13 +120,14 @@ public sealed record Call(ActClass Class, string? Door, string Input, ActEnd? En
 
 /// <summary>One entry of a session's context, numbered when written: its kind (`instructions` or `brief`, each pinned, the agent's `text` or `thought`, a caller's
 /// `message`, a `question`, `answer` or `reset`, unfinished `partial` text, `continue`, a summary request or summary, an act's `result`, or its `cutoff` note) and its text. A large result holds its
-/// head and where the whole is kept under Daoris's home or why it could not be kept.</summary>
+/// head and where the whole is kept under Daoris's home with its blob id or why it could not be kept.</summary>
 public sealed record Entry(int N, string Kind, string Text, string? Kept = null, string? NotKept = null, int? Tokens = null, ActId? Act = null,
     string? From = null)
 {
     public string Kind { get; } = Kind;
     public bool Pinned => Kind is Instructions or Brief;
     public Call? Call { get; init; }
+    public string? Blob { get; init; }
     public string? From { get; } = Kind == Message ? RequireSender(From) : null;
     internal static string RequireSender(string? from) => !string.IsNullOrWhiteSpace(from) ? from
         : throw new System.Text.Json.JsonException("A message needs a sender in from.");

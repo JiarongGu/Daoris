@@ -3,6 +3,13 @@ using Daoris.Kernel;
 
 namespace Daoris.Copies;
 
+// Live values travel beside a single take or answer. The record holds only the reference.
+sealed class Attachment<T>(T value) : IDisposable
+{
+    public T Value => value;
+    public void Dispose() { }
+}
+
 /// <summary>The main checkout's absolute Hal path, the task and a local branch name.</summary>
 public sealed record CopyRequest(string Repository, string Task, string Branch, bool Detached = false);
 public sealed record CandidateSource(string Commit, string Tree, string Head, string? Declaration);
@@ -36,6 +43,12 @@ public sealed class CopyClient(Handle caller)
     public Task<CopyPage> BrowseAsync(BrowseRequest ask, DateTimeOffset by, CancellationToken until) =>
         Call<CopyPage>(Request(CopiesService.Browse, ask.Lease ?? ask.Folder, ask, null, by), until);
 
+    public async Task<string> BlobAsync(string folder, byte[] bytes, DateTimeOffset by, CancellationToken until)
+    {
+        try { return await Call<string>(Request(CopiesService.Blob, folder, new { }, null, by), until, new Attachment<byte[]>(bytes)); }
+        catch (CopyRefusedException error) { throw new IOException(error.Message, error); }
+    }
+
     public Task<LandResult> PrepareAsync(string id, string commit, string head, MergeRules rules, string key, DateTimeOffset by, CancellationToken until) =>
         Call<LandResult>(Request(CopiesService.Prepare, id, new { commit, head, rules }, key, by), until);
 
@@ -63,14 +76,18 @@ public sealed class CopyClient(Handle caller)
         Body = JsonSerializer.Serialize(body, JsonSerializerOptions.Web),
     };
 
-    async Task<T> Call<T>(Message request, CancellationToken until)
+    async Task<T> Call<T>(Message request, CancellationToken until, IDisposable? input = null)
     {
-        var answer = await caller.CallAsync(request, cancel: until);
-        answer.Attachment?.Dispose();
+        var answer = await caller.CallAsync(request, input, cancel: until);
+        using var attachment = answer.Attachment;
         // A committed handoff belongs to the caller even if its token fired on the way back.
         if (answer.Reply?.Message is { Kind: CopiesService.Done } reply &&
             (request.Kind is CopiesService.Take or CopiesService.Proof || !until.IsCancellationRequested))
+        {
+            if (request.Kind == CopiesService.Browse)
+                return attachment is Attachment<T> page ? page.Value : throw new CopyRefusedException("The live page is unavailable.");
             return JsonSerializer.Deserialize<T>(reply.Body, JsonSerializerOptions.Web)!;
+        }
         until.ThrowIfCancellationRequested();
         throw new CopyRefusedException(answer.Reply?.Message.Text ?? answer.Reason ?? answer.Word ?? "Copies did not answer");
     }

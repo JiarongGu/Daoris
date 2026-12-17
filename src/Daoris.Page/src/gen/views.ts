@@ -276,6 +276,7 @@ export interface BoardEvent {
 
 export interface SessionArtifact {
   at: string;
+  blob?: string;
   kept?: string;
   kind: string;
   line?: number;
@@ -296,6 +297,7 @@ export interface PlanTask {
   id: string;
   state: Words;
   title: string;
+  version: number;
   wait?: Words;
 }
 
@@ -745,6 +747,7 @@ export interface TurnEnded {
 
 export interface Entry {
   act?: ActId;
+  blob?: string;
   call?: Call;
   from?: string;
   kept?: string;

@@ -3,33 +3,50 @@ using Daoris.Runtime;
 
 namespace Daoris.Views;
 
-public sealed record PlanTask(string Id, string Title, Words State, Words? Wait, int Depth);
+public sealed record PlanTask(string Id, long Version, string Title, Words State, Words? Wait, int Depth);
 public sealed record PaneIndex(IReadOnlyList<PlanTask> Tasks, IReadOnlyList<PlanStep> Steps,
     IReadOnlyList<SessionArtifact> Artifacts, int? Next, string Stamp);
 
 /// <summary>Bind a read to the selected transcript before leaving the watch lock.
 /// Only the index crosses the bridge. Full results and patches open by their recorded sequence.</summary>
-public sealed record PaneView(SessionFact.Requested Source, string? Destination, IReadOnlyList<PlanTask> Tasks,
-    IReadOnlyList<PlanStep> Steps, IReadOnlyList<SessionArtifact> Artifacts)
+public sealed record PaneView(SessionFact.Requested Source, string? Destination = null, PressReply? Reply = null,
+    SessionArtifact? Artifact = null, DateTimeOffset? Observed = null)
 {
-    public PressReply Index(int start, string? expected = null)
+    internal static PressReply Plan(IReadOnlyDictionary<string, Row> rows, Row? root, IReadOnlyList<PlanStep> steps,
+        long version, string? expected)
     {
-        var stamp = $"{Artifacts.Count}/{Artifacts.Select(a => a.Seq).DefaultIfEmpty().Max()}";
-        if (start < 0 || start > Artifacts.Count || expected is not null && expected != stamp)
-            return PressReply.Denied("views.stale");
-        var end = Math.Min(Artifacts.Count, start + 50);
-        var items = Artifacts.Skip(start).Take(end - start).Select(a => a with
+        var plan = new List<PlanTask>();
+        void Add(Row item, int depth)
         {
-            Text = a.Text is { Length: > 140 } text ? text[..(char.IsHighSurrogate(text[139]) ? 139 : 140)] : a.Text,
-        });
-        return new(Index: new(Tasks, Steps, [.. items], end < Artifacts.Count ? end : null, stamp));
+            plan.Add(new(item.Id, item.Version, item.Text!, item.State!, item.Wait, depth));
+            foreach (var child in item.Children) Add(rows[child], depth + 1);
+        }
+        if (root is not null) Add(root, 0);
+        var stamp = $"plan/{version}/" + string.Join('/', plan.Select(t => t.Version));
+        return expected is not null && expected != stamp ? PressReply.Denied("inspect.stalePlan")
+            : new(Index: new(plan, steps, [], null, stamp));
+    }
+
+    internal static PressReply Index(SessionOutputs outputs, CopyRead read)
+    {
+        var stamp = $"artifacts/{outputs.ArtifactVersion}";
+        if (read.Offset < 0 || read.Offset > outputs.Count || read.Stamp is not null && read.Stamp != stamp)
+            return PressReply.Denied("inspect.staleIndex");
+        var end = (int)Math.Min(outputs.Count, read.Offset + 50);
+        List<SessionArtifact> items = [];
+        for (var i = (int)read.Offset; i < end; i++)
+        {
+            var a = outputs[i];
+            items.Add(a with { Text = a.Text is { Length: > 140 } text ? text[..(char.IsHighSurrogate(text[139]) ? 139 : 140)] : a.Text });
+        }
+        return new(Index: new([], [], items, end < outputs.Count ? end : null, stamp));
     }
 
     public static PressReply Project(CopyPage page, DateTimeOffset? observed = null) =>
         page.Issue is { } issue ? PressReply.Denied($"inspect.{issue}", page.Reason)
         : new(Page: page, Warning: page.Modified > observed ? new("inspect.newer") : null);
 
-    public PressReply Recorded(SessionArtifact artifact, long offset)
+    public static PressReply Recorded(SessionArtifact artifact, long offset)
     {
         if (artifact.NotKept is { } reason) return PressReply.Denied("inspect.notKept", reason);
         if (artifact.Text is not { } text || offset < 0 || offset > text.Length) return PressReply.Denied("inspect.missing");

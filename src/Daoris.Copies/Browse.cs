@@ -35,7 +35,7 @@ public sealed partial class CopiesService
             if (await Checkout() is not { } candidate) return new("changed");
             if (!changes)
             {
-                var page = await CopyFiles.ReadAsync(files, read, ct, candidate);
+                var page = await browser.ReadAsync(files, folder, ask, candidate, ct);
                 return await Checkout() == candidate ? page with { Candidate = copy is null ? null : candidate } : new("changed");
             }
             var line = ask.Destination ?? copy?.Source;
@@ -57,7 +57,7 @@ public sealed partial class CopiesService
     {
         var working = read.Mode == "changes";
         string[] revisions = working ? [basis] : [basis, tip];
-        string[] flags = ["--no-ext-diff", "--no-textconv", "--no-color", "--no-renames"];
+        string[] flags = ["--relative", "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames"];
         var key = $"{read.Mode}/{basis}/{tip}/{head}/{read.Path}";
         var untracked = false;
         List<CopyItem> paths = [];
@@ -81,9 +81,12 @@ public sealed partial class CopiesService
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         var buffer = new byte[CopyFiles.Size + 1];
         long length = 0;
+        bool boundary = read.Offset == 0;
         void Take(ReadOnlyMemory<byte> bytes)
         {
             hash.AppendData(bytes.Span);
+            if (length < read.Offset && read.Offset <= length + bytes.Length)
+                boundary = bytes.Span[(int)(read.Offset - length) - 1] == '\n';
             var from = (int)Math.Clamp(read.Offset - length, 0, bytes.Length);
             var into = (int)Math.Clamp(length - read.Offset, 0, buffer.Length);
             bytes.Span.Slice(from, Math.Min(bytes.Length - from, buffer.Length - into)).CopyTo(buffer.AsSpan(into));
@@ -93,7 +96,7 @@ public sealed partial class CopiesService
             : ["diff", .. flags, .. revisions, "--", read.Path];
         await programs.PatchAsync(folder, args, Take, ct);
         var stamp = CopyFiles.Hash(key + Convert.ToHexString(hash.GetHashAndReset()));
-        if (read.Offset > length || read.Stamp is not null && read.Stamp != stamp) return new("changed");
+        if (!boundary || read.Stamp is not null && read.Stamp != stamp) return new("changed");
         if (length == 0) return new("missing");
         return CopyFiles.Text(buffer.AsSpan(0, (int)Math.Min(length - read.Offset, buffer.Length)), read.Offset, stamp, diff: true);
     }

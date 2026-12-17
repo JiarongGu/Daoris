@@ -48,7 +48,15 @@ sealed class Programs(RecordWrites writes, string? path, ChannelReader<Message>?
         (await Invoke("git", folder, args, ct, index: index)).Output;
 
     public async Task<string> Feed(string folder, string input, CancellationToken ct, params string[] args) =>
-        (await Invoke("git", folder, args, ct, input: input)).Output;
+        (await Invoke("git", folder, args, ct, input: Encoding.UTF8.GetBytes(input))).Output;
+
+    // The bytes shown are the bytes on disk, even when the repository normalizes line endings.
+    public async Task<string> BlobAsync(string folder, CancellationToken ct, string? file = null, ReadOnlyMemory<byte> input = default)
+    {
+        string[] args = file is null ? ["hash-object", "--stdin"] : ["hash-object", "--no-filters", "--", file];
+        var id = (await Invoke("git", folder, args, ct, input: input, browsing: true)).Output;
+        return id.Length is 40 or 64 && id.All(char.IsAsciiHexDigit) ? id : throw new IOException("Git returned no blob id.");
+    }
 
     public Task<(int Code, string Output)> Merge(string folder, CancellationToken ct, params string[] args) =>
         Invoke("git", folder, args, ct, predicate: true);
@@ -56,7 +64,7 @@ sealed class Programs(RecordWrites writes, string? path, ChannelReader<Message>?
     public Task Setup(string folder, string[] argv, CancellationToken ct) => Invoke(argv[0], folder, argv[1..], ct, setup: true);
 
     async Task<(int Code, string Output)> Invoke(string program, string cwd, string[] arguments, CancellationToken ct,
-        bool predicate = false, string? index = null, bool setup = false, string? input = null, Action<string>? entry = null,
+        bool predicate = false, string? index = null, bool setup = false, ReadOnlyMemory<byte> input = default, Action<string>? entry = null,
         Action<ReadOnlyMemory<byte>>? chunk = null, bool browsing = false)
     {
         ct.ThrowIfCancellationRequested();
@@ -90,7 +98,7 @@ sealed class Programs(RecordWrites writes, string? path, ChannelReader<Message>?
         using var expired = settlement.Token.Register(streams.Dispose);
         async Task Supply()
         {
-            try { if (input is not null) await streams.Input.WriteAsync(Encoding.UTF8.GetBytes(input), ct); }
+            try { if (!input.IsEmpty) await streams.Input.WriteAsync(input, ct); }
             finally { streams.Input.Close(); }
         }
         int? limit = browsing || entry is not null ? 32 << 20 : exits is null ? null : blob ? 4 << 20 : 64 << 10;

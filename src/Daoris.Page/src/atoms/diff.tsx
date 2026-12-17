@@ -6,6 +6,7 @@ import "./diff.css";
 export function Diff({ text, send }: { text: string; send?: (lines: string) => void }) {
   const [selected, select] = useState(new Set<number>());
   const lines = text.split("\n");
+  if (lines.at(-1) === "") lines.pop();
   const chosen = lines.filter((_, i) => selected.has(i));
   return <>
     {send && <Button disabled={!chosen.length} onClick={() => {
