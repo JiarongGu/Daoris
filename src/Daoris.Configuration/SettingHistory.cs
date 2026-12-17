@@ -48,44 +48,37 @@ sealed class SettingHistory(ScopeChoice selected, Dictionary<string, JsonElement
         public bool Applies => Effect is Contribution.Sets or Contribution.Removes;
     }
 
-    sealed class History
+    static ResolvedSetting Resolve(List<Entry> entries, string[] path, bool writable, JsonElement value = default,
+        Origin? origin = null, string[]? choices = null, string? initial = null)
     {
-        public List<Entry> Entries { get; } = [];
-        public void Include(Origin origin, JsonElement value, Contribution effect, bool local = false) =>
-            Entries.Add(new(origin, value, effect, local));
-
-        public ResolvedSetting Resolve(string[] path, bool writable, JsonElement value = default, Origin? origin = null,
-            string[]? choices = null, string? initial = null)
-        {
-            var key = string.Join('.', path);
-            // Follow Profile's origin, including an account or outside rule. Removals,
-            // built-ins and top-level declarations can have no profile origin.
-            var active = Entries.LastOrDefault(e => e.Applies && (origin is null || e.Origin == origin));
-            if (active is null && origin is not null) Entries.Add(active = new(origin, value, Contribution.Sets));
-            if (value.ValueKind == JsonValueKind.Undefined && active is not null) value = active.Value;
-            var effective = SettingValue.Of(active?.Origin ?? new("", key), value);
-            var localJson = Entries.LastOrDefault(e => e.Local)?.Value.GetRawText();
-            var json = localJson ?? initial ?? (value.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null ? null : value.GetRawText());
-            var additive = Entries.Any(e => e.Effect is Contribution.Adds or Contribution.Constrains);
-            return new(key, writable ? path : null, effective,
-                [.. Entries.Select(e => new SettingDeclaration(SettingValue.Of(e.Origin, e.Value),
-                    e.Applies && !ReferenceEquals(e, active) ? Contribution.Overridden : e.Effect))],
-                localJson is not null, additive, json, choices);
-        }
+        var key = string.Join('.', path);
+        // Follow Profile's origin, including an account or outside rule. Removals,
+        // built-ins and top-level declarations can have no profile origin.
+        var active = entries.LastOrDefault(e => e.Applies && (origin is null || e.Origin == origin));
+        if (active is null && origin is not null) entries.Add(active = new(origin, value, Contribution.Sets));
+        if (value.ValueKind == JsonValueKind.Undefined && active is not null) value = active.Value;
+        var effective = SettingValue.Of(active?.Origin ?? new("", key), value);
+        var localJson = entries.LastOrDefault(e => e.Local)?.Value.GetRawText();
+        var json = localJson ?? initial ?? (value.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null ? null : value.GetRawText());
+        var additive = entries.Any(e => e.Effect is Contribution.Adds or Contribution.Constrains);
+        return new(key, writable ? path : null, effective,
+            [.. entries.Select(e => new SettingDeclaration(SettingValue.Of(e.Origin, e.Value),
+                e.Applies && !ReferenceEquals(e, active) ? Contribution.Overridden : e.Effect))],
+            localJson is not null, additive, json, choices);
     }
 
     static readonly Dictionary<string, JsonElement> builtIn = Given.BuiltIn.Values();
-    readonly Dictionary<string, History> cells = [];
-    readonly Dictionary<string, (string[] Path, History History)> declarations = [];
+    readonly Dictionary<string, List<Entry>> cells = [];
+    readonly Dictionary<string, (string[] Path, List<Entry> Entries)> declarations = [];
     readonly Dictionary<string, string> accountKeys = [];
     bool Personal => selected.Kind == ScopeKind.Person && !selected.Grants;
 
-    History Cell(string key)
+    List<Entry> Cell(string key)
     {
         if (cells.TryGetValue(key, out var cell)) return cell;
         cells[key] = cell = new();
         if (builtIn.TryGetValue(key, out var value) && value.ValueKind != JsonValueKind.Null)
-            cell.Include(new("", key), value, Contribution.Sets);
+            cell.Add(new(new("", key), value, Contribution.Sets));
         return cell;
     }
 
@@ -94,8 +87,8 @@ sealed class SettingHistory(ScopeChoice selected, Dictionary<string, JsonElement
         var root = sources[file.Name];
         var value = at == "defaults" ? root.GetProperty(at) : root.GetProperty("roles").GetProperty(role!);
         foreach (var part in key.Split('.', 2)) value = value.GetProperty(part);
-        Cell(key).Include(new(file.Name, $"{at}.{key}"), value, effect,
-            file.Name == selected.File && (role is null || at != "defaults"));
+        Cell(key).Add(new(new(file.Name, $"{at}.{key}"), value, effect,
+            file.Name == selected.File && (role is null || at != "defaults")));
     }
 
     public void Shadow(string name, string key) => accountKeys["env." + name] = "env." + key;
@@ -108,9 +101,9 @@ sealed class SettingHistory(ScopeChoice selected, Dictionary<string, JsonElement
         void Add(string source, string[] path, JsonElement value, Contribution effect)
         {
             var key = string.Join('.', path);
-            var history = declarations.TryGetValue(key, out var prior) ? prior.History : new History();
-            history.Include(new(source, key), value, effect, source == selected.File);
-            declarations[key] = (path, history);
+            var entries = declarations.TryGetValue(key, out var prior) ? prior.Entries : [];
+            entries.Add(new(new(source, key), value, effect, source == selected.File));
+            declarations[key] = (path, entries);
         }
         foreach (var field in root.EnumerateObject())
         {
@@ -127,20 +120,19 @@ sealed class SettingHistory(ScopeChoice selected, Dictionary<string, JsonElement
 
     IEnumerable<ResolvedSetting> Top()
     {
-        foreach (var (path, history) in declarations.Values)
+        foreach (var (path, entries) in declarations.Values)
         {
-            var entries = history.Entries;
             var writable = !selected.Grants && (path[0] != "accounts" || Personal)
                 && path[0] is not ("outsideRules" or "repositoryFolder")
                 && !(path[0] == "plugins" && entries.Any(e => e.Value.TryGetProperty("rules", out _)));
             yield return path[0] switch
             {
-                "outsideRules" => history.Resolve(path, writable,
+                "outsideRules" => Resolve(entries, path, writable,
                     JsonSerializer.SerializeToElement(entries.SelectMany(e => e.Value.EnumerateArray())), initial: "[]"),
-                "plugins" when entries.Count > 1 => history.Resolve(path, writable,
+                "plugins" when entries.Count > 1 => Resolve(entries, path, writable,
                     JsonSerializer.SerializeToElement(entries.Select(e => e.Value)), initial: "{}"),
-                "plugins" or "queues" => history.Resolve(path, writable, entries[0].Value),
-                _ => history.Resolve(path, writable),
+                "plugins" or "queues" => Resolve(entries, path, writable, entries[0].Value),
+                _ => Resolve(entries, path, writable),
             };
         }
     }
@@ -150,13 +142,12 @@ sealed class SettingHistory(ScopeChoice selected, Dictionary<string, JsonElement
         var file = Scope.Machine.File(false);
         foreach (var field in JsonSerializer.SerializeToElement(new GeneralSettings(), Given.Wire).EnumerateObject())
         {
-            var history = new History();
             var key = "general." + field.Name;
-            history.Include(new("", key), field.Value, Contribution.Sets);
+            List<Entry> entries = [new(new("", key), field.Value, Contribution.Sets)];
             if (sources.TryGetValue(file, out var root) && root.TryGetProperty("general", out var options)
                 && options.TryGetProperty(field.Name, out var authored))
-                history.Include(new(file, key), authored, Contribution.Sets, Personal);
-            yield return history.Resolve(["general", field.Name], Personal, choices: GeneralSettings.Choices[field.Name]);
+                entries.Add(new(new(file, key), authored, Contribution.Sets, Personal));
+            yield return Resolve(entries, ["general", field.Name], Personal, choices: GeneralSettings.Choices[field.Name]);
         }
     }
 
@@ -172,7 +163,7 @@ sealed class SettingHistory(ScopeChoice selected, Dictionary<string, JsonElement
             var external = origin is not null && !sources.ContainsKey(origin.File);
             if (key.StartsWith("declared.", StringComparison.Ordinal))
             {
-                if (role is null && external) yield return new History().Resolve([key], false, value, origin);
+                if (role is null && external) yield return Resolve([], [key], false, value, origin);
                 continue;
             }
             var parts = key.Split('.', 2);
@@ -180,7 +171,7 @@ sealed class SettingHistory(ScopeChoice selected, Dictionary<string, JsonElement
                 && (!selected.Grants || role is not null && parts[0] == "doors");
             var grant = selected.Grants && writable && profile.Doors.TryGetValue(parts[1], out var door)
                 ? JsonSerializer.Serialize(door.Permission, Given.Wire) : null;
-            yield return Cell(key).Resolve([.. prefix, .. parts], writable, value, origin, initial: grant);
+            yield return Resolve(Cell(key), [.. prefix, .. parts], writable, value, origin, initial: grant);
         }
     }
 
