@@ -47,9 +47,20 @@ async function timeline() {
   const list = document.querySelector("[data-region=board] details[open] [data-region=timeline]")!;
   if (!list.textContent.includes(ui("tasks.replaced")) || !list.textContent.includes("697cf3fe")) throw Error("Missing drift");
   await click(button(ui("tasks.continue"), list));
-  if (!list.textContent.includes(ui("tasks.emptyPage"))) throw Error("Expected an empty record page");
+  if (!list.textContent.includes(ui("views.pressTimeout")) || !list.textContent.includes("697cf3fe"))
+    throw Error("A lost continuation must keep the old page until settlement");
+  await click(button(ui("discard"), list));
+  await frame();
+  if (!list.textContent.includes(ui("tasks.emptyPage")) || button(ui("map.previous"), list).disabled)
+    throw Error("Discard did not recover the bookmarked page");
   await click(button(ui("tasks.continue"), list));
   if (!list.textContent.includes(ui("views.land.content"))) throw Error("Did not reach the proof");
+  const summary = list.closest("details")!.querySelector("summary")!;
+  await click(summary);
+  await click(summary);
+  await frame();
+  if (!list.textContent.includes(ui("views.pressTimeout"))) throw Error("Reopening skipped the saved visit");
+  await click(button(ui("retry"), list));
   await click(button(ui("map.previous"), list));
   if (!list.textContent.includes(ui("tasks.emptyPage"))) throw Error("Lost the previous cursor");
 }

@@ -132,6 +132,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     text, words: { key: "views.entry." + kind }, evidence: { seq: n, entry: { n, kind, text, pinned: false } },
   });
   let retries = 0, groupBy = "attention", revision = 18, seq = 1;
+  let continuations = 0, proofs = 0;
   const store = new Store(async ({ place, tail }): Promise<OpenReply> => {
     if (!status.ready) return { status, refusal: { words: { key: "views.replaying" } } };
     if (state === "restart" && tail) {
@@ -356,6 +357,9 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
         previous: cursor === "second" ? "first" : cursor === "first" ? "opening" : undefined };
       store.receive({ stream: status.stream, change: { seq: ++seq, remove: [],
         upsert: [{ ...current, version: current.version + 1, task: { ...current.task!, bookmark } }] } });
+      // The visit reached the watch, but the first continuation and the reopened proof lost their replies.
+      if (state === "task-timeline" && (cursor === "first" && ++continuations === 1 || cursor === "second" && ++proofs === 2))
+        return { retryable: true, refusal: { words: { key: "views.pressTimeout" } } };
       if (cursor === "first") return { ...ok, history: { start: cursor, entries: [], cursor: "second" } };
       if (cursor === "second") return { ...ok, history: { start: cursor, entries: [
         { seq: 27, at, state: { key: "views.task.checking" }, pin, landing: proof },
