@@ -40,19 +40,18 @@ public sealed class AccountsTests
     }
 
     [Fact]
-    public void A_missing_model_stays_named_with_its_reason_even_if_another_account_offers_it()
+    public void Each_account_lists_only_the_models_it_reported_in_provider_order()
     {
         var (views, _) = SnapshotTests.Watch();
         views.Accounts([new("first", "HOME", [
-            new("night", true, new(AccountPhase.SignedIn, "Night", ["large"])),
-            new("day", true, new(AccountPhase.SignedIn, "Day", ["small"])),
+            new("night", true, new(AccountPhase.SignedIn, "Night", ["large", "shared"])),
+            new("day", true, new(AccountPhase.SignedIn, "Day", ["small", "shared"])),
             new("off", false, new(AccountPhase.Expired))])]);
         var provider = Assert.Single(views.Open(new("settings")).Rows.Single(r => r.Id == "accounts").Providers!);
         Assert.Equal(["night", "day", "off"], provider.Accounts.Select(a => a.Name));
         var day = provider.Accounts[1];
         Assert.Equal("Day", day.Identity);
-        Assert.Null(Assert.Single(day.Models, m => m.Name == "small").Unavailable);
-        Assert.NotNull(Assert.Single(day.Models, m => m.Name == "large").Unavailable);
+        Assert.Equal(["small", "shared"], day.Models.Select(m => m.Name));
         Assert.False(provider.Accounts[2].Ready);
     }
 

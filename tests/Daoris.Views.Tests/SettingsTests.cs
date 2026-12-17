@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Daoris.Configuration;
 using Daoris.Kernel;
 using Daoris.Runtime.Tests;
@@ -246,7 +247,9 @@ public sealed class SettingsTests
         var workspace = SettingsView.Read((await Press(rig, "workspaces/w")).Body);
         Assert.Equal("\"allow\"", workspace.Rows.Single(r => r.Key == cell.Key).Json);
         var grants = SettingsView.Read((await Press(rig, "workspaces/w.grants")).Body);
-        Assert.Equal("""{"kind":"act.post@1","is":"tool"}""", grants.Rows.Single(r => r.Key == cell.Key).Json);
+        var approval = JsonElement.Parse(grants.Rows.Single(r => r.Key == cell.Key).Json!);
+        Assert.True(JsonElement.DeepEquals(JsonElement.Parse(grant).GetProperty("roles").GetProperty("reader")
+            .GetProperty("doors").GetProperty("post"), approval));
     }
 
     [Fact]

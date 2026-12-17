@@ -20,6 +20,28 @@ public sealed partial class LifetimeTests
     }
 
     [Fact]
+    public async Task An_automatic_cast_needs_an_account_only_when_the_provider_declares_a_list()
+    {
+        var window = await Interactive();
+        const string scope = "machine";
+        var value = new RoleCast("builder", new("scripted"), []);
+        async Task Check(bool available)
+        {
+            var preview = await Press(window, "home", "preview", new { role = value.Role });
+            Assert.Equal(available, preview.Refusal is null);
+            var cast = await Press(window, "accounts", "casting", new { scope, value });
+            Assert.Equal(available ? null : "accounts.noAccount", Assert.Single(cast.Casting!).Problem);
+        }
+        await Check(true);
+        var read = (await Press(window, "settings", "read", new { scope })).Settings!;
+        Assert.True((await Press(window, "settings", "write", new
+        {
+            scope, replaces = read.Hash, revision = read.Revision, source = read.Text, path = new[] { "accounts", "scripted" }, text = "[]",
+        })).InForce);
+        await Check(false);
+    }
+
+    [Fact]
     public async Task Sign_out_is_stable_until_the_provider_reports_an_expiry()
     {
         var report = new AccountReport(AccountPhase.SignedIn, "Day", ["asked"]);
