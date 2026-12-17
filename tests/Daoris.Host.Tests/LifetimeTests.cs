@@ -277,6 +277,25 @@ public sealed class LifetimeTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_display_edit_replays_once_even_when_the_reply_was_lost_at_quit()
+    {
+        var window = await Interactive();
+        var row = $"session/{await StartSession(window)}";
+        while (!window.Open(new("home")).Snapshot!.Rows.Any(r => r.Id == row)) await window.Changed.WaitAsync(bound.Token);
+        Assert.Null((await Press(window, row, "select")).Refusal);
+        var original = await Press(window, row, "rename", new { text = "First" }, "rename");
+        Assert.NotNull(original.Sequence);
+        Assert.Null((await Press(window, row, "rename", new { text = "Second" })).Refusal);
+        await Quit();
+        var again = await Open();
+        Assert.Equal(original.Sequence, (await Press(again, row, "rename", new { text = "First" }, "rename")).Sequence);
+        var restored = again.Open(new("workspace")).Snapshot!;
+        Assert.Equal(row, restored.Place);
+        Assert.Equal("Second", restored.Rows.Single(r => r.Id == row).Text);
+        Assert.NotNull((await Press(again, row, "seen", version: long.MaxValue)).Refusal);
+    }
+
+    [Fact]
     public async Task Start_and_send_rejoin_their_original_replies_after_quit()
     {
         var window = await Interactive();

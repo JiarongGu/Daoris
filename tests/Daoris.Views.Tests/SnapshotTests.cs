@@ -208,17 +208,19 @@ public sealed class SnapshotTests
     }
 
     [Fact]
-    public void Home_names_the_latest_session_only_after_replay_and_supplies_its_own_empty_words()
+    public void The_sidebar_owns_the_only_session_list_and_Home_loses_its_empty_words_on_first_start()
     {
         var views = new ViewService((_, _, _) => throw new InvalidOperationException());
         views.Watch.CaughtUp(0);
         var empty = views.Open(new("home")).Rows.Single(r => r.Kind == "page");
         Assert.Equal("empty", empty.Detail?.Key);
-        var start = new Requested("s", "builder", new(), "work", "build", null);
+        var start = new Requested("s", "builder", new(), "/work", "build", null);
         views.Watch.Row(new(new(1, null, default, start.ToMessage()), 1, 0, 0, null, false, default, false));
-        var home = views.Paint()!.Upsert.Single(r => r.Kind == "page");
+        var changes = views.Paint()!.Upsert;
+        var home = changes.Single(r => r.Kind == "page");
         Assert.Null(home.Detail);
-        Assert.Equal(["session/s"], home.Children);
+        Assert.Empty(home.Children);
+        Assert.Equal(["session/s"], changes.Single(r => r.Id == "sessions").Children);
     }
 
     [Fact]

@@ -55,6 +55,28 @@ public sealed class WindowReaderTests : IAsyncLifetime
     async Task<Sent> Ask() => await config.SendAdmittedAsync(await GateCard.Question(kernel, config, clock)).WaitAsync(Patience.Token);
 
     [Fact]
+    public async Task Waiting_for_a_card_leaves_direct_requests_and_other_taking_groups_untouched()
+    {
+        await window.DeclareAndJoinAsync("side", ["side@1"], 1, FakeClock.Lease, until: Patience.Token);
+        var shown = new TaskCompletionSource<WindowAsk>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var run = reader.RunAsync(card => shown.SetResult(card), _ => { }, new(["note@1"], _ => { }, _ => { }));
+        var request = new Message("side@1", "work") { Request = true, Deadline = clock.Now + FakeClock.Lease };
+        var direct = await config.SendAdmittedAsync(request with { About = window.Consumer }).WaitAsync(Patience.Token);
+        var grouped = await config.SendAdmittedAsync(request).WaitAsync(Patience.Token);
+        var ask = await Ask();
+        Assert.Equal(ask.Seq, (await shown.Task.WaitAsync(Patience.Token)).Message.Seq);
+        Assert.DoesNotContain(store.Load().Takes, t => t.Seq == direct.Seq || t.Seq == grouped.Seq);
+        foreach (var expected in new[] { direct, grouped })
+        {
+            var read = await window.ReadAsync(Patience.Token, watches: false);
+            Assert.Equal(expected.Seq, read!.Message.Seq);
+            Assert.Equal(1, read.Attempt);
+        }
+        await reader.CloseAsync(Task.CompletedTask);
+        await run.WaitAsync(Patience.Token);
+    }
+
+    [Fact]
     public async Task Only_configuration_can_publish_a_card_even_with_its_exact_body_link_and_service_attribute()
     {
         var card = await GateCard.Question(kernel, config, clock);

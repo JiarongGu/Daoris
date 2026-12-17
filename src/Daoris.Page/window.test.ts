@@ -33,8 +33,8 @@ function row(id: string, kind: string, values: Partial<Row> = {}): Row {
 }
 const id = "session/7", page = "place/" + id;
 const session = row(id, "session", {
-  text: "Keep {brief} 原样", latest: "Latest words", section: "active", detail: { key: "views.state.Working" }, folder: "/garden",
-  evidence: { seq: 7, request: { session: "7", role: "tender", brief: "Keep {brief} 原样", folder: "/garden", place: { names: [] } },
+  text: "Keep {brief} 原样", latest: "Latest words", section: "active", detail: { key: "views.state.Working" }, folder: "/work/garden",
+  evidence: { seq: 7, request: { session: "7", role: "tender", brief: "Keep {brief} 原样", folder: "/work/garden", place: { names: [] } },
     resolved: { provider: "orchard", model: "apple" } },
 });
 const list = row("sessions", "list", { children: [id] });
@@ -152,6 +152,21 @@ async function render(store: Store, language: string) {
   setLanguage(language);
   return renderToStaticMarkup(createElement(Window, { store })).replace(/<[^>]+>/g, " ");
 }
+
+test("pinning moves the only copy above the named groups, preserving unread and authored text", async () => {
+  const second = row("session/8", "session", { ...session, id: "session/8", text: "Ice",
+    navigation: { pinned: false, muted: false, unread: false, group: "Winter", position: 7, seen: 7 } });
+  const pinned = { ...session, navigation: { pinned: true, muted: true, unread: true, group: "Summer", position: 7, seen: 0 } };
+  const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows: [
+    { ...list, children: [second.id, id], groupBy: "named" }, second, pinned, row("place/home", "page"),
+  ] } }), f => f(), context);
+  await store.open({ place: "home" });
+  for (const language of ["en", "zh-Hans"]) {
+    const text = await render(store, language);
+    assert.match(text, language === "en" ? /Pinned.*原样.*Unread.*Winter.*Ice/s : /已置顶.*原样.*未读.*Winter.*Ice/s);
+    assert.equal(text.split(session.text!).length, 2);
+  }
+});
 
 test("the browser frame callback receives no store as its window", async () => {
   const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows: [] } }),
