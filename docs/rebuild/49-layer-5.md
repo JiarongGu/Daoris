@@ -279,7 +279,9 @@ readers each get a separate proof copy at the candidate. A reader has read-only 
 
 ### Program requirements (slice 8, built)
 
-Ready to land means every declared program and reading passed. Only the
+Ready to land means every declared program and reading passed and Delivery reread the
+task tip and destination after checks. A moved tip retires the pin and its passes as stale.
+Refusing a resubmission before pinning records no tree for the untested tip. Only the
 [landing worker](#land-after-all-pass) may take that result to the destination.
 
 Work sends a keyed `delivery.prove@1` request with the task id as subject and the claim
@@ -304,7 +306,9 @@ subsequent facts on the same task and claim.
    Start independent proofs together. Reuse completed program passes and failures within a
    task for the same commit, tree, name, command and minutes. A reused program check needs no
    copy or admission request. A moved destination head alone leaves the evidence valid.
-   A fresh submission always reads the destination again.
+   A fresh submission always reads the destination again. Each reuse writes a separate
+   check fact with the original evidence and a `carriedTo` target and reason. It never
+   supplies new evidence for that target in the reuse index.
 3. Take a separate detached proof for each missing program check. Ask
    [admission](50-admission.md) as a program under the requirement name, repository and
    builder session. Start the grant's bound at admission. Open and track one Hal group.
@@ -412,7 +416,8 @@ and the two [merge rules](../../src/Daoris.Copies/Land/Rules.cs). Omit `land` or
 `autoLand` to false to stop at ready. Here a person must change `autoLand` to true.
 The window can then request landing through Work. Delivery reads the current declaration
 and checks the candidate again under the same reuse rules. If the command is still missing
-or disabled, return to ready with the reason.
+or disabled, revalidate before returning to ready with the reason. Retain a disabled
+command on the pin for inspection. Returning the checkout ends readiness.
 
 ```json
 {
@@ -451,10 +456,12 @@ applying generated or record overrides, even if the line alone renamed the file.
 Home shows `person` with the paths. The checkout stays held and no command runs.
 Apply the overrides to the resulting paths and compare the final tree again.
 If it equals the line there is nothing to land. Keep the copy and branch.
-If the line moves after checks, read the requirements at its
-new head, merge the candidate with that head and run every `run` requirement again on
-the merged tree. A reading carries over a clean replay when its patch id and requirement
-are unchanged. A changed patch or conflict resolution needs fresh readings.
+If the line moves after checks, read the requirements at its new head. Prepare a merge
+only if landing is still enabled. Delivery marks the pin merged when preparation created
+a new commit. Run every `run` requirement again on the resulting tree. A reading carries
+over a clean replay when its patch id, requirement and reader revision match and its
+session and family still qualify. Preserve the original commit, tree, input hash and
+patch digest. A changed patch id or conflict resolution needs fresh readings.
 
 Land only when every required reading has passed and every `run` has passed on the exact
 tree about to land. Run only the declared land command. Give it the expected candidate, tree id and

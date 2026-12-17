@@ -33,6 +33,33 @@ public sealed partial class DeliveryService
             candidate.Tree, [], notes), outcome, notes, ct, errors);
     }
 
+    // A new key is essential here. Rejoining the original pin would answer
+    // with the tip from before the checks.
+    Task<CandidateSource> CurrentAsync(Job job, CopyRequest ask, CancellationToken ct) =>
+        OwedAsync(job, CopiesService.Candidate, async _ =>
+        {
+            var latest = await copies.CandidateAsync(ask, job.Source.Line, Guid.NewGuid().ToString("N"), writes.Deadline, ct);
+            return latest is { Commit.Length: > 0, Tree.Length: > 0, Head.Length: > 0 } ? latest :
+                throw new CopyRefusedException("Expected the current branch and line.");
+        }, ct);
+
+    Task StaleAsync(Job job, CandidateSource latest, CancellationToken ct)
+    {
+        var pin = job.Candidate!;
+        var reason = $"The task or destination moved. Checked {pin.Commit} against {pin.Head}, found {latest.Commit} against {latest.Head}.";
+        return ConcludeAsync(job, new("stale", job.Source.Line, pin.Commit, latest.Head, pin.Tree, [], reason), "stale", reason, ct);
+    }
+
+    async Task ReadyAsync(Job job, CopyRequest ask, CancellationToken ct)
+    {
+        var pin = job.Candidate!;
+        var latest = await CurrentAsync(job, ask, ct);
+        if (latest.Commit != pin.Commit || latest.Tree != pin.Tree || latest.Head != pin.Head)
+            await StaleAsync(job, latest, ct);
+        else if (job.Landing is not null) await UnlaunchedAsync(job, "readyToLand", null, ct);
+        else await RecordAsync(job, Finished, "readyToLand", until: ct);
+    }
+
     // Copies requires the main checkout. Its .git is shared across homes and worktrees.
     // The repository tool uses land.lock for main and borrows this hold only for the admitted command.
     async Task<IDisposable> ExcludeAsync(Submission source, string token, CancellationToken ct)
@@ -90,8 +117,12 @@ public sealed partial class DeliveryService
                 var prepared = await Prepare();
                 if (prepared.State == "moved")
                 {
-                    var latest = await Current(ct);
-                    if (latest.Commit != candidate.Commit || latest.Tree != candidate.Tree) break;
+                    var latest = await CurrentAsync(job, ask, ct);
+                    if (latest.Commit != candidate.Commit || latest.Tree != candidate.Tree)
+                    {
+                        await StaleAsync(job, latest, ct);
+                        return;
+                    }
                     Declaration declaration;
                     try { declaration = Declaration.Parse(latest.Declaration); }
                     catch (Exception e) when (e is JsonException or DeclarationRefused)
@@ -105,7 +136,7 @@ public sealed partial class DeliveryService
                     tries = declaration.Tries;
                     command = declaration.Land;
                     disabled = declaration.Disabled;
-                    prepared = command is null ? new("ready", line, latest.Commit, latest.Tree, []) : await Prepare();
+                    prepared = disabled || command is null ? new("ready", line, latest.Commit, latest.Tree, []) : await Prepare();
                     if (prepared.State == "moved") continue;
                 }
                 if (prepared.State != "ready")
@@ -116,28 +147,29 @@ public sealed partial class DeliveryService
                 if (candidate.Head != line || candidate.Commit != prepared.Commit || candidate.Tree != prepared.Tree)
                 {
                     candidate = new(prepared.Commit, prepared.Tree, line, checks, tries, command, rules,
-                        prepared.Resolved ? [] : [.. passed.Where(r => r.Review is not null)], disabled);
+                        prepared.Resolved ? [] : [.. passed.Where(r => r.Review is not null)], disabled,
+                        Merged: prepared.Commit != candidate.Commit);
                     job.Pin(candidate, (await RecordAsync(job, Pinned, candidate, until: ct)).Seq);
-                    await Waiting("mergedChecks");
+                    await Waiting(candidate.Merged ? "mergedChecks" : "checks");
                     if (await RequirementsAsync(job, ask, ct) is not { } verified) return;
                     passed = verified;
                 }
-                if (command is null)
+                if (disabled || command is null)
                 {
-                    await UnlaunchedAsync(job, "readyToLand", null, ct);
+                    await ReadyAsync(job, ask, ct);
                     return;
                 }
 
                 // Even an admission wait can make a proof stale. Only a durable
                 // running fact crosses the launch boundary. Replay goes to proof.
                 var started = false;
-                var moved = false;
+                CandidateSource? moved = null;
                 async Task<bool> Launch(CancellationToken until)
                 {
-                    var now = await Current(until);
+                    var now = await CurrentAsync(job, ask, until);
                     if (now.Commit != candidate.Commit || now.Tree != candidate.Tree || now.Head != line)
                     {
-                        moved = true;
+                        moved = now;
                         return false;
                     }
                     await RecordAsync(job, Landing, job.Landing = Fact("running"), until: until);
@@ -149,7 +181,12 @@ public sealed partial class DeliveryService
                     ct, Launch, [.. check.Arguments(), source.Branch, "--expected-candidate", candidate.Commit,
                         "--expected-tree", candidate.Tree, "--expected-head", line, "--line", source.Line], token);
                 ct.ThrowIfCancellationRequested();
-                if (moved) continue;
+                if (moved is not null)
+                {
+                    if (moved.Commit == candidate.Commit && moved.Tree == candidate.Tree) continue;
+                    await StaleAsync(job, moved, ct);
+                    return;
+                }
                 if (started) await Witness(result.Reason is null ? null : $"{result.Reason}\n{result.Output}".TrimEnd());
                 else await Finish(Fact("unknown", reason: result.Reason));
                 return;
@@ -160,13 +197,6 @@ public sealed partial class DeliveryService
             await Finish(Fact("unknown", reason: "The task or destination moved during landing."));
         }
         await LandHeldAsync();
-
-        Task<CandidateSource> Current(CancellationToken token) => OwedAsync(job, CopiesService.Candidate, async _ =>
-        {
-            var latest = await copies.CandidateAsync(ask, source.Line, Guid.NewGuid().ToString("N"), writes.Deadline, token);
-            return latest is { Commit.Length: > 0, Tree.Length: > 0, Head.Length: > 0 } ? latest :
-                throw new CopyRefusedException("Expected the current branch and line.");
-        }, token);
 
         Task<LandResult> Call(string kind, string phase, string line, Func<string, CancellationToken, Task<LandResult>> send) =>
             OwedAsync(job, $"{kind}/{phase}", async n =>

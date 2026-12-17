@@ -33,6 +33,7 @@ function Check({ check, link }: { check: BoardCheck; link: Link }) {
       {role && <Text>{role} · {scope}</Text>}
       <Text tone={reason ? "warning" : "state"}>{say(state)}</Text>
       {review && <Text tone="strong">{say(review.verdict)}</Text>}
+      {check.carried && <Text tone="muted">{say(check.carried)}</Text>}
     </>}>
       <Box layout="stack">
         <Facts items={[

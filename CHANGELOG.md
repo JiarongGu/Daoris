@@ -13,7 +13,8 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 - On Home, inspect checks and readings against their exact trees, follow findings through
   fixes and see which repositories Map connects to a task. Request landing through Delivery,
   inspect merged checks and proof, page through task history and follow a retrospective's
-  proposal as a task. Record version 24 adds Work's landing request to the stored subscription.
+  proposal as a task. Carried results identify their original tree and explain reuse.
+  Delivery checks the task tip before reporting Ready. Record version 25 stores this evidence.
   Purge an incompatible home before use.
 
 - On Home, open a repository task, preview the checks on its destination branch and staff

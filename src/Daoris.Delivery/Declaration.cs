@@ -82,6 +82,6 @@ sealed record Declaration(Check[] Checks, int Tries, string? Land, MergeRules Ru
         if (delivery?.Land is { } command) new Check("delivery.land", command, 30).Arguments();
         else if (delivery?.AutoLand == true) throw new DeclarationRefused("Declare delivery.land before enabling it.");
         var disabled = delivery is { Land: not null, AutoLand: false };
-        return new([.. checks], tries, disabled ? null : delivery?.Land, rules, disabled);
+        return new([.. checks], tries, delivery?.Land, rules, disabled);
     }
 }

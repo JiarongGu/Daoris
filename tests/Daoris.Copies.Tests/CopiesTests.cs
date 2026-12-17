@@ -576,6 +576,17 @@ public sealed class CopiesTests : IAsyncLifetime
     Func<CancellationToken, Task>? holdMerge;
 
     [Fact]
+    public async Task A_changed_task_tip_reports_movement_before_preparation()
+    {
+        await Close();
+        await Open(work: true);
+        var copy = await Take();
+        changed = "src/a";
+        var result = await new CopyClient(delivery).PrepareAsync(copy.Id, Earlier, Tip, new([], []), "prepare", By, Until);
+        Assert.Equal("moved", result.State);
+    }
+
+    [Fact]
     public async Task An_identical_result_before_launch_is_nothing_to_land_even_with_a_different_candidate()
     {
         await Close();

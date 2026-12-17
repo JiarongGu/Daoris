@@ -1192,6 +1192,7 @@ for (const lang of ["en", "zh-Hans"]) {
         output: ["", "line <4> 错误"][i], reason: i === 2 ? "no program" : undefined,
       })), { name: "reader", scope: "wide", role: "critic", state: { key: "views.check.pending" } },
         { name: "reader", scope: "close", role: "critic", state: { key: "views.check.failed" },
+          carried: { key: "views.carry.sameReading", args: { tree: "source-tree" } },
           review: { session: "73", verdict: { key: "views.review.fix" }, family: "oak", model: "oak-4",
             effort: "high", findings: "Keep {枝} <4>", fallback: true } }] };
     const rows = [row("sessions", "list"), row("place/home", "page"), row("board", "board", { children: ["a", "b"] }),
@@ -1206,6 +1207,8 @@ for (const lang of ["en", "zh-Hans"]) {
       : /Checking.*a1bc23d4.*verify \{0\}.*Passed.*Failed.*&lt;4&gt; 错误.*Not run.*no program.*Running.*Pending.*Ready to land/s);
     assert.match(home, zh ? /critic.*wide.*待运行.*close.*未通过.*需要修改.*会话 73.*oak-4.*high.*其他模型系列.*Keep \{枝\} &lt;4&gt;/s
       : /critic.*wide.*Pending.*close.*Failed.*Fix required.*Session 73.*oak-4.*high.*other model family.*Keep \{枝\} &lt;4&gt;/s);
+    assert.match(home, zh ? /沿用自 source-tree.*补丁/ : /Carried from source-tree.*patch/);
+    assert.doesNotMatch(home, /Checked tree|已检查的目录树/);
   });
 
   test(lang + " a retrospective keeps earlier review evidence beside the current task", async () => {

@@ -16,15 +16,16 @@ public sealed record BoardReview(Words Verdict, string Session, string Provider,
     string Family, bool Fallback, string Findings, string Revision, string Patch);
 
 public sealed record BoardCheck(string Name, Words State, string Commit, string Tree, string? Run, string? Role,
-    string? Scope, int Round, string? Reason, string? Output, BoardReview? Review)
+    string? Scope, int Round, string? Reason, string? Output, BoardReview? Review, Words? Carried)
 {
     internal static BoardCheck Of(Requirement r) => new(r.Check.Name, new($"views.check.{r.State}"), r.Commit, r.Tree,
         r.Check.Run, r.Check.Role, r.Check.Scope, r.Round, r.Reason, r.Output,
         r.Review is { } review ? new(new($"views.review.{review.Verdict}"), review.Session, review.Provider, review.Model,
-            review.Effort, review.Family, review.Fallback, review.Findings, review.Revision, review.Patch) : null);
+            review.Effort, review.Family, review.Fallback, review.Findings, review.Revision, review.Patch) : null,
+        r.CarriedTo is { } carry ? new($"views.carry.{carry.Reason}", new Dictionary<string, string> { ["tree"] = r.Tree }) : null);
 }
 
-public sealed record BoardLanding(Words State, string Line, string Commit, string Head, string Tree,
+public sealed record BoardLanding(Words State, string Line, string Commit, string Head, string? Tree,
     IReadOnlyList<string> Paths, string? Reason, Words? Proof)
 {
     internal static BoardLanding Of(LandingProof l) => new(new($"views.land.{(l.State == "waiting" ? l.Wait ?? l.State : l.State)}"), l.Line, l.Commit, l.Head,
@@ -96,7 +97,11 @@ public sealed record BoardTask(string Repository, string Role, string Brief, IRe
             {
                 "analysed" => new("map.analysed"),
                 "not analysed" => new("map.pending"),
-                _ => new("tasks.staleCoverage", new Dictionary<string, string> { ["reason"] = task.Coverage }),
+                var text => new("tasks.staleCoverage", new Dictionary<string, string>
+                {
+                    ["reason"] = text.StartsWith("stale (", StringComparison.Ordinal) && text.EndsWith(')')
+                        ? text["stale (".Length..^1] : text,
+                }),
             },
         };
 }

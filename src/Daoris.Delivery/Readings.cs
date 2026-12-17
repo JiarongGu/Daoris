@@ -76,17 +76,10 @@ public sealed partial class DeliveryService
             replay.FirstOrDefault(r => r.Check == pending.Check && r.Review?.PatchId == id) is { Review: { } review } carried &&
             review.Revision == revision && readers.Accepts(review.Session) &&
             (review.Family != avoid || review.Fallback))
-        {
-            var pass = carried with { Commit = pending.Commit, Tree = pending.Tree, Inputs = hash, Review = review with { Patch = patch } };
-            await RecordAsync(job, Checked, pass, until: ct);
-            return pass;
-        }
+            return await ReuseAsync(job, carried, "samePatch", ct);
         if (replay is null && revision is { } current && evidence.TryGetValue(KeyOf(job.Id, pending, current, patch), out var known) &&
             readers.Accepts(known.Review?.Session))
-        {
-            await RecordAsync(job, Checked, known, until: ct);
-            return known;
-        }
+            return await ReuseAsync(job, known, "sameReading", ct);
         var request = new ReadingRequest(pending.Check, proof, brief + "\n\n" + before.Patch, avoid,
             writes.Clock.GetUtcNow().AddMinutes(pending.Check.Minutes));
         var reply = job.Readers[proof.Id] = new(TaskCreationOptions.RunContinuationsAsynchronously);

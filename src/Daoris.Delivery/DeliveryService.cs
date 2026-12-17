@@ -18,14 +18,16 @@ public sealed record Submission(string Repository, string Folder, string Branch,
     }
 }
 public sealed record Candidate(string Commit, string Tree, string Head, Check[] Checks, int Tries, string? Land, MergeRules Rules,
-    Requirement[]? Replay = null, bool Disabled = false)
+    Requirement[]? Replay = null, bool Disabled = false, bool Merged = false)
 {
     public string? Hold => Disabled ? "disabled" : Land is null ? "missing" : null;
 }
-public sealed record LandingProof(string State, string Line, string Commit, string Head, string Tree, string[] Paths,
+public sealed record LandingProof(string State, string Line, string Commit, string Head, string? Tree, string[] Paths,
     string? Reason = null, string? Proof = null, string? Wait = null);
+public sealed record Carry(string Commit, string Tree, string Reason);
 public sealed record Requirement(string Commit, string Tree, Check Check, string State, string? Reason = null,
-    string? Output = null, bool Interrupted = false, Review? Review = null, string? Inputs = null, int Round = 1);
+    string? Output = null, bool Interrupted = false, Review? Review = null, string? Inputs = null, int Round = 1,
+    Carry? CarriedTo = null);
 
 /// <summary>Accept Work's hand-back and follow the resulting facts. No service call,
 /// admission wait, program or cleanup runs on the reader.</summary>
@@ -191,7 +193,7 @@ public sealed partial class DeliveryService
                     else job.Proofs[result.Check.Key].Result = result;
                 }
                 if (result.Check.Run is not null) job.Programs[result.Check.Name] = result;
-                if (result.State is "passed" or "failed" && !result.Interrupted && !job.Stop.IsCancellationRequested)
+                if (result.CarriedTo is null && result.State is "passed" or "failed" && !result.Interrupted && !job.Stop.IsCancellationRequested)
                     evidence[KeyOf(id, result, result.Review?.Revision, result.Review?.Patch)] = result;
                 break;
             case Finished:

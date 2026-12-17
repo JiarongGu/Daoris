@@ -500,6 +500,7 @@ export interface Declaration {
 }
 
 export interface BoardCheck {
+  carried?: Words;
   commit: string;
   name: string;
   output?: string;
@@ -528,7 +529,7 @@ export interface BoardLanding {
   proof?: Words;
   reason?: string;
   state: Words;
-  tree: string;
+  tree?: string;
 }
 
 export interface BoardNote {

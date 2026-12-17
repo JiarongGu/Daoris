@@ -125,7 +125,7 @@ public sealed partial class Board
             {
                 var candidate = Read<Candidate>();
                 var pin = new TaskPin(version, candidate.Commit, candidate.Tree, candidate.Head,
-                    candidate.Replay is not null, candidate.Land, candidate.Hold);
+                    candidate.Merged, candidate.Land, candidate.Hold);
                 return task with { Pin = pin, Previous = task.Pin ?? task.Previous,
                     Fix = task.Fix is { Submitted: null } fix ? fix with { Submitted = pin } : task.Fix,
                     Requirements = [.. candidate.Checks.Select(check =>
@@ -134,10 +134,14 @@ public sealed partial class Board
             if (change.Kind == DeliveryService.Checked)
             {
                 var result = Read<Requirement>();
-                var index = task.Requirements.FindIndex(r => r.Check == result.Check && r.Tree == result.Tree && r.Commit == result.Commit);
+                var commit = result.CarriedTo?.Commit ?? result.Commit;
+                var tree = result.CarriedTo?.Tree ?? result.Tree;
+                if (task.Pin?.Commit != commit || task.Pin.Tree != tree) return task;
+                var index = task.Requirements.FindIndex(r => r.Check == result.Check);
                 return index < 0 ? task : task with { Requirements = task.Requirements.SetItem(index, result) };
             }
             if (task.Stopping && change.Body != "landed") return Stopped(task);
+            if (change.Body == "stale") task = task with { Previous = task.Pin ?? task.Previous, Pin = null, Requirements = [] };
             // Delivery names the requirements behind its findings. A landing
             // failure can request a fix even when every requirement passed.
             if (change.Body == "fix" && task.Pin is { } origin)
@@ -181,7 +185,8 @@ public sealed partial class Board
             DeliveryService.Cancelled => change.Text == "unsent" ? Stopped(task) with { Status = "ready" } : task,
             Released when task.Stopping && task.Status == "checking" => Stopped(task) with { Status = "ready" },
             Released => task with { Holder = null, Status = task.WaitingFor.IsEmpty ? "ready" : "waiting" },
-            Returning => task with { Holder = null, Status = "returning", ReturnTo = change.Body, WaitingFor = [] },
+            Returning => task with { Holder = null, Status = "returning", ReturnTo = change.Body, WaitingFor = [],
+                Delivery = task.Delivery == "readyToLand" ? null : task.Delivery },
             Returned => task with { Status = task.ReturnTo!, ReturnTo = null, Paused = task.Paused && task.ReturnTo == "ready" },
             _ => throw new ArgumentException(change.Kind),
         };

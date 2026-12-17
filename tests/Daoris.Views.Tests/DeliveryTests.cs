@@ -19,7 +19,7 @@ public sealed class DeliveryTests
     static Message Pin(string tree, long claim = 7, bool merged = false) => new("delivery.candidate@1", "a")
     {
         Re = claim, Body = JsonSerializer.Serialize(new { commit = "c-" + tree, tree, head = "h-" + tree,
-            checks = new[] { Run }, replay = merged ? Array.Empty<object>() : null }),
+            checks = new[] { Run }, merged, replay = Array.Empty<object>() }),
     };
     static Message Result(string tree, string state) => new("delivery.check@1", "a") { Re = 7,
         Body = JsonSerializer.Serialize(new { commit = "c-" + tree, tree, check = Run, state, output = "raw {文}" }) };
@@ -66,6 +66,62 @@ public sealed class DeliveryTests
         var referral = views.Paint()!.Upsert.Single(r => r.Kind == "task");
         Assert.DoesNotContain("land", referral.Acts);
         Assert.Equal("daoris.lock", Assert.Single(Assert.Single(referral.Task!.Landings!).Paths));
+    }
+
+    [Fact]
+    public void A_replay_without_a_merge_shows_the_original_evidence_and_why_it_counts_for_the_new_pin()
+    {
+        var (views, fold) = Submitted();
+        fold(Pin("two"));
+        var current = views.Open(new("home")).Rows.Single(r => r.Kind == "task").Task!;
+        Assert.False(current.Pin!.Merged);
+        fold(new("delivery.check@1", "a") { Re = 7, Body = JsonSerializer.Serialize(new
+        {
+            commit = "c-one", tree = "one", check = Run, state = "passed",
+            carriedTo = new { commit = "c-two", tree = "two", reason = "sameProgram" },
+        }) });
+        var row = views.Paint()!.Upsert.Single(r => r.Kind == "task");
+        Assert.Equal(1, row.Task!.Passed);
+        var check = Task(row).GetProperty("requirements")[0];
+        Assert.Equal("c-one", check.GetProperty("commit").GetString());
+        Assert.Equal("one", check.GetProperty("carried").GetProperty("args").GetProperty("tree").GetString());
+        Assert.Equal("views.carry.sameProgram", check.GetProperty("carried").GetProperty("key").GetString());
+    }
+
+    [Fact]
+    public void A_moved_tip_retires_the_pass_and_the_checked_pin()
+    {
+        var (views, fold) = Submitted();
+        fold(Result("one", "passed"));
+        fold(new("delivery.finished@1", "a") { Re = 7, Body = "stale" });
+        var task = views.Open(new("home")).Rows.Single(r => r.Kind == "task").Task!;
+        Assert.Equal("views.record.stale", task.Outcome!.Key);
+        Assert.Equal("one", task.Previous!.Tree);
+        Assert.Null(task.Pin);
+        Assert.Equal(0, task.Passed);
+    }
+
+    [Fact]
+    public void Returning_an_abandoned_checkout_retires_readiness_and_its_instructions()
+    {
+        var (views, fold) = Submitted();
+        fold(new("delivery.finished@1", "a") { Re = 7, Body = "readyToLand" });
+        fold(new("task.status@1", "a") { Body = "readyToLand" });
+        fold(new("task.returning@1", "a") { Body = "abandoned" });
+        fold(new("task.returned@1", "a"));
+        var task = views.Open(new("home")).Rows.Single(r => r.Kind == "task").Task!;
+        Assert.Null(task.Outcome);
+        Assert.Null(task.Hold);
+    }
+
+    [Fact]
+    public void Stale_coverage_translates_only_the_label_around_the_diagnostic()
+    {
+        var (views, fold) = SnapshotTests.Watch();
+        fold(Open());
+        fold(Checking(7) with { Attrs = Checking(7).Attrs.With("coverage", "stale (bad (input))") });
+        var task = views.Open(new("home")).Rows.Single(r => r.Kind == "task").Task!;
+        Assert.Equal("bad (input)", task.Coverage.Args!["reason"]);
     }
 
     [Fact]

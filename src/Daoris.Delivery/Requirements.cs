@@ -57,7 +57,7 @@ public sealed partial class DeliveryService
                 }, ct, n => $"{CopiesService.Candidate}/{Key(n)}");
                 if (source.Expected is { } expected && expected != pin.Commit)
                 {
-                    await ConcludeAsync(job, new("notLanded", source.Line, pin.Commit, pin.Head, pin.Tree, [],
+                    await ConcludeAsync(job, new("stale", source.Line, pin.Commit, pin.Head, null, [],
                         $"Expected {expected}, found {pin.Commit}."), "blocked", $"The task branch moved from {expected} to {pin.Commit}.", ct);
                     return;
                 }
@@ -75,8 +75,7 @@ public sealed partial class DeliveryService
                 await LandAsync(job, ask, [], ct);
             else if (await RequirementsAsync(job, ask, ct) is { } passed)
             {
-                if (candidate.Land is null && job.Landing is not null) await UnlaunchedAsync(job, "readyToLand", null, ct);
-                else if (candidate.Land is null) await RecordAsync(job, Finished, "readyToLand", until: ct);
+                if (candidate.Hold is not null) await ReadyAsync(job, ask, ct);
                 else await LandAsync(job, ask, passed, ct);
             }
         }
@@ -174,10 +173,7 @@ public sealed partial class DeliveryService
                     { State = "notRun", Reason = "Interrupted during launch or execution.", Interrupted = true });
             }
             if (check.Role is null && job.Candidate!.Replay is null && evidence.TryGetValue(KeyOf(job.Id, pending), out var known))
-            {
-                await RecordAsync(job, Checked, known, until: ct);
-                return known;
-            }
+                return await ReuseAsync(job, known, "sameProgram", ct);
 
             if (proof is null)
             {
@@ -214,6 +210,15 @@ public sealed partial class DeliveryService
                     return report?.Id == proof.Id ? report : throw new CopyRefusedException("Wrong proof returned.");
                 }, closing.Token);
         }
+    }
+
+    // The source evidence stays intact, even across several successive replays.
+    async Task<Requirement> ReuseAsync(Job job, Requirement source, string reason, CancellationToken ct)
+    {
+        var pin = job.Candidate!;
+        var reuse = source with { CarriedTo = new(pin.Commit, pin.Tree, reason) };
+        await RecordAsync(job, Checked, reuse, until: ct);
+        return reuse;
     }
 
     async Task<Requirement> ResultAsync(Job job, Requirement result)

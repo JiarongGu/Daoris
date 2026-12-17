@@ -122,6 +122,9 @@ public sealed class DeliveryTests : IAsyncLifetime
 
     const string Auto = """{"delivery":{"land":"ship \"two words\""}}""";
 
+    JsonElement Last(string kind) => JsonElement.Parse(store.Get(store.Broadcasts(0, long.MaxValue)
+        .Last(row => row.Kind == kind).Seq)!.Message.Body);
+
     [Fact]
     public async Task A_landing_request_cannot_substitute_a_new_tip_for_the_displayed_candidate()
     {
@@ -131,6 +134,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         var answer = await Fact();
         Assert.Equal("blocked", answer.Body);
         Assert.Contains("other", answer.Text);
+        Assert.Equal(JsonValueKind.Null, Last(DeliveryService.Landing).GetProperty("tree").ValueKind);
         Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), m => m.Kind == CopiesService.Prepare);
     }
 
@@ -147,10 +151,71 @@ public sealed class DeliveryTests : IAsyncLifetime
     {
         await Submit(11);
         await Pin("""{"delivery":{"autoLand":false,"land":"ship"}}""");
-        Assert.Equal("readyToLand", (await Fact()).Body);
-        var pin = store.Broadcasts(0, long.MaxValue).Single(b => b.Kind == DeliveryService.Pinned);
-        Assert.Equal("disabled", JsonElement.Parse(store.Get(pin.Seq)!.Message.Body).GetProperty("hold").GetString());
+        await work.DeclareAndJoinAsync("pin", [DeliveryService.Pinned], true, Until);
+        var pin = JsonElement.Parse((await work.ReadAsync(Until))!.Message.Message.Body);
+        Assert.Equal("disabled", pin.GetProperty("hold").GetString());
+        Assert.Equal("ship", pin.GetProperty("land").GetString());
+        await Ready();
         Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), m => m.Kind is CopiesService.Prepare or HalProtocol.Start);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_task_tip_that_moves_during_checks_cannot_be_ready_even_if_the_line_disables_landing(bool changedLine)
+    {
+        programs.Register("verify", (_, _) => Task.FromResult(0));
+        var disabled = One.Replace("{\"checks\"", "{\"delivery\":{\"land\":\"ship\",\"autoLand\":false},\"checks\"");
+        await copies.DeclareAndJoinAsync("watch", [DeliveryService.Finished], false, Until);
+        await Submit(11);
+        await Pin(changedLine ? Auto : disabled);
+        if (changedLine)
+        {
+            await Prepared("moved", "new");
+            await Answer(await Take(CopiesService.Candidate), new CandidateSource("abc", "tree", "new", disabled));
+        }
+        await Proof();
+        await Return();
+        await Answer(await Take(CopiesService.Candidate), new CandidateSource("later", "untested", changedLine ? "new" : "line-tip", disabled));
+        var outcome = await Fact();
+        Assert.Equal("stale", outcome.Body);
+        Assert.Contains("later", outcome.Text);
+        Assert.DoesNotContain("untested", Last(DeliveryService.Landing).ToString());
+        Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), m => m.Kind == CopiesService.Landed);
+    }
+
+    [Fact]
+    public async Task An_enabled_landing_marks_the_candidate_stale_when_preparation_detects_a_changed_task_tip()
+    {
+        await Submit(11);
+        await Pin(Auto);
+        await Prepared("moved");
+        await Pin(Auto, "later");
+        Assert.Equal("stale", (await Fact()).Body);
+        Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), m => m.Kind == HalProtocol.Start);
+    }
+
+    [Fact]
+    public async Task Disabling_landing_on_a_moved_destination_rechecks_without_a_merge()
+    {
+        await Submit(11);
+        await Pin(Auto);
+        await Prepared("moved", "new");
+        await Answer(await Take(CopiesService.Candidate), new CandidateSource("abc", "tree", "new",
+            """{"delivery":{"autoLand":false,"land":"other"}}"""));
+        await work.DeclareAndJoinAsync("pins", [DeliveryService.Pinned], true, Until);
+        await work.ReadAsync(Until);
+        var pin = JsonElement.Parse((await work.ReadAsync(Until))!.Message.Message.Body);
+        Assert.False(pin.GetProperty("merged").GetBoolean());
+        Assert.Equal("other", pin.GetProperty("land").GetString());
+        await Ready(head: "new");
+        Assert.Single(store.Broadcasts(0, long.MaxValue), m => m.Kind == CopiesService.Prepare);
+    }
+
+    async Task Ready(string commit = "abc", string tree = "tree", string head = "line-tip")
+    {
+        await Answer(await Take(CopiesService.Candidate), new CandidateSource(commit, tree, head, null));
+        Assert.Equal("readyToLand", (await Fact()).Body);
     }
 
     [Theory]
@@ -359,6 +424,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         await Answer(await Take(CopiesService.Candidate), new CandidateSource("abc", "tree", "new", initial.Replace("test", "changed")));
         await Prepared("ready", "new", "merge", "merged");
         var after = await Proof("merge");
+        Assert.True(Last(DeliveryService.Pinned).GetProperty("merged").GetBoolean());
         var waiting = store.Broadcasts(0, long.MaxValue).Last(r => r.Kind == DeliveryService.Landing);
         Assert.Equal("mergedChecks", JsonElement.Parse(store.Get(waiting.Seq)!.Message.Body).GetProperty("wait").GetString());
         await Return();
@@ -385,18 +451,29 @@ public sealed class DeliveryTests : IAsyncLifetime
         await Answer(await Take(CopiesService.Inspect), new Inspection(true, "patch", null, "same"));
         var reading = JsonSerializer.Deserialize<ReadingRequest>((await work.ReadAsync(Until))!.Message.Message.Body, Wire)!;
         await Report(11, reading, "first");
-        await Fact("passed");
+        var original = JsonSerializer.Deserialize<Requirement>((await Fact("passed")).Body, Wire)!;
         await Answer(await Take(CopiesService.Prepare), new LandResult("ready", "line-tip", "merged", "new", [], Resolved: resolved));
         await Proof("merged");
-        await Answer(await Take(CopiesService.Inspect), new Inspection(true, "patch", null, patchId));
+        await Answer(await Take(CopiesService.Inspect), new Inspection(true, "changed bytes", null, patchId));
         if (expected == "first") await Return();
         else
         {
             reading = JsonSerializer.Deserialize<ReadingRequest>((await work.ReadAsync(Until))!.Message.Message.Body, Wire)!;
-            await Report(11, reading, "second");
+            await Report(11, reading, "second", patch: "changed bytes");
         }
-        var carried = JsonSerializer.Deserialize<Requirement>((await Fact("passed")).Body, Wire)!;
-        Assert.Equal((expected, "merged", "new"), (carried.Review!.Session, carried.Commit, carried.Tree));
+        var result = (await Fact("passed")).Body;
+        var carried = JsonSerializer.Deserialize<Requirement>(result, Wire)!;
+        Assert.Equal(expected, carried.Review!.Session);
+        if (expected == "first")
+        {
+            Assert.Equal((original.Commit, original.Tree, original.Review, original.Inputs),
+                (carried.Commit, carried.Tree, carried.Review, carried.Inputs));
+            var target = JsonElement.Parse(result).GetProperty("carriedTo");
+            Assert.Equal("merged", target.GetProperty("commit").GetString());
+            Assert.Equal("new", target.GetProperty("tree").GetString());
+            Assert.Equal("samePatch", target.GetProperty("reason").GetString());
+        }
+        else Assert.Equal(("merged", "new"), (carried.Commit, carried.Tree));
         var launch = await Take(CopiesService.Candidate);
         await work.SendAdmittedAsync(new("task.cancelled@1", "1") { Re = 11 });
         Assert.Equal("stopped", (await Fact()).Body);
@@ -482,7 +559,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         Assert.Contains("unit: passed", request.Brief);
         Assert.Contains("Dependency coverage: " + expected, request.Brief);
         await Report(11, request, "reader");
-        Assert.Equal("readyToLand", (await Fact()).Body);
+        await Ready();
     }
 
     async Task<ReadingRequest> Reading(string patch = "patch")
@@ -515,7 +592,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         await Fact("notRun");
         Assert.NotEqual(proof, await Proof());
         await Report(11, await Reading(), "second");
-        Assert.Equal("readyToLand", (await Fact()).Body);
+        await Ready();
     }
 
     [Fact]
@@ -532,7 +609,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         await Fact("notRun");
         await Proof();
         await Report(11, await Reading(), "second", single: true);
-        Assert.Equal("readyToLand", (await Fact()).Body);
+        await Ready();
     }
 
     [Theory]
@@ -548,12 +625,12 @@ public sealed class DeliveryTests : IAsyncLifetime
         await Report(11, await Reading(), "builder");
         await Proof();
         await Report(11, await Reading(), "other");
-        Assert.Equal("readyToLand", (await Fact()).Body);
+        await Ready();
         await Submit(12);
         await Pin(Review.Replace(from, to));
         await Proof();
         await Report(12, await Reading(), "third");
-        Assert.Equal("readyToLand", (await Fact()).Body);
+        await Ready();
     }
 
     [Theory]
@@ -570,7 +647,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         await Pin(Review);
         await Proof();
         await Report(11, await Reading(), "first", revision: ran);
-        Assert.Equal("readyToLand", (await Fact()).Body);
+        await Ready();
         await copies.DeclareAndJoinAsync("reuse", [DeliveryService.Finished], false, Until);
         await Submit(12);
         if (current != "initial")
@@ -583,9 +660,11 @@ public sealed class DeliveryTests : IAsyncLifetime
             Assert.Equal(path, await Return());
         }
         else await Report(12, await Reading(patch), "second", patch: patch, revision: current);
-        var evidence = JsonSerializer.Deserialize<Requirement>((await Fact("passed")).Body, Wire)!;
+        var result = (await Fact("passed")).Body;
+        var evidence = JsonSerializer.Deserialize<Requirement>(result, Wire)!;
         Assert.Equal(reuse ? "first" : "second", evidence.Review!.Session);
-        Assert.Equal("readyToLand", (await Fact()).Body);
+        if (reuse) Assert.Equal("sameReading", JsonElement.Parse(result).GetProperty("carriedTo").GetProperty("reason").GetString());
+        await Ready();
     }
 
     [Fact]
@@ -664,9 +743,10 @@ public sealed class DeliveryTests : IAsyncLifetime
         await Submit(12);
         await Pin(both.Replace("bad", "fixed"));
         var path = await Proof();
+        Assert.Equal("sameProgram", JsonElement.Parse((await Fact("passed")).Body).GetProperty("carriedTo").GetProperty("reason").GetString());
         Assert.DoesNotContain(path, paths);
         Assert.Equal(path, await Return());
-        Assert.Equal("readyToLand", (await Fact()).Body);
+        await Ready();
         var rows = store.Broadcasts(0, long.MaxValue);
         Assert.Equal(3, rows.Count(m => m.Kind == CopiesService.Proof));
         var asks = rows.Where(m => m.Kind == AdmissionService.Ask).Select(m => store.Get(m.Seq)!.Message).ToArray();
@@ -725,7 +805,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         clock.Now += TimeSpan.FromSeconds(20);
         finish.SetResult();
         await Return();
-        Assert.Equal("readyToLand", (await Fact()).Body);
+        await Ready();
         using var barrier = await AdmissionService.AskAsync(work, new("program", "later", "lib", "next"), clock.Now + Lease, Until);
         await barrier.FirstLook.WaitAsync(Until);
         var costs = await files.ReadAsync(FilePath.Parse("/agent-home/admission/costs.json"), Until);
@@ -787,7 +867,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         Assert.True(JsonElement.Parse(skipped.Body).GetProperty("interrupted").GetBoolean());
         Assert.Equal("stopped", (await Fact()).Body);
         await Answer(second, new { commit = "def", tree = "new", head = "tip", declaration = "{}" });
-        Assert.Equal("readyToLand", (await Fact()).Body);
+        await Ready("def", "new", "tip");
     }
 
     [Fact]
@@ -821,7 +901,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         var path = await Proof();
         Assert.NotEqual(old, path);
         Assert.Equal(path, await Return());
-        Assert.Equal("readyToLand", (await Fact()).Body);
+        await Ready();
     }
 
     [Theory]
@@ -943,7 +1023,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         {
             Assert.NotEqual(path, await Proof());
             await Report(11, await Reading(), "second");
-            Assert.Equal("readyToLand", (await Fact()).Body);
+            await Ready();
         }
         else await Fresh(path);
     }
@@ -1032,9 +1112,9 @@ public sealed class DeliveryTests : IAsyncLifetime
         await InitializeAsync();
         programs.Register("verify", (_, _) => Task.FromResult(0));
         Assert.NotEqual(old, await Proof());
-        await Return();
-        Assert.Equal("readyToLand", (await Fact()).Body);
         Assert.Single(store.Broadcasts(0, long.MaxValue), row => row.Kind == "copies.candidate@1");
+        await Return();
+        await Ready();
     }
 
     [Fact]
@@ -1052,7 +1132,7 @@ public sealed class DeliveryTests : IAsyncLifetime
             await Pin(One, commit);
             await Proof(commit);
             await Return();
-            Assert.Equal("readyToLand", (await Fact()).Body);
+            await Ready(commit);
         }
     }
 

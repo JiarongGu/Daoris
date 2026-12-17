@@ -25,7 +25,7 @@ public sealed partial class CopiesService
         {
             var tip = await trees.ResolveAsync(repo, copy.Branch!, null, ct);
             head = await trees.ResolveAsync(repo, copy.Source, null, ct);
-            if (tip != commit) return Result("unknown", "The task branch moved.");
+            if (tip != commit) return Result(message.Kind == Prepare ? "moved" : "unknown", "The task branch moved.");
             if (message.Kind == Prepare)
             {
                 if (head != ask.Head) return Result("moved", "The destination moved.");
