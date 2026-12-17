@@ -240,7 +240,7 @@ Take the provider-owned browser flow and cancellable prompt from
 [Orca](../entries/orca-index.md#accounts-sign-in-limits-and-switching). Use the
 [Codex app-server](45-codex-driver.md#account-access) completion and
 [Claude CLI](42-claude-driver.md#account-access) exit so Daoris never reads a credential file.
-[Runtime](../../src/Daoris.Runtime/ProviderAccounts.cs) bounds sign-in at ten minutes and a check at one.
+[Runtime](../../src/Daoris.Runtime/AccountDiscovery.cs) bounds sign-in at ten minutes and a check at one.
 If login completes but the identity reply is lost, recheck status alone for up to 15 seconds.
 After authentication, a cancellation, timeout or failed discovery shows the new identity when known
 and the reason the check stopped. Drop the previous models and withhold readiness and casting until
