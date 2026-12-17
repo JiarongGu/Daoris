@@ -429,9 +429,9 @@
         "tests/Daoris.Host.Tests/"
       ],
       "ceiling": {
-        "production": 850,
-        "tests": 1660,
-        "ratio": 1.96
+        "production": 1247,
+        "tests": 1950,
+        "ratio": 1.57
       }
     },
     {
@@ -453,9 +453,9 @@
         "tests/Daoris.Desktop.E2E.Tests/"
       ],
       "ceiling": {
-        "production": 301,
+        "production": 264,
         "tests": 728,
-        "ratio": 2.42
+        "ratio": 2.76
       }
     },
     {
