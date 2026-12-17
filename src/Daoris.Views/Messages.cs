@@ -5,8 +5,9 @@ using Daoris.Runtime.Protocol;
 
 namespace Daoris.Views;
 
-/// <summary>OPEN shows Home or session/&lt;id&gt;. Earlier asks for a longer tail of the same place.</summary>
-public sealed record OpenRequest(string Place, int? Tail = null, IReadOnlyDictionary<string, int>? Pages = null);
+/// <summary>OPEN shows Home or session/&lt;id&gt;. The initial workspace open restores the recorded place.
+/// Earlier asks for a longer tail of the same place.</summary>
+public sealed record OpenRequest(string Place, int? Tail = null, IReadOnlyDictionary<string, int>? Pages = null, string? Anchor = null);
 
 /// <summary>A place whole, flat by id, each row naming its children.</summary>
 public sealed record SnapshotMsg(string Place, long Seq, IReadOnlyList<Row> Rows);
@@ -78,7 +79,13 @@ public sealed record ChangeMsg(long Seq, IReadOnlyList<Row> Upsert, IReadOnlyLis
 
 /// <summary>PRESS carries the operation id across retries. Only a permission answer
 /// spends the displayed version. The caller never specifies a principal.</summary>
-public sealed record PressRequest(string Row, long Version, string Verb, JsonElement? Payload, string OperationId);
+public sealed record PressRequest(string Row, long Version, string Verb, JsonElement? Payload, string OperationId)
+{
+    internal JsonElement? Value(string name) => Payload is { ValueKind: JsonValueKind.Object } data
+        && data.TryGetProperty(name, out var field) ? field : null;
+
+    public string? Field(string name) => Value(name) is { ValueKind: JsonValueKind.String } field ? field.GetString() : null;
+}
 
 /// <summary>The catalogue names the refusal. Keep any authored explanation separate.</summary>
 public sealed record Refusal(Words Words, string? Text = null);

@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Daoris.Admission;
+using Daoris.Configuration;
 using Daoris.Kernel;
 using Daoris.Runtime;
 using Daoris.Runtime.Protocol;
@@ -25,6 +27,7 @@ public sealed class ViewService
     readonly LinkedList<string> recent = [];
     readonly HashSet<SessionHeader> dirty = [];
     string[]? order;
+    string selected = "home", groupBy = "attention";
     SessionRows? transcript;
     readonly PermissionReceipts receipts = new();
     readonly Board board = new();
@@ -39,7 +42,15 @@ public sealed class ViewService
     public ViewService(Broadcasts record)
     {
         this.record = record;
-        Watch = new([.. SessionFact.Watched, .. PermissionReceipts.Watched, .. Board.Watched, .. Map.RepositoryMap.Watched], Apply, CaughtUp);
+        Watch = new([.. SessionFact.Watched, .. PermissionReceipts.Watched, .. Board.Watched, .. Map.RepositoryMap.Watched,
+            WindowAsks.Navigation], Apply, CaughtUp);
+    }
+
+    SessionHeader? Header(string row) => row.StartsWith("session/", StringComparison.Ordinal) ? headers.GetValueOrDefault(row[8..]) : null;
+
+    public Message? Navigation(PressRequest press)
+    {
+        lock (gate) return NavigationEdit.From(press, Header(press.Row)?.Navigation);
     }
 
     SessionRows Transcript(string id)
@@ -87,6 +98,19 @@ public sealed class ViewService
             if (read.Pos <= position) return;
             position = read.Pos;
             at = read.Message.At;
+            if (read.Message.Message is { Kind: WindowAsks.Navigation } navigation)
+            {
+                var edit = JsonSerializer.Deserialize<NavigationEdit>(navigation.Body, Messages.Json)!;
+                if (edit.Verb == "select") selected = navigation.Subject;
+                else if (edit.Verb == "groupBy") groupBy = edit.Text!;
+                else if (Header(navigation.Subject) is { } header)
+                {
+                    header.Edit(edit, position);
+                    dirty.Add(header);
+                }
+                if (shown is not null) changed.TrySetResult();
+                return;
+            }
             if (Map.RepositoryMap.Watched.Contains(read.Message.Message.Kind))
             {
                 if (map.Apply(read) && shown?.Place == "home") changed.TrySetResult();
@@ -95,7 +119,7 @@ public sealed class ViewService
             if (Board.Watched.Contains(read.Message.Message.Kind))
             {
                 ApplyTask(read.Message);
-                if (shown?.Place == "home") changed.TrySetResult();
+                if (shown is not null) changed.TrySetResult();
                 return;
             }
             if (PermissionReceipts.Watched.Contains(read.Message.Message.Kind))
@@ -162,6 +186,7 @@ public sealed class ViewService
         lock (gate)
         {
             if (!Ready.IsCompletedSuccessfully) throw new InvalidOperationException("Window replay is still in progress.");
+            if (request.Place == "workspace") request = request with { Place = selected };
             if (shown?.Place != request.Place)
             {
                 const string prefix = "session/";
@@ -221,21 +246,21 @@ public sealed class ViewService
 
     List<Row> Compose(OpenRequest request)
     {
-        Row Group(string id, string kind, IReadOnlyList<string> children, Words? title = null, Words? detail = null)
+        Row Group(string id, string kind, IReadOnlyList<string> children, Words? title = null, Words? detail = null, string? grouping = null)
         {
             var prior = sent.GetValueOrDefault(id);
-            if (prior is not null && (prior.Children == children || prior.Children.SequenceEqual(children)) &&
+            if (prior is not null && prior.Detail == detail && prior.GroupBy == grouping && (prior.Children == children || prior.Children.SequenceEqual(children)) &&
                 prior.Words.Args?.GetValueOrDefault("number") == title?.Args?.GetValueOrDefault("number")) return prior;
-            return new(id, kind, position, title ?? new($"views.{kind}"), prior?.Since ?? at, at, new(0)) { Children = children, Detail = detail };
+            return new(id, kind, position, title ?? new($"views.{kind}"), prior?.Since ?? at, at, new(0))
+                { Children = children, Detail = detail, GroupBy = grouping };
         }
 
         var page = $"place/{request.Place}";
         order ??= [.. recent.Select(id => $"session/{id}")];
-        List<Row> rows = [Group("place/shell", "shell", ["sessions", page]), Group("sessions", "list", order)];
+        List<Row> rows = [Group("place/shell", "shell", ["sessions", page]), Group("sessions", "list", order, grouping: groupBy)];
         var children = new List<string>();
         if (request.Place == "home")
         {
-            if (order.Length > 0) children.Add(order[0]);
             rows.AddRange(map.Rows(request.Pages));
             if (tasks.Count > 0)
             {
@@ -245,8 +270,10 @@ public sealed class ViewService
         }
         else
         {
+            // Search needs task titles on every page. Keep the board and its history on Home.
+            rows.AddRange(tasks.Values.Select(row => row with { Task = null, Children = [] }));
             var history = transcript!;
-            var tail = Math.Max(1, request.Tail ?? 50);
+            var tail = Math.Max(history.Through(request.Anchor), Math.Max(1, request.Tail ?? 50));
             if (history.Count > tail)
             {
                 var earlier = Group($"{page}/earlier", "earlier", [], Words.Number("views.earlier", history.Count - tail));
@@ -262,7 +289,7 @@ public sealed class ViewService
         var home = request.Place == "home";
         rows.AddRange(receipts.Shown(request.Place));
         rows.Add(Group(page, "page", children, new(home ? "views.home" : "views.session"),
-            children.Count == 0 ? new(home ? "empty" : "emptyTranscript") : null));
+            (home ? order.Length : children.Count) == 0 ? new(home ? "empty" : "emptyTranscript") : null));
         return rows;
     }
 }

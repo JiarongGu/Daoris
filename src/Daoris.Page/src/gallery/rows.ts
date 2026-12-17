@@ -1,5 +1,6 @@
 import type { OpenReply, Permission, PermissionReceipt, PressReply, Row, SessionSection, WindowStatus, Words } from "../gen/views.ts";
 import { Store } from "../core/store.ts";
+import { sessionEdits } from "../core/press.ts";
 
 export const held = "2026-12-01T12:00:00Z";
 const at = "2026-12-01T11:52:00Z";
@@ -50,6 +51,12 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     session("4", "整理花园笔记", "Should I include the greenhouse?", "needsYou", "WaitingOnPerson"),
     session("2", "Irrigation log", "Recorded the new readings.", "earlier", "Done"),
     session("1", "Seed inventory", "Missing stock count", "earlier", "Failed")];
+  if (state === "navigation") for (const row of sessions) {
+    const id = row.evidence.request!.session;
+    row.navigation = { position: 8, pinned: id === "7", muted: id === "2", group: "Green team",
+      seen: id === "4" ? 0 : 8, completed: 8, unread: id === "4" };
+    row.evidence.request!.place.repository = "garden";
+  }
   const always = { key: "always", args: { scope: handBack ? "machine" : "garden" } };
   const settled = (choice: Words) => ({
     outcome: { key: choice.key === "refuse" ? "views.declined" : "views.allowedOnce" },
@@ -93,7 +100,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
   const entry = (kind: string, text: string, n: number) => row("entry/" + n, "entry", {
     text, words: { key: "views.entry." + kind }, evidence: { seq: n, entry: { n, kind, text, pinned: false } },
   });
-  let retries = 0;
+  let retries = 0, groupBy = "attention";
   const store = new Store(async ({ place, tail }): Promise<OpenReply> => {
     if (!status.ready) return { status, refusal: { words: { key: "views.replaying" } } };
     if (state === "restart" && tail) {
@@ -106,7 +113,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     const transcript = !selected ? [] : [
       ...(!tail ? [row("earlier", "earlier", { words: { key: "views.earlier", args: { number: "1" } } })]
         : [entry("instructions", "Read the garden log first.", 1)]),
-      entry("brief", selected.text!, 2),
+      entry("brief", selected.evidence.request!.brief, 2),
       row("attempt", "attempt", { words: { key: "views.attempt", args: { number: "1" } }, evidence: {
         seq: 3, attempt: { session, consumer: 4, role: "reviewer", attempt: 1, serves: false, place: { names: [] }, singleFamily: false },
         resolved, profileHash: "e8c101", givenHash: "c615d7" } }),
@@ -172,8 +179,8 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
       if (omitted > 0) transcript.splice(0, omitted, row("earlier", "earlier",
         { words: { key: "views.earlier", args: { number: String(omitted) } } }));
     }
-    const rows = [row("sessions", "list", { children: sessions.map(s => s.id) }), ...sessions, ...transcript,
-      row("place/" + place, "page", { children: (selected ? transcript : sessions.slice(0, 1)).map(r => r.id),
+    const rows = [row("sessions", "list", { groupBy, children: sessions.map(s => s.id) }), ...sessions, ...transcript,
+      row("place/" + place, "page", { children: transcript.map(r => r.id),
         detail: state === "empty" ? { key: "empty" } : undefined })];
     if (!selected && state === "dependencies") {
       const fresh = { key: "map.fresh" };
@@ -241,6 +248,29 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     fill: 127, limit, waiting: [], entries: [{ n: 2, source: "brief", words: { key: "views.entry.brief" }, text: active.text!, size: 17 }],
   }), async ({ row, version, verb, payload }): Promise<PressReply> => {
     const ok = { retryable: false };
+    if (verb === "select") return ok;
+    const text = (payload as { text?: string } | undefined)?.text;
+    const item = sessions.find(s => s.id === row);
+    if (verb === "groupBy" && text) {
+      groupBy = text;
+      await store.retry();
+      return ok;
+    }
+    if (item?.navigation && sessionEdits.includes(verb)) {
+      const nav = { ...item.navigation };
+      if (verb === "rename") nav.name = text || undefined;
+      if (verb === "group") nav.group = text;
+      if (verb === "pin" || verb === "unpin") nav.pinned = verb === "pin";
+      if (verb === "mute" || verb === "unmute") nav.muted = verb === "mute";
+      if (verb === "seen" || verb === "unread") {
+        nav.unread = verb === "unread";
+        nav.marked = nav.unread ? nav.position + 1 : undefined;
+        if (!nav.unread) nav.seen = version;
+      }
+      sessions[sessions.indexOf(item)] = { ...item, text: nav.name ?? item.evidence.request!.brief, navigation: nav, version: item.version + 1 };
+      await store.retry();
+      return ok;
+    }
     if (verb === "folder") return { ...ok, folder: "/work/garden" };
     const policy = {
       harness: { key: "status.full" },

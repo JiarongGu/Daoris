@@ -615,6 +615,9 @@ public sealed class LifetimeTests : IAsyncLifetime
         driver.Current.Report(new Report.ActProposed(new(1, 1, "write"), ActClass.Write, null, "edit"));
         var card = await first.Asks.ReadAsync(bound.Token);
         Assert.True(Views.Permission.Live(card).DeliversRefusalReason);
+        var visible = before.Rows.Single(r => r.Id == place.Place).Navigation!.Position;
+        Assert.Null((await Press(first, place.Place, "seen", version: visible)).Refusal);
+        Assert.False(card.Closed.IsCompleted);
         Task<Views.PressReply>? press = null;
         using var listener = first.Closing.Register(() =>
             press = Press(first, $"ask/{card.Message.Seq}", "answer", new { answer = "once" }, version: card.Version));

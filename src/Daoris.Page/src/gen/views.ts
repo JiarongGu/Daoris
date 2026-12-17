@@ -1,6 +1,7 @@
 // Generated from Daoris.Views by Daoris.Views.Generator. Do not edit.
 
 export interface OpenRequest {
+  anchor?: string;
   pages?: Record<string, number>;
   place: string;
   tail?: number;
@@ -115,11 +116,13 @@ export interface Row {
   detail?: Words;
   evidence: Evidence;
   folder?: string;
+  groupBy?: string;
   id: string;
   kind: string;
   latest?: string;
   limit?: Waiting;
   missingReset?: Words;
+  navigation?: SessionNavigation;
   queue?: PendingInput[];
   receipt?: PermissionReceipt;
   section?: SessionSection;
@@ -279,6 +282,18 @@ export interface Waiting {
   reason: string;
   session: string;
   until?: string;
+}
+
+export interface SessionNavigation {
+  completed?: number;
+  group?: string;
+  marked?: number;
+  muted: boolean;
+  name?: string;
+  pinned: boolean;
+  position: number;
+  seen: number;
+  unread: boolean;
 }
 
 export interface PendingInput {

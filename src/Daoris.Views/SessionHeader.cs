@@ -37,11 +37,20 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
     Row? painted;
 
     public readonly LinkedListNode<string> Link = new(start.Session);
+    public SessionNavigation Navigation { get; private set; } = new();
+
+    public void Edit(NavigationEdit edit, long pos)
+    {
+        Navigation = Navigation.Apply(edit, pos);
+        latest.Version = Math.Max(pos, latest.Version + 1);
+        painted = null;
+    }
 
     public void Observe(Observation read)
     {
         var (fact, version, seq, re, at) = read;
         var session = Session.FoldStatus(latest.Session, fact, seq);
+        Navigation = Navigation.Observe(read);
         latest = (session, Math.Max(version, latest.Version + 1), at, new(seq, re));
         if (fact is SessionFact.Opened opened) (hashes, resolved) = (opened.Hashes, opened.Resolved);
         if (fact is SessionFact.Closed closed) close = closed;
@@ -89,7 +98,8 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
         };
         return new($"session/{session.Id}", "session", version, new("views.session"), since, at, evidence)
         {
-            Text = start.Brief,
+            Text = Navigation.Name ?? start.Brief,
+            Navigation = Navigation,
             Latest = session.Entries.FindLast(e => e.Reference is null)?.Text,
             Section = session.State switch
             {

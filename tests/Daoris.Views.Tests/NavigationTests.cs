@@ -17,8 +17,8 @@ public sealed class NavigationTests
     {
         var log = new[] { Start("a"), new Became("a", SessionState.Stopped).ToMessage(), Start("b"),
             Edit("pin"), Edit("mute"), Edit("rename", "Review {枝}"), Edit("group", "春"),
-            Edit("groupBy", "named", row: "sessions"), Edit("select") };
-        var views = new ViewService((_, _, through) => log.Select((m, i) => ((long)i + 1, new Stored(i + 1, null, default, m))));
+            Edit("groupBy", "named", row: "sessions"), Edit("select"), Edit("seen", position: 2) };
+        var views = new ViewService((_, _, through) => log.Take((int)through).Select((m, i) => ((long)i + 1, new Stored(i + 1, null, default, m))));
         var pos = 0;
         foreach (var m in log)
         {
@@ -31,18 +31,25 @@ public sealed class NavigationTests
         Assert.Equal("session/a", opened.Place);
         var list = opened.Rows.Single(r => r.Id == "sessions");
         Assert.Equal(["session/b", "session/a"], list.Children);
-        Assert.Equal("named", Wire(list).GetProperty("groupBy").GetString());
+        Assert.Equal("named", list.GroupBy);
         var first = opened.Rows.Single(r => r.Id == opened.Place);
         Assert.Equal(SessionSection.Earlier, first.Section);
         Assert.Equal("Review {枝}", first.Text);
         Assert.Equal("Check {枝}", first.Evidence.Request!.Brief);
-        var prefs = Wire(first).GetProperty("navigation");
-        Assert.True(prefs.GetProperty("pinned").GetBoolean());
-        Assert.True(prefs.GetProperty("muted").GetBoolean());
-        Assert.Equal("春", prefs.GetProperty("group").GetString());
+        Assert.True(first.Navigation is { Pinned: true, Muted: true, Group: "春", Seen: 2, Unread: false });
     }
 
-    static JsonElement Wire(Row row) => JsonSerializer.SerializeToElement(row, Messages.Json);
+    [Fact]
+    public void A_return_visit_keeps_the_anchor_even_when_new_entries_have_pushed_it_out_of_the_tail()
+    {
+        var (views, fold) = SnapshotTests.Watch();
+        fold(Start("a"));
+        for (var n = 1; n <= 6; ++n) fold(new Entered("a", new(n, Entry.Said, $"entry {n}")).ToMessage());
+        var request = new OpenRequest("session/a", Tail: 2, Anchor: "session/a/entry/2");
+        var page = views.Open(request).Rows.Single(r => r.Kind == "page");
+        Assert.Equal(["place/session/a/earlier", "session/a/entry/2"], page.Children.Take(2));
+        Assert.Equal("session/a/entry/6", page.Children[^1]);
+    }
 
     [Fact]
     public void Seeing_an_older_position_cannot_clear_a_new_completion_or_a_manual_mark()
@@ -50,25 +57,33 @@ public sealed class NavigationTests
         var (views, fold) = SnapshotTests.Watch();
         fold(Start("a"));
         views.Open(new("session/a"));
-        JsonElement Change(Message message)
+        SessionNavigation Change(Message message)
         {
             fold(message);
-            return Wire(views.Paint()!.Upsert.Single(r => r.Kind == "session")).GetProperty("navigation");
+            return views.Paint()!.Upsert.Single(r => r.Kind == "session").Navigation!;
         }
         var done = Change(new Became("a", SessionState.WaitingOnPerson).ToMessage());
-        Assert.True(done.GetProperty("unread").GetBoolean());
-        var pos = done.GetProperty("position").GetInt64();
+        Assert.True(done.Unread);
+        var pos = done.Position;
         fold(new Became("a", SessionState.Working).ToMessage());
         fold(new Became("a", SessionState.Done).ToMessage());
         var behind = Change(Edit("seen", position: pos));
-        Assert.True(behind.GetProperty("unread").GetBoolean());
-        Assert.Equal(pos, behind.GetProperty("seen").GetInt64());
-        var latest = behind.GetProperty("position").GetInt64();
-        Assert.False(Change(Edit("seen", position: latest)).GetProperty("unread").GetBoolean());
-        Assert.True(Change(Edit("unread")).GetProperty("unread").GetBoolean());
+        Assert.True(behind.Unread);
+        Assert.Equal(pos, behind.Seen);
+        var latest = behind.Position;
+        Assert.False(Change(Edit("seen", position: latest)).Unread);
+        Assert.True(Change(Edit("unread")).Unread);
         fold(Edit("seen", position: pos));
-        var again = Wire(views.Open(new("session/a")).Rows.Single(r => r.Kind == "session")).GetProperty("navigation");
-        Assert.True(again.GetProperty("unread").GetBoolean());
-        Assert.Equal(latest, again.GetProperty("seen").GetInt64());
+        var again = views.Open(new("session/a")).Rows.Single(r => r.Kind == "session").Navigation!;
+        Assert.True(again.Unread);
+        Assert.Equal(latest, again.Seen);
+        var update = Change(new Became("a", SessionState.Starting).ToMessage());
+        Assert.True(Change(Edit("seen", position: update.Position)).Unread);
+        var read = views.Navigation(new("session/a", update.Position, "seen", JsonSerializer.SerializeToElement(new { mark = again.Marked }), "read"));
+        Assert.False(Change(read!).Unread);
+        Change(Edit("unread"));
+        var finished = Change(new Became("a", SessionState.Done).ToMessage());
+        Assert.True(finished.Unread);
+        Assert.False(Change(Edit("seen", position: finished.Position)).Unread);
     }
 }

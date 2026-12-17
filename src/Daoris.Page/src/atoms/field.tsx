@@ -1,21 +1,22 @@
-import { useRef } from "react";
+import { useRef, type Ref } from "react";
 import "./field.css";
 
 type Props = { label: string; value?: string; edit: (text: string) => void; submit?: () => void; multiline?: boolean };
 
-export function Choice({ label, value, edit, options }: Props & { options: string[] }) {
+export function Choice({ label, value, edit, options, display }: Props & { options: string[]; display?: (value: string) => string }) {
   return <label className="field">{label}
     <select value={value} onChange={event => edit(event.currentTarget.value)}>
-      {options.map(option => <option key={option}>{option}</option>)}
+      {options.map(option => <option key={option} value={option}>{display ? display(option) : option}</option>)}
     </select>
   </label>;
 }
 
-export function Field({ label, value, edit, submit, multiline }: Props) {
+export function Field({ label, value, edit, submit, multiline, search }: Props & { search?: Ref<HTMLInputElement> }) {
   const composing = useRef(false);
   const Editor = multiline ? "textarea" : "input";
-  const draft = multiline ? label : undefined;
+  const draft = multiline || search ? label : undefined;
   const field = <Editor className={multiline ? "draft" : undefined} rows={multiline ? 2 : undefined}
+    ref={search as never} type={search ? "search" : undefined}
     aria-label={draft} placeholder={draft} value={value ?? ""} onChange={event => edit(event.currentTarget.value)}
     onCompositionStart={() => { composing.current = true; }}
     onCompositionEnd={() => { composing.current = false; }}
@@ -25,5 +26,5 @@ export function Field({ label, value, edit, submit, multiline }: Props) {
       event.preventDefault();
       if (!event.repeat) submit();
     }} />;
-  return multiline ? field : <label className="field">{label}{field}</label>;
+  return multiline ? field : <label className="field">{!search && label}{field}</label>;
 }

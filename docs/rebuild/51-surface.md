@@ -149,6 +149,41 @@ navigation, focus restoration, IME, reduced motion, 28px compact controls and lo
 refused and retry states. Keep cool neutrals, blue actions, amber attention, labelled state marks,
 English and Chinese catalogues and authored words as written.
 
+### Session navigation (slice 1)
+
+Use the [navigation gallery entry](../../src/Daoris.Page/src/gallery/frames.ts) in all five frames.
+It shows a pin, an unread reply, a muted session and earlier work. The [gallery check](../../src/Daoris.Page/capture.ts)
+uses the same sidebar and transcript as the desktop.
+
+| Piece | Behaviour |
+|---|---|
+| Sidebar | Keep one 280px list. At the shell's narrow breakpoint it opens over the page with the page underneath inert. The caption button opens it at Search. Escape or pressing outside returns focus. Choosing a session closes the drawer and focuses the reading area. New session focuses the brief. |
+| Search | Ctrl+K selects the search field, including from a draft. Match every word across the row, including the original brief, display name, last words, folder, workspace, repository, role, cast and translated state. Up and Down move among results. Enter visits the first match from the field. Ignore composing keys and repeated submits. Escape clears the query before dismissing. |
+| Work and commands | The same field finds tasks by title and id, the grouping setting, role settings and origins, Start controls and the open session's offered commands. Expand the task on Home or focus the control. The person still presses it. When a card covers the draft, hide its commands here too. The scoped editor joins in slice 2. |
+| Groups | Pinned comes first in every grouping. Each session appears once, newest activity first within a group. A live ask brings an unpinned session to Needs you in the attention grouping. A raw folder stands for a missing repository. Unnamed sessions share Ungrouped. Group headings collapse their rows. Search shows all matching rows. |
+| Row options | A labelled button beside the title opens the controls by pointer or keyboard. Escape closes them. Clear and save a name to remove it. A display name leaves the brief intact. Muting removes the session from the caption's live unread count. Its unread mark and outstanding asks stay visible. |
+| States | Show replay until the first list, keep the last picture during recovery, distinguish no matches from no sessions and keep the existing refusal, retry and discard controls. Use Field and Choice, Button at the compact size and Box treatments. Reduced motion uses the existing zero duration. |
+
+Take the row's last words, metadata, grouping and on-screen reading from
+[Orca](../entries/orca-index.md#sessions-feeds-and-in-chat-switching). Keep the options visible
+to keyboard users. Daoris follows sessions across copies, so each session owns its preferences and
+its own unread position. A helper remains a session in its own right.
+
+**Replay.** The window alone publishes keyed `window.navigation@1` facts through the existing press
+dispatcher. [Views](../../src/Daoris.Views/Navigation.cs) folds them in the same watch as session facts.
+Record each changed preference separately. Preserve the header's time and evidence and the list's
+activity order. The first `OPEN workspace` restores the selected place, initially Home. Record the
+new place only after the newest open succeeds. Within a visit to the desktop, keep each draft and
+the first visible row and offset when leaving a conversation. Extend a returning tail through that
+row if necessary. Restart restores the place, preferences and read positions from the local record.
+
+**Unread.** A turn ending, close, wait for the person or terminal state supplies a completion
+position. At the foot of a focused, visible transcript, report the displayed session position.
+Ignore hidden, covered and replaying views. Coalesce streamed fragments. Reading can only advance
+through the reported position, even when a room reading has advanced the header version. A manual
+mark survives a late read of the old picture. Mark read or a fresh visit can clear that exact mark.
+No read spends a permission receipt.
+
 ## 5. Slices
 
 Write failing Views model tests first throughout. Unit tests use in-memory stand-ins. Main-window

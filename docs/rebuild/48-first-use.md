@@ -119,8 +119,8 @@ window while the native picker is visible and checks that both processes exit.
 
 1. Close the window with **×**. Once the command returns, run
    `dotnet run --no-build --project src/Daoris.Desktop` in the same shell.
-   Home opens. Select the original brief under **Needs you** or **Latest session**.
-   Use **Toggle sidebar** if the list is hidden.
+   The last selected place opens. If needed, use **Ctrl+K** to find the session
+   by its original brief and press **Enter**.
 2. Check the session ID, folder, earlier messages, interrupted turn, reported
    model and effort, and refusal receipt. The old card has no answer buttons.
 3. Send the following and click **Allow once** on the new **Hand back** card.

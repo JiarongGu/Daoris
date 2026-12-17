@@ -159,10 +159,11 @@ carries it, by topic; *rejected* gives the reason. Notes like `05-lines.md` are 
   `src/renderer/src/components/activity/thread-list/activity-thread-grouping.ts`,
   `src/shared/agent-status/presentation/agents-view-thread-filters.ts`. Rows with the last message, a meta line, hover
   actions, grouping by status, project or agent. Daoris took the title, latest words, metadata,
-  keyboard selection and status grouping for the session row. Hover actions wait for controls.
+  keyboard selection and status grouping for the session row. [Note 51](../rebuild/51-surface.md#session-navigation-slice-1)
+  adds a visible options button, pins, other groupings and search.
 - **Attention policy.** `src/renderer/src/attention/agent-attention-policy.ts`, `src/renderer/src/attention/agent-attention-contract.ts`.
-  Typed unread reasons, auto-acknowledge on screen, mute a workspace, a worker's finish goes to its asker. Daoris: to
-  take, judged in C#.
+  Typed unread reasons, auto-acknowledge on screen, mute a workspace, a worker's finish goes to its asker.
+  Daoris folds completion and read positions in Views. Mute is per session. Reading leaves asks open.
 - **Status rolled up from agents; an unproven end reads unconfirmed.** `src/shared/worktree/row-display/worktree-status-rollup.ts`,
   `src/shared/agent-status/contracts/agent-status-types.ts`. Daoris: taken as its own states (Lines facts).
 - **A tool run as one sentence; a turn's line; a changed-files roll-up.**

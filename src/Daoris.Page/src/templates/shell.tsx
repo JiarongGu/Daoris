@@ -1,9 +1,10 @@
-import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { Screen, Store } from "../core/store.ts";
 import { say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
 import { Button } from "../atoms/button.tsx";
 import { Text } from "../atoms/text.tsx";
+import { Feedback } from "../molecules/press.tsx";
 import { Sessions } from "../organisms/sessions.tsx";
 import { TitleStrip } from "../organisms/title-strip.tsx";
 import "./shell.css";
@@ -25,33 +26,89 @@ function watchSize(changed: () => void) {
 
 export function Shell({ screen, store, children }: { screen: Screen; store: Store; children: ReactNode }) {
   const narrow = useSyncExternalStore(watchSize, () => !!small?.matches, () => false);
-  const [shown, setShown] = useState(!narrow);
+  const [wide, setWide] = useState(true);
+  const [drawer, setDrawer] = useState(false);
+  const shown = narrow ? drawer : wide;
+  const search = useRef<HTMLInputElement>(null);
+  const previous = useRef<HTMLElement | null>(null);
+  const [focus, setFocus] = useState<string>();
   const [dismissed, dismiss] = useState(0);
   const main = useRef<HTMLElement>(null);
-  const { rows, place, status, refusal } = screen;
+  const { rows, status, refusal } = screen;
+  const updates = rows.get("sessions")?.children.flatMap(id => {
+    const row = rows.get(id);
+    return row?.navigation?.unread && !row.navigation.muted ? [row] : [];
+  }) ?? [];
   const loss = status?.restart;
   const restart = loss && [...loss.previous ?? [], loss].find(item => item.revision > dismissed);
-  const sessions = rows.get("sessions")?.children.flatMap(id => rows.get(id) ?? []) ?? [];
-  const visit = (next: string) => {
-    if (narrow) setShown(false);
-    main.current?.focus();
-    void store.open({ place: next });
+  const openSearch = () => {
+    if (document.activeElement instanceof HTMLElement && !document.activeElement.closest("nav"))
+      previous.current = document.activeElement;
+    if (narrow) setDrawer(true); else setWide(true);
+    setFocus("search");
   };
+  const dismissSearch = () => {
+    setDrawer(false);
+    setFocus("return");
+  };
+  useEffect(() => { if (!narrow) setDrawer(false); }, [narrow]);
+  useEffect(() => {
+    function shortcut(event: KeyboardEvent) {
+      if (!event.ctrlKey || event.key.toLowerCase() !== "k" || event.isComposing || event.keyCode === 229) return;
+      event.preventDefault();
+      if (!event.repeat) openSearch();
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [narrow]);
+  const visit = async (next: string, target?: string) => {
+    setDrawer(false);
+    setFocus("main");
+    if (await store.open({ place: next }) && target) setFocus(target);
+  };
+  useLayoutEffect(() => {
+    if (!focus) return;
+    setFocus(undefined);
+    if (focus === "search") { search.current?.focus(); search.current?.select(); return; }
+    const area = main.current;
+    if (!area) return;
+    let element: HTMLElement | null = null;
+    if (focus === "return" && previous.current?.isConnected) element = previous.current;
+    else if (focus === "brief") element = area.querySelector("textarea");
+    else if (focus === "settings") {
+      const fold = area.querySelector("[data-setting=origins]")?.closest("details");
+      if (fold) fold.open = true;
+      element = fold?.querySelector("summary") ?? area.querySelector("[data-region=role-picker] input");
+    }
+    else if (focus.startsWith("task/")) {
+      const fold = area.querySelector<HTMLDetailsElement>(`[data-row="${CSS.escape(focus)}"] details`);
+      if (fold) { fold.open = true; element = fold.querySelector("summary"); }
+    } else if (focus !== "main") element = area.querySelector(`[data-command="${CSS.escape(focus)}"]`);
+    (element ?? area).focus();
+    element?.scrollIntoView({ block: "nearest" });
+  }, [focus, rows]);
   return (
     <Box region="shell" data-narrow={narrow || undefined} onKeyDown={event => {
-      if (event.key === "Escape" && shown && narrow) { setShown(false); main.current?.focus(); }
+      if (event.key === "Escape" && !event.nativeEvent.isComposing && event.keyCode !== 229 &&
+          (drawer || search.current === event.target)) dismissSearch();
     }}>
-      <TitleStrip shown={shown} toggle={() => setShown(!shown)} />
+      <TitleStrip shown={shown} search={openSearch} updates={updates} visit={visit} toggle={() => {
+        if (shown && narrow) dismissSearch();
+        else if (shown) setWide(false);
+        else openSearch();
+      }} />
       {restart && dismissed !== restart.revision && <Notice role="alert" action={ui("dismiss")} onClick={() => dismiss(restart.revision)}>
         {ui("restart")} · {restart.text}
       </Notice>}
       {refusal && <Notice role="status" action={ui("retry")} onClick={store.retry}>
         {say(refusal.words)} {refusal.text}
       </Notice>}
+      {store.actions.operation(screen.place, "select")?.reply?.refusal &&
+        <Feedback actions={store.actions} row={screen.place} names={["select"]} />}
       <Box region="workspace">
-        {shown && <Sessions sessions={sessions} place={place} visit={visit} />}
-        <Box as="main" region="main" reference={main} tabIndex={-1}
-          onPointerDown={() => { if (narrow) setShown(false); }}>{children}</Box>
+        {shown && <Sessions screen={screen} actions={store.actions} visit={visit} search={search} />}
+        {drawer && <Box region="backdrop" onPointerDown={dismissSearch} />}
+        <Box as="main" region="main" reference={main} tabIndex={-1} inert={drawer}>{children}</Box>
       </Box>
     </Box>
   );

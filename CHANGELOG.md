@@ -7,6 +7,9 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- Find sessions, tasks and commands with Ctrl+K. Pin, rename and group sessions, mark them unread
+  or mute their notifications. The desktop reopens at the last selected place.
+
 - The kernel is a microkernel (D414): principals, messages and one gate that judges every principal alike, requests and timers, delivery from a record on SQLite, an act's start and its interruption at a restart. Who the owner is, roles, defaults and search live in the layers around it. The units still to move onto it (and with them the desktop) are outside the solution's build until each does.
 - A process Daoris starts on Windows is made inside the job that ends it with its host, so a host that ends while it starts one no longer leaves it suspended in no job, running on with nothing to end it (seen as stray stub agents, their test hosts gone, after test runs).
 - The kernel's platform code (processes and their job objects, program resolution, the machine's reading) is a system layer of its own, Hal (D413), which only the host references: every unit starts a process through the kernel's process port, its streams read as pipes and its input written without holding a thread (writes to an agent that stops reading still wait, one at a time, once its pipe is full, but hold no thread; a request to it can be cancelled, and a stop waits on it no longer than a few seconds before its process is ended), and the kernel, Access, Work, Sessions and Drivers no longer build where they start a process, declare a platform call or load a native library. Copies keeps its process records in `copies/held`; an older home's `copies/state/.network/held` and `copies/state/.scripts/held` are read by nothing and may be deleted.

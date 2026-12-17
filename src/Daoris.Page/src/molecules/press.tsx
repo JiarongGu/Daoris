@@ -8,7 +8,7 @@ import { Paragraph, Text } from "../atoms/text.tsx";
 export function command(actions: Actions, row: string, version: number, name: string) {
   const primary = name === "send" || name === "start" || name === "resume";
   const submit = () => void actions.run(row, version, name);
-  const button = <Button key={name} variant={primary ? "primary" : name === "stop" ? "danger" : "default"}
+  const button = <Button key={name} command={name} variant={primary ? "primary" : name === "stop" ? "danger" : "default"}
     disabled={actions.busy(row, name)} onClick={submit}>{say({ key: "press." + name })}</Button>;
   return { name, button, submit };
 }

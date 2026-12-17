@@ -1,5 +1,7 @@
-[data-region="sessions"] { flex: 0 0 var(--size-side); overflow: auto; }
-[data-region="group-title"] { margin: var(--space-3) var(--space-2) var(--space-1); }
+[data-region="sessions"] { flex: 0 0 var(--size-side); min-width: 0; max-width: 100%; display: flex; flex-direction: column; overflow: auto; }
+[data-region="session-results"] { overflow: auto; flex: 1; min-height: var(--size-control); }
+[data-region="group-title"] { margin: var(--space-2) 0 var(--space-1); }
+[data-region="session-row"] { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
 [data-region="session-item"] { display: grid; width: 100%; min-width: 0; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-0) var(--space-2); align-items: baseline; }
-[data-region="session-preview"] { grid-column: 1 / -1; min-width: 0; }
-[data-region="session-detail"] { grid-column: 1 / -1; min-width: 0; }
+[data-region="session-preview"], [data-region="session-meta"] { grid-column: 1 / -1; min-width: 0; }
+[data-region="session-detail"] { grid-column: 1 / -1; min-width: 0; display: flex; gap: var(--space-1); flex-wrap: wrap; }

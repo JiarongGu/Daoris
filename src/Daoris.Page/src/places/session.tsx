@@ -65,7 +65,7 @@ export function Session({ session, rows, store }: { session: Row; rows: Readonly
         <Feedback actions={store.actions} row={session.id} names={["stop", "resume"]} />
       </Box>
     </Box>
-    <Transcript entries={entries} detail={page?.detail} more={store.more} />
+    <Transcript entries={entries} detail={page?.detail} store={store} session={session} />
     <Composer session={session} store={store} receipt={latest} />
   </>;
 }

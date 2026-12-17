@@ -87,6 +87,11 @@ public sealed class HostWindow
         if (!Ready.IsCompletedSuccessfully) return PressReply.Denied("views.replaying", retryable: true);
         try
         {
+            if (views.Navigation(press) is { } edit)
+            {
+                var sent = await window.SendAsync(edit).ConfigureAwait(false);
+                return sent.Verdict == Verdict.Admitted ? new(Sequence: sent.Seq) : PressReply.Denied("views.denied", sent.Reason);
+            }
             if (press is { Row: "home", Verb: "folder" })
             {
                 var path = await picker.Choose(press.OperationId, pick).WaitAsync(Closing).ConfigureAwait(false);

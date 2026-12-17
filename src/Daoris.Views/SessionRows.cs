@@ -14,6 +14,11 @@ sealed class SessionRows
     Session? current;
 
     public int Count => order.Count;
+    public int Through(string? anchor)
+    {
+        var index = anchor is null ? -1 : order.IndexOf(anchor);
+        return index < 0 ? 0 : Count - index;
+    }
 
     public IEnumerable<Row> Tail(int count)
     {

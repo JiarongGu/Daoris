@@ -2,7 +2,7 @@
 
 | Message | Sender and result | What orders it | What survives host replacement |
 |---|---|---|---|
-| `OPEN` | Page requests Home with dependency pages by row id, or `session/<id>` with a tail. Host returns status and a snapshot or refusal. | One lock orders opens, folds and paints. Only the newest page request can install a reply. | The page keeps its requested place, pages, tail and reading anchor. On Ready it opens them once. |
+| `OPEN` | Page first requests `workspace` to restore the place. It opens Home with dependency pages by row id or `session/<id>` with a tail and optional anchor. Host returns status and a snapshot or refusal. | One lock orders opens, folds and paints. Only the newest page request can install a reply. | The page keeps its requested place, pages, tail and reading anchor. On Ready it opens them once. |
 | `CHANGE` | Host sends whole rows to upsert and versioned ids to remove. | Within one stream, snapshots and changes share a consecutive sequence starting at 1. | The last complete picture stays frozen until the new snapshot. Discard the old stream's buffered changes. |
 | `STATUS` | Host sends readiness, all live asks and restart notices. | A rising revision independent of the watch orders whole replacements, including the status in an open reply. | The feed keeps its revision and last eight notices. The page remembers dismissals. The stream number advances and cards must be taken afresh. |
 | `PRESS` | Page sends a row, version, verb, payload and operation id. Host returns a result or refusal. | [Presses](#presses) defines retries. Only an answer spends the displayed version. | Drafts, the folder dialog, pending operations and recorded endings survive. A retry of a card answer still names the original take. |
@@ -102,7 +102,8 @@ Keep the current header, latest entry and pending inputs per session. Leave frag
 transcript history in the record. Switching sessions reads admitted broadcasts in position
 order through the watch boundary, including helper starts that affected the parent. Fold those
 facts and then live changes into the open transcript. A longer tail reuses it.
-Move changed headers to the front at fold time and paint only headers touched since the last picture.
+Move a header to the front on session activity. [Navigation edits](51-surface.md#session-navigation-slice-1)
+keep the activity order. Paint only headers touched since the last picture.
 A missing place consumes no sequence. The default tail holds 50 transcript rows. *Earlier* reports
 the omitted count and asks for a longer tail. The [Host feed](../../src/Daoris.Host/WindowFeed.cs)
 waits for a change, gathers 16 ms of facts and joins visible fragments once. It checks the window's
@@ -121,7 +122,7 @@ timeout or refusal needs another open before changes can apply. Coalesce renders
 | Task | Home folds Work and Delivery facts into one board across repositories. A change brings the tree to the front. Children stay beneath their parent in split order. Titles show the same task ids as predecessor and wait labels. Each row names its repository, role, status and holding session. Expand for the brief, candidate commit, landings, requirements in declaration order, attributed notes and steering. Give each role scope its own row. Translate states, verdicts and the single-family explanation. Preserve check names, roles, scopes, output, findings and diagnostics verbatim. Expand a reading for the reader session, model, effort, family and findings. With automatic landing off, passing checks leave the task Ready to land. |
 | Task history | Expand the record within a task for dated changes, newest first, including evidence from previous candidates. [Retrospectives](49-layer-5.md#running-a-retrospective) carry a translated label on an ordinary task. Their brief gives the source query. |
 | Landing | Within the task, show each attempt newest first. Translate waiting, running, stopped, referral to the person and the three proof outcomes. Name the destination. Expand for the candidate, observed destination head, checked tree, paths and diagnostic. A fix keeps the previous proof visible. A proven landing settles as Done when Copies accepts the return. |
-| Session | Brief, folder, parent, state, latest entry and inputs beyond the tail. Ignore shortened copies made by compaction. A work run updates the cast. A summary leaves it alone. |
+| Session | Display name, brief, folder, parent, state, latest entry, navigation preferences, read position and inputs beyond the tail. Ignore shortened copies made by compaction. A work run updates the cast. A summary leaves it alone. |
 | Attempt and run | Effective hashes on [opening](41-runtime.md#following-one-session), cast, pin, launch and exit. A work run keeps its last turn's fill across close. It shows the opening estimate when no measurement matches the model, after compaction or when a turn ends without a fresh fill. A directly opened helper has no separate hashes. A move shows the combined settings. Parking clears the resident opening from the header. |
 | Turn | Requested cast and [observed provider, model, effort and usage](45-codex-driver.md#reading-the-stream). Missing observations read *Unreported*. |
 | Conversation | First appearance orders entries. Completed or partial text replaces the first fragment in place. A stopped summary drops its stream. Trimming [context](41-runtime.md#context) leaves the transcript intact. |
@@ -232,8 +233,9 @@ newest beside the draft and older ones under Session evidence.
 
 Follow [Orca's session list and conversation](../entries/orca-index.md#sessions-feeds-and-in-chat-switching).
 Home puts live asks above the new session form. Every place shows live asks, including during replay.
-Group sessions under Needs you, Active and Earlier. A limit wait stays active. Stopped, failed and done
-sessions go under Earlier. Follow the transcript foot until the reader scrolls away. Short disclosures
+The [sidebar](51-surface.md#session-navigation-slice-1) owns the session list. After pins, the default
+groups are Needs you, Active and Earlier. A limit wait stays active. Stopped, failed and done sessions
+go under Earlier. Follow the transcript foot until the reader scrolls away. Short disclosures
 share a line and expand to the column width. Dock the queue above the draft and show reset and next
 attempt or probe to the second. Keep refused drafts and clear only the submitted edit on success.
 

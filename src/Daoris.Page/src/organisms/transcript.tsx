@@ -39,15 +39,15 @@ const Entry = memo(function Entry({ row }: { row: Row }) {
   );
 });
 
-export function Transcript({ entries, detail, more }: { entries: Row[]; detail?: Words; more: Store["more"] }) {
-  const { ref, content, onScroll, behind, toFoot, earlier } = useFollow();
+export function Transcript({ entries, detail, store, session }: { entries: Row[]; detail?: Words; store: Store; session: Row }) {
+  const { ref, content, onScroll, behind, toFoot, earlier } = useFollow(store, session);
   return (
     <Box region="transcript">
       <Box scroll reference={ref} onScroll={onScroll} tabIndex={0} label={ui("views.session")}>
         <Box column="reading" reference={content}>
           {detail && <Paragraph tone="soft">{say(detail)}</Paragraph>}
           {entries.map(row => row.kind === "earlier" ?
-            <Box region="earlier" key={row.id}><Button onClick={() => more(earlier)}>{say(row.words)}</Button></Box> :
+            <Box region="earlier" key={row.id}><Button onClick={() => store.more(earlier)}>{say(row.words)}</Button></Box> :
             <Entry key={row.id} row={row} />)}
         </Box>
       </Box>

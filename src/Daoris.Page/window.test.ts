@@ -8,6 +8,7 @@ import { createServer } from "vite";
 import { configureBridge, IpcErrorCodes, ShenoraError } from "@shenora/react";
 import { connect } from "./src/core/host.ts";
 import { Store } from "./src/core/store.ts";
+import * as navigation from "./src/core/navigation.ts";
 import { Actions } from "./src/core/press.ts";
 import { fixture } from "./src/gallery/rows.ts";
 import type { OpenRequest, PressRequest, Row, WindowStatus } from "./src/gen/views.ts";
@@ -42,6 +43,48 @@ const status: WindowStatus = { stream: 1, revision: 1, ready: true, asks: [
   { seq: 8, version: 9, kind: "act.pick@1", action: { key: "views.action", args: { name: "pick" } }, subject: "7", doors: ["basket"], choices: [{ key: "refuse" }], deadline: at, deliversRefusalReason: false },
 ] };
 const context = async () => ({ entries: [], waiting: [], fill: 0 });
+
+test("only a focused, uncovered foot reports a visible position and a new manual mark survives that visit", () => {
+  const nav = { position: 47, seen: 35, completed: 46, unread: true, muted: false, pinned: false };
+  const visible = { focused: true, visible: true, foot: true, ready: true };
+  for (const flag of Object.keys(visible))
+    assert.equal(navigation.readPosition(nav, { ...visible, [flag]: false }), undefined);
+  assert.equal(navigation.readPosition(nav, visible), 47);
+  assert.equal(navigation.readPosition({ ...nav, seen: 47 }, visible), undefined);
+  assert.equal(navigation.readPosition({ ...nav, marked: 50 }, visible), undefined);
+  assert.equal(navigation.readPosition({ ...nav, marked: 50, position: 52 }, visible), undefined);
+  assert.equal(navigation.readPosition({ ...nav, position: 52, completed: 51 }, visible), 52);
+  assert.equal(navigation.readPosition({ ...nav, marked: 50 }, visible, 50), 47);
+});
+
+test("a return visit records its selection even while the first receipt is missing", async () => {
+  const recorded: string[] = [];
+  const receipt = Promise.withResolvers<{ retryable: boolean }>();
+  const store = new Store(async ({ place }) => ({ status, snapshot: { place: place === "workspace" ? "home" : place,
+    seq: 1, rows: [{ ...list, groupBy: "attention" }, session] } }), f => f(), context, async press => {
+    recorded.push(press.row);
+    return recorded.length === 1 ? receipt.promise : { retryable: false };
+  });
+  await store.open({ place: "workspace" });
+  await store.open({ place: id });
+  await store.open({ place: "home" });
+  await store.open({ place: id });
+  receipt.resolve({ retryable: false });
+  assert.deepEqual(recorded, [id, "home", id]);
+});
+
+test("the palette finds task ids and the controls offered here, even while an approval covers Send", () => {
+  const current = { ...session, acts: ["stop", "send"] };
+  const task = row("task/oak", "task", { text: "Plant another tree (#oak)" });
+  const screen = { place: id, rows: new Map([list, current, task].map(r => [r.id, r])), status };
+  assert.equal(navigation.find(screen, "TREE oak").links[0]?.target, task.id);
+  assert.equal(navigation.find(screen, "Stop").links[0]?.target, "stop");
+  assert.equal(navigation.find(screen, "Send").links[0]?.target, "send");
+  assert.deepEqual(navigation.find(screen, "Resume").links, []);
+  const held = { ...status, asks: [{ ...status.asks[0], session: "7" }] };
+  assert.deepEqual(navigation.find({ ...screen, status: held }, "Send").links, []);
+  assert.equal(navigation.find({ ...screen, status: held }, "ORCHARD 原样").groups[0].key, "needsYou");
+});
 
 test("restart freezes the last complete place and drops late replies before accepting the new stream", async () => {
   const pending = Promise.withResolvers<void>();

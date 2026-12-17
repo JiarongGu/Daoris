@@ -9,6 +9,7 @@ export type Screen = {
 };
 
 type Anchor = (open: () => Promise<boolean>) => Promise<boolean>;
+export type Reading = { row?: string; top?: number; tail?: number };
 
 /// The receiving end of OPEN and CHANGE. Keep the last complete picture on screen
 /// while a new tail loads. Record positions version rows, not deliveries.
@@ -26,6 +27,11 @@ export class Store {
   private schedule: (paint: () => void) => void;
   readonly context: (session: string) => Promise<ContextReply>;
   readonly actions: Actions;
+  private readings = new Map<string, Reading>();
+  reading(place: string) {
+    if (!this.readings.has(place)) this.readings.set(place, {});
+    return this.readings.get(place)!;
+  }
 
   constructor(ask: Store["ask"], schedule: Store["schedule"], context: Store["context"],
     invoke: Invoke = async () => ({ refusal: unavailable, retryable: false })) {
@@ -85,6 +91,9 @@ export class Store {
 
   open(request: OpenRequest, anchor?: Anchor) {
     if (request.place !== "home") this.actions.leaveHome();
+    const reading = this.readings.get(request.place);
+    if (reading?.tail && !request.tail) request = { ...request, tail: reading.tail };
+    if (reading?.row) request = { ...request, anchor: reading.row };
     this.request = request;
     this.anchor = anchor;
     if (this.screen.refusal) this.show({ refusal: undefined });
@@ -110,11 +119,19 @@ export class Store {
         return false;
       }
       this.installed = { stream: status.stream, seq: snapshot.seq };
+      if (request.place === "workspace") this.request = { place: snapshot.place };
       this.tail = request.tail;
       this.anchor = undefined;
       this.removed.clear();
       const rows = new Map(snapshot.rows.map(r => [r.id, r]));
+      if (request.anchor || request.tail) {
+        const history = rows.get("place/" + snapshot.place)?.children ?? [];
+        const omitted = history.length && rows.get(history[0]!)?.kind === "earlier" ? 1 : 0;
+        this.tail = this.reading(snapshot.place).tail = Math.max(request.tail ?? 50, history.length - omitted);
+      }
+      const moved = this.screen.place && this.screen.place !== snapshot.place && request.place !== "workspace";
       this.show({ place: snapshot.place, rows, status: latest, refusal: undefined });
+      if (moved && rows.has("sessions")) void this.actions.run(snapshot.place, snapshot.seq, "select");
       for (const event of early.sort((a, b) => a.change.seq - b.change.seq))
         this.receive(event);
       return true;

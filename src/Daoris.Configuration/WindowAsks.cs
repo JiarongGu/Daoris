@@ -28,7 +28,8 @@ public sealed record WindowCard(string Kind, string Subject, string[] Doors, boo
 public sealed class WindowAsks
 {
     public const string Group = "window.asks";
-    public static Service Member { get; } = new(Services.Window, [], [], []);
+    public const string Navigation = "window.navigation@1";
+    public static Service Member { get; } = new(Services.Window, [Navigation], [], []);
 
     sealed record Pending(Read Take, TaskCompletionSource Done);
     readonly ConcurrentDictionary<(long Seq, long Version), Pending> live = new();

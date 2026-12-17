@@ -18,6 +18,6 @@ export async function connect() {
   );
   eventBus.subscribe<WindowChange>("VIEWS", "CHANGE", event => { if (event.payload) store.receive(event.payload); });
   eventBus.subscribe<WindowStatus>("VIEWS", "STATUS", event => { if (event.payload) store.status(event.payload); });
-  void store.open({ place: "home" });
+  void store.open({ place: "workspace" });
   return store;
 }

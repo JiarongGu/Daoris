@@ -11,10 +11,6 @@ namespace Daoris.Host;
 /// A retry may arrive after the act disappeared. The kernel owns its key.</summary>
 static class Presses
 {
-    public static string? Field(this PressRequest press, string name) =>
-        press.Payload is { ValueKind: JsonValueKind.Object } data && data.TryGetProperty(name, out var value)
-            && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
-
     public static (Message? Request, PressReply? Error) Request(PressRequest press, DateTimeOffset deadline)
     {
         static (Message?, PressReply?) Reject(string key) => (null, PressReply.Denied(key));

@@ -1,3 +1,3 @@
 [data-region="title-strip"] { flex: none; position: relative; display: flex; align-items: center; gap: var(--space-2); height: var(--size-strip); }
-[data-region="title-strip-room"] { display: flex; height: 100%; margin-left: auto; }
+[data-region="title-strip-room"] { flex: none; display: flex; height: 100%; margin-left: auto; }
 [data-region="caption-slot"] { width: var(--size-caption); height: 100%; }

@@ -24,6 +24,7 @@ export type Operation = {
 };
 
 const definite = (reply?: PressReply) => !!reply && !(reply.refusal && reply.retryable);
+export const sessionEdits = ["pin", "unpin", "mute", "unmute", "unread", "seen", "rename", "group"];
 
 // A dialog may still be open, or its reply may have been lost. The host
 // joins the same dialog or returns the choice already made for this key.
@@ -98,7 +99,7 @@ export class Actions {
   }
   private replace(op?: Operation) {
     if (!op) return;
-    if (op.request.verb === "preview" || definite(op.reply)) {
+    if (op.request.verb === "preview" || op.request.verb === "select" || definite(op.reply)) {
       op.finish?.();
       this.operations.delete(op.request.operationId);
     } else op.absent = "replaced";
@@ -134,7 +135,8 @@ export class Actions {
         if (live && live.get(row) !== version) this.replace(op);
       } else if (rows) {
         const current = rows.get(row === "home" ? "place/home" : row);
-        op.absent = row !== "home" && !current?.acts.includes(verb) ? "hidden" : undefined;
+        const navigation = current?.navigation && (verb === "select" || sessionEdits.includes(verb));
+        op.absent = row !== "home" && row !== "sessions" && !navigation && !current?.acts.includes(verb) ? "hidden" : undefined;
         if (definite(op.reply) && (op.absent || current && version < current.version && !op.destination))
           this.operations.delete(operationId);
       }
@@ -148,6 +150,10 @@ export class Actions {
     return !!action && !definite(action.reply);
   }
   async run(row: string, version: number, verb: string, payload?: unknown) {
+    // Selection belongs to the window. A late receipt for a previous place
+    // must neither hold up the next visit nor offer a retry back to it.
+    if (verb === "select") for (const op of this.operations.values())
+      if (op.request.verb === verb) this.replace(op);
     if (this.busy(row, verb)) return;
     this.replace(this.operation(row, verb));
     if (verb === "resume" || verb === "stop") this.replace(this.operation(row, verb === "resume" ? "stop" : "resume"));

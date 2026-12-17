@@ -143,6 +143,41 @@ async function checkDraft(ask: boolean) {
   return true;
 }
 
+async function checkNavigation() {
+  const frame = () => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+  const toggle = document.querySelector<HTMLButtonElement>("[data-region=title-strip] button")!;
+  const narrow = toggle.getAttribute("aria-expanded") === "false";
+  const side = () => document.querySelector("nav");
+  const key = (name: string, composing = false) => document.activeElement!.dispatchEvent(
+    new KeyboardEvent("keydown", { key: name, ctrlKey: name === "k", bubbles: true, isComposing: composing }));
+  toggle.focus();
+  key("k", true);
+  await frame();
+  if (document.activeElement !== toggle) throw Error("IME opened search");
+  key("k");
+  await frame();
+  const input = side()?.querySelector("input");
+  if (!input || document.activeElement !== input) throw Error("Search did not take focus");
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "greenhouse");
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  await frame();
+  if (side()!.querySelectorAll("[data-region=session-item]").length !== 1) throw Error("Last words did not filter sessions");
+  key("Enter", true);
+  await frame();
+  if (!input.isConnected || document.activeElement !== input) throw Error("IME selected a result");
+  key("Enter");
+  await frame();
+  if (!document.querySelector("main h1")?.textContent?.includes("整理花园笔记")) throw Error("Wrong session opened");
+  if (narrow && side()) throw Error("The drawer covered the selected session");
+  if (document.activeElement !== document.querySelector("main")) throw Error("Lost focus after selection");
+  key("k");
+  await frame();
+  side()!.querySelector<HTMLButtonElement>("button.primary")!.click();
+  await frame();
+  if (!document.activeElement?.matches("main textarea")) throw Error("New session missed the brief");
+  return true;
+}
+
 async function checkHistory(restarting: boolean) {
   const frame = () => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
   const area = document.querySelector<HTMLElement>("[data-region=transcript] [data-scroll=true]")!;
@@ -224,6 +259,19 @@ async function checkHistory(restarting: boolean) {
   last.style.paddingBottom = "440px";
   await frame();
   if (!foot()) throw Error("The reader did not resume following the foot.");
+  area.scrollTop = old;
+  await frame();
+  const offset = first.getBoundingClientRect().top;
+  const toggle = document.querySelector<HTMLButtonElement>("[data-region=title-strip] button")!;
+  async function visit(selector: string) {
+    if (!document.querySelector("nav")) { toggle.click(); await frame(); }
+    document.querySelector<HTMLButtonElement>("nav " + selector)!.click();
+    await frame();
+  }
+  await visit("button.primary");
+  await visit("[data-section=active] [data-result] button");
+  const back = document.querySelector<HTMLElement>(`[data-row="${first.dataset.row}"]`);
+  if (!back || Math.abs(back.getBoundingClientRect().top - offset) > 4) throw Error("Reopening lost the saved reading position");
   return true;
 }
 
@@ -237,6 +285,10 @@ async function shoot(browser: Devtools, sessionId: string, url: string, frame: F
   const { data } = await browser.send("Page.captureScreenshot", { format: "png" }, sessionId);
   writeFileSync(file, Buffer.from(data, "base64"));
   const id = new URL(url).searchParams.get("id");
+  if (id === "navigation") {
+    const proof = await browser.send("Runtime.evaluate", { expression: "(" + checkNavigation.toString() + ")()", awaitPromise: true }, sessionId);
+    if (!proof.result.value) throw Error(proof.exceptionDetails?.exception?.description ?? "Navigation check failed.");
+  }
   if (id === "refused" || id === "ask") {
     const proof = await browser.send("Runtime.evaluate", { expression: "(" + checkDraft.toString() + ")(" + (id === "ask") + ")", awaitPromise: true }, sessionId);
     if (!proof.result.value) throw Error(proof.exceptionDetails?.exception?.description ?? "Draft check failed.");

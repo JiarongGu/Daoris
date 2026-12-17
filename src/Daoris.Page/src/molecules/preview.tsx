@@ -47,7 +47,7 @@ export function Preview({ preview }: { preview: RolePreview }) {
         <Text tone="strong">{say(rule.permission)}</Text>{" · "}<Text tone="soft">{rule.source}</Text>
       </>])} />
     </Fold>}
-    <Fold summary={ui("origins")}>
+    <Fold summary={<Box as="span" data-setting="origins">{ui("origins")}</Box>}>
       {(preview.next.length > 0 || preview.queues.length > 0 || compaction) && <Facts items={[
         [ui("nextAgents"), !!preview.next.length && preview.next.map(agent => cast(agent)).join(" → ")],
         [ui("queues"), !!preview.queues.length && preview.queues.join(" · ")],
