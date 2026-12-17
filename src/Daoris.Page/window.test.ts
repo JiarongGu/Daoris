@@ -883,15 +883,18 @@ for (const early of [true, false]) test("a Preview replaced " + (early ? "before
   assert.equal(actions.unconfirmed().length, 0);
 });
 
-test("the page reply deadline leaves the folder picker waiting for the person", async t => {
+test("the page reply deadline leaves the picker and run settlement to the host", async t => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const dialog = Promise.withResolvers<string>();
   const actions = new Actions(async () => ({ retryable: false, folder: await dialog.promise }), assert.fail);
   const choosing = actions.run("home", 1, "folder");
+  const controls = ["stop", "interrupt", "resume"];
+  const waiting = controls.map(verb => actions.run(id + verb, 1, verb));
   t.mock.timers.runAll();
   const pending = actions.operation("home", "folder")!.reply;
+  for (const verb of controls) assert.equal(actions.operation(id + verb, verb)!.reply, undefined);
   dialog.resolve("/work");
-  await choosing;
+  await Promise.all([choosing, ...waiting]);
   assert.equal(pending, undefined);
   assert.equal(actions.draft("home").folder, "/work");
 });

@@ -72,6 +72,63 @@ public sealed partial class LifetimeTests
     }
 
     [Fact]
+    public async Task Console_refuses_bad_folder_input_definitively_and_keeps_the_press_key()
+    {
+        var client = Connect();
+        foreach (var payload in new object?[] { null, new { path = 3 }, new { path = "relative" } })
+        {
+            var reply = await client.Press("home", "folder", payload);
+            Assert.False(reply.GetProperty("retryable").GetBoolean());
+            Assert.Equal("console.path", Reason(reply));
+        }
+        await Disconnect(client);
+    }
+
+    [Fact]
+    public async Task Console_replies_in_JSON_even_to_scalars()
+    {
+        using var input = new StringReader("null\nfalse\ntrue\n-4.1e2\n0\n\"open\"\n[]\n{\"command\":\"quit\"}");
+        using var output = new StringWriter();
+        Assert.Equal(0, await ConsoleSeat.ServeAsync(serve, () => host, input, output, TextWriter.Null, bound.Token));
+        var names = output.ToString().TrimEnd().Split('\n').Select(line => JsonElement.Parse(line).GetProperty("reply").GetString());
+        Assert.Equal([.. Enumerable.Repeat("error", 7), "quit"], names);
+    }
+
+    [Fact]
+    public void Console_translates_casting_diagnostics_without_translating_names()
+    {
+        var reply = new PressReply(Casting: [new("roles.resolve", "accounts.noDriver", "roles.resolve", false,
+            [new("accounts.noDriver", "accounts.signedOut")])]);
+        foreach (var language in new[] { "en", "zh-Hans" })
+        {
+            var catalogue = new Catalogue(language);
+            var verdict = JsonElement.Parse(catalogue.Print("press", reply, null)).GetProperty("casting")[0];
+            Assert.Equal(catalogue["accounts.noDriver"], verdict.GetProperty("problem").GetString());
+            Assert.Equal(catalogue["roles.resolve"], verdict.GetProperty("saveProblem").GetString());
+            Assert.Equal("roles.resolve", verdict.GetProperty("account").GetString());
+            var model = verdict.GetProperty("models")[0];
+            Assert.Equal("accounts.noDriver", model.GetProperty("name").GetString());
+            Assert.Equal(catalogue["accounts.signedOut"], model.GetProperty("unavailable").GetString());
+        }
+    }
+
+    [Fact]
+    public async Task Console_prints_the_seen_command_with_the_navigation_position_and_manual_mark()
+    {
+        var window = await Interactive();
+        var row = "session/" + await StartSession(window);
+        await Written(TurnRan);
+        await Press(window, row, "unread");
+        await Press(window, row, "rename", new { text = "edited" });
+        var header = await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row && r.Text == "edited"));
+        var nav = header.Navigation!;
+        Assert.True(header.Version > nav.Position && nav.Marked.HasValue);
+        var snapshot = window.Open(new("home")).Snapshot;
+        var summary = new Catalogue().Print("open", new OpenReply(new(1, 1, true, [], null), snapshot, null), null);
+        Assert.Contains($$"""press {{row}} seen @{{nav.Position}} {"mark":{{nav.Marked}}}""", summary);
+    }
+
+    [Fact]
     public async Task Console_previews_the_committed_checks_with_authored_names_in_either_format()
     {
         await files.CreateFolderAsync(FilePath.Parse("/work/.git"));
@@ -96,6 +153,15 @@ public sealed partial class LifetimeTests
         Assert.Contains(check.GetProperty("name").GetString()!, human);
         Assert.Contains(check.GetProperty("run").GetString()!, human);
         Assert.DoesNotContain("retryable", human);
+        var key = press.GetProperty("operationId").GetString()!;
+        using var next = new StringReader(JsonSerializer.Serialize(new { command = "press", row = "home", verb = "open",
+            operationId = key, payload = Draft }) + "\n" + """{"command":"status"}""");
+        var replies = new Output();
+        Assert.Equal(0, await ConsoleSeat.ServeAsync(serve, () => host, next, replies, TextWriter.Null, bound.Token));
+        var results = new[] { await replies.Lines.Reader.ReadAsync(bound.Token), await replies.Lines.Reader.ReadAsync(bound.Token) };
+        var refused = results.Single(r => r.GetProperty("reply").GetString() == "press");
+        Assert.Equal("views.operationConflict", Reason(refused.GetProperty("data")));
+        Assert.Contains(results, r => r.GetProperty("reply").GetString() == "status");
     }
 
     [Fact]
@@ -128,20 +194,27 @@ public sealed partial class LifetimeTests
     {
         public readonly Input In = new();
         public readonly Output Out = new();
-        readonly Queue<JsonElement> events = [];
+        public readonly Queue<JsonElement> Events = [];
 
-        public async Task<JsonElement> Ask(object command, string? key = null)
+        public Task<JsonElement> Ask(object command, string? key = null)
         {
-            In.Lines.Writer.TryWrite(JsonSerializer.Serialize(command, Messages.Json));
+            var request = JsonSerializer.SerializeToElement(command, Messages.Json);
+            In.Lines.Writer.TryWrite(request.GetRawText());
+            return Reply(request.GetProperty("command").GetString()!, key);
+        }
+
+        public async Task<JsonElement> Reply(string expected, string? key = null)
+        {
             while (true)
             {
                 var line = await Out.Lines.Reader.ReadAsync(token);
-                if (line.TryGetProperty("reply", out _))
+                if (line.TryGetProperty("reply", out var name))
                 {
+                    Assert.Equal(expected, name.GetString());
                     if (key is not null) Assert.Equal(key, line.GetProperty("operationId").GetString());
                     return line.GetProperty("data");
                 }
-                events.Enqueue(line);
+                Events.Enqueue(line);
             }
         }
 
@@ -155,7 +228,7 @@ public sealed partial class LifetimeTests
         {
             while (true)
             {
-                if (!events.TryDequeue(out var line)) line = await Out.Lines.Reader.ReadAsync(token);
+                if (!Events.TryDequeue(out var line)) line = await Out.Lines.Reader.ReadAsync(token);
                 var data = line.GetProperty("data");
                 if (line.GetProperty("event").GetString() == name && match(data)) return data;
             }
@@ -172,6 +245,56 @@ public sealed partial class LifetimeTests
         var client = new Client(bound.Token);
         running = ConsoleSeat.ServeAsync(serve, () => host, client.In, client.Out, TextWriter.Null, quit.Token);
         return client;
+    }
+
+    [Fact]
+    public async Task Operation_keys_distinguish_local_controls_and_different_edits_on_the_same_bus_route()
+    {
+        var window = await Interactive();
+        var row = "session/" + await StartSession(window);
+        await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row));
+        Assert.Null((await Press(window, row, "pin", key: "edit")).Refusal);
+        Assert.Equal("views.operationConflict", (await Press(window, row, "rename", new { text = "oops" }, "edit")).Refusal?.Words.Key);
+        Assert.Null((await Press(window, "home", "load", key: "sample")).Refusal);
+        Assert.Equal("views.operationConflict", (await Press(window, "home", "open", Draft, "sample")).Refusal?.Words.Key);
+        await Quit();
+        window = await Open();
+        Assert.Equal("views.operationConflict", (await Press(window, "home", "load", key: "edit")).Refusal?.Words.Key);
+        Assert.Equal("views.operationConflict", (await Press(window, row, "mute", key: "edit")).Refusal?.Words.Key);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Console_watch_during_a_recovery_ask_remembers_the_place_tail_and_anchor(bool anchored)
+    {
+        var window = await Open();
+        var id = await StartSession(window);
+        var consumer = Assert.IsType<SessionFact.Opened>(SessionFact.Read((await Written(Opened)).Message)).Consumer;
+        await Written(TurnRan);
+        driver.Current.End("yielded");
+        await Written(TurnEnded);
+        var pending = window.CallAsync(Request(WorkAsk, id) with { Body = "check", About = consumer });
+        await Written(TurnRan);
+        await Quit();
+        await pending.WaitAsync(bound.Token);
+        replay = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var client = Connect();
+        await folding.Task.WaitAsync(bound.Token);
+        var place = "session/" + id;
+        var anchor = anchored ? place + "/turn/1" : null;
+        var watch = await client.Ask(new { command = "watch", place, tail = 1, anchor });
+        Assert.False(watch.GetProperty("status").GetProperty("ready").GetBoolean());
+        Assert.Single(watch.GetProperty("status").GetProperty("asks").EnumerateArray());
+        replay.SetResult();
+        var snapshot = (await client.Event("open", _ => true)).GetProperty("snapshot");
+        Assert.Equal(place, snapshot.GetProperty("place").GetString());
+        var children = snapshot.GetProperty("rows").EnumerateArray().Single(r => r.GetProperty("id").GetString() == "place/" + place)
+            .GetProperty("children").EnumerateArray().Select(c => c.GetString()).ToArray();
+        Assert.Equal("place/" + place + "/earlier", children[0]);
+        if (anchored) Assert.Equal(anchor, children[1]);
+        else Assert.Single(children.Skip(1));
+        await Disconnect(client);
     }
 
     [Fact]
@@ -226,6 +349,44 @@ public sealed partial class LifetimeTests
     }
 
     [Fact]
+    public async Task A_waiting_press_does_not_block_an_answer_and_unwatch_stops_events()
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await files.CreateFolderAsync(FilePath.Parse("/work/.git"));
+        programs.Register("git", async (_, ct) =>
+        {
+            entered.TrySetResult();
+            await release.Task.WaitAsync(ct).WaitAsync(bound.Token);
+            return 1;
+        });
+        await files.WriteWholeAsync(home.Path / Scope.Machine.File(false), """
+            {"version":1,"doors":{"run":{"kind":"act.own.run@1","is":"own"}},
+             "defaults":{"cast":{"provider":"scripted"},"doors":{"run":"ask"}}}
+            """u8.ToArray());
+        var client = Connect();
+        await client.Ask(new { command = "watch", place = "home" });
+        var id = (await client.Press("home", "start", new { role = "builder", folder = "/work", text = "build" })).GetProperty("session").GetString();
+        await Written(TurnRan);
+        await client.Ask(new { command = "open", place = "session/" + id });
+        await client.Press("terminal/" + id, "run", new { text = "tool hang" });
+        var card = (await client.Event("status", s => s.GetProperty("asks").GetArrayLength() > 0)).GetProperty("asks")[0];
+        client.In.Lines.Writer.TryWrite("""
+            {"command":"press","row":"home","verb":"requirements","operationId":"pending","payload":{"folder":"/work","repository":"lib","branch":"next"}}
+            """);
+        await entered.Task.WaitAsync(bound.Token);
+        await client.Ask(new { command = "unwatch" });
+        client.Events.Clear();
+        var reply = await client.Press($"ask/{card.GetProperty("seq")}", "answer", new { answer = "refuse" }, card.GetProperty("version").GetInt64());
+        Assert.True(reply.TryGetProperty("sequence", out _));
+        while ((await client.Ask(new { command = "status" })).GetProperty("asks").GetArrayLength() != 0) { }
+        release.SetResult();
+        await client.Reply("press", "pending");
+        await Disconnect(client);
+        Assert.Empty(client.Events);
+    }
+
+    [Fact]
     public async Task Console_watch_follows_a_live_take_a_terminal_and_a_new_snapshot_after_host_replacement()
     {
         programs.Register("tool", Behaviour.Run);
@@ -248,11 +409,17 @@ public sealed partial class LifetimeTests
         await client.Press("terminal/" + id, "run", new { text = "tool \"print ready;hang\"" }, key: "tool");
         var asking = await client.Event("status", status => status.GetProperty("asks").GetArrayLength() > 0);
         var card = asking.GetProperty("asks")[0];
+        var covered = Rows(await client.Ask(new { command = "open" })).Single(r => r.GetProperty("id").GetString() == row);
+        Assert.Equal(["stop"], covered.GetProperty("acts").EnumerateArray().Select(a => a.GetString()));
+        foreach (var verb in new[] { "send", "interrupt" })
+            Assert.Equal("views.stale", Reason(await client.Press(row, verb, new { text = "blocked" }, covered.GetProperty("version").GetInt64())));
         var ask = $"ask/{card.GetProperty("seq")}";
         var version = card.GetProperty("version").GetInt64();
         var answer = new { answer = "once" };
         Assert.Equal("views.stale", Reason(await client.Press(ask, "answer", answer, version + 1)));
         Assert.True((await client.Press(ask, "answer", answer, version)).TryGetProperty("sequence", out _));
+        await client.Event("change", c => c.GetProperty("change").GetProperty("upsert").EnumerateArray()
+            .Any(r => r.GetProperty("id").GetString() == row && r.GetProperty("acts").GetArrayLength() == 3));
         await client.Event("change", c => c.GetProperty("change").GetProperty("upsert").EnumerateArray()
             .Any(r => r.TryGetProperty("text", out var text) && text.GetString()!.Contains("ready")));
         Assert.True((await client.Press("home", "load")).TryGetProperty("load", out _));
@@ -281,6 +448,7 @@ public sealed partial class LifetimeTests
         var cast = await client.Press("accounts", "casting", new { scope, value });
         Assert.Equal("day", cast.GetProperty("casting")[0].GetProperty("account").GetString());
         var row = "task/" + (await client.Press("home", "open", Draft)).GetProperty("taskId");
+        Assert.NotNull(Reason(await client.Press(row, "status", new { status = "abandoned" })));
         await client.Press(row, "note", new { text = "words" });
         var record = await client.Press(row, "record", new { repository = "lib", limit = 1 });
         Assert.True(record.GetProperty("history").TryGetProperty("cursor", out _));

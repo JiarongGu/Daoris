@@ -44,12 +44,30 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
         Assert.Equal("last", Assert.Single(tail.Entries).Note!.Text);
         Assert.Null(tail.Cursor);
         Assert.Equivalent(first, await Page(bookmark.Revision, bookmark.Previous, bookmark.Limit), strict: true);
-        await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row && r.Task?.Bookmark is { Previous: null } b && b.Start == first.Start));
-        await Press(window, row, "status", new { status = "abandoned" });
+        var current = await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row && r.Task?.Bookmark is { Previous: null } b && b.Start == first.Start));
+        Assert.Null((await Press(window, row, "abandon", version: current.Task!.Revision)).Refusal);
+        await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row && r.Acts.Contains("retrospective")));
         var query = new { repository = "lib", title = "Repair", role = "editor" };
         var opened = await Press(window, row, "retrospective", query, "review");
         Assert.NotNull(opened.TaskId);
         Assert.Equal(opened.TaskId, (await Press(window, row, "retrospective", query, "review")).TaskId);
+    }
+
+    [Fact]
+    public async Task Only_offered_task_controls_reach_Work_and_a_retry_reads_the_original_ending()
+    {
+        var window = await Interactive();
+        var row = "task/" + (await Press(window, "home", "open", Draft)).TaskId;
+        var task = await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row && r.Acts.Contains("abandon")));
+        var version = task.Task!.Revision;
+        Assert.NotNull((await Press(window, row, "status", new { status = "abandoned" }, version: version)).Refusal);
+        Assert.NotNull((await Press(window, "home", "board", new { repository = "lib" })).Refusal);
+        Assert.Equal("tasks.changed", (await Press(window, row, "abandon", version: version - 1)).Refusal?.Words.Key);
+        var done = await Press(window, row, "abandon", key: "leave", version: version);
+        Assert.Null(done.Refusal);
+        await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row && !r.Acts.Contains("abandon")));
+        Assert.Equal(done, await Press(window, row, "abandon", key: "leave", version: version));
+        Assert.NotNull((await Press(window, row, "claim")).Refusal);
     }
 
     [Fact]
