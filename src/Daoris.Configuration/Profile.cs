@@ -51,6 +51,16 @@ public sealed record Origin(string File, string Path);
 /// An empty request leaves the provider open so every account, even a disabled one, can be inspected.</summary>
 public sealed class AccountSettings(IReadOnlyList<SettingsFile> files)
 {
+    internal SettingsFile? Machine { get; } = files.FirstOrDefault(f => f.Scope == Scope.Machine && !f.Grants);
+
+    // Null leaves the driver its own home. A declared list, even [], requires a match.
+    public IEnumerable<Account>? Eligible(Cast cast, IReadOnlyCollection<string>? except = null)
+    {
+        if (cast.Provider is null || Machine is null || !Machine.Accounts.TryGetValue(cast.Provider, out var accounts))
+            return cast.Account is null ? null : [];
+        return accounts.Where(a => a.Enabled && except?.Contains(a.Name) != true && cast.OnAccount(a.Name) is not null);
+    }
+
     public Place At(string scope, string? workspace) => At(Scope.Of(Scope.Named(scope))!.Value.Scope, workspace);
 
     internal Place At(Scope selected, string? workspace)
@@ -61,10 +71,9 @@ public sealed class AccountSettings(IReadOnlyList<SettingsFile> files)
 
     public IEnumerable<(string Provider, Account Account)> Resolve(Place place, string? role)
     {
-        var machine = files.FirstOrDefault(f => f.Scope == Scope.Machine && !f.Grants);
-        if (machine is null) yield break;
+        if (Machine is null) yield break;
         var ordinary = Profile.Resolve(files, place, role, new Cast());
-        foreach (var (provider, accounts) in machine.Accounts)
+        foreach (var (provider, accounts) in Machine.Accounts)
         foreach (var account in accounts)
             yield return (provider, ordinary.Effective(account));
     }
@@ -221,7 +230,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
             origins.ToImmutableSortedDictionary(StringComparer.Ordinal), compact == new CompactionSettings() ? null : compact, onLimit, next,
             live?.Given.Pinned ?? cast.Account is not null) { AskSeconds = askSeconds, Instructions = instructions };
         if (chain.Select(f => f.Refusal).OfType<string>().FirstOrDefault() is { } reason) return profile with { Refusal = reason };
-        if (live is null) return profile.ChooseAccount(chain.FirstOrDefault(f => f.Scope == Scope.Machine && !f.Grants), except, load, history);
+        if (live is null) return profile.ChooseAccount(new(chain), except, load, history);
 
         // Reapply the live cast's home over the new ordinary environment.
         return live.Selected is { } selected ? profile.WithAccount(selected) with { AccountId = live.Given.AccountId } : profile;
@@ -244,24 +253,23 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
         };
     }
 
-    Profile ChooseAccount(SettingsFile? machine, IReadOnlyCollection<string>? except, AccountLoad[]? load, SettingHistory? history)
+    Profile ChooseAccount(AccountSettings settings, IReadOnlyCollection<string>? except, AccountLoad[]? load, SettingHistory? history)
     {
         var provider = Cast.Provider;
         if (string.IsNullOrWhiteSpace(provider)) return Pinned ? this with { Refusal = "an account needs its provider" } : this;
-        Profile Unavailable() => this with { Refusal = $"no account ready for {provider}" };
-        if (machine is null || !machine.Accounts.TryGetValue(provider, out var accounts)) return Pinned ? Unavailable() : this;
+        if (settings.Eligible(Cast, except) is not { } candidates) return this;
+        var machine = settings.Machine!;
         string? reason = null;
         var eligible = new List<(Account Account, AccountCheck? Check)>();
-        foreach (var candidate in accounts)
+        foreach (var candidate in candidates)
         {
-            if (!candidate.Enabled || except?.Contains(candidate.Name) == true || Cast.OnAccount(candidate.Name) is null) continue;
             var check = machine.Catalog?.Check(provider, Effective(candidate), Cast.Model);
             if (check?.Refusal is { } why) reason ??= why;
             else eligible.Add((candidate, check));
         }
-        if (eligible.Count == 0) return reason is null ? Unavailable() : this with { Refusal = reason };
+        if (eligible.Count == 0) return this with { Refusal = reason ?? $"no account ready for {provider}" };
         var (account, evidence) = eligible.MinBy(a => load?.FirstOrDefault(n => n.Provider == provider && n.Account == a.Account.Name)?.Sessions ?? 0);
-        var path = $"accounts.{provider}[{accounts.IndexOf(account)}]";
+        var path = $"accounts.{provider}[{machine.Accounts[provider].IndexOf(account)}]";
         var selected = WithAccount(account, history) with { Cast = Cast.OnAccount(account.Name)!, AccountId = evidence?.Id };
         // A home inherited from an ordinary block also belongs to the prepared attempt.
         if (evidence?.HomeVariable is { } home && account.Variable(home) is null)

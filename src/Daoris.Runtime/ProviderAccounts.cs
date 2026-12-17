@@ -10,6 +10,8 @@ public sealed record AccountReading(string Name, bool Enabled, AccountReport Rep
     SignInPrompt? Prompt = null, string? Problem = null, DateTimeOffset? ReadAt = null, string? Home = null)
 {
     public string? AccountId => Home is null ? null : Account.Id(Home, Report.Identity);
+    public bool CanConnect => !string.IsNullOrWhiteSpace(Home);
+    public bool Ready(AccountPhase phase) => phase == AccountPhase.SignedIn && Enabled && Report.Incomplete is null;
 }
 
 /// <summary>Each provider home owns its sign-in state across roles. Run a check with
@@ -103,7 +105,7 @@ public sealed partial class ProviderAccounts(IReadOnlyDictionary<string, (IDrive
                 return true;
             }
             if (provider is null || name is null || !slots.TryGetValue((provider, name), out var slot) ||
-                slot.Access is null || slot.State.Problem == "accounts.noHome") return false;
+                !slot.State.CanConnect) return false;
             if (verb == "cancel")
             {
                 if (slot.Stop is null || slot.State.Operation != operation) return false;

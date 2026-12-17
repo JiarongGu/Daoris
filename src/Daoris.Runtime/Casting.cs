@@ -3,7 +3,7 @@ using Daoris.Configuration;
 namespace Daoris.Runtime;
 
 public sealed record ModelChoice(string Name, string? Unavailable);
-public sealed record CastVerdict(string? Account, string? Problem, bool Discovered, IReadOnlyList<ModelChoice> Models,
+public sealed record CastVerdict(string? Account, string? Problem, bool CanSave, bool Discovered, IReadOnlyList<ModelChoice> Models,
     IReadOnlyDictionary<string, AccountPhase>? ScopedPhases = null);
 
 /// <summary>Use the same pin binding for a move, a reader and the Roles editor.</summary>
@@ -21,7 +21,6 @@ public sealed partial class ProviderAccounts
         if (model is not null && driver.Card.Resolve(model) is null) return "accounts.notOffered";
         if (slot is null) return null;
         var reading = slot.State;
-        if (!reading.Enabled) return "accounts.noAccount";
         if (reading.Problem == "accounts.noHome") return reading.Problem;
         return reading.Report.PhaseAt(clock.GetUtcNow()) switch
         {
@@ -55,7 +54,7 @@ public sealed partial class ProviderAccounts
         lock (gate)
         {
             var place = settings.At(scope, workspace);
-            var accounts = settings.Resolve(place, role.Role).ToLookup(p => p.Provider, p =>
+            var accounts = settings.Resolve(place, role.Role).ToDictionary(p => (p.Provider, p.Account.Name), p =>
             {
                 var slot = Find(p.Provider, p.Account);
                 if (!closed && !closing.IsCancellationRequested) Inspect(slot, p.Account, key);
@@ -63,22 +62,26 @@ public sealed partial class ProviderAccounts
             });
             CastVerdict JudgeCast(Cast? choice)
             {
-                if (choice is null) return new(null, "roles.pinned", false, []);
-                if (choice.Provider is not { } provider) return new(null, null, false, []);
-                var all = accounts[provider].ToArray();
-                var candidates = all.Where(s => choice.OnAccount(s.State.Name) is not null && s.State.Enabled).ToArray();
-                var discovered = candidates.Length > 0 && candidates.All(s => s.State.Report.Models is not null);
+                if (choice is null) return new(null, "roles.pinned", false, false, []);
+                if (string.IsNullOrWhiteSpace(choice.Provider)) return new(null, null, false, false, []);
+                var provider = choice.Provider;
+                var all = accounts.Values.Where(s => s.Provider == provider);
+                var candidates = settings.Eligible(choice)?.Select(a => accounts[(provider, a.Name)]).ToArray();
+                var discovered = candidates is { Length: > 0 } && candidates.All(s => s.State.Report.Models is not null);
+                var canSave = choice.Model is null ? providers.GetValueOrDefault(provider).Card?.Resolve(null) is not null
+                    : !string.IsNullOrWhiteSpace(choice.Model);
                 string? Reason(string? model)
                 {
-                    if (candidates.Length == 0) return choice.Account is not null || all.Length > 0 ? "accounts.noAccount" :
-                        Problem(provider, null, model);
+                    if (candidates is null) return Problem(provider, null, model);
+                    if (candidates.Length == 0) return "accounts.noAccount";
                     var reasons = candidates.Select(s => Problem(provider, s, model)).ToArray();
                     return reasons.Contains(null) ? null : reasons[0];
                 }
                 var names = all.SelectMany(s => s.State.Report.Models ?? []).Distinct();
                 var phases = all.Where(s => s != slots[(provider, s.State.Name)])
                     .ToDictionary(s => s.State.Name, s => s.State.Report.PhaseAt(clock.GetUtcNow()));
-                return new(choice.Account, Reason(choice.Model), discovered, [.. names.Select(m => new ModelChoice(m, Reason(m)))], phases);
+                return new(choice.Account, Reason(choice.Model), canSave, discovered,
+                    [.. names.Select(m => new ModelChoice(m, Reason(m)))], phases);
             }
             return [JudgeCast(role.Cast), .. role.Next.Select(c => JudgeCast(Casting.Bind(role.Cast, c)))];
         }

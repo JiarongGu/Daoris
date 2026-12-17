@@ -31,14 +31,16 @@ The runtime holds no credentials.
 ```
 
 [Configuration](39-configuration.md) resolves the cast in `Profile.cs`. A requested cast
-replaces the role's whole choice of provider, model, effort and account. Prepare and explain
-skip disabled accounts and names in `except`. A driver reading can also rule out an account
+replaces the role's whole choice of provider, model, effort and account. Prepare, explain and
+Roles use `AccountSettings.Eligible` to honour pins and skip disabled accounts. Prepare and
+explain also exclude names in `except`. A driver reading can rule out an account
 that needs sign-in or lacks the requested model. An unchecked home leaves the explicit
 model for the driver to check. Interrupted discovery after sign-in requires a refresh.
 Take the eligible account with the fewest live
 sessions. The provider's configured order breaks ties. Enabled
 defaults to true. Naming an account pins it. No eligible choice gives the reason or “no account ready”.
-With no list and no pin the driver keeps its usual home.
+With no list and no pin the driver keeps its usual home. Removing the last account leaves an
+empty list, so even an automatic cast has no eligible account.
 
 The runtime's [session table](../../src/Daoris.Runtime/SessionTable.cs) folds the resolved
 work cast from `session.opened` and the destination from `session.moved`. Each other

@@ -46,11 +46,10 @@ export function AccountDraft({ home, text, edit }: { home: string; text: string;
 function Account({ item, order, provider, store }: { item: AccountView; order: number; provider: string; store: Store }) {
   const press = (verb: string) => void store.actions.run("accounts", store.read().rows.get("accounts")!.version, verb,
     { provider, account: item.name, operation: item.operation });
-  const models = item.models.filter(m => !m.unavailable).map(m => m.name);
   return <Box layout="panel" data="account">
     <AccountSummary item={item} order={order} />
     {item.expires && <Text tone="muted">{ui("accounts.expires")} <Time iso={item.expires} /></Text>}
-    <Text tone="muted">{ui("accounts.models")} · {models.join(", ") || ui(item.discovered ? "settings.none" : "views.unreported")}</Text>
+    <Text tone="muted">{ui("accounts.models")} · {item.models?.join(", ") || ui(item.models ? "settings.none" : "views.unreported")}</Text>
     {item.prompt && <Box layout="stack" fill="warning" padding="compact" role="status">
       <Text tone="strong">{ui("accounts.link")}</Text>
       <Text>{item.prompt.link}</Text>
@@ -79,7 +78,7 @@ export function Accounts({ store, view, providers, start, query }: {
         start?.({ ...change(view, row), path: ["accounts", provider], key: provider, kind: "accounts",
           provider: homeVariable, text: row?.json ?? '[{"name":"","env":{}}]' });
       };
-      if (!matches(provider, ui("accounts.title"), ...accounts.flatMap(a => [a.identity, a.name, ...a.models.map(m => m.name)]))) return null;
+      if (!matches(provider, ui("accounts.title"), ...accounts.flatMap(a => [a.identity, a.name, ...a.models ?? []]))) return null;
       return <Box key={provider} layout="stack">
         <Box layout="split">
           <Heading>{provider}</Heading>

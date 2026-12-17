@@ -106,7 +106,7 @@ public sealed class AccountTests : DesktopFixture, IAsyncLifetime
         await Press(window, "accounts", "login", target);
         var signed = await Account(window, "claude", a => a.Ready);
         Assert.Equal("Day", signed.Identity);
-        Assert.Equal("current", Assert.Single(signed.Models).Name);
+        Assert.Equal("current", Assert.Single(signed.Models!));
         Assert.Equal(0, programs.Alive);
         switched = true;
         await Press(window, "accounts", "login", target);
@@ -114,6 +114,9 @@ public sealed class AccountTests : DesktopFixture, IAsyncLifetime
         var operation = (await Account(window, "claude", a => a.Busy)).Operation;
         Assert.Null((await Press(window, "accounts", "cancel", new { target.provider, target.account, operation })).Refusal);
         await Incomplete(window, "claude", "accounts.discoveryCancelled");
+        var draft = new RoleCast("claude", new("claude"), [new("claude", "current")]);
+        var reply = await Press(window, "accounts", "casting", new { scope = "machine", value = draft });
+        Assert.Equal([false, true], reply.Casting!.Select(c => c.CanSave));
     }
 
     async Task Incomplete(HostWindow window, string provider, string reason)
@@ -122,8 +125,7 @@ public sealed class AccountTests : DesktopFixture, IAsyncLifetime
         Assert.Equal("Night", changed.Identity);
         Assert.Equal(AccountPhase.SignedIn, changed.Phase);
         Assert.False(changed.Ready);
-        Assert.False(changed.Discovered);
-        Assert.Empty(changed.Models);
+        Assert.Null(changed.Models);
         Assert.Empty(changed.Usage);
         Assert.Equal(reason, changed.Problem?.Key);
         Assert.NotNull((await Press(window, "home", "preview", new { role = provider })).Refusal);
@@ -166,7 +168,7 @@ public sealed class AccountTests : DesktopFixture, IAsyncLifetime
         var window = await WithAccounts();
         await Press(window, "accounts", "login", new { provider = "codex", account = "day" });
         var signed = await Account(window, "codex", a => a.Ready);
-        Assert.Equal(["first", "second"], signed.Models.Select(m => m.Name));
+        Assert.Equal(["first", "second"], signed.Models);
         Assert.Equal(.35, Assert.Single(signed.Usage).Quota.Utilization);
         Assert.Equal(0, programs.Alive);
         switched = true;

@@ -89,6 +89,7 @@ export interface ContextEntry {
 
 export interface CastVerdict {
   account?: string;
+  canSave: boolean;
   discovered: boolean;
   models: ModelChoice[];
   problem?: string;
@@ -696,11 +697,10 @@ export interface Usage {
 export interface AccountView {
   busy: boolean;
   canConnect: boolean;
-  discovered: boolean;
   enabled: boolean;
   expires?: string;
   identity?: string;
-  models: ModelChoice[];
+  models?: string[];
   name: string;
   operation?: string;
   phase: AccountPhase;

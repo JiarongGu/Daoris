@@ -97,9 +97,7 @@ export function SettingDraft({ store, view, item, close, children }: {
   const changed = draft.revision !== view.revision;
   const edit = (text: string) => actions.edit("settings", { text });
   const role: RoleCast | undefined = useMemo(() => draft.kind === "cast" ? JSON.parse(draft.text) : undefined, [draft.kind, draft.text]);
-  const missing = role && [role.cast, ...role.next].some(c => !c.provider || !c.model?.trim());
   const verdicts = useCasting(store, role);
-  const conflictPin = verdicts?.some(v => v.problem === "roles.pinned");
   if (!draft.scope) return null;
   if (draft.scope !== view.selected.id) return <Box layout="toolbar">
     <Text tone="warning">{ui("settings.draft")}</Text>
@@ -123,7 +121,6 @@ export function SettingDraft({ store, view, item, close, children }: {
         </Box>}
         <Field multiline lines={draft.path ? 3 : 9} label={draft.path ? ui("settings.json") : ui("settings.file")} value={draft.text} edit={edit} />
       </>)}
-    {missing && <Text tone="warning">{ui("roles.resolve")}</Text>}
     {conflict && <Box layout="stack" fill="warning" padding="compact" role="alert">
       <Text tone="notice">{ui("settings.conflict")}</Text>
       <Text tone="strong">{ui(view.hash ? "settings.disk" : "settings.missing")}</Text>
@@ -136,7 +133,7 @@ export function SettingDraft({ store, view, item, close, children }: {
       <Box role="alert" fill="warning" padding="compact"><Text tone="notice">{ui("permissions.changed")}</Text></Box>}
     <Box layout="actions">
       <Button disabled={busy} onClick={close}>{ui("discard")}</Button>
-      <Button variant="primary" disabled={busy || conflict || changed || !!missing || !!role && !verdicts || !!conflictPin || !store.read().status?.ready}
+      <Button variant="primary" disabled={busy || conflict || changed || !!role && !verdicts?.every(v => v.canSave) || !store.read().status?.ready}
         onClick={() => void actions.run("settings", store.read().rows.get("settings")!.version, "write")}>{ui("save")}</Button>
     </Box>
     <Feedback actions={actions} row="settings" names={["write"]} />

@@ -51,11 +51,12 @@ function Entry({ value, providers, verdict, edit }: {
           options={choices(models.map(m => m.name), model)} disabled={v => !!unavailable(v)}
           display={v => unavailable(v) ? v + " · " + ui("accounts.unavailable") : v || ui("roles.choose")}
           edit={v => edit({ model: v || undefined })} />}
-        {!verdict?.discovered && <Field label={ui("model")} value={model} edit={model => edit({ model })} />}
+        {!verdict?.discovered && <Field label={ui("model")} value={model} edit={v => edit({ model: v || undefined })} />}
         <Field label={ui("effort")} value={effort} edit={v => edit({ effort: v || undefined })} />
       </Box>
     </> : <Text>{cast(value) || ui("settings.none")}</Text>}
     {verdict?.problem ? <Text tone="warning">{model} · {ui("accounts.unavailable")} · {say({ key: verdict.problem })}</Text>
+      : edit && verdict && !verdict.canSave ? <Text tone="warning">{ui("roles.resolve")}</Text>
       : provider && !verdict?.discovered && <Text tone="muted">{ui("accounts.unknown")}</Text>}
   </Box>;
 }

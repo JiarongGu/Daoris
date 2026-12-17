@@ -30,7 +30,9 @@ public sealed partial class LifetimeTests
             var preview = await Press(window, "home", "preview", new { role = value.Role });
             Assert.Equal(available, preview.Refusal is null);
             var cast = await Press(window, "accounts", "casting", new { scope, value });
-            Assert.Equal(available ? null : "accounts.noAccount", Assert.Single(cast.Casting!).Problem);
+            var verdict = Assert.Single(cast.Casting!);
+            Assert.Equal(available ? null : "accounts.noAccount", verdict.Problem);
+            Assert.True(verdict.CanSave);
         }
         await Check(true);
         var read = (await Press(window, "settings", "read", new { scope })).Settings!;
@@ -166,6 +168,7 @@ public sealed partial class LifetimeTests
                 var pinned = await Verdict("day");
                 Assert.Null(pinned[0].Problem);
                 Assert.Equal("accounts.notOffered", pinned[1].Problem);
+                Assert.True(pinned[1].CanSave);
                 Assert.Equal("day", pinned[1].Account);
                 Assert.NotNull(Assert.Single(pinned[1].Models, m => m.Name == "small").Unavailable);
                 break;

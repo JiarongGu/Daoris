@@ -343,7 +343,7 @@
   "roles.earlier": "Move up",
   "roles.later": "Move down",
   "roles.remove": "Remove",
-  "roles.resolve": "Choose a provider and model for every entry.",
+  "roles.resolve": "Choose a provider. If it has no default model, choose a model too.",
   "roles.pinned": "Fallbacks on the same provider must use the pinned account.",
   "settings.declarations": "Scope declarations",
   "settings.language": "Language",

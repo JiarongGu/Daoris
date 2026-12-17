@@ -4,11 +4,10 @@ namespace Daoris.Views;
 
 public sealed record UsageWindow(Report.Quota Quota, DateTimeOffset At, bool Percent = false);
 public sealed record AccountView(string Name, bool Enabled, AccountPhase Phase, string? Identity, bool Ready,
-    IReadOnlyList<ModelChoice> Models, bool Discovered, IReadOnlyList<UsageWindow> Usage, string? Operation,
+    IReadOnlyList<string>? Models, bool CanConnect, IReadOnlyList<UsageWindow> Usage, string? Operation,
     SignInPrompt? Prompt, Words? Problem, DateTimeOffset? ReadAt, DateTimeOffset? Expires)
 {
     public bool Busy => Operation is not null;
-    public bool CanConnect => Problem?.Key is not ("accounts.noHome" or "accounts.noDriver");
 }
 public sealed record ProviderView(string Provider, string? HomeVariable, IReadOnlyList<AccountView> Accounts);
 
@@ -73,7 +72,6 @@ sealed class AccountRows(TimeProvider clock, Action wake) : IDisposable
         }
         ProviderView Project(ProviderReading provider)
         {
-            var models = provider.Accounts.SelectMany(a => a.Report.Models ?? []).Distinct().ToArray();
             AccountView ProjectAccount(AccountReading account)
             {
                 var report = account.Report;
@@ -84,10 +82,8 @@ sealed class AccountRows(TimeProvider clock, Action wake) : IDisposable
                 foreach (var window in windows) Schedule(window.Quota.Resets);
                 if (phase is AccountPhase.SignedIn or AccountPhase.Unchecked && windows.Any(w =>
                     w.Quota.Blocks && (w.Quota.Resets is null || w.Quota.Resets > now))) phase = AccountPhase.Limited;
-                var ready = phase == AccountPhase.SignedIn && account.Enabled && report.Incomplete is null;
-                ModelChoice Choice(string name) => new(name, report.ModelProblem(name));
-                return new(account.Name, account.Enabled, phase, report.Identity, ready, report.Models is null ? [] : [.. models.Select(Choice)],
-                    report.Models is not null, windows, account.Operation, account.Prompt,
+                return new(account.Name, account.Enabled, phase, report.Identity, account.Ready(phase), report.Models,
+                    account.CanConnect, windows, account.Operation, account.Prompt,
                     account.Problem is { } issue ? new(issue) : null, account.ReadAt, report.Expires);
             }
             return new(provider.Provider, provider.HomeVariable, [.. provider.Accounts.Select(ProjectAccount)]);

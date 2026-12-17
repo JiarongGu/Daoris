@@ -222,7 +222,9 @@ open. Views joins the drivers' current readings with replay and live `account.us
 session by provider and [prepared account fingerprint](44-limits.md#which-account-runs), including sessions
 outside the list. The row wakes at a reported login expiry or quota reset. Each driver says whether
 its quota blocks use. Configuration resolves the account environment at the selected scope and role.
-Runtime judges the primary and fallbacks for both saved roles and drafts. On the same provider,
+Runtime supplies each home's own model names and whether it can connect. It judges the primary
+and fallbacks for both saved roles and drafts against [the launch candidates](44-limits.md#which-account-runs).
+Only Roles needs the combined model list with reasons for unavailable choices. On the same provider,
 an omitted fallback account inherits the primary pin. A new reading affects subsequent
 choices, leaving [prepared attempts](44-limits.md#which-account-runs) intact.
 
@@ -232,7 +234,7 @@ choices, leaving [prepared attempts](44-limits.md#which-account-runs) intact.
 | Account phases | Opening Accounts, Roles or the menu checks unread accounts. Distinguish Not checked, Signed out, Signing in, Signed in, Expired and Limited in words. Sign in shows the provider's selectable link and optional code. Cancel addresses just that attempt. Refresh checks without signing in. A reported sign-out stands. Expiry requires a provider report or a reached login deadline. |
 | Usage meter | Give each reported window its own label, status, value and accessible meter. Keep Codex used percent and Claude utilization in their respective forms. Show overage, reset and reading time when present. Without a value omit the bar. Without a reading show Unreported. Never combine allowances or infer a price. |
 | Account menu | Open from the status bar by click, Enter or an arrow. Focus Manage accounts, then offer Refresh for each enabled account alongside its summary. Up and Down wrap among available commands. Home and End jump. Escape closes and returns focus to the button. Leaving the menu closes it. Ignore composing keys. |
-| Roles | Choose defaults or a named role at the selected scope. Edit provider, automatic or pinned account, model and effort together. List whole fallback casts in order with compact Add, Earlier, Later and Remove actions. Keep an unavailable selection visible alongside the reason. When discovery is incomplete, label it and accept an explicit model. Tab through native choices and fields. Save or discard returns focus to the panel button. |
+| Roles | Choose defaults or a named role at the selected scope. Edit provider, automatic or pinned account, model and effort together. A driver with a default model allows the model to be omitted. List whole fallback casts in order with compact Add, Earlier, Later and Remove actions. Keep an unavailable selection visible alongside the reason. When discovery is incomplete, label it and accept an explicit model. Tab through native choices and fields. Save or discard returns focus to the panel button. |
 
 Take the provider-owned browser flow and cancellable prompt from
 [Orca](../entries/orca-index.md#accounts-sign-in-limits-and-switching). Use the

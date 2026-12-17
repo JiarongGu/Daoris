@@ -194,20 +194,20 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     if (place === "settings") rows.push(row("settings", "settings", { acts: ["read", "write"] }));
     if (["account-menu", "settings-accounts", "settings-roles"].includes(state)) {
       const base: AccountView = { name: "day", enabled: true, phase: "signedIn", identity: "Garden", readAt: at,
-        ready: true, busy: false, canConnect: true, discovered: true, models: [{ name: "Spring" }, { name: "Summer" }], usage: [] };
+        ready: true, busy: false, canConnect: true, models: ["Spring", "Summer"], usage: [] };
       rows.push(row("accounts", "accounts", { acts: ["inspect", "login", "cancel", "refresh"], providers: [
         { provider: "codex", homeVariable: "CODEX_HOME", accounts: [
-          { ...base, models: [{ name: "Spring" }, { name: "Summer", unavailable: "accounts.notOffered" }],
+          { ...base, models: ["Spring"],
             usage: [{ at, percent: true, quota: { window: "codex/300m", status: "allowed", blocks: false, utilization: .35, resets: next } }] },
           { ...base, name: "night", identity: "Orchard", phase: "limited", ready: false,
             usage: [{ at, percent: true, quota: { window: "codex/10080m", status: "rejected", blocks: true, utilization: 1, resets: next } }] },
         ] },
         { provider: "claude", homeVariable: "CLAUDE_CONFIG_DIR", accounts: [
-          { ...base, identity: undefined, ready: false, phase: "signingIn", busy: true, models: [], discovered: false,
+          { ...base, identity: undefined, ready: false, phase: "signingIn", busy: true, models: undefined,
             prompt: { link: "https://example.org/login", code: "ABCD" } },
-          { ...base, name: "night", ready: false, phase: "expired", models: [{ name: "Autumn" }],
+          { ...base, name: "night", ready: false, phase: "expired", models: ["Autumn"],
             usage: [{ at, percent: false, quota: { window: "five_hour", status: "allowed_warning", blocks: false, utilization: .89, overage: "allowed" } }] },
-          { ...base, name: "extra", ready: false, identity: undefined, enabled: false, phase: "signedOut", models: [], discovered: false },
+          { ...base, name: "extra", ready: false, identity: undefined, enabled: false, phase: "signedOut", models: undefined },
         ] },
       ] }));
     }
@@ -280,8 +280,8 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     if (verb === "casting") {
       const { account } = (payload as { value: { cast: { account?: string } } }).value.cast;
       const problem = account === "day" ? "accounts.notOffered" : undefined;
-      const summer = { account, problem, discovered: true, models: [{ name: "Spring" }, { name: "Summer", unavailable: problem }] };
-      return { ...ok, casting: [summer, { discovered: false, models: [{ name: "Autumn" }] }, summer] };
+      const summer = { account, problem, canSave: true, discovered: true, models: [{ name: "Spring" }, { name: "Summer", unavailable: problem }] };
+      return { ...ok, casting: [summer, { canSave: true, discovered: false, models: [{ name: "Autumn" }] }, summer] };
     }
     if (verb === "read") {
       const { scope = "machine", workspace, permissionRole, requestKind } = payload as {
