@@ -326,9 +326,8 @@ sealed class Rig : IAsyncDisposable
         Store.Wrote = null;
     }
 
-    /// <summary>The person's answer to an ask: `once` or `refuse`.</summary>
-    public Task<Sent> Answer(WindowAsk asked, string answer) =>
-        asks.AnswerAsync(asked.Message.Seq, asked.Version, answer).WaitAsync(Patience.Token);
+    public Task<Sent> Answer(WindowAsk asked, string answer, string? scope = null) =>
+        asks.AnswerAsync(asked.Message.Seq, asked.Version, answer, scope).WaitAsync(Patience.Token);
 
     /// <summary>A message of the kind about the session.</summary>
     public static Func<Stored, bool> Written(string kind, string session) => m => m.Message.Kind == kind && m.Message.Subject == session;

@@ -7,14 +7,101 @@ namespace Daoris.Views.Tests;
 
 public sealed class SettingsTests
 {
-    static async Task<Message> Press(Rig rig, string scope, string? text = null, string replaces = "")
+    static async Task<Message> Press(Rig rig, string scope, string? text = null, string replaces = "", Attrs? options = null)
     {
         var answer = await rig.Window.CallAsync(new(text is null ? "config.read@1" : ConfigurationService.Write, "window")
         {
             Request = true, Deadline = rig.Clock.Now.AddMinutes(1), Body = text ?? "",
-            Attrs = Attrs.None.With("scope", scope).With("workspace", "w").With("replaces", replaces),
+            Attrs = (options ?? Attrs.None).With("scope", scope).With("workspace", "w").With("replaces", replaces),
         }, cancel: Patience.Token);
         return answer.Reply!.Message;
+    }
+
+    [Fact]
+    public async Task Permissions_explains_the_publication_and_a_literal_request_with_the_deciding_rules_and_their_sources()
+    {
+        await using var rig = await Rig.Open("""
+            {"version":1,"doors":{"post":{"kind":"act.*","is":"tool"},"batch":{"kind":"act.p*","is":"own"}},
+             "roles":{"a.b":{"doors":{"batch":"ask"}}}}
+            """);
+        var path = Hal.FilePath.Parse("/work/limits.json");
+        await rig.Files.CreateFolderAsync(path.Parent!.Value);
+        await rig.Files.WriteWholeAsync(path, """{"rules":{"act.post@1":false}}"""u8.ToArray());
+        Assert.Equal(ConfigurationService.Written, (await Press(rig, "workspaces/w",
+            """{"version":1,"outsideRules":["/work/limits.json"]}""")).Kind);
+        var read = await Press(rig, "rooms/r", options: Attrs.None.With("permissionRole", "a.b").With("requestKind", "act.p*"));
+        var view = SettingsView.Read(read.Body);
+        var sheet = view.Permissions!;
+        var door = sheet.Doors.Single(d => d.Name == "post");
+        Assert.Equal(("act.post@1", Cell.Refused), (door.Decision!.Kind, door.Decision.Verdict));
+        var rule = Assert.Single(door.Decision.By);
+        Assert.Equal(path.Text, rule.Source!.File);
+        Assert.True(sheet.Doors.Single(d => d.Name == rule.Name).Constraint);
+        Assert.Equal(Cell.Ask, sheet.Request!.Verdict);
+        Assert.Equal("roles.a.b.doors.batch", Assert.Single(sheet.Request.By).Source!.Path);
+        Assert.Equal(new[] { "roles", "a.b", "doors", "post" }, view.Rows.Single(r => r.Key == "roles.a.b.doors.post").Path);
+    }
+
+    [Fact]
+    public async Task An_approval_cannot_replace_a_different_declaration_even_when_the_grants_file_has_not_changed()
+    {
+        await using var rig = await Rig.Open("""{"version":1,"doors":{"post":{"kind":"act.post@1","is":"tool"}}}""");
+        var before = SettingsView.Read((await Press(rig, "workspaces/w.grants")).Body);
+        Assert.Equal(ConfigurationService.Written, (await Press(rig, "workspaces/w",
+            """{"version":1,"doors":{"post":{"kind":"act.*","is":"own"}}}""")).Kind);
+        var refused = await Press(rig, before.Selected.Id,
+            """{"version":1,"roles":{"reader":{"doors":{"post":{"kind":"act.post@1","is":"tool"}}}}}""",
+            before.Hash, Attrs.None.With("revision", before.Revision));
+        Assert.Equal(ConfigurationService.Refused, refused.Kind);
+        var after = SettingsView.Read((await Press(rig, before.Selected.Id)).Body);
+        Assert.Contains(after.Revision, refused.Text);
+        Assert.Equal(before.Hash, after.Hash);
+    }
+
+    [Fact]
+    public async Task Revoking_one_of_two_matching_rules_changes_the_next_request_and_survives_replay()
+    {
+        await using var rig = await Rig.Open("""
+            {"version":1,"doors":{"post":{"kind":"act.post@1","is":"tool"},"all":{"kind":"act.*","is":"own"}},
+             "defaults":{"doors":{"post":"ask","all":"ask"}}}
+            """);
+        var prepared = await rig.Window.CallAsync(new(ConfigurationService.Prepare, "s")
+        {
+            Request = true, Deadline = rig.Clock.Now.AddMinutes(1),
+            Attrs = Attrs.None.With("session", "s").With("attempt", 1).With("role", "writer"),
+        }, cancel: Patience.Token);
+        var given = Given.FromBody(prepared.Reply!.Message.Body);
+        await using var agent = rig.Attach(given.Consumer!.Value);
+        Task<Sent> Send() => agent.SendAsync(new("act.post@1", "s")).WaitAsync(Patience.Token);
+        Assert.Equal(Verdict.Held, (await Send()).Verdict);
+        var card = await rig.Asked();
+        rig.Clock.Now += TimeSpan.FromSeconds(2);
+        await rig.Answer(card, "always", "machine");
+        await rig.Until(m => m.Message.Kind == ConfigurationService.Grant);
+        Assert.Equal(Verdict.Admitted, (await Send()).Verdict);
+        const string scope = "machine.grants";
+        var file = SettingsView.Read((await Press(rig, scope)).Body);
+        var edit = new PressRequest("settings", 1, "write", System.Text.Json.JsonSerializer.SerializeToElement(new
+        {
+            source = file.Text, path = file.Rows.Single(r => r.Key == "roles.writer.doors.all").Path, reset = true,
+        }), "revoke");
+        rig.Clock.Now += TimeSpan.FromSeconds(2);
+        Assert.Equal(ConfigurationService.Written, (await Press(rig, scope, SettingsView.Replacement(edit), file.Hash)).Kind);
+        Assert.Equal(Verdict.Held, (await Send()).Verdict);
+        var next = await rig.Asked(card.Message.Seq);
+        Assert.Equal(["all"], Permission.Live(next).Doors);
+        await rig.Answer(next, "refuse");
+        using var views = new ViewService(rig.Store.Broadcasts);
+        await using var restarted = await rig.Restart(history: RestartTests.Follow(views.Watch));
+        var receipt = views.Open(new("settings")).Rows.Single(r => r.Receipt?.Card.Seq == card.Message.Seq).Receipt!;
+        Assert.Equal("views.entry.message", receipt.Author!.Key);
+        Assert.Equal(card.Message.At, receipt.Card.AskedAt);
+        Assert.True(receipt.AnsweredAt > receipt.Card.AskedAt && receipt.DecidedAt >= receipt.AnsweredAt);
+        Assert.Equal("views.allowedOnce", receipt.Outcome.Key);
+        Assert.Equal("views.allowedAlways", receipt.Grant!.Key);
+        var revoked = Assert.Single(receipt.Revocations);
+        Assert.Equal("all", revoked.Door);
+        Assert.True(revoked.At > receipt.GrantedAt);
     }
 
     [Fact]

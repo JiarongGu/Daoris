@@ -310,6 +310,8 @@ public sealed class SnapshotTests
         Fold(new(Kinds.RequestLate, "work") { Re = 8, Body = "90" });
         Assert.Equal(90, Assert.Single(views.Paint()!.Upsert).Receipt!.Late);
         Assert.Equal([4L, 13, 12, 11, 10, 9, 8, 7], Shown("session/s"));
+        Assert.Contains(5L, Shown("settings"));
+        Assert.Equal(11, Shown("settings").Length);
     }
 
     [Fact]

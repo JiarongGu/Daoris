@@ -10,7 +10,7 @@ namespace Daoris.Views.Tests;
 
 public sealed class RestartTests
 {
-    static ReadHistory Follow(RecordWatch watch) => async window =>
+    internal static ReadHistory Follow(RecordWatch watch) => async window =>
     {
         var kinds = watch.Kinds.ToHashSet();
         void Observe(Kernel.Read read)
