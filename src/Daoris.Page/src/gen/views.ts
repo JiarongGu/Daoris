@@ -103,6 +103,7 @@ export interface CastVerdict {
 export interface BoardPage {
   cursor?: string;
   entries: BoardEvent[];
+  start: string;
 }
 
 export interface InheritedChecks {
@@ -465,6 +466,7 @@ export interface BoardTask {
   affected: string[];
   after?: Words;
   blockers: BoardBlocker[];
+  bookmark?: HistoryBookmark;
   branch: string;
   brief: string;
   coverage: Words;
@@ -844,6 +846,12 @@ export interface BoardBlocker {
   target?: string;
   text?: string;
   words: Words;
+}
+
+export interface HistoryBookmark {
+  cursors: string[];
+  limit?: number;
+  revision: number;
 }
 
 export interface BoardImpact {

@@ -71,8 +71,8 @@ test("an empty record page continues under a fresh key and a lost reply retries 
   const actions = new Actions(async request => {
     calls.push(request);
     if (calls.length === 2) throw Error("lost");
-    return { retryable: false, history: calls.length === 1 ? { entries: [], cursor: "opaque" }
-      : { entries: [{ seq: 8, at, state: { key: "views.task.working" } }] } };
+    return { retryable: false, history: request.payload.cursor !== "opaque" ? { start: "first", entries: [], cursor: "opaque" }
+      : { start: "opaque", entries: [{ seq: 8, at, state: { key: "views.task.working" } }] } };
   }, () => assert.fail());
   const task = row("task/a", "task", { task: { repository: "garden", revision: 9 } });
   await actions.readRecord(task);
@@ -86,7 +86,22 @@ test("an empty record page continues under a fresh key and a lost reply retries 
   assert.equal(actions.history(task.id)?.entries[0].seq, 8);
   await actions.readRecord(task, "back");
   assert.equal(actions.history(task.id)?.cursor, "opaque");
-  assert.equal(calls.length, 3, "going back to the first page must keep the original boundary");
+  assert.equal(calls[3].payload.cursor, "first", "going back to the first page must keep the original boundary");
+});
+
+test("after desktop restart the history fold restores the visible page, earlier cursors and original revision until refresh", async () => {
+  const calls: PressRequest[] = [];
+  const actions = new Actions(async request => {
+    calls.push(request);
+    return { retryable: false, history: { entries: [], start: request.payload.cursor ?? "fresh", cursor: "next" } };
+  }, () => assert.fail());
+  const task = row("task/a", "task", { task: { repository: "garden", revision: 14,
+    bookmark: { revision: 9, cursors: ["start", "middle"] } } });
+  await actions.readRecord(task);
+  await actions.readRecord(task, "back");
+  await actions.readRecord(task);
+  await actions.readRecord(task, "refresh");
+  assert.deepEqual(calls.map(c => [c.version, c.payload.cursor]), [[9, "middle"], [9, "start"], [9, "next"], [14, undefined]]);
 });
 
 test("the board renders a treegrid, linked blockers and only the offered steers", async () => {
@@ -1224,7 +1239,7 @@ for (const lang of ["en", "zh-Hans"]) {
     const rows = [row("sessions", "list"), row("place/home", "page"), row("board", "board", { children: ["a"] }),
       row("a", "task", { text: "Lessons", task, state: { key: "views.task.working" } })];
     const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows } }), f => f(), context,
-      async () => ({ retryable: false, history: { entries } }));
+      async () => ({ retryable: false, history: { start: "opening", entries } }));
     await store.open({ place: "home" });
     await store.actions.readRecord(rows.at(-1)!);
     const home = await render(store, lang);

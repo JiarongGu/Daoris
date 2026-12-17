@@ -240,6 +240,8 @@ public sealed class BoardTests : IAsyncLifetime
         var last = await Ask("record", query);
         Assert.Equal(["c"], Notes(last));
         Assert.False(last.TryGetProperty("cursor", out _));
+        query["cursor"] = first.GetProperty("start").GetString()!;
+        Assert.Equal(first.ToString(), (await Ask("record", query)).ToString());
         query["cursor"] = "bad";
         await Ask("record", query, refused: true);
     }

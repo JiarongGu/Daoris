@@ -119,7 +119,13 @@ public sealed class HostWindow
             var (request, error) = Presses.Request(press, clock.GetUtcNow() + lease);
             if (error is not null) return error;
             var answer = await CallAsync(request!).ConfigureAwait(false);
-            return answer.Reply is null && Closing.IsCancellationRequested ? Closed() : Presses.Reply(press, answer);
+            var reply = answer.Reply is null && Closing.IsCancellationRequested ? Closed() : Presses.Reply(press, answer);
+            if (reply.History is { } page)
+            {
+                var saved = await window.SendAsync(HistoryBookmark.Visit(press, page)).ConfigureAwait(false);
+                if (saved.Verdict != Verdict.Admitted) return PressReply.Denied("views.denied", saved.Reason, retryable: true);
+            }
+            return reply;
         }
         catch (Exception e) when (Closing.IsCancellationRequested && e is ObjectDisposedException or OperationCanceledException)
         {

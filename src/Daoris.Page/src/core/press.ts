@@ -1,5 +1,5 @@
 import { IpcErrorCodes, ShenoraError } from "@shenora/react";
-import type { BoardPage, Permission, PressReply, PressRequest, Row } from "../gen/views.ts";
+import type { BoardPage, HistoryBookmark, Permission, PressReply, PressRequest, Row } from "../gen/views.ts";
 
 export type Draft = {
   text: string;
@@ -89,7 +89,7 @@ function failedPress(verb: string, error: unknown): PressReply {
 export class Actions {
   private drafts = new Map<string, Draft>();
   private operations = new Map<string, Operation>();
-  private records = new Map<string, BoardPage & { revision: number; first: BoardPage; cursors: string[] }>();
+  private records = new Map<string, BoardPage & HistoryBookmark>();
   private invoke: Invoke;
   private started: (id: string) => void;
   private listeners = new Set<() => void>();
@@ -191,23 +191,20 @@ export class Actions {
     return this.records.get(row);
   }
 
-  // The first page has no incoming cursor. Asking for it again would move
-  // the boundary. Keep it alongside the visible page and the cursor stack.
+  // Every page, including the first, has an opaque address from Records.
+  // Reopen the bookmarked page until Refresh asks for a new boundary.
   readRecord(row: Row, direction: "next" | "back" | "refresh" = "next") {
     const prior = this.history(row.id);
     if (this.busy(row.id, "record") || prior && direction === "next" && !prior.cursor) return;
-    const cursors = !prior || direction === "refresh" ? []
+    const place = direction === "refresh" ? undefined : prior ?? row.task!.bookmark;
+    const cursors = !place ? [] : !prior ? place.cursors
       : direction === "back" ? prior.cursors.slice(0, -1) : [...prior.cursors, prior.cursor!];
     const cursor = cursors.at(-1);
-    if (direction === "back" && prior && !cursor) {
-      this.replace(this.operation(row.id, "record"));
-      this.records.set(row.id, { ...prior.first, revision: prior.revision, first: prior.first, cursors });
-      this.paint();
-      return;
-    }
-    const revision = cursor ? prior!.revision : row.task!.revision;
-    return this.run(row.id, revision, "record", { repository: row.task!.repository, cursor }, reply => {
-      if (reply.history) this.records.set(row.id, { ...reply.history, revision, first: cursor ? prior!.first : reply.history, cursors });
+    const revision = place?.revision ?? row.task!.revision;
+    const limit = place?.limit;
+    return this.run(row.id, revision, "record", { repository: row.task!.repository, cursor, ...(limit && { limit }) }, reply => {
+      if (reply.history) this.records.set(row.id, { ...reply.history, revision, limit,
+        cursors: cursor ? cursors : [reply.history.start] });
     }, "independent");
   }
 

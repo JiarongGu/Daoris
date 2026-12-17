@@ -37,9 +37,30 @@ public sealed record SessionNavigation(long Position = 0, long Seen = 0, long? C
     };
 }
 
+/// <summary>Only Records interprets a cursor. Visiting an earlier page pops the
+/// pages after it. A fresh read replaces the whole trail.</summary>
+public sealed record HistoryBookmark(long Revision, IReadOnlyList<string> Cursors, int? Limit)
+{
+    public static Message Visit(PressRequest press, BoardPage page)
+    {
+        var visit = new RecordVisit(page.Start, press.Field("cursor") is null, press.Value("limit")?.GetInt32());
+        var edit = new NavigationEdit("record", null, press.Version, null, visit);
+        return new(WindowAsks.Navigation, press.Row)
+            { Key = $"history/{press.OperationId}", Body = JsonSerializer.Serialize(edit, Messages.Json) };
+    }
+
+    internal static HistoryBookmark Apply(HistoryBookmark? prior, long revision, RecordVisit visit)
+    {
+        var earlier = visit.First || prior is null ? [] : prior.Cursors.TakeWhile(c => c != visit.Start);
+        return new(revision, [.. earlier, visit.Start], visit.Limit);
+    }
+}
+
+sealed record RecordVisit(string Start, bool First, int? Limit);
+
 /// <summary>Keep each press independent. A rename made on an old picture must never undo a pin
 /// or acknowledge a newer completion. Only an explicit visit can spend the manual mark it saw.</summary>
-sealed record NavigationEdit(string Verb, string? Text, long Position, long? Mark)
+sealed record NavigationEdit(string Verb, string? Text, long Position, long? Mark, RecordVisit? Visit = null)
 {
     public static Message? From(PressRequest press, SessionNavigation? session)
     {

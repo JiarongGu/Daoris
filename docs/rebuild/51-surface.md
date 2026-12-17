@@ -339,8 +339,11 @@ The [timeline and output viewer](../../src/Daoris.Page/src/atoms/timeline.tsx) u
 compact layout, with no animation or keyboard shortcuts of their own. The task keeps tree
 navigation outside the controls. Use [expandable evidence](../entries/orca-index.md#sessions-feeds-and-in-chat-switching)
 to keep the task summary short. The [record reader](49-layer-5.md#reading-the-record) already
-fixes the upper boundary and supplies the next cursor. A live board snapshot cannot preserve
-that boundary across updates.
+fixes the upper boundary and supplies both the current and next cursors. On each successful
+page read, Host records the visit with the window's navigation edits. Views restores the
+cursor trail, page size and original task revision after restart. Opening history reads the
+saved page again through Records. Previous can reach the original first page even if new
+events arrived while the window was closed. Refresh starts a new trail.
 
 The [gallery](../../src/Daoris.Page/src/gallery/frames.ts) includes `task-output`, `task-timeline`,
 `task-landing` and `task-proposal`. Exercise output focus, Map evidence, history controls and

@@ -51,7 +51,7 @@ public sealed record RecordQuery(string Repository,
         if (Cursor.Split('/') is [var left, var right] &&
             long.TryParse(left, NumberStyles.None, CultureInfo.InvariantCulture, out var after) &&
             long.TryParse(right, NumberStyles.None, CultureInfo.InvariantCulture, out var through) &&
-            after > 0 && after < through && through <= boundary) return (after, through);
+            after >= 0 && after < through && through <= boundary) return (after, through);
         throw new JsonException("Give the cursor returned by record.");
     }
 
@@ -146,7 +146,9 @@ public sealed partial class RecordService
                     cursor = FormattableString.Invariant($"{position}/{through}");
                     continuation = (query with { Cursor = cursor }, apply);
                 }
-                return JsonSerializer.Serialize(new { entries, cursor }, Wire);
+                // Even the first page needs an address at this boundary for a return visit.
+                var start = FormattableString.Invariant($"{after}/{through}");
+                return JsonSerializer.Serialize(new { entries, start, cursor }, Wire);
             }
         }
     }

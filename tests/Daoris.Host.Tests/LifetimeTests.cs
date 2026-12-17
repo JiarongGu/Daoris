@@ -16,12 +16,13 @@ namespace Daoris.Host.Tests;
 public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsyncLifetime
 {
     [Fact]
-    public async Task A_window_continues_the_task_record_at_the_original_boundary_and_opens_one_retrospective()
+    public async Task A_window_continues_the_task_record_across_restart_at_the_original_boundary_and_opens_one_retrospective()
     {
         var window = await Interactive();
         var draft = new { repository = "lib", folder = "/work", branch = "next", title = "Repair", brief = "原文", role = "builder" };
         var row = "task/" + (await Press(window, "home", "open", draft)).TaskId;
         await Press(window, row, "note", new { text = "kept" });
+        await Press(window, row, "note", new { text = "last" });
         async Task<JsonElement> Page(object query)
         {
             var reply = await Press(window, row, "record", query);
@@ -29,11 +30,22 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
             return JsonSerializer.SerializeToElement(reply, Views.Messages.Json).GetProperty("history");
         }
         var first = await Page(new { draft.repository, limit = 1 });
-        var cursor = first.GetProperty("cursor").GetString();
+        var second = await Page(new { draft.repository, limit = 1, cursor = first.GetProperty("cursor").GetString() });
         await Press(window, row, "note", new { text = "later" });
-        var next = await Page(new { draft.repository, limit = 1, cursor });
+        await Quit();
+        window = await Open();
+        var task = window.Open(new("home")).Snapshot!.Rows.Single(r => r.Id == row).Task;
+        var bookmark = JsonSerializer.SerializeToElement(task, Views.Messages.Json).GetProperty("bookmark");
+        var cursors = bookmark.GetProperty("cursors");
+        var limit = bookmark.GetProperty("limit").GetInt32();
+        var next = await Page(new { draft.repository, limit, cursor = cursors[1].GetString() });
+        Assert.Equal(second.ToString(), next.ToString());
         Assert.Equal("kept", Assert.Single(next.GetProperty("entries").EnumerateArray()).GetProperty("note").GetProperty("text").GetString());
-        Assert.DoesNotContain("later", next.ToString());
+        var tail = await Page(new { draft.repository, limit, cursor = next.GetProperty("cursor").GetString() });
+        Assert.Equal("last", Assert.Single(tail.GetProperty("entries").EnumerateArray()).GetProperty("note").GetProperty("text").GetString());
+        Assert.False(tail.TryGetProperty("cursor", out _));
+        var back = await Page(new { draft.repository, limit, cursor = cursors[0].GetString() });
+        Assert.Equal(first.ToString(), back.ToString());
         await Press(window, row, "status", new { status = "abandoned" });
         var query = new { draft.repository, draft.title, role = "editor" };
         var opened = await Press(window, row, "retrospective", query, "review");

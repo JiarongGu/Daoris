@@ -122,7 +122,7 @@ function History({ row, link, store }: Props) {
     <Box layout="stack" region="timeline">
       <Box layout="toolbar" reference={controls} tabIndex={-1} label={ui("views.record.history")} role="group">
         <Button disabled={busy} onClick={() => read("refresh")}>{ui("press.refresh")}</Button>
-        {page && page.cursors.length > 0 && <Button disabled={busy} onClick={() => read("back")}>{ui("map.previous")}</Button>}
+        {page && page.cursors.length > 1 && <Button disabled={busy} onClick={() => read("back")}>{ui("map.previous")}</Button>}
         {page?.cursor && <Button disabled={busy} onClick={() => read("next")}>{ui("tasks.continue")}</Button>}
         {page && page.revision !== row.task!.revision && <Text tone="warning">{ui("tasks.newer")}</Text>}
       </Box>

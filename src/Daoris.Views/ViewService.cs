@@ -140,6 +140,12 @@ public sealed class ViewService : IDisposable
                 var edit = JsonSerializer.Deserialize<NavigationEdit>(navigation.Body, Messages.Json)!;
                 if (edit.Verb == "select") selected = navigation.Subject;
                 else if (edit.Verb == "groupBy") groupBy = edit.Text!;
+                else if (edit.Visit is { } visit && tasks.TryGetValue(navigation.Subject, out var row))
+                {
+                    var task = row.Task!;
+                    tasks[row.Id] = row with { Version = TaskVersion(row.Id),
+                        Task = task with { Bookmark = HistoryBookmark.Apply(task.Bookmark, edit.Position, visit) } };
+                }
                 else if (Header(navigation.Subject) is { } header)
                 {
                     header.Edit(edit, position);
@@ -237,7 +243,8 @@ public sealed class ViewService : IDisposable
             Detail = task.Holder is { } holder ? Words.Author(Entry.Message, RuntimeProtocol.SessionPrefix + holder) : null,
             Wait = wait,
             Task = BoardTask.Of(task,
-                task.After is { } after ? new("views.task.after", new Dictionary<string, string> { ["task"] = Name(after) }) : null),
+                task.After is { } after ? new("views.task.after", new Dictionary<string, string> { ["task"] = Name(after) }) : null)
+                with { Bookmark = prior?.Task?.Bookmark },
         };
         RefreshControls(task);
     }

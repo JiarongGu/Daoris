@@ -309,11 +309,11 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     const ok = { retryable: false };
     if (verb === "record") {
       const cursor = (payload as { cursor?: string }).cursor;
-      if (cursor === "first") return { ...ok, history: { entries: [], cursor: "second" } };
-      if (cursor === "second") return { ...ok, history: { entries: [
+      if (cursor === "first") return { ...ok, history: { start: cursor, entries: [], cursor: "second" } };
+      if (cursor === "second") return { ...ok, history: { start: cursor, entries: [
         { seq: 27, at, state: { key: "views.task.checking" }, pin, landing: proof },
       ] } };
-      return { ...ok, history: { cursor: "first", entries: [
+      return { ...ok, history: { start: "opening", cursor: "first", entries: [
         { seq: 12, at, state: { key: "views.task.checking" }, pin: earlier, claim: 10,
           checks: [{ ...dates, round: 1, commit: earlier.commit, tree: earlier.tree, state: { key: "views.check.failed" }, output: "Missing date" }] },
         { seq: 17, at, state: { key: "views.task.working" }, session: "7", fix: { ...fix, submitted: undefined } },

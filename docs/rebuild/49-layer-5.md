@@ -524,7 +524,8 @@ the same schema offered to the agent. A bad query or a different repository gets
 | `kind` | Omit for the whole history. `notes` includes steering and Delivery notes. `findings` includes review findings, failed or unrun checks and Delivery's reports. `requirements` selects the declared checks and their updates, `verdicts` the checks with a review, `landings` the landing attempts and proofs. |
 
 The reply text is a JSON object. Its `entries` array follows admission order through the
-position before the **first** request. Continue while the reply includes `cursor`, even
+position before the **first** request. Each page gives a `start` cursor to read that page
+again at the same boundary, including the first. Continue while the reply includes `cursor`, even
 after an empty page. Each page advances over at most 2,048 new admission positions.
 Every request checks the caller's place. A [resend](40-bus.md#requests-answers-and-notices)
 outside the original place cannot join a pending call or retrieve its answer.

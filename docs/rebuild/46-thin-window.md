@@ -25,7 +25,8 @@ defaults to five minutes.
    [Orca's profile lock](../entries/orca-index.md#instance-and-profile-locks), hold `host.lock`
    before opening `record.db` and across the gap between stores.
 2. **Store compatibility.** Record version 25 distinguishes a prepared merge from a replay and
-   records the target and reason for reusing evidence. Version 24 added `act.land@1` to Work's stored request group.
+   records the target and reason for reusing evidence. It also stores page visits in
+   window navigation. Version 24 added `act.land@1` to Work's stored request group.
    Delivery records the expected commit on resubmission, the checks behind fixes and the landing
    proof method. Version 23 added requirements, pause and resume to Work's stored request group
    and recorded the initial waits of split children. Version 22 added the grants retained by live sessions after

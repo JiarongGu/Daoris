@@ -113,7 +113,7 @@ public sealed class SnapshotTests
         {
             fold(message);
             if (TaskHistory.Apply(board, new(++seq, null, default, message)) is { } entry) entries.Add(entry);
-        }, () => BoardPage.Read(JsonSerializer.Serialize(new { entries }, Messages.Json)));
+        }, () => BoardPage.Read(JsonSerializer.Serialize(new { entries, start = $"0/{seq}" }, Messages.Json)));
     }
 
     [Fact]

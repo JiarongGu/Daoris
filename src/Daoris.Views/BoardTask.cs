@@ -37,9 +37,9 @@ public sealed record BoardEvent(long Seq, DateTimeOffset At, Words State, Words?
     IReadOnlyList<string>? WaitingFor, FixAttempt? Fix, long? Claim);
 
 /// <summary>One answer from Records. Even an empty selection can have a continuation.</summary>
-public sealed record BoardPage(IReadOnlyList<BoardEvent> Entries, string? Cursor)
+public sealed record BoardPage(IReadOnlyList<BoardEvent> Entries, string Start, string? Cursor)
 {
-    sealed record Page(TaskHistory[] Entries, string? Cursor);
+    sealed record Page(TaskHistory[] Entries, string Start, string? Cursor);
 
     public static BoardPage Read(string body)
     {
@@ -48,7 +48,7 @@ public sealed record BoardPage(IReadOnlyList<BoardEvent> Entries, string? Cursor
             e.Author is null || e.Note is not null ? null : Words.Author(Entry.Message, e.Author), e.Session,
             e.Note is null ? null : BoardNote.Of(e.Note), e.Pin, e.Checks?.Select(BoardCheck.Of).ToArray(),
             e.Landing is null ? null : BoardLanding.Of(e.Landing), e.Delivery is null ? null : new($"views.record.{e.Delivery}"),
-            e.WaitingFor, e.Fix, e.Claim))], page.Cursor);
+            e.WaitingFor, e.Fix, e.Claim))], page.Start, page.Cursor);
     }
 }
 
@@ -73,6 +73,7 @@ public sealed record BoardTask(string Repository, string Role, string Brief, IRe
     public string? Source { get; init; }
     public IReadOnlyList<string> Retrospectives { get; init; } = [];
     public int NoteCount { get; init; }
+    public HistoryBookmark? Bookmark { get; init; }
     public BoardImpact? Impact { get; init; }
     public required IReadOnlyList<string> Affected { get; init; }
     public required Words Coverage { get; init; }
