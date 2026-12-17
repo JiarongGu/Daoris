@@ -107,6 +107,7 @@ public sealed partial class DesktopTests
                 await s.Finish();
             };
             await Press(id, "resume");
+            await Until(r => r.Id == id && r.Acts.Contains("send"));
             await Press(id, "send", new { text = "recall" });
             await Until(r => r.Evidence.End?.Turn == 3);
             await Until(r => r.Id == id && r.Acts.Contains("send") && r.Latest == "still violet");

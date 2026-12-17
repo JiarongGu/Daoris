@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Threading.Channels;
 using Daoris.Configuration;
@@ -10,6 +11,21 @@ using Daoris.Views;
 using OpenRequest = Daoris.Views.OpenRequest;
 
 namespace Daoris.Host;
+
+/// <summary>Local operations and presses that have yet to commit share the seat's
+/// lifetime. A committed key can also be retried from a different seat.</summary>
+sealed class SeatOperations
+{
+    readonly ConcurrentDictionary<string, (string Row, string Verb)> keys = new();
+    public readonly FolderPicker Picker = new();
+    public readonly CommandHistory Commands = new();
+
+    public bool Bind(PressRequest press)
+    {
+        var act = (press.Row, press.Verb);
+        return keys.GetOrAdd(press.OperationId, act) == act;
+    }
+}
 
 /// <summary>The dialog belongs to the page, across replacements of the
 /// record reader. A new press can join a dialog with its own retry key.</summary>
@@ -37,12 +53,12 @@ public sealed class HostWindow
 {
     readonly Handle window;
     readonly WindowAsks asks;
-    readonly FolderPicker picker;
+    readonly SeatOperations operations;
+    readonly IStore store;
     readonly ViewService views;
     ProviderAccounts? Accounts { get; init; }
     internal RuntimeService? Sessions { private get; set; }
     internal Admission.AdmissionService? Admission { private get; set; }
-    internal CommandHistory Commands { private get; set; } = new();
     string? Home { get; init; }
     readonly TimeProvider clock;
     readonly TimeSpan lease;
@@ -52,9 +68,10 @@ public sealed class HostWindow
     string CloseReason => $"the window is {ClosingAction}";
 
     HostWindow(Handle window, ViewService views, WindowAsks asks, CancellationToken closing,
-        TimeProvider clock, TimeSpan lease, FolderPicker picker)
+        TimeProvider clock, TimeSpan lease, SeatOperations operations, IStore store)
     {
-        this.picker = picker;
+        this.operations = operations;
+        this.store = store;
         this.window = window;
         this.views = views;
         this.asks = asks;
@@ -65,10 +82,10 @@ public sealed class HostWindow
     }
 
     internal static async Task<HostWindow> JoinAsync(Handle window, ViewService views, TimeSpan lease, TimeProvider clock,
-        CancellationToken closing, FolderPicker picker, CancellationToken until, ProviderAccounts? accounts = null, string? home = null)
+        CancellationToken closing, SeatOperations operations, IStore store, CancellationToken until, ProviderAccounts? accounts = null, string? home = null)
     {
         var asks = await WindowAsks.OpenAsync(window, lease, clock, until).ConfigureAwait(false);
-        return new HostWindow(window, views, asks, closing, clock, lease, picker) { Accounts = accounts, Home = home };
+        return new HostWindow(window, views, asks, closing, clock, lease, operations, store) { Accounts = accounts, Home = home };
     }
 
     /// <summary>Ends this listener on quit or restart. Pass this token when waiting for Changed or a card.</summary>
@@ -81,20 +98,33 @@ public sealed class HostWindow
     {
         PressReply Closed() => PressReply.Denied($"views.{ClosingAction}", retryable: Restarting);
         if (Closing.IsCancellationRequested) return Closed();
-        if (string.IsNullOrWhiteSpace(press.OperationId)) return PressReply.Denied("views.invalid");
-        // Recovery itself can need approval before the initial snapshot.
-        if (press.Verb == "answer")
-        {
-            if (!press.Row.StartsWith("ask/", StringComparison.Ordinal) || !long.TryParse(press.Row.AsSpan(4), out var seq)
-                || press.Field("answer") is not { } choice) return PressReply.Denied("views.invalid");
-            var sent = await asks.AnswerAsync(seq, press.Version, choice, press.Field("scope"), press.Field("text")).ConfigureAwait(false);
-            if (sent.Verdict == Verdict.Admitted) return new(Outcome: new("views.pending"), Sequence: sent.Seq);
-            return Closing.IsCancellationRequested ? Closed() : !asks.IsOpen(seq, press.Version)
-                ? PressReply.Denied("views.stale") : PressReply.Denied("views.refused", sent.Reason, retryable: true);
-        }
-        if (!Ready.IsCompletedSuccessfully) return PressReply.Denied("views.replaying", retryable: true);
+        if (string.IsNullOrWhiteSpace(press.OperationId) || string.IsNullOrWhiteSpace(press.Row) || string.IsNullOrWhiteSpace(press.Verb))
+            return PressReply.Denied("views.invalid");
+        if (press.Verb != "answer" && !Ready.IsCompletedSuccessfully) return PressReply.Denied("views.replaying", retryable: true);
         try
         {
+            // The kernel returns the first send for a key. Check its envelope
+            // before rejoining, including actions sharing a kind (e.g. map edits).
+            var prior = store.Find(press.OperationId) is { } first ? store.Get(first.Seq)?.Message : null;
+            var edit = views.Navigation(press, retry: prior is not null);
+            if (prior is not null && prior != (edit ?? Presses.Request(press, prior.Deadline ?? default).Request)
+                || !operations.Bind(press)) return PressReply.Denied("views.operationConflict");
+            // Recovery itself can need approval before the initial snapshot.
+            if (press.Verb == "answer")
+            {
+                if (!press.Row.StartsWith("ask/", StringComparison.Ordinal) || !long.TryParse(press.Row.AsSpan(4), out var seq)
+                    || press.Row != $"ask/{seq}" || press.Field("answer") is not { } choice) return PressReply.Denied("views.invalid");
+                var sent = await asks.AnswerAsync(seq, press.Version, choice, press.Field("scope"), press.Field("text")).ConfigureAwait(false);
+                if (sent.Verdict == Verdict.Admitted) return new(Outcome: new("views.pending"), Sequence: sent.Seq);
+                return Closing.IsCancellationRequested ? Closed() : !asks.IsOpen(seq, press.Version)
+                    ? PressReply.Denied("views.stale") : PressReply.Denied("views.refused", sent.Reason, retryable: true);
+            }
+            if (edit is not null)
+            {
+                var sent = await window.SendAsync(edit).ConfigureAwait(false);
+                return sent.Verdict == Verdict.Admitted ? new(Sequence: sent.Seq) : PressReply.Denied("views.denied", sent.Reason);
+            }
+            if (prior is null && views.Unavailable(press) is { } reason) return PressReply.Denied(reason);
             if (press is { Row: "home", Verb: "load" } && Admission is not null)
                 return new(Load: MachineView.Of(await Admission.InspectAsync(Closing).ConfigureAwait(false)));
             if (press is { Row: "home", Verb: "disk" })
@@ -106,7 +136,7 @@ public sealed class HostWindow
                 if (press.Verb == "run" && argv is null) return PressReply.Denied("terminal.quote");
                 if (argv is []) return PressReply.Denied("views.needText");
                 return await sessions.TerminalAsync(press.Row[9..], press.OperationId, press.Verb, argv,
-                    press.Field("operation"), press.Field("text"), Environment.GetEnvironmentVariable("PATH"), Commands, views.Command, Closing)
+                    press.Field("operation"), press.Field("text"), Environment.GetEnvironmentVariable("PATH"), operations.Commands, views.Command, Closing)
                     .ConfigureAwait(false) ? new() : PressReply.Denied("views.stale");
             }
             if (press.Verb == "inspect" && press.Row.StartsWith("session/", StringComparison.Ordinal))
@@ -122,16 +152,11 @@ public sealed class HostWindow
             if (press.Row == "accounts")
                 return Accounts?.Press(press.Verb, press.OperationId, press.Field("provider"), press.Field("account"), press.Field("operation")) == true
                     ? new() : PressReply.Denied("views.stale");
-            if (views.Navigation(press) is { } edit)
-            {
-                var sent = await window.SendAsync(edit).ConfigureAwait(false);
-                return sent.Verdict == Verdict.Admitted ? new(Sequence: sent.Seq) : PressReply.Denied("views.denied", sent.Reason);
-            }
             if (press is { Row: "home", Verb: "impact" } && press.Field("repository") is { Length: > 0 } repo)
                 return new(Impact: views.Preview(repo, press.Field("workspace"), press.Field("text") ?? ""));
             if (press is { Row: "home", Verb: "folder" })
             {
-                var path = await picker.Choose(press.OperationId, pick).WaitAsync(Closing).ConfigureAwait(false);
+                var path = await operations.Picker.Choose(press.OperationId, pick).WaitAsync(Closing).ConfigureAwait(false);
                 // Dismissing a dialog ends the pending press without changing
                 // the draft or leaving a message, including on a keyed retry.
                 if (path is null) return new();
@@ -143,6 +168,8 @@ public sealed class HostWindow
             if (error is not null) return error;
             var answer = await CallAsync(request!).ConfigureAwait(false);
             var reply = answer.Reply is null && Closing.IsCancellationRequested ? Closed() : Presses.Reply(press, answer);
+            if (reply.TaskId is { } task && press.Verb is "open" or "retrospective")
+                await views.TaskAvailable(task).WaitAsync(lease, Closing).ConfigureAwait(false);
             if (reply.History is { } page)
             {
                 var saved = await window.SendAsync(HistoryBookmark.Visit(press, page)).ConfigureAwait(false);
@@ -215,7 +242,18 @@ public sealed class HostWindow
 
     internal async Task ReadAsync(Task? recovered = null, RecordWatch? watch = null)
     {
-        try { await asks.RunAsync(a => cards.Writer.TryWrite(a), watch ?? views.Watch, recovered).ConfigureAwait(false); }
+        void Offer(WindowAsk card)
+        {
+            var session = Permission.Live(card).Session!;
+            views.Card(session, true);
+            async Task Close()
+            {
+                try { await card.Closed.ConfigureAwait(false); }
+                finally { views.Card(session, false); }
+            }
+            cards.Writer.TryWrite(card with { Closed = Close() });
+        }
+        try { await asks.RunAsync(Offer, watch ?? views.Watch, recovered).ConfigureAwait(false); }
         // A detached replay throws instead of giving CaughtUp a partial history.
         catch (ObjectDisposedException) when (Closing.IsCancellationRequested && !views.Ready.IsCompleted) { }
         finally { cards.Writer.TryComplete(); }

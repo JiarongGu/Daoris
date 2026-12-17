@@ -81,8 +81,10 @@ An unavailable source says why. Changing panes leaves running work alone.
 ### The company's work
 
 **Board.** Show id, title, repository, role, holder, state, predecessor, outstanding waits, requirement
-totals and destination. Expand in split order. Use Work's `act.board`, `status`, `claim`, `note`,
-`split`, `wait`, `pause`, `resume`, `redirect` and `stop`, including ordered siblings and explicit subtree selection.
+totals and destination. Expand in split order. Views folds the board from Work's facts.
+Use the offered `claim`, `note`, `split`, `wait`, `pause`, `resume`, `redirect` and `stop` controls,
+including ordered siblings and explicit subtree selection. Only `abandon` sends Work a status
+change, with the displayed task revision.
 Link each blocker and holding session.
 
 **Delivery.** Show checks in declaration order, scoped readings, actual family and fallback, verdicts,
@@ -180,18 +182,27 @@ Both take a place and an optional tail count. Use `home`, `settings`, `session/<
 `workspace` to restore the saved place. Omit the arguments to reread the current place. To name an anchor
 or dependency pages, give the open fields as a JSON object after the command. Opening is a
 read. Use `select` to save a place or `seen` with the displayed navigation position to mark it read.
+For a manual unread mark, copy the full `seen` command from the session summary.
+It carries the exact mark as a JSON number.
 
 `watch` opens the same way and follows the latest open until `unwatch`. `status` lists
 live asks even during replay. Use the displayed answer command with its exact take version.
-The first scripted open, context or press waits for readiness or a live card. After Host
-replacement the watch reports the restart and opens the place again on the new stream.
+The first scripted open, context or press waits for readiness or a live card. A watch
+started during a recovery ask keeps the place, tail, pages and anchor. It sends the
+snapshot when replay finishes. After Host replacement the watch reports the restart
+and opens the place again on the new stream.
 
 `press <row> <verb> [@version] [#operationId]` accepts string fields as `name=value`.
 Double quotes keep spaces together. For lists, numbers, booleans, quotes and multiline text
-use one JSON object in place of the fields. A supplied folder goes through the picker's usual
-Hal check. A press prints its id and any record sequence, outcome and reason. After a timeout
-or retryable refusal repeat the same press with its original id, version and payload.
-Omit the id for a new press. The console uses the window's 30-second reply bound.
+use one JSON object in place of the fields. The folder command requires an absolute path
+as text. Hal checks that the folder exists. A press prints its id and any record sequence,
+outcome and reason. After a timeout or retryable refusal repeat the same press with its
+original id, version and payload.
+Omit the id for a new press. Reusing an id for a different action gives a refusal.
+You can answer a permission card or run another command while waiting. Stop, Interrupt
+and Resume wait for Host to settle the run. Quit or end of input detaches these waits.
+You can retrieve a committed result with the same press on the next seat. Ordinary calls
+have a 30-second reply bound.
 
 | Job | Commands and inputs |
 |---|---|
@@ -223,7 +234,9 @@ it. Both `open` and `evidence` return all rows. A JSON watch keeps its events in
 
 Each line gets one `reply` naming the command, with the Views result in `data` and the
 `operationId` alongside it for presses. Read `data.refusal.words.key`, its arguments and
-any `text` together. A malformed command gets an `error` reply and the next line still runs.
+any `text` together. Replies can arrive out of order. Use a distinct `operationId` for
+each concurrent press. A malformed command, including a JSON scalar, gets an `error`
+reply and the next line still runs.
 Watch messages have `event` in place of `reply`. A `status` replaces all cards by revision.
 An `open` event supplies the replacement stream's snapshot. Within a stream, apply each
 `change` in sequence after the snapshot, replacing rows by id and removing the listed ids.

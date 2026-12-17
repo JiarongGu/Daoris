@@ -171,6 +171,11 @@ The window or the [explicit console](51-surface.md#3-console) judges the press o
 as root. Neither names an actor in a request. Agents publish through their session consumer.
 [Each new press](../../src/Daoris.Page/src/core/press.ts) has a fresh operation id.
 [Host](../../src/Daoris.Host/Presses.cs) uses it as the [bus request key](43-once.md#one-key-for-the-life-of-a-request).
+Both seats check new presses against the current offer in Views. The seat binds each id
+to its row and verb across host replacements, including local controls and calls still in flight.
+For a committed id, Host compares the original request before asking the kernel for its
+ending. A different act receives a refusal. A matching retry can retrieve the original
+ending even after the control disappears.
 The page keeps operations by id. A row displays feedback while the runtime judges the call.
 Success or a non-retryable refusal settles the operation. Remove finished feedback when the
 row advances or disappears. Settings keeps save feedback across a reload until the next edit.
@@ -181,7 +186,8 @@ right to visit a session to the claim it creates. Leaving Home cancels that visi
 watch has already let the person claim the task, the manual claim keeps its own destination.
 Reading history keeps its own result.
 A missing row or control leaves an unresolved operation intact.
-The page waits up to 30 seconds per call except when choosing a folder.
+The page waits up to 30 seconds per call. Choosing a folder, Stop, Interrupt and Resume
+wait for Host to finish or the bridge to detach.
 A timeout or retryable failure leaves the result
 uncertain. If the row or control is gone, Home shows the operation once as **Not confirmed**
 with **Try again** and **Discard**. Retry uses the original key, version and payload to rejoin
@@ -206,7 +212,7 @@ Session Stop and Resume replace each other's displayed feedback. Send and Interr
   The first definite answer for the key settles the choice. The desktop converts the native path
   through Hal before checking the folder and returning its printed name to the page.
   The picker waits for the person. Cancelling silently keeps the draft. Detach ends the
-  bridge wait. A page timeout on a run control leaves host settlement running.
+  bridge wait.
 - **Preview** asks [configuration](39-configuration.md#the-settings) for `config.explain@1`. Show
   all doors, which would ask, answer time, account pin, cast, harness, limit steps, missing settings and
   launch support. Show fallback agents, queues, compaction and origins under Settings and origins.
@@ -226,7 +232,9 @@ Session Stop and Resume replace each other's displayed feedback. Send and Interr
   when its row arrives. Another Start supersedes that destination. Leaving Home cancels the visit,
   including on a later retry.
 - **Session controls** come from [the runtime's refusal rule](41-runtime.md#the-persons-verbs).
-  The host dispatches by reply kind. Keep Stop or Resume in the header when an ask replaces the draft. Send wakes a
+  Views removes Send and Interrupt while a live card covers the session and repaints
+  when the last card closes. Interrupt appears only beside Send. Keep Stop or Resume
+  in the header when an ask replaces the draft. Send wakes a
   [limit wait](44-limits.md#hold-and-wake-once). A pending hand-back bars Send, Stop and Interrupt.
 
 ### Delivery receipts

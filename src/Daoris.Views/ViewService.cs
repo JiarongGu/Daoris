@@ -25,6 +25,7 @@ public sealed class ViewService : IDisposable
     public delegate IEnumerable<(long Pos, Stored Message)> Broadcasts(string subject, string links, long through);
     readonly Broadcasts record;
     readonly Dictionary<string, SessionHeader> headers = [];
+    readonly Dictionary<string, int> cards = [];
     readonly Dictionary<string, RoomWait> waiting = [];
     readonly LinkedList<string> recent = [];
     readonly HashSet<SessionHeader> dirty = [];
@@ -35,6 +36,7 @@ public sealed class ViewService : IDisposable
     readonly Board board = new();
     readonly MapRows map = new();
     ImmutableDictionary<string, Row> tasks = ImmutableDictionary<string, Row>.Empty;
+    readonly Dictionary<string, TaskCompletionSource> openings = [];
     readonly Dictionary<string, IReadOnlyList<string>> retrospectives = [];
     readonly Dictionary<string, string> assignments = [];
     Row? settings;
@@ -63,9 +65,73 @@ public sealed class ViewService : IDisposable
 
     SessionHeader? Header(string row) => row.StartsWith("session/", StringComparison.Ordinal) ? headers.GetValueOrDefault(row[8..]) : null;
 
-    public Message? Navigation(PressRequest press)
+    // A take can precede its session during replay. Only the last card to
+    // close restores the composer, even if no record fact changed the row.
+    public void Card(string session, bool open)
     {
-        lock (gate) return NavigationEdit.From(press, Header(press.Row)?.Navigation);
+        lock (gate)
+        {
+            var count = cards.GetValueOrDefault(session) + (open ? 1 : -1);
+            if (count == 0) cards.Remove(session);
+            else cards[session] = count;
+            if (count != (open ? 1 : 0) || !headers.TryGetValue(session, out var header)) return;
+            header.Cover(open);
+            dirty.Add(header);
+            if (shown is not null) changed.TrySetResult();
+        }
+    }
+
+    public Message? Navigation(PressRequest press, bool retry = false)
+    {
+        lock (gate) return NavigationEdit.From(press, Header(press.Row)?.Navigation, retry);
+    }
+
+    // Query the same projection used by Open and Paint without changing the
+    // watched place. Work rechecks the tree at commit if a change races us.
+    public string? Unavailable(PressRequest press)
+    {
+        const string stale = "views.stale";
+        var (id, version, verb, _, _) = press;
+        lock (gate)
+        {
+            if (SessionActs.Kind(verb) is not null && id.StartsWith("session/", StringComparison.Ordinal))
+                return Header(id)?.Row.Acts.Contains(verb) == true ? null : stale;
+            if (id.StartsWith("task/", StringComparison.Ordinal))
+            {
+                if (!tasks.TryGetValue(id, out var row)) return stale;
+                var task = row.Task!;
+                if (verb == "record")
+                {
+                    if (press.Field("repository") != task.Repository) return stale;
+                    var revision = press.Field("cursor") is null ? task.Revision : task.Bookmark?.Revision ?? task.Revision;
+                    return version == revision ? null : "tasks.changed";
+                }
+                if ((verb is "land" or "abandon" || Board.Steering.Contains(verb)) && version != task.Revision)
+                    return "tasks.changed";
+                if (!WithControls(row).Acts.Contains(verb)) return stale;
+                if (task.Steering.FirstOrDefault(s => s.Action == verb) is { } offer)
+                {
+                    var tree = press.Value("subtree") is { ValueKind: JsonValueKind.True };
+                    if (tree ? row.Children.Count == 0 : !offer.Single) return stale;
+                }
+            }
+            if (id.StartsWith("requirements/", StringComparison.Ordinal))
+                return tasks.GetValueOrDefault(id[13..])?.Task is { Pin: null } target &&
+                    press.Field("repository") == target.Repository && press.Field("folder") == target.Folder &&
+                    press.Field("branch") == target.Branch ? null : stale;
+            if (id.StartsWith("map/", StringComparison.Ordinal))
+            {
+                var row = map.Rows(shown?.Pages).FirstOrDefault(r => r.Id == id);
+                if (row is null || !row.Acts.Contains(verb)) return stale;
+                if (row.Dependency?.Edge is { } edge)
+                    return press.Field("repository") == edge.Consumer && press.Field("provider") == edge.Provider &&
+                        press.Field("kind") == edge.Surface.Kind && press.Field("key") == edge.Surface.Key ? null : stale;
+                return press.Field("repository") == row.Text ? null : stale;
+            }
+            if (id == "accounts" && accounts.Row?.Acts.Contains(verb) != true) return stale;
+            if (id == "settings" && settings?.Acts.Contains(verb) != true) return stale;
+            return null;
+        }
     }
 
     public DraftImpact? Preview(string repository, string? workspace, string brief)
@@ -254,7 +320,10 @@ public sealed class ViewService : IDisposable
             void Update(string id)
             {
                 if (!headers.TryGetValue(id, out var header))
+                {
                     headers[id] = header = new((SessionFact.Requested)fact, read.Message.At, waiting);
+                    if (cards.ContainsKey(id)) header.Cover(true);
+                }
                 header.Observe(observation);
                 dirty.Add(header);
                 if (recent.First != header.Link)
@@ -282,6 +351,20 @@ public sealed class ViewService : IDisposable
         return row;
     }
 
+    // Open and staff can press Claim as soon as Open returns. The Work
+    // reply and the window's watch race after the same commit.
+    public Task TaskAvailable(string task)
+    {
+        var id = $"task/{task}";
+        lock (gate)
+        {
+            if (tasks.ContainsKey(id)) return Task.CompletedTask;
+            if (!openings.TryGetValue(id, out var waiting))
+                openings[id] = waiting = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            return waiting.Task;
+        }
+    }
+
     void ApplyTask(Stored fact)
     {
         var task = board.Fold(fact.Message, fact.Seq);
@@ -303,6 +386,7 @@ public sealed class ViewService : IDisposable
                 with { Bookmark = prior?.Task?.Bookmark, Blockers = Blockers(task) },
         });
         RefreshControls(task);
+        if (openings.Remove(id, out var opening)) opening.TrySetResult();
     }
 
     // Capacity can change without a record write. Its paint must outrank the

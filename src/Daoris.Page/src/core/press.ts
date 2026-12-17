@@ -44,6 +44,7 @@ export type Operation = {
 };
 
 export const definite = (reply?: PressReply) => !!reply && !(reply.refusal && reply.retryable);
+export const waitsForHost = (verb: string) => ["folder", "stop", "interrupt", "resume"].includes(verb);
 export const sessionEdits = ["pin", "unpin", "mute", "unmute", "unread", "seen", "rename", "group"];
 
 // A dialog may still be open, or its reply may have been lost. The host
@@ -57,8 +58,10 @@ export function canRetry({ request, reply }: Operation) {
 export function controls(row: Row, asks: Permission[] = []) {
   const header: string[] = [], composer: string[] = [];
   for (const name of row.acts) (name === "send" || name === "interrupt" ? composer : header).push(name);
-  const covered = asks.some(card => card.session === row.evidence.request?.session);
-  return { header, composer: !covered && composer.includes("send") ? composer : [] };
+  // STATUS can arrive before the next row paint, or over a frozen stream.
+  // Reserve the composer's slot for the card even on that older picture.
+  const occupied = asks.some(card => card.session === row.evidence.request?.session);
+  return { header, composer: occupied ? [] : composer };
 }
 
 export function startControls<T>(control: (name: string) => T) {
@@ -286,7 +289,7 @@ export class Actions {
         this.completed(op, reply);
         this.paint();
       };
-      const timer = op.request.verb === "folder" ? undefined
+      const timer = waitsForHost(op.request.verb) ? undefined
         : setTimeout(() => receive({ refusal: { words: { key: "views.pressTimeout" } }, retryable: true }), 30_000);
       const finish = op.finish = () => { clearTimeout(timer); resolve(); };
       this.paint();

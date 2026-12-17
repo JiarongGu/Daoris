@@ -180,7 +180,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
       const answer = receipts[0]?.choice;
       const returned = answer && answer.key !== "refuse";
       active.detail = { key: returned ? "views.state.Done" : answer ? "views.state.WaitingOnPerson" : "views.state.Acting" };
-      active.acts = returned ? [] : answer ? ["send", "stop"] : ["send"];
+      active.acts = returned || !answer ? [] : ["send", "stop"];
       active.section = returned ? "earlier" : answer ? "needsYou" : "active";
       if (returned) active.evidence.close = { session, result: card.input };
       const run = transcript.find(r => r.kind === "run")!;
@@ -219,6 +219,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
       if (omitted > 0) transcript.splice(0, omitted, row("earlier", "earlier",
         { words: { key: "views.earlier", args: { number: String(omitted) } } }));
     }
+    if (state === "ask") active.acts = status.asks.length ? ["stop"] : ["send", "interrupt", "stop"];
     const rows = [row("sessions", "list", { groupBy, children: sessions.map(s => s.id) }), ...sessions, ...transcript,
       row("place/" + place, "page", { children: transcript.map(r => r.id),
         detail: state === "empty" ? { key: "empty" } : undefined })];

@@ -12,9 +12,23 @@ sealed record ConsoleCommand(string Command, string? Place = null, int? Tail = n
     string? Row = null, string? Verb = null, long Version = 0, string? OperationId = null,
     JsonElement? Payload = null, string? Language = null)
 {
-    public static ConsoleCommand Parse(string line, bool json)
+    public static (ConsoleCommand Command, bool Json) Parse(string line)
     {
-        if (json) return JsonSerializer.Deserialize<ConsoleCommand>(line, Messages.Json) ?? throw new JsonException();
+        line = line.Trim();
+        var json = line is "null" or "true" or "false" or ['{' or '[' or '"' or '-' or >= '0' and <= '9', ..];
+        try
+        {
+            var command = json ? JsonSerializer.Deserialize<ConsoleCommand>(line, Messages.Json) : Human(line);
+            return (command ?? new("error"), json);
+        }
+        catch (Exception e) when (e is JsonException or ArgumentException or FormatException or OverflowException)
+        {
+            return (new("error"), json);
+        }
+    }
+
+    static ConsoleCommand Human(string line)
+    {
         var command = Word(ref line);
         switch (command)
         {

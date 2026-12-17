@@ -1,6 +1,7 @@
 import { eventBus, getBridge } from "@shenora/react";
 import type { ContextReply, ContextRequest, OpenReply, OpenRequest, PressReply, PressRequest, WindowChange, WindowStatus } from "../gen/views.ts";
 import { Store } from "./store.ts";
+import { waitsForHost } from "./press.ts";
 import { setLanguage } from "./translate.ts";
 
 export async function connect() {
@@ -14,7 +15,7 @@ export async function connect() {
       payload,
       // The host owns the dialog and run settlement waits, including a
       // Resume queued behind Stop. Detach still ends the call.
-      timeoutMs: ["folder", "stop", "interrupt", "resume"].includes(payload.verb) ? Infinity : undefined,
+      timeoutMs: waitsForHost(payload.verb) ? Infinity : undefined,
     }),
     general => {
       setLanguage(general.language);

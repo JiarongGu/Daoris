@@ -523,18 +523,19 @@ test("the palette matches the displayed effort, missing provider and translated 
 });
 
 test("the palette finds task ids and the controls offered here, even while an approval covers Send", () => {
-  const current = { ...session, acts: ["stop", "send"] };
+  const current = { ...session, acts: ["stop", "send", "interrupt"] };
   const task = row("task/oak", "task", { text: "Plant another tree (#oak)" });
   const screen = { place: id, rows: new Map([list, current, task].map(r => [r.id, r])), status };
   assert.equal(navigation.find(screen, "TREE oak").links[0]?.target, task.id);
   assert.equal(navigation.find(screen, "Stop").links[0]?.target, "stop");
   assert.equal(navigation.find(screen, "Send").links[0]?.target, "send");
+  assert.equal(navigation.find(screen, "Interrupt").links[0]?.target, "interrupt");
   assert.deepEqual(navigation.find(screen, "Resume").links, []);
   const held = { ...status, asks: [{ ...status.asks[0], session: "7" }] };
   assert.deepEqual(navigation.find({ ...screen, status: held }, "Send").links, []);
   assert.equal(navigation.find({ ...screen, status: held }, "ORCHARD 原样").groups[0].key, "needsYou");
-  screen.rows.set(id, { ...current, acts: ["interrupt"] });
-  assert.deepEqual(navigation.find(screen, "Interrupt").links, []);
+  assert.deepEqual(navigation.find({ ...screen, status: held }, "Interrupt").links, []);
+  assert.equal(navigation.find({ ...screen, status: held }, "Stop").links[0]?.target, "stop");
 });
 
 test("restart freezes the last complete place and drops late replies before accepting the new stream", async () => {

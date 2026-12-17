@@ -19,10 +19,10 @@ public static class SessionActs
 
     public static string? Kind(string name) => all.FirstOrDefault(s => s.Name == name).Kind;
 
-    internal static IEnumerable<string> Offered(Session session)
+    internal static IEnumerable<string> Offered(Session session, bool covered)
     {
-        foreach (var (name, verb, _) in all)
-            if (Machine.Refusal(session, verb) is null) yield return name;
+        var accepted = all.Where(act => Machine.Refusal(session, act.Verb) is null).Select(act => act.Name).ToArray();
+        return !covered && accepted.Contains("send") ? accepted : accepted.Where(name => name is not ("send" or "interrupt"));
     }
 }
 
@@ -35,6 +35,7 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
     Cast? resolved;
     AttemptHashes? hashes;
     (Row Row, Words? Wait)? painted;
+    bool covered;
 
     public readonly LinkedListNode<string> Link = new(start.Session);
     public Session Current => latest.Session;
@@ -68,9 +69,20 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
     public bool RefreshRoom()
     {
         if (latest.Session.State != SessionState.Queued) return false;
+        Refresh();
+        return true;
+    }
+
+    public void Cover(bool value)
+    {
+        covered = value;
+        Refresh();
+    }
+
+    void Refresh()
+    {
         latest.Version++;
         painted = null;
-        return true;
     }
 
     Words? Wait(Session session, SessionFact.Waiting? limit)
@@ -124,7 +136,7 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
                 var entry = session.EntryAt(input.Number);
                 return new PendingInput(entry.N, entry.Text, Words.Author(entry.Kind, entry.From), input.State);
             })],
-            Acts = [.. SessionActs.Offered(session)],
+            Acts = [.. SessionActs.Offered(session, covered)],
         }, reason);
     }
 

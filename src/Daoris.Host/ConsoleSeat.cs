@@ -63,7 +63,7 @@ sealed class ConsoleSeat
     OpenRequest place = new("workspace");
     bool? watchJson;
     long stream, seq, revision;
-    Task<bool>? available;
+    sealed record Reply(bool Json, string Name, object Data, string? Key, Catalogue Language);
 
     ConsoleSeat(TextWriter output)
     {
@@ -71,39 +71,33 @@ sealed class ConsoleSeat
         feed = new(status => events.Writer.TryWrite(status), change => events.Writer.TryWrite(change));
     }
 
-    // One writer interleaves complete events with replies, even during a slow press.
-    // Feed callbacks only enqueue. They never wait for the reader of stdout.
-    async Task<T> Follow<T>(Task<T> pending, CancellationToken stop)
+    async Task Notice(object next)
     {
-        while (!pending.IsCompleted)
+        if (watchJson is not bool json) return;
+        if (next is WindowStatus status && status.Revision > revision)
         {
-            available ??= events.Reader.WaitToReadAsync(stop).AsTask();
-            if (await Task.WhenAny(pending, available) == pending) break;
-            stop.ThrowIfCancellationRequested();
-            available = null;
-            if (events.Reader.TryRead(out var next) && watchJson is bool json)
+            revision = status.Revision;
+            await Write(json, "status", status, notice: true);
+            if (status.Ready && status.Stream > stream)
             {
-                if (next is WindowStatus status && status.Revision > revision)
-                {
-                    revision = status.Revision;
-                    await Write(json, "status", status, notice: true);
-                    if (status.Ready && status.Stream > stream)
-                        await Write(json, "open", Open(place), notice: true);
-                }
-                else if (next is WindowChange update && update.Stream == stream && update.Change.Seq > seq)
-                {
-                    seq = update.Change.Seq;
-                    await Write(json, "change", update, notice: true);
-                }
+                OpenReply reply;
+                try { reply = Open(place); }
+                catch (ArgumentException) { reply = new(status, null, new(new("console.invalid"))); }
+                await Write(json, "open", reply, notice: true);
             }
         }
-        return await pending;
+        else if (next is WindowChange update && update.Stream == stream && update.Change.Seq > seq)
+        {
+            seq = update.Change.Seq;
+            await Write(json, "change", update, notice: true);
+        }
     }
 
     OpenReply Open(OpenRequest request)
     {
         var reply = feed.Open(request);
         revision = reply.Status.Revision;
+        place = request;
         if (reply.Snapshot is { } snapshot)
         {
             place = request with { Place = snapshot.Place };
@@ -113,85 +107,139 @@ sealed class ConsoleSeat
         return reply;
     }
 
-    async Task ReadAsync(TextReader input, CancellationToken stop)
+    async Task<Reply> Execute(ConsoleCommand command, bool json, Catalogue language, CancellationToken stop, CancellationToken detach)
     {
-        var starting = true;
-        while (!stop.IsCancellationRequested)
+        var name = command.Command;
+        string? key = null;
+        object data;
+        try
         {
-            // Console.In can implement ReadLineAsync with a blocking terminal read.
-            var read = Task.Run(async () => await input.ReadLineAsync(stop), stop);
-            if (await Follow(read, stop) is not { } line) return;
-            line = line.Trim();
-            var json = line.StartsWith('{') || line.StartsWith('[');
-            string? key = null;
-            string name = "error";
-            object data;
-            try
+            var timeout = TimeSpan.FromSeconds(30);
+            switch (name)
             {
-                var command = ConsoleCommand.Parse(line, json);
-                name = command.Command;
-                // Wait for the first usable picture before processing a script.
-                // Status, quit and a live take can all precede the end of replay.
-                if (starting && name is "open" or "watch" or "evidence" or "context" or "press")
-                {
-                    while (feed.Status is { Ready: false, Asks.Count: 0 }) await events.Reader.ReadAsync(stop);
-                    starting = false;
-                }
-                switch (name)
-                {
-                    case "quit":
-                        await Write(json, name, new Words("console.bye"));
-                        return;
-                    case "help":
-                        data = new Words("console.help");
-                        break;
-                    case "language" when command.Language is "en" or "zh-Hans":
-                        words = new(command.Language);
-                        data = new Words("settings.language");
-                        break;
-                    case "status":
-                        data = feed.Status;
-                        break;
-                    case "unwatch":
-                        watchJson = null;
-                        data = new Words("console.unwatch");
-                        break;
-                    case "open" or "watch" or "evidence":
-                        data = Open(command is { Place: null, Tail: null, Pages: null, Anchor: null } ? place :
-                            new(command.Place ?? place.Place, command.Tail, command.Pages, command.Anchor));
-                        if (name == "watch") watchJson = json;
-                        break;
-                    case "context" when !string.IsNullOrWhiteSpace(command.Session):
-                        data = await Follow(feed.ContextAsync(new(command.Session)).WaitAsync(TimeSpan.FromSeconds(30), stop), stop);
-                        break;
-                    case "press" when !string.IsNullOrWhiteSpace(command.Row) && !string.IsNullOrWhiteSpace(command.Verb):
-                        key = command.OperationId ?? Guid.NewGuid().ToString("N");
-                        var press = new PressRequest(command.Row, command.Version, command.Verb, command.Payload, key);
-                        Task<string?> Pick() => Task.FromResult(press.Field("path") is { } path
-                            ? FilePath.Parse(path.Replace('\\', '/')).Text : null);
-                        data = await Follow(feed.PressAsync(press, Pick).WaitAsync(TimeSpan.FromSeconds(30), stop), stop);
-                        break;
-                    default:
-                        throw new JsonException();
-                }
+                case "help":
+                    data = new Words("console.help");
+                    break;
+                case "language" when command.Language is "en" or "zh-Hans":
+                    language = words = new(command.Language);
+                    data = new Words("settings.language");
+                    break;
+                case "status":
+                    data = feed.Status;
+                    break;
+                case "unwatch":
+                    watchJson = null;
+                    data = new Words("console.unwatch");
+                    break;
+                case "open" or "watch" or "evidence":
+                    data = Open(command is { Place: null, Tail: null, Pages: null, Anchor: null } ? place :
+                        new(command.Place ?? place.Place, command.Tail, command.Pages, command.Anchor));
+                    if (name == "watch") watchJson = json;
+                    break;
+                case "context" when !string.IsNullOrWhiteSpace(command.Session):
+                    data = await feed.ContextAsync(new(command.Session)).WaitAsync(timeout, stop);
+                    break;
+                case "press" when !string.IsNullOrWhiteSpace(command.Row) && !string.IsNullOrWhiteSpace(command.Verb):
+                    key = command.OperationId ?? Guid.NewGuid().ToString("N");
+                    var press = new PressRequest(command.Row, command.Version, command.Verb, command.Payload, key);
+                    string? path = null;
+                    if (press is { Row: "home", Verb: "folder" })
+                    {
+                        try { path = FilePath.Parse((press.Field("path") ?? "").Replace('\\', '/')).Text; }
+                        catch (ArgumentException) { return new(json, name, PressReply.Denied("console.path"), key, language); }
+                    }
+                    var call = feed.PressAsync(press, () => Task.FromResult(path));
+                    // These calls can outlive the seat. Detach only the wait,
+                    // leaving a committed operation available to the next seat.
+                    data = press.Verb is "stop" or "interrupt" or "resume"
+                        ? await call.WaitAsync(detach)
+                        : await call.WaitAsync(press.Verb == "folder" ? Timeout.InfiniteTimeSpan : timeout, stop);
+                    break;
+                default:
+                    name = "error";
+                    data = PressReply.Denied("console.invalid");
+                    break;
             }
-            catch (TimeoutException)
-            {
-                data = PressReply.Denied("views.pressTimeout", retryable: true);
-            }
-            catch (Exception e) when (e is JsonException or ArgumentException or FormatException or OverflowException)
-            {
-                name = "error";
-                data = PressReply.Denied("console.invalid");
-            }
-            await Write(json, name, data, key);
         }
+        catch (OperationCanceledException) when (detach.IsCancellationRequested)
+        {
+            data = PressReply.Denied("views.quitting");
+        }
+        catch (TimeoutException)
+        {
+            data = PressReply.Denied("views.pressTimeout", retryable: true);
+        }
+        catch (ArgumentException)
+        {
+            name = "error";
+            data = PressReply.Denied("console.invalid");
+        }
+        return new(json, name, data, key, language);
     }
 
-    async Task Write(bool json, string name, object data, string? operationId = null, bool notice = false)
+    // The reader, the watch and each call wake one writer. Queue even a
+    // faulted task so the writer observes its exception and drains Host.
+    async Task Queue(Task task)
+    {
+        await task.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        events.Writer.TryWrite(task);
+    }
+
+    async Task ReadAsync(TextReader input, CancellationToken stop)
+    {
+        // Console.In may implement ReadLineAsync with a blocking terminal read.
+        void Read() => _ = Queue(Task.Run(async () => await input.ReadLineAsync(stop), stop));
+        var deferred = new Queue<(ConsoleCommand Command, bool Json, Catalogue Language)>();
+        using var detach = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        int pending = 0;
+        void Submit(ConsoleCommand command, bool json, Catalogue language)
+        {
+            pending++;
+            _ = Queue(Execute(command, json, language, stop, detach.Token));
+        }
+        var eof = false;
+        bool? bye = null;
+        var starting = true;
+        Read();
+        while (!eof || pending != 0 || deferred.Count != 0)
+        {
+            stop.ThrowIfCancellationRequested();
+            if (!starting && deferred.TryDequeue(out var saved))
+            {
+                Submit(saved.Command, saved.Json, saved.Language);
+                continue;
+            }
+            var next = await events.Reader.ReadAsync(stop);
+            if (next is Task<Reply> done)
+            {
+                pending--;
+                var reply = await done;
+                await Write(reply.Json, reply.Name, reply.Data, reply.Key, language: reply.Language);
+                continue;
+            }
+            if (next is not Task<string?> read)
+            {
+                if (next is WindowStatus { Ready: true } or WindowStatus { Asks.Count: > 0 }) starting = false;
+                await Notice(next);
+                continue;
+            }
+            if (await read is not { } line) { eof = true; detach.Cancel(); continue; }
+            var (command, json) = ConsoleCommand.Parse(line);
+            if (command.Command == "quit") { bye = json; eof = true; detach.Cancel(); continue; }
+            // Defer the script, never the reader. Status remains usable
+            // even before the first take or snapshot.
+            if (starting && command.Command is "open" or "watch" or "unwatch" or "evidence" or "context" or "press")
+                deferred.Enqueue((command, json, words));
+            else Submit(command, json, words);
+            Read();
+        }
+        if (bye is bool format) await Write(format, "quit", new Words("console.bye"));
+    }
+
+    async Task Write(bool json, string name, object data, string? operationId = null, bool notice = false, Catalogue? language = null)
     {
         var line = json ? JsonSerializer.Serialize(new { reply = notice ? null : name, @event = notice ? name : null, operationId, data }, Messages.Json)
-            : words.Print(name, data, operationId);
+            : (language ?? words).Print(name, data, operationId);
         await output.WriteLineAsync(line);
         await output.FlushAsync();
     }

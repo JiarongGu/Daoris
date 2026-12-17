@@ -8,7 +8,7 @@ using Daoris.Views;
 namespace Daoris.Host;
 
 /// <summary>The native dialog and the console start in the system language.
-/// Only typed Words go through the catalogue, never a string in a draft or report.</summary>
+/// Translate typed Words and casting diagnostics. Leave names and authored text alone.</summary>
 public sealed class Catalogue
 {
     readonly Dictionary<string, string> text;
@@ -50,9 +50,11 @@ public sealed class Catalogue
     {
         foreach (var row in rows)
         {
-            yield return Join(row.Id, $"@{row.Task?.Revision ?? row.Version}", Say(row.Words), row.Text, row.Latest,
+            yield return Join(row.Id, $"@{row.Task?.Revision ?? row.Navigation?.Position ?? row.Version}", Say(row.Words), row.Text, row.Latest,
                 row.State is { } state ? Say(state) : null, row.Detail is { } why ? Say(why) : null,
                 row.Terminal?.Operation, row.Acts.Count == 0 ? null : $"[{string.Join(' ', row.Acts)}]");
+            if (row.Navigation is { Marked: { } mark } nav)
+                yield return $$"""  press {{row.Id}} seen @{{nav.Position}} {"mark":{{mark}}}""";
             if (row.Receipt is { } receipt) yield return Detail(receipt);
             foreach (var provider in row.Providers ?? [])
             {
@@ -90,6 +92,13 @@ public sealed class Catalogue
             result.Retryable ? this["console.retry"] : null);
         // Keep the full structured answer to a query, even when a refusal also
         // has an explanation (for example a preview with an unavailable cast).
+        string? Translate(string? key) => key is null ? null : this[key];
+        if (result.Casting is { } casts)
+            result = result with { Casting = [.. casts.Select(cast => cast with
+            {
+                Problem = Translate(cast.Problem), SaveProblem = Translate(cast.SaveProblem),
+                Models = [.. cast.Models.Select(model => model with { Unavailable = Translate(model.Unavailable) })],
+            })] };
         var body = JsonSerializer.SerializeToNode(result, detail)!.AsObject();
         foreach (var field in new[] { "sequence", "outcome", "taskId", "session", "folder", "refusal", "retryable" })
             body.Remove(field);

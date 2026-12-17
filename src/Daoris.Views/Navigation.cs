@@ -66,7 +66,7 @@ sealed record RecordVisit(string Start, bool First, int? Limit);
 /// or acknowledge a newer completion. Only an explicit visit can spend the manual mark it saw.</summary>
 sealed record NavigationEdit(string Verb, string? Text, long Position, long? Mark, RecordVisit? Visit = null)
 {
-    public static Message? From(PressRequest press, SessionNavigation? session)
+    public static Message? From(PressRequest press, SessionNavigation? session, bool retry)
     {
         var text = press.Field("text");
         long? mark = press.Value("mark") is { ValueKind: JsonValueKind.Number } m && m.TryGetInt64(out var n) ? n : null;
@@ -75,7 +75,9 @@ sealed record NavigationEdit(string Verb, string? Text, long Position, long? Mar
             "select" => session is not null || press.Row is "home" or "settings",
             "groupBy" => press.Row == "sessions" && text is "attention" or "repository" or "role" or "named",
             "rename" or "group" => session is not null && text is not null,
-            "pin" or "unpin" or "mute" or "unmute" or "unread" => session is not null,
+            "pin" or "unpin" => session is not null && (retry || session.Pinned != (press.Verb == "pin")),
+            "mute" or "unmute" => session is not null && (retry || session.Muted != (press.Verb == "mute")),
+            "unread" => session is not null && (retry || !session.Unread),
             "seen" => press.Version > 0 && press.Version <= session?.Position,
             _ => false,
         };

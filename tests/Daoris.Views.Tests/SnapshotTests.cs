@@ -505,7 +505,7 @@ public sealed class SnapshotTests
     }
 
     [Fact]
-    public void The_session_row_offers_exactly_the_verbs_the_machine_accepts_after_each_fact()
+    public void The_session_row_offers_the_accepted_verbs_with_Interrupt_only_beside_Send()
     {
         var (views, fold) = Watch();
         var act = new ActId(1, 1, "return");
@@ -554,8 +554,10 @@ public sealed class SnapshotTests
                 Assert.Null(row.Limit);
                 Assert.Equal("wake", Assert.Single(row.Queue!).Text);
             }
-            var accepted = presses.Where(p => !Machine.On(session, p.Verb, p.Verb).Then.Any(a => a is Do.Refuse));
-            Assert.Equal(accepted.Select(p => p.Name).Order(), row.Acts.Order());
+            var accepted = presses.Where(p => !Machine.On(session, p.Verb, p.Verb).Then.Any(a => a is Do.Refuse))
+                .Select(p => p.Name).ToHashSet();
+            if (!accepted.Contains("send")) accepted.Remove("interrupt");
+            Assert.Equal(accepted.Order(), row.Acts.Order());
         }
     }
 

@@ -22,7 +22,7 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
     {
         var window = await Interactive();
         var row = "task/" + (await Press(window, "home", "open", Draft)).TaskId;
-        await Press(window, row, "note", new { text = "kept" });
+        Assert.Null((await Press(window, row, "note", new { text = "kept" })).Refusal);
         await Press(window, row, "note", new { text = "last" });
         var revision = (await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row && r.Task?.NoteCount == 2))).Task!.Revision;
         async Task<Views.BoardPage> Page(long version, string? cursor = null, int? limit = 1) =>
@@ -75,6 +75,9 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
     {
         var window = await Interactive();
         var row = "task/" + (await Press(window, "home", "open", Draft)).TaskId;
+        // Keep Wait offered on the first child while its ordered sibling
+        // remains an invalid target. Work must still reject the cycle.
+        await Press(window, "home", "open", Draft);
         var parts = new[] { new { title = "One", brief = "first", role = "writer" }, new { title = "Two", brief = "last", role = "reader" } };
         Assert.Null((await Press(window, row, "split", new { children = parts, ordered = true })).Refusal);
         var parent = await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row && r.Children.Count == 2));
@@ -86,7 +89,7 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
         Assert.Equal("tasks.changed", Assert.Single(results, r => r.Refusal != null).Refusal!.Words.Key);
         var won = Assert.Single(results, r => r.Refusal == null);
         var current = await Observe(window, rows => rows.Count(r => r.Task?.Notes.Count == 1) == 3 ? rows : null);
-        Assert.All(current.Where(r => r.Task != null), r =>
+        Assert.All(current.Where(r => r.Id == row || parent.Children.Contains(r.Id)), r =>
             Assert.Equal(won == results[0] ? "first" : "second", Assert.Single(r.Task!.Notes).Text));
     }
 
@@ -509,6 +512,7 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
         var row = $"session/{await StartSession(window)}";
         await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row));
         Assert.Null((await Press(window, row, "select")).Refusal);
+        Assert.NotNull((await Press(window, row, "unpin")).Refusal);
         var original = await Press(window, row, "rename", new { text = "First" }, "rename");
         Assert.NotNull(original.Sequence);
         Assert.Null((await Press(window, row, "rename", new { text = "Second" })).Refusal);

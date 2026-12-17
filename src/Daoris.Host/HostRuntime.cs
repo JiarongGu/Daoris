@@ -42,12 +42,11 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
     public async Task RunAsync(Action<HostWindow> opened, Action<RuntimeService.RestartRequired> report, CancellationToken quit)
     {
         using var held = home.TakeLock();
-        var picker = new FolderPicker();
-        var commands = new CommandHistory();
-        while (!quit.IsCancellationRequested && await RunOnceAsync(picker, commands, opened, report, quit).ConfigureAwait(false)) { }
+        var operations = new SeatOperations();
+        while (!quit.IsCancellationRequested && await RunOnceAsync(operations, opened, report, quit).ConfigureAwait(false)) { }
     }
 
-    async Task<bool> RunOnceAsync(FolderPicker picker, CommandHistory commands, Action<HostWindow> opened,
+    async Task<bool> RunOnceAsync(SeatOperations operations, Action<HostWindow> opened,
         Action<RuntimeService.RestartRequired> report, CancellationToken quit)
     {
         using var store = OpenStore(Path.Combine(home.Folder, "record.db"));
@@ -102,9 +101,9 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
             var plugins = await PluginService.OpenAsync(members[PluginService.Member.Name], TimeSpan.FromMinutes(10), clock,
                 until, Environment.GetEnvironmentVariable("PATH")).ConfigureAwait(false);
             readers.Add(PluginService.Member.Name, plugins.RunAsync());
-            stream = await HostWindow.JoinAsync(members[WindowAsks.Member.Name], views, leases.Runtime, clock, closing.Token, picker, until, accounts, home.Path.Text).ConfigureAwait(false);
+            stream = await HostWindow.JoinAsync(members[WindowAsks.Member.Name], views, leases.Runtime, clock, closing.Token,
+                operations, store, until, accounts, home.Path.Text).ConfigureAwait(false);
             stream.Admission = admission;
-            stream.Commands = commands;
             readers.Add(WindowAsks.Member.Name, stream.ReadAsync(recovered.Task, Watch?.Invoke(views.Watch)));
             return await claim.OpenAsync(folder => FilePath.Parse(folder).Text, home.FolderComparer, OpenBlobs).ConfigureAwait(false);
         }

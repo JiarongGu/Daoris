@@ -14,6 +14,19 @@ public sealed partial class LifetimeTests
 {
     static readonly string[] serve = ["serve", "--seat", "console"];
 
+    // A human response can span several lines. Preserve whole writes even
+    // when the next command receives its JSON reply first.
+    sealed class Transcript : StringWriter
+    {
+        public readonly List<JsonElement> Replies = [];
+        public override Task WriteLineAsync(string? line)
+        {
+            if (line?.StartsWith('{') != true) return base.WriteLineAsync(line);
+            Replies.Add(JsonElement.Parse(line));
+            return Task.CompletedTask;
+        }
+    }
+
     [Fact]
     public async Task Console_requires_an_explicit_seat_before_opening_the_home_or_reading_a_line()
     {
@@ -52,21 +65,20 @@ public sealed partial class LifetimeTests
             {"command":"press","row":"home","verb":"start"}
             {"command":"open","place":"home"}
             """);
-        using var output = new StringWriter();
+        using var output = new Transcript();
         Assert.Equal(0, await ConsoleSeat.ServeAsync(serve, () => host, input, output, TextWriter.Null, bound.Token));
-        var lines = output.ToString().TrimEnd().Split('\n');
-        var human = string.Join('\n', lines[..^6]);
+        var human = output.ToString();
         Assert.Contains("Enter a role", human);
         Assert.Contains("请输入角色", human);
         Assert.Contains(folder.Text, human);
         Assert.Contains("views.started {session}", human);
         Assert.DoesNotContain("retryable", human);
-        var replies = lines[^6..].Select(line => JsonElement.Parse(line).GetProperty("data")).ToArray();
-        Assert.All(replies[..3], data => Assert.True(data.TryGetProperty("refusal", out _)));
-        Assert.Equal("views.badFolder", Reason(replies[3]));
-        Assert.Equal("views.needRole", Reason(replies[4]));
+        var replies = output.Replies.ToLookup(line => line.GetProperty("reply").GetString(), line => line.GetProperty("data"));
+        Assert.Equal(3, replies["error"].Count());
+        Assert.All(replies["error"], data => Assert.Equal("console.invalid", Reason(data)));
+        Assert.Equal(["views.badFolder", "views.needRole"], replies["press"].Select(Reason).Order());
         Assert.Contains("#choice", human);
-        Assert.Contains(Rows(replies[5]), r => r.GetProperty("kind").GetString() == "task" &&
+        Assert.Contains(Rows(Assert.Single(replies["open"])), r => r.GetProperty("kind").GetString() == "task" &&
             r.GetProperty("text").GetString()!.Contains("views.started {session}"));
         using var held = home.TakeLock(); // EOF completed the drain.
     }
@@ -143,22 +155,24 @@ public sealed partial class LifetimeTests
             press home requirements {"repository":"lib","folder":"/work","branch":"next"}
             {"command":"press","row":"home","verb":"requirements","payload":{"repository":"lib","folder":"/work","branch":"next"}}
             """);
-        using var output = new StringWriter();
+        using var output = new Transcript();
         Assert.Equal(0, await ConsoleSeat.ServeAsync(serve, () => host, input, output, TextWriter.Null, bound.Token));
-        var lines = output.ToString().TrimEnd().Split('\n');
-        var press = JsonElement.Parse(lines[^1]);
+        var press = Assert.Single(output.Replies);
+        Assert.Equal("press", press.GetProperty("reply").GetString());
         Assert.False(string.IsNullOrEmpty(press.GetProperty("operationId").GetString()));
         var check = Assert.Single(press.GetProperty("data").GetProperty("inherited").GetProperty("checks").EnumerateArray());
-        var human = string.Join('\n', lines[..^1]);
+        var human = output.ToString();
         Assert.Contains(check.GetProperty("name").GetString()!, human);
         Assert.Contains(check.GetProperty("run").GetString()!, human);
         Assert.DoesNotContain("retryable", human);
         var key = press.GetProperty("operationId").GetString()!;
         using var next = new StringReader(JsonSerializer.Serialize(new { command = "press", row = "home", verb = "open",
-            operationId = key, payload = Draft }) + "\n" + """{"command":"status"}""");
+            operationId = key, payload = Draft }) + "\n" + """{"command":"status"}""" + "\n" + """{"command":"quit"}""");
         var replies = new Output();
         Assert.Equal(0, await ConsoleSeat.ServeAsync(serve, () => host, next, replies, TextWriter.Null, bound.Token));
+        Assert.Equal(3, replies.Lines.Reader.Count);
         var results = new[] { await replies.Lines.Reader.ReadAsync(bound.Token), await replies.Lines.Reader.ReadAsync(bound.Token) };
+        Assert.Equal("quit", (await replies.Lines.Reader.ReadAsync(bound.Token)).GetProperty("reply").GetString());
         var refused = results.Single(r => r.GetProperty("reply").GetString() == "press");
         Assert.Equal("views.operationConflict", Reason(refused.GetProperty("data")));
         Assert.Contains(results, r => r.GetProperty("reply").GetString() == "status");
@@ -306,10 +320,11 @@ public sealed partial class LifetimeTests
         replay = new(TaskCreationOptions.RunContinuationsAsynchronously);
         var client = Connect();
         await folding.Task.WaitAsync(bound.Token);
+        client.In.Lines.Writer.TryWrite("""{"command":"open","place":"home"}""");
         var status = await client.Ask(new { command = "status" });
         Assert.False(status.GetProperty("ready").GetBoolean());
         replay.SetResult();
-        var open = await client.Ask(new { command = "open", place = "home" });
+        var open = await client.Reply("open");
         Assert.Contains(Rows(open), r => r.GetProperty("kind").GetString() == "session");
         await Disconnect(client);
     }
@@ -346,6 +361,23 @@ public sealed partial class LifetimeTests
         var rows = window.Open(new("workspace")).Snapshot!.Rows;
         Assert.True(rows.Single(r => r.Id == row).Navigation!.Pinned);
         Assert.Equal(draft.text, Assert.Single(rows, r => r.Evidence.Entry?.OperationId == "again").Text);
+    }
+
+    [Fact]
+    public async Task Console_quit_detaches_a_pending_stop_and_its_key_can_rejoin_after_replay()
+    {
+        var client = Connect();
+        var start = await client.Press("home", "start", new { role = "builder", folder = "/work", text = "build" });
+        var row = "session/" + start.GetProperty("session").GetString();
+        await Written(TurnRan);
+        client.In.Lines.Writer.TryWrite(JsonSerializer.Serialize(new { command = "press", row, verb = "stop", operationId = "held" }));
+        await driver.Interrupted.WaitAsync(bound.Token);
+        client.In.Lines.Writer.TryWrite("""{"command":"quit"}""");
+        Assert.Equal("views.quitting", Reason(await client.Reply("press", "held")));
+        await client.Reply("quit");
+        await running.WaitAsync(bound.Token);
+        var reopened = await Open();
+        Assert.Equal("views.done.stop", (await Press(reopened, row, "stop", key: "held")).Outcome?.Key);
     }
 
     [Fact]
@@ -418,10 +450,15 @@ public sealed partial class LifetimeTests
         var answer = new { answer = "once" };
         Assert.Equal("views.stale", Reason(await client.Press(ask, "answer", answer, version + 1)));
         Assert.True((await client.Press(ask, "answer", answer, version)).TryGetProperty("sequence", out _));
-        await client.Event("change", c => c.GetProperty("change").GetProperty("upsert").EnumerateArray()
-            .Any(r => r.GetProperty("id").GetString() == row && r.GetProperty("acts").GetArrayLength() == 3));
-        await client.Event("change", c => c.GetProperty("change").GetProperty("upsert").EnumerateArray()
-            .Any(r => r.TryGetProperty("text", out var text) && text.GetString()!.Contains("ready")));
+        bool restored = false, printed = false;
+        await client.Event("change", c =>
+        {
+            var updates = c.GetProperty("change").GetProperty("upsert").EnumerateArray();
+            restored |= updates.Any(r => r.GetProperty("id").GetString() == row &&
+                r.GetProperty("acts").EnumerateArray().Select(a => a.GetString()).ToHashSet().SetEquals(["stop", "send", "interrupt"]));
+            printed |= updates.Any(r => r.TryGetProperty("text", out var text) && text.GetString()!.Contains("ready"));
+            return restored && printed;
+        });
         Assert.True((await client.Press("home", "load")).TryGetProperty("load", out _));
         failures = 2;
         await client.Press("home", "start", new { role = "builder", folder = "/work/other", text = "restart" });
@@ -447,10 +484,17 @@ public sealed partial class LifetimeTests
         var value = new RoleCast("builder", new("scripted", "asked", Account: "day"), []);
         var cast = await client.Press("accounts", "casting", new { scope, value });
         Assert.Equal("day", cast.GetProperty("casting")[0].GetProperty("account").GetString());
+        await client.Ask(new { command = "watch", place = "home" });
         var row = "task/" + (await client.Press("home", "open", Draft)).GetProperty("taskId");
         Assert.NotNull(Reason(await client.Press(row, "status", new { status = "abandoned" })));
-        await client.Press(row, "note", new { text = "words" });
-        var record = await client.Press(row, "record", new { repository = "lib", limit = 1 });
+        Assert.False((await client.Press(row, "note", new { text = "words" })).TryGetProperty("refusal", out _));
+        var noted = await client.Event("change", c => c.GetProperty("change").GetProperty("upsert").EnumerateArray()
+            .Any(r => r.GetProperty("id").GetString() == row && r.GetProperty("task").GetProperty("noteCount").GetInt32() == 1));
+        var revision = noted.GetProperty("change").GetProperty("upsert").EnumerateArray().Single(r => r.GetProperty("id").GetString() == row)
+            .GetProperty("task").GetProperty("revision").GetInt64();
+        var query = new { repository = "lib", limit = 1 };
+        Assert.Equal("tasks.changed", Reason(await client.Press(row, "record", query, revision - 1)));
+        var record = await client.Press(row, "record", query, revision);
         Assert.True(record.GetProperty("history").TryGetProperty("cursor", out _));
         Assert.Equal("tasks.changed", Reason(await client.Press(row, "land", new { command = "ignored" }, version: 1)));
         await Disconnect(client);
