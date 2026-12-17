@@ -167,18 +167,20 @@ test("All, Roles and Edit file keep the revision they started with when only the
   const view = store.read().settings!;
   const cell = view.rows.find(r => r.key === "roles.builder.doors.publish")!;
   assert.ok(cell.path);
+  setLanguage("en");
+  const markup = () => renderToStaticMarkup(createElement(Window, { store }));
   for (const kind of ["", "roles", "permissions"]) {
     store.actions.edit("settingsSearch", { kind });
     view.revision = "exact";
-    view.excluded = ["outsideRules", "plugins.garden.rules"];
+    view.excluded = [{ file: view.selected.file, path: "plugins.garden.rules", value: '{"act.pick@1":false}' }];
     const draft = change(view, kind === "permissions" ? undefined : cell);
     store.actions.edit("settings", draft);
     assert.equal(draft.revision, "exact");
-    const editing = await render(store, "en");
+    const editing = markup();
     assert.match(editing, /<textarea/);
-    if (!draft.path) assert.ok(editing.includes("plugins.garden.rules") && editing.includes(view.selected.file));
+    if (!draft.path) assert.ok(editing.includes("plugins.garden.rules") && editing.includes("act.pick@1") && editing.includes(view.selected.file));
     view.revision = "wildcard";
-    const stale = await render(store, "en");
+    const stale = markup();
     assert.match(stale, /Discard this draft/);
     assert.match(stale, /<button[^>]*disabled[^>]*>Save<\/button>/);
     store.actions.discardSetting();
@@ -584,7 +586,7 @@ test("a refused resume explains that the session is still settling in either lan
 });
 
 test("a frozen session keeps its receipts and another session can ask for permission", async () => {
-  const receipt = { card: status.asks[0]!, outcome: { key: "views.allowedOnce" }, revocations: [] };
+  const receipt = { card: status.asks[0]!, outcome: { key: "views.allowedOnce" }, revocations: [], retained: [] };
   const store = new Store(async () => ({ status: { ...status, asks: [] }, snapshot: { place: id, seq: 1,
     rows: [session, row(page, "page"), row("receipt/8", "receipt", { receipt })] } }), f => f(), context);
   await store.open({ place: id });
@@ -882,7 +884,7 @@ test("an older Stop reply cannot describe a session that has already resumed", a
 for (const lang of ["en", "zh-Hans"]) {
   const zh = lang !== "en";
   test(lang + " a pending answer stays visible across replacement until the next whole snapshot", async () => {
-    const receipt = { card: status.asks[0]!, outcome: { key: "views.pending" }, revocations: [] };
+    const receipt = { card: status.asks[0]!, outcome: { key: "views.pending" }, revocations: [], retained: [] };
     const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1,
       rows: [row("receipt/8", "receipt", { receipt })] } }), f => f(), context);
     await store.open({ place: "home" });
@@ -945,7 +947,7 @@ for (const lang of ["en", "zh-Hans"]) {
     assert.match(asking, zh ? /先前的授权不再匹配.*basket · act\.\* · own/s : /Earlier grant no longer matches.*basket · act\.\* · own/s);
     assert.doesNotMatch(asking, /my draft/);
     store.status({ ...status, revision: 2, asks: [] });
-    const receipt = { card, outcome: { key: "views.allowedOnce" }, text: "edited", late: 18, revocations: [] };
+    const receipt = { card, outcome: { key: "views.allowedOnce" }, text: "edited", late: 18, revocations: [], retained: [] };
     store.receive({ stream: 1, change: { seq: 2, upsert: [row("receipt/8", "receipt", { receipt })], remove: [] } });
     const approved = await render(store, lang);
     assert.match(approved, /:\d\d:00\b.*:\d\d:05\b/s);

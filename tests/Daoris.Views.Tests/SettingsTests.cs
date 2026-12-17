@@ -73,8 +73,10 @@ public sealed class SettingsTests
         return rig.Attach(Given.FromBody(prepared.Reply!.Message.Body).Consumer!.Value);
     }
 
-    [Fact]
-    public async Task Revocation_waits_for_the_other_session_still_using_the_grant_even_across_unrelated_changes()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Revocation_waits_for_the_other_session_still_using_the_grant_even_across_unrelated_changes(bool release)
     {
         var clock = new Testing.FakeClock();
         var blocked = clock.Now.AddSeconds(1);
@@ -105,17 +107,32 @@ public sealed class SettingsTests
         Assert.Equal(rejected, warning);
         Assert.Equal(new RetainedGrant("post", "second", rejected), Assert.Single(receipt.Retained));
 
-        clock.Now = blocked.AddSeconds(1);
-        // Retry the very same revision. There need not be another edit to a grants file.
-        var again = SettingsView.Read((await Press(rig, scope)).Body);
-        Assert.Equal(ConfigurationService.Written, (await Press(rig, scope, empty, again.Hash)).Kind);
+        if (release)
+        {
+            var end = await rig.Window.CallAsync(new(ConfigurationService.Release, "second")
+            {
+                Request = true, Deadline = clock.Now.AddMinutes(1), Attrs = Attrs.None.With("session", "second").With("attempt", 1),
+            }, cancel: Patience.Token);
+            Assert.Equal(ConfigurationService.Released, end.Reply!.Message.Kind);
+        }
+        else
+        {
+            clock.Now = blocked.AddSeconds(1);
+            // Retry the very same revision. There need not be another edit to a grants file.
+            var again = SettingsView.Read((await Press(rig, scope)).Body);
+            Assert.Equal(ConfigurationService.Written, (await Press(rig, scope, empty, again.Hash)).Kind);
+            Assert.Equal(Verdict.Held, (await other.SendAsync(new("act.post@1", "second")).WaitAsync(Patience.Token)).Verdict);
+        }
         var recovered = (await rig.Until(m => m.Seq > changes[^1].Seq && m.Message.Kind == ConfigurationService.Changed))[^1];
-        Assert.Equal(Verdict.Held, (await other.SendAsync(new("act.post@1", "second")).WaitAsync(Patience.Token)).Verdict);
         rows = views.Open(new("settings")).Rows;
         Assert.Null(rows.Single(r => r.Id == "settings").Text);
         var updated = rows.Single(r => r.Receipt != null).Receipt!;
         Assert.Equal(recovered.Seq, Assert.Single(updated.Revocations).Seq);
         Assert.Empty(updated.Retained);
+        using var replay = new ViewService(store.Broadcasts);
+        await using var restarted = await rig.Restart(history: RestartTests.Follow(replay.Watch));
+        var same = replay.Open(new("settings")).Rows.Single(r => r.Receipt?.Card.Seq == card.Message.Seq).Receipt!;
+        Assert.Equal(updated.Revocations, same.Revocations);
     }
 
     [Fact]
@@ -283,6 +300,17 @@ public sealed class SettingsTests
         Assert.Equal(first.Hash, current.ActiveHash);
         Assert.Equal(first.General, current.General);
         Assert.Equal("dark", current.Rows.Single(r => r.Key == "general.theme").Effective.Value);
+    }
+
+    [Fact]
+    public void A_second_rejection_cannot_displace_a_switch_warning_before_the_change_listing_arrives()
+    {
+        var (views, fold) = SnapshotTests.Watch();
+        fold(new(ConfigurationService.Rejected, "alpha") { Attrs = Attrs.None.With("switch", "failed"), Text = "alpha still active" });
+        fold(new(ConfigurationService.Rejected, "beta") { Attrs = Attrs.None.With("switch", "failed"), Text = "beta still active" });
+        var warning = views.Open(new("settings")).Rows.Single(r => r.Id == "settings").Text;
+        Assert.Contains("alpha still active", warning);
+        Assert.Contains("beta still active", warning);
     }
 
     [Fact]

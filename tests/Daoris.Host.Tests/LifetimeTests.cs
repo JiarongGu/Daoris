@@ -254,6 +254,8 @@ public sealed partial class LifetimeTests : IAsyncLifetime
         var view = await Read();
         Assert.DoesNotContain("outsideRules", view.Text);
         Assert.DoesNotContain("rules", view.Text);
+        Assert.Contains("/work/limits.json", view.Excluded.Single(s => s.Path == "outsideRules").Value);
+        Assert.Contains("act.cut@1", view.Excluded.Single(s => s.Path == "plugins.fruit.rules").Value);
         Assert.Contains(view.Permissions!.Doors, d => d.Constraint && d.Source.Path == "plugins.fruit.rules.act.cut@1");
         Assert.Null(view.Rows.Single(r => r.Key == "plugins.fruit").Path);
         Task<Views.PressReply> Save(string text) => Press(window, "settings", "write",
