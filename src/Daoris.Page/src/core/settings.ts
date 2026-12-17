@@ -1,4 +1,4 @@
-import type { ScopeChoice, SettingValue, SettingRow, SettingsView } from "../gen/views.ts";
+import type { ScopeChoice, SettingValue, ResolvedSetting, SettingsView } from "../gen/views.ts";
 import type { Draft } from "./press.ts";
 import { languageNames, say, ui } from "./translate.ts";
 
@@ -25,11 +25,11 @@ export function matching(query: string) {
 }
 
 // Both searches use the same translated rows, down to the overridden source.
-export function settingsRows(settings: SettingsView | undefined, query: string) {
+export function settingsRows(view: SettingsView | undefined, query: string) {
   const matches = matching(query);
-  if (!settings) return [];
-  const scopes = new Map(settings.scopes.flatMap(group => group.choices).map(choice => [choice.file, choice]));
-  return settings.rows.flatMap(row => {
+  if (!view) return [];
+  const scopes = new Map(view.scopes.flatMap(group => group.choices).map(choice => [choice.file, choice]));
+  return view.settings.flatMap(row => {
     const { choices } = row;
     const title = choices ? optionLabel(row.key.slice(8)) : row.key;
     const group = choices ? ui("settings.general") : row.key.startsWith("defaults.") ? ui("settings.defaults")
@@ -37,7 +37,7 @@ export function settingsRows(settings: SettingsView | undefined, query: string) 
     const state = row.modified ? ui("settings.modified") : row.effective.file ? ui("settings.inherited") : "";
     const current = describe(row.effective, scopes, choices);
     if (row.additive) current.origin = ui("settings.combined");
-    const contributions = row.contributions.map(({ source, effect }) =>
+    const contributions = row.declarations.map(({ source, effect }) =>
       ({ ...describe(source, scopes, choices), relation: optionLabel(effect) }));
     if (!matches(title, group, row.key, state, row.modified ? "@modified" : "", current.value, current.origin,
       ...contributions.flatMap(p => [p.relation, p.value, p.origin]),
@@ -48,7 +48,7 @@ export function settingsRows(settings: SettingsView | undefined, query: string) 
 
 export type Setting = ReturnType<typeof settingsRows>[number];
 export const sourceText = (view: SettingsView) => view.hash ? view.text : '{\n  "version": 1\n}';
-export function change(view: SettingsView, row?: SettingRow, reset = false): Draft {
+export function change(view: SettingsView, row?: ResolvedSetting, reset = false): Draft {
   const source = sourceText(view);
   return { scope: view.selected.id, workspace: view.workspace, replaces: view.hash, revision: view.revision,
     source, key: row?.key, path: row?.path, reset,

@@ -4,7 +4,7 @@ namespace Daoris.Configuration;
 
 /// <summary>The editable text and hash are independent of the active settings. A null workspace keeps
 /// following the repository's registration on the next read.</summary>
-public sealed record ScopeReading(ScopeChoice Selected, string? Workspace, IReadOnlyList<ScopeGroup> Scopes,
+public record ScopeReading(ScopeChoice Selected, string? Workspace, IReadOnlyList<ScopeGroup> Scopes,
     IReadOnlyList<string> Workspaces, string Text, string Hash, string ActiveHash, IReadOnlyDictionary<string, string> Problems,
     GeneralSettings General, IReadOnlyList<ResolvedSetting> Settings, IReadOnlyList<RoleCast> Casts, string Revision,
     RolePermissions? Permissions)
@@ -43,38 +43,33 @@ public sealed record ResolvedSetting(string Key, IReadOnlyList<string>? Path, Se
 /// removed and ignored cells as it encounters them, including those absent from the final profile.</summary>
 sealed class SettingHistory(ScopeChoice selected, Dictionary<string, JsonElement> sources, string? role)
 {
-    sealed record Entry(Origin Origin, JsonElement Value, Contribution Effect);
+    sealed record Entry(Origin Origin, JsonElement Value, Contribution Effect, bool Local = false)
+    {
+        public bool Applies => Effect is Contribution.Sets or Contribution.Removes;
+    }
 
     sealed class History
     {
         public List<Entry> Entries { get; } = [];
-        int winner = -1;
-        Entry? Active => winner < 0 ? null : Entries[winner];
-        string? localJson;
-
-        public void Include(Origin origin, JsonElement value, Contribution effect, bool local = false)
-        {
-            if (local) localJson = value.GetRawText();
-            if (effect is Contribution.Sets or Contribution.Removes)
-            {
-                if (Active is { } previous) Entries[winner] = previous with { Effect = Contribution.Overridden };
-                winner = Entries.Count;
-            }
-            Entries.Add(new(origin, value, effect));
-        }
+        public void Include(Origin origin, JsonElement value, Contribution effect, bool local = false) =>
+            Entries.Add(new(origin, value, effect, local));
 
         public ResolvedSetting Resolve(string[] path, bool writable, JsonElement value = default, Origin? origin = null,
             string[]? choices = null, string? initial = null)
         {
             var key = string.Join('.', path);
-            // Account choices and outside rules can supply a value after the ordinary blocks.
-            if (origin is not null && origin != Active?.Origin) Include(origin, value, Contribution.Sets);
-            if (value.ValueKind == JsonValueKind.Undefined && Active is { } active) value = active.Value;
-            var effective = SettingValue.Of(Active?.Origin ?? new("", key), value);
+            // Follow Profile's origin, including an account or outside rule. Removals,
+            // built-ins and top-level declarations can have no profile origin.
+            var active = Entries.LastOrDefault(e => e.Applies && (origin is null || e.Origin == origin));
+            if (active is null && origin is not null) Entries.Add(active = new(origin, value, Contribution.Sets));
+            if (value.ValueKind == JsonValueKind.Undefined && active is not null) value = active.Value;
+            var effective = SettingValue.Of(active?.Origin ?? new("", key), value);
+            var localJson = Entries.LastOrDefault(e => e.Local)?.Value.GetRawText();
             var json = localJson ?? initial ?? (value.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null ? null : value.GetRawText());
             var additive = Entries.Any(e => e.Effect is Contribution.Adds or Contribution.Constrains);
             return new(key, writable ? path : null, effective,
-                [.. Entries.Select(e => new SettingDeclaration(SettingValue.Of(e.Origin, e.Value), e.Effect))],
+                [.. Entries.Select(e => new SettingDeclaration(SettingValue.Of(e.Origin, e.Value),
+                    e.Applies && !ReferenceEquals(e, active) ? Contribution.Overridden : e.Effect))],
                 localJson is not null, additive, json, choices);
         }
     }

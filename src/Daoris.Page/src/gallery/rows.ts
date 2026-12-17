@@ -1,4 +1,4 @@
-import type { AccountView, OpenReply, Permission, PermissionReceipt, PressReply, RolePermissions, Row, ScopeGroup, SessionSection, SettingRow, WindowStatus, Words } from "../gen/views.ts";
+import type { AccountView, OpenReply, Permission, PermissionReceipt, PressReply, RolePermissions, Row, ScopeGroup, SessionSection, ResolvedSetting, WindowStatus, Words } from "../gen/views.ts";
 import { Store } from "../core/store.ts";
 import { sessionEdits } from "../core/press.ts";
 
@@ -311,15 +311,15 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
       const path = "defaults.instructions", wider = { file: "settings/machine.json", path, value: "autumn" };
       const rejected = state === "settings-rejected" && scope === "workspaces/garden";
       const instructions = personal ? "autumn" : "春天";
-      const setting: SettingRow = { key: path, path: ["defaults", "instructions"], modified: true, additive: false,
-        contributions: personal ? [] : [{ source: wider, effect: "overridden" }],
+      const setting: ResolvedSetting = { key: path, path: ["defaults", "instructions"], modified: true, additive: false,
+        declarations: personal ? [] : [{ source: wider, effect: "overridden" }],
         effective: { file, path, value: instructions } };
-      const choices = Object.entries(general).map(([name, value]): SettingRow => {
+      const choices = Object.entries(general).map(([name, value]): ResolvedSetting => {
         const key = "general." + name;
         return { key, path: personal ? ["general", name] : undefined, modified: personal && name === "theme",
           effective: { file: name === "theme" ? wider.file : "", path: key, value: String(value) },
           choices: options[name], json: JSON.stringify(value),
-          additive: false, contributions: name === "theme" ? [{ source: { file: "", path: key, value: "system" }, effect: "overridden" }] : [] };
+          additive: false, declarations: name === "theme" ? [{ source: { file: "", path: key, value: "system" }, effect: "overridden" }] : [] };
       });
       const rows = personal ? [...choices, setting] : [setting, ...choices];
       let permissions: RolePermissions | undefined;
@@ -329,8 +329,8 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
         const source = { file: "/work/limits.json", path: "rules.act.pub*" };
         const by = [{ kind: "act.pub*", name: "limit", source }];
         const decision = { kind: "act.publish@1", verdict: "refused", by, restricted: false, lacking: false } as const;
-        const scoped = (path: string[], value: string, json: string, modified = true): SettingRow =>
-          ({ key: path.join("."), path, json, effective: { file, path: path.join("."), value }, contributions: [], modified, additive: false });
+        const scoped = (path: string[], value: string, json: string, modified = true): ResolvedSetting =>
+          ({ key: path.join("."), path, json, effective: { file, path: path.join("."), value }, declarations: [], modified, additive: false });
         if (!selected.grants) rows.push(scoped([...prefix, "askSeconds"], "120", "120"),
           scoped(["doors", "publish"], JSON.stringify(declaration), JSON.stringify(declaration)));
         rows.push(scoped([...prefix, "doors", "publish"], selected.grants ? "allow" : "ask",
@@ -352,7 +352,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
         text: JSON.stringify({ version: 1, defaults: { instructions: rejected ? false : instructions },
           general: personal ? { theme: general.theme } : undefined }, null, 2),
         hash: "current", activeHash: rejected ? "earlier" : "current",
-        rows, permissions, revision: "current", excluded: [], repairAtSource: false,
+        settings: rows, permissions, revision: "current", excluded: [], repairAtSource: false,
       } };
     }
     if (verb === "write") return { ...ok, inForce: true, outcome: { key: "settings.saved" } };

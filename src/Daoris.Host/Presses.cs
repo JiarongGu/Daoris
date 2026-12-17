@@ -28,7 +28,7 @@ static class Presses
                     press.Field("revision") is not { Length: > 0 } revision) return Reject("views.invalid");
                 kind = ConfigurationService.Write;
                 attrs = attrs.With("scope", scope).With("replaces", replaces).With("revision", revision).With("editor", "settings");
-                try { body = SettingsView.Replacement(press); }
+                try { body = SettingsEdit.Replacement(press); }
                 catch (JsonException e) { return (null, PressReply.Denied("settings.invalidJson", e.Message)); }
             }
             else foreach (var field in new[] { "scope", "scopeKind", "name", "workspace", "permissionRole", "requestKind" })

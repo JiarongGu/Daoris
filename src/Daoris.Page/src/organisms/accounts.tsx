@@ -74,7 +74,7 @@ export function Accounts({ store, view, providers, start, query }: {
     {!personal && <Button onClick={() => void store.inspect("machine")}>{ui("settings.person")}</Button>}
     {providers.map(({ provider, accounts, homeVariable }) => {
       const edit = () => {
-        const row = view.rows.find(r => r.path?.[0] === "accounts" && r.path[1] === provider);
+        const row = view.settings.find(r => r.path?.[0] === "accounts" && r.path[1] === provider);
         start?.({ ...change(view, row), path: ["accounts", provider], key: provider, kind: "accounts",
           provider: homeVariable, text: row?.json ?? '[{"name":"","env":{}}]' });
       };

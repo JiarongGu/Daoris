@@ -128,9 +128,9 @@ export interface SettingsView {
   problems: Record<string, string>;
   repairAtSource: boolean;
   revision: string;
-  rows: SettingRow[];
   scopes: ScopeGroup[];
   selected: ScopeChoice;
+  settings: ResolvedSetting[];
   text: string;
   workspace?: string;
   workspaces: string[];
@@ -258,17 +258,6 @@ export interface RolePermissions {
   role: string;
 }
 
-export interface SettingRow {
-  additive: boolean;
-  choices?: string[];
-  contributions: SettingDeclaration[];
-  effective: SettingValue;
-  json?: string;
-  key: string;
-  modified: boolean;
-  path?: string[];
-}
-
 export interface ScopeGroup {
   canCreate: boolean;
   choices: ScopeChoice[];
@@ -281,6 +270,17 @@ export interface ScopeChoice {
   id: string;
   kind: ScopeKind;
   name?: string;
+}
+
+export interface ResolvedSetting {
+  additive: boolean;
+  choices?: string[];
+  declarations: SettingDeclaration[];
+  effective: SettingValue;
+  json?: string;
+  key: string;
+  modified: boolean;
+  path?: string[];
 }
 
 export interface Dependencies {
@@ -458,12 +458,12 @@ export interface PermissionDecision {
   verdict: Cell;
 }
 
+export type ScopeKind = "person" | "workspace" | "repository" | "room";
+
 export interface SettingDeclaration {
   effect: Contribution;
   source: SettingValue;
 }
-
-export type ScopeKind = "person" | "workspace" | "repository" | "room";
 
 export interface Unresolved {
   candidates: string[];

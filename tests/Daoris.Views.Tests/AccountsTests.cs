@@ -30,7 +30,7 @@ public sealed class AccountsTests
             path = new[] { "roles", edit.Role, "cast" },
             source = """{"version":1,"roles":{"build.web":{"instructions":"keep"}}}""",
         });
-        var text = SettingsView.Replacement(new("settings", 0, "write", payload, "save"));
+        var text = SettingsEdit.Replacement(new("settings", 0, "write", payload, "save"));
         var file = SettingsFile.Read(Host.Wiring.Core, text, Scope.Machine);
         var block = file.Roles[edit.Role!];
         Assert.True(block.Automatic);
@@ -123,6 +123,6 @@ public sealed class AccountsTests
         var builder = view.Casts.Single(c => c.Role == "builder");
         Assert.Equal(new Cast("first", "small"), builder.Cast);
         Assert.Equal([new Cast("second", "special", Account: "day"), new Cast("first", "large")], builder.Next);
-        Assert.Equal("day", view.Rows.Single(r => r.Key == "roles.builder.cast.account").Effective.Value);
+        Assert.Equal("day", view.Settings.Single(r => r.Key == "roles.builder.cast.account").Effective.Value);
     }
 }

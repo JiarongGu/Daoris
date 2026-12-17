@@ -165,7 +165,7 @@ test("All, Roles and Edit file keep the revision they started with when only the
   await store.open({ place: "settings" });
   await store.inspect("workspaces/garden", undefined, { permissionRole: "builder" });
   const view = store.read().settings!;
-  const cell = view.rows.find(r => r.key === "roles.builder.doors.publish")!;
+  const cell = view.settings.find(r => r.key === "roles.builder.doors.publish")!;
   assert.ok(cell.path);
   setLanguage("en");
   const markup = () => renderToStaticMarkup(createElement(Window, { store }));

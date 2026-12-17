@@ -252,7 +252,7 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
         Assert.Contains("/work/limits.json", view.Excluded.Single(s => s.Path == "outsideRules").Value);
         Assert.Contains("act.cut@1", view.Excluded.Single(s => s.Path == "plugins.fruit.rules").Value);
         Assert.Contains(view.Permissions!.Doors, d => d.Constraint && d.Source.Path == "plugins.fruit.rules.act.cut@1");
-        Assert.Null(view.Rows.Single(r => r.Key == "plugins.fruit").Path);
+        Assert.Null(view.Settings.Single(r => r.Key == "plugins.fruit").Path);
         Task<Views.PressReply> Save(string text) => Press(window, "settings", "write",
             new { scope, revision = view.Revision, replaces = view.Hash, text });
         var draft = System.Text.Json.Nodes.JsonNode.Parse(view.Text)!;
@@ -266,7 +266,7 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
         draft["defaults"] = new System.Text.Json.Nodes.JsonObject { ["askSeconds"] = 60 };
         Assert.True((await Save(draft.ToJsonString())).InForce);
         var after = await Read();
-        Assert.Equal("60", after.Rows.Single(r => r.Key == "defaults.askSeconds").Effective.Value);
+        Assert.Equal("60", after.Settings.Single(r => r.Key == "defaults.askSeconds").Effective.Value);
         var rules = after.Permissions!.Doors.Where(d => d.Constraint).Select(d => d.Source.File);
         Assert.Contains(view.Selected.File, rules);
         Assert.Contains("/work/limits.json", rules);
@@ -317,14 +317,14 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
         Assert.True(saved.InForce);
         var now = await Read();
         Assert.Equal("dark", now.General.Theme);
-        Assert.Equal(start.Rows.Single(r => r.Key == "roles.preview.askSeconds").Effective,
-            now.Rows.Single(r => r.Key == "roles.preview.askSeconds").Effective);
+        Assert.Equal(start.Settings.Single(r => r.Key == "roles.preview.askSeconds").Effective,
+            now.Settings.Single(r => r.Key == "roles.preview.askSeconds").Effective);
         Assert.Equal(saved.Sequence, (await Press(window, "settings", "write", change, "save")).Sequence);
         Assert.Contains(now.Hash, (await Press(window, "settings", "write",
             new { scope, change.replaces, revision = now.Revision, change.source, change.path, change.text })).Refusal?.Text);
         var reset = new { scope, replaces = now.Hash, revision = now.Revision, source = now.Text, change.path, reset = true };
         Assert.True((await Press(window, "settings", "write", reset)).InForce);
-        Assert.False((await Read()).Rows.Single(r => r.Key == "general.theme").Modified);
+        Assert.False((await Read()).Settings.Single(r => r.Key == "general.theme").Modified);
     }
 
     [Fact]

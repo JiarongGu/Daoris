@@ -209,10 +209,11 @@ focus restoration and finding a value beneath an override.
 | Loading and recovery | Keep the last reading while loading. Show the service's reason on refusal. A reload refusal keeps the last good values. A conflicting save shows the editable disk text beside the draft. Only an explicit choice changes its base within the same revision. A changed revision requires a fresh draft. Distinguish saved on disk from saved and loaded. Keep failed session switches visible until resolved. Retry an uncertain save under its original operation id. |
 
 [Configuration](39-configuration.md#the-settings) supplies the scope choices, effective values and
-contributions. [Views](../../src/Daoris.Views/SettingsView.cs) projects them into rows for the editor
-and command palette. The window's watch already follows load and change for Map. It also follows
-rejections so an unchanged revision can refresh the editor. The press dispatcher assembles
-row edits against the original text, retaining exact numbers in unrelated schemas. Only
+contributions. [Views](../../src/Daoris.Views/SettingsView.cs) passes Configuration's resolved settings
+through the generated contract, omitting the duplicate winner and separating protected text.
+The window's watch follows load and change for Map and rejections so an unchanged revision can
+refresh the editor. [SettingsEdit](../../src/Daoris.Views/SettingsEdit.cs) assembles row edits
+against the draft's original text, retaining exact numbers in unrelated schemas. Only
 Configuration reads or writes settings files. Repository declarations stay in ordinary work.
 
 ### Accounts and roles (slice 3)
