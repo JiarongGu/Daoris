@@ -82,7 +82,7 @@ sealed class AccountRows(TimeProvider clock, Action wake) : IDisposable
                 foreach (var window in windows) Schedule(window.Quota.Resets);
                 if (phase is AccountPhase.SignedIn or AccountPhase.Unchecked && windows.Any(w =>
                     w.Quota.Blocks && (w.Quota.Resets is null || w.Quota.Resets > now))) phase = AccountPhase.Limited;
-                return new(account.Name, account.Enabled, phase, report.Identity, account.Ready(phase), report.Models,
+                return new(account.Name, account.Enabled, phase, report.Identity, account.Ready(phase), account.Models,
                     account.CanConnect, windows, account.Operation, account.Prompt,
                     account.Problem is { } issue ? new(issue) : null, account.ReadAt, report.Expires);
             }

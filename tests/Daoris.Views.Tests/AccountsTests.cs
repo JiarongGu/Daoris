@@ -45,7 +45,7 @@ public sealed class AccountsTests
         var (views, _) = SnapshotTests.Watch();
         views.Accounts([new("first", "HOME", [
             new("night", true, new(AccountPhase.SignedIn, "Night", ["large", "shared"])),
-            new("day", true, new(AccountPhase.SignedIn, "Day", ["small", "shared"]), Home: "/day"),
+            new("day", true, new(AccountPhase.SignedIn, "Day", ["small", "shared", "small"]), Home: "/day"),
             new("off", false, new(AccountPhase.Expired))])]);
         var provider = Assert.Single(views.Open(new("settings")).Rows.Single(r => r.Id == "accounts").Providers!);
         Assert.Equal(["night", "day", "off"], provider.Accounts.Select(a => a.Name));

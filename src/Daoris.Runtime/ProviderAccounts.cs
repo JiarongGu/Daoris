@@ -9,6 +9,7 @@ public sealed record AccountReading(string Name, bool Enabled, AccountReport Rep
     SignInPrompt? Prompt = null, string? Problem = null, DateTimeOffset? ReadAt = null, string? Home = null)
 {
     public string? AccountId => Home is null ? null : Account.Id(Home, Report.Identity);
+    public IReadOnlyList<string>? Models => Report.Models?.Distinct().ToArray();
     public bool CanConnect => !string.IsNullOrWhiteSpace(Home);
     public bool Ready(AccountPhase phase) => phase == AccountPhase.SignedIn && Enabled && Report.Incomplete is null;
 }
