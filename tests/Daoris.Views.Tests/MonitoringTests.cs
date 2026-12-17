@@ -132,7 +132,10 @@ public sealed class MonitoringTests
         var account = Assert.Single(Provider().Reported);
         Assert.Empty(account.Usage);
         Assert.Equal(new TurnLimit(clock.Now, reset), account.Limit);
-        Send(new TurnEnded("s", 1, 2, new(2, "first", null, null, null), "yielded"));
+        var finished = new TurnEnded("s", 1, 2, new(2, "first", null, null, null), "yielded");
+        Send(finished with { InterruptedBy = InterruptSource.Person });
+        Assert.Equal(account.Limit, Assert.Single(Provider().Reported).Limit);
+        Send(finished with { Turn = 3, Ran = finished.Ran! with { Turn = 3 } });
         Assert.Empty(Provider().Reported);
     }
 
@@ -172,7 +175,11 @@ public sealed class MonitoringTests
         Assert.Equal(clock.Now, row.At);
         Assert.True(row.Terminal!.Truncated);
         Assert.Equal(new string('a', 65535), row.Text);
-        Assert.Contains("cancel", row.Acts);
+        Assert.Contains("input", row.Acts);
+        Assert.Contains("eof", row.Acts);
+        views.Command(command with { Phase = CommandPhase.Running, InputClosed = true });
+        views.Command(command with { Phase = CommandPhase.Running, Output = "late" });
+        Assert.Equal(["cancel"], Assert.Single(views.Paint()!.Upsert, r => r.Id == row.Id).Acts);
     }
 
     [Fact]

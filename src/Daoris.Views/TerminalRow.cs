@@ -38,7 +38,7 @@ sealed class TerminalRow
             }
         }
         at = now;
-        last = update.Phase == CommandPhase.Running && last?.InputClosed == true ? update with { InputClosed = true } : update;
+        last = update.After(last);
         painted = null;
     }
 
@@ -46,17 +46,14 @@ sealed class TerminalRow
     {
         if (painted is not null && available == session.CanRunCommand) return painted;
         available = session.CanRunCommand;
-        var phase = last?.Phase;
-        var active = phase is CommandPhase.Permission or CommandPhase.Queued or CommandPhase.Starting or CommandPhase.Running;
-        var state = phase?.ToString().ToLowerInvariant() ?? "idle";
+        var state = last?.Phase.ToString().ToLowerInvariant() ?? "idle";
         return painted = new($"terminal/{session.Id}", "terminal", ++version, new("inspect.terminal"), since, at, new(0))
         {
             Text = output.ToString(),
             State = new($"terminal.{state}", last?.Code is { } code
                 ? new Dictionary<string, string> { ["code"] = code.ToString(CultureInfo.InvariantCulture) } : null),
             Terminal = last is null ? null : new(last.Operation, last.Argv!, truncated, last.Problem),
-            Acts = !available ? [] : !active ? ["run"] : phase == CommandPhase.Running && !last!.InputClosed
-                ? ["input", "eof", "cancel"] : ["cancel"],
+            Acts = CommandUpdate.Offered(available, last),
         };
     }
 }

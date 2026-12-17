@@ -69,6 +69,12 @@ public sealed record LimitState(ImmutableArray<LimitStep>? OnLimit = null)
         return AccountScope.Of(provider, account, provider == Run?.Provider ? Run?.IdFor(account) : null);
     }
 
+    /// <summary>After folding the end, a hit sets its own account's limit. Only an observed
+    /// successful yield clears one. Other endings leave the account unchanged.</summary>
+    public (AccountScope Scope, Limit? Hit)? Change(SessionFact.TurnEnded end) =>
+        Last is { } hit && end.LimitedAt.HasValue ? (hit.Scope, hit) :
+        end.SuccessfulYield ? (Observed(end), null) : null;
+
     internal bool AnswersProbe(SessionFact.TurnEnded end, Limit? hit) =>
         Observed(end) == ProbeScope && (hit is null || hit.Scope == ProbeScope);
 

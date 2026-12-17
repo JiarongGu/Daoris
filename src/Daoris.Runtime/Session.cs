@@ -374,7 +374,7 @@ public sealed record Session(string Id)
             {
                 Run = end.Run, Turn = end.Turn, Provider = end.Ran?.Provider, Model = end.Ran?.Model,
                 Effort = end.Ran?.Effort, Family = end.Ran?.Family,
-                Interrupted = Reader.Interrupted || end.InterruptedBy is not null || end.Reason != "yielded" || end.Ran is null,
+                Interrupted = Reader.Interrupted || !end.SuccessfulYield,
             },
             HeldByPerson = HeldByPerson || end.InterruptedBy == InterruptSource.Person,
         };

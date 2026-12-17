@@ -24,7 +24,21 @@ public sealed class CommandHistory
 
 public enum CommandPhase { Permission, Queued, Starting, Running, Exited, Stopped, Denied, Failed, Timeout }
 public sealed record CommandUpdate(string Session, string Operation, CommandPhase Phase,
-    string? Output = null, double? Code = null, string? Problem = null, string[]? Argv = null, bool InputClosed = false);
+    string? Output = null, double? Code = null, string? Problem = null, string[]? Argv = null, bool InputClosed = false)
+{
+    // A pipe read can reach the observer after the writer has closed.
+    public CommandUpdate After(CommandUpdate? previous) =>
+        Phase == CommandPhase.Running && previous?.InputClosed == true ? this with { InputClosed = true } : this;
+
+    internal static IReadOnlyList<string> Controls(bool input) => input ? ["input", "eof", "cancel"] : ["cancel"];
+
+    public static IReadOnlyList<string> Offered(bool available, CommandUpdate? latest) => !available ? [] : latest?.Phase switch
+    {
+        CommandPhase.Permission or CommandPhase.Queued or CommandPhase.Starting => Controls(false),
+        CommandPhase.Running => Controls(!latest.InputClosed),
+        _ => ["run"],
+    };
+}
 
 public sealed partial class RuntimeService
 {
@@ -88,15 +102,14 @@ sealed class TerminalCommand
     {
         if (command.Operation != operation) return false;
         if (seen.Contains(key)) return true;
-        if (Ended.IsCompleted) return false;
+        if (Ended.IsCompleted || !CommandUpdate.Controls(accepting && !inputClosed).Contains(verb)) return false;
         if (verb == "cancel") Cancel();
-        else if (!accepting || inputClosed) return false;
         else if (verb == "eof")
         {
             inputClosed = true;
             lines.Writer.TryComplete();
         }
-        else if (verb != "input" || text is null || !lines.Writer.TryWrite(text)) return false;
+        else if (text is null || !lines.Writer.TryWrite(text)) return false;
         seen.Add(key);
         return true;
     }

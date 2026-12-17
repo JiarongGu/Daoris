@@ -143,18 +143,12 @@ public sealed record SessionTable
 
     ImmutableDictionary<AccountScope, AccountUsage> Measure(Session session, SessionFact.TurnEnded end, long seq)
     {
-        if (session.Runs.IsEmpty) return Accounts;
-        var key = session.Limits.Observed(end);
-        AccountUsage.Reset? limit = null;
-        if (end is { Reason: "limited", LimitedAt: { } at })
-        {
-            limit = session.Limits.Current!.Wait(at);
-            key = limit.Last.Scope;
-        }
-        else if (end is not { Reason: "yielded", Ran: not null, InterruptedBy: null }) return Accounts;
+        if (session.Runs.IsEmpty || session.Limits.Change(end) is not { } change) return Accounts;
+        var (key, hit) = change;
+        var limit = hit is null ? null : session.Limits.Reset;
         var usage = Accounts.GetValueOrDefault(key) ?? new AccountUsage();
         if (seq > usage.Sequence) usage = usage with { Limit = limit, Sequence = seq };
-        if (Probes.Contains(session.Id) && !session.Summarising && session.Limits.AnswersProbe(end, limit?.Last)
+        if (Probes.Contains(session.Id) && !session.Summarising && session.Limits.AnswersProbe(end, hit)
             && seq > (usage.Probe?.Sequence ?? 0))
             usage = usage with { Probe = new(seq, limit) };
         return Accounts.SetItem(key, usage);

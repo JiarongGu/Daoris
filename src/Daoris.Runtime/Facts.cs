@@ -112,6 +112,7 @@ public abstract record SessionFact(string Session)
     public sealed record CutOff(string Session, ActId Act, Entry Note) : SessionFact(Session);
     public sealed record TurnEnded(string Session, int Run, int Turn, Report.Ran? Ran, string Reason) : SessionFact(Session)
     {
+        internal bool SuccessfulYield => Reason == "yielded" && Ran is not null && InterruptedBy is null;
         public string? Detail { get; init; }
         public DateTimeOffset? LimitedAt { get; init; }
         public InterruptSource? InterruptedBy { get; init; }
