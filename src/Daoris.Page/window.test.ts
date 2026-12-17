@@ -9,7 +9,7 @@ import { configureBridge, IpcErrorCodes, ShenoraError } from "@shenora/react";
 import { connect } from "./src/core/host.ts";
 import { Store } from "./src/core/store.ts";
 import * as navigation from "./src/core/navigation.ts";
-import { change } from "./src/core/settings.ts";
+import { castDraft, change } from "./src/core/settings.ts";
 import { setLanguage as searchLanguage } from "./src/core/translate.ts";
 import { Actions } from "./src/core/press.ts";
 import { fixture } from "./src/gallery/rows.ts";
@@ -165,7 +165,7 @@ test("history search uses the action as displayed in the current language", asyn
 test("a signed-out account and a missing model are both explained in the cast editor", () => {
   const store = fixture("settings-roles", f => f());
   const value = { cast: { provider: "codex", account: "day" }, next: [] };
-  const verdicts = [{ problem: "accounts.signedOut", canSave: false, discovered: false, models: [] }];
+  const verdicts = [{ problem: "accounts.signedOut", saveProblem: "roles.resolve", canSave: false, discovered: false, models: [] }];
   for (const language of ["en", "zh-Hans"]) {
     setLanguage(language);
     const html = renderToStaticMarkup(createElement(Casting, { store, value, verdicts, edit: assert.fail }));
@@ -180,10 +180,15 @@ test("the gallery returns a save verdict for each edited cast, independent of mo
   await store.editor.inspect("machine");
   const role = store.read().settings!.casts.find(c => c.role === "builder")!;
   const verdicts = await store.editor.casting(1, "machine", undefined, {
-    ...role, next: [{ provider: "claude" }, { provider: "codex", model: " " }, {}, ...role.next],
+    ...role, next: [{ provider: "claude" }, { provider: "codex", model: " " }, {}, { ...role.cast, account: "night" }, ...role.next],
   });
   assert.equal(verdicts![0]!.problem, "accounts.notOffered");
-  assert.deepEqual(verdicts!.map(v => v.canSave), [true, false, false, false, true, true]);
+  assert.deepEqual(verdicts!.map(v => v.canSave), [true, false, false, false, false, true, true]);
+  assert.equal(verdicts![4]!.saveProblem, "roles.pinned");
+  const unassigned = await store.editor.casting(1, "machine", undefined, {
+    cast: { account: "day" }, next: [{ account: "night" }],
+  });
+  assert.ok(unassigned!.every(v => !v.canSave));
 });
 
 test("All, Roles and Edit file keep the revision they started with when only the inherited declaration changes", async () => {
@@ -200,8 +205,7 @@ test("All, Roles and Edit file keep the revision they started with when only the
     store.actions.edit("settingsSearch", { kind });
     view.revision = "exact";
     view.excluded = [{ file: view.selected.file, path: "plugins.garden.rules", value: '{"act.pick@1":false}' }];
-    const draft = kind === "roles" ? { ...change(view), kind: "cast", key: role.role,
-      path: ["roles", role.role!, "cast"], text: JSON.stringify(role) } : change(view, kind === "permissions" ? undefined : cell);
+    const draft = kind === "roles" ? castDraft(view, role) : change(view, kind === "permissions" ? undefined : cell);
     store.editor.edit(draft);
     assert.equal(draft.revision, "exact");
     const editing = markup();

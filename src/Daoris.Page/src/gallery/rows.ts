@@ -1,4 +1,5 @@
-import type { AccountView, OpenReply, Permission, PermissionReceipt, PressReply, RolePermissions, Row, ScopeGroup, SessionSection, ResolvedSetting, WindowStatus, Words } from "../gen/views.ts";
+import type { AccountView, OpenReply, Permission, PermissionReceipt, PressReply, RoleCast, RolePermissions, Row, ScopeGroup, SessionSection, ResolvedSetting, WindowStatus, Words } from "../gen/views.ts";
+import { castDrafts } from "../gen/views.ts";
 import { Store } from "../core/store.ts";
 import { sessionEdits } from "../core/press.ts";
 
@@ -278,10 +279,23 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
   }), async ({ row, version, verb, payload }): Promise<PressReply> => {
     const ok = { retryable: false };
     if (verb === "casting") {
-      const { account } = (payload as { value: { cast: { account?: string } } }).value.cast;
-      const problem = account === "day" ? "accounts.notOffered" : undefined;
-      const summer = { account, problem, canSave: true, discovered: true, models: [{ name: "Spring" }, { name: "Summer", unavailable: problem }] };
-      return { ...ok, casting: [summer, { canSave: true, discovered: false, models: [{ name: "Autumn" }] }, summer] };
+      const { cast, next } = (payload as { value: RoleCast }).value;
+      const casting = [cast, ...next].map(entry => {
+        const pin = entry.provider === cast.provider ? cast.account : undefined;
+        const account = entry.account ?? pin;
+        const conflict = !!pin && pin !== account;
+        const { verdict } = castDrafts.find(d => d.provider === !!entry.provider?.trim() &&
+          d.model === !!entry.model?.trim() && d.conflict === conflict)!;
+        if (verdict.problem || !entry.provider) return verdict;
+        if (entry.provider === "claude") {
+          const problem = account === "night" ? "accounts.expired" : "accounts.signingIn";
+          return { ...verdict, account, problem, discovered: account === "night", models: [{ name: "Autumn", unavailable: problem }] };
+        }
+        const unavailable = account === "day" ? "accounts.notOffered" : undefined;
+        return { ...verdict, account, discovered: true, problem: entry.model === "Summer" ? unavailable : undefined,
+          models: [{ name: "Spring" }, { name: "Summer", unavailable }] };
+      });
+      return { ...ok, casting };
     }
     if (verb === "read") {
       const { scope = "machine", workspace, permissionRole, requestKind } = payload as {

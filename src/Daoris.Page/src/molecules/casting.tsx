@@ -55,9 +55,10 @@ function Entry({ value, providers, verdict, edit }: {
         <Field label={ui("effort")} value={effort} edit={v => edit({ effort: v || undefined })} />
       </Box>
     </> : <Text>{cast(value) || ui("settings.none")}</Text>}
-    {verdict?.problem ? <Text tone="warning">{model} · {ui("accounts.unavailable")} · {say({ key: verdict.problem })}</Text>
-      : edit && verdict && !verdict.canSave ? <Text tone="warning">{ui("roles.resolve")}</Text>
+    {verdict?.problem ? <Text tone="warning">{model && model + " · "}{ui("accounts.unavailable")} · {say({ key: verdict.problem })}</Text>
       : provider && !verdict?.discovered && <Text tone="muted">{ui("accounts.unknown")}</Text>}
+    {edit && verdict?.saveProblem && verdict.saveProblem !== verdict.problem &&
+      <Text tone="warning">{say({ key: verdict.saveProblem })}</Text>}
   </Box>;
 }
 

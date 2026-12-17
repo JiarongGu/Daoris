@@ -236,7 +236,7 @@ choices, leaving [prepared attempts](44-limits.md#which-account-runs) intact.
 | Account phases | Opening Accounts, Roles or the menu checks unread accounts. Distinguish Not checked, Signed out, Signing in, Signed in, Expired and Limited in words. Sign in shows the provider's selectable link and optional code. Cancel addresses just that attempt. Refresh checks without signing in. A reported sign-out stands. Expiry requires a provider report or a reached login deadline. |
 | Usage meter | Give each reported window its own label, status, value and accessible meter. Keep Codex used percent and Claude utilization in their respective forms. Show overage, reset and reading time when present. Without a value omit the bar. Without a reading show Unreported. Never combine allowances or infer a price. |
 | Account menu | Open from the status bar by click, Enter or an arrow. Focus Manage accounts, then offer Refresh for each enabled account alongside its summary. Up and Down wrap among available commands. Home and End jump. Escape closes and returns focus to the button. Leaving the menu closes it. Ignore composing keys. |
-| Roles | Choose defaults or a named role at the selected scope. Edit provider, automatic or pinned account, model and effort together. A driver with a default model allows the model to be omitted. List whole fallback casts in order with compact Add, Earlier, Later and Remove actions. Keep an unavailable selection visible alongside the reason. When discovery is incomplete, label it and accept an explicit model. Tab through native choices and fields. Save or discard returns focus to the panel button. |
+| Roles | Choose defaults or a named role at the selected scope. Edit provider, automatic or pinned account, model and effort together. Save requires a provider and an explicit model for every entry, even if the driver has a default. Show the reason Save is disabled alongside any account problem. List whole fallback casts in order with compact Add, Earlier, Later and Remove actions. Keep an unavailable selection visible alongside the reason. When discovery is incomplete, label it and accept an explicit model. Tab through native choices and fields. Save or discard returns focus to the panel button. |
 
 Take the provider-owned browser flow and cancellable prompt from
 [Orca](../entries/orca-index.md#accounts-sign-in-limits-and-switching). Use the
@@ -253,6 +253,8 @@ through [Admission](50-admission.md) with the other local work.
 The [gallery](../../src/Daoris.Page/src/gallery/frames.ts) includes `settings-accounts`,
 `settings-roles` and `account-menu`. Its [interaction checks](../../src/Daoris.Page/src/gallery/interactions.ts)
 exercise menu focus and check the saved model on the primary and its fallback before and after changing the pin.
+The Views generator supplies Runtime's draft verdicts to the offline gallery. Clearing and restoring a
+fallback model exercises the same Save control and explanation as the window.
 [Views](../../tests/Daoris.Views.Tests/AccountsTests.cs), [Host](../../tests/Daoris.Host.Tests/AccountsTests.cs)
 and [Desktop](../../tests/Daoris.Desktop.Tests/AccountTests.cs) use scripted replies and the stub program.
 

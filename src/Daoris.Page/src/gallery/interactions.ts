@@ -157,19 +157,27 @@ async function accounts() {
   await click(button(ui("settings.roles")));
   await click(button(ui("roles.cast") + " builder"));
   const primary = ui("roles.primary");
+  const save = () => button(ui("save"), document.querySelector("[data-row=draft]")!);
+  async function choose(field: HTMLSelectElement, value: string) {
+    field.value = value;
+    field.dispatchEvent(new Event("change", { bubbles: true }));
+    await frame();
+  }
   for (const account of ["day", "night"]) {
-    const pin = choice(ui("account"), primary);
-    if (account === "night") {
-      pin.value = account;
-      pin.dispatchEvent(new Event("change", { bubbles: true }));
-      await frame();
-    }
+    if (account === "night") await choose(choice(ui("account"), primary), account);
+    if (save().disabled) throw Error("A complete cast could not be saved on " + account);
     for (const group of [primary, ui("roles.fallback", { number: "2" })]) {
       const model = choice(ui("model"), group);
       if (model.value !== "Summer" || model.selectedOptions[0]?.disabled !== (account === "day"))
         throw Error(group + " lost the saved model or used the wrong catalogue for " + account);
     }
   }
+  const fallback = ui("roles.fallback", { number: "2" });
+  await choose(choice(ui("model"), fallback), "");
+  if (!save().disabled || !save().title.includes(ui("roles.resolve")))
+    throw Error("Save did not explain the missing fallback model");
+  await choose(choice(ui("model"), fallback), "Spring");
+  if (save().disabled) throw Error("Choosing a fallback model did not restore Save");
 }
 
 async function history(restarting: boolean) {

@@ -91,6 +91,11 @@ export function change(view: SettingsView, row?: ResolvedSetting, reset = false)
     text: row ? row.json ?? JSON.stringify(row.effective.value ?? "") : source };
 }
 
+export function castDraft(view: SettingsView, item: RoleCast): Draft {
+  return { ...change(view), kind: "cast", key: item.role ?? ui("settings.defaults"),
+    path: item.role ? ["roles", item.role, "cast"] : ["defaults", "cast"], text: JSON.stringify(item) };
+}
+
 export function choiceJson(key: string, value: string) {
   return key === "general.notifications" ? value : JSON.stringify(value);
 }

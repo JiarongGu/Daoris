@@ -3,6 +3,8 @@ using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
+using Daoris.Configuration;
+using Daoris.Runtime;
 
 namespace Daoris.Views.Generator;
 
@@ -107,6 +109,23 @@ static class TypeGenerator
             }
             text.Append("}\n");
         }
+        if (roots is null) AppendCastDrafts(text);
         return text.ToString();
+    }
+
+    // The offline gallery can supply account readings, but only Runtime judges a draft.
+    static void AppendCastDrafts(StringBuilder text)
+    {
+        text.Append("\nexport const castDrafts: { provider: boolean; model: boolean; conflict: boolean; verdict: CastVerdict }[] = [\n");
+        foreach (var provider in new[] { null, "driver" })
+        foreach (var model in new[] { null, "chosen" })
+        foreach (var account in new[] { null, "other" })
+        {
+            var primary = account is null ? null : new Cast(provider, Account: "pinned");
+            var verdict = CastVerdict.Draft(new(provider, model, Account: account), primary);
+            var sample = new { provider = provider != null, model = model != null, conflict = account != null, verdict };
+            text.Append($"  {JsonSerializer.Serialize(sample, Messages.Json)},\n");
+        }
+        text.Append("];\n");
     }
 }

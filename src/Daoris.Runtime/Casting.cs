@@ -3,8 +3,20 @@ using Daoris.Configuration;
 namespace Daoris.Runtime;
 
 public sealed record ModelChoice(string Name, string? Unavailable);
-public sealed record CastVerdict(string? Account, string? Problem, bool CanSave, bool Discovered, IReadOnlyList<ModelChoice> Models,
-    IReadOnlyDictionary<string, AccountPhase>? ScopedPhases = null);
+public sealed record CastVerdict(string? Account, string? Problem, string? SaveProblem, bool Discovered, IReadOnlyList<ModelChoice> Models,
+    IReadOnlyDictionary<string, AccountPhase>? ScopedPhases = null)
+{
+    public bool CanSave => SaveProblem is null;
+
+    // An unavailable model can still be named. A driver default never completes a draft.
+    public static CastVerdict Draft(Cast entry, Cast? primary = null)
+    {
+        var bound = primary is null ? entry : Casting.Bind(primary, entry);
+        var conflict = bound is null ? "roles.pinned" : null;
+        var missing = string.IsNullOrWhiteSpace(entry.Provider) || string.IsNullOrWhiteSpace(entry.Model);
+        return new(bound?.Account, conflict, missing ? "roles.resolve" : conflict, false, []);
+    }
+}
 
 /// <summary>Use the same pin binding for a move, a reader and the Roles editor.</summary>
 internal static class Casting
@@ -60,16 +72,15 @@ public sealed partial class ProviderAccounts
                 if (!closed && !closing.IsCancellationRequested) Inspect(slot, p.Account, key);
                 return slot;
             });
-            CastVerdict JudgeCast(Cast? choice)
+            CastVerdict JudgeCast(Cast entry, Cast? primary = null)
             {
-                if (choice is null) return new(null, "roles.pinned", false, false, []);
-                if (string.IsNullOrWhiteSpace(choice.Provider)) return new(null, null, false, false, []);
-                var provider = choice.Provider;
+                var draft = CastVerdict.Draft(entry, primary);
+                if (draft.Problem is not null || string.IsNullOrWhiteSpace(entry.Provider)) return draft;
+                var provider = entry.Provider;
+                var choice = entry with { Account = draft.Account };
                 var all = accounts.Values.Where(s => s.Provider == provider);
                 var candidates = settings.Eligible(choice)?.Select(a => accounts[(provider, a.Name)]).ToArray();
                 var discovered = candidates is { Length: > 0 } && candidates.All(s => s.State.Report.Models is not null);
-                var canSave = choice.Model is null ? providers.GetValueOrDefault(provider).Card?.Resolve(null) is not null
-                    : !string.IsNullOrWhiteSpace(choice.Model);
                 string? Reason(string? model)
                 {
                     if (candidates is null) return Problem(provider, null, model);
@@ -80,10 +91,13 @@ public sealed partial class ProviderAccounts
                 var names = all.SelectMany(s => s.State.Report.Models ?? []).Distinct();
                 var phases = all.Where(s => s != slots[(provider, s.State.Name)])
                     .ToDictionary(s => s.State.Name, s => s.State.Report.PhaseAt(clock.GetUtcNow()));
-                return new(choice.Account, Reason(choice.Model), canSave, discovered,
-                    [.. names.Select(m => new ModelChoice(m, Reason(m)))], phases);
+                return draft with
+                {
+                    Problem = Reason(choice.Model), Discovered = discovered, ScopedPhases = phases,
+                    Models = [.. names.Select(m => new ModelChoice(m, Reason(m)))],
+                };
             }
-            return [JudgeCast(role.Cast), .. role.Next.Select(c => JudgeCast(Casting.Bind(role.Cast, c)))];
+            return [JudgeCast(role.Cast), .. role.Next.Select(c => JudgeCast(c, role.Cast))];
         }
     }
 }

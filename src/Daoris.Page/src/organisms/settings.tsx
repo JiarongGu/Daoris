@@ -2,8 +2,8 @@ import { useMemo, useState } from "react";
 import type { RoleCast, SettingsView } from "../gen/views.ts";
 import type { Draft } from "../core/press.ts";
 import type { Store } from "../core/store.ts";
-import { change, choiceJson, matching, optionLabel, scopeLabel, scopeName, sourceText, type Setting } from "../core/settings.ts";
-import { ui } from "../core/translate.ts";
+import { castDraft, choiceJson, matching, optionLabel, scopeLabel, scopeName, sourceText, type Setting } from "../core/settings.ts";
+import { say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
 import { Button } from "../atoms/button.tsx";
 import { Choice, Field } from "../atoms/field.tsx";
@@ -18,8 +18,7 @@ export function Roles({ view, store, start, query }: {
 }) {
   const [name, rename] = useState("");
   const matches = matching(query);
-  const edit = (item: RoleCast) => start?.({ ...change(view), kind: "cast", key: item.role ?? ui("settings.defaults"),
-    path: item.role ? ["roles", item.role, "cast"] : ["defaults", "cast"], text: JSON.stringify(item) });
+  const edit = (item: RoleCast) => start?.(castDraft(view, item));
   return <>
     <Box layout="toolbar">
       <Field label={ui("roles.new")} value={name} edit={rename} />
@@ -98,6 +97,10 @@ export function SettingDraft({ store, view, item, close, children }: {
   const edit = (text: string) => store.editor.edit({ text });
   const role: RoleCast | undefined = useMemo(() => draft.kind === "cast" ? JSON.parse(draft.text) : undefined, [draft.kind, draft.text]);
   const verdicts = useCasting(store, role);
+  const blocked = verdicts?.find(v => !v.canSave);
+  const reason = busy ? ui("views.pending") : conflict ? ui("settings.conflict") : changed ? ui("permissions.changed")
+    : !store.read().status?.ready ? ui("views.unavailable") : role && verdicts?.length !== role.next.length + 1 ? ui("roles.unchecked")
+    : blocked ? say({ key: blocked.saveProblem ?? "roles.unchecked" }) : undefined;
   if (!draft.scope) return null;
   if (draft.scope !== view.selected.id) return <Box layout="toolbar">
     <Text tone="warning">{ui("settings.draft")}</Text>
@@ -133,8 +136,7 @@ export function SettingDraft({ store, view, item, close, children }: {
       <Box role="alert" fill="warning" padding="compact"><Text tone="notice">{ui("permissions.changed")}</Text></Box>}
     <Box layout="actions">
       <Button disabled={busy} onClick={close}>{ui("discard")}</Button>
-      <Button variant="primary" disabled={busy || conflict || changed || !!role && !verdicts?.every(v => v.canSave) || !store.read().status?.ready}
-        onClick={() => void store.editor.save()}>{ui("save")}</Button>
+      <Button variant="primary" disabled={!!reason} title={reason} onClick={() => void store.editor.save()}>{ui("save")}</Button>
     </Box>
     <Feedback actions={actions} row="settings" names={["write"]} />
   </Box>;
