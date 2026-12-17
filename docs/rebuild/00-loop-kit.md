@@ -68,7 +68,8 @@ The default check and the land select unit and integration suites by files chang
 changed files. On Windows it ignores case.
 
 - A .NET test project takes its own folder, the files and patterns it includes (linked source, resources and test
-  data), and the same inputs of every project reached through `ProjectReference`. A missing project contributes
+  data), including links in directly imported props such as [the test charter](../../tests/Wiring.props),
+  and the same inputs of every project reached through `ProjectReference`. A missing project contributes
   just its folder. A kernel change travels out through its consumers. A desktop-only change leaves the inner layers alone.
 - `page-tests` takes `src/Daoris.Page/`, the capture helper `tools/timed.mjs` and the inputs of
   `Daoris.Views.Generator`, including Views and its dependencies.
@@ -80,7 +81,8 @@ changed files. On Windows it ignores case.
   to the landing code in Copies or Delivery, `tools/land.ts`, Hal or that test project.
   The real process in `Daoris.Plugins.Windows.Tests` runs for changes to Plugins, Hal or
   that test project. The committed tree in `Daoris.Map.Windows.Tests` runs for changes to
-  Map, Copies, Hal or that test project. With no change list or with `--all`, all these suites run.
+  Map, Copies, Hal or that test project. The shared [Git fixture](../../tests/Daoris.Copies.Windows.Tests/GitFixture.cs)
+  selects Copies, Land and Map on Windows. With no change list or with `--all`, all these suites run.
 
 Every ordinary suite runs when the solution, `src/xunit.runner.json`, a `.runsettings` file or a shared build
 input changes. Shared build inputs are `Directory.Build.props`, `Directory.Packages.props`, `src/*.props`,

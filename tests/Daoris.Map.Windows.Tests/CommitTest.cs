@@ -20,23 +20,13 @@ public sealed class CommitTest
         var root = new WindowsPaths().FromSystem(scratch.Path);
         var repo = root / "source";
         var processes = new SystemProcesses();
-        var env = new Dictionary<string, string>(processes.RequiredEnvironment) { ["PATH"] = Environment.GetEnvironmentVariable("PATH")! };
         var span = TimeSpan.FromMinutes(1);
         using var bound = new CancellationTokenSource(span);
         var ct = bound.Token;
-        async Task<string> Git(params string[] args)
-        {
-            var start = processes.Start(new("git", ["-c", "user.name=Test", "-c", "user.email=test@example.invalid", .. args], env, repo));
-            await using var tree = Assert.IsType<StartResult.Started>(start).Tree;
-            tree.Input.Close();
-            var output = new StreamReader(tree.Output).ReadToEndAsync(ct);
-            var error = new StreamReader(tree.Error).ReadToEndAsync(ct);
-            Assert.Equal(0, (await tree.Exited.WaitAsync(ct)).Code);
-            await error;
-            return (await output).Trim();
-        }
+        var fixture = new GitFixture(processes, ct);
+        Task<string> Git(params string[] args) => fixture.Run(repo, args);
         Directory.CreateDirectory(scratch.Sub("source/app"));
-        await Git("init", "-b", "main");
+        await fixture.InitAsync(repo);
         await File.WriteAllTextAsync(scratch.Sub("source/daoris.json"), "{}", ct);
         await File.WriteAllTextAsync(scratch.Sub("source/package.json"), "{}" + new string(' ', 4 << 20), ct);
         var manifest = scratch.Sub("source/app/package.json");
@@ -67,7 +57,7 @@ public sealed class CommitTest
         {
             running.Add((await HalService.OpenAsync(members["hal"], new SystemFiles(clock), processes, null, 2, span, clock, ct)).RunAsync());
             running.Add((await ConfigurationService.OpenAsync(members["config"], services, root.Text, span, clock, ct)).RunAsync());
-            running.Add((await MapService.OpenAsync(members["map"], span, clock, ct, env["PATH"])).RunAsync());
+            running.Add((await MapService.OpenAsync(members["map"], span, clock, ct, fixture.Path)).RunAsync());
             async Task<JsonElement> Ask(string name)
             {
                 var answer = await members["window"].CallAsync(new(Act(name), "window")

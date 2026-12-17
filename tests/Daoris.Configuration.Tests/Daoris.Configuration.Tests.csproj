@@ -10,19 +10,7 @@
   </ItemGroup>
   <!-- The start as the surface makes it (note 39): the kernel on an in-memory record with the fake clock, opened with the fixed charter, the Hal service over
        the platform's stand-ins, and configuration over Daoris's home in them. -->
-  <ItemGroup>
-    <Compile Include="..\..\src\Daoris.Host\Wiring.cs" Link="Wiring.cs" />
-    <Compile Include="..\..\src\Daoris.Map\Member.cs" Link="MapMember.cs" />
-    <Compile Include="..\..\src\Daoris.Plugins\Member.cs" Link="PluginsMember.cs" />
-    <Compile Include="..\..\src\Daoris.Copies\Member.cs" Link="CopiesMember.cs" />
-    <Compile Include="..\..\src\Daoris.Work\Member.cs" Link="WorkMember.cs" />
-    <Compile Include="..\..\src\Daoris.Delivery\Member.cs" Link="DeliveryMember.cs" />
-    <Compile Include="..\..\src\Daoris.Records\Member.cs" Link="RecordsMember.cs" />
-    <Compile Include="..\..\src\Daoris.Runtime\Member.cs" Link="Member.cs" />
-    <Compile Include="..\Daoris.Kernel.Tests\CommitStore.cs" Link="CommitStore.cs" />
-    <Compile Include="..\Daoris.Kernel.Tests\Patience.cs" Link="Patience.cs" />
-    <Using Include="Daoris.Kernel.Tests" />
-  </ItemGroup>
+  <Import Project="..\Wiring.props" />
   <ItemGroup>
     <ProjectReference Include="..\..\src\Daoris.Configuration\Daoris.Configuration.csproj" />
     <ProjectReference Include="..\..\src\Daoris.Admission\Daoris.Admission.csproj" />

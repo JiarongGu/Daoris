@@ -15,7 +15,7 @@ const projects = [kernel, inner, views, outer, generator, stub, window];
 // A single solution with linked sources, copied assets and a generator above two layers.
 const root = fixture("selection");
 const items: Record<string, string[]> = {
-  [inner]: ['<ProjectReference Include="../../src/Kernel/Kernel.csproj" />'],
+  [inner]: ['<ProjectReference Include="../../src/Kernel/Kernel.csproj" />', '<Import Project="../Wiring.props" />'],
   [views]: ['<ProjectReference Include="..\\Kernel\\Kernel.csproj" />', '<EmbeddedResource Include="../../words/*.json" />'],
   [generator]: ['<ProjectReference Include="../Views/Views.csproj" />'],
   [outer]: ['<ProjectReference Include="../../src/Views/Views.csproj" />', '<ProjectReference Include="../Stub/Stub.csproj" />',
@@ -26,6 +26,7 @@ for (const project of projects) {
   mkdirSync(join(root, project, ".."), { recursive: true });
   writeFileSync(join(root, project), "<Project><ItemGroup>" + (items[project] ?? []).join("\n") + "</ItemGroup></Project>");
 }
+writeFileSync(join(root, "tests/Wiring.props"), '<Project><ItemGroup><Compile Include="../../src/Host/Wiring.cs" /></ItemGroup></Project>');
 const inputs = projectInputs(root);
 function runs(changed: string[] | null, options = {}) {
   const picked = selection(options, projects, changed, inputs);
@@ -41,6 +42,8 @@ test("changes travel out through references, including the page contract, never 
 });
 
 test("linked files and resource globs select their consumers, neighbours do not", () => {
+  assert.deepEqual(runs(["src/Host/Wiring.cs"]), [inner]);
+  assert.deepEqual(runs(["src/Host/Other.cs"]), []);
   assert.deepEqual(runs(["tests/Kernel.Tests/Clock.cs"]), [inner, outer]);
   assert.deepEqual(runs(["tests/Kernel.Tests/Other.cs"]), [inner]);
   assert.deepEqual(runs(["tests/Schema/v1/run.json"]), [outer]);
@@ -103,6 +106,14 @@ test("real Git follows Copies, Hal and the boundary test itself", () => {
   for (const file of ["src/Daoris.Kernel/Bus.cs", "Directory.Build.props", "src/Daoris.Host/Wiring.cs"])
     assert.equal(run(file), false);
   assert.ok(run("Directory.Build.props", { all: true }));
+});
+
+test("a shared Windows Git fixture selects just the projects that compile it", () => {
+  const git = "tests/Daoris.Copies.Windows.Tests/GitFixture.cs";
+  const suites = ["Copies", "Land", "Map", "Plugins"].map(unit =>
+    `tests/Daoris.${unit}.Windows.Tests/Daoris.${unit}.Windows.Tests.csproj`);
+  const picked = selection({}, suites, [git], name => name.includes("Plugins") ? [] : [git]);
+  for (const choice of picked.projects) assert.equal(choice.run, !choice.name.includes("Plugins"), choice.name);
 });
 
 test("a real plugin runs only at the Plugins and Hal boundary", () => {

@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="..\..\src\Rebuild.props" />
+  <Import Project="..\Wiring.props" />
   <PropertyGroup>
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
@@ -11,19 +12,9 @@
   <!-- The start as the surface makes it (notes 41 and 46). The kernel uses the fixed charter, an in-memory record and the fake clock.
        Hal and configuration use the platform's stand-ins and the runtime uses the scripted driver. -->
   <ItemGroup>
-    <Compile Include="..\..\src\Daoris.Host\Wiring.cs" Link="Wiring.cs" />
-    <Compile Include="..\..\src\Daoris.Map\Member.cs" Link="MapMember.cs" />
-    <Compile Include="..\..\src\Daoris.Plugins\Member.cs" Link="PluginsMember.cs" />
-    <Compile Include="..\..\src\Daoris.Copies\Member.cs" Link="CopiesMember.cs" />
-    <Compile Include="..\..\src\Daoris.Work\Member.cs" Link="WorkMember.cs" />
-    <Compile Include="..\..\src\Daoris.Delivery\Member.cs" Link="DeliveryMember.cs" />
-    <Compile Include="..\..\src\Daoris.Records\Member.cs" Link="RecordsMember.cs" />
-    <Compile Include="..\Daoris.Kernel.Tests\CommitStore.cs" Link="CommitStore.cs" />
-    <Compile Include="..\Daoris.Kernel.Tests\Patience.cs" Link="Patience.cs" />
     <Using Include="Xunit" />
     <Using Include="Daoris.Configuration" />
     <Using Include="Daoris.Kernel" />
-    <Using Include="Daoris.Kernel.Tests" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Daoris.Runtime\Daoris.Runtime.csproj" />

@@ -37,31 +37,17 @@ public sealed class GitTests
         var system = new SystemProcesses();
         var holds = new OnHold();
         var files = new SystemFiles(holds);
-        var path = Environment.GetEnvironmentVariable("PATH")!;
-        var env = new Dictionary<string, string>(system.RequiredEnvironment) { ["PATH"] = path };
-        using var bound = new CancellationTokenSource(TimeSpan.FromMinutes(2));
-        var ct = bound.Token;
         var span = TimeSpan.FromMinutes(2);
+        using var bound = new CancellationTokenSource(span);
+        var ct = bound.Token;
         var by = TimeProvider.System.GetUtcNow() + span;
-
-        async Task<string> Git(FilePath cwd, params string[] args)
-        {
-            var started = system.Start(new("git", ["-c", "core.longpaths=true", .. args], env, cwd));
-            await using var tree = Assert.IsType<StartResult.Started>(started).Tree;
-            tree.Input.Close();
-            var output = new StreamReader(tree.Output).ReadToEndAsync(ct);
-            var error = new StreamReader(tree.Error).ReadToEndAsync(ct);
-            var exit = await tree.Exited.WaitAsync(ct);
-            Assert.True(exit.Code == 0, await error);
-            return (await output).TrimEnd('\r', '\n');
-        }
+        var fixture = new GitFixture(system, ct, "-c", "core.longpaths=true");
+        var Git = fixture.Run;
 
         await files.CreateFolderAsync(repo);
         try
         {
-            await Git(repo, "init", "-b", "main");
-            await Git(repo, "config", "user.name", "Test");
-            await Git(repo, "config", "user.email", "test@example.invalid");
+            await fixture.InitAsync(repo);
             await File.WriteAllTextAsync($"{repo}/.gitattributes", "*.txt text eol=crlf\n", ct);
             await File.WriteAllTextAsync($"{repo}/.gitignore", ".env*\n", ct);
             await File.WriteAllTextAsync($"{repo}/daoris.json", """{"copies":{"carry":[".env"]}}""", ct);
@@ -77,7 +63,7 @@ public sealed class GitTests
             var hal = await HalService.OpenAsync(kernel.Attach(kernel.Members[0]), files, system, null, 2, span, clock, ct);
             var running = hal.RunAsync();
             var handle = kernel.Attach(kernel.Members[1]);
-            var copies = await CopiesService.OpenAsync(handle, root.Text, 1 << 20, span, clock, ct, path);
+            var copies = await CopiesService.OpenAsync(handle, root.Text, 1 << 20, span, clock, ct, fixture.Path);
             var serving = copies.RunAsync();
             try
             {
@@ -136,7 +122,7 @@ public sealed class GitTests
                     await handle.DisposeAsync();
                     await serving.WaitAsync(ct);
                     handle = kernel.Attach(kernel.Members[1]);
-                    copies = await CopiesService.OpenAsync(handle, root.Text, 1 << 20, span, clock, ct, path);
+                    copies = await CopiesService.OpenAsync(handle, root.Text, 1 << 20, span, clock, ct, fixture.Path);
                     serving = copies.RunAsync();
                     Assert.False(Directory.Exists(aside.Text));
                     var done = await client.ReturnAsync(held.Id, by, ct);

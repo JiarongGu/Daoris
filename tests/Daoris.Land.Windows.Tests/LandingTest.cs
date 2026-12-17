@@ -46,21 +46,12 @@ public sealed class LandingTest
         var repo = root / "main";
         var system = new SystemProcesses();
         var files = new SystemFiles(TimeProvider.System);
-        var path = Environment.GetEnvironmentVariable("PATH")!;
-        var env = new Dictionary<string, string>(system.RequiredEnvironment) { ["PATH"] = path };
         var span = TimeSpan.FromMinutes(2);
         using var bound = new CancellationTokenSource(span);
         var ct = bound.Token;
         var by = DateTimeOffset.UtcNow + span;
-        async Task<string> Git(FilePath dir, params string[] args)
-        {
-            await using var tree = Assert.IsType<StartResult.Started>(system.Start(new("git", args, env, dir))).Tree;
-            tree.Input.Close();
-            var output = new StreamReader(tree.Output).ReadToEndAsync(ct);
-            var errors = new StreamReader(tree.Error).ReadToEndAsync(ct);
-            Assert.True((await tree.Exited.WaitAsync(ct)).Code == 0, await errors);
-            return (await output).TrimEnd('\r', '\n');
-        }
+        var fixture = new GitFixture(system, ct);
+        var Git = fixture.Run;
         async Task<string> Commit(FilePath folder, string label)
         {
             await Git(folder, "add", ".");
@@ -74,9 +65,7 @@ public sealed class LandingTest
             return await Commit(folder, label);
         }
         await files.CreateFolderAsync(repo);
-        await Git(repo, "init", "-b", "main");
-        await Git(repo, "config", "user.name", "Test");
-        await Git(repo, "config", "user.email", "test@example.invalid");
+        await fixture.InitAsync(repo);
         await File.WriteAllTextAsync($"{repo}/template", "original\n", ct);
         var basis = await Edit(repo, "base", "| a | first |\n| b | second |\n");
         using var store = new SqliteStore(":memory:");
@@ -87,7 +76,7 @@ public sealed class LandingTest
         var move = new AtMove(system, ct);
         var hal = (await HalService.OpenAsync(Member(0), files, move, null, 2, span, clock, ct)).RunAsync();
         var service = Member(1);
-        var copies = (await CopiesService.OpenAsync(service, root.Text, 1 << 20, span, clock, ct, path)).RunAsync();
+        var copies = (await CopiesService.OpenAsync(service, root.Text, 1 << 20, span, clock, ct, fixture.Path)).RunAsync();
         try
         {
             var work = new CopyClient(Member(2));

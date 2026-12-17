@@ -31,13 +31,19 @@ const endsWith = (path: string, suffix: string) => pathKey(path).endsWith(pathKe
 // Read each project once. Keep globs as patterns so a deleted file still matches.
 export function projectInputs(root: string) {
   const graph = new Map<string, { files: string[]; references: string[] }>();
+  function source(path: string) {
+    try { return readFileSync(join(root, path), "utf8").replace(/<!--[\s\S]*?-->/g, ""); }
+    catch (e) { if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e; return ""; }
+  }
   function read(project: string) {
     const folder = posix.dirname(project);
     const files = [folder + "/"], references: string[] = [];
-    // A deleted or conditional project still contributes its folder to the selection.
-    let xml = "";
-    try { xml = readFileSync(join(root, project), "utf8").replace(/<!--[\s\S]*?-->/g, ""); }
-    catch (e) { if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e; }
+    // Includes in directly imported props are relative to the importing project, just as in MSBuild.
+    const xml = source(project).replace(/<Import\s+Project="([^"$]+\.props)"[^>]*>/g, (_, path) => {
+      const input = repoPath(folder + "/" + path);
+      files.push(input);
+      return source(input);
+    });
     const items = /<(ProjectReference|Compile|Content|None|EmbeddedResource|AdditionalFiles|PageInput)\b[^>]*?\bInclude="([^"]+)"/g;
     for (const [, kind, paths] of xml.matchAll(items)) {
       for (const path of paths.split(";")) {
@@ -74,17 +80,15 @@ export function selection(options: Options, projects: string[], changed: string[
     if (endsWith(name, ".E2E.Tests.csproj"))
       return { name, run: !!options.e2e, reason: options.e2e ? "--e2e" : "requires --e2e or --all" };
     if (!changes) return { name, run: true, reason: "no change list" };
-    const boundary = name.match(/\/Daoris\.(Plugins|Map)\.Windows\.Tests\.csproj$/i)?.[1];
+    const boundary = name.match(/\/Daoris\.(Plugins|Map|Land)\.Windows\.Tests\.csproj$/i)?.[1];
     if (boundary) {
-      const owners = boundary.toLowerCase() === "map" ? "Map|Copies" : "Plugins";
-      const inputs = new RegExp("^(tests/Daoris\\." + boundary + "\\.Windows\\.Tests/|src/Daoris\\.(Hal[./]|(" + owners + ")/))", "i");
-      const file = changes.find(({ key }) => inputs.test(key))?.file;
-      return { name, run: !!file, reason: file ? file + " changed" : owners.replace("|", ", ") + " and Hal unchanged" };
-    }
-    if (endsWith(name, "/Daoris.Land.Windows.Tests.csproj")) {
-      const file = changes.find(({ key }) =>
-        /^(tests\/Daoris\.Land\.Windows\.Tests\/|src\/Daoris\.(Hal[./]|Copies\/Land\/|Delivery\/Land\.cs$)|tools\/land\.ts$)/i.test(key))?.file;
-      return { name, run: !!file, reason: file ? file + " changed" : "Land and Hal unchanged" };
+      const sources = boundary.toLowerCase() === "land" ? /^(src\/Daoris\.(Copies\/Land\/|Delivery\/Land\.cs$)|tools\/land\.ts$)/i
+        : boundary.toLowerCase() === "map" ? /^src\/Daoris\.(Map|Copies)\//i : /^src\/Daoris\.Plugins\//i;
+      // A Windows test may link another boundary's fixture without taking all its tests.
+      const tests = [pathKey(posix.dirname(name)), ...inputs().filter(p => /\.Windows\.Tests\//i.test(p)).map(pathKey)];
+      const file = changes.find(({ key }) => /^src\/Daoris\.Hal[./]/i.test(key) || sources.test(key) ||
+        tests.some(path => matches(key, path)))?.file;
+      return { name, run: !!file, reason: file ? file + " changed" : boundary + " boundary unchanged" };
     }
     // The real Git exercise belongs to the Copies/Hal boundary. The ordinary Copies suite follows the whole graph.
     const git = endsWith(name, "/Daoris.Copies.Windows.Tests.csproj");
