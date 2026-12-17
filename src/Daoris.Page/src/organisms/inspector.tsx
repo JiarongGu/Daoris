@@ -50,14 +50,17 @@ export function Inspector({ store, pane, session, close }: Props & { close: () =
 }
 
 function Plan({ index, session, store }: { index: PaneIndex; session: Row; store: Store }) {
+  async function visit(key: string) {
+    if (await store.open({ place: "home" })) store.actions.edit("board", { text: "", key });
+  }
   return <>
     <Heading level={3}>{ui("views.entry.brief")}</Heading>
     <Paragraph lines>{session.evidence.request?.brief}</Paragraph>
     {index.tasks.map(task => <Box key={task.id} layout="stack" padding={task.depth ? "start" : "small"}>
-      <Button full variant="ghost" onClick={async () => {
-        if (await store.open({ place: "home" })) store.actions.edit("board", { text: "", key: task.id });
-      }}>{"› ".repeat(task.depth)}{task.title} · {say(task.state)}</Button>
-      {task.wait && <Text tone="attention">{say(task.wait)}</Text>}
+      <Button full variant="ghost" onClick={() => visit(task.id)}>{"› ".repeat(task.depth)}{task.title} · {say(task.state)}</Button>
+      {task.blockers.map(({ words, target }) => <Button key={target} onClick={() => visit(target!)}>
+        {say(words)} {store.read().rows.get(target!)?.text}
+      </Button>)}
     </Box>)}
     <Heading level={3}>{ui("inspect.steps")}</Heading>
     {!index.steps.length && <Text tone="soft">{ui("inspect.noSteps")}</Text>}

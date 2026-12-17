@@ -293,12 +293,12 @@ export interface PlanStep {
 }
 
 export interface PlanTask {
+  blockers: BoardBlocker[];
   depth: number;
   id: string;
   state: Words;
   title: string;
   version: number;
-  wait?: Words;
 }
 
 export interface Check {
@@ -620,6 +620,13 @@ export interface TaskPin {
   tree: string;
 }
 
+export interface BoardBlocker {
+  next?: string;
+  target?: string;
+  text?: string;
+  words: Words;
+}
+
 export interface PluginTool {
   description: string;
   name: string;
@@ -915,17 +922,11 @@ export interface Revocation {
   seq: number;
 }
 
-export interface BoardBlocker {
-  next?: string;
-  target?: string;
-  text?: string;
-  words: Words;
-}
-
 export interface HistoryBookmark {
-  cursors: string[];
   limit?: number;
+  previous?: string;
   revision: number;
+  start: string;
 }
 
 export interface BoardImpact {

@@ -13,17 +13,15 @@ import { Receipt } from "../molecules/permissions.tsx";
 import { SettingItem } from "../molecules/setting.tsx";
 
 function History({ store, query }: { store: Store; query: string }) {
-  const { rows } = store.read();
-  const earlier = rows.get("place/settings/earlier");
+  const earlier = store.read().rows.get("place/settings/earlier");
   const matches = matching(query);
-  const receipts = [...rows.values()].filter(r => r.receipt).sort((a, b) => b.evidence.seq - a.evidence.seq)
-    .flatMap(r => r.receipt ? [r.receipt] : []).filter(r => {
-      const c = r.card;
-      return matches("#" + c.seq, c.kind, say(c.action), c.session, c.role, c.input, ...c.doors, say(r.outcome),
-        r.author && say(r.author), r.choice && say(r.choice), r.grant && say(r.grant),
-        ...r.retained.flatMap(g => [ui("permissions.retained"), g.door, g.session, g.reason]),
-        r.revocations.length ? ui("permissions.revoked") : "", r.text);
-    });
+  const receipts = store.receipts().filter(r => {
+    const c = r.card;
+    return matches("#" + c.seq, c.kind, say(c.action), c.session, c.role, c.input, ...c.doors, say(r.outcome),
+      r.author && say(r.author), r.choice && say(r.choice), r.grant && say(r.grant),
+      ...r.retained.flatMap(g => [ui("permissions.retained"), g.door, g.session, g.reason]),
+      r.revocations.length ? ui("permissions.revoked") : "", r.text);
+  });
   return <>
     <Text tone="muted">{ui("permissions.allScopes")}</Text>
     {!receipts.length && <Paragraph tone="soft">{ui(query ? "noResults" : "permissions.emptyHistory")}</Paragraph>}

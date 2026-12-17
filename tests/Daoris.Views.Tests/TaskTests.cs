@@ -21,7 +21,7 @@ public sealed class TaskTests
         var initial = Plan().Index!;
         fold(new("task.waiting@1", "second") { Body = """["first"]""" });
         var changed = Plan().Index!;
-        Assert.NotNull(changed.Tasks.Single(t => t.Id == "task/second").Wait);
+        Assert.Equal("task/first", Assert.Single(changed.Tasks.Single(t => t.Id == "task/second").Blockers).Target);
         Assert.NotEqual(initial.Stamp, changed.Stamp);
         Assert.Equal("inspect.stalePlan", Plan(initial.Stamp).Refusal?.Words.Key);
         var child = views.Paint()!.Upsert.Single(r => r.Id == "task/second");

@@ -9,7 +9,7 @@ import { Requirements, TaskActions } from "../molecules/task.tsx";
 import { Box } from "../atoms/box.tsx";
 import { Heading, Paragraph, Text } from "../atoms/text.tsx";
 import { Time } from "../atoms/time.tsx";
-import { Fold, Wait } from "../molecules/facts.tsx";
+import { Fold } from "../molecules/facts.tsx";
 import { Delivery } from "../molecules/delivery.tsx";
 import { Impact } from "./dependencies.tsx";
 
@@ -40,8 +40,6 @@ export function Board({ board, store }: { board: Row; store: Store }) {
         <Text tone="muted">{task.branch}</Text>
         {!task.holder && detail && <Text>{say(detail)}</Text>}
         {task.requirements && <Text tone="muted">{ui("tasks.total", { passed: String(task.passed), total: String(task.requirements.length) })}</Text>}
-        {!task.predecessor && task.after && <Text tone="muted">{say(task.after)}</Text>}
-        {!task.blockers?.length && <Wait row={row} />}
         {task.notes[0]?.action && <Text tone="strong">{say(task.notes[0].action)}</Text>}
         {task.notes.length > 0 && <Text tone="caption">{ui("notes")} {task.noteCount}</Text>}
       </>}>

@@ -110,21 +110,24 @@ type Props = { row: Row; link: Link; store: Store };
 function History({ row, link, store }: Props) {
   const { actions } = store;
   const page = actions.history(row.id);
+  const { bookmark, revision } = row.task!;
+  // The watch can deliver the visit before or after the reply.
+  const visit = page && page.start === bookmark?.start ? bookmark : undefined;
   const operation = actions.operation(row.id, "record");
   const busy = actions.busy(row.id, "record");
   const controls = useRef<HTMLElement>(null);
-  const read = (direction: "refresh" | "back" | "next") => {
+  const read = (cursor?: string) => {
     controls.current?.focus();
-    void actions.readRecord(row, direction);
+    void actions.readRecord(row, cursor);
   };
   return <Fold summary={<Text tone="strong">{ui("views.record.history")}</Text>}
-    onToggle={open => { if (open && !page && !operation) void actions.readRecord(row); }}>
+    onToggle={open => { if (open && !page && !operation) void actions.readRecord(row, bookmark?.start); }}>
     <Box layout="stack" region="timeline">
       <Box layout="toolbar" reference={controls} tabIndex={-1} label={ui("views.record.history")} role="group">
-        <Button disabled={busy} onClick={() => read("refresh")}>{ui("press.refresh")}</Button>
-        {page && page.cursors.length > 1 && <Button disabled={busy} onClick={() => read("back")}>{ui("map.previous")}</Button>}
-        {page?.cursor && <Button disabled={busy} onClick={() => read("next")}>{ui("tasks.continue")}</Button>}
-        {page && page.revision !== row.task!.revision && <Text tone="warning">{ui("tasks.newer")}</Text>}
+        <Button disabled={busy} onClick={() => read()}>{ui("press.refresh")}</Button>
+        {visit?.previous && <Button disabled={busy} onClick={() => read(visit.previous)}>{ui("map.previous")}</Button>}
+        {page?.cursor && <Button disabled={busy || !visit} onClick={() => read(page.cursor)}>{ui("tasks.continue")}</Button>}
+        {visit && visit.revision !== revision && <Text tone="warning">{ui("tasks.newer")}</Text>}
       </Box>
       <OperationFeedback actions={actions} operation={operation} />
       {page && (page.entries.length ? <Timeline label={ui("views.record.history")} items={page.entries.map(event => ({

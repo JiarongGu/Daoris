@@ -3,7 +3,7 @@ using Daoris.Runtime;
 
 namespace Daoris.Views;
 
-public sealed record PlanTask(string Id, long Version, string Title, Words State, Words? Wait, int Depth);
+public sealed record PlanTask(string Id, long Version, string Title, Words State, IReadOnlyList<BoardBlocker> Blockers, int Depth);
 public sealed record PaneIndex(IReadOnlyList<PlanTask> Tasks, IReadOnlyList<PlanStep> Steps,
     IReadOnlyList<SessionArtifact> Artifacts, int? Next, string Stamp);
 
@@ -18,7 +18,8 @@ public sealed record PaneView(SessionFact.Requested Source, string? Destination 
         var plan = new List<PlanTask>();
         void Add(Row item, int depth)
         {
-            plan.Add(new(item.Id, item.Version, item.Text!, item.State!, item.Wait, depth));
+            var waits = item.Task!.Blockers.Where(b => b.Target is { } id && rows.ContainsKey(id));
+            plan.Add(new(item.Id, item.Version, item.Text!, item.State!, [.. waits], depth));
             foreach (var child in item.Children) Add(rows[child], depth + 1);
         }
         if (root is not null) Add(root, 0);

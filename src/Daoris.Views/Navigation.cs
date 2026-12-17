@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Daoris.Configuration;
 using Daoris.Kernel;
 using Daoris.Runtime;
@@ -39,8 +40,11 @@ public sealed record SessionNavigation(long Position = 0, long Seen = 0, long? C
 
 /// <summary>Only Records interprets a cursor. Visiting an earlier page pops the
 /// pages after it. A fresh read replaces the whole trail.</summary>
-public sealed record HistoryBookmark(long Revision, IReadOnlyList<string> Cursors, int? Limit)
+public sealed record HistoryBookmark(long Revision, [property: JsonIgnore] IReadOnlyList<string> Cursors, int? Limit)
 {
+    public string Start => Cursors[^1];
+    public string? Previous => Cursors.Count > 1 ? Cursors[^2] : null;
+
     public static Message Visit(PressRequest press, BoardPage page)
     {
         var visit = new RecordVisit(page.Start, press.Field("cursor") is null, press.Value("limit")?.GetInt32());

@@ -117,7 +117,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
   const entry = (kind: string, text: string, n: number) => row("entry/" + n, "entry", {
     text, words: { key: "views.entry." + kind }, evidence: { seq: n, entry: { n, kind, text, pinned: false } },
   });
-  let retries = 0, groupBy = "attention", revision = 18;
+  let retries = 0, groupBy = "attention", revision = 18, seq = 1;
   const store = new Store(async ({ place, tail }): Promise<OpenReply> => {
     if (!status.ready) return { status, refusal: { words: { key: "views.replaying" } } };
     if (state === "restart" && tail) {
@@ -281,7 +281,6 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
                 verdict: { key: "views.review.fix" }, findings: "请保留第 3 行的日期。", fallback: true } },
           ] } }),
         row("task/3", "task", { text: "整理花园笔记 (#3)", state: { key: "views.task.waiting" },
-          wait: { key: "views.task.wait", args: { tasks: "Soil readings (#4)" } },
           task: { ...task, brief: "请保留温室记录。", predecessor: "task/4",
             blockers: [{ words: { key: "tasks.wait.task" }, target: "task/4" }],
             after: { key: "views.task.after", args: { task: "Soil readings (#4)" } } } }),
@@ -303,7 +302,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     }
     for (const receipt of selected ? receipts.filter(r => r.card.session === session) : receipts.slice(0, 1))
       rows.push(row("receipt/" + receipt.card.seq, "receipt", { receipt, evidence: { seq: receipt.card.seq } }));
-    return { status, snapshot: { place, seq: 1, rows } };
+    return { status, snapshot: { place, seq, rows } };
   }, frame, async () => ({
     fill: 127, limit, waiting: [], entries: [{ n: 2, source: "brief", words: { key: "views.entry.brief" }, text: active.text!, size: 17 }],
   }), async ({ row, version, verb, payload }): Promise<PressReply> => {
@@ -316,7 +315,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
       if (mode === "plan") return { ...ok, index: {
         stamp: "plan/7", artifacts: [],
         steps: [{ text: "Check the planting dates", status: "completed" }, { text: "Update the calendar", status: "inProgress" }],
-        tasks: [{ id: "task/2", version: 1, title: "Review the changes", depth: 0, state: { key: "views.task.working" } }],
+        tasks: [{ id: "task/2", version: 1, title: "Review the changes", depth: 0, blockers: [], state: { key: "views.task.working" } }],
       } };
       if (mode === "index") return { ...ok, index: {
         stamp: "artifacts/7", steps: [], tasks: [],
@@ -338,6 +337,11 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     if (verb === "impact") return { ...ok, impact: { affected: ["garden", "seeds"], coverage: { key: "map.analysed" } } };
     if (verb === "record") {
       const cursor = (payload as { cursor?: string }).cursor;
+      const current = store.read().rows.get(row)!;
+      const bookmark = { revision: version, start: cursor ?? "opening",
+        previous: cursor === "second" ? "first" : cursor === "first" ? "opening" : undefined };
+      store.receive({ stream: status.stream, change: { seq: ++seq, remove: [],
+        upsert: [{ ...current, version: current.version + 1, task: { ...current.task!, bookmark } }] } });
       if (cursor === "first") return { ...ok, history: { start: cursor, entries: [], cursor: "second" } };
       if (cursor === "second") return { ...ok, history: { start: cursor, entries: [
         { seq: 27, at, state: { key: "views.task.checking" }, pin, landing: proof },

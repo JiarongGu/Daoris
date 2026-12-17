@@ -279,7 +279,8 @@ window never expands it. Permissions, All, Roles and Edit file use the same draf
 displayed revision and disk hash. This applies the [Orca revision check](../entries/orca-index.md#permissions-asks-and-approvals)
 to edits across scopes. Daoris keeps its own gate and scoped standing approvals.
 Views keeps exact schema numbers through edits and joins [grant evidence](39-configuration.md#what-the-record-shows)
-to the existing [receipts](46-thin-window.md#permission-answers).
+to the existing [receipts](46-thin-window.md#permission-answers). Home, sessions and permission
+history all take their receipts in ending order from the [store](../../src/Daoris.Page/src/core/store.ts).
 
 The [gallery](../../src/Daoris.Page/src/gallery/frames.ts) shows `settings-permissions`,
 `settings-grants` and `settings-history` in all five frames. The [interaction check](../../src/Daoris.Page/src/gallery/interactions.ts)
@@ -310,7 +311,8 @@ The [board](../../src/Daoris.Work/Controls.cs) supplies available acts and the s
 Work accepts for a split or a named wait. It shows when helpers still hold the checkout.
 Views links unanswered cards and uses the [session header](../../src/Daoris.Views/SessionHeader.cs)
 for the holder's wait, including exit and capacity updates between task facts.
-Page draws these links with the [treegrid](../../src/Daoris.Page/src/atoms/treegrid.tsx).
+The [treegrid](../../src/Daoris.Page/src/atoms/treegrid.tsx) and the session plan follow the same
+task links from Work's blockers, including waits changed while a session is quiet.
 Apply the [revision check](../entries/orca-index.md#permissions-asks-and-approvals) to the selected
 tree in Work. Its ordered facts already supply both the revision and the result. The
 [steering rules](49-layer-5.md#splits-waits-and-steering) explain how an interrupted writer restarts.
@@ -340,8 +342,10 @@ compact layout, with no animation or keyboard shortcuts of their own. The task k
 navigation outside the controls. Use [expandable evidence](../entries/orca-index.md#sessions-feeds-and-in-chat-switching)
 to keep the task summary short. The [record reader](49-layer-5.md#reading-the-record) already
 fixes the upper boundary and supplies both the current and next cursors. On each successful
-page read, Host records the visit with the window's navigation edits. Views restores the
-cursor trail, page size and original task revision after restart. Opening history reads the
+page read, Host records the visit with the window's navigation edits. Views alone folds the visits
+into a cursor trail and restores it on restart. It gives Page the current and previous addresses,
+page size and original task revision. Page pairs each reply with its matching visit before
+enabling navigation. Opening history reads the
 saved page again through Records. Previous can reach the original first page even if new
 events arrived while the window was closed. Refresh starts a new trail.
 

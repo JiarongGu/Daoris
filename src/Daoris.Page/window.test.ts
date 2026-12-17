@@ -100,42 +100,25 @@ test("opening and staffing use separate keys and a refused claim leaves the open
   assert.equal(actions.operation("task/42", "claim")?.reply?.refusal?.text, "no account");
 });
 
-test("an empty record page continues under a fresh key and a lost reply retries that same cursor", async () => {
+test("history reopens the bookmarked page and retries its empty continuation with the same key until refresh", async () => {
   const calls: PressRequest[] = [];
   const actions = new Actions(async request => {
     calls.push(request);
     if (calls.length === 2) throw Error("lost");
-    return { retryable: false, history: request.payload.cursor !== "opaque" ? { start: "first", entries: [], cursor: "opaque" }
-      : { start: "opaque", entries: [{ seq: 8, at, state: { key: "views.task.working" } }] } };
-  }, () => assert.fail());
-  const task = row("task/a", "task", { task: { repository: "garden", revision: 9 } });
-  await actions.readRecord(task);
-  await actions.readRecord(task);
-  assert.equal(actions.history(task.id)?.cursor, "opaque");
-  await actions.retry(calls[1].operationId);
-  assert.notEqual(calls[0].operationId, calls[1].operationId);
-  assert.deepEqual(calls[1].payload, { repository: "garden", cursor: "opaque" });
-  assert.deepEqual(calls[1], calls[2]);
-  assert.equal(actions.history(task.id)?.cursor, undefined);
-  assert.equal(actions.history(task.id)?.entries[0].seq, 8);
-  await actions.readRecord(task, "back");
-  assert.equal(actions.history(task.id)?.cursor, "opaque");
-  assert.equal(calls[3].payload.cursor, "first", "going back to the first page must keep the original boundary");
-});
-
-test("after desktop restart the history fold restores the visible page, earlier cursors and original revision until refresh", async () => {
-  const calls: PressRequest[] = [];
-  const actions = new Actions(async request => {
-    calls.push(request);
-    return { retryable: false, history: { entries: [], start: request.payload.cursor ?? "fresh", cursor: "next" } };
+    return { retryable: false, history: { start: request.payload.cursor ?? "fresh", entries: [], cursor: "next" } };
   }, () => assert.fail());
   const task = row("task/a", "task", { task: { repository: "garden", revision: 14,
-    bookmark: { revision: 9, cursors: ["start", "middle"] } } });
+    bookmark: { revision: 9, start: "middle", previous: "start", limit: 2 } } });
+  await actions.readRecord(task, task.task.bookmark.start);
+  await actions.readRecord(task, actions.history(task.id)?.cursor);
+  assert.equal(actions.history(task.id)?.start, "middle");
+  await actions.retry(calls[1].operationId);
+  assert.notEqual(calls[0].operationId, calls[1].operationId);
+  assert.deepEqual(calls[1], calls[2]);
+  assert.equal(actions.history(task.id)?.start, "next");
   await actions.readRecord(task);
-  await actions.readRecord(task, "back");
-  await actions.readRecord(task);
-  await actions.readRecord(task, "refresh");
-  assert.deepEqual(calls.map(c => [c.version, c.payload.cursor]), [[9, "middle"], [9, "start"], [9, "next"], [14, undefined]]);
+  assert.deepEqual(calls.map(c => [c.version, c.payload.cursor, c.payload.limit]),
+    [[9, "middle", 2], [9, "next", 2], [9, "next", 2], [14, undefined, undefined]]);
 });
 
 test("a failed requirements preview keeps its recovery controls while a different line gets its own preview", async () => {
@@ -1270,15 +1253,16 @@ for (const lang of ["en", "zh-Hans"]) {
     const notes = ["redirect", "stop"].map((action, index) => ({ author: { key: "views.entry.message" },
       action: { key: "views.task." + action }, text: index ? "" : "Keep {dates} 原样" }));
     const rows = [row("sessions", "list"), row("place/home", "page"), row("board", "board", { children: ["a"] }),
-      row("a", "task", { text: "Garden", task, children: ["c", "b"] }),
-      row("b", "task", { text: "Water", task: { ...task, notes, after: { key: "views.task.after", args: { task: "Sow" } } },
-        state: { key: "views.task.waiting" }, wait: { key: "views.task.wait", args: { tasks: "Sow" } } }),
-      row("c", "task", { text: "Sow", task })];
+      row("a", "task", { text: "Garden", task, children: ["task/c", "b"] }),
+      row("b", "task", { text: "Water", task: { ...task, notes, predecessor: "task/c",
+        after: { key: "views.task.after", args: { task: "Sow" } }, blockers: [{ words: { key: "tasks.wait.task" }, target: "task/c" }] },
+        state: { key: "views.task.waiting" } }),
+      row("task/c", "task", { text: "Sow", task })];
     const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows } }), f => f(), context);
     await store.open({ place: "home" });
     const home = await render(store, lang);
-    assert.match(home, zh ? /Garden.*Sow.*等待中.*Water.*排在.*Sow.*等待.*Sow.*调整方向.*你.*Keep \{dates\} 原样.*请求停止/s
-      : /Garden.*Sow.*Waiting.*Water.*After Sow.*Waiting for Sow.*Redirect.*You.*Keep \{dates\} 原样.*Stop requested/s);
+    assert.match(home, zh ? /Garden.*Sow.*等待中.*Water.*调整方向.*你.*Keep \{dates\} 原样.*请求停止.*排在.*Sow.*正在等待.*Sow/s
+      : /Garden.*Sow.*Waiting.*Water.*Redirect.*You.*Keep \{dates\} 原样.*Stop requested.*After Sow.*Waiting for Sow/s);
   });
 
   test(lang + " transcript paints a burst once, replaces it in place and reopens a longer tail across a gap", async () => {

@@ -33,14 +33,15 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
         await Quit();
         window = await Open();
         var bookmark = window.Open(new("home")).Snapshot!.Rows.Single(r => r.Id == row).Task!.Bookmark!;
-        Assert.Equal([first.Start, second.Start], bookmark.Cursors);
-        var next = await Page(bookmark.Cursors[^1], bookmark.Limit);
+        Assert.Equal((first.Start, second.Start, 1), (bookmark.Previous, bookmark.Start, bookmark.Limit));
+        var next = await Page(bookmark.Start, bookmark.Limit);
         Assert.Equivalent(second, next, strict: true);
         Assert.Equal("kept", Assert.Single(next.Entries).Note!.Text);
         var tail = await Page(next.Cursor, bookmark.Limit);
         Assert.Equal("last", Assert.Single(tail.Entries).Note!.Text);
         Assert.Null(tail.Cursor);
-        Assert.Equivalent(first, await Page(bookmark.Cursors[0], bookmark.Limit), strict: true);
+        Assert.Equivalent(first, await Page(bookmark.Previous, bookmark.Limit), strict: true);
+        await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row && r.Task?.Bookmark is { Previous: null } b && b.Start == first.Start));
         await Press(window, row, "status", new { status = "abandoned" });
         var query = new { repository = "lib", title = "Repair", role = "editor" };
         var opened = await Press(window, row, "retrospective", query, "review");

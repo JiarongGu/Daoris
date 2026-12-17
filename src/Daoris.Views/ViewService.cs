@@ -274,18 +274,15 @@ public sealed class ViewService : IDisposable
             retrospectives[source] = [id, .. retrospectives.GetValueOrDefault(source) ?? []];
         if (task.Holder is { } session) assignments[$"session/{session}"] = id;
         string Name(string key) => $"{board[key].Title} (#{key})";
-        var wait = task.WaitingFor.IsEmpty ? null : new Words("views.task.wait", new Dictionary<string, string>
-            { ["tasks"] = string.Join(" · ", task.WaitingFor.Select(Name)) });
         PutTask(new(id, "task", position, new("views.board"), prior?.Since ?? at, at, new(fact.Seq, fact.Message.Re))
         {
             Children = prior?.Children ?? [],
             Text = Name(task.Id),
             State = new($"views.task.{task.DisplayState}"),
             Detail = task.Holder is { } holder ? Words.Author(Entry.Message, RuntimeProtocol.SessionPrefix + holder) : null,
-            Wait = wait,
             Task = BoardTask.Of(task,
                 task.After is { } after ? new("views.task.after", new Dictionary<string, string> { ["task"] = Name(after) }) : null)
-                with { Bookmark = prior?.Task?.Bookmark },
+                with { Bookmark = prior?.Task?.Bookmark, Blockers = Blockers(task) },
         });
         RefreshControls(task);
     }
@@ -308,13 +305,18 @@ public sealed class ViewService : IDisposable
         }
     }
 
+    BoardBlocker[] Blockers(BoardItem item)
+    {
+        var header = item.LastSession is { } id ? headers.GetValueOrDefault(id) : null;
+        return Board.Blockers(item, header?.Row.Evidence.Close?.Failed)
+            .Select(b => new BoardBlocker(new(b.Key), b.Target, b.Text, null))
+            .Concat(header is not null && item.Holder is not null ? header.Blockers(receipts.OpenFor(header.Current.Id)) : []).ToArray();
+    }
+
     Row WithControls(Row row)
     {
         var item = board[row.Id[5..]];
-        var header = item.LastSession is { } id ? headers.GetValueOrDefault(id) : null;
-        var blockers = Board.Blockers(item, header?.Row.Evidence.Close?.Failed)
-            .Select(b => new BoardBlocker(new(b.Key), b.Target, b.Text, null))
-            .Concat(header is not null && item.Holder is not null ? header.Blockers(receipts.OpenFor(header.Current.Id)) : []).ToArray();
+        var blockers = Blockers(item);
         var targets = board.Targets(item);
         var task = row.Task!;
         var reviews = retrospectives.GetValueOrDefault(item.Id) ?? task.Retrospectives;
