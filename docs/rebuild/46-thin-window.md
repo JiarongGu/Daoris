@@ -24,8 +24,10 @@ defaults to five minutes.
    and window state. A second launch activates the first window. Following
    [Orca's profile lock](../entries/orca-index.md#instance-and-profile-locks), hold `host.lock`
    before opening `record.db` and across the gap between stores.
-2. **Store compatibility.** Record version 23 adds requirements, pause and resume to Work's
-   stored request group and records the initial waits of split children. Version 22 added the grants retained by live sessions after
+2. **Store compatibility.** Record version 24 adds `act.land@1` to Work's stored request group.
+   Delivery records the expected commit on resubmission, the checks behind fixes and the landing
+   proof method. Version 23 added requirements, pause and resume to Work's stored request group
+   and recorded the initial waits of split children. Version 22 added the grants retained by live sessions after
    failed switches and the change that clears each failure. Version 21 records the asking role, the answer's author
    and the approved declarations at load and on grant changes. Version 20 added the account fingerprint to runs and waits
    and the driver's blocking verdict to quota reports. Version 19 added `config.read@1` to the stored
@@ -128,8 +130,8 @@ timeout or refusal needs another open before changes can apply. Coalesce renders
 |---|---|
 | Dependencies | On Home expand a registered repository for paged uses, users, unmatched consumes, ambiguous candidates and coverage. Distinguish pending and failed reads from zero counts. Disclose each edge for pages of locations, freshness and correction history. Refresh, add, pin, reject and restore through [Map](49-layer-5.md#map). The gallery's `dependencies` fixture shows both languages and the narrow layout. |
 | Task | Home folds Work and Delivery facts into one board across repositories. A change brings the tree to the front. Children stay beneath their parent in split order. Titles show the same task ids as predecessor and wait labels. Each row names its repository, role, status and holding session. Expand for the brief, candidate commit, landings, requirements in declaration order, attributed notes and steering. Give each role scope its own row. Translate states, verdicts and the single-family explanation. Preserve check names, roles, scopes, output, findings and diagnostics verbatim. Expand a reading for the reader session, model, effort, family and findings. With automatic landing off, passing checks leave the task Ready to land. |
-| Task history | Expand the record within a task for dated changes, newest first, including evidence from previous candidates. [Retrospectives](49-layer-5.md#running-a-retrospective) carry a translated label on an ordinary task. Their brief gives the source query. |
-| Landing | Within the task, show each attempt newest first. Translate waiting, running, stopped, referral to the person and the three proof outcomes. Name the destination. Expand for the candidate, observed destination head, checked tree, paths and diagnostic. A fix keeps the previous proof visible. A proven landing settles as Done when Copies accepts the return. |
+| Task history | Expand the record to page through dated changes in admission order, including evidence from replaced candidates. Follow a [retrospective](49-layer-5.md#running-a-retrospective) to its proposal task and back to the source. Its brief gives the source query. |
+| Landing | Show the latest attempt and keep earlier attempts in history. Translate waiting, running, stopped, referral and proof outcomes. Name the destination. Expand for the candidate, observed destination head, checked tree, paths, diagnostic and proof by ancestry or equivalent content. A proven landing settles as Done when Copies accepts the return. |
 | Session | Display name, brief, folder, parent, state, latest entry, navigation preferences, read position and inputs beyond the tail. Ignore shortened copies made by compaction. A work run updates the cast. A summary leaves it alone. |
 | Attempt and run | Effective hashes on [opening](41-runtime.md#following-one-session), cast, pin, launch and exit. A work run keeps its last turn's fill across close. It shows the opening estimate when no measurement matches the model, after compaction or when a turn ends without a fresh fill. A directly opened helper has no separate hashes. A move shows the combined settings. Parking clears the resident opening from the header. |
 | Turn | Requested cast and [observed provider, model, effort and usage](45-codex-driver.md#reading-the-stream). Missing observations read *Unreported*. |
@@ -158,8 +160,9 @@ Only the window entry carries root. The page names no actor. Agents publish thro
 The page keeps operations by id. A row displays feedback while the runtime judges the call.
 Success or a non-retryable refusal settles the operation. Remove finished feedback when the
 row advances or disappears. Settings keeps save feedback across a reload until the next edit.
-[Task controls](51-surface.md#task-controls-slice-5) keep the result until the next act on that task,
-including a refusal that arrives after the board has changed.
+[Task controls](51-surface.md#task-controls-slice-5) keep the result until the next edit or act
+on that task, including a refusal that arrives after the board has changed. Reading history
+keeps its own result.
 A missing row or control leaves an unresolved operation intact.
 The page waits up to 30 seconds per call except when choosing a folder.
 A timeout or retryable failure leaves the result
@@ -270,5 +273,5 @@ Run `npm run dev` in `src/Daoris.Page` for the [gallery](http://localhost:3920/g
 `npm run capture` refreshes both languages, both themes and the narrow frame under
 `_fixtures/gallery/captures/`. See [first use and the slice record](48-first-use.md).
 Settings has a scoped editor with [Accounts and Roles](51-surface.md#accounts-and-roles-slice-3)
-and [Permissions and history](51-surface.md#permissions-and-history-slice-4). Layer 5 shows program checks
-and role readings on the task alongside landing proofs and the task's history.
+and [Permissions and history](51-surface.md#permissions-and-history-slice-4). Tasks show
+[delivery evidence](51-surface.md#delivery-evidence-slice-6), Map's selection and paged history.

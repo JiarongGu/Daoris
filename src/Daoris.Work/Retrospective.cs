@@ -45,11 +45,13 @@ public sealed partial class WorkService
             opening, new(Staffing, id) { Text = "retrospective" });
     }
 
+    public static string ProposalId(BoardItem review) => review.Id + ".proposal";
+
     // Finish reading and incur the writer's obligation together. Replay can find
     // either the outstanding hand-back or the new task, never both.
     Task HandOffAsync(BoardItem review, string proposal)
     {
-        var id = review.Id + ".proposal";
+        var id = ProposalId(review);
         var brief = $"""
             Implement the proposal from retrospective {review.Id} in this repository's documents, rules or backlog.
             Commit in this task's checkout, report done through status for checks and review, then hand_back.

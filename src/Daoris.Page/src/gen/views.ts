@@ -41,6 +41,7 @@ export interface PressRequest {
 export interface PressReply {
   casting?: CastVerdict[];
   folder?: string;
+  history?: BoardPage;
   inForce?: boolean;
   inherited?: InheritedChecks;
   outcome?: Words;
@@ -97,6 +98,11 @@ export interface CastVerdict {
   problem?: string;
   saveProblem?: string;
   scopedPhases?: Record<string, AccountPhase>;
+}
+
+export interface BoardPage {
+  cursor?: string;
+  entries: BoardEvent[];
 }
 
 export interface InheritedChecks {
@@ -216,6 +222,22 @@ export interface ModelChoice {
 
 export type AccountPhase = "unchecked" | "signedOut" | "signingIn" | "signedIn" | "expired" | "limited";
 
+export interface BoardEvent {
+  at: string;
+  author?: Words;
+  checks?: BoardCheck[];
+  claim?: number;
+  fix?: FixAttempt;
+  landing?: BoardLanding;
+  note?: BoardNote;
+  outcome?: Words;
+  pin?: TaskPin;
+  seq: number;
+  session?: string;
+  state: Words;
+  waitingFor?: string[];
+}
+
 export interface Check {
   minutes: number;
   name: string;
@@ -317,6 +339,7 @@ export interface Dependency {
   edge: EdgeKey;
   freshness: Words;
   history: Decision[];
+  id: string;
   locationPage: number;
   locationPages: number;
   provided: Location[];
@@ -439,23 +462,33 @@ export interface Repository {
 export type SessionSection = "needsYou" | "active" | "earlier";
 
 export interface BoardTask {
+  affected: string[];
   after?: Words;
   blockers: BoardBlocker[];
   branch: string;
   brief: string;
-  commit?: string;
+  coverage: Words;
+  fix?: FixAttempt;
   folder: string;
-  history?: BoardEvent[];
+  hold?: Words;
   holder?: string;
+  impact?: BoardImpact;
   landings?: BoardLanding[];
+  noteCount: number;
   notes: BoardNote[];
+  outcome?: Words;
   passed: number;
+  pin?: TaskPin;
   predecessor?: string;
+  previous?: TaskPin;
+  proposal?: string;
   repository: string;
   requirements?: BoardCheck[];
   retrospective?: Words;
+  retrospectives: string[];
   revision: number;
   role: string;
+  source?: string;
   steering: Steer[];
   targets: string[];
   workspace?: string;
@@ -464,6 +497,54 @@ export interface BoardTask {
 export interface Declaration {
   is: DoorIs;
   kind: string;
+}
+
+export interface BoardCheck {
+  commit: string;
+  name: string;
+  output?: string;
+  reason?: string;
+  review?: BoardReview;
+  role?: string;
+  round: number;
+  run?: string;
+  scope?: string;
+  state: Words;
+  tree: string;
+}
+
+export interface FixAttempt {
+  before: TaskPin;
+  checks: Check[];
+  session?: string;
+  submitted?: TaskPin;
+}
+
+export interface BoardLanding {
+  commit: string;
+  head: string;
+  line: string;
+  paths: string[];
+  proof?: Words;
+  reason?: string;
+  state: Words;
+  tree: string;
+}
+
+export interface BoardNote {
+  action?: Words;
+  author: Words;
+  text: string;
+}
+
+export interface TaskPin {
+  command?: string;
+  commit: string;
+  head: string;
+  hold?: string;
+  merged: boolean;
+  seq: number;
+  tree: string;
 }
 
 export interface PluginTool {
@@ -764,43 +845,12 @@ export interface BoardBlocker {
   words: Words;
 }
 
-export interface BoardEvent {
-  at: string;
-  author?: Words;
-  checks?: BoardCheck[];
-  commit?: string;
-  landing?: BoardLanding;
-  note?: BoardNote;
-  outcome?: Words;
-  seq: number;
-  session?: Words;
-  state: Words;
-  wait?: Words;
-}
-
-export interface BoardLanding {
-  commit: string;
-  head: string;
-  line: string;
-  paths: string[];
-  reason?: string;
-  state: Words;
-  tree: string;
-}
-
-export interface BoardNote {
-  action?: Words;
-  author: Words;
-  text: string;
-}
-
-export interface BoardCheck {
-  detail?: string;
-  name: string;
-  review?: BoardReview;
-  role?: string;
-  scope?: string;
-  state: Words;
+export interface BoardImpact {
+  affected: string[];
+  coverage: Covered;
+  edges: Dependency[];
+  page: number;
+  pages: number;
 }
 
 export interface Steer {
@@ -810,6 +860,19 @@ export interface Steer {
 }
 
 export type DoorIs = "tool" | "mcp" | "plugin" | "own";
+
+export interface BoardReview {
+  effort?: string;
+  fallback: boolean;
+  family: string;
+  findings: string;
+  model: string;
+  patch: string;
+  provider: string;
+  revision: string;
+  session: string;
+  verdict: Words;
+}
 
 export type Cell = "refused" | "ask" | "allow";
 
@@ -934,17 +997,6 @@ export interface UsageWindow {
   at: string;
   percent: boolean;
   quota: Quota;
-}
-
-export interface BoardReview {
-  effort?: string;
-  fallback: boolean;
-  family: string;
-  findings: string;
-  model: string;
-  provider: string;
-  session: string;
-  verdict: Words;
 }
 
 export type ActEnd = "done" | "refused" | "cancelled";

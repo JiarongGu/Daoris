@@ -33,6 +33,7 @@ public sealed class ViewService : IDisposable
     readonly Board board = new();
     readonly MapRows map = new();
     readonly Dictionary<string, Row> tasks = [];
+    readonly Dictionary<string, IReadOnlyList<string>> retrospectives = [];
     readonly Dictionary<string, string> assignments = [];
     Row? settings;
     string? revision;
@@ -218,10 +219,12 @@ public sealed class ViewService : IDisposable
 
     void ApplyTask(Stored fact)
     {
-        var entry = TaskHistory.Apply(board, fact);
-        var task = board[fact.Message.Subject];
+        var task = board.Fold(fact.Message, fact.Seq);
+        if (task.Version != fact.Seq) return;
         var id = $"task/{task.Id}";
         var prior = tasks.GetValueOrDefault(id);
+        if (prior is null && task.Retrospective?.Task is { } source)
+            retrospectives[source] = [id, .. retrospectives.GetValueOrDefault(source) ?? []];
         if (task.Holder is { } session) assignments[$"session/{session}"] = id;
         string Name(string key) => $"{board[key].Title} (#{key})";
         var wait = task.WaitingFor.IsEmpty ? null : new Words("views.task.wait", new Dictionary<string, string>
@@ -234,8 +237,7 @@ public sealed class ViewService : IDisposable
             Detail = task.Holder is { } holder ? Words.Author(Entry.Message, RuntimeProtocol.SessionPrefix + holder) : null,
             Wait = wait,
             Task = BoardTask.Of(task,
-                task.After is { } after ? new("views.task.after", new Dictionary<string, string> { ["task"] = Name(after) }) : null,
-                wait, prior?.Task, entry),
+                task.After is { } after ? new("views.task.after", new Dictionary<string, string> { ["task"] = Name(after) }) : null),
         };
         RefreshControls(task);
     }
@@ -267,11 +269,16 @@ public sealed class ViewService : IDisposable
             .Concat(header is not null && item.Holder is not null ? header.Blockers(receipts.OpenFor(header.Current.Id)) : []).ToArray();
         var targets = board.Targets(item);
         var task = row.Task!;
+        var reviews = retrospectives.GetValueOrDefault(item.Id) ?? task.Retrospectives;
+        var proposal = item.Retrospective is null ? null : tasks.GetValueOrDefault($"task/{WorkService.ProposalId(item)}")?.Id;
+        var impact = map.Impact(item, task.Impact);
         string[] actions = [.. board.Actions(item), .. task.Steering.Select(s => s.Action)];
-        if (row.Acts.SequenceEqual(actions) && task.Blockers.SequenceEqual(blockers) && task.Targets.SequenceEqual(targets)) return row;
+        if (task.Retrospectives == reviews && task.Proposal == proposal && impact == task.Impact && row.Acts.SequenceEqual(actions) &&
+            task.Blockers.SequenceEqual(blockers) && task.Targets.SequenceEqual(targets)) return row;
         return tasks[row.Id] = row with
         {
-            Version = TaskVersion(row.Id), Task = task with { Blockers = blockers, Targets = targets },
+            Version = TaskVersion(row.Id), Task = task with
+                { Blockers = blockers, Targets = targets, Proposal = proposal, Retrospectives = reviews, Impact = impact },
             Acts = actions,
         };
     }

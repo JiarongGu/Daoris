@@ -1,0 +1,14 @@
+.timeline { list-style: none; margin: 0; padding: 0; }
+.timeline > li {
+  position: relative; margin-inline-start: var(--space-1); padding: 0 0 var(--space-3) var(--space-4);
+  border-inline-start: 1px solid var(--line);
+}
+.timeline > li::before {
+  content: ""; position: absolute; inset-inline-start: calc(-1 * var(--space-1) - 1px); top: var(--space-1);
+  width: var(--space-2); height: var(--space-2); background: var(--accent); border-radius: var(--radius-pill);
+}
+.output {
+  white-space: pre-wrap; overflow-wrap: anywhere; max-height: calc(14 * var(--leading-body)); overflow: auto;
+  background: var(--sunken); border-radius: var(--radius-control); padding: var(--space-3); margin: 0;
+  font-family: var(--font-code); font-size: var(--text-small); user-select: text;
+}

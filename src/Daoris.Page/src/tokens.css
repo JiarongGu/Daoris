@@ -70,6 +70,7 @@
      and numerals in a Chinese line keep it; under Chinese the punctuation alias leads it, so curly quotes, the ellipsis, the middle dot and
      the em dash are set full width by the Han face. */
   --font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+  --font-code: "Cascadia Mono", Consolas, monospace;
   --text-caption: 0.75rem;
   --text-small: 0.8125rem;
   --text-body: 0.875rem;

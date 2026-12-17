@@ -55,6 +55,12 @@ public sealed partial class DeliveryService
                     return reply is { Commit.Length: > 0, Tree.Length: > 0, Head.Length: > 0 }
                         ? reply : throw new CopyRefusedException("Expected a candidate commit, tree and destination head.");
                 }, ct, n => $"{CopiesService.Candidate}/{Key(n)}");
+                if (source.Expected is { } expected && expected != pin.Commit)
+                {
+                    await ConcludeAsync(job, new("notLanded", source.Line, pin.Commit, pin.Head, pin.Tree, [],
+                        $"Expected {expected}, found {pin.Commit}."), "blocked", $"The task branch moved from {expected} to {pin.Commit}.", ct);
+                    return;
+                }
                 Declaration rules;
                 try { rules = Declaration.Parse(pin.Declaration); }
                 catch (Exception e) when (e is JsonException or DeclarationRefused)
@@ -62,7 +68,7 @@ public sealed partial class DeliveryService
                     await RecordAsync(job, Finished, "blocked", $"daoris.json at {pin.Head}: {e.Message}", ct);
                     return;
                 }
-                candidate = new(pin.Commit, pin.Tree, pin.Head, rules.Checks, rules.Tries, rules.Land, rules.Rules);
+                candidate = new(pin.Commit, pin.Tree, pin.Head, rules.Checks, rules.Tries, rules.Land, rules.Rules, Disabled: rules.Disabled);
                 job.Pin(candidate, (await RecordAsync(job, Pinned, candidate)).Seq);
             }
             if (job.Landing?.State == "running")
@@ -108,8 +114,8 @@ public sealed partial class DeliveryService
         var decision = errors.All(r => r.State == "notRun") ? "blocked" :
             job.Attempt < candidate.Tries ? "fix" : candidate.Replay is null ? "abandoned" : "blocked";
         var findings = $"Attempt {job.Attempt} at {candidate.Commit}\n" + string.Join("\n", errors.Select(Findings));
-        if (candidate.Replay is null) await RecordAsync(job, Finished, decision, findings, ct);
-        else await UnlaunchedAsync(job, decision, findings, ct);
+        if (candidate.Replay is null) await ConcludeAsync(job, null, decision, findings, ct, errors);
+        else await UnlaunchedAsync(job, decision, findings, ct, errors);
         return null;
     }
 

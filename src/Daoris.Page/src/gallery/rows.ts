@@ -7,6 +7,13 @@ export const held = "2026-12-01T12:00:00Z";
 const at = "2026-12-01T11:52:00Z";
 const orchard = { provider: "Orchard", model: "Spring", effort: "high", account: "team" };
 const wait = { key: "state.waiting-for-exit" };
+const earlier = { seq: 11, commit: "b6208def", tree: "697cf3fe", head: "b8d3a14c", merged: false };
+const pin = { seq: 22, commit: "d1ec391e", tree: "b1517cd4", head: "a63021fc", merged: true, command: "ship" };
+const result = { commit: pin.commit, tree: pin.tree, round: 1 };
+const proof = { state: { key: "views.land.landed" }, line: "main", commit: pin.commit, tree: pin.tree,
+  head: "f367b275", paths: [], proof: { key: "views.land.content" } };
+const dates = { name: "dates", run: "check dates", minutes: 10 };
+const fix = { before: earlier, checks: [dates], session: "7", submitted: pin };
 function row(id: string, kind: string, fields: Partial<Row> = {}): Row {
   return { id, kind, words: { key: "views." + kind }, version: 1, children: [], acts: [], at, since: at, evidence: { seq: 9 }, ...fields };
 }
@@ -212,7 +219,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
         ] },
       ] }));
     }
-    if (!selected && state === "dependencies") {
+    if (!selected && (state === "dependencies" || state === "task-output")) {
       const fresh = { key: "map.fresh" };
       const location = { repo: "garden", path: "package.json", line: 8, source: "npm", freshness: fresh, commit: "a12b345", blob: "ab7819f" };
       const coverage = { repo: "garden", analysed: true, excluded: 4, notes: [], readers: { npm: 1 }, unreadable: [], unread: { ".ts": 5 } };
@@ -221,7 +228,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
         row("map/garden", "repository", { text: "garden", acts: ["refresh", "add"], state: { key: "map.analysed" },
           dependencies: { ...list, coverage: { ...coverage, at, commit: location.commit }, uses: ["map/edge"],
             unmatched: [{ surface: { kind: "package", key: "npm/rain" }, location, candidates: [] }] } }),
-        row("map/edge", "dependency", { text: "seeds", acts: ["reject", "restore"], dependency: {
+        row("map/edge", "dependency", { text: "seeds", acts: ["reject", "restore"], dependency: { id: "map/edge",
           edge: { consumer: "garden", provider: "seeds", surface: { kind: "package", key: "npm/seed-kit" } },
           consumed: [location], provided: [{ ...location, repo: "seeds", line: 2, commit: "cef243d" }],
           freshness: fresh, rung: { key: "map.pinned" }, locationPage: 0, locationPages: 1,
@@ -232,38 +239,44 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
         row("map/tools", "repository", { text: "tools", state: { key: "map.pending" }, acts: ["refresh"],
           dependencies: { ...list, coverage: { ...coverage, repo: "tools", analysed: false, readers: {}, excluded: 0, unread: {} } } }));
       const edge = rows.find(item => item.id === "map/edge")!;
-      rows.push({ ...edge, id: "map/reverse", text: "garden" });
+      rows.push({ ...edge, id: "map/reverse", text: "garden", dependency: { ...edge.dependency!, id: "map/reverse" } });
     }
     if (!selected && (state === "board" || state.startsWith("task-"))) {
       const task = { repository: "garden", role: "reviewer", notes: [], branch: "main", folder: "/work/garden",
+        affected: ["garden"], coverage: { key: "map.pending" }, retrospectives: [], noteCount: 0,
         revision: 18, passed: 0, steering: [], blockers: [], targets: [] };
       const splitting = state === "task-split";
       const steering = ["pause", "stop", "redirect"].map(action => ({ action, single: true, count: 5 }));
       const acts = ["note", "split", "wait", ...steering.map(s => s.action)];
-      rows.push(row("map/garden", "repository", { repository: { name: "garden", folder: task.folder, line: task.branch } }));
+      if (state !== "task-output")
+        rows.push(row("map/garden", "repository", { repository: { name: "garden", folder: task.folder, line: task.branch } }));
+      const garden = rows.find(r => r.id === "map/garden")?.dependencies;
+      const impact = garden && { affected: ["garden", "seeds"], coverage: garden.coverage, page: 0, pages: 1,
+        edges: [rows.find(r => r.id === "map/edge")!.dependency!] };
       const holder = { key: "views.entry.session", args: { name: "7" } };
-      rows.push(row("board", "board", { children: ["task/2", "task/1"], words: { key: "views.board", args: { number: "6" } } }),
+      rows.push(row("board", "board", { children: ["task/2", "task/1", "task/1.proposal"], words: { key: "views.board", args: { number: "7" } } }),
         row("task/2", "task", { text: "Planting calendar (#2)", children: ["task/4", "task/3", "task/5", "task/6"],
           acts: splitting ? acts : ["note", "pause", "stop", "redirect"],
           state: { key: splitting ? "views.task.working" : "views.task.waiting" }, detail: holder,
-          task: { ...task, revision, brief: "Check the planting dates against the weather log.", holder: "session/7", steering,
+          task: { ...task, revision, brief: "Check the planting dates against the weather log.", holder: "session/7", steering, noteCount: revision > 18 ? 3 : 2,
             targets: splitting ? ["4", "3", "5", "6", "1"] : [],
             blockers: splitting ? [] : [{ words: { key: "tasks.wait.task" }, target: "task/4" }, { words: { key: "tasks.wait.task" }, target: "task/3" }],
             notes: [...(revision > 18 ? [{ action: { key: "views.task.redirect" }, author: { key: "views.entry.message" }, text: "Check the frost dates." }] : []),
               { action: { key: "views.task.redirect" }, author: { key: "views.entry.message" }, text: "Keep the greenhouse dates." },
               { author: holder, text: "The autumn dates have moved." }] } }),
         row("task/4", "task", { text: "Soil readings (#4)", state: { key: "views.task.checking" },
-          task: { ...task, brief: "Add the latest soil readings to the log.", commit: "d1ec391e", passed: 2,
+          task: { ...task, brief: "Check the soil log against npm/seed-kit.", pin, previous: earlier, fix, impact, passed: 2,
             landings: [{ state: { key: "views.land.unknown" }, line: "main", commit: "b6208def",
               tree: "697cf3fe", head: "b8d3a14c", paths: ["garden/soil.csv"] }], requirements: [
-            { name: "soil", state: { key: "views.check.passed" } },
-            { name: "dates", state: { key: "views.check.failed" }, detail: "Missing date on line 3." },
-            { name: "报表", state: { key: "views.check.running" } },
-            { name: "review", role: "critic", scope: "wide", state: { key: "views.check.passed" },
-              review: { session: "12", provider: "orchard", family: "oak", model: "oak-4", effort: "high",
+            { ...result, name: "soil", run: "check soil", state: { key: "views.check.passed" } },
+            { ...result, ...dates, state: { key: "views.check.failed" }, reason: "check exited 1.",
+              output: "garden/soil.csv:3\n  02 Dec  8.2\n  <date>  7.9\nMissing date on line 3." },
+            { ...result, name: "报表", run: "report", state: { key: "views.check.running" } },
+            { ...result, name: "review", role: "critic", scope: "wide", state: { key: "views.check.passed" },
+              review: { session: "7", provider: "orchard", family: "oak", model: "oak-4", effort: "high", revision: "761a", patch: "ac52",
                 verdict: { key: "views.review.pass" }, findings: "The planting order fits the forecast.", fallback: false } },
-            { name: "review", role: "critic", scope: "close", state: { key: "views.check.failed" },
-              review: { session: "16", provider: "orchard", family: "oak", model: "oak-4",
+            { ...result, name: "review", role: "critic", scope: "close", state: { key: "views.check.failed" },
+              review: { session: "4", provider: "orchard", family: "oak", model: "oak-4", revision: "761a", patch: "ac52",
                 verdict: { key: "views.review.fix" }, findings: "请保留第 3 行的日期。", fallback: true } },
           ] } }),
         row("task/3", "task", { text: "整理花园笔记 (#3)", state: { key: "views.task.waiting" },
@@ -279,15 +292,13 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
           task: { ...task, role: "builder", brief: "Record the harvest.", targets: ["4", "3", "5", "1"], steering: steering.map(s => ({ ...s, count: 1 })),
             blockers: [{ words: { key: "tasks.wait.failed" }, target: "session/1", text: "No account ready for Orchard" }] } }),
         row("task/1", "task", { text: "Irrigation log (#1)", state: { key: "views.task.done" },
-          task: { ...task, brief: "Document the missed readings from last week.", retrospective: { key: "views.record.retrospective" },
-            history: [
-              { seq: 34, at, state: { key: "views.task.done" }, commit: "a613bcde" },
-              { seq: 28, at, state: { key: "views.task.checking" }, commit: "a613bcde",
-                checks: [{ name: "dates", state: { key: "views.check.passed" } }] },
-              { seq: 17, at, state: { key: "views.task.working" }, session: holder },
-            ], landings: [
-            { state: { key: "views.land.landed" }, line: "main", commit: "a613bcde", tree: "70b11865", head: "f367b275", paths: [] },
-          ] } }));
+          task: { ...task, brief: "Review the missed readings from last week.", retrospective: { key: "views.record.retrospective" },
+            proposal: "task/1.proposal" } }),
+        row("task/1.proposal", "task", { text: "Irrigation log (#1.proposal)", state: { key: "views.task.done" },
+          acts: ["note", "retrospective"], task: { ...task, brief: "Document the date format in the irrigation guide.",
+            pin, previous: earlier, landings: [proof], passed: 1, requirements: [
+              { ...result, ...dates, state: { key: "views.check.passed" }, output: "All dates present." },
+            ] } }));
     }
     for (const receipt of selected ? receipts.filter(r => r.card.session === session) : receipts.slice(0, 1))
       rows.push(row("receipt/" + receipt.card.seq, "receipt", { receipt, evidence: { seq: receipt.card.seq } }));
@@ -296,6 +307,19 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     fill: 127, limit, waiting: [], entries: [{ n: 2, source: "brief", words: { key: "views.entry.brief" }, text: active.text!, size: 17 }],
   }), async ({ row, version, verb, payload }): Promise<PressReply> => {
     const ok = { retryable: false };
+    if (verb === "record") {
+      const cursor = (payload as { cursor?: string }).cursor;
+      if (cursor === "first") return { ...ok, history: { entries: [], cursor: "second" } };
+      if (cursor === "second") return { ...ok, history: { entries: [
+        { seq: 27, at, state: { key: "views.task.checking" }, pin, landing: proof },
+      ] } };
+      return { ...ok, history: { cursor: "first", entries: [
+        { seq: 12, at, state: { key: "views.task.checking" }, pin: earlier, claim: 10,
+          checks: [{ ...dates, round: 1, commit: earlier.commit, tree: earlier.tree, state: { key: "views.check.failed" }, output: "Missing date" }] },
+        { seq: 17, at, state: { key: "views.task.working" }, session: "7", fix: { ...fix, submitted: undefined } },
+        { seq: 22, at, state: { key: "views.task.checking" }, pin, fix },
+      ] } };
+    }
     if (verb === "split" && state === "task-split") return { ...ok, refusal: { words: { key: "tasks.cycle" } } };
     if (verb === "redirect" && state === "task-steer") {
       if (version !== revision || !(payload as { subtree: boolean }).subtree) throw Error("Wrong preview");

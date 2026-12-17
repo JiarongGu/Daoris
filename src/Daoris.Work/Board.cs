@@ -14,6 +14,9 @@ public sealed record Note(string Author, string Text, string? Action = null)
     internal bool Stops => Action is "stop" or "pause";
 }
 
+public sealed record TaskPin(long Seq, string Commit, string Tree, string Head, bool Merged, string? Command, string? Hold);
+public sealed record FixAttempt(TaskPin Before, IReadOnlyList<Check> Checks, string? Session = null, TaskPin? Submitted = null);
+
 public sealed record BoardItem(string Repository, string Folder, string Branch, string Title, string Brief, string Role,
     string? Workspace = null, string? Parent = null, string? After = null, RecordQuery? Retrospective = null)
 {
@@ -41,7 +44,13 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
     [JsonInclude] public ImmutableList<string> WaitingFor { get; internal init; } = [];
     public ImmutableList<Note> Notes { get; internal init; } = [];
     public string? Delivery { get; internal init; }
-    public string? Commit { get; internal init; }
+    public string? Commit => Pin?.Commit;
+    [JsonIgnore] public TaskPin? Pin { get; internal init; }
+    [JsonIgnore] public TaskPin? Previous { get; internal init; }
+    [JsonIgnore] public FixAttempt? Fix { get; internal init; }
+    internal string? Expected { get; init; }
+    internal bool CanLand => Claimable && Status == "readyToLand" && Pin is not null && LastSession is not null;
+    internal bool CanAbandon => Holder is null && !Paused && Status is "ready" or "waiting" or "readyToLand" or "person";
     public ImmutableList<Requirement> Requirements { get; internal init; } = [];
     public ImmutableList<LandingProof> Landings { get; internal init; } = [];
     internal bool Settled => Holder is null && Status is "done" or "abandoned";
@@ -89,7 +98,9 @@ public sealed partial class Board
         }
     }
 
-    internal BoardItem After(Message change)
+    internal BoardItem After(Message change) => After(change, 0);
+
+    BoardItem After(Message change, long version)
     {
         T Read<T>() => JsonSerializer.Deserialize<T>(change.Body, JsonSerializerOptions.Web)!;
         var id = change.Subject;
@@ -102,7 +113,7 @@ public sealed partial class Board
         var task = items[id];
         if (change.Kind is DeliveryService.Pinned or DeliveryService.Checked or DeliveryService.Landing or DeliveryService.Finished)
         {
-            if (change.Re != task.Claim || task.Status != "checking") return task;
+            if (change.Re != task.Claim || task.Status != "checking" || task.Delivery is not null) return task;
             if (change.Kind == DeliveryService.Landing)
             {
                 var history = task.Landings;
@@ -113,7 +124,11 @@ public sealed partial class Board
             if (change.Kind == DeliveryService.Pinned)
             {
                 var candidate = Read<Candidate>();
-                return task with { Commit = candidate.Commit, Requirements = [.. candidate.Checks.Select(check =>
+                var pin = new TaskPin(version, candidate.Commit, candidate.Tree, candidate.Head,
+                    candidate.Replay is not null, candidate.Land, candidate.Hold);
+                return task with { Pin = pin, Previous = task.Pin ?? task.Previous,
+                    Fix = task.Fix is { Submitted: null } fix ? fix with { Submitted = pin } : task.Fix,
+                    Requirements = [.. candidate.Checks.Select(check =>
                     new Requirement(candidate.Commit, candidate.Tree, check, "pending"))] };
             }
             if (change.Kind == DeliveryService.Checked)
@@ -123,6 +138,14 @@ public sealed partial class Board
                 return index < 0 ? task : task with { Requirements = task.Requirements.SetItem(index, result) };
             }
             if (task.Stopping && change.Body != "landed") return Stopped(task);
+            // Delivery names the requirements behind its findings. A landing
+            // failure can request a fix even when every requirement passed.
+            if (change.Body == "fix" && task.Pin is { } origin)
+            {
+                var targets = change.Attrs["checks"] is Value.Text text
+                    ? JsonSerializer.Deserialize<Check[]>(text.V, JsonSerializerOptions.Web)! : [];
+                task = task with { Fix = new(origin, targets) };
+            }
             return task with { Delivery = change.Body,
                 Notes = change.Text is null ? task.Notes : task.Notes.Insert(0, new("service:delivery", change.Text)) };
         }
@@ -140,15 +163,19 @@ public sealed partial class Board
         }
         return change.Kind switch
         {
-            Staffing => task with { Status = "staffing", Stopping = false, Claim = change.Re!.Value, RetryReason = null },
-            Claimed => task with { Holder = change.Body, LastSession = change.Body, Status = "working", RetryReason = null },
+            Staffing => task with { Status = "staffing", Stopping = false, Claim = change.Re!.Value, RetryReason = null,
+                Delivery = task.Delivery == "fix" ? "fix" : null,
+                Previous = task.Pin ?? task.Previous, Pin = null, Requirements = [] },
+            Claimed => task with { Holder = change.Body, LastSession = change.Body, Status = "working", RetryReason = null,
+                Fix = task.Fix is { Submitted: null } attempt ? attempt with { Session = change.Body } : task.Fix },
             Waiting => task with { Status = "waiting", WaitingFor = Read<ImmutableList<string>>() },
             Woken => task with { Status = task.Holder is null ? "ready" : "working", WaitingFor = [] },
             Changed => task with { Status = change.Body, WaitingFor = [] },
             Checking => task with { Holder = null, Status = "checking", Delivery = null,
                 Affected = ((Value.Texts)change.Attrs["affected"]!).V,
                 Coverage = ((Value.Text)change.Attrs["coverage"]!).V,
-                Commit = null, Requirements = [] },
+                Claim = change.Re ?? task.Claim, Expected = task.CanLand ? task.Commit : null, Stopping = false,
+                Previous = task.Pin ?? task.Previous, Pin = null, Requirements = [] },
             // An accepted submission still owns the copy until Finished. Only an unsent
             // submission can be dropped here. A racing acceptance is settled by its reply.
             DeliveryService.Cancelled => change.Text == "unsent" ? Stopped(task) with { Status = "ready" } : task,
@@ -171,7 +198,7 @@ public sealed partial class Board
 
     public BoardItem Fold(Message change, long version)
     {
-        var next = After(change);
+        var next = After(change, version);
         // A single Resume can fund several starts. Delivery keys its jobs by
         // claim alone, so each writer needs its own staffing fact's sequence.
         if (change is { Kind: Staffing, Text: "resume" }) next = next with { Claim = version };

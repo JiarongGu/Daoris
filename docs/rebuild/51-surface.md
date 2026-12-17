@@ -85,7 +85,7 @@ totals and destination. Expand in split order. Use Work's `act.board`, `status`,
 Link each blocker and holding session.
 
 **Delivery.** Show checks in declaration order, scoped readings, actual family and fallback, verdicts,
-findings, failed output, fix attempts, candidate, checked tree, destination head and landing proof.
+findings, program output, fix attempts, candidate, checked tree, destination head and landing proof.
 Follow Delivery facts and Copies returns through cleanup. Explain Ready to land and referrals with
 paths. Offer reclaim, redirect or abandonment as Work permits. Respect the committed landing declaration.
 Read earlier attempts through `act.record` and start a documents proposal through `act.retrospective`.
@@ -125,7 +125,7 @@ distinguishes saved from in force. [Accounts and Roles](#accounts-and-roles-slic
 
 Keep note 46's in-process Host, home lock, recovery, generated contract, ordered snapshots and changes,
 independent status, keyed retries and exact ask receipts. Extend Views for new places and projections.
-Retire Home's duplicate Latest, free-text-only casting and unbounded inline task history.
+Home uses the session list, role suggestions and [paged task history](#delivery-evidence-slice-6).
 
 | Carry | Disposition |
 |---|---|
@@ -319,6 +319,33 @@ The [gallery](../../src/Daoris.Page/src/gallery/frames.ts) shows `board`, `task-
 and `task-steer`. Its [checks](../../src/Daoris.Page/src/gallery/interactions.ts) exercise keyboard
 selection, focus return, a blocker link, a changed destination, a refused split and a competing steer.
 
+### Delivery evidence (slice 6)
+
+Open a task to see the candidate under review, the latest attempt to land it and the three
+most recent notes. Expand **Task history** to follow the work from its opening. Keep program
+output and authored findings as written. Translate the states, evidence labels and actions.
+
+| Piece | Behaviour |
+|---|---|
+| Candidate and requirements | Show the commit, tree, destination head and declared landing command. Distinguish the merged tree. Expand a requirement for the exact commit and tree it judged, command or reading scope, state, round and reason. A reading links to the reader and shows verdict, findings, patch, revision and actual provider, model, family, effort and fallback. |
+| Drift and fixes | Work retires the old checks when work resumes or Delivery replaces the candidate. Keep the previous tree marked replaced. Mark earlier evidence in history by the candidate's sequence, even when a tree recurs. A fix names the requirements Delivery returned, or a landing problem. Follow the writer session and compare the original and submitted commits and trees. |
+| Output viewer | Distinguish an empty log from a check without output. Preserve whitespace and wrap long lines within a bounded, labelled region. Tab into the output to scroll with the keyboard or select text for copying. |
+| Landing | Expand the latest attempt for the destination, candidate, head, checked tree, paths, diagnostic and proof by ancestry or equivalent content. Keep waits, stops and referrals visible. On a held ready task, request another submission through Work. A changed revision or tip stops the request. Delivery reads the committed policy again and alone starts Land. A missing command or disabled landing leaves an explanation. |
+| Evidence timeline | Opening the fold asks Records for one page in admission order. Show the time, sequence and claim beside each change. Continue with the returned cursor even after an empty page. Previous uses saved cursors and the original first page. New activity marks the page until Refresh starts a new query. Keep the last page during a read or refusal. Retry the same request independently of task controls. Keep focus on the paging group while buttons change. |
+| Retrospective | On a settled task supply a title and role for a retrospective. Follow the proposal as an ordinary task with its own staffing and evidence. Link back to the source task. |
+| Affected repositories | Distinguish the recorded selection and coverage from Map's current matches for the brief. Expand an edge for the consumer and provider locations, commits, blobs, freshness and corrections. Page through edges and locations. Show missing coverage and analysis failures. |
+
+The [timeline and output viewer](../../src/Daoris.Page/src/atoms/timeline.tsx) use the shared
+compact layout, with no animation or keyboard shortcuts of their own. The task keeps tree
+navigation outside the controls. Use [expandable evidence](../entries/orca-index.md#sessions-feeds-and-in-chat-switching)
+to keep the task summary short. The [record reader](49-layer-5.md#reading-the-record) already
+fixes the upper boundary and supplies the next cursor. A live board snapshot cannot preserve
+that boundary across updates.
+
+The [gallery](../../src/Daoris.Page/src/gallery/frames.ts) includes `task-output`, `task-timeline`,
+`task-landing` and `task-proposal`. Exercise output focus, Map evidence, history controls and
+proposal links in [interactions](../../src/Daoris.Page/src/gallery/interactions.ts).
+
 ## 5. Slices
 
 Write failing Views model tests first throughout. Unit tests use in-memory stand-ins. Main-window
@@ -332,7 +359,7 @@ the real run in slice 10. No suite starts it.
 | 3 | Sign in and cast either provider | Scripted login, cancellation, account selection and unavailable models |
 | 4 | [Edit permissions and inspect history](#permissions-and-history-slice-4) | Wildcard requests, stale receipts and grant reversal |
 | 5 | [Open, staff, split, wait and steer tasks](#task-controls-slice-5) | Cycles, partial staffing and subtree races |
-| 6 | Inspect checks, fixes, landings and retrospectives | Candidate replacement, drift, referrals and cursor continuation |
+| 6 | [Inspect checks, fixes, landings and retrospectives](#delivery-evidence-slice-6) | Candidate replacement, drift, referrals and cursor continuation |
 | 7 | Inspect files, changes, plans, artifacts and previews | Missing evidence and changed checkouts |
 | 8 | Run commands and inspect machine, costs and limits | Shutdown, missing readings and shared resets |
 | 9 | Operate headlessly | The same journeys over console input, restart and replay |

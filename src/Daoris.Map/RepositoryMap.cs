@@ -66,9 +66,8 @@ public sealed class RepositoryMap
         return workspace == (repo.Workspace is null ? null : Scope.Workspace(repo.Workspace).Name);
     }
 
-    public (Covered Coverage, IReadOnlyList<string> Affected)? Impact(string name, string? workspace, string brief) =>
-        InWorkspace(name, new Place(workspace).Names) && Full(name, brief) is { } report
-            ? (report.Coverage, report.Affected) : null;
+    public MapReport? Impact(string name, string? workspace, string brief) =>
+        InWorkspace(name, new Place(workspace).Names) ? Full(name, brief) : null;
 
     public MapReport? Report(string name, string? brief = null, int page = 0, int locationPage = 0) =>
         Full(name, brief)?.Slice(page, _ => locationPage, includeSurfaces: true);
@@ -104,7 +103,7 @@ public sealed class RepositoryMap
 
     static MapReport Select(MapReport report, HashSet<Surface> surfaces)
     {
-        var related = report.Uses.Concat(report.UsedBy).Where(edge => edge.Status != EdgeStatus.Suppressed && surfaces.Contains(edge.Key.Surface))
+        var related = report.SelectedEdges(surfaces)
             .Select(edge => edge.Key.Consumer == report.Repository ? edge.Key.Provider : edge.Key.Consumer);
         return report with { Affected = [report.Repository, .. related.Distinct().Order(StringComparer.Ordinal)], Surfaces = [.. surfaces] };
     }

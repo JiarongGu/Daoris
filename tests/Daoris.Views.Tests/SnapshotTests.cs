@@ -5,6 +5,7 @@ using Daoris.Runtime;
 using Daoris.Runtime.Protocol;
 using Daoris.Runtime.Tests;
 using Daoris.Testing;
+using Daoris.Work;
 using Xunit;
 using static Daoris.Runtime.SessionFact;
 
@@ -42,6 +43,13 @@ public sealed class SnapshotTests
         Assert.Equal(keys.Order(), locations.Concat(second.Consumed).Select(l => l.Path).Order());
         Assert.Equal(locations.Count, first[0].Dependency!.Provided.Count);
         Assert.Contains("reject", first[0].Acts);
+
+        fold(new("task.opened@1", "a") { Body = """
+            {"repository":"app","folder":"/work/app","branch":"main","title":"Task","brief":"key0 key1","role":"builder"}
+            """ });
+        var pages = new Dictionary<string, int> { ["impact/a/app/lib/api/key0"] = 1 };
+        var impact = views.Open(new("home", Pages: pages)).Rows.Single(r => r.Id == "task/a").Task!.Impact!;
+        Assert.Equal([1, 0], impact.Edges.OrderBy(e => e.Edge.Surface.Key).Select(e => e.LocationPage));
     }
 
     [Fact]
@@ -94,10 +102,24 @@ public sealed class SnapshotTests
         Assert.Equal("Keep {枝}", review.GetProperty("findings").GetString());
     }
 
+    // Feed the same facts through the public record projection and the live watch.
+    static (ViewService, Action<Message>, Func<BoardPage>) TaskRecord()
+    {
+        var (views, fold) = Watch();
+        var board = new Board();
+        var entries = new List<TaskHistory>();
+        long seq = 0;
+        return (views, message =>
+        {
+            fold(message);
+            if (TaskHistory.Apply(board, new(++seq, null, default, message)) is { } entry) entries.Add(entry);
+        }, () => BoardPage.Read(JsonSerializer.Serialize(new { entries }, Messages.Json)));
+    }
+
     [Fact]
     public void Home_replaces_a_pending_requirement_with_evidence_for_this_claim_only()
     {
-        var (views, fold) = Watch();
+        var (views, fold, read) = TaskRecord();
         fold(new("task.opened@1", "a") { Body = """
             {"repository":"lib","folder":"/work","branch":"main","title":"Task","brief":"fix it","role":"builder"}
             """ });
@@ -108,7 +130,7 @@ public sealed class SnapshotTests
             {"commit":"abc","tree":"def","head":"xyz","checks":[{"name":"测试","run":"tool","minutes":15}],"tries":3}
             """ });
         var task = views.Open(new("home")).Rows.Single(r => r.Kind == "task").Task!;
-        Assert.Equal("abc", task.Commit);
+        Assert.Equal("abc", task.Pin!.Commit);
         Assert.Equal("views.check.pending", Assert.Single(task.Requirements!).State.Key);
         var result = new Message("delivery.check@1", "a") { Re = 7, Body = """
             {"commit":"abc","tree":"def","check":{"name":"测试","run":"tool","minutes":15},"state":"failed","output":"bad <4>"}
@@ -117,21 +139,22 @@ public sealed class SnapshotTests
         fold(result with { Re = 6, Body = result.Body.Replace("failed", "passed") });
         var changed = views.Paint()!.Upsert.Single(r => r.Kind == "task");
         var check = Assert.Single(changed.Task!.Requirements!);
-        Assert.Equal(("测试", "views.check.failed", "bad <4>"), (check.Name, check.State.Key, check.Detail));
+        Assert.Equal(("测试", "views.check.failed", "bad <4>"), (check.Name, check.State.Key, check.Output));
         fold(new("delivery.candidate@1", "a") { Re = 7, Body = """
             {"commit":"fix","tree":"second","head":"xyz","checks":[],"tries":3}
             """ });
         var updated = views.Paint()!.Upsert.Single(r => r.Kind == "task").Task!;
         Assert.Null(updated.Requirements);
-        var earlier = Assert.Single(updated.History!, row => row.Checks is [{ Detail: not null }]);
-        Assert.Equal("abc", earlier.Commit);
+        var earlier = Assert.Single(read().Entries, row => row.Checks is [{ Output: not null }]);
+        Assert.Equal(task.Pin, earlier.Pin);
+        Assert.Equal(updated.Previous, earlier.Pin);
         Assert.Equal(check, Assert.Single(earlier.Checks!));
     }
 
     [Fact]
     public void Stopping_an_unfinished_proof_leaves_its_final_evidence_in_history()
     {
-        var (views, fold) = Watch();
+        var (views, fold, read) = TaskRecord();
         fold(new("task.opened@1", "a") { Body = """
             {"repository":"lib","folder":"/work","branch":"main","title":"Task","brief":"fix it","role":"builder"}
             """ });
@@ -143,7 +166,8 @@ public sealed class SnapshotTests
         fold(new("task.noted@1", "a") { Body = """{"author":"person","action":"stop","text":""}""" });
         fold(new("delivery.finished@1", "a") { Re = 7, Body = "stopped" });
         var task = views.Open(new("home")).Rows.Single(r => r.Kind == "task").Task!;
-        Assert.Equal(["views.check.notRun", "views.check.pending"], task.History!.SelectMany(e => e.Checks ?? []).Select(c => c.State.Key));
+        Assert.Equal(["views.check.pending", "views.check.notRun"], read().Entries.SelectMany(e => e.Checks ?? []).Select(c => c.State.Key));
+        Assert.Equal("views.check.notRun", Assert.Single(task.Requirements!).State.Key);
     }
 
     [Fact]

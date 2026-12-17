@@ -22,14 +22,16 @@ static class Presses
         if (press.Row == "home" && press.Verb is "open" or "requirements" or "board" ||
             press.Row.StartsWith("requirements/", StringComparison.Ordinal) && press.Verb == "requirements" ||
             press.Row.StartsWith("task/", StringComparison.Ordinal) && press.Row.Length > 5 &&
-            (press.Verb is "claim" or "status" or "split" or "note" or "wait" || Board.Steering.Contains(press.Verb)))
+            (press.Verb is "claim" or "status" or "split" or "note" or "wait" or "record" or "retrospective" or "land" or "abandon"
+                || Board.Steering.Contains(press.Verb)))
         {
-            var input = press.Payload is { ValueKind: JsonValueKind.Object } fields
+            var input = press.Verb is not ("land" or "abandon") && press.Payload is { ValueKind: JsonValueKind.Object } fields
                 ? fields.Deserialize<Dictionary<string, JsonElement>>()! : [];
             if (press.Row.StartsWith("task/", StringComparison.Ordinal)) input["task"] = JsonSerializer.SerializeToElement(press.Row[5..]);
-            if (Board.Steering.Contains(press.Verb))
+            if (press.Verb == "abandon") input["status"] = JsonSerializer.SerializeToElement("abandoned");
+            if (Board.Steering.Contains(press.Verb) || press.Verb is "land" or "abandon")
                 attrs = attrs.With("tree", press.Version.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            return (new(RuntimeProtocol.Act(press.Verb), "window")
+            return (new(RuntimeProtocol.Act(press.Verb == "abandon" ? "status" : press.Verb), "window")
             {
                 Key = press.OperationId, Request = true, Deadline = deadline, Attrs = attrs, Body = JsonSerializer.Serialize(input),
             }, null);
@@ -114,7 +116,9 @@ static class Presses
         [RuntimeProtocol.Done] = (message, verb) => verb switch
         {
             "requirements" => new(Inherited: JsonSerializer.Deserialize<InheritedChecks>(message.Text!, Messages.Json)),
-            "open" or "claim" => TaskResult(message, verb),
+            "open" or "claim" or "retrospective" => TaskResult(message, verb),
+            "record" => new(History: BoardPage.Read(message.Text!)),
+            "abandon" => new(Outcome: new("tasks.done.abandon")),
             _ => new(Outcome: new(WorkService.Doors.ContainsKey(verb) ? $"tasks.done.{verb}" : $"map.done.{verb}")),
         },
         [RuntimeProtocol.Refused] = (message, verb) => message.Attrs["work"] is Value.Text code

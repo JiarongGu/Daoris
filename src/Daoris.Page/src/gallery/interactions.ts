@@ -6,10 +6,36 @@ export const frame = () => new Promise<void>(done => requestAnimationFrame(() =>
 // Run in the browser after saving the still. Capture and its test share this list.
 export const checks = {
   board, "task-split": split, "task-steer": steer, "task-open": openTask,
+  "task-timeline": timeline, "task-proposal": proposal, "task-output": output,
   navigation, settings, "settings-accounts": accounts, "settings-permissions": permissions,
   refused: () => draft(false), ask: () => draft(true),
   history: () => history(false), restart: () => history(true),
 };
+
+async function timeline() {
+  const list = document.querySelector("[data-region=board] details[open] [data-region=timeline]")!;
+  if (!list.textContent.includes(ui("tasks.replaced")) || !list.textContent.includes("697cf3fe")) throw Error("Missing drift");
+  await click(button(ui("tasks.continue"), list));
+  if (!list.textContent.includes(ui("tasks.emptyPage"))) throw Error("Expected an empty record page");
+  await click(button(ui("tasks.continue"), list));
+  if (!list.textContent.includes(ui("views.land.content"))) throw Error("Did not reach the proof");
+  await click(button(ui("map.previous"), list));
+  if (!list.textContent.includes(ui("tasks.emptyPage"))) throw Error("Lost the previous cursor");
+}
+
+async function proposal() {
+  await click(button(ui("tasks.proposal")));
+  const writer = document.querySelector<HTMLDetailsElement>('[data-row="task/1.proposal"] details')!;
+  if (!writer.open || !writer.contains(document.activeElement)) throw Error("Proposal did not open at the writer");
+}
+
+async function output() {
+  const task = document.querySelector('[data-row="task/4"]')!;
+  const log = task.querySelector("pre")!;
+  log.focus();
+  if (document.activeElement !== log || !log.textContent.includes("<date>  7.9")) throw Error("Lost the check output");
+  if (!task.textContent.includes("package.json:8")) throw Error("Missing Map evidence");
+}
 
 async function split() {
   const task = document.querySelector('[data-row="task/2"]')!;

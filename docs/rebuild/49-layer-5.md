@@ -20,7 +20,8 @@ alone. Its requests stay callable under the caller's permissions.
 the same public [task transitions](../../src/Daoris.Work/Board.cs). A transition anywhere in
 a tree brings its root to the front, in bus order even at one clock reading. Each parent
 precedes its children, which stay in split order. Expand a task for its brief, candidate,
-requirements, attributed notes and [history](#reading-the-record), newest first. Expand a check for its output or a
+requirements and recent attributed notes. Page through [history](#reading-the-record) in
+admission order. Expand a check for its output or a
 reading for its verdict, findings, reader session and model.
 
 Use the declarations in [Doors.json](../../src/Daoris.Work/Doors.json) in the
@@ -39,6 +40,7 @@ or the task against the session's stamped `place`. The window can reach every bo
 | `act.retrospective@1` | `repository`, `title`, `role` and either a settled `task` or an interval and checkout [as below](#running-a-retrospective) | A read-only task already in `staffing`. Its `retrospective` field is the source query. |
 | `act.board@1` | `repository` | That repository's trees as one list. Each task gives its `parent`, `children`, predecessor `after`, outstanding `waitingFor`, status, holder, notes, candidate `commit`, `requirements`, `landings` and `delivery` outcome. |
 | `act.claim@1` | `task` id | Starts the task's role in its copy. The new session holds the task. Claim a task in `readyToLand` or `person` again to revise or resubmit it. |
+| `act.land@1` | `task` id | A person may resubmit the checked tip of a held `readyToLand` copy to Delivery. Work checks the revision displayed by the window and starts a fresh claim. |
 | `act.status@1` | `task` and optional `status` | Read the task, or report `working`, `done` or `abandoned`. Sessions report on their own live claim. Abandonment is final for the holder. Completion requires every child to have settled. The person can also abandon a ready or waiting task without a holder. |
 | `act.note@1` | `task` and `text` | Append the words verbatim. Configuration's [service identities](../../src/Daoris.Configuration/Services.cs) identify the author from the kernel's sender stamp. |
 | `act.split@1` | `task`, nonempty `children` array of objects with `title`, `brief`, `role` and optional `tasks` to wait for, optional `ordered` boolean | Create the children together and return them in input order. Claim each separately. |
@@ -283,7 +285,8 @@ Ready to land means every declared program and reading passed. Only the
 Work sends a keyed `delivery.prove@1` request with the task id as subject and the claim
 sequence as `re`. The body gives logical `repository`, main checkout `folder`, task copy
 `branch` and `lease`, source branch as destination `line`, builder `session`, task `brief`,
-dependency `coverage` and `affected` repositories. Delivery accepts only
+dependency `coverage` and `affected` repositories. A landing request also carries the
+`expected` commit. Delivery refuses to proceed on a different tip. Delivery accepts only
 Work. It commits `delivery.opened@1` with `delivery.accepted@1`, or answers
 `delivery.refused@1`. A second claim on that task waits for the previous submission
 to finish cleanup. Other tasks can proceed. Acceptance transfers the obligation. Work and Home follow the
@@ -312,11 +315,13 @@ subsequent facts on the same task and claim.
    result before cleanup and end the group on every path. Only a successful run with
    a complete final reading and positive elapsed time teaches admission.
 4. `delivery.check@1` gives the commit, tree, requirement and state together. Home shows
-   pending, running, passed, failed with the lines of both pipes in observed order, or
-   not run with the reason. A timeout kills the group and records the interrupted
+   pending, running, passed, failed or not run with the reason. Both successful and
+   failed runs retain the lines of both pipes in observed order. A timeout kills the group and records the interrupted
    failure with its partial output. An unavailable executable
    blocks delivery. Wait for every check and proof return before `delivery.finished@1`.
    A failure sends Work findings from all unsuccessful checks, including log tails.
+   Delivery names those checks in the `checks` attribute. Work links them to the rejected
+   candidate, the fixing session and the first candidate that session submits.
    Work starts a fresh session of the same role in the existing checkout. The verdict
    authorizes the start across restart. Report `done` and close again to submit the fix.
    At the attempt limit Work abandons the task with the findings from each attempt in its
@@ -343,7 +348,7 @@ for a fresh proof on the next submission, even with unchanged inputs.
 
 From frozen Delivery keep the declaration checks to reject ambiguous policy, the
 double-quote splitter to preserve argv, the 15-minute default to bound an unbudgeted
-program, and the final 40 lines for a usable fix brief. Keep the full failed output in
+program, and the final 40 lines for a usable fix brief. Keep the full program output in
 the bus record. This follows [Orca's log tail and bounded process tree](../entries/orca-index.md)
 without importing its pull request flow or fixed slots. Copies already owns Git. Hal,
 admission and Work own processes, capacity and sessions. The old Git library, setup
@@ -405,6 +410,9 @@ same attempt and checkout rules as a failed program.
 The committed `delivery` section of the destination's `daoris.json` selects the command
 and the two [merge rules](../../src/Daoris.Copies/Land/Rules.cs). Omit `land` or set
 `autoLand` to false to stop at ready. Here a person must change `autoLand` to true.
+The window can then request landing through Work. Delivery reads the current declaration
+and checks the candidate again under the same reuse rules. If the command is still missing
+or disabled, return to ready with the reason.
 
 ```json
 {
@@ -462,8 +470,10 @@ The declared command must move the named line with
 `git update-ref refs/heads/<line> <commit> <head>` or an explicit push lease for that
 head. The [repository tool](00-loop-kit.md#toolslandts-branch) uses the local operation.
 
-`delivery.landing@1` records each attempt on its task and claim. Show its progress,
-destination, checked tree and proof in Home. Commit the running fact before launch.
+`delivery.landing@1` records each attempt on its task and claim. Distinguish waiting for the
+destination lock, merged checks and admission to run the landing command. Show its progress,
+destination, checked tree and proof in Home. Copies reports whether ancestry or equivalent
+content proved a landing. Commit the running fact before launch.
 On replay settle the old group and ask for proof without launching again. Stop cancels
 queued work, admission, the command and outstanding calls. Wait for the command group
 to end and any withdrawn preparation to settle before recording the stop and releasing
@@ -524,8 +534,8 @@ restart, renewing the take as needed. Withdrawal releases the take without a rep
 [Work](../../src/Daoris.Work/TaskHistory.cs) supplies the public
 changes from the same board fold Home uses. Fold openings and claims before filtering by
 time so an interval can begin in the middle of a check. Ignore stale results. A current
-board alone loses earlier checks on the next candidate. Home keeps
-those changes in *Task history* on the task, newest first.
+board alone loses earlier checks on the next candidate. Home reads those changes in
+*Task history* in admission order and continues from the reader's cursor.
 
 ## Running a retrospective
 

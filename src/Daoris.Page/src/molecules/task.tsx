@@ -116,20 +116,25 @@ export function TaskActions({ row, store }: { row: Row; store: Store }) {
       return;
     }
     const offer = task!.steering?.find(s => s.action === action);
-    if (offer && name === action) {
-      actions.edit(id, { tree: task!.revision, subtree: !offer.single || draft.subtree }, action);
+    const preview = offer || action === "land" || action === "abandon";
+    if (preview && name === action) {
+      actions.edit(id, { tree: task!.revision, subtree: offer && (!offer.single || draft.subtree) }, action);
       return;
     }
     const child = { title: "", brief: "", role: task!.role };
-    edit({ kind: action, tree: offer && task!.revision, subtree: offer && !offer.single,
+    edit({ kind: action, tree: preview ? task!.revision : undefined, subtree: offer && !offer.single, title: "", role: "",
       parts: action === "split" ? [child, child] : undefined, text: "", tasks: [], ordered: false });
   }
   function confirm(action: string) {
     const payload = action === "split" ? { children: draft.parts, ordered: draft.ordered }
+      : action === "retrospective" ? { repository: task!.repository, title: draft.title, role: draft.role }
       : action === "wait" ? { tasks: draft.tasks?.length ? draft.tasks : undefined }
       : { subtree: draft.subtree, text: action === "redirect" || action === "note" ? draft.text : undefined };
+    const filter = actions.draft("board");
     void actions.run(id, draft.tree ?? row.version, action, payload, reply => {
       if (!reply.refusal && draft === actions.draft(id)) close();
+      if (reply.taskId && store.read().place === "home" && actions.draft("board") === filter)
+        actions.edit("board", { text: "", key: "task/" + reply.taskId });
     }, "independent");
   }
   return <Box layout="stack" reference={controls} onKeyDown={event => {
@@ -146,12 +151,18 @@ export function TaskActions({ row, store }: { row: Row; store: Store }) {
           display={value => value === "single" ? ui("tasks.single") : ui("tasks.tree", { number: String(steer.count) })}
           edit={value => edit({ subtree: value === "tree" })} />}
         <Text tone="soft">{say({ key: "tasks.effect." + name })}</Text>
+        {name === "retrospective" && <>
+          <Field label={ui("tasks.title")} value={draft.title} edit={title => edit({ title })} />
+          <RoleField store={store} value={draft.role} edit={role => edit({ role })} />
+        </>}
+        {name === "land" && <Text>{task!.repository} · {task!.branch} · {task!.pin?.commit}</Text>}
         {name === "split" && <Split store={store} draft={draft} row={row} edit={edit} />}
         {name === "wait" && <WaitFor store={store} row={row} existing names={draft.tasks} choose={tasks => edit({ tasks })} />}
       </>}
       {(name === "redirect" || name === "note") && <Field multiline label={pressLabel(name)} value={draft.text} edit={text => edit({ text })} />}
       <Box layout="actions" data-confirm="">
-        <Button variant={name === "stop" ? "danger" : "primary"} disabled={stale || actions.busy(id, name)}
+        <Button variant={name === "stop" || name === "abandon" ? "danger" : "primary"}
+          disabled={stale || actions.busy(id, name) || name === "retrospective" && (!draft.title?.trim() || !draft.role?.trim())}
           onClick={() => confirm(name)}>{ui("tasks.confirm")}</Button>
         <Button onClick={close}>{pressLabel("cancel")}</Button>
       </Box>

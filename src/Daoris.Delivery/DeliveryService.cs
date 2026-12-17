@@ -9,7 +9,7 @@ using Daoris.Kernel;
 namespace Daoris.Delivery;
 
 public sealed record Submission(string Repository, string Folder, string Branch, string Line, string Session, string Lease,
-    string? Brief = null, IReadOnlyList<string>? Affected = null, string Coverage = "not analysed")
+    string? Brief = null, IReadOnlyList<string>? Affected = null, string Coverage = "not analysed", string? Expected = null)
 {
     public static string Dependencies(string coverage, IReadOnlyList<string> affected)
     {
@@ -18,9 +18,12 @@ public sealed record Submission(string Repository, string Folder, string Branch,
     }
 }
 public sealed record Candidate(string Commit, string Tree, string Head, Check[] Checks, int Tries, string? Land, MergeRules Rules,
-    Requirement[]? Replay = null);
+    Requirement[]? Replay = null, bool Disabled = false)
+{
+    public string? Hold => Disabled ? "disabled" : Land is null ? "missing" : null;
+}
 public sealed record LandingProof(string State, string Line, string Commit, string Head, string Tree, string[] Paths,
-    string? Reason = null);
+    string? Reason = null, string? Proof = null, string? Wait = null);
 public sealed record Requirement(string Commit, string Tree, Check Check, string State, string? Reason = null,
     string? Output = null, bool Interrupted = false, Review? Review = null, string? Inputs = null, int Round = 1);
 

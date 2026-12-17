@@ -15,6 +15,7 @@ export const frames: Frame[] = [
 export const height = 720;
 
 export const homes = ["home", "empty", "sessions", "board", "task-open", "task-split", "task-steer",
+  "task-output", "task-timeline", "task-landing", "task-proposal",
   "dependencies", "preview", "missing", "codex-preview", "codex-incomplete",
   "replay", "approval-replay"];
 export const states = [...homes, "navigation", "settings", "settings-conflict", "settings-rejected",

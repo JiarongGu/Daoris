@@ -36,7 +36,7 @@ public sealed record Check(string Name, string? Run, int Minutes, string? Role =
 
 sealed class DeclarationRefused(string message) : Exception(message);
 
-sealed record Declaration(Check[] Checks, int Tries, string? Land, MergeRules Rules)
+sealed record Declaration(Check[] Checks, int Tries, string? Land, MergeRules Rules, bool Disabled)
 {
     sealed record Entry(string Name, string? Run, string? Role, int? Minutes, string[]? Readings);
     sealed record Section(JsonElement? Readers, int? Tries, string? Land, bool? AutoLand,
@@ -81,6 +81,7 @@ sealed record Declaration(Check[] Checks, int Tries, string? Land, MergeRules Ru
         if (rules.Invalid() is { } reason) throw new DeclarationRefused(reason);
         if (delivery?.Land is { } command) new Check("delivery.land", command, 30).Arguments();
         else if (delivery?.AutoLand == true) throw new DeclarationRefused("Declare delivery.land before enabling it.");
-        return new([.. checks], tries, delivery?.AutoLand == false ? null : delivery?.Land, rules);
+        var disabled = delivery is { Land: not null, AutoLand: false };
+        return new([.. checks], tries, disabled ? null : delivery?.Land, rules, disabled);
     }
 }

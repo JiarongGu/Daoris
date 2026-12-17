@@ -194,6 +194,9 @@ public sealed partial class WorkService
             id = input.TryGetProperty("task", out _) ? Field("task") : own?.Task ?? throw new Refusal("Name a task.");
             var task = board.Find(id) ?? throw new Refusal($"No task {id}.");
             Place.RequireRepository(read.Sender!, task.Repository);
+            if ((name is "land" or "status" || Board.Steering.Contains(name)) && message.Attrs["tree"] is Value.Text seen &&
+                seen.V != task.Version.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                throw new Refusal("The task tree changed. Review the current outcome.", "changed");
             switch (name)
             {
                 case "split" or "wait" when session is not null && (task.Holder is null || task.Holder != own?.Root):
@@ -206,11 +209,11 @@ public sealed partial class WorkService
                     return;
                 case "pause" or "resume" or "stop" or "redirect":
                     if (author != Person) throw new Refusal("Only the person can steer a task.");
-                    if (message.Attrs["tree"] is Value.Text seen &&
-                        seen.V != task.Version.ToString(System.Globalization.CultureInfo.InvariantCulture))
-                        throw new Refusal("The task tree changed. Review the current outcome.", "changed");
                     await SteerAsync(read, task, name, input);
                     return;
+                case "land" when author == Person && task.CanLand:
+                    change = CheckingTask(WithDependencies(task), task.LastSession!) with { Re = seq };
+                    break;
                 case "note":
                     change = new(Noted, id) { Body = JsonSerializer.Serialize(new Note(author, Field("text")), Wire) };
                     break;
@@ -219,8 +222,7 @@ public sealed partial class WorkService
                     return;
                 case "status" when task.Paused:
                     throw new Refusal("Resume the task first.", "paused");
-                case "status" when Field("status") == "abandoned" && task.Holder is null &&
-                    task.Status is "ready" or "waiting" or "readyToLand" or "person" && session is null:
+                case "status" when Field("status") == "abandoned" && task.CanAbandon && session is null:
                     change = new(dispatch[id].Copy is null ? Changed : Returning, id) { Body = "abandoned" };
                     break;
                 case "status":
@@ -284,7 +286,7 @@ public sealed partial class WorkService
     Task AnswerAsync(Read read, object result, params Message[] changes) =>
         CommitAsync([.. changes.Select(c => c with
         {
-            Re = read.Message.Seq, Attrs = Attrs.None.With("author", Services.From(read.Sender!)),
+            Re = read.Message.Seq, Attrs = c.Attrs.With("author", Services.From(read.Sender!)),
         })], read, new(Done, read.Message.Message.Subject) { Text = JsonSerializer.Serialize(result, Wire) });
 
     Task RecordAsync(Message change) => CommitAsync([change]);

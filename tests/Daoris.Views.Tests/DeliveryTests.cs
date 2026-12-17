@@ -47,9 +47,13 @@ public sealed class DeliveryTests
         Assert.Equal("one", check.GetProperty("tree").GetString());
         Assert.Equal("verify", check.GetProperty("run").GetString());
         fold(Pin("two", merged: true));
+        fold(new("delivery.landing@1", "a") { Re = 7, Body = """
+            {"state":"waiting","wait":"mergedChecks","line":"next","commit":"c-two","tree":"two","head":"h-two","paths":[]}
+            """ });
         fold(Result("one", "passed"));
         var next = views.Paint()!.Upsert.Single(r => r.Kind == "task");
         Assert.Equal(0, next.Task!.Passed);
+        Assert.Equal("views.land.mergedChecks", Assert.Single(next.Task.Landings!).State.Key);
         var pin = Task(next).GetProperty("pin");
         Assert.True(pin.GetProperty("merged").GetBoolean());
         Assert.Equal("h-two", pin.GetProperty("head").GetString());
@@ -65,11 +69,29 @@ public sealed class DeliveryTests
     }
 
     [Fact]
+    public void Reclaiming_a_held_candidate_retires_its_pass_and_its_ready_outcome()
+    {
+        var (views, fold) = Submitted();
+        fold(Result("one", "passed"));
+        fold(new("delivery.finished@1", "a") { Re = 7, Body = "readyToLand" });
+        fold(new("task.status@1", "a") { Body = "readyToLand" });
+        var ready = views.Open(new("home")).Rows.Single(r => r.Kind == "task");
+        Assert.Equal("views.land.missing", Task(ready).GetProperty("hold").GetProperty("key").GetString());
+        fold(new("task.staffing@1", "a") { Re = 17 });
+        var writing = views.Paint()!.Upsert.Single(r => r.Kind == "task");
+        Assert.Null(writing.Task!.Outcome);
+        Assert.Equal(0, writing.Task.Passed);
+        Assert.Equal(ready.Task!.Pin, writing.Task.Previous);
+    }
+
+    [Fact]
     public void The_fix_names_the_failed_check_its_writer_and_the_resubmitted_tree()
     {
         var (views, fold) = Submitted();
         fold(Result("one", "failed"));
-        fold(new("delivery.finished@1", "a") { Re = 7, Body = "fix", Text = "diagnosis" });
+        fold(new("delivery.finished@1", "a") { Re = 7, Body = "fix", Text = "diagnosis",
+            Attrs = Attrs.None.With("checks", JsonSerializer.Serialize(new[] { Run })) });
+        Assert.NotNull(views.Open(new("home")).Rows.Single(r => r.Kind == "task").Task!.Fix);
         fold(new("task.staffing@1", "a") { Re = 11, Text = "fix" });
         fold(new("task.claimed@1", "a") { Body = "repair" });
         var writer = views.Open(new("home")).Rows.Single(r => r.Kind == "task");
@@ -95,7 +117,9 @@ public sealed class DeliveryTests
         fold(new("task.status@1", "a") { Body = "abandoned" });
         fold(Open("b", new { repository = "lib", task = "a" }));
         var rows = views.Open(new("home")).Rows;
-        Assert.Contains("retrospective", rows.Single(r => r.Id == "task/a").Acts);
+        var source = rows.Single(r => r.Id == "task/a");
+        Assert.Contains("retrospective", source.Acts);
+        Assert.Equal("task/b", Task(source).GetProperty("retrospectives")[0].GetString());
         fold(Open("b.proposal"));
         var review = views.Paint()!.Upsert.Single(r => r.Id == "task/b");
         Assert.Equal("task/b.proposal", Task(review).GetProperty("proposal").GetString());

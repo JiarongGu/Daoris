@@ -1,6 +1,7 @@
 using Daoris.Kernel;
 using Daoris.Map;
 using Daoris.Runtime;
+using Daoris.Work;
 
 namespace Daoris.Views;
 
@@ -11,13 +12,19 @@ public sealed record Location(string Repo, string Path, int Line, string Commit,
 }
 
 public sealed record Decision(Words Action, Words Author, string Reason);
-public sealed record Dependency(EdgeKey Edge, Words Rung, Words Freshness,
+public sealed record Dependency(string Id, EdgeKey Edge, Words Rung, Words Freshness,
     IReadOnlyList<Location> Consumed, IReadOnlyList<Location> Provided, IReadOnlyList<Decision> History,
     int LocationPage, int LocationPages);
 public sealed record Unresolved(Surface Surface, Location Location, IReadOnlyList<string> Candidates);
 public sealed record Dependencies(Covered Coverage, IReadOnlyList<string> Uses, IReadOnlyList<string> UsedBy,
     IReadOnlyList<Unresolved> Unmatched, IReadOnlyList<Unresolved> Ambiguous,
     IReadOnlyList<string> Providers, IReadOnlyList<string> Kinds, int Page, int Pages);
+public sealed record BoardImpact(IReadOnlyList<string> Affected, Covered Coverage, IReadOnlyList<Dependency> Edges,
+    int Page, int Pages)
+{
+    internal long Version { get; init; }
+    internal IReadOnlyDictionary<string, int>? Selection { get; init; }
+}
 
 /// <summary>Fold at record speed. Project only the latest snapshot on a Home paint.</summary>
 sealed class MapRows
@@ -43,35 +50,50 @@ sealed class MapRows
         return rows ??= Build();
     }
 
+    static Words Label<T>(T value) where T : struct, Enum =>
+        new("map." + System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(value.ToString()));
+    int Page(string id) => shown?.GetValueOrDefault(id) ?? 0;
+
+    static string Id(string group, EdgeKey key) =>
+        $"{group}/{key.Consumer}/{key.Provider}/{Uri.EscapeDataString(key.Surface.Kind)}/{Uri.EscapeDataString(key.Surface.Key)}";
+
+    static Dependency Evidence(string group, Edge edge) =>
+        new(Id(group, edge.Key), edge.Key, Label(edge.Rung), new(!edge.HasEvidence ? "map.noEvidence" : edge.Stale ? "map.stale" : "map.fresh"),
+            [.. edge.Consumed.Select(Location.Of)], [.. edge.Provided.Select(Location.Of)],
+            [.. edge.History.Select(h => new Decision(Label(h.Act), Words.Author(Entry.Message, h.By), h.Reason))],
+            edge.LocationPage, edge.LocationPages);
+
+    public BoardImpact? Impact(BoardItem task, BoardImpact? prior)
+    {
+        if (prior?.Version == version && prior.Selection == shown) return prior;
+        var id = $"impact/{task.Id}";
+        var report = map.Impact(task.Repository, task.Workspace, WorkService.StartBrief(task))
+            ?.EvidencePage(Page(id), key => Page(Id(id, key)));
+        return report is null ? null : new(report.Affected, report.Coverage, [.. report.Uses.Select(e => Evidence(id, e))], report.Page, report.Pages)
+            { Version = version, Selection = shown };
+    }
+
     List<Row> Build()
     {
         List<Row> result = [];
         List<string> repositories = [];
-        static Words Label<T>(T value) where T : struct, Enum =>
-            new("map." + System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(value.ToString()));
-        int Page(string id) => shown?.GetValueOrDefault(id) ?? 0;
         foreach (var name in map.Repositories)
         {
             var id = $"map/{name}";
-            string Id(EdgeKey key) =>
-                $"{id}/{key.Consumer}/{key.Provider}/{Uri.EscapeDataString(key.Surface.Kind)}/{Uri.EscapeDataString(key.Surface.Key)}";
-            var report = map.ForList(name, Page(id), key => Page(Id(key)));
+            var report = map.ForList(name, Page(id), key => Page(Id(id, key)));
             repositories.Add(id);
             string End(Edge edge)
             {
                 var key = edge.Key;
                 var other = name == key.Consumer ? key.Provider : key.Consumer;
-                var row = Id(key);
-                var history = edge.History.Select(h => new Decision(Label(h.Act), Words.Author(Entry.Message, h.By), h.Reason));
-                result.Add(new(row, "dependency", version, new("map.title"), at, at, new(seq))
+                var data = Evidence(id, edge);
+                result.Add(new(data.Id, "dependency", version, new("map.title"), at, at, new(seq))
                 {
                     Text = other, State = edge.Status is EdgeStatus.Pinned or EdgeStatus.Found ? null : Label(edge.Status),
                     Acts = [.. edge.Actions()],
-                    Dependency = new(key, Label(edge.Rung), new(!edge.HasEvidence ? "map.noEvidence" : edge.Stale ? "map.stale" : "map.fresh"),
-                        [.. edge.Consumed.Select(Location.Of)], [.. edge.Provided.Select(Location.Of)], [.. history],
-                        edge.LocationPage, edge.LocationPages),
+                    Dependency = data,
                 });
-                return row;
+                return data.Id;
             }
             var coverage = report.Coverage;
             var list = new Dependencies(coverage, [.. report.Uses.Select(End)], [.. report.UsedBy.Select(End)],

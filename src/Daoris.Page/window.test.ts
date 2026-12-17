@@ -66,6 +66,29 @@ test("opening and staffing use separate keys and a refused claim leaves the open
   assert.equal(actions.operation("task/42", "claim")?.reply?.refusal?.text, "no account");
 });
 
+test("an empty record page continues under a fresh key and a lost reply retries that same cursor", async () => {
+  const calls: PressRequest[] = [];
+  const actions = new Actions(async request => {
+    calls.push(request);
+    if (calls.length === 2) throw Error("lost");
+    return { retryable: false, history: calls.length === 1 ? { entries: [], cursor: "opaque" }
+      : { entries: [{ seq: 8, at, state: { key: "views.task.working" } }] } };
+  }, () => assert.fail());
+  const task = row("task/a", "task", { task: { repository: "garden", revision: 9 } });
+  await actions.readRecord(task);
+  await actions.readRecord(task);
+  assert.equal(actions.history(task.id)?.cursor, "opaque");
+  await actions.retry(calls[1].operationId);
+  assert.notEqual(calls[0].operationId, calls[1].operationId);
+  assert.deepEqual(calls[1].payload, { repository: "garden", cursor: "opaque" });
+  assert.deepEqual(calls[1], calls[2]);
+  assert.equal(actions.history(task.id)?.cursor, undefined);
+  assert.equal(actions.history(task.id)?.entries[0].seq, 8);
+  await actions.readRecord(task, "back");
+  assert.equal(actions.history(task.id)?.cursor, "opaque");
+  assert.equal(calls.length, 3, "going back to the first page must keep the original boundary");
+});
+
 test("the board renders a treegrid, linked blockers and only the offered steers", async () => {
   const store = fixture("board", f => f());
   await store.open({ place: "home" });
@@ -1159,14 +1182,14 @@ for (const lang of ["en", "zh-Hans"]) {
   });
 
   test(lang + " Home names the candidate and translates requirement states around verbatim evidence", async () => {
-    const task = { repository: "garden", role: "grower", brief: "Grow", notes: [], commit: "a1bc23d4",
+    const task = { repository: "garden", role: "grower", brief: "Grow", notes: [], pin: { commit: "a1bc23d4", tree: "test-tree" },
       landings: ["unknown", "notLanded", "landed"].map((state, i) => ({
         state: { key: "views.land." + state }, line: "release", commit: "change" + i, head: "tip" + i,
         tree: "tree" + i, paths: i === 0 ? ["conflict <1>"] : [],
       })),
       requirements: [...["passed", "failed", "notRun", "running", "pending"].map((state, i) => ({
         name: "verify {" + i + "}", state: { key: "views.check." + state },
-        detail: ["", "line <4> 错误", "no program"][i],
+        output: ["", "line <4> 错误"][i], reason: i === 2 ? "no program" : undefined,
       })), { name: "reader", scope: "wide", role: "critic", state: { key: "views.check.pending" } },
         { name: "reader", scope: "close", role: "critic", state: { key: "views.check.failed" },
           review: { session: "73", verdict: { key: "views.review.fix" }, family: "oak", model: "oak-4",
@@ -1188,17 +1211,21 @@ for (const lang of ["en", "zh-Hans"]) {
   test(lang + " a retrospective keeps earlier review evidence beside the current task", async () => {
     const at = "2026-12-01T10:00:00Z";
     const task = { repository: "garden", role: "editor", brief: "Preserve the dates", notes: [],
-      retrospective: { key: "views.record.retrospective" }, history: [
-        { seq: 11, at, state: { key: "views.task.checking" }, commit: "previous-tip",
+      retrospective: { key: "views.record.retrospective" }, pin: { seq: 12, commit: "current" } };
+    const entries = [
+        { seq: 11, at, state: { key: "views.task.checking" }, pin: { seq: 10, commit: "previous-tip" },
           checks: [{ name: "reader", state: { key: "views.check.failed" }, review: {
             session: "85", provider: "orchard", model: "oak-4", family: "oak", fallback: false,
             verdict: { key: "views.review.fix" }, findings: "Keep <dates> 原样" } }] },
-      ] };
+      ];
     const rows = [row("sessions", "list"), row("place/home", "page"), row("board", "board", { children: ["a"] }),
       row("a", "task", { text: "Lessons", task, state: { key: "views.task.working" } })];
-    const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows } }), f => f(), context);
+    const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows } }), f => f(), context,
+      async () => ({ retryable: false, history: { entries } }));
     await store.open({ place: "home" });
+    await store.actions.readRecord(rows.at(-1)!);
     const home = await render(store, lang);
+    assert.ok(home.includes(ui("tasks.replaced")));
     assert.match(home, zh ? /复盘.*任务记录.*正在检查.*previous-tip.*会话 85.*oak-4.*Keep &lt;dates&gt; 原样/s
       : /Retrospective.*Task history.*Checking.*previous-tip.*Session 85.*oak-4.*Keep &lt;dates&gt; 原样/s);
     assert.ok(renderToStaticMarkup(createElement(Window, { store })).includes(`dateTime="${at}"`));

@@ -21,7 +21,7 @@ public sealed partial class WorkService
 
     static string Checkout(BoardItem task) => FormattableString.Invariant($"{task.Id}-{task.Claim}");
 
-    static string StartBrief(BoardItem task) => task.Brief + (task.Delivery == "fix"
+    public static string StartBrief(BoardItem task) => task.Brief + (task.Delivery == "fix"
         ? "\n\nFix the failed checks below in this checkout. Commit the fix and report done to submit it again." : "")
         + string.Concat(task.Notes.Reverse().Where(n => n.Action == "redirect" ||
             task.Delivery == "fix" && n.Action is null)

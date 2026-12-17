@@ -1,4 +1,4 @@
-import type { Row, Location, Unresolved, Covered } from "../gen/views.ts";
+import type { Row, Location, Unresolved, Covered, Dependency } from "../gen/views.ts";
 import type { Actions } from "../core/press.ts";
 import { say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
@@ -88,18 +88,18 @@ function Controls({ actions, row }: Props) {
   </>;
 }
 
-function Edge({ row, actions, turn }: Props & Paging) {
-  const data = row.dependency!;
+function Edge({ data, turn, controls }: Paging & { data: Dependency; controls?: Props }) {
   const { surface } = data.edge;
-  return <Box edge="top" data={row.id}>
+  const row = controls?.row;
+  return <Box edge="top" data={row?.id}>
     <Fold summary={<>
-      <Text tone="strong">{row.text}</Text>
+      <Text tone="strong">{row?.text ?? data.edge.consumer + " → " + data.edge.provider}</Text>
       <Text>{surface.kind} · {surface.key}</Text>
       <Text tone="muted">{say(data.rung)} · {say(data.freshness)}</Text>
-      {row.state && <Text tone="state">{say(row.state)}</Text>}
+      {row?.state && <Text tone="state">{say(row.state)}</Text>}
     </>}>
       <Box layout="stack" padding="start" tone="accent">
-        <Pages id={row.id} page={data.locationPage} pages={data.locationPages} turn={turn} />
+        <Pages id={data.id} page={data.locationPage} pages={data.locationPages} turn={turn} />
         {data.consumed.length > 0 && <Text tone="strong">{ui("map.consumed")}</Text>}
         {data.consumed.map((at, i) => <Where key={i} at={at} />)}
         {data.provided.length > 0 && <Text tone="strong">{ui("map.provided")}</Text>}
@@ -109,10 +109,29 @@ function Edge({ row, actions, turn }: Props & Paging) {
           <Text tone="muted">{say(item.action)} · {say(item.author)}</Text>
           <Paragraph lines>{item.reason}</Paragraph>
         </Box>)}
-        <Controls actions={actions} row={row} />
+        {controls && <Controls row={controls.row} actions={controls.actions} />}
       </Box>
     </Fold>
   </Box>;
+}
+
+export function Impact({ row, turn }: Paging & { row: Row }) {
+  const task = row.task!, data = task.impact;
+  const id = "impact/" + row.id.slice(5);
+  return <Fold summary={<>
+    <Text tone="strong">{ui("tasks.affected")}</Text>
+    <Text>{(data?.affected ?? task.affected).join(" · ")}</Text>
+  </>}>
+    <Box layout="stack">
+      <Text>{ui("tasks.recorded")} · {task.affected.join(" · ")} · {say(task.coverage)}</Text>
+      {data ? <>
+        <Text tone="strong">{ui("tasks.liveMap")} · {ui(data.coverage.analysed ? "map.analysed" : "map.pending")}</Text>
+        <Pages id={id} page={data.page} pages={data.pages} turn={turn} />
+        {data.edges.map(edge => <Edge key={edge.id} data={edge} turn={turn} />)}
+        <Coverage data={data.coverage} />
+      </> : <Text tone="muted">{ui("tasks.noMap")}</Text>}
+    </Box>
+  </Fold>;
 }
 
 export function Dependencies({ rows, actions, turn }: Paging & { rows: ReadonlyMap<string, Row>; actions: Actions }) {
@@ -125,7 +144,8 @@ export function Dependencies({ rows, actions, turn }: Paging & { rows: ReadonlyM
       const list = row.dependencies!;
       const group = (title: string, ids: string[]) => <>
         <Text tone="strong">{title}{list.coverage.commit && list.pages === 1 && <> · {ids.length}</>}</Text>
-        {ids.map(child => <Edge key={child} actions={actions} row={rows.get(child)!} turn={turn} />)}
+        {ids.map(child => <Edge key={child} data={rows.get(child)!.dependency!}
+          controls={{ row: rows.get(child)!, actions }} turn={turn} />)}
       </>;
       return <Fold key={id} summary={<>
         <Text tone="strong">{row.text}</Text>

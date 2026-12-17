@@ -46,7 +46,8 @@ public sealed partial class CopiesService
             if (state.Prepared is not { } prepared || prepared.Commit != commit || prepared.Head != ask.Head)
                 return Result("unknown", "No matching prepared landing.");
             if (prepared.Tree == await Tree(repo, ask.Head, ct)) return Result("notLanded", "The candidate is empty.");
-            if (!await programs.Matches(repo, ct, "merge-base", "--is-ancestor", commit, head))
+            var reachable = await programs.Matches(repo, ct, "merge-base", "--is-ancestor", commit, head);
+            if (!reachable)
             {
                 // A squash or replay has no ancestry proof. Reconstruct the checked change from the old line.
                 var (tree, conflicts) = await MergeAsync(repo, ask.Head, head, commit, ct);
@@ -56,7 +57,7 @@ public sealed partial class CopiesService
             if (head != await trees.ResolveAsync(repo, copy.Source, null, ct))
                 return Result("unknown", "The destination moved during proof.");
             await RecordAsync(Held, state with { Proven = commit });
-            return prepared with { State = "landed", Head = head };
+            return prepared with { State = "landed", Head = head, Proof = reachable ? "ancestry" : "content" };
         }
         catch (Exception e) when (e is IOException or ArgumentException)
         {
@@ -90,7 +91,7 @@ public sealed partial class CopiesService
             var candidate = await Tree(repo, commit, ct);
             return candidate == await Tree(repo, original, ct)
                 ? new("notLanded", head, commit, candidate, [], "Nothing to land.")
-                : new("landed", head, commit, candidate, [], "The candidate is reachable from the line.");
+                : new("landed", head, commit, candidate, [], Proof: "ancestry");
         }
         var (tree, conflicts) = await MergeAsync(repo, basis, head, commit, ct);
         // Git may carry an edit across a rename made only on the destination.

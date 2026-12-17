@@ -81,6 +81,18 @@ async function draw(id: string, theme: string, lang: string) {
   if (id === "board" || id === "task-steer" || id === "task-split") {
     document.querySelector<HTMLElement>("[data-region=board]")!.scrollIntoView();
   }
+  if (["task-output", "task-timeline", "task-landing", "task-proposal"].includes(id)) {
+    const key = id === "task-output" ? "4" : id === "task-proposal" ? "1" : "1.proposal";
+    const task = document.querySelector<HTMLElement>(`[data-row="task/${key}"]`)!;
+    task.querySelector("details")!.open = true;
+    const detail = id === "task-output" ? task.querySelector("pre")?.closest("details")
+      : id === "task-timeline" ? task.querySelector("[data-region=timeline]")?.closest("details")
+      : id === "task-landing" ? [...task.querySelectorAll("details")].find(d => d.textContent.includes("f367b275") && d !== task.querySelector("details"))
+      : undefined;
+    if (detail) detail.open = true;
+    await frame();
+    (id === "task-timeline" ? detail! : task).scrollIntoView();
+  }
   if (id === "settings-history") {
     const details = document.querySelector<HTMLDetailsElement>("main details")!;
     details.open = true;

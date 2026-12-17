@@ -15,6 +15,8 @@ public sealed record TaskHistory(long Seq, DateTimeOffset At, string Repository,
     public string? Role { get; init; }
     public string? Parent { get; init; }
     public RecordQuery? Retrospective { get; init; }
+    public TaskPin? Pin { get; init; }
+    public FixAttempt? Fix { get; init; }
     public string[]? WaitingFor { get; init; }
 
     public override bool Matches(string kind) => kind switch
@@ -62,6 +64,7 @@ public sealed record TaskHistory(long Seq, DateTimeOffset At, string Repository,
         {
             Brief = opened ? task.Brief : null, Role = opened ? task.Role : null, Parent = task.Parent,
             Retrospective = opened ? task.Retrospective : null,
+            Pin = task.Pin, Fix = task.Fix != before?.Fix ? task.Fix : null,
             WaitingFor = task.WaitingFor.IsEmpty ? null : [.. task.WaitingFor],
         };
     }

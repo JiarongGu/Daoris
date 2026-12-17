@@ -30,6 +30,14 @@
         }
       }
     },
+    "land": {
+      "kind": "act.land@1", "is": "tool",
+      "description": "For the person. Submit the ready candidate to Delivery again under the current destination declaration.",
+      "input": {
+        "type": "object", "additionalProperties": false, "required": ["task"],
+        "properties": { "task": { "type": "string", "minLength": 1 } }
+      }
+    },
     "retrospective": {
       "kind": "act.retrospective@1", "is": "tool",
       "description": "Start a read-only retrospective. Name a settled task in this repository or give from and until with offsets and a board destination (folder, branch and optional workspace). The role reads record and hands its proposal to a separate documents task under the same role.",

@@ -1,0 +1,168 @@
+import { useRef } from "react";
+import type { BoardCheck, BoardLanding, BoardNote, FixAttempt, Row, TaskPin } from "../gen/views.ts";
+import type { Store } from "../core/store.ts";
+import { say, ui } from "../core/translate.ts";
+import { Box } from "../atoms/box.tsx";
+import { Button } from "../atoms/button.tsx";
+import { Paragraph, Text } from "../atoms/text.tsx";
+import { Time } from "../atoms/time.tsx";
+import { Output, Timeline } from "../atoms/timeline.tsx";
+import { Facts, Fold } from "./facts.tsx";
+import { OperationFeedback } from "./press.tsx";
+
+type Link = (target: string) => void;
+
+function Session({ id, link }: { id: string; link: Link }) {
+  return <Button variant="ghost" onClick={() => link("session/" + id)}>{ui("views.entry.session", { name: id })}</Button>;
+}
+
+function Candidate({ pin }: { pin: TaskPin }) {
+  return <Facts items={[
+    [ui(pin.merged ? "tasks.merged" : "candidate"), pin.commit],
+    [ui("views.land.tree"), pin.tree],
+    [ui("views.land.head"), pin.head],
+    [ui("tasks.landCommand"), pin.command],
+  ]} />;
+}
+
+function Check({ check, link }: { check: BoardCheck; link: Link }) {
+  const { name, scope, role, review, state, reason, output } = check;
+  return <Box edge="top">
+    <Fold summary={<>
+      <Text tone="strong">{name}</Text>
+      {role && <Text>{role} · {scope}</Text>}
+      <Text tone={reason ? "warning" : "state"}>{say(state)}</Text>
+      {review && <Text tone="strong">{say(review.verdict)}</Text>}
+    </>}>
+      <Box layout="stack">
+        <Facts items={[
+          [ui("candidate"), check.commit],
+          [ui("views.land.tree"), check.tree],
+          [ui("tasks.run"), check.run],
+          [ui("tasks.round"), check.round > 1 && check.round],
+        ]} />
+        {reason && <Paragraph lines>{reason}</Paragraph>}
+        {output !== undefined && (output ? <Output label={ui("output")} text={output} /> :
+          <Text tone="muted">{ui("tasks.emptyOutput")}</Text>)}
+        {review && <>
+          <Facts items={[
+            [ui("views.review.reader"), <Session id={review.session} link={link} />],
+            [ui("actual"), [review.provider, review.model].join(" · ")],
+            [ui("effort"), review.effort ?? ui("views.unreported")],
+            [ui("views.review.family"), review.family],
+            [ui("tasks.revision"), review.revision],
+            [ui("tasks.patch"), review.patch],
+          ]} />
+          {review.fallback && <Text tone="muted">{ui("views.review.fallback")}</Text>}
+          {review.findings && <><Text tone="strong">{ui("views.review.findings")}</Text>
+            <Paragraph lines>{review.findings}</Paragraph></>}
+        </>}
+      </Box>
+    </Fold>
+  </Box>;
+}
+
+function Landing({ landing }: { landing: BoardLanding }) {
+  return <Box edge="top">
+    <Fold summary={<>
+      <Text tone="strong">{ui("views.land.title")} · {say(landing.state)}</Text>
+      <Text tone="muted">{landing.line}</Text>
+    </>}>
+      <Facts items={[
+        [ui("candidate"), landing.commit],
+        [ui("views.land.head"), landing.head],
+        [ui("views.land.tree"), landing.tree],
+        [ui("tasks.proof"), landing.proof && say(landing.proof)],
+      ]} />
+      {landing.paths.length > 0 && <><Text tone="strong">{ui("views.land.paths")}</Text>
+        <Paragraph lines>{landing.paths.join("\n")}</Paragraph></>}
+      {landing.reason && <Paragraph lines>{landing.reason}</Paragraph>}
+    </Fold>
+  </Box>;
+}
+
+function Fix({ fix, link }: { fix: FixAttempt; link: Link }) {
+  return <Box layout="stack" edge="top">
+    <Box layout="toolbar">
+      <Text tone="strong">{ui("tasks.fix")}</Text>
+      {fix.session && <Session id={fix.session} link={link} />}
+    </Box>
+    <Facts items={[
+      [ui("tasks.answers"), fix.checks.length ? fix.checks.map(check =>
+        [check.name, check.role, check.scope].filter(Boolean).join(" · ")).join("\n") : ui("views.land.title")],
+      [ui("tasks.before"), fix.before.commit + " · " + fix.before.tree],
+      [ui("tasks.submitted"), fix.submitted && fix.submitted.commit + " · " + fix.submitted.tree],
+    ]} />
+  </Box>;
+}
+
+function Note({ note }: { note: BoardNote }) {
+  return <Box edge="top">
+    {note.action && <Text tone="strong">{say(note.action)} </Text>}
+    <Text tone="muted">{say(note.author)}</Text>
+    {note.text && <Paragraph lines>{note.text}</Paragraph>}
+  </Box>;
+}
+
+type Props = { row: Row; link: Link; store: Store };
+
+function History({ row, link, store }: Props) {
+  const { actions } = store;
+  const page = actions.history(row.id);
+  const operation = actions.operation(row.id, "record");
+  const busy = actions.busy(row.id, "record");
+  const controls = useRef<HTMLElement>(null);
+  const read = (direction: "refresh" | "back" | "next") => {
+    controls.current?.focus();
+    void actions.readRecord(row, direction);
+  };
+  return <Fold summary={<Text tone="strong">{ui("views.record.history")}</Text>}
+    onToggle={open => { if (open && !page && !operation) void actions.readRecord(row); }}>
+    <Box layout="stack" region="timeline">
+      <Box layout="toolbar" reference={controls} tabIndex={-1} label={ui("views.record.history")} role="group">
+        <Button disabled={busy} onClick={() => read("refresh")}>{ui("press.refresh")}</Button>
+        {page && page.cursors.length > 0 && <Button disabled={busy} onClick={() => read("back")}>{ui("map.previous")}</Button>}
+        {page?.cursor && <Button disabled={busy} onClick={() => read("next")}>{ui("tasks.continue")}</Button>}
+        {page && page.revision !== row.task!.revision && <Text tone="warning">{ui("tasks.newer")}</Text>}
+      </Box>
+      <OperationFeedback actions={actions} operation={operation} />
+      {page && (page.entries.length ? <Timeline label={ui("views.record.history")} items={page.entries.map(event => ({
+        key: event.seq, body: <Box layout="stack">
+          <Box layout="toolbar">
+            <Text tone="muted"><Time iso={event.at} /> · #{event.seq}</Text>
+            {event.claim && <Text tone="caption">{ui("tasks.claim")} #{event.claim}</Text>}
+            {event.pin && event.pin.seq !== row.task!.pin?.seq && <Text tone="warning">{ui("tasks.replaced")}</Text>}
+          </Box>
+          <Box layout="toolbar">
+            <Text tone="strong">{say(event.state)}{event.outcome && <> · {say(event.outcome)}</>}</Text>
+            {event.author && <Text>{say(event.author)}</Text>}
+            {event.session && <Session id={event.session} link={link} />}
+            {event.waitingFor?.map(id => <Button key={id} onClick={() => link("task/" + id)}>{ui("tasks.wait.task")} #{id}</Button>)}
+          </Box>
+          {event.fix && <Fix fix={event.fix} link={link} />}
+          {event.pin && event.checks && <Candidate pin={event.pin} />}
+          {event.checks?.map((check, index) => <Check key={index} check={check} link={link} />)}
+          {event.landing && <Landing landing={event.landing} />}
+          {event.note && <Note note={event.note} />}
+        </Box>,
+      }))} /> : <Text tone="muted">{ui("tasks.emptyPage")}</Text>)}
+    </Box>
+  </Fold>;
+}
+
+export function Delivery({ row, link, store }: Props) {
+  const task = row.task!;
+  return <>
+    {task.previous && <Fold summary={<>
+      <Text tone="warning">{ui("tasks.replaced")}</Text><Text>{task.previous.tree}</Text>
+    </>}><Candidate pin={task.previous} /></Fold>}
+    {task.fix && <Fix fix={task.fix} link={link} />}
+    {task.pin && <Candidate pin={task.pin} />}
+    {task.outcome && <Text tone="strong">{say(task.outcome)}</Text>}
+    {task.hold && <Text tone="wait">{say(task.hold)}</Text>}
+    {task.requirements?.map((check, index) => <Check key={index} check={check} link={link} />)}
+    {task.landings?.map((landing, index) => <Landing key={index} landing={landing} />)}
+    {task.notes.map((note, index) => <Note key={index} note={note} />)}
+    <History store={store} row={row} link={link} />
+  </>;
+}

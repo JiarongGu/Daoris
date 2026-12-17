@@ -148,6 +148,8 @@ public sealed class DeliveryTests : IAsyncLifetime
         await Submit(11);
         await Pin("""{"delivery":{"autoLand":false,"land":"ship"}}""");
         Assert.Equal("readyToLand", (await Fact()).Body);
+        var pin = store.Broadcasts(0, long.MaxValue).Single(b => b.Kind == DeliveryService.Pinned);
+        Assert.Equal("disabled", JsonElement.Parse(store.Get(pin.Seq)!.Message.Body).GetProperty("hold").GetString());
         Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), m => m.Kind is CopiesService.Prepare or HalProtocol.Start);
     }
 
@@ -228,6 +230,8 @@ public sealed class DeliveryTests : IAsyncLifetime
         await Pin(Auto);
         var prove = await Take("copies.landed@1");
         Assert.Equal("held-1", prove.Message.Message.Subject);
+        Assert.Contains(store.Broadcasts(0, long.MaxValue), r => r.Kind == DeliveryService.Landing &&
+            JsonElement.Parse(store.Get(r.Seq)!.Message.Body).TryGetProperty("wait", out var wait) && wait.GetString() == "admission");
         var command = Assert.Single(calls);
         Assert.Equal("/work", command.WorkingFolder.Text);
         Assert.Equal(["two words", "daoris/1", "--expected-candidate", "abc", "--expected-tree", "tree",
@@ -355,6 +359,8 @@ public sealed class DeliveryTests : IAsyncLifetime
         await Answer(await Take(CopiesService.Candidate), new CandidateSource("abc", "tree", "new", initial.Replace("test", "changed")));
         await Prepared("ready", "new", "merge", "merged");
         var after = await Proof("merge");
+        var waiting = store.Broadcasts(0, long.MaxValue).Last(r => r.Kind == DeliveryService.Landing);
+        Assert.Equal("mergedChecks", JsonElement.Parse(store.Get(waiting.Seq)!.Message.Body).GetProperty("wait").GetString());
         await Return();
         var end = await Fact();
         Assert.Equal("fix", end.Body);
@@ -618,6 +624,8 @@ public sealed class DeliveryTests : IAsyncLifetime
         Assert.Equal(running.WorkingFolder.Text, await Return());
         var finish = await Fact();
         Assert.Equal("fix", finish.Body);
+        var checks = Assert.IsType<Value.Text>(finish.Attrs["checks"]);
+        Assert.Equal("two", Assert.Single(JsonSerializer.Deserialize<Check[]>(checks.V, Wire)!).Name);
         Assert.Contains("two", finish.Text);
         Assert.Contains("last error", finish.Text);
     }

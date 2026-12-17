@@ -80,6 +80,13 @@ public sealed record MapReport(string Repository, Covered Coverage, IReadOnlyLis
     public int Page { get; init; }
     public int Pages { get; init; } = 1;
 
+    internal IEnumerable<Edge> SelectedEdges(HashSet<Surface> surfaces) =>
+        Uses.Concat(UsedBy).Where(edge => edge.Status != EdgeStatus.Suppressed && surfaces.Contains(edge.Key.Surface));
+
+    public MapReport EvidencePage(int page, Func<EdgeKey, int> locations) =>
+        (this with { Uses = [.. SelectedEdges([.. Surfaces])], UsedBy = [], Unmatched = [], Ambiguous = [] })
+            .Slice(page, locations, includeSurfaces: false);
+
     internal static int CountPages(int count) => 1 + Math.Max(0, count - 1) / Size;
     static IEnumerable<T> Part<T>(IReadOnlyList<T> list, int page) => list.Skip(page * Size).Take(Size);
 

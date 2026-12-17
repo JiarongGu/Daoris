@@ -80,7 +80,8 @@ public sealed partial class DeliveryService
             {
                 var code = await run.ExitAsync(program, pipes);
                 if (code is null) return Failed($"Interrupted while watching {argv[0]}.", true);
-                return code == 0 ? pending with { State = "passed" } : Failed($"{argv[0]} exited {code}.", false);
+                return code == 0 ? pending with { State = "passed", Output = string.Join('\n', output) }
+                    : Failed($"{argv[0]} exited {code}.", false);
             }
             catch (OperationCanceledException) when (run.Until.IsCancellationRequested)
             {

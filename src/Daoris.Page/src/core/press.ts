@@ -1,5 +1,5 @@
 import { IpcErrorCodes, ShenoraError } from "@shenora/react";
-import type { Permission, PressReply, PressRequest, Row } from "../gen/views.ts";
+import type { BoardPage, Permission, PressReply, PressRequest, Row } from "../gen/views.ts";
 
 export type Draft = {
   text: string;
@@ -89,6 +89,7 @@ function failedPress(verb: string, error: unknown): PressReply {
 export class Actions {
   private drafts = new Map<string, Draft>();
   private operations = new Map<string, Operation>();
+  private records = new Map<string, BoardPage & { revision: number; first: BoardPage; cursors: string[] }>();
   private invoke: Invoke;
   private started: (id: string) => void;
   private listeners = new Set<() => void>();
@@ -182,7 +183,32 @@ export class Actions {
   }
 
   taskFeedback(row: string) {
-    return [...this.operations.values()].filter(op => op.request.row === row && !op.absent).map(op => op.request.verb);
+    return [...this.operations.values()].filter(op => op.request.row === row && op.request.verb !== "record" && !op.absent)
+      .map(op => op.request.verb);
+  }
+
+  history(row: string) {
+    return this.records.get(row);
+  }
+
+  // The first page has no incoming cursor. Asking for it again would move
+  // the boundary. Keep it alongside the visible page and the cursor stack.
+  readRecord(row: Row, direction: "next" | "back" | "refresh" = "next") {
+    const prior = this.history(row.id);
+    if (this.busy(row.id, "record") || prior && direction === "next" && !prior.cursor) return;
+    const cursors = !prior || direction === "refresh" ? []
+      : direction === "back" ? prior.cursors.slice(0, -1) : [...prior.cursors, prior.cursor!];
+    const cursor = cursors.at(-1);
+    if (direction === "back" && prior && !cursor) {
+      this.replace(this.operation(row.id, "record"));
+      this.records.set(row.id, { ...prior.first, revision: prior.revision, first: prior.first, cursors });
+      this.paint();
+      return;
+    }
+    const revision = cursor ? prior!.revision : row.task!.revision;
+    return this.run(row.id, revision, "record", { repository: row.task!.repository, cursor }, reply => {
+      if (reply.history) this.records.set(row.id, { ...reply.history, revision, first: cursor ? prior!.first : reply.history, cursors });
+    }, "independent");
   }
 
   reconcile(rows?: ReadonlyMap<string, Row>, cards?: Permission[]) {
@@ -244,9 +270,9 @@ export class Actions {
     if (verb === "requirements") {
       for (const op of this.operations.values())
         if (op.request.row === row && op.request.verb === verb && definite(op.reply)) this.replace(op);
-    } else if (row.startsWith("task/")) {
+    } else if (row.startsWith("task/") && verb !== "record") {
       for (const op of this.operations.values())
-        if (op.request.row === row && definite(op.reply)) this.replace(op);
+        if (op.request.row === row && op.request.verb !== "record" && definite(op.reply)) this.replace(op);
     } else if (verb === "resume" || verb === "stop") this.replace(this.operation(row, verb === "resume" ? "stop" : "resume"));
     const draft = this.draft(row);
     const request = { row, version, verb, payload: payload ?? (["start", "send", "preview"].includes(verb) ? draft : undefined),

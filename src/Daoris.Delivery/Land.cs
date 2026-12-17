@@ -10,24 +10,27 @@ public sealed partial class DeliveryService
 {
     // The task outcome and its terminal proof are one fact pair. A crash
     // cannot turn a failed merged-tree check into an unanswered landing.
-    async Task ConcludeAsync(Job job, LandingProof proof, string outcome, string? notes, CancellationToken ct)
+    async Task ConcludeAsync(Job job, LandingProof? proof, string outcome, string? notes, CancellationToken ct,
+        Requirement[]? errors = null)
     {
+        var attrs = errors is null ? Kernel.Attrs.None :
+            Kernel.Attrs.None.With("checks", JsonSerializer.Serialize(errors.Select(r => r.Check), Wire));
         await writes.RetryAsync(async () =>
         {
             ct.ThrowIfCancellationRequested();
             using var unit = Handle.BeginUnit();
-            unit.Send(new(Landing, job.Id) { Re = job.Claim, Body = JsonSerializer.Serialize(proof, Wire) });
-            unit.Send(new(Finished, job.Id) { Re = job.Claim, Body = outcome, Text = notes });
+            if (proof is not null) unit.Send(new(Landing, job.Id) { Re = job.Claim, Body = JsonSerializer.Serialize(proof, Wire) });
+            unit.Send(new(Finished, job.Id) { Re = job.Claim, Body = outcome, Text = notes, Attrs = attrs });
             var sent = await unit.CommitAsync();
-            if (sent.Any(s => s.Verdict != Kernel.Verdict.Admitted)) throw new InvalidOperationException("Could not record the landing.");
+            if (sent.Any(s => s.Verdict != Kernel.Verdict.Admitted)) throw new InvalidOperationException("Could not record the delivery outcome.");
         }, ct);
     }
 
-    Task UnlaunchedAsync(Job job, string outcome, string? notes, CancellationToken ct)
+    Task UnlaunchedAsync(Job job, string outcome, string? notes, CancellationToken ct, Requirement[]? errors = null)
     {
         var candidate = job.Candidate!;
         return ConcludeAsync(job, new("notLanded", job.Source.Line, candidate.Commit, candidate.Head,
-            candidate.Tree, [], notes), outcome, notes, ct);
+            candidate.Tree, [], notes), outcome, notes, ct, errors);
     }
 
     // Copies requires the main checkout. Its .git is shared across homes and worktrees.
@@ -53,7 +56,9 @@ public sealed partial class DeliveryService
         var source = job.Source;
         var candidate = job.Candidate!;
         var prior = job.Landing;
-        if (prior is null) await RecordAsync(job, Landing, job.Landing = Fact("waiting"), until: ct);
+        Task Waiting(string? wait = null) =>
+            RecordAsync(job, Landing, job.Landing = Fact("waiting") with { Wait = wait }, until: ct);
+        if (prior is null || prior is { State: "waiting", Wait: not null }) await Waiting();
         var token = Guid.NewGuid().ToString("N");
         try
         {
@@ -79,6 +84,7 @@ public sealed partial class DeliveryService
                 var rules = candidate.Rules;
                 var line = candidate.Head;
                 var command = candidate.Land;
+                var disabled = candidate.Disabled;
                 var checks = candidate.Checks;
                 var tries = candidate.Tries;
                 var prepared = await Prepare();
@@ -98,6 +104,7 @@ public sealed partial class DeliveryService
                     rules = declaration.Rules;
                     tries = declaration.Tries;
                     command = declaration.Land;
+                    disabled = declaration.Disabled;
                     prepared = command is null ? new("ready", line, latest.Commit, latest.Tree, []) : await Prepare();
                     if (prepared.State == "moved") continue;
                 }
@@ -109,8 +116,9 @@ public sealed partial class DeliveryService
                 if (candidate.Head != line || candidate.Commit != prepared.Commit || candidate.Tree != prepared.Tree)
                 {
                     candidate = new(prepared.Commit, prepared.Tree, line, checks, tries, command, rules,
-                        prepared.Resolved ? [] : [.. passed.Where(r => r.Review is not null)]);
+                        prepared.Resolved ? [] : [.. passed.Where(r => r.Review is not null)], disabled);
                     job.Pin(candidate, (await RecordAsync(job, Pinned, candidate, until: ct)).Seq);
+                    await Waiting("mergedChecks");
                     if (await RequirementsAsync(job, ask, ct) is not { } verified) return;
                     passed = verified;
                 }
@@ -136,6 +144,7 @@ public sealed partial class DeliveryService
                     return started = true;
                 }
                 var check = new Check("delivery.land", command, 30);
+                await Waiting("admission");
                 var result = await RunProgramAsync(job, source.Folder, new(candidate.Commit, candidate.Tree, check, "pending"),
                     ct, Launch, [.. check.Arguments(), source.Branch, "--expected-candidate", candidate.Commit,
                         "--expected-tree", candidate.Tree, "--expected-head", line, "--line", source.Line], token);
@@ -186,7 +195,7 @@ public sealed partial class DeliveryService
 
         LandingProof Fact(string state, LandResult? result = null, string? reason = null) =>
             new(state, source.Line, candidate.Commit, result?.Head ?? candidate.Head, candidate.Tree,
-                result?.Paths ?? [], string.Join('\n', new[] { result?.Reason, reason }.Where(s => s is not null)));
+                result?.Paths ?? [], string.Join('\n', new[] { result?.Reason, reason }.Where(s => s is not null)), result?.Proof);
 
         Task Finish(LandingProof fact)
         {

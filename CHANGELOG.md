@@ -7,6 +7,12 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- On Home, inspect checks and readings against their exact trees, follow findings through
+  fixes and see which repositories Map connects to a task. Request landing through Delivery,
+  inspect merged checks and proof, page through task history and follow a retrospective's
+  proposal as a task. Record version 24 adds Work's landing request to the stored subscription.
+  Purge an incompatible home before use.
+
 - On Home, open a repository task, preview the checks on its destination branch and staff
   its role. Split work into ordered or independent children, follow waits and switch between
   a task and its session. Preview a pause, resume, stop or re-brief for one task or a subtree.

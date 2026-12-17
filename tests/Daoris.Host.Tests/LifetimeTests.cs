@@ -70,6 +70,17 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
     }
 
     [Fact]
+    public void The_window_requests_landing_through_Work_with_only_the_displayed_task_and_revision()
+    {
+        var press = new Views.PressRequest("task/7", 21, "land", JsonSerializer.SerializeToElement(new { command = "other" }), "op");
+        var (request, error) = Presses.Request(press, default);
+        Assert.Null(error);
+        Assert.Equal((Act("land"), "op", Value.Of("21")), (request!.Kind, request.Key, request.Attrs["tree"]));
+        var field = Assert.Single(JsonElement.Parse(request.Body).EnumerateObject());
+        Assert.Equal(("task", "7"), (field.Name, field.Value.GetString()));
+    }
+
+    [Fact]
     public void A_dependency_press_reuses_the_typed_configuration_door_and_the_windows_retry_key()
     {
         var body = JsonSerializer.SerializeToElement(new { repository = "app", provider = "lib", kind = "api", key = "words", reason = "Keep {raw}" });

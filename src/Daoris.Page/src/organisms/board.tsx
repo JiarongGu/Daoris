@@ -1,4 +1,4 @@
-import type { BoardTask, Row } from "../gen/views.ts";
+import type { Row } from "../gen/views.ts";
 import type { Store } from "../core/store.ts";
 import { cast, label, say, ui } from "../core/translate.ts";
 import { Button } from "../atoms/button.tsx";
@@ -9,68 +9,9 @@ import { Requirements, TaskActions } from "../molecules/task.tsx";
 import { Box } from "../atoms/box.tsx";
 import { Heading, Paragraph, Text } from "../atoms/text.tsx";
 import { Time } from "../atoms/time.tsx";
-import { Facts, Fold, Wait } from "../molecules/facts.tsx";
-
-function Evidence(task: Pick<BoardTask, "commit" | "landings" | "requirements" | "notes">) {
-  return <>
-    {task.commit && <Text tone="muted">{ui("candidate")} · {task.commit}</Text>}
-    {task.landings?.map((landing, index) => <Box key={index} edge="top">
-      <Fold summary={<>
-        <Text tone="strong">{ui("views.land.title")} · {say(landing.state)}</Text>
-        <Text tone="muted">{landing.line}</Text>
-      </>}>
-        <Facts items={[
-          [ui("candidate"), landing.commit],
-          [ui("views.land.head"), landing.head],
-          [ui("views.land.tree"), landing.tree],
-        ]} />
-        {landing.paths.length > 0 && <><Text tone="strong">{ui("views.land.paths")}</Text>
-          <Paragraph lines>{landing.paths.join("\n")}</Paragraph></>}
-        {landing.reason && <Paragraph lines>{landing.reason}</Paragraph>}
-      </Fold>
-    </Box>)}
-    {task.requirements?.map(check => {
-      const { name, scope, role, review, state, detail } = check;
-      const label = <><Text tone="strong">{name}</Text>
-        {role && <Text> {role} · {scope} </Text>}
-        <Text tone={detail ? "warning" : "state"}>{say(state)}</Text>
-        {review && <Text tone="strong"> · {say(review.verdict)}</Text>}</>;
-      return <Box key={JSON.stringify([name, scope])} edge="top">
-        {review ? <Fold summary={label}>
-          <Facts items={[
-            [ui("views.review.reader"), ui("views.entry.session", { name: review.session })],
-            [ui("actual"), [review.provider, review.model].join(" · ")],
-            [ui("effort"), review.effort ?? ui("views.unreported")],
-            [ui("views.review.family"), review.family],
-          ]} />
-          {review.fallback && <Text tone="muted">{ui("views.review.fallback")}</Text>}
-          {review.findings && <><Text tone="strong">{ui("views.review.findings")}</Text>
-            <Paragraph lines>{review.findings}</Paragraph></>}
-        </Fold> : detail ? <Fold summary={label}><Paragraph lines>{detail}</Paragraph></Fold> : label}
-      </Box>;
-    })}
-    {task.notes.map((note, index) => <Box key={index} edge="top">
-      {note.action && <Text tone="strong">{say(note.action)} </Text>}
-      <Text tone="muted">{say(note.author)}</Text>
-      {note.text && <Paragraph lines>{note.text}</Paragraph>}
-    </Box>)}
-  </>;
-}
-
-function History({ history }: Pick<BoardTask, "history">) {
-  if (!history?.length) return null;
-  return <Fold summary={<Text tone="strong">{ui("views.record.history")} · {history.length}</Text>}>
-    {history.map(event => <Box key={event.seq} edge="top" layout="stack">
-      <Text tone="muted"><Time iso={event.at} /> · #{event.seq}</Text>
-      <Text tone="strong">{say(event.state)}{event.outcome && <> · {say(event.outcome)}</>}</Text>
-      {event.author && <Text>{say(event.author)}</Text>}
-      {event.session && <Text>{say(event.session)}</Text>}
-      {event.wait && <Text tone="wait">{say(event.wait)}</Text>}
-      <Evidence commit={event.commit} landings={event.landing && [event.landing]}
-        requirements={event.checks} notes={event.note ? [event.note] : []} />
-    </Box>)}
-  </Fold>;
-}
+import { Fold, Wait } from "../molecules/facts.tsx";
+import { Delivery } from "../molecules/delivery.tsx";
+import { Impact } from "./dependencies.tsx";
 
 export function Board({ board, store }: { board: Row; store: Store }) {
   const { rows } = store.read(), { actions } = store;
@@ -102,13 +43,20 @@ export function Board({ board, store }: { board: Row; store: Store }) {
         {!task.predecessor && task.after && <Text tone="muted">{say(task.after)}</Text>}
         {!task.blockers?.length && <Wait row={row} />}
         {task.notes[0]?.action && <Text tone="strong">{say(task.notes[0].action)}</Text>}
-        {task.notes.length > 0 && <Text tone="caption">{ui("notes")} {task.notes.length}</Text>}
+        {task.notes.length > 0 && <Text tone="caption">{ui("notes")} {task.noteCount}</Text>}
       </>}>
         <Box layout="stack" padding="start" tone="accent">
           <Paragraph lines>{task.brief}</Paragraph>
-          {!task.commit && <Requirements store={store} row={"requirements/" + id} destination={task} />}
-          <Evidence commit={task.commit} landings={task.landings} requirements={task.requirements} notes={task.notes} />
-          <History history={task.history} />
+          {task.retrospectives?.map(review => <Button key={review} onClick={() => link(review)}>
+            {ui("views.record.retrospective")} · {rows.get(review)?.text}
+          </Button>)}
+          {task.source && <Button onClick={() => link(task.source!)}>{ui("tasks.source")} · {rows.get(task.source)?.text}</Button>}
+          {task.proposal && <Button command="proposal" onClick={() => link(task.proposal!)}>
+            {ui("tasks.proposal")} · {rows.get(task.proposal)?.text}
+          </Button>}
+          {!task.pin && <Requirements store={store} row={"requirements/" + id} destination={task} />}
+          {task.coverage && <Impact row={row} turn={store.dependencyPage} />}
+          <Delivery row={row} link={link} store={store} />
         </Box>
       </Fold>;
     const links = <Box layout="toolbar">
