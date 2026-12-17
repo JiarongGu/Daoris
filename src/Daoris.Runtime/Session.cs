@@ -423,7 +423,8 @@ public sealed record Session(string Id)
     Session Settled(ActId act, Entry entry, ActEnd? end, long? question = null, string? child = null)
     {
         var intent = Open[act].Intent;
-        var handedBack = end == ActEnd.Done && intent.Door == HandBack;
+        var handedBack = end == ActEnd.Done && intent.Door == HandBack
+            && (!ReadOnly || Reader is { HandedBack: false } && (act.Run, act.Turn) == (Run, Turn));
         var call = new Call(intent.Class, intent.Door, intent.Input, end);
         var offered = intent.Door is not null && Receives(act);
         return Enter(entry with { Act = act, Call = call, QuestionId = question }) with
@@ -433,8 +434,7 @@ public sealed record Session(string Id)
             BeforeDoor = BeforeDoor ?? (offered ? BeforeGap ?? Delivered : null),
             BeforeGap = BeforeGap ?? (end is null || intent.Door is not null && !offered ? Delivered : null),
             Result = handedBack ? intent.Input : Result,
-            Reader = handedBack && Reader is not null && (act.Run, act.Turn) == (Run, Turn)
-                ? Reader with { HandedBack = true } : Reader,
+            Reader = handedBack && Reader is not null ? Reader with { HandedBack = true } : Reader,
         };
     }
 

@@ -382,6 +382,22 @@ public sealed class ReadingTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_clean_retry_cannot_erase_the_interrupted_turn_or_unclean_exit_of_the_first_run()
+    {
+        await Submit(One);
+        var reader = await HoldReader();
+        first.Current.Report(new Report.RunEnded("died", 1));
+        await rig.Advance(rig.Backoff).WaitAsync(until);
+        var close = (await rig.Until(Rig.Written(Closed, reader.Session)).WaitAsync(until))[^1];
+        Assert.True(SessionFact.Read(close.Message) is SessionFact.Closed
+            { Result: Pass, Reader: { Run: 2, HandedBack: true, Exit: 0, Interrupted: true, Unclean: true } });
+        await Inspect(reader.Path);
+        await Return(reader.Path);
+        await ReadProof();
+        await Settled("readyToLand");
+    }
+
+    [Fact]
     public async Task A_pass_without_a_confirmed_reader_exit_cannot_settle_the_task()
     {
         first = new("first", breaks: Scripted.NoExit);

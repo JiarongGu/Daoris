@@ -5,12 +5,33 @@ namespace Daoris.Runtime.Tests;
 
 public sealed class SessionTests
 {
-    static readonly Session Running = Rig.Fold(Session.Fold(null, new Requested("s", "builder", new("w"), "work", "build", new("p"))),
+    static readonly Session Running = Start(false);
+    static Session Start(bool readOnly) => Rig.Fold(Session.Fold(null,
+        new Requested("s", "builder", new("w"), "work", "build", new("p")) { ReadOnly = readOnly }),
         new Opened("s", 1, "builder", new("w"), new("p"), 7),
         new Entered("s", new(1, Entry.Instructions, "")), new Entered("s", new(2, Entry.Brief, "build")),
         new RunOpened("s", 1, new("p", Account: "day"), "m", Opening.Cold, Seeding.Native, [new(1, 1)], 100, 0),
         new TurnStarted("s", 1, 1, 2));
     static readonly Opened Reopen = new("s", 2, "builder", new("w"), new("p"), 8);
+
+    [Theory]
+    [InlineData(1, 1, true)]
+    [InlineData(1, 2, false)]
+    [InlineData(2, 1, false)]
+    public void Only_the_current_reading_turn_can_signal_hand_back(int run, int turn, bool accepted)
+    {
+        var act = new ActId(1, 1, "read");
+        var pending = Session.Fold(Start(true), new ActIntended("s", act, ActClass.Door, Session.HandBack, "pass", Catch.Decided))
+            with { Run = run, Turn = turn, State = SessionState.Acting };
+        var reply = new Stored(8, 1, default, new Message(RuntimeProtocol.Done, "s"));
+        var step = Machine.On(pending, null, new Input.Published(act, new(7, reply, null, null, null)));
+        var signal = Assert.Single(step.Written.OfType<ActEnded>());
+        var after = step.After(pending);
+        Assert.Equal(accepted, signal.HandedBack);
+        Assert.Equal(signal.HandedBack, after.Reader!.HandedBack);
+        Assert.Equal(accepted, !after.Turning);
+        Assert.Equal(accepted ? "pass" : null, after.Result);
+    }
 
     [Fact]
     public void A_duplicate_settlement_does_nothing()
