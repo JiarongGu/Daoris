@@ -122,9 +122,10 @@ public sealed class Microkernel : IAsyncDisposable
         return unit.Done.Task;
     }
 
-    internal async Task<Read?> Read(Handle handle, (string Watch, long Through)? replay = null, CancellationToken until = default, bool? watches = null)
+    internal async Task<Read?> Read(Handle handle, (string Watch, long Through)? replay = null, CancellationToken until = default,
+        bool? watches = null, string? group = null)
     {
-        var read = new Waits.Reader(new Command.Read(handle.Consumer, replay, watches), until);
+        var read = new Waits.Reader(new Command.Read(handle.Consumer, replay, watches, group), until);
         using var wake = until.Register(() => queue.Writer.TryWrite(new Work.Wake()));
         if (!queue.Writer.TryWrite(new Work.Reading(handle, read))) read.Interrupt(Stopped());
         return await read.Done.Task.ConfigureAwait(false);
@@ -425,7 +426,7 @@ public sealed class Microkernel : IAsyncDisposable
         bool Lost(Waits.Reader r) => r.Command.Replay is { } range && !state.CanReplay(r.Command.Consumer, range.Watch);
         bool Ready(Handle handle, List<Waits.Reader> pending) => !state.Live(handle.Consumer)
             || pending.Any(r => r.Until.IsCancellationRequested || Lost(r) || (r.Command.Replay is { } range
-                ? !state.Replaying.ContainsKey(range.Watch) : Core.Readable(state, handle.Consumer, now, watches: r.Command.Watches).Any()));
+                ? !state.Replaying.ContainsKey(range.Watch) : Core.Readable(state, handle.Consumer, now, watches: r.Command.Watches, group: r.Command.Group).Any()));
         foreach (var (handle, reads) in waits.Waiting(Ready).ToList())
             foreach (var read in reads)
                 if (Lost(read)) read.Interrupt(new InvalidOperationException("the consumer no longer follows this watch"));
@@ -571,9 +572,10 @@ public sealed class Handle : IAsyncDisposable
 
     /// <summary>Takes the next message the consumer may read, waiting until there is one, and hands it over once the take is in the record; a take the record
     /// refuses waits on. None once detached, ended, or cancelled before the take. A racing committed take still belongs to the reader.
-    /// Set watches to true for watches alone or false for takes alone, including direct messages, even during replay.</summary>
-    public Task<Read?> ReadAsync(CancellationToken until = default, bool? watches = null) =>
-        Detached ? Task.FromResult<Read?>(null) : kernel.Read(this, until: until, watches: watches);
+    /// Set watches to true for watches alone or false for takes alone, including direct messages, even during replay.
+    /// Naming a group restricts the read to that membership and excludes direct messages before any take.</summary>
+    public Task<Read?> ReadAsync(CancellationToken until = default, bool? watches = null, string? group = null) =>
+        Detached ? Task.FromResult<Read?>(null) : kernel.Read(this, until: until, watches: watches, group: group);
 
     /// <summary>Reads only the named watch from the start, through its declaration's position inclusive. Returns null as soon as the watch has
     /// caught up, even if the last position belongs to another kind. Later broadcasts stay for <see cref="ReadAsync"/>.

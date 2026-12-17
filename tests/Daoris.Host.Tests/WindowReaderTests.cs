@@ -59,7 +59,7 @@ public sealed class WindowReaderTests : IAsyncLifetime
     {
         await window.DeclareAndJoinAsync("side", ["side@1"], 1, FakeClock.Lease, until: Patience.Token);
         var shown = new TaskCompletionSource<WindowAsk>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var run = reader.RunAsync(card => shown.SetResult(card), _ => { }, new(["note@1"], _ => { }, _ => { }));
+        var run = reader.RunAsync(card => shown.SetResult(card), new(["note@1"], _ => { }, _ => { }));
         var request = new Message("side@1", "work") { Request = true, Deadline = clock.Now + FakeClock.Lease };
         var direct = await config.SendAdmittedAsync(request with { About = window.Consumer }).WaitAsync(Patience.Token);
         var grouped = await config.SendAdmittedAsync(request).WaitAsync(Patience.Token);
@@ -96,7 +96,7 @@ public sealed class WindowReaderTests : IAsyncLifetime
         var body = System.Text.Json.Nodes.JsonNode.Parse(question.Body)!.AsObject();
         body.Remove(missing);
         var shown = new TaskCompletionSource<WindowAsk>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var run = reader.RunAsync(c => shown.SetResult(c), _ => { });
+        var run = reader.RunAsync(c => shown.SetResult(c));
         var sent = await config.SendAdmittedAsync(question with { Body = body.ToJsonString() });
         var card = await shown.Task.WaitAsync(Patience.Token);
         Assert.Equal(Verdict.Denied, (await reader.AnswerAsync(sent.Seq, card.Version, missing)).Verdict);
@@ -112,7 +112,7 @@ public sealed class WindowReaderTests : IAsyncLifetime
     {
         var held = new List<WindowAsk>();
         var failure = new InvalidOperationException("view failed");
-        var run = reader.RunAsync(card =>
+        var run = reader.TakeCardsAsync(card =>
         {
             held.Add(card);
             if (offer && held.Count == 2) throw failure;
@@ -131,8 +131,8 @@ public sealed class WindowReaderTests : IAsyncLifetime
     [Fact]
     public async Task A_second_run_cannot_compete_for_the_windows_reads()
     {
-        var first = reader.RunAsync(_ => { }, _ => { });
-        var second = reader.RunAsync(_ => { }, _ => { });
+        var first = reader.RunAsync(_ => { });
+        var second = reader.RunAsync(_ => { });
         await reader.CloseAsync(Task.CompletedTask);
         await first.WaitAsync(Patience.Token);
         await Assert.ThrowsAsync<InvalidOperationException>(() => second.WaitAsync(Patience.Token));
@@ -152,7 +152,7 @@ public sealed class WindowReaderTests : IAsyncLifetime
         var first = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var resume = new ManualResetEventSlim();
         using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        var run = Task.Run(() => reader.RunAsync(card => shown.SetResult(card), _ => Assert.Fail("unexpected ordinary read"), new(["row@1"], read =>
+        var run = Task.Run(() => reader.RunAsync(card => shown.SetResult(card), new(["row@1"], read =>
         {
             seen.Add(read.Message.Message.Subject);
             if (first.TrySetResult()) resume.Wait(bound.Token);
@@ -185,7 +185,7 @@ public sealed class WindowReaderTests : IAsyncLifetime
     public async Task A_stopped_kernel_closes_the_card_and_a_press_during_detach_is_denied(bool detach)
     {
         var shown = new TaskCompletionSource<WindowAsk>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var run = reader.RunAsync(card => shown.SetResult(card), _ => { });
+        var run = reader.RunAsync(card => shown.SetResult(card));
         await Ask();
         var card = await shown.Task.WaitAsync(Patience.Token);
         Task<Sent>? press = null;

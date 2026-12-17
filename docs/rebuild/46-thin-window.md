@@ -91,7 +91,8 @@ window](41-runtime.md#context) when known.
 
 The [Host reader](../../src/Daoris.Host/WindowReader.cs) declares `window.watch` from the start for the
 kinds in Views' `RecordWatch`. It reads through the declaration position, calls `CaughtUp` there and
-continues live. A separate read on the same handle takes cards. A failed callback detaches the handle
+continues live. Both reads on the same handle name their group. Only `window.asks` takes cards.
+Direct requests and other groups remain available to their own readers. A failed callback detaches the handle
 and drains its holds. Give each reader a fresh [ViewService](../../src/Daoris.Views/ViewService.cs).
 Its `Ready` signals the caught-up position. No snapshot is built until the page requests one.
 

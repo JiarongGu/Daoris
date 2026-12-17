@@ -42,7 +42,7 @@ public static partial class Core
     /// <summary>What a consumer may read now, in read-position order: of what is about it and of each group it joined, the first row whose time has come; of a
     /// taking group, a new one only while its takes and what it gave back are fewer than its limit. A replay reads its watch alone.</summary>
     public static IEnumerable<(Reading At, long Pos, Row Row)> Readable(State s, long consumer, DateTimeOffset now,
-        (string Watch, long Through)? replay = null, bool? watches = null)
+        (string Watch, long Through)? replay = null, bool? watches = null, string? group = null)
     {
         (Reading At, long Pos, Row Row) First(Reading at, bool room) =>
             s.Rows(at).FirstOrDefault(p => !(p.Value.NextAt > now) && (room || p.Value.Attempts > 0)) is { Value: { } row } p ? (at, p.Key, row) : default;
@@ -53,10 +53,15 @@ public static partial class Core
             return next.Row is not null && next.Pos <= range.Through ? [next] : [];
         }
         var joined = s.Joined.GetValueOrDefault(consumer) ?? [];
-        if (watches != false && joined.Overlaps(s.Replaying.Keys)) return [];
+        if (group is not null)
+        {
+            if (!joined.Contains(group) || s.Replaying.ContainsKey(group)) return [];
+            joined = [group];
+        }
+        else if (watches != false && joined.Overlaps(s.Replaying.Keys)) return [];
         var groups = joined.Select(name => s.Groups[name]).Where(g => watches is null || g.Watches == watches).Select(g => First(new(g.Name),
             g.Watches || s.Takes.Values.Count(t => t.Group == g.Name) + s.Rows(new(g.Name)).Values.Count(r => r.Attempts > 0) < g.Limit));
-        if (watches != true) groups = groups.Prepend(First(new(null, consumer), true));
+        if (group is null && watches != true) groups = groups.Prepend(First(new(null, consumer), true));
         return groups.Where(p => p.Row is not null).OrderBy(p => p.Pos).ThenBy(p => p.At.Group, StringComparer.Ordinal);
     }
 
@@ -64,7 +69,7 @@ public static partial class Core
     static Take? Read(State s, Changes x, Command.Read read, DateTimeOffset now)
     {
         var consumer = read.Consumer;
-        if (Readable(s, consumer, now, read.Replay, read.Watches).FirstOrDefault() is not (var at, var pos, { } row)) return null;
+        if (Readable(s, consumer, now, read.Replay, read.Watches, read.Group).FirstOrDefault() is not (var at, var pos, { } row)) return null;
         var group = at.Group is { } name ? s.Groups[name] : null;
         Clear(s, x, at, pos);
         if (group is not null && pos > group.Cursor) s.Put(x, group with { Cursor = pos });

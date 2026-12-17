@@ -141,7 +141,7 @@ public sealed class HostWindow
 
     internal async Task ReadAsync(Task? recovered = null, RecordWatch? watch = null)
     {
-        try { await asks.RunAsync(a => cards.Writer.TryWrite(a), _ => { }, watch ?? views.Watch, recovered).ConfigureAwait(false); }
+        try { await asks.RunAsync(a => cards.Writer.TryWrite(a), watch ?? views.Watch, recovered).ConfigureAwait(false); }
         // A detached replay throws instead of giving CaughtUp a partial history.
         catch (ObjectDisposedException) when (Closing.IsCancellationRequested && !views.Ready.IsCompleted) { }
         finally { cards.Writer.TryComplete(); }

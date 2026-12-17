@@ -10,7 +10,7 @@ public abstract record Command
 {
     public sealed record Send(long From, Message Message, bool Call = false, bool Attached = false, long? ForReceipt = null) : Command;
     internal sealed record Withdraw(long From, string Key, long Owner, string? ForSubject) : Command;
-    public sealed record Read(long Consumer, (string Watch, long Through)? Replay = null, bool? Watches = null) : Command;
+    public sealed record Read(long Consumer, (string Watch, long Through)? Replay = null, bool? Watches = null, string? Group = null) : Command;
     public sealed record Start(long Consumer, long Receipt) : Command;
     public sealed record Ack(long Consumer, long Receipt, Message? Answer = null) : Command;
     public sealed record GiveBack(long Consumer, long Receipt, DateTimeOffset At) : Command;

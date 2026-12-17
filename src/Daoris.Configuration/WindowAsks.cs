@@ -48,17 +48,19 @@ public sealed class WindowAsks
         return new(window, lease, clock);
     }
 
-    public async Task TakeCardsAsync(Action<WindowAsk> offer, Action<Read> other, Func<Handle, Task, Task>? follow = null)
+    /// <summary>Read the card group alone. A caller serving other work on this handle can explicitly
+    /// take responsibility for every other read in the same loop.</summary>
+    public async Task TakeCardsAsync(Action<WindowAsk> offer, Action<Read>? other = null, Func<Handle, Task, Task>? follow = null)
     {
         if (Interlocked.Exchange(ref started, 1) != 0) throw new InvalidOperationException("the window reader has already started");
         var holding = new List<Task>();
         async Task TakeAsync()
         {
-            while (await window.ReadAsync(watches: follow is null ? null : false).ConfigureAwait(false) is { } read)
+            while (await window.ReadAsync(group: other is null ? Group : null).ConfigureAwait(false) is { } read)
             {
                 if (read is not { Group: Group, Request: true, Message.Message.Kind: ConfigurationService.Ask })
                 {
-                    other(read);
+                    other?.Invoke(read);
                     continue;
                 }
 

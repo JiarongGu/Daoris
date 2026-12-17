@@ -204,6 +204,9 @@ end only permissions are judged (`AGENTS.md`): the kernel does not guard Daoris'
   reserves service kinds but permits overlapping role queues. Watchers neither answer nor interrupt.
 
 ## Reading
+- **A read naming one group** considers that membership alone, both when waking a waiting reader
+  and before committing the take or advancing the cursor. Direct messages stay where they are.
+  The window can take cards while its separate history watch replays.
 - **An ordinary read** takes the message with the lowest read position among what is about the consumer and untaken, and, for
   each taking group it is in that holds fewer takes than its limit, the oldest given-back message whose time has come,
   else the next open message of its kinds after its cursor; at a limit of one, a given-back message not yet due blocks
