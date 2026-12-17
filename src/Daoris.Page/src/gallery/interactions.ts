@@ -1,5 +1,7 @@
 import { lang, pressLabel, setLanguage, ui } from "../core/translate.ts";
-import { frame } from "./frames.ts";
+
+// Allow React to commit a scheduled change and the browser to lay it out.
+export const frame = () => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
 
 // Run in the browser after saving the still. Capture and its test share this list.
 export const checks = {
@@ -30,7 +32,10 @@ async function key(key: string, isComposing = false, repeat = false, target = do
 async function click(control: HTMLElement) {
   control.click();
   await frame();
+  return control;
 }
+
+export const openAccountMenu = () => click(document.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!);
 
 async function search(label: string, text: string) {
   const input = document.querySelector<HTMLInputElement>(`input[aria-label="${CSS.escape(label)}"]`)!;
@@ -145,8 +150,7 @@ async function permissions() {
 async function accounts() {
   if (!document.querySelector("main meter") || !document.querySelector("main [role=status]")?.textContent?.includes("ABCD"))
     throw Error("Account usage or sign-in prompt missing");
-  const menu = document.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
-  await click(menu);
+  const menu = await openAccountMenu();
   if (document.activeElement !== button(ui("accounts.manage"))) throw Error("Menu missed focus");
   await key("Escape");
   if (document.activeElement !== menu || document.querySelector("[role=menu]")) throw Error("Menu did not return focus");
@@ -170,7 +174,7 @@ async function accounts() {
 
 async function history(restarting: boolean) {
   const area = document.querySelector<HTMLElement>(`[aria-label="${ui("views.session")}"][tabindex]`)!;
-  const earlier = () => button(ui("views.earlier", { number: "#" }).split("#")[0]!, area);
+  const earlier = () => button(ui("views.earlier").split("{number}")[0]!, area);
   const latest = () => button(ui("latestMessage"));
   const foot = () => Math.abs(area.scrollTop + area.clientHeight - area.scrollHeight) <= 2;
   const last = area.querySelector<HTMLElement>("article:last-child")!;

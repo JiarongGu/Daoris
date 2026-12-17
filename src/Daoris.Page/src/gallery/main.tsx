@@ -7,7 +7,8 @@ import { createRoot } from "react-dom/client";
 import { holdClock } from "../core/clock.ts";
 import { setLanguage } from "../core/translate.ts";
 import { Window } from "../places/window.tsx";
-import { states, homes, frameAddress, frame, frames, height } from "./frames.ts";
+import { states, homes, frameAddress, frames, height } from "./frames.ts";
+import { frame, openAccountMenu } from "./interactions.ts";
 import { held, fixture } from "./rows.ts";
 
 const query = new URLSearchParams(location.search);
@@ -76,10 +77,7 @@ async function draw(id: string, theme: string, lang: string) {
     details.scrollIntoView();
   }
   if (id === "settings-grants") document.querySelector("main [data-row=rule]")!.scrollIntoView();
-  if (id === "account-menu") {
-    document.querySelector<HTMLButtonElement>('[data-command="accountMenu"]')!.click();
-    await frame();
-  }
+  if (id === "account-menu") await openAccountMenu();
   if (id === "dependencies") {
     const section = document.querySelector<HTMLElement>("[data-region=dependencies]")!;
     for (const fold of [...section.querySelectorAll("details")].slice(0, 2)) fold.open = true;
