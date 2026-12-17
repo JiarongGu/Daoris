@@ -1,4 +1,11 @@
 {
+  "console.usage": "要从终端操作此目录，请运行 daoris-host serve --seat console",
+  "console.help": "open [位置] [条数] · watch [位置] · unwatch · status · context <会话编号> · evidence [位置] [条数]\npress <行> <操作> [@版本] [#操作编号] [名称=值 … 或 JSON 对象]\npress home preview role=builder · press home load · language en|zh-Hans · quit",
+  "console.invalid": "无法读取此命令或打开此位置。输入 help 查看命令。",
+  "console.retry": "请使用同一操作编号重试。",
+  "console.ready": "就绪",
+  "console.unwatch": "已停止监听。",
+  "console.bye": "正在关闭道衍。",
   "machine.mib": "{available} / {total} MiB",
   "usage.completed": "回合结束",
   "usage.fromRun": "会话报告",

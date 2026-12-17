@@ -94,8 +94,9 @@ rebalancing. A taking group with no members keeps its cursor, so work for a role
 
 Each open makes a parentless consumer for each charter member and gives the opener their ids in order.
 [Daoris's charter](39-configuration.md#rules-and-the-charter) lists Hal, configuration, the runtime,
-the window, admission, Copies, Work, Delivery, Records and Plugins.
-Only the [window's entry](46-thin-window.md#presses) carries root.
+the window, admission, Copies, Work, Delivery, Records, Plugins and Map.
+The window or the [explicit console](51-surface.md#3-console) takes the home's
+[root entry](46-thin-window.md#presses). Both use the charter's `window` consumer.
 
 ## Where the gate sits
 A consumer appends and reads under one id, the one the kernel issued. Permissions govern these operations.

@@ -11,6 +11,13 @@ public sealed class WindowFeed(Action<WindowStatus> publish, Action<WindowChange
     HostWindow? current;
     WindowStatus status = new(0, 0, false, [], null);
     public HostWindow? Current { get { lock (gate) return current; } }
+    internal WindowStatus Status { get { lock (gate) return status; } }
+
+    public Task<PressReply> PressAsync(PressRequest request, Func<Task<string?>> pick) =>
+        Current?.PressAsync(request, pick) ?? Task.FromResult(PressReply.Denied("views.replaying", retryable: true));
+
+    public Task<ContextReply> ContextAsync(ContextRequest request) =>
+        Current?.ContextAsync(request) ?? Task.FromResult(new ContextReply([], [], 0, null, new(new("views.replaying"))));
 
     public OpenReply Open(OpenRequest request)
     {

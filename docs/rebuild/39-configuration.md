@@ -6,8 +6,8 @@ from a purpose brief by two designers of different families, the stronger asked 
 (the kernel's seats and charter as built, our old policy designs).
 
 ## Actors
-An actor is whoever acts through Daoris. What enters through the window is root,
-judged once at that entry (the surface's), and holds every act. An agent has no window entry. It acts through its
+An actor is whoever acts through Daoris. The window or the [explicit console](51-surface.md#3-console)
+judges a press once at entry as root, with every act. Both use the charter's `window` consumer. An agent acts through its
 driver as a consumer and may do what the rules compiled from the settings allow. Configuration opens a top-level
 session's consumer with attributes (`kind`, `role`, `place`, `session`, `provider`, `account`, `profile`).
 Each session opens its own helpers under that level. An agent a person lets operate the machine
@@ -162,7 +162,7 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   [Plans.Judge](../../src/Daoris.Configuration/Plans.cs) with the compiled profile and charter.
   It maps the gate's deciding ids back to doors and their winning origins, the harness or the numbered
   charter rules. It reports an ask refused by the restricted harness and levels without an allow.
-- **Who changes them.** Root (the window), or a role the settings give `config.write@1` (an `own` rule on it, or `full`'s
+- **Who changes them.** Root through either seat, or a role the settings give `config.write@1` (an `own` rule on it, or `full`'s
   allow of everything else where no door refuses it), sends it: the file by its scope's name (`scope`: `machine`,
   `workspaces/w`, or `machine.grants` for the grants beside it), the hash of the file's bytes it replaces (`replaces`,
   empty for a file that does not exist yet) and the proposed text as its body. The window marks
@@ -363,7 +363,7 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   The host uses those names for startup and for reporting a reader that stops early. Every ask is one `gate.ask`, which
   configuration's group `config.asks` reads. The charter names no actor (Actors, above).
   The kernel's retry span is a default the surface gives at the open.
-- **Start.** The surface opens the kernel with the charter (`kernel.opened` first). The desktop wires
+- **Start.** Host opens the kernel with the charter (`kernel.opened` first). It wires
   `hal`, `config`, `runtime`, [`window`](46-thin-window.md#opening-and-quitting),
   [`admission`](50-admission.md), [`copies`](49-layer-5.md#copies),
   [`work`](49-layer-5.md#work), [`delivery`](49-layer-5.md#delivery),
@@ -438,7 +438,7 @@ at the first failure, which leaves every later session on its old set for one se
 Every ask is one `gate.ask`, which configuration's group `config.asks` reads. A restricted session's is refused at once
 with a sentence, the session found by a level the ask names (a rule asked there, or none allowing there), so a helper's
 is found by its session's level. Otherwise configuration sends `config.ask@1` with `re` pointing to the ask.
-The [window's entry](46-thin-window.md#permission-answers) takes it through `window.asks`.
+The [active seat](46-thin-window.md#permission-answers) takes it through `window.asks`.
 Its body records the held input and sequence, kind, subject, session, role when known, names and declarations
 of the doors reached, flags for `once`, `refuse` and delivery of refusal reasons, and the
 names of the scopes for `always`. The page supplies the labels. Each scope is offered only where the session's cell resolves to `allow` with the grant written there, since a cell set after it, in a

@@ -7,6 +7,9 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- Run Daoris without a window with `daoris-host serve --seat console`. Follow live changes,
+  answer permission requests and use the window's controls through [commands or JSON lines](docs/rebuild/51-surface.md#3-console).
+  Quit before switching seats on the same home.
 - Run a command from a session's Terminal, answer permission requests, send input, follow
   output and stop the program. Open Machine from the status bar for load, programs and
   storage. Costs and limits shows reported usage, amounts and reset times by account.

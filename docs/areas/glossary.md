@@ -27,7 +27,7 @@ Rule for smaller nouns: a fact is past tense, a name never clashes with a BCL na
 |`AcpDoor`, `CodexDoor`, `ProcessDoor`, `IDoor`, `DoorStart`|`AcpTransport`, `CodexTransport`, `ProcessTransport`, `ITransport`, `TransportStart`|device transport|the connection a driver speaks over
 |`PermissionVerdict`, `VerdictKind`|`PermissionReply`, `ReplyKind`|reply|the answer to an agent's permission request
 |`SignInVerdict`|`SignInResult`|login result|a provider account's sign-in, never an OS user
-|`Views.Seat`, `HostRuntime.Seat`|`OwnerSurface`|shell|the window's: its views and root's actor. The headless host's console (`--seat console`, its standard input) has a seat of its own that presses as that root; the command line's pipe is anonymous and holds none. Not `Console`, which shadows `System.Console`
+|`Views.Seat`, `HostRuntime.Seat`|`ViewsModule`, `ConsoleSeat`|shell|The window and the [explicit console](../rebuild/51-surface.md#3-console) take turns at the home's root entry through the same `WindowFeed`.
 |Get Started's `Machine`|`SetupStatus`|setup|what Get Started shows about this machine's setup
 |the pipe's `Press(Verb, Args)`|`PipeCommand`|command line|not `Command`: the process `Command` and `Shape.Command` exist
 

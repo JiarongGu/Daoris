@@ -28,17 +28,9 @@ sealed class ViewsModule
         {
             routes.Route("OPEN", request => Wire(Feed.Open(Read<OpenRequest>(request))));
             routes.RouteAsync("PRESS", async (request, cancel) =>
-            {
-                var window = Feed.Current;
-                if (window is null) return Wire(PressReply.Denied("views.replaying", retryable: true));
-                return Wire(await window.PressAsync(Read<PressRequest>(request), Pick).WaitAsync(cancel).ConfigureAwait(false));
-            });
+                Wire(await Feed.PressAsync(Read<PressRequest>(request), Pick).WaitAsync(cancel).ConfigureAwait(false)));
             routes.RouteAsync("CONTEXT", async (request, cancel) =>
-            {
-                var window = Feed.Current;
-                if (window is null) return Wire(new ContextReply([], [], 0, null, new(new("views.replaying"))));
-                return Wire(await window.ContextAsync(Read<ContextRequest>(request)).WaitAsync(cancel).ConfigureAwait(false));
-            });
+                Wire(await Feed.ContextAsync(Read<ContextRequest>(request)).WaitAsync(cancel).ConfigureAwait(false)));
         });
     }
 
@@ -50,22 +42,7 @@ sealed class ViewsModule
     public Task Running { get; private set; } = Task.CompletedTask;
     public void Start(HostRuntime host, CancellationToken quit) => Running = Task.Run(() => Feed.RunAsync(host, quit));
 
-    internal static string Describe(Exception failure)
-    {
-        if (failure is Runtime.RuntimeService.RestartRequired restart) return WindowFeed.Describe(restart);
-        if (failure is Kernel.EarlierBuildException)
-        {
-            // The host failed before the page could open. Use the same
-            // catalogues and system language as its first render.
-            var culture = System.Globalization.CultureInfo.CurrentUICulture;
-            var language = culture.TwoLetterISOLanguageName == "zh" ? "zh-Hans" : "en";
-            using var resource = typeof(ViewsModule).Assembly.GetManifestResourceStream($"catalogue.{language}.json");
-            if (resource is null) return failure.Message;
-            using var catalogue = JsonDocument.Parse(resource);
-            return catalogue.RootElement.GetProperty("views.earlierHome").GetString() ?? failure.Message;
-        }
-        return failure.Message;
-    }
+    internal static string Describe(Exception failure) => new Catalogue().Describe(failure);
 
     internal void Send(WindowChange change) => events.Emit(Name, "CHANGE", Wire(change));
 }

@@ -1,4 +1,11 @@
 {
+  "console.usage": "To use this home from a terminal, run daoris-host serve --seat console",
+  "console.help": "open [place] [tail] · watch [place] · unwatch · status · context <id> · evidence [place] [tail]\npress <row> <verb> [@version] [#operationId] [name=value … or a JSON object]\npress home preview role=builder · press home load · language en|zh-Hans · quit",
+  "console.invalid": "Cannot read this command or open this place. Type help for commands.",
+  "console.retry": "Retry with the same operation ID.",
+  "console.ready": "Ready",
+  "console.unwatch": "Stopped watching.",
+  "console.bye": "Closing Daoris.",
   "machine.mib": "{available} / {total} MiB",
   "usage.completed": "Turn ended",
   "usage.fromRun": "Reported by a session",

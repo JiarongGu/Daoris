@@ -7,7 +7,7 @@ using IOPath = System.IO.Path;
 
 namespace Daoris.Host;
 
-/// <summary>Resolve once, before the desktop's single-instance check. Folder is the system
+/// <summary>Resolve once for either seat, before any single-instance check. Folder is the system
 /// spelling for the desktop and SQLite. The bus services take the platform's spelling.</summary>
 public sealed class Home
 {

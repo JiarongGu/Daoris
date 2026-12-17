@@ -1,7 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="..\Rebuild.props" />
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>daoris-host</AssemblyName>
+    <RootNamespace>Daoris.Host</RootNamespace>
+  </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Daoris.Host.Tests" />
+    <EmbeddedResource Include="..\Daoris.Page\locales\*.json" LogicalName="catalogue.%(Filename).json" />
+    <ProjectReference Include="..\Daoris.Driver.Codex\Daoris.Driver.Codex.csproj" />
+    <ProjectReference Include="..\Daoris.Driver.Claude\Daoris.Driver.Claude.csproj" />
     <ProjectReference Include="..\Daoris.Kernel\Daoris.Kernel.csproj" />
     <ProjectReference Include="..\Daoris.Map\Daoris.Map.csproj" />
     <ProjectReference Include="..\Daoris.Hal\Daoris.Hal.csproj" />

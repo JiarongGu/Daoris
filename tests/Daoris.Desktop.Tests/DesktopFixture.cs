@@ -32,7 +32,7 @@ public abstract class DesktopFixture : Host.Tests.WindowFixture, IDisposable
         public Machine() => Programs = new(Files);
 
         public HostRuntime Host(Home profile) =>
-            Program.CreateHost(profile, Files, Programs, new FakeLoad(Files, Programs.Clock), Programs.Clock);
+            HostRuntime.Create(profile, Files, Programs, new FakeLoad(Files, Programs.Clock), Programs.Clock);
     }
 
     protected async Task Visit(Func<Task> visit, Action<CancellationToken>? starting = null)

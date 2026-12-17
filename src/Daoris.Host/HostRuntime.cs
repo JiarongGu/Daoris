@@ -2,8 +2,11 @@ using Daoris.Admission;
 using Daoris.Configuration;
 using Daoris.Copies;
 using Daoris.Delivery;
+using Daoris.Driver.Claude;
+using Daoris.Driver.Codex;
 using Daoris.Hal;
 using Daoris.Hal.Service;
+using Daoris.Hal.Windows;
 using Daoris.Kernel;
 using Daoris.Map;
 using Daoris.Plugins;
@@ -14,11 +17,22 @@ using Daoris.Work;
 
 namespace Daoris.Host;
 
-/// <summary>The desktop's services over one home. The same clock times the kernel, platform
+/// <summary>One seat's services over one home. The same clock times the kernel, platform
 /// service, configuration, permission cards and runtime.</summary>
 public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, ILoad load, IReadOnlyList<IDriver> drivers,
     Policy policy, TakeLeases leases, TimeProvider clock, TimeSpan retry)
 {
+    public static HostRuntime Create(Home home) =>
+        Create(home, new SystemFiles(), new SystemProcesses(), new SystemLoad(), TimeProvider.System);
+
+    // Both entries deploy the same services. Only the platform and clock change for scripted runs.
+    public static HostRuntime Create(Home home, IFiles files, IProcesses programs, ILoad load, TimeProvider clock)
+    {
+        var lease = TimeSpan.FromSeconds(30);
+        return new(home, files, programs, load, [new CodexDriver([], clock), new ClaudeDriver("", [], clock)],
+            new(TimeSpan.FromSeconds(5)), new(lease, lease, lease), clock, TimeSpan.FromMilliseconds(100));
+    }
+
     internal Func<string, IStore> OpenStore { get; init; } = path => new SqliteStore(path);
     internal Func<RecordWatch, RecordWatch>? Watch { get; init; }
     public long CopyBudgetBytes { get; init; } = 10L << 30;

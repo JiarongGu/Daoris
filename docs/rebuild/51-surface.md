@@ -138,13 +138,97 @@ Home uses the session list, role suggestions and [paged task history](#delivery-
 
 ## 3. Console
 
-Restore `daoris-host serve --seat console` under [D8](../decisions/D8.md). This explicit seat replaces
-the desktop for that home. The console has the window's authority. As in the
-[actor model](../../ROADMAP.md), a press through either channel is judged once at entry as root,
-with every act. Share Host, Views and the press dispatcher. Support readable commands and
-JSON lines for snapshots, watch, context, evidence, queries and each offered act. Accept paths in
-place of native pickers. Return operation ids, receipts and refusal reasons. Leave stdin inactive
-without the flag. Quit drains the host.
+Close the desktop and run `daoris-host serve --seat console` with the same `DAORIS_HOME`.
+From a checkout use `dotnet run --project src/Daoris.Host -- serve --seat console`.
+Only this invocation opens standard input for presses ([D8](../decisions/D8.md)).
+The [entry](../../src/Daoris.Host/ConsoleSeat.cs) judges a press once as root with every act.
+The channel establishes the actor. No command names one.
+
+Both seats use the same [Host](46-thin-window.md#opening-and-quitting), including the
+[per-home lock](../entries/orca-index.md#instance-and-profile-locks), drivers and recovery.
+One [feed](../../src/Daoris.Host/WindowFeed.cs) connects either seat to Views and the
+[press dispatcher](../../src/Daoris.Host/HostWindow.cs). There is no extra reader of the record
+or permission cards. `quit`, Ctrl+C and end of input drain the host. Wait for exit before
+switching seats. Exit 0 means a clean close, 1 a failure reported on standard error and
+2 a usage error. The next seat replays the same sessions, choices, receipts and board.
+As in the desktop, quitting drains live terminal programs and their output ends with the stream.
+
+### At the terminal
+
+Enter one command per line. Start with `help`. Use `language en` or `language zh-Hans`
+for this terminal. The [catalogues](46-thin-window.md#the-page-contract) translate labels,
+outcomes and refusals. Command names, identifiers and authored text stay as written.
+
+```text
+watch home
+press home folder path="C:/work/garden"
+press home preview role=builder
+press home start role=builder folder="C:/work/garden" text="Explain the failing test"
+open session/7
+press session/7 select
+context 7
+evidence session/7 100
+press session/7 inspect mode=file path=README.md
+press session/7 send text="Show the change"
+unwatch
+quit
+```
+
+Use an existing folder, a configured role and the session id returned by Start. Wait for its
+row before opening it. `open` prints a summary and `evidence` prints the full snapshot.
+Both take a place and an optional tail count. Use `home`, `settings`, `session/<id>` or
+`workspace` to restore the saved place. Omit the arguments to reread the current place. To name an anchor
+or dependency pages, give the open fields as a JSON object after the command. Opening is a
+read. Use `select` to save a place or `seen` with the displayed navigation position to mark it read.
+
+`watch` opens the same way and follows the latest open until `unwatch`. `status` lists
+live asks even during replay. Use the displayed answer command with its exact take version.
+The first scripted open, context or press waits for readiness or a live card. After Host
+replacement the watch reports the restart and opens the place again on the new stream.
+
+`press <row> <verb> [@version] [#operationId]` accepts string fields as `name=value`.
+Double quotes keep spaces together. For lists, numbers, booleans, quotes and multiline text
+use one JSON object in place of the fields. A supplied folder goes through the picker's usual
+Hal check. A press prints its id and any record sequence, outcome and reason. After a timeout
+or retryable refusal repeat the same press with its original id, version and payload.
+Omit the id for a new press. The console uses the window's 30-second reply bound.
+
+| Job | Commands and inputs |
+|---|---|
+| Sessions | Use the row's offered acts, including `send`, `interrupt`, `stop` and `resume`. Press `pin`, `rename`, `mute` or `group` on that row. Use `press sessions groupBy text=role` for grouping. |
+| Settings and permissions | `press settings read scope=machine permissionRole=builder`. Send `write` with the scope, original `hash` as `replaces`, `revision` and new `text`. For a row edit include `source` and a `path` array. Read receipts with `evidence settings`. |
+| Accounts | `press accounts inspect` checks unread accounts. Give `login` or `refresh` a provider and account. Follow the prompt on the watch. For `cancel` include the displayed `operation`. Use `casting` with the scope and draft `value`. |
+| Tasks | `press home open repository=lib branch=next folder=C:/work/lib title=Repair role=builder brief="Fix the test"`, then `claim` on the returned task row. Use its acts for notes, splits, waits, steering and retrospectives. Pass the shown task revision as `@version` for steering, abandonment, history and landing. |
+| Checks and landings | `press home requirements repository=lib branch=next folder=C:/work/lib` previews checks. `evidence home` includes output and proof. Use `record` on the task with its repository and optional cursor. An offered `land` asks Work to resubmit through Delivery. |
+| Dependencies | `press home impact repository=lib text="Change the parser"` previews a brief. Press the offered refresh and correction verbs on Map rows. |
+| Inspection and programs | Open the session before `inspect`. Give a relative `path` or `path=""` and a mode from `file`, `changes`, `committed`, `preview`, `plan`, `index` or `artifact`. For an artifact use its sequence as the path. `press terminal/7 run text="git status"` starts a command. Address `input`, `eof` and `cancel` with its `operation`. |
+| Machine and usage | `press home load` and `press home disk` read fresh samples. `evidence home` includes completed turns, reported amounts and account limits. |
+
+### JSON lines
+
+Send one UTF-8 object per line. The `command` selects the route. Use the fields of
+[OpenRequest, ContextRequest or PressRequest](../../src/Daoris.Views/Messages.cs) alongside
+it. Both `open` and `evidence` return all rows. A JSON watch keeps its events in JSON.
+
+```jsonl
+{"command":"watch","place":"home"}
+{"command":"press","row":"home","verb":"folder","payload":{"path":"C:/work/garden"}}
+{"command":"press","row":"settings","verb":"read","operationId":"read-1","payload":{"scope":"machine"}}
+{"command":"open","place":"session/7","tail":100}
+{"command":"context","session":"7"}
+{"command":"press","row":"ask/28","version":31,"verb":"answer","operationId":"answer-1","payload":{"answer":"once"}}
+{"command":"unwatch"}
+{"command":"quit"}
+```
+
+Each line gets one `reply` naming the command, with the Views result in `data` and the
+`operationId` alongside it for presses. Read `data.refusal.words.key`, its arguments and
+any `text` together. A malformed command gets an `error` reply and the next line still runs.
+Watch messages have `event` in place of `reply`. A `status` replaces all cards by revision.
+An `open` event supplies the replacement stream's snapshot. Within a stream, apply each
+`change` in sequence after the snapshot, replacing rows by id and removing the listed ids.
+Events can precede the reply that caused them. The [stream tests](../../tests/Daoris.Host.Tests/ConsoleTests.cs)
+exercise this ordering, a live take, replay and switching seats with fake programs and a scripted driver.
 
 ## 4. Component specification
 
@@ -175,7 +259,7 @@ Take the row's last words, metadata, grouping and on-screen reading from
 to keyboard users. Daoris follows sessions across copies, so each session owns its preferences and
 its own unread position. A helper remains a session in its own right.
 
-**Replay.** The window alone publishes keyed `window.navigation@1` facts through the existing press
+**Replay.** Either seat publishes keyed `window.navigation@1` facts through the same press
 dispatcher. [Views](../../src/Daoris.Views/Navigation.cs) folds them in the same watch as session facts.
 Record each changed preference separately. Preserve the header's time and evidence and the list's
 activity order. The first `OPEN workspace` restores the selected place, initially Home. Record the
@@ -412,7 +496,7 @@ animated scrolling. A fresh stream replaces readings and clears terminal output.
 session's Run permission once, then requests an admitted program. Give it ten minutes of
 run time subject to Admission's adjustment and one hour overall including the permission
 and capacity waits. Stop the Hal group before returning a session's copy or closing the host.
-Keep accepted command keys for the window lifetime because a lost reply can be retried after
+Keep accepted command keys for the seat's lifetime because a lost reply can be retried after
 a different command or a new stream. Record version 29 adds the provider amount and currency
 to usage and permits missing token counts. Older builds over a purged store are unsupported.
 
@@ -438,5 +522,5 @@ the real run in slice 10. No suite starts it.
 | 6 | [Inspect checks, fixes, landings and retrospectives](#delivery-evidence-slice-6) | Candidate replacement, drift, referrals and cursor continuation |
 | 7 | [Inspect files, changes, plans, artifacts and previews](#session-inspection-slice-7) | Missing evidence and changed checkouts |
 | 8 | [Run commands and inspect machine, costs and limits](#commands-machine-and-usage-slice-8) | Shutdown, missing readings and shared resets |
-| 9 | Operate headlessly | The same journeys over console input, restart and replay |
+| 9 | [Operate headlessly](#3-console) | The same journeys over console input, restart and replay |
 | 10 | Complete a real repository change with a real provider from sign-in through another-family review and proven landing | The person-started layer-end check, both languages and themes |

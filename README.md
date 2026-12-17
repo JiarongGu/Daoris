@@ -8,6 +8,12 @@ repository it serves: who decides what, where things are, how work lands, in the
 The product is being rebuilt as an Agent OS, layer by layer from the microkernel out (`ROADMAP.md`, one design note per
 slice in `docs/rebuild/`).
 
+## Use Daoris from a terminal
+
+Close the desktop and run `daoris-host serve --seat console` with the same `DAORIS_HOME`.
+Type `help`, `open workspace` or `watch home`. Use `quit` before opening the desktop again.
+The [console guide](docs/rebuild/51-surface.md#3-console) covers commands, JSON lines and retries.
+
 ## The doctrine command
 
 `daoris` is one C# executable (`src/Daoris.Doctrine`) with two commands, both offline, with no service and no runtime

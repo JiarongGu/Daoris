@@ -17,14 +17,11 @@
     <PackageReference Include="Shenora.Windows" Version="$(ShenoraVersion)" />
     <InternalsVisibleTo Include="Daoris.Desktop.Tests" />
     <InternalsVisibleTo Include="Daoris.Desktop.E2E.Tests" />
-    <EmbeddedResource Include="..\Daoris.Page\locales\*.json" LogicalName="catalogue.%(Filename).json" />
     <ProjectReference Include="..\Daoris.Runtime\Daoris.Runtime.csproj" />
     <ProjectReference Include="..\Daoris.Views\Daoris.Views.csproj" />
     <ProjectReference Include="..\Daoris.Host\Daoris.Host.csproj" />
     <ProjectReference Include="..\Daoris.Hal\Daoris.Hal.csproj" />
     <ProjectReference Include="..\Daoris.Hal.Windows\Daoris.Hal.Windows.csproj" />
-    <ProjectReference Include="..\Daoris.Driver.Codex\Daoris.Driver.Codex.csproj" />
-    <ProjectReference Include="..\Daoris.Driver.Claude\Daoris.Driver.Claude.csproj" />
   </ItemGroup>
   <!-- The Views generator runs independently of this shell. -->
   <ItemGroup>

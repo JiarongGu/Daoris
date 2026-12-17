@@ -12,16 +12,19 @@
 
 [D7](../decisions/D7.md) keeps a single process. The [Windows shell](../../src/Daoris.Desktop/Program.cs)
 runs Shenora and embeds the React page. [Desktop](../../src/Daoris.Desktop/ViewsModule.cs) maps the three
-routes and emits the two events. [Host](../../src/Daoris.Host/HostRuntime.cs) runs the services,
+routes and emits the two events. The [console](51-surface.md#3-console) uses the same
+[feed](../../src/Daoris.Host/WindowFeed.cs) in its own process when the desktop is closed.
+[Host](../../src/Daoris.Host/HostRuntime.cs) runs the services,
 so the [lifetime tests](../../tests/Daoris.Host.Tests/LifetimeTests.cs) can use SQLite, fake programs and a
-controlled clock. The desktop registers [Codex](45-codex-driver.md) and [Claude](42-claude-driver.md)
+controlled clock. Host registers [Codex](45-codex-driver.md) and [Claude](42-claude-driver.md) for either seat
 with [measured admission](50-admission.md), a five-second
 ending bound, thirty-second service leases (ten minutes for Copies, Map, Delivery and Plugins and twenty for Work) and a 100 ms retry. The [answer time](39-configuration.md#asks-and-always)
 defaults to five minutes.
 
 1. [Resolve the home](../../src/Daoris.Host/Home.cs) from `DAORIS_HOME`, defaulting to
    `Daoris-Rebuild` under local application data. It determines activation, webview storage
-   and window state. A second launch activates the first window. Following
+   and window state. A second desktop launch activates the first window. A console and
+   a desktop or two consoles contend for the same home lock. Following
    [Orca's profile lock](../entries/orca-index.md#instance-and-profile-locks), hold `host.lock`
    before opening `record.db` and across the gap between stores.
 2. **Store compatibility.** Record version 29 stores optional token counts and a provider's reported
@@ -40,8 +43,8 @@ defaults to five minutes.
    and the driver's blocking verdict to quota reports. Version 19 added `config.read@1` to the stored
    configuration subscription and `config.rejected@1` to the window watch. Group subscriptions are fixed for
    the life of a record. Purge a home from an incompatible build before use. Opening refuses
-   an earlier format before creating tables and the native dialog explains why in the system
-   language. Returning to an older build on the new store is unsupported
+   an earlier format before creating tables. The native dialog or the console explains why
+   in the system language. Returning to an older build on the new store is unsupported
    ([D2](../decisions/D2.md), [build policy](../entries/compatible-builds.md)).
 3. Attach [the charter members](39-configuration.md#rules-and-the-charter) in order. The runtime
    claims and renews outstanding receipts before registering drivers. Its write deadline covers
@@ -59,8 +62,8 @@ defaults to five minutes.
 4. A service returning before quit faults the host. On
    [`RestartRequired`](47-run-settlement.md#5-shutdown-and-restart-checks), report the session
    and cause, drain as below and reopen unless quitting. A loss discovered during explicit quit
-   goes to the native caller. A terminal fault reaches one native dialog after both host and
-   listener finish, even if one was cancelled.
+   goes to the caller. A terminal fault reaches the native dialog or the console's standard
+   error after both host and listener finish, even if one was cancelled.
 
 **Drain in this order.** Stop accepting presses. Interrupted callers hear *quitting* or *restarting*.
 Committed replies stand. Keep Hal reporting exits and the window taking and renewing cards while
@@ -112,7 +115,7 @@ kinds in Views' `RecordWatch`. It reads through the declaration position, calls 
 continues live. Both reads on the same handle name their group. Only `window.asks` takes cards.
 Direct requests and other groups remain available to their own readers. A failed callback detaches the handle
 and drains its holds. Give each reader a fresh [ViewService](../../src/Daoris.Views/ViewService.cs).
-Its `Ready` signals the caught-up position. No snapshot is built until the page requests one.
+Its `Ready` signals the caught-up position. The first snapshot waits for the seat's first open.
 
 Views shares `SessionFact.Watched`, `SessionFact.Read` and [the runtime fold](../../src/Daoris.Runtime/Session.cs)
 with replay. The record is the only session database. Open returns shell, list and current page together.
@@ -164,7 +167,8 @@ reasons stay as written even when they spell catalogue keys.
 
 ## Presses
 
-Only the window entry carries root. The page names no actor. Agents publish through their session consumer.
+The window or the [explicit console](51-surface.md#3-console) judges the press once at entry
+as root. Neither names an actor in a request. Agents publish through their session consumer.
 [Each new press](../../src/Daoris.Page/src/core/press.ts) has a fresh operation id.
 [Host](../../src/Daoris.Host/Presses.cs) uses it as the [bus request key](43-once.md#one-key-for-the-life-of-a-request).
 The page keeps operations by id. A row displays feedback while the runtime judges the call.

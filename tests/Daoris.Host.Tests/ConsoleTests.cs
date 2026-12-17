@@ -43,6 +43,7 @@ public sealed partial class LifetimeTests
             language zh-Hans
             press home start
             press home folder #choice path="/work/枝 条"
+            press home select #visit
             open home
             {"command":"press","actor":"other","row":"home","verb":"open"}
             {broken
@@ -59,6 +60,7 @@ public sealed partial class LifetimeTests
         Assert.Contains("请输入角色", human);
         Assert.Contains(folder.Text, human);
         Assert.Contains("views.started {session}", human);
+        Assert.DoesNotContain("retryable", human);
         var replies = lines[^6..].Select(line => JsonElement.Parse(line).GetProperty("data")).ToArray();
         Assert.All(replies[..3], data => Assert.True(data.TryGetProperty("refusal", out _)));
         Assert.Equal("views.badFolder", Reason(replies[3]));
@@ -67,6 +69,33 @@ public sealed partial class LifetimeTests
         Assert.Contains(Rows(replies[5]), r => r.GetProperty("kind").GetString() == "task" &&
             r.GetProperty("text").GetString()!.Contains("views.started {session}"));
         using var held = home.TakeLock(); // EOF completed the drain.
+    }
+
+    [Fact]
+    public async Task Console_previews_the_committed_checks_with_authored_names_in_either_format()
+    {
+        await files.CreateFolderAsync(FilePath.Parse("/work/.git"));
+        programs.Register("git", async (io, ct) =>
+        {
+            var answer = io.Arguments.Contains("show") ? """{"checks":[{"name":"views.started","run":"check test"}]}"""
+                : io.Arguments.Contains("ls-tree") ? "daoris.json" : "abc";
+            await io.Output.WriteAsync(System.Text.Encoding.UTF8.GetBytes(answer), ct);
+            return 0;
+        });
+        using var input = new StringReader("""
+            press home requirements {"repository":"lib","folder":"/work","branch":"next"}
+            {"command":"press","row":"home","verb":"requirements","payload":{"repository":"lib","folder":"/work","branch":"next"}}
+            """);
+        using var output = new StringWriter();
+        Assert.Equal(0, await ConsoleSeat.ServeAsync(serve, () => host, input, output, TextWriter.Null, bound.Token));
+        var lines = output.ToString().TrimEnd().Split('\n');
+        var press = JsonElement.Parse(lines[^1]);
+        Assert.False(string.IsNullOrEmpty(press.GetProperty("operationId").GetString()));
+        var check = Assert.Single(press.GetProperty("data").GetProperty("inherited").GetProperty("checks").EnumerateArray());
+        var human = string.Join('\n', lines[..^1]);
+        Assert.Contains(check.GetProperty("name").GetString()!, human);
+        Assert.Contains(check.GetProperty("run").GetString()!, human);
+        Assert.DoesNotContain("retryable", human);
     }
 
     [Fact]
@@ -135,9 +164,31 @@ public sealed partial class LifetimeTests
 
     Client Connect()
     {
+        if (quit.IsCancellationRequested)
+        {
+            quit.Dispose();
+            quit = new();
+        }
         var client = new Client(bound.Token);
         running = ConsoleSeat.ServeAsync(serve, () => host, client.In, client.Out, TextWriter.Null, quit.Token);
         return client;
+    }
+
+    [Fact]
+    public async Task Console_status_is_available_while_the_first_snapshot_is_still_replaying()
+    {
+        await StartSession(await Interactive());
+        await Written(TurnRan);
+        await Quit();
+        replay = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var client = Connect();
+        await folding.Task.WaitAsync(bound.Token);
+        var status = await client.Ask(new { command = "status" });
+        Assert.False(status.GetProperty("ready").GetBoolean());
+        replay.SetResult();
+        var open = await client.Ask(new { command = "open", place = "home" });
+        Assert.Contains(Rows(open), r => r.GetProperty("kind").GetString() == "session");
+        await Disconnect(client);
     }
 
     async Task Disconnect(Client client)
@@ -157,8 +208,6 @@ public sealed partial class LifetimeTests
         await Press(window, row, "select");
         await Press(window, row, "rename", new { text = "views.started" });
         await Quit();
-        quit.Dispose();
-        quit = new();
         var client = Connect();
         var restored = await client.Ask(new { command = "evidence", place = "workspace" });
         Assert.Equal(row, restored.GetProperty("snapshot").GetProperty("place").GetString());

@@ -128,7 +128,8 @@ line, commit, source and freshness. *Add a dependency* takes another registered 
 and a reason. Open an edge to pin, reject or restore it where the overlay allows the act. Each correction requires
 a reason and answers with what it did. A suppressed edge that analysis still finds remains visible, labelled
 *Suppressed, still found*. *Refresh* reads the repository again and reports the outcome.
-The window presses as root. The kernel judges each session's read, refresh or correction under its own role.
+The window and the [explicit console](51-surface.md#3-console) press as root.
+The kernel judges each session's read, refresh or correction under its own role.
 
 Views projects the reports onto Home. The [Page component](../../src/Daoris.Page/src/organisms/dependencies.tsx)
 draws the sections, disclosures and fields. Map decides which corrections are available and checks them again

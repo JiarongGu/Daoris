@@ -12,7 +12,7 @@ using Daoris.Work;
 
 namespace Daoris.Host;
 
-/// <summary>The desktop's charter in attachment order. Service tests use the same wiring over stand-ins.</summary>
+/// <summary>Both seats' charter in attachment order. Service tests use the same wiring over stand-ins.</summary>
 public static class Wiring
 {
     public static Services Core { get; } = Compose();
