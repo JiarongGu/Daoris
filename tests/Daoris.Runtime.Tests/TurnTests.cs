@@ -335,12 +335,17 @@ public sealed class TurnTests
     public async Task A_hand_back_closes_the_session_before_release_even_when_it_lands_in_backoff(bool dies)
     {
         var driver = new Scripted(Rig.Provider);
-        await using var rig = await Rig.Open(drivers: driver);
-        if (dies) rig.Store.Wrote = m =>
-        {
-            if (m.Message.Kind == HandBack) driver.Current.Report(new Report.RunEnded(Scripted.Fell, 1));
-        };
+        var settings = JsonNode.Parse(Rig.Machine())!;
+        if (dies) settings["defaults"]!["doors"]![Session.HandBack] = "ask";
+        await using var rig = await Rig.Open(settings.ToJsonString(), drivers: driver);
         var (id, _) = await rig.Start("build it");
+        if (dies)
+        {
+            var held = await rig.Asked();
+            driver.Current.Report(new Report.RunEnded(Scripted.Fell, 1));
+            await rig.Until(Rig.Written(RunClosed, id));
+            await rig.Answer(held, "once");
+        }
         var outcome = await rig.Until(Rig.Written(ActOutcome, id));
         if (dies) Assert.Contains("it is done", (await rig.Call(Stop, id)).Reply!.Message.Text);
         var consumer = Rig.Body(outcome.Single(Rig.Written(Opened, id)))["consumer"]!.GetValue<long>();
