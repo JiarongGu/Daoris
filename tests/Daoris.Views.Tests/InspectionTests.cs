@@ -1,8 +1,4 @@
-using System.Text;
-using Daoris.Copies;
 using Daoris.Runtime;
-using Daoris.Runtime.Tests;
-using Daoris.Testing;
 using Xunit;
 using static Daoris.Runtime.SessionFact;
 
@@ -77,53 +73,5 @@ public sealed class InspectionTests
         Assert.Equal(["last", "replacement"], Index(views).Index!.Artifacts.Select(a => a.Text));
         var removed = views.Inspect("session/s", new(index.Artifacts[1].Seq.ToString(), Mode: "artifact"));
         Assert.Equal("inspect.missing", removed!.Reply!.Refusal?.Words.Key);
-    }
-
-    [Fact]
-    public async Task A_page_continues_across_utf8_but_never_into_a_replacement_or_missing_file()
-    {
-        await using var rig = await Rig.Open();
-        rig.Processes.Register("git", rig.Processes.HashObject);
-        var copies = await CopiesService.OpenAsync(rig.Copies, Rig.Home, 0, FakeClock.Lease, rig.Clock, Patience.Token);
-        var serving = copies.RunAsync();
-        try { await CheckPages(rig); }
-        finally { await rig.Copies.DisposeAsync(); await serving.WaitAsync(Patience.Token); }
-    }
-
-    static async Task CheckPages(Rig rig)
-    {
-        var ct = Patience.Token;
-        var root = Daoris.Hal.FilePath.Parse("/work/copy");
-        await rig.Files.CreateFolderAsync(root);
-        var file = root / "note.md";
-        var text = string.Concat(Enumerable.Repeat("枝🌳", 19000));
-        await rig.Files.WriteWholeAsync(file, Encoding.UTF8.GetBytes(text), ct);
-        var client = new CopyClient(rig.Window);
-        var request = new CopyRead("note.md");
-        async Task<PressReply> Read(CopyRead read) => PaneView.Project(await client.BrowseAsync(
-            new(root.Text, null, null, null, read), rig.Clock.Now + FakeClock.Lease, ct));
-        var first = (await Read(request)).Page!;
-        Assert.NotNull(first.Next);
-        var joined = first.Text;
-        var page = first;
-        while (page.Next is { } offset)
-        {
-            ct.ThrowIfCancellationRequested();
-            page = (await Read(request with { Offset = offset, Stamp = first.Stamp })).Page!;
-            joined += page.Text;
-        }
-        Assert.Equal(text, joined);
-        var next = request with { Offset = first.Next.Value, Stamp = first.Stamp };
-        await rig.Files.DeleteAsync(root, tree: true, ct);
-        await rig.Files.CreateFolderAsync(root);
-        await rig.Files.WriteWholeAsync(file, Encoding.UTF8.GetBytes(text), ct);
-        var changed = await Read(next);
-        Assert.Null(changed.Page);
-        Assert.Equal("inspect.changed", changed.Refusal?.Words.Key);
-        await rig.Files.DeleteAsync(file, ct: ct);
-        Assert.Equal("inspect.missing", (await Read(request)).Refusal?.Words.Key);
-        await rig.Files.WriteWholeAsync(file, Encoding.UTF8.GetBytes(text + "\nline two"), ct);
-        Assert.Equal("line two", (await Read(request with { Line = 2 })).Page!.Text);
-        Assert.Equal("inspect.line", (await Read(request with { Line = 3 })).Refusal?.Words.Key);
     }
 }

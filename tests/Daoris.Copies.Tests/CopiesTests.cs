@@ -122,6 +122,40 @@ public sealed class CopiesTests : IAsyncLifetime
         Assert.Null(page.Next);
     }
 
+    [Fact]
+    public async Task A_page_continues_across_utf8_but_never_into_a_replacement_or_missing_file()
+    {
+        var root = FilePath.Parse("/work/copy");
+        var request = new CopyRead("note.md");
+        var file = root / request.Path;
+        var text = string.Concat(Enumerable.Repeat("枝🌳", 19000));
+        Task<CopyPage> Read(CopyRead read) => client.BrowseAsync(new(root.Text, null, null, null, read), By, Until);
+        files.CreateFolder(root);
+        await Write(file.Text, text);
+        var first = await Read(request);
+        Assert.NotNull(first.Next);
+        var next = request with { Offset = first.Next.Value, Stamp = first.Stamp };
+        var joined = first.Text;
+        for (var page = first; page.Next is { } offset;)
+        {
+            Until.ThrowIfCancellationRequested();
+            page = await Read(next with { Offset = offset });
+            joined += page.Text;
+        }
+        Assert.Equal(text, joined);
+        await files.DeleteAsync(root, tree: true, Until);
+        files.CreateFolder(root);
+        await Write(file.Text, text);
+        var changed = await Read(next);
+        Assert.Null(changed.Text);
+        Assert.Equal("changed", changed.Issue);
+        await files.DeleteAsync(file, ct: Until);
+        Assert.Equal("missing", (await Read(request)).Issue);
+        await Write(file.Text, text + "\nline two");
+        Assert.Equal("line two", (await Read(request with { Line = 2 })).Text);
+        Assert.Equal("line", (await Read(request with { Line = 3 })).Issue);
+    }
+
     [Theory]
     [InlineData("file", "text.md")]
     [InlineData("preview", "image.png")]
