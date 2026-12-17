@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Threading.Channels;
 using Daoris.Configuration;
+using Daoris.Copies;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
 using Daoris.Runtime;
@@ -23,7 +24,8 @@ public sealed partial class MapService
     readonly HashSet<string> pending = [];
     readonly List<(string Name, Read Request)> waiting = [];
     Handle Handle => writes.Handle;
-    MapService(RecordWrites writes) => this.writes = writes;
+    readonly GitReader git;
+    MapService(RecordWrites writes, string? path) => (this.writes, git) = (writes, new(writes, path));
 
     public static IReadOnlyDictionary<string, Door> Doors => field ??= Declarations();
     static IReadOnlyDictionary<string, Door> Declarations()
@@ -32,9 +34,9 @@ public sealed partial class MapService
         return SettingsFile.Read(new(Member), reader.ReadToEnd(), Scope.Machine).Doors;
     }
 
-    public static async Task<MapService> OpenAsync(Handle handle, TimeSpan lease, TimeProvider clock, CancellationToken until)
+    public static async Task<MapService> OpenAsync(Handle handle, TimeSpan lease, TimeProvider clock, CancellationToken until, string? path = null)
     {
-        var service = new MapService(new(handle, clock, lease, TimeSpan.FromMilliseconds(100)));
+        var service = new MapService(new(handle, clock, lease, TimeSpan.FromMilliseconds(100)), path);
         const string facts = "map.facts";
         var through = await service.writes.RetryAsync(() => handle.DeclareAndJoinAsync(facts,
             [.. Watched, RuntimeProtocol.Closed], fromStart: true, until), until);
@@ -45,7 +47,6 @@ public sealed partial class MapService
     }
 
     internal static string Git(Repository repo) => repo.Folder.TrimEnd('/') + "/.git";
-    internal static bool Retry(CallResult result) => result.Fault is Fault.Busy or Fault.TimedOut or Fault.Interrupted or Fault.Refused or Fault.Ended;
 
     void Register()
     {
@@ -109,7 +110,7 @@ public sealed partial class MapService
         {
             foreach (var (name, call) in calls)
                 if (!call.Ended.IsCancellationRequested) names.Add(name);
-            var scan = new Refresh(writes, state.Registered, new(state.Kept), stop.Token);
+            var scan = new Refresh(writes, git, state.Registered, new(state.Kept), stop.Token);
             await subscribed.WaitAsync(stop.Token);
             return await Task.Run(() => scan.ReadAsync(names), stop.Token);
         }
@@ -183,7 +184,11 @@ public sealed partial class MapService
                     if (message.Kind == RuntimeProtocol.Closed) pending.UnionWith(state.Registered.Select(r => r.Name));
                     else if (message.Kind is ConfigurationService.Loaded or ConfigurationService.Changed && state.Apply(message)) Register();
                 }
-                else if (!read.Request) await writes.RetryAsync(() => Handle.Acknowledge(read.Receipt));
+                else if (!read.Request)
+                {
+                    if (message.Kind == HalProtocol.ProcEnded) git.Exited(message);
+                    await writes.RetryAsync(() => Handle.Acknowledge(read.Receipt));
+                }
                 else await ServeAsync(read);
             }
         }
@@ -191,6 +196,7 @@ public sealed partial class MapService
         finally
         {
             closing.Cancel();
+            git.Dispose();
             if (batch is not null) watchers.Add(batch);
             try { await Task.WhenAll(watchers); }
             catch (OperationCanceledException) { }

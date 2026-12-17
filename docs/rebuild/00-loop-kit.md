@@ -80,7 +80,7 @@ changed files. On Windows it ignores case.
   to the landing code in Copies or Delivery, `tools/land.ts`, Hal or that test project.
   The real process in `Daoris.Plugins.Windows.Tests` runs for changes to Plugins, Hal or
   that test project. The committed tree in `Daoris.Map.Windows.Tests` runs for changes to
-  Map, Hal or that test project. With no change list or with `--all`, all these suites run.
+  Map, Copies, Hal or that test project. With no change list or with `--all`, all these suites run.
 
 Every ordinary suite runs when the solution, `src/xunit.runner.json`, a `.runsettings` file or a shared build
 input changes. Shared build inputs are `Directory.Build.props`, `Directory.Packages.props`, `src/*.props`,

@@ -56,7 +56,7 @@ public sealed class MapTests : IAsyncLifetime
         {
             var data = Encoding.UTF8.GetBytes(text);
             var id = Convert.ToHexStringLower(SHA1.HashData(data));
-            await Put($"/work/objects/{id}", data);
+            await Put($"/work/{name}/objects/{id}", data);
             return id;
         }
         var tree = new StringBuilder();
@@ -74,7 +74,7 @@ public sealed class MapTests : IAsyncLifetime
         var path = args switch
         {
             ["rev-parse", .., "refs/heads/release^{commit}"] => $"{io.WorkingFolder.Text}/.git/refs/heads/release",
-            ["ls-tree" or "cat-file", .., var id] => "/work/objects/" + id,
+            ["ls-tree" or "cat-file", .., var id] => $"{io.WorkingFolder.Text}/objects/{id}",
             _ => throw new InvalidOperationException(string.Join(" ", args)),
         };
         if (await files.ReadAsync(FilePath.Parse(path), killed) is not { } data) return 1;
@@ -184,7 +184,7 @@ public sealed class MapTests : IAsyncLifetime
         var reads = new System.Collections.Concurrent.ConcurrentQueue<string>();
         files.ReadFile += path =>
         {
-            reads.Enqueue(path.Text);
+            if (path.Text.StartsWith("/work/lib/")) reads.Enqueue(path.Text);
         };
         await Refresh("lib");
         Assert.Equal(2, libTips); // one startup batch after subscribing and one requested refresh

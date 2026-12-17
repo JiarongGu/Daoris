@@ -673,8 +673,8 @@ Keep its single matcher so no reader can choose a provider by name similarity. T
 JSON, XML and small YAML readers need no installation or execution. JSON token positions distinguish
 escaped keys and repeated values. Unsupported YAML and variable images cannot create a partial match.
 Keep blob reuse to avoid rereading unchanged inputs and the last correction per edge so refreshing
-cannot undo a decision. Copies' process runner cannot provide a read that launches nothing.
-Its [commit reader](../../src/Daoris.Copies/CommitTree.cs) uses Hal files directly.
+cannot undo a decision. Copies' [commit reader](../../src/Daoris.Copies/GitReader.cs) runs Git through
+Hal with bounded output. Git handles packs and deltas. No repository code runs during analysis.
 The kernel record replaces private snapshots and logs. The gate and runtime supply permissions
 and attribution. The old feed, actor ports, English report and separate catalogue leave with those
 stores. Views, generated types and Page supply one window path. Drawing a graph and ordering work

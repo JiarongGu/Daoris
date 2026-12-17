@@ -76,9 +76,10 @@ export function selection(options: Options, projects: string[], changed: string[
     if (!changes) return { name, run: true, reason: "no change list" };
     const boundary = name.match(/\/Daoris\.(Plugins|Map)\.Windows\.Tests\.csproj$/i)?.[1];
     if (boundary) {
-      const inputs = new RegExp("^(tests/Daoris\\." + boundary + "\\.Windows\\.Tests/|src/Daoris\\.(Hal[./]|" + boundary + "/))", "i");
+      const owners = boundary.toLowerCase() === "map" ? "Map|Copies" : "Plugins";
+      const inputs = new RegExp("^(tests/Daoris\\." + boundary + "\\.Windows\\.Tests/|src/Daoris\\.(Hal[./]|(" + owners + ")/))", "i");
       const file = changes.find(({ key }) => inputs.test(key))?.file;
-      return { name, run: !!file, reason: file ? file + " changed" : boundary + " and Hal unchanged" };
+      return { name, run: !!file, reason: file ? file + " changed" : owners.replace("|", ", ") + " and Hal unchanged" };
     }
     if (endsWith(name, "/Daoris.Land.Windows.Tests.csproj")) {
       const file = changes.find(({ key }) =>

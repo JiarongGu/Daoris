@@ -271,7 +271,7 @@ start hands streams; Hal holds each in section 6's table under its opener, so ea
     `NotFound`, a file `Taken`.
 - **The uses.** A write lease can also create a temporary file exclusively with `TryHoldAsync`. An occupied path
   returns no hold. Readers can identify the owner until the caller disposes the hold and removes its file.
-  A lease reads whole files or opens a seekable stream with `OpenReadAsync` for the caller to close.
+  A lease reads whole files.
   It looks at and lists, and under `write` writes whole files and makes folders, each at a path
   relative to its folder (empty: the folder) joined by the platform's path, which refuses a rooted path and `..`: no
   use names a place outside. A use is its holder's own call into the platform: no handle, no row, no clock, beside the

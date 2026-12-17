@@ -6,59 +6,49 @@ namespace Daoris.Map;
 
 /// <summary>Read declarations before other halves. A second pass reaches unchanged peers
 /// only when the workspace vocabulary changes. Keep locations and reader output, never source text.</summary>
-sealed class Refresh(RecordWrites writes, Repository[] registered, Dictionary<string, Snapshot> kept, CancellationToken ct)
+sealed class Refresh(RecordWrites writes, GitReader git, Repository[] registered, Dictionary<string, Snapshot> kept, CancellationToken ct)
 {
-    sealed record Scan(CommitTree Tree, string Tip, Dictionary<string, string>? Files, MapDeclaration Options, string? Text, string? Failure);
+    sealed record Scan(string Tip, Dictionary<string, string>? Files, MapDeclaration Options, string? Text, string? Failure);
     readonly Dictionary<string, Scan> scans = [];
     readonly Dictionary<string, Snapshot> results = [];
-    readonly List<ILease> leases = [];
 
-    async Task<T> ReadFileAsync<T>(Func<Task<T>> read)
+    async Task<T> ReadGitAsync<T>(Func<Task<T>> read) where T : class => (await writes.RetryAsync(async () =>
     {
-        var by = writes.Deadline;
-        while (true)
-        {
-            ct.ThrowIfCancellationRequested();
-            try { return await read(); }
-            catch (HalFault e) when (e.Fault == Fault.Busy && writes.Clock.GetUtcNow() + writes.Backoff < by)
-            {
-                await Task.Delay(writes.Backoff, writes.Clock, ct);
-            }
-        }
-    }
+        ct.ThrowIfCancellationRequested();
+        try { return await read(); }
+        catch (HalFault e) when (e.Fault is Fault.Busy or Fault.AtCap or Fault.TimedOut or Fault.Interrupted)
+        { return null; }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new TimeoutException(); }
+    }, ct, repeat: result => result is null))!;
 
     public async Task<Snapshot[]> ReadAsync(HashSet<string> requested)
     {
-        try
+        foreach (var group in registered.GroupBy(r => r.Workspace))
         {
-            foreach (var group in registered.GroupBy(r => r.Workspace))
+            var workspace = group.ToArray();
+            if (!workspace.Any(r => requested.Contains(r.Name))) continue;
+            string[] Kinds() => RepositoryMap.Kinds(workspace.Select(r => scans.GetValueOrDefault(r.Name)?.Options
+                ?? kept.GetValueOrDefault(r.Name)?.Declaration ?? MapDeclaration.Empty));
+            foreach (var r in workspace.Where(r => requested.Contains(r.Name))) await OpenAsync(r);
+            var kinds = Kinds();
+            if (workspace.Any(r => !requested.Contains(r.Name) &&
+                (!kept.TryGetValue(r.Name, out var other) || !kinds.SequenceEqual(other.Kinds))))
             {
-                var workspace = group.ToArray();
-                if (!workspace.Any(r => requested.Contains(r.Name))) continue;
-                string[] Kinds() => RepositoryMap.Kinds(workspace.Select(r => scans.GetValueOrDefault(r.Name)?.Options
-                    ?? kept.GetValueOrDefault(r.Name)?.Declaration ?? MapDeclaration.Empty));
-                foreach (var r in workspace.Where(r => requested.Contains(r.Name))) await OpenAsync(r);
-                var kinds = Kinds();
-                if (workspace.Any(r => !requested.Contains(r.Name) &&
-                    (!kept.TryGetValue(r.Name, out var other) || !kinds.SequenceEqual(other.Kinds))))
-                {
-                    foreach (var r in workspace.Where(r => !requested.Contains(r.Name))) await OpenAsync(r);
-                    kinds = Kinds();
-                }
-                foreach (var r in workspace)
-                    if (scans.TryGetValue(r.Name, out var scan))
-                        results[r.Name] = await AnalyseAsync(r, scan, kinds);
+                foreach (var r in workspace.Where(r => !requested.Contains(r.Name))) await OpenAsync(r);
+                kinds = Kinds();
             }
-            return [.. results.Values];
+            foreach (var r in workspace)
+                if (scans.TryGetValue(r.Name, out var scan))
+                    results[r.Name] = await AnalyseAsync(r, scan, kinds);
         }
-        finally { foreach (var lease in leases) lease.Dispose(); }
+        return [.. results.Values];
     }
 
     static string Why(Exception e) => e switch
     {
         HalFault fault => $"File read failed ({fault.Fault}).",
-        InvalidDataException or Unreadable => e.Message,
-        TimeoutException => "The file service did not answer.",
+        InvalidDataException or IOException or Unreadable or ArgumentException => e.Message,
+        TimeoutException => "Git or the file service did not answer.",
         _ => $"Could not read Git data ({e.GetType().Name}).",
     };
 
@@ -67,21 +57,15 @@ sealed class Refresh(RecordWrites writes, Repository[] registered, Dictionary<st
         var prior = kept.GetValueOrDefault(repo.Name);
         try
         {
-            var hal = new HalClient(writes.Handle);
-            var opened = await writes.RetryAsync(() => hal.OpenLeaseAsync(MapService.Git(repo), writes.Deadline, cancel: ct), ct,
-                repeat: MapService.Retry);
-            var lease = opened.OrThrow()!;
-            leases.Add(lease);
-            var tree = new CommitTree(lease, ct);
-            var tip = await ReadFileAsync(() => tree.TipAsync(repo.Line));
+            var tip = await ReadGitAsync(() => git.TipAsync(repo.Folder, repo.Line, ct));
             if (prior?.Coverage.Commit == tip && prior.Coverage.Failure is null &&
                 prior.Coverage.Readers.Keys.SequenceEqual(Readers.Versions.Keys) &&
                 prior.Files.All(f => Reusable(f, f.Reader, f.Blob)))
             {
-                scans[repo.Name] = new(tree, tip, null, prior.Declaration, null, null);
+                scans[repo.Name] = new(tip, null, prior.Declaration, null, null);
                 return;
             }
-            var files = await ReadFileAsync(() => tree.FilesAsync(tip));
+            var files = await ReadGitAsync(() => git.FilesAsync(repo.Folder, tip, ct));
             MapDeclaration options = MapDeclaration.Empty;
             string? text = null, failure = null;
             if (files.TryGetValue("daoris.json", out var blob))
@@ -90,11 +74,11 @@ sealed class Refresh(RecordWrites writes, Repository[] registered, Dictionary<st
                 if (Reusable(last, "declared", blob)) options = prior!.Declaration;
                 else
                 {
-                    try { options = Readers.Options(text = await ReadFileAsync(() => tree.TextAsync(blob))); }
+                    try { options = Readers.Options(text = await ReadGitAsync(() => git.TextAsync(repo.Folder, blob, ct))); }
                     catch (Exception e) when (e is not OperationCanceledException) { failure = Why(e); }
                 }
             }
-            scans[repo.Name] = new(tree, tip, files, options, text, failure);
+            scans[repo.Name] = new(tip, files, options, text, failure);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
@@ -136,7 +120,7 @@ sealed class Refresh(RecordWrites writes, Repository[] registered, Dictionary<st
                 {
                     var declaration = reader == "declared";
                     if (declaration && scan.Failure is not null) throw new Unreadable(scan.Failure);
-                    var text = declaration && scan.Text is not null ? scan.Text : await ReadFileAsync(() => scan.Tree.TextAsync(blob));
+                    var text = declaration && scan.Text is not null ? scan.Text : await ReadGitAsync(() => git.TextAsync(repo.Folder, blob, ct));
                     var read = Readers.Read(path, text, kinds)!.Value;
                     files.Add(new(path, blob, reader, Readers.Versions[reader], read.Halves, null, read.Notes));
                 }

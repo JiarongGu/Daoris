@@ -2,7 +2,7 @@
 
 The workspace's repositories rely on one another. A web app uses an API's client package, a game an engine's
 asset format, a compose file an image. [Map](49-layer-5.md#map) shows that relationship, its evidence and
-where it did not look. It reads files at the main line's commit and runs nothing.
+where it did not look. Map reads commits with Git and runs none of a repository's code.
 
 Orca has no repository or code dependency analysis (`docs/entries/orca-index.md`): there is nothing to take; this is
 ours. The old product's rule is kept (an edge stands on evidence, never on a pointer or a similar name), none of its code.
@@ -63,10 +63,12 @@ Use `mainLine` to override `main`. Optionally name a `workspace`. Repositories w
 workspace. Each workspace has its own kinds, candidates and edges. Configuration publishes the complete
 registrations with each load and change. A missing checkout still has a registration and can show a failure.
 
-Copies owns Git. Its [CommitTree](../../src/Daoris.Copies/CommitTree.cs) reads the local branch by name,
-including packed refs, through a read lease on the main checkout's `.git` directory. It follows the commit's
-tree to blob ids, reading loose objects and packs with v2 indexes. A seekable Hal stream lets it read a
-delta chain without loading the whole pack. A linked worktree with a `.git` file is not a main checkout.
+Copies owns Git. Its [commit reads](../../src/Daoris.Copies/GitReader.cs) use the same
+[program runner](../../src/Daoris.Copies/Programs.cs) and Hal start door as checkout work. Resolve the local
+branch by name, stream the commit's NUL-delimited `git ls-tree` entries and read claimed blobs by id with
+`git cat-file blob`. A scan accepts up to 32 MiB of tree output, 4 MiB per blob and 64 KiB of diagnostics per
+command. Report a tree failure against the repository and an oversized blob against its file.
+A linked worktree with a `.git` file is not a main checkout.
 Neither the checked-out branch nor an uncommitted manifest can supply evidence.
 
 - A **refresh** opens the repository, reads the line's tip, lists its files with blob ids and reads only the files a reader claims whose blob

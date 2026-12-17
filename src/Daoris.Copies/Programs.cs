@@ -1,4 +1,5 @@
 using System.Text;
+using System.Threading.Channels;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
 
@@ -6,7 +7,7 @@ namespace Daoris.Copies;
 
 /// <summary>One Git invocation or setup program at a time. After a return has answered, the
 /// next group take can arrive among direct notices while the cleanup program runs.</summary>
-sealed class Programs(RecordWrites writes, string? path)
+sealed class Programs(RecordWrites writes, string? path, ChannelReader<Message>? exits = null)
 {
     public HalClient Hal { get; } = new(writes.Handle);
     Dictionary<string, string>? environment;
@@ -31,6 +32,9 @@ sealed class Programs(RecordWrites writes, string? path)
     public async Task<string> Git(string folder, CancellationToken ct, params string[] args) =>
         (await Invoke("git", folder, args, ct)).Output;
 
+    public Task ListAsync(string folder, string commit, Action<string> entry, CancellationToken ct) =>
+        Invoke("git", folder, ["ls-tree", "-r", "-z", "--full-tree", commit], ct, entry: entry);
+
     public async Task<bool> Matches(string folder, CancellationToken ct, params string[] args) =>
         (await Invoke("git", folder, args, ct, predicate: true)).Code == 0;
 
@@ -46,7 +50,7 @@ sealed class Programs(RecordWrites writes, string? path)
     public Task Setup(string folder, string[] argv, CancellationToken ct) => Invoke(argv[0], folder, argv[1..], ct, setup: true);
 
     async Task<(int Code, string Output)> Invoke(string program, string cwd, string[] arguments, CancellationToken ct,
-        bool predicate = false, string? index = null, bool setup = false, string? input = null)
+        bool predicate = false, string? index = null, bool setup = false, string? input = null, Action<string>? entry = null)
     {
         ct.ThrowIfCancellationRequested();
         if (environment is null)
@@ -75,13 +79,15 @@ sealed class Programs(RecordWrites writes, string? path)
         var start = Required(await Hal.StartAsync(program, arguments, cwd, env, writes.Deadline, cancel: settlement.Token));
         using var streams = start.Streams!;
         using var stop = ct.Register(streams.Dispose);
+        using var expired = settlement.Token.Register(streams.Dispose);
         async Task Supply()
         {
             try { if (input is not null) await streams.Input.WriteAsync(Encoding.UTF8.GetBytes(input), ct); }
             finally { streams.Input.Close(); }
         }
-        var output = Drain(streams.Output, ct);
-        var error = Drain(streams.Error, ct);
+        int? limit = exits is null ? null : entry is not null ? 32 << 20 : blob ? 4 << 20 : 64 << 10;
+        var output = Drain(streams.Output, ct, limit, entry);
+        var error = Drain(streams.Error, ct, exits is null ? null : 64 << 10);
         var exit = Exit(start.Tree, settlement.Token);
         await Task.WhenAll(output, error, exit, Supply());
         ct.ThrowIfCancellationRequested();
@@ -93,24 +99,64 @@ sealed class Programs(RecordWrites writes, string? path)
         return (exit.Result, blob ? output.Result : output.Result.TrimEnd('\r', '\n'));
     }
 
-    static async Task<string> Drain(Stream stream, CancellationToken ct)
+    // A scan reads one bounded blob or one NUL-delimited tree entry at a time.
+    // Finish the pipe even after a bad entry so the program can report its exit.
+    static async Task<string> Drain(Stream stream, CancellationToken ct, int? limit, Action<string>? entry = null)
     {
-        using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, leaveOpen: true);
-        return await reader.ReadToEndAsync(ct);
+        if (limit is not { } remaining)
+        {
+            using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: false, leaveOpen: true);
+            return await reader.ReadToEndAsync(ct);
+        }
+        using var data = new MemoryStream();
+        var utf8 = new UTF8Encoding(false, true);
+        string Text() => utf8.GetString(data.GetBuffer(), 0, (int)data.Length);
+        var buffer = new byte[8192];
+        try
+        {
+            while (await stream.ReadAsync(buffer, ct) is > 0 and var count)
+            {
+                remaining -= count;
+                if (remaining < 0) throw new InvalidDataException("Git output exceeded the scan size limit.");
+                int from = 0;
+                while (entry is not null && Array.IndexOf(buffer, (byte)0, from, count - from) is >= 0 and var end)
+                {
+                    if (data.Length + end - from > 65536) throw new InvalidDataException("Git tree entry exceeded the size limit.");
+                    data.Write(buffer, from, end - from);
+                    entry(Text());
+                    data.SetLength(0);
+                    from = end + 1;
+                }
+                data.Write(buffer, from, count - from);
+                if (entry is not null && data.Length > 65536) throw new InvalidDataException("Git tree entry exceeded the size limit.");
+            }
+            if (entry is not null && data.Length != 0) throw new InvalidDataException("Incomplete Git tree entry.");
+            return Text();
+        }
+        catch (Exception e) when (e is InvalidDataException or ArgumentException)
+        {
+            await stream.CopyToAsync(Stream.Null, ct);
+            throw;
+        }
     }
 
     async Task<int> Exit(string tree, CancellationToken ct)
     {
-        while (await writes.Handle.ReadAsync(ct) is { } read)
+        while (true)
         {
-            if (read.Group is not null) { waiting.Enqueue(read); continue; }
-            var message = read.Message.Message;
-            await Notice(read);
+            Message message;
+            if (exits is not null) message = await exits.ReadAsync(ct);
+            else
+            {
+                var read = await writes.Handle.ReadAsync(ct) ?? throw new OperationCanceledException(ct);
+                if (read.Group is not null) { waiting.Enqueue(read); continue; }
+                message = read.Message.Message;
+                await Notice(read);
+            }
             if (message.Kind == HalProtocol.ProcEnded && message.Subject == tree &&
                 message.Attrs[HalProtocol.AttrNames.For] == Value.Of(writes.Handle.Consumer) &&
                 message.Attrs[HalProtocol.AttrNames.Code] is Value.Number code) return (int)code.V;
         }
-        throw new OperationCanceledException(ct);
     }
 
     public Task Notice(Read read)
