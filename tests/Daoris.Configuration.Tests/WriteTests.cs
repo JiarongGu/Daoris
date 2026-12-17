@@ -23,6 +23,35 @@ public sealed class WriteTests
     static async Task<string?> OnDisk(Rig rig, string name) =>
         await rig.Files.ReadAsync(FilePath.Parse(Rig.Home) / name) is { } bytes ? Encoding.UTF8.GetString(bytes) : null;
 
+    [Fact]
+    public async Task Reading_after_rejection_pairs_the_disk_hash_with_the_bad_text_and_keeps_the_good_source_until_repaired()
+    {
+        await using var rig = await Running((Machine, Before));
+        const string bad = """{"version":1,"general":{"notifications":"sometimes"}}""";
+        await rig.Edit(Machine, bad);
+        Assert.Equal(Rejected, (await rig.Told()).Kind);
+        var result = await rig.Served("config.read@1", "scope=machine");
+        var data = JsonNode.Parse(result.Body)!;
+        Assert.Equal(bad, (string?)data["text"]);
+        Assert.Equal(Rig.Sha(bad), (string?)data["hash"]);
+        Assert.Equal(Before, (string?)data["sources"]![Machine]);
+        Assert.Contains("general.notifications", (string?)data["problems"]![Machine]);
+        await rig.Edit(Machine, Before);
+        Assert.Equal(Changed, (await rig.Told()).Kind);
+        Assert.Empty(JsonNode.Parse((await rig.Served("config.read@1", "scope=machine")).Body)!["problems"]!.AsObject());
+    }
+
+    [Fact]
+    public async Task Read_and_write_agree_on_scope_names_and_general_is_personal()
+    {
+        await using var rig = await Running();
+        Assert.Equal(Refused, (await rig.Served("config.read@1", "scope=unknown")).Kind);
+        const string text = """{"version":1,"general":{"language":"zh-Hans","layout":"wide","notifications":false}}""";
+        Assert.Equal(Refused, (await rig.Served(Write, "scope=rooms/m", text)).Kind);
+        Assert.Equal(Written, (await rig.Served(Write, "scope=machine", text)).Kind);
+        Assert.Equal(text, (string?)JsonNode.Parse((await rig.Served("config.read@1", "scope=machine")).Body)!["text"]);
+    }
+
     [Theory]
     [InlineData("""{"account":"day"}""", "an account needs its provider")]
     [InlineData("""{"provider":"p","account":"day"}""", "no account ready for p")]
