@@ -192,9 +192,9 @@
         "tests/Daoris.Runtime.Tests/"
       ],
       "ceiling": {
-        "production": 5814,
+        "production": 5865,
         "tests": 7912,
-        "ratio": 1.37
+        "ratio": 1.35
       }
     },
     {
@@ -305,8 +305,8 @@
       ],
       "ceiling": {
         "production": 1573,
-        "tests": 1317,
-        "ratio": 0.84
+        "tests": 1351,
+        "ratio": 0.86
       }
     },
     {
@@ -429,9 +429,9 @@
         "tests/Daoris.Host.Tests/"
       ],
       "ceiling": {
-        "production": 1355,
-        "tests": 2184,
-        "ratio": 1.62
+        "production": 1367,
+        "tests": 2171,
+        "ratio": 1.59
       }
     },
     {
@@ -454,7 +454,7 @@
       ],
       "ceiling": {
         "production": 264,
-        "tests": 729,
+        "tests": 731,
         "ratio": 2.77
       }
     },
@@ -478,8 +478,8 @@
         "tests/Daoris.Views.Tests/"
       ],
       "ceiling": {
-        "production": 2179,
-        "tests": 2394,
+        "production": 2156,
+        "tests": 2367,
         "ratio": 1.10
       }
     },
@@ -508,8 +508,8 @@
       ],
       "tests": [],
       "ceiling": {
-        "production": 7224,
-        "tests": 1765,
+        "production": 7200,
+        "tests": 1768,
         "ratio": 0.25
       }
     },
