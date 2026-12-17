@@ -27,8 +27,10 @@ public sealed partial class WorkService
 
     async Task RecoverAsync(BoardItem task)
     {
+        // New obligations belong to the live watch, behind any queued Stop.
+        var owed = dispatch[task.Id].Owed;
         await SettleAsync(task.Id);
-        foreach (var call in dispatch[task.Id].Owed)
+        foreach (var call in owed)
             await DispatchAsync(task.Id, call.Id, replay: true);
         interrupted.Remove(task.Id);
     }

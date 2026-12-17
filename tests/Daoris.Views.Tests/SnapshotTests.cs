@@ -200,9 +200,11 @@ public sealed class SnapshotTests
         var returning = views.Paint()!.Upsert.Single(r => r.Id == row.Id);
         Assert.Equal("views.task.returning", returning.State?.Key);
         Assert.Null(returning.Detail);
-        // A private retry must never replace the return's evidence on Home.
-        Assert.DoesNotContain(views.Watch.Kinds, kind => kind is "task.copied@1" or "task.offered@1"
-            or "task.cleared@1" or "task.retrying@1");
+        fold(new("task.noted@1", "b") { Body = """{"author":"person","text":"later"}""" });
+        fold(new("task.retrying@1", "a") { Re = returning.Evidence.Seq });
+        var home = views.Open(new("home")).Rows;
+        Assert.Equal(["task/b", "task/a"], home.Single(r => r.Id == "board").Children);
+        Assert.Equal(returning.Evidence, home.Single(r => r.Id == row.Id).Evidence);
     }
 
     [Fact]
@@ -281,7 +283,8 @@ public sealed class SnapshotTests
         {
             var stored = new Stored(++pos, null, clock?.Now ?? default, message);
             record.Add((pos, stored));
-            views.Watch.Row(new(stored, pos, 0, 0, null, false, default, false));
+            if (views.Watch.Kinds.Contains(message.Kind))
+                views.Watch.Row(new(stored, pos, 0, 0, null, false, default, false));
         }
         return (views, Fold);
     }

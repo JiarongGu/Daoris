@@ -1154,17 +1154,21 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Single(store.Broadcasts(0, long.MaxValue), m => m.Kind == CopiesService.Take);
     }
 
-    [Fact]
-    public async Task A_stop_queued_between_close_and_checking_prevents_submission()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_stop_queued_between_close_and_checking_prevents_submission(bool detached)
     {
         var task = await Open();
         var holder = await Staff(task, "used");
         await Ask("status", new { task, status = "done" });
+        if (detached) await Detach();
         using var unit = window.BeginUnit();
         unit.Send(new SessionFact.Closed(holder).ToMessage(), runtime);
         unit.Send(new(Act("stop"), "caller") { Request = true, Deadline = clock.Now + FakeClock.Lease,
             Body = JsonSerializer.Serialize(new { task }) });
         Assert.All(await unit.CommitAsync().WaitAsync(until), s => Assert.Equal(Verdict.Admitted, s.Verdict));
+        if (detached) await StartWork(bus.Attach(work.Consumer));
         await Unheld(task, "ready");
         Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), m => m.Kind == "delivery.prove@1");
     }
