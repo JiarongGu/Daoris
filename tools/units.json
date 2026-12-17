@@ -117,9 +117,9 @@
         "tests/Daoris.Admission.Tests/"
       ],
       "ceiling": {
-        "production": 654,
+        "production": 659,
         "tests": 559,
-        "ratio": 0.86
+        "ratio": 0.85
       }
     },
     {
@@ -170,9 +170,9 @@
         "tests/Daoris.Configuration.Tests/"
       ],
       "ceiling": {
-        "production": 2659,
+        "production": 2707,
         "tests": 2484,
-        "ratio": 0.94
+        "ratio": 0.92
       }
     },
     {
@@ -192,9 +192,9 @@
         "tests/Daoris.Runtime.Tests/"
       ],
       "ceiling": {
-        "production": 5054,
-        "tests": 7874,
-        "ratio": 1.56
+        "production": 5288,
+        "tests": 7875,
+        "ratio": 1.49
       }
     },
     {
@@ -210,9 +210,9 @@
         "tests/Daoris.Driver.Claude.Tests/"
       ],
       "ceiling": {
-        "production": 885,
+        "production": 952,
         "tests": 1599,
-        "ratio": 1.81
+        "ratio": 1.68
       }
     },
     {
@@ -228,9 +228,9 @@
         "tests/Daoris.Driver.Codex.Tests/"
       ],
       "ceiling": {
-        "production": 1105,
+        "production": 1183,
         "tests": 1806,
-        "ratio": 1.64
+        "ratio": 1.53
       }
     },
     {
@@ -427,9 +427,9 @@
         "tests/Daoris.Host.Tests/"
       ],
       "ceiling": {
-        "production": 728,
-        "tests": 959,
-        "ratio": 1.32
+        "production": 739,
+        "tests": 1055,
+        "ratio": 1.43
       }
     },
     {
@@ -453,9 +453,9 @@
         "tests/Daoris.Desktop.E2E.Tests/"
       ],
       "ceiling": {
-        "production": 292,
-        "tests": 507,
-        "ratio": 1.74
+        "production": 293,
+        "tests": 648,
+        "ratio": 2.22
       }
     },
     {
@@ -477,9 +477,9 @@
         "tests/Daoris.Views.Tests/"
       ],
       "ceiling": {
-        "production": 1337,
-        "tests": 1350,
-        "ratio": 1.01
+        "production": 1503,
+        "tests": 1465,
+        "ratio": 0.98
       }
     },
     {
@@ -507,9 +507,9 @@
       ],
       "tests": [],
       "ceiling": {
-        "production": 4457,
+        "production": 4930,
         "tests": 1487,
-        "ratio": 0.34
+        "ratio": 0.31
       }
     },
     {
