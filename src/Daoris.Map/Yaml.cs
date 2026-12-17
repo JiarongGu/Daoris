@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Text;
+
 namespace Daoris.Map;
 
 /// <summary>Block mappings, plain or quoted scalars and comments. Refuse unsupported constructs throughout the file.</summary>
@@ -44,7 +47,8 @@ internal static class Yaml
         var quote = '\0';
         for (var i = 0; i < body.Length; i++)
         {
-            if (quote != '\0') { if (body[i] == quote) quote = '\0'; }
+            if (quote == '"' && body[i] == '\\') i++;
+            else if (quote != '\0') { if (body[i] == quote) quote = '\0'; }
             else if (body[i] is '"' or '\'') quote = body[i];
             else if (body[i] == ':' && (i == body.Length - 1 || body[i + 1] == ' ')) return i;
         }
@@ -57,13 +61,41 @@ internal static class Yaml
         value = value.Trim();
         if (value.Length > 0 && value[0] is '"' or '\'')
         {
-            var end = value.IndexOf(value[0], 1);
-            if (end < 0 || value[(end + 1)..].Trim() is { Length: > 0 } rest && !rest.StartsWith('#'))
-                throw new Unreadable("Unsupported quoted scalar");
-            return value[1..end];
+            var text = new StringBuilder();
+            for (var i = 1; i < value.Length; i++)
+            {
+                if (value[i] == value[0])
+                {
+                    if (value[i] == '\'' && i + 1 < value.Length && value[i + 1] == '\'') i++;
+                    else if (value[(i + 1)..].TrimStart() is { Length: > 0 } rest && !rest.StartsWith('#')) break;
+                    else return text.ToString();
+                }
+                if (value[0] == '"' && value[i] == '\\') text.Append(Escape(value, ref i));
+                else text.Append(value[i]);
+            }
+            throw new Unreadable("Unsupported quoted scalar");
         }
         var comment = value.IndexOf(" #", StringComparison.Ordinal);
         return (comment >= 0 ? value[..comment] : value).Trim();
+    }
+
+    static string Escape(string value, ref int at)
+    {
+        if (++at >= value.Length) throw new Unreadable("Incomplete YAML escape");
+        var code = value[at];
+        var digits = code switch { 'x' => 2, 'u' => 4, 'U' => 8, _ => 0 };
+        if (digits == 0) return code switch
+        {
+            '0' => "\0", 'a' => "\a", 'b' => "\b", 't' or '\t' => "\t", 'n' => "\n", 'v' => "\v",
+            'f' => "\f", 'r' => "\r", 'e' => "\u001b", ' ' or '"' or '/' or '\\' => code.ToString(),
+            'N' => "\u0085", '_' => "\u00a0", 'L' => "\u2028", 'P' => "\u2029",
+            _ => throw new Unreadable($"Unknown YAML escape \\{code}"),
+        };
+        if (at + digits >= value.Length ||
+            !int.TryParse(value.AsSpan(at + 1, digits), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var scalar) ||
+            !Rune.IsValid(scalar)) throw new Unreadable("Invalid YAML character escape");
+        at += digits;
+        return char.ConvertFromUtf32(scalar);
     }
 
     /// <summary>The entries one level below the entry at `at`: those at the first deeper indent, up to the next entry that is not deeper.</summary>

@@ -16,7 +16,8 @@ ours. The old product's rule is kept (an edge stands on evidence, never on a poi
   the repository, the file's path, the line, the commit read, the file's blob id, and the source (`declared`, or the
   reader's name). Evidence holds locations, never contents; a configuration reader would report keys, never values.
 - **Edge**: one matcher joins halves by kind and key into consumer, provider and surface. Two repositories joined through
-  two surfaces are two edges. A repository never depends on itself.
+  two surfaces are two edges. Ignore a self-provider when counting external candidates. A consume
+  provided only by its own repository creates no edge or gap.
 - **Rung** (the kind of evidence, never a number), strongest first: `pinned` (a correction holds it), `declared` (a half
   comes from a repository's own declaration), `resolved` (both halves read from files, the same key), `inferred` (a looser rule a later reader may add; no starter reader makes one, since similar names never make an edge). Suggested and observed rungs come with the agents'
   findings and the landing history.
@@ -32,13 +33,14 @@ Readers are in-house, over the platform's JSON and XML readers; no package is ad
 
 | Reader | Provides | Consumes | Misses |
 |---|---|---|---|
-| `npm` (`package.json`) | `package npm/<name>` | each of `dependencies`, `devDependencies`, `peerDependencies`, `optionalDependencies` | a lockfile's transitive packages; a workspace's folders |
+| `npm` (`package.json`) | `package npm/<name>` | each of `dependencies`, `devDependencies`, `peerDependencies`, `optionalDependencies` by name or explicit alias target (`npm:other@1` consumes `npm/other`) | a lockfile's transitive packages; a workspace's folders |
 | `dotnet` (`*.csproj`, `*.fsproj`, `*.vbproj`) | `package nuget/<PackageId, else AssemblyName, else file name>` | each `PackageReference`; a `ProjectReference` whose path leaves the repository, as `nuget/<project file name>` | central versions' own packages; `packages.config`; imports and conditions; `$(MSBuildProjectName)` reads as the file's name, any other `$(...)` is a note, never a key |
 | `compose` (`docker-compose*.y(a)ml`, `compose*.y(a)ml`) | `infra image/<image, else service>` of a service with `build` | `infra image/<image>` of a service with an `image` and no `build` (tag and digest cut; an image written with a `${VAR}` is a note, not a key) | a Dockerfile's `FROM`; anchors, merge keys and flow style |
 | `openapi` (`openapi`/`swagger` `.json`, `.yaml`, `.yml`) | `api <info.title>` | nothing: who calls an API is declared, or found by a later reader | a spec under another name |
 | `declared` (`daoris.json`) | its `provides` | its `consumes` | whatever the repository does not declare |
 
-YAML is read as the smallest subset these two files need: block mappings by indent, scalars, `#` comments. A file that
+The YAML subset reads indented block mappings, scalars and `#` comments. It decodes double-quoted
+escapes in keys and values before testing names or checking for duplicates. A file that
 uses more is reported unreadable in coverage, never half-read as "none".
 
 A repository declares what no reader can see in its own `daoris.json`, so it travels and versions with the code (D3):
@@ -51,7 +53,9 @@ A repository declares what no reader can see in its own `daoris.json`, so it tra
 
 The Map takes the union of `map.kinds` from the committed declarations before it reads `provides` and `consumes`. A kind
 one repository adds is available to every registered repository. The Map reports an invalid kind list in coverage and
-still applies that declaration's exclusions. A surface also needs a key and a kind from the workspace's list. Delivery
+still applies that declaration's exclusions. A surface also needs a key and a kind from the workspace's list.
+Declarations and corrections must give a package key as `ecosystem/name`, including for scoped names
+such as `npm/@team/client`. Missing prefixes give a file issue or a refused correction with the reason. Delivery
 and the doctrine ignore these keys.
 `map.exclude` adds folder paths to the default exclusions `node_modules`, `vendor`, `bin`,
 `obj`, `_fixtures`, `test/fixtures` and `examples`, each at any depth; the files under them are counted in coverage, not read.

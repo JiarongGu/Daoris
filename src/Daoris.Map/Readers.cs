@@ -22,12 +22,13 @@ internal static partial class Readers
 {
     [GeneratedRegex(@"^(docker-)?compose.*\.ya?ml$", RegexOptions.IgnoreCase)] private static partial Regex ComposeName();
     [GeneratedRegex(@"^([\w.\-]*[.\-_])?(openapi|swagger)\.(json|ya?ml)$", RegexOptions.IgnoreCase)] private static partial Regex SpecName();
+    [GeneratedRegex(@"^npm:((?:@[^@/\s]+/)?[^@/:\s]+)(?:@.*)?$", RegexOptions.IgnoreCase)] private static partial Regex Alias();
 
     static readonly JsonDocumentOptions Lenient = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true, AllowDuplicateProperties = false };
     static readonly string[] NpmSections = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
 
     /// <summary>Each reader's version: a change re-reads that reader's files though their blobs match, and tries again the files it could not read.</summary>
-    public static readonly IReadOnlyDictionary<string, int> Versions = new Dictionary<string, int> { ["npm"] = 1, ["dotnet"] = 1, ["compose"] = 1, ["openapi"] = 1, ["declared"] = 2 };
+    public static readonly IReadOnlyDictionary<string, int> Versions = new Dictionary<string, int> { ["npm"] = 2, ["dotnet"] = 1, ["compose"] = 2, ["openapi"] = 2, ["declared"] = 3 };
 
     /// <summary>Paths no reader looks into unless the repository's declaration says otherwise: what is fetched, built, fixed for tests or shown as an example. A name with a `/` is a folder path from the root or below any folder.</summary>
     static readonly string[] Excluded = ["node_modules", "vendor", "bin", "obj", "_fixtures", "test/fixtures", "examples"];
@@ -131,7 +132,18 @@ internal static partial class Readers
             if (!root.TryGetProperty(section, out var deps)) continue;
             if (deps.ValueKind != JsonValueKind.Object) throw new Unreadable($"{section} must be an object");
             foreach (var dep in deps.EnumerateObject())
-                found.Add(Make(Side.Consumes, "package", "npm/" + dep.Name, lines[(section, dep.Name)].Dequeue()));
+            {
+                if (dep.Value.ValueKind != JsonValueKind.String) throw new Unreadable($"{section}.{dep.Name} needs a package specifier");
+                var spec = dep.Value.GetString()!.Trim();
+                var target = dep.Name;
+                if (spec.StartsWith("npm:", StringComparison.OrdinalIgnoreCase))
+                {
+                    var alias = Alias().Match(spec);
+                    if (!alias.Success) throw new Unreadable($"Invalid npm alias for {dep.Name}");
+                    target = alias.Groups[1].Value;
+                }
+                found.Add(Make(Side.Consumes, "package", "npm/" + target, lines[(section, dep.Name)].Dequeue()));
+            }
         }
         return found;
     }
@@ -197,7 +209,9 @@ internal static partial class Readers
                 var (kind, key) = (Of("kind"), Of("key"));
                 if (string.IsNullOrWhiteSpace(key)) throw new Unreadable($"an entry of {section} has no key");
                 if (kind is null || !kinds.Contains(kind, StringComparer.OrdinalIgnoreCase)) throw new Unreadable($"{section}: the kind '{kind}' is not one this workspace lists ({string.Join(", ", kinds)})");
-                found.Add(Make(side, kind, key, lines[(section, "key")].Dequeue()));
+                var surface = new Surface(kind, key);
+                if (surface.Problem() is { } problem) throw new Unreadable($"{section}: {problem}");
+                found.Add(new(side, surface, lines[(section, "key")].Dequeue()));
             }
         }
         return found;

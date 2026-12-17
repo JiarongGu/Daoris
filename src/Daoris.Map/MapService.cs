@@ -227,6 +227,7 @@ public sealed partial class MapService
             if (request.Kind == Query) { await ReplyAsync(read, report); return; }
             if (request.Kind == Refresh) { waiting.Add((name, read)); return; }
             var edge = new EdgeKey(name, Field("provider"), new(Field("kind"), Field("key")));
+            if (edge.Surface.Problem() is { } problem) throw new JsonException(problem);
             var act = Enum.Parse<CorrectionAct>(Field("action"), true);
             if (!report.Others.Contains(edge.Provider)) throw new JsonException("Name another repository in this workspace.");
             var prior = report.Uses.FirstOrDefault(e => e.Key == edge);

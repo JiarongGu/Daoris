@@ -3,6 +3,15 @@ namespace Daoris.Map;
 /// <summary>What a repository offers or relies on: a kind from the workspace's list and a key (`npm/shop-client`, `image/shop-api`). Kind and key compare ignoring case, here and wherever a surface is a key.</summary>
 public sealed record Surface(string Kind, string Key)
 {
+    internal string? Problem()
+    {
+        if (!Kind.Equals("package", StringComparison.OrdinalIgnoreCase)) return null;
+        var slash = Key.IndexOf('/');
+        return slash > 0 && Key[..slash].All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '.' or '_') &&
+            !string.IsNullOrWhiteSpace(Key[(slash + 1)..])
+            ? null : "A package key needs an ecosystem prefix and a name, for example npm/kit or nuget/Kit.";
+    }
+
     public bool Equals(Surface? other) => other is not null && string.Equals(Kind, other.Kind, StringComparison.OrdinalIgnoreCase) && string.Equals(Key, other.Key, StringComparison.OrdinalIgnoreCase);
     public override int GetHashCode() => HashCode.Combine(StringComparer.OrdinalIgnoreCase.GetHashCode(Kind), StringComparer.OrdinalIgnoreCase.GetHashCode(Key));
 }

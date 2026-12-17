@@ -1,7 +1,7 @@
 namespace Daoris.Map;
 
 /// <summary>The one matcher: joins the halves every reader reported, by kind and key (the same text, ignoring case), into edges from consumer to provider. A consume nothing provides is returned apart, never dropped; a consume
-/// several other repositories provide is returned as ambiguous, with its candidates, joined to none; a consume its own repository provides is neither an edge nor unmatched. Names that merely look alike never join.</summary>
+/// several other repositories provide is returned as ambiguous, with its candidates, joined to none. A sole self-provider is neither an edge nor unmatched.</summary>
 internal static class Matcher
 {
     internal sealed class Pairing(Rung rung)
@@ -20,7 +20,7 @@ internal static class Matcher
         {
             var joined = provides[consume.Surface].ToList();
             if (joined.Count == 0) { unmatched.Add(consume); continue; }
-            if (joined.Any(p => p.Evidence.Repo == consume.Evidence.Repo)) continue;
+            joined.RemoveAll(p => p.Evidence.Repo == consume.Evidence.Repo);
             var owners = joined.Select(p => p.Evidence.Repo).Distinct().ToList();
             if (owners.Count > 1) { ambiguous.Add(new Ambiguity(consume, owners)); continue; }
             foreach (var provide in joined)
