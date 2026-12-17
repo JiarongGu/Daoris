@@ -38,6 +38,7 @@ review of a design before it was built.
 |`rebuild/11-actors.md`|Actors: who acted is known by the channel the core opened to it (D5)
 |`rebuild/m1-pass.md`|The review at milestone M1
 |`rebuild/49-layer-5.md`|Programs, plugins and the work flow from the board to a proven landing (D34, D35)
+|`rebuild/51-surface.md`|Layer 6, running the company from a session. The full window, console, component specification and slices (D37)
 
 ## The library
 
