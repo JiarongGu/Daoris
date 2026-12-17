@@ -26,8 +26,8 @@ public sealed partial class WorkService
             CopiesService.Return => CopyClient.ReturnRequest(task.Copy!.Id, by),
             DeliveryService.Prove => new Message(call.Kind, task.Id) { Re = task.Claim,
                 Body = JsonSerializer.Serialize(new Submission(task.Repository, task.Folder, task.Copy!.Branch!, task.Branch,
-                    task.Builder!, task.Copy.Id, task.Brief, task.Affected), Wire) },
-            Start => StartRequest(task, call),
+                    task.Builder!, task.Copy.Id, task.Brief, task.Affected, task.Coverage), Wire) },
+            Start => StartRequest(WithDependencies(task, call.Text), call),
             _ => new Message(call.Kind, call.Session!) { Body = call.Text ?? "" },
         };
         return request with { Request = true, Key = call.Key, Deadline = by };

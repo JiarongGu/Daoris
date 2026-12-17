@@ -57,6 +57,14 @@ public sealed class RepositoryMap
 
     public IEnumerable<MapReport> Reports => Registered.Select(r => Report(r.Name)!);
 
+    // A missing workspace denotes the unnamed workspace, never a wildcard.
+    public bool InWorkspace(string name, IEnumerable<string> places)
+    {
+        if (Registered.FirstOrDefault(r => r.Name == name) is not { } repo) return false;
+        var workspace = places.FirstOrDefault(p => p.StartsWith(Scope.Workspace("").Name, StringComparison.Ordinal));
+        return workspace == (repo.Workspace is null ? null : Scope.Workspace(repo.Workspace).Name);
+    }
+
     public MapReport? Report(string name, string? brief = null)
     {
         if (!reports.TryGetValue(name, out var report))

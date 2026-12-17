@@ -83,12 +83,16 @@ Neither the checked-out branch nor an uncommitted manifest can supply evidence.
 - A **report or a row asks git for nothing**: it works out the edges from the kept halves. Edges are never stored.
 - **Triggers** include host start, changed registrations, session close, a Hal watch of the branch and
   packed refs, and the [refresh door](49-layer-5.md#map) behind the window button. Recheck after opening
-  a watch and after losing one. One batch runs while the next collects names.
+  a watch. A failed open or lost subscription marks evidence stale with the reason, even if an
+  explicit scan succeeds. Every open has a lease deadline. Retry after five seconds, doubling
+  the interval up to one minute until the watch opens or the registration ends. Recheck the
+  tip on recovery to cover moves during the gap. One batch runs while the next collects names.
 - A failed repository reports the reason in coverage. Other repositories still refresh. Earlier evidence
   stays visible as stale. A first failure has no commit. An unanalysed repository has no successful counts.
 - Each `map.scanned@1` batch replaces the named snapshots in the fold. Keep the halves by file, blob,
   reader and version, the options, kinds and coverage in the kernel record. A changed registration drops
-  that checkout's snapshot. No former Map store is read.
+  that checkout's snapshot. Check the caller's workspace again before delivering a refresh,
+  including when a registration changes during a batch. No former Map store is read.
 
 ## Corrections
 

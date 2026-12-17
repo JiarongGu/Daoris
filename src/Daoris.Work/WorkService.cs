@@ -220,11 +220,21 @@ public sealed partial class WorkService
         if (change.Kind == Returning) await SettleAsync(id);
     }
 
-    IReadOnlyList<string> Affected(BoardItem item) =>
-        map.Report(item.Repository, item.StartBrief)?.Affected ?? [item.Repository];
+    BoardItem WithDependencies(BoardItem item, string? brief = null)
+    {
+        var report = map.InWorkspace(item.Repository, new Place(item.Workspace).Names)
+            ? map.Report(item.Repository, brief ?? item.StartBrief) : null;
+        var coverage = report?.Coverage switch
+        {
+            { Analysed: true, Failure: { } reason } => $"stale ({reason})",
+            { Analysed: true } => "analysed",
+            _ => "not analysed",
+        };
+        return item with { Affected = report?.Affected ?? [item.Repository], Coverage = coverage };
+    }
 
     Message Opening(string id, BoardItem item) => new(Opened, id)
-        { Body = JsonSerializer.Serialize(item with { Affected = Affected(item) }, Wire) };
+        { Body = JsonSerializer.Serialize(WithDependencies(item), Wire) };
 
     Task AnswerAsync(Read read, object result, params Message[] changes) =>
         CommitAsync([.. changes.Select(c => c with

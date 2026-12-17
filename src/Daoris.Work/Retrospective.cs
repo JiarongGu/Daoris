@@ -40,8 +40,9 @@ public sealed partial class WorkService
             Retrospective: source);
         // Accept the opening and the obligation together. The usual staffing watch
         // dispatches after earlier stops, even when the caller has already gone.
-        return AnswerAsync(read, item with { Id = id, Status = "staffing" },
-            Opening(id, item), new(Staffing, id) { Text = "retrospective" });
+        var opening = Opening(id, item);
+        return AnswerAsync(read, board.After(opening) with { Status = "staffing" },
+            opening, new(Staffing, id) { Text = "retrospective" });
     }
 
     // Finish reading and incur the writer's obligation together. Replay can find

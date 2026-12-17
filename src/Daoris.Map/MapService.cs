@@ -17,7 +17,9 @@ public sealed partial class MapService
     readonly RecordWrites writes;
     readonly RepositoryMap state = new();
     readonly CancellationTokenSource closing = new();
-    readonly Channel<string> moves = Channel.CreateUnbounded<string>();
+    sealed record Move(Repository Repo, CancellationToken Registration, string? Failure = null);
+    readonly Channel<Move> moves = Channel.CreateUnbounded<Move>();
+    readonly Dictionary<string, string> failures = [];
     readonly List<Task> watchers = [];
     CancellationTokenSource watching = new();
     Task subscribed = Task.CompletedTask;
@@ -46,8 +48,6 @@ public sealed partial class MapService
         return service;
     }
 
-    internal static string Git(Repository repo) => repo.Folder.TrimEnd('/') + "/.git";
-
     void Register()
     {
         watching.Cancel();
@@ -55,6 +55,7 @@ public sealed partial class MapService
         watching = CancellationTokenSource.CreateLinkedTokenSource(closing.Token);
         watchers.RemoveAll(t => t.IsCompletedSuccessfully);
         pending.Clear();
+        failures.Clear();
         var subscriptions = new List<Task>();
         foreach (var repo in state.Registered)
         {
@@ -71,29 +72,64 @@ public sealed partial class MapService
     async Task WatchAsync(Repository repo, TaskCompletionSource ready, CancellationToken ct)
     {
         var hal = new HalClient(Handle);
+        var seconds = 5;
         try
         {
             while (!ct.IsCancellationRequested)
             {
-                var opened = await hal.WatchAsync(Git(repo), 64, writes.Deadline, cancel: ct);
-                var first = ready.TrySetResult();
-                if (opened.Value is { } watch)
+                string reason;
+                try
                 {
-                    using (watch)
-                    {
-                        if (!first) moves.Writer.TryWrite(repo.Name);
-                        await foreach (var change in watch.WithCancellation(ct))
-                            if (change.Rescan || change.Path == "packed-refs" || change.Path == "refs/heads/" + repo.Line)
-                                moves.Writer.TryWrite(repo.Name);
-                        if (!ct.IsCancellationRequested) moves.Writer.TryWrite(repo.Name);
-                    }
+                    var path = repo.Folder.TrimEnd('/') + "/.git";
+                    using var watch = (await hal.WatchAsync(path, 64, writes.Deadline, cancel: ct)).OrThrow()!;
+                    if (!ready.TrySetResult()) moves.Writer.TryWrite(new(repo, ct));
+                    seconds = 5;
+                    await foreach (var change in watch.WithCancellation(ct))
+                        if (change.Rescan || change.Path == "packed-refs" || change.Path == "refs/heads/" + repo.Line)
+                            moves.Writer.TryWrite(new(repo, ct));
+                    reason = "the subscription ended";
                 }
-                await Task.Delay(TimeSpan.FromSeconds(5), writes.Clock, ct);
+                catch (Exception e) when (e is HalFault or TimeoutException || Handle.IsTransient(e)) { reason = e.Message; }
+                ct.ThrowIfCancellationRequested();
+                moves.Writer.TryWrite(new(repo, ct, $"Branch watch unavailable: {reason}"));
+                ready.TrySetResult();
+                await Task.Delay(TimeSpan.FromSeconds(seconds), writes.Clock, ct);
+                seconds = Math.Min(seconds * 2, 60);
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (ObjectDisposedException) { }
         finally { ready.TrySetResult(); }
+    }
+
+    async Task PublishAsync(Snapshot[] results)
+    {
+        for (int i = 0; i < results.Length; i++)
+        {
+            var item = results[i];
+            if (failures.TryGetValue(item.Repository.Name, out var reason))
+                results[i] = item with { Coverage = item.Coverage with { Failure = reason } };
+        }
+        var fact = new Message(Scanned, Member.Name) { Body = JsonSerializer.Serialize(results, Wire) };
+        await writes.RetryAsync(() => Handle.SendAdmittedAsync(fact), closing.Token);
+        state.Apply(fact);
+    }
+
+    async Task MovedAsync(Move move)
+    {
+        if (move.Registration.IsCancellationRequested) return;
+        var name = move.Repo.Name;
+        if (move.Failure is null)
+        {
+            failures.Remove(name);
+            pending.Add(name);
+        }
+        else if (failures.GetValueOrDefault(name) != move.Failure)
+        {
+            failures[name] = move.Failure;
+            // Invalidate the last read immediately, even during another repository's scan.
+            if (state.Kept.TryGetValue(name, out var prior)) await PublishAsync([prior]);
+        }
     }
 
     // A background trigger owns its scan. A requested batch lasts only while
@@ -142,7 +178,7 @@ public sealed partial class MapService
                     batch = BatchAsync(names, answering);
                 }
                 next ??= Handle.ReadAsync();
-                var done = batch is null ? await Task.WhenAny(renew, next, moved) : await Task.WhenAny(renew, batch, next, moved);
+                var done = batch is null ? await Task.WhenAny(renew, next, moved) : await Task.WhenAny(renew, next, moved, batch);
                 if (done == renew)
                 {
                     foreach (var (_, request) in answering.Concat(waiting))
@@ -154,24 +190,24 @@ public sealed partial class MapService
                 {
                     var results = await batch!;
                     batch = null;
-                    if (registrations != state.Registered) { waiting.AddRange(answering); answering = []; continue; }
-                    if (results.Length > 0)
-                    {
-                        var fact = new Message(Scanned, Member.Name) { Body = JsonSerializer.Serialize(results, Wire) };
-                        await writes.RetryAsync(() => Handle.SendAdmittedAsync(fact), closing.Token);
-                        state.Apply(fact);
-                    }
+                    var replaced = registrations != state.Registered;
+                    if (!replaced && results.Length > 0) await PublishAsync(results);
                     foreach (var (name, request) in answering)
                     {
-                        var coverage = state.Report(name)?.Coverage;
-                        await ReplyAsync(request, coverage, coverage is null ? "Repository removed." : coverage.Failure);
+                        if (Refusal(request, name) is { } reason) await ReplyAsync(request, null, reason);
+                        else if (replaced) waiting.Add((name, request));
+                        else
+                        {
+                            var coverage = state.Report(name)!.Coverage;
+                            await ReplyAsync(request, coverage, coverage.Failure);
+                        }
                     }
                     answering = [];
                     continue;
                 }
                 if (done == moved)
                 {
-                    while (moves.Reader.TryRead(out var name)) pending.Add(name);
+                    while (moves.Reader.TryRead(out var move)) await MovedAsync(move);
                     moved = moves.Reader.WaitToReadAsync(closing.Token).AsTask();
                     continue;
                 }
@@ -206,6 +242,14 @@ public sealed partial class MapService
         }
     }
 
+    string? Refusal(Read read, string name)
+    {
+        if (!state.Registered.Any(r => r.Name == name)) return "Name a registered repository.";
+        return read.Sender is { Parent: not null } sender &&
+            (sender.Attrs["place"] is not Value.Texts places || !state.InWorkspace(name, places.V))
+            ? "Use your own workspace." : null;
+    }
+
     async Task ServeAsync(Read read)
     {
         var request = read.Message.Message;
@@ -218,12 +262,8 @@ public sealed partial class MapService
                 ? text : throw new JsonException($"Give a nonblank {key}.");
             var name = Field("repository");
             Place.RequireRepository(read.Sender!, name);
-            if (read.Sender is { Parent: not null } sender &&
-                state.Registered.FirstOrDefault(r => r.Name == name)?.Workspace is { } workspace &&
-                (sender.Attrs["place"] is not Value.Texts places || !places.V.Contains(Scope.Workspace(workspace).Name)))
-                throw new JsonException("Use your own workspace.");
-            var report = state.Report(name, input.TryGetProperty("brief", out _) ? Field("brief") : null)
-                ?? throw new JsonException("Name a registered repository.");
+            if (Refusal(read, name) is { } reason) throw new JsonException(reason);
+            var report = state.Report(name, input.TryGetProperty("brief", out _) ? Field("brief") : null)!;
             if (request.Kind == Query) { await ReplyAsync(read, report); return; }
             if (request.Kind == Refresh) { waiting.Add((name, read)); return; }
             var edge = new EdgeKey(name, Field("provider"), new(Field("kind"), Field("key")));

@@ -59,7 +59,8 @@ public sealed partial class WorkService
         if (task.Workspace is not null) attrs = attrs.With("workspace", task.Workspace);
         if (task.Retrospective is not null)
             attrs = attrs.With("readOnly", "true").With("readerDoors", Value.List([Records.RecordService.Name, "status"]));
-        return new(Start, task.Id) { Re = task.Claim, Body = call.Text!, Attrs = attrs };
+        var brief = call.Text + "\n\n" + Delivery.Submission.Dependencies(task.Coverage, task.Affected);
+        return new(Start, task.Id) { Re = task.Claim, Body = brief, Attrs = attrs };
     }
 
     async Task StartedAsync(BoardItem task, string holder)

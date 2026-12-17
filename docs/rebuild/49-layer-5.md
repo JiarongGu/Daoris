@@ -84,7 +84,8 @@ kernel ends unfinished leased sessions and refuses stale starts.
 
 Put standing repository and role instructions in the [settings block](39-configuration.md#the-settings).
 At start Work sends the task's brief followed by later directions in the order received.
-For a fix it also sends the notes, including Delivery's findings.
+For a fix it also sends the notes, including Delivery's findings. Each start appends
+dependency coverage and affected repositories selected for that brief.
 The first successful preparation pins the instructions and brief separately, ahead of
 any early messages. Moves and resumes
 keep the recorded instructions, and helpers inherit them with a brief of their own.
@@ -257,7 +258,8 @@ Ready to land means every declared program and reading passed. Only the
 
 Work sends a keyed `delivery.prove@1` request with the task id as subject and the claim
 sequence as `re`. The body gives logical `repository`, main checkout `folder`, task copy
-`branch` and `lease`, source branch as destination `line`, builder `session` and task `brief`. Delivery accepts only
+`branch` and `lease`, source branch as destination `line`, builder `session`, task `brief`,
+dependency `coverage` and `affected` repositories. Delivery accepts only
 Work. It commits `delivery.opened@1` with `delivery.accepted@1`, or answers
 `delivery.refused@1`. A second claim on that task waits for the previous submission
 to finish cleanup. Other tasks can proceed. Acceptance transfers the obligation. Work and Home follow the
@@ -321,7 +323,7 @@ admission and Work own processes, capacity and sessions. The old Git library, se
 editor, scheduler, step judge, file logs, builder check tool, reader, routes, landing
 loop, rows and catalogue leave with that program. Views and Page render the board.
 Record version 18 keeps the admitted revision on open requests, the plugin declarations in a
-session's given, repository registrations, Map facts and the affected repositories at submission.
+session's given, repository registrations, Map facts, coverage and affected repositories at submission.
 Purge an incompatible store. Opening a purged home with an older build is unsupported.
 
 ### Role requirements (slice 9, built)
@@ -642,7 +644,8 @@ Use its committed `daoris.json` to [declare extra surfaces and exclusions](33-ma
 
 Give roles the [typed doors](../../src/Daoris.Map/Doors.json) and choose each permission in settings.
 Use the same keyed requests, deadlines and replies as Work. The gate judges each concrete kind.
-A session names its stamped repository and, for a named workspace, must be in that workspace.
+A session names its stamped repository and must match its current workspace, including the unnamed
+workspace. Check again when delivering a refresh after a registration change.
 
 | Door | Arguments | Result |
 |---|---|---|
@@ -657,9 +660,12 @@ neighbours through the selected, unsuppressed edges. Ambiguous consumes supply c
 The full report stays available beside the selection. Check coverage before drawing conclusions.
 
 Work follows the same registrations, snapshot batches and correction facts as Map and Views.
-At task opening and again on submission it selects from the brief, including directions.
-The board and the keyed submission keep the affected names. Delivery includes them in the
-reader's brief and its reuse comparison. The task still runs and lands in one repository.
+At task opening, staffing and submission it selects from the brief, including directions, within
+the task's workspace. A missing or out-of-workspace registration gives only the task repository
+and unknown coverage. The board and keyed submission keep coverage and affected names. Each builder
+and reader brief distinguishes “not analysed” from “analysed, none found” and gives the reason
+for stale evidence. Delivery includes that context in the reuse comparison. The task still runs
+and lands in one repository.
 
 The [reader](../../src/Daoris.Map/MapService.cs) serves the last complete fold while a worker
 reads commits. It renews requests, coalesces refreshes and cancels work on shutdown, replacement

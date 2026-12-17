@@ -24,7 +24,7 @@ defaults to five minutes.
    [Orca's profile lock](../entries/orca-index.md#instance-and-profile-locks), hold `host.lock`
    before opening `record.db` and across the gap between stores.
 2. **Store compatibility.** Record version 18 stores the configuration revision that admitted each
-   session request, repository registrations, Map facts and affected repositories. Purge a home from an incompatible build before use. Opening refuses
+   session request, repository registrations, Map facts, coverage status and affected repositories. Purge a home from an incompatible build before use. Opening refuses
    an earlier format before creating tables and the native dialog explains why in the system
    language. Returning to an older build on the new store is unsupported
    ([D2](../decisions/D2.md), [build policy](../entries/compatible-builds.md)).

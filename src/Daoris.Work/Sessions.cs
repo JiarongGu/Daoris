@@ -99,7 +99,7 @@ public sealed partial class WorkService
                 {
                     "abandoned" => new(Returning, id) { Body = task.Status },
                     "done" when task.Retrospective is null && family.Successful && !task.Stopping =>
-                        new(Checking, id) { Re = task.Claim, Body = family.Root, Attrs = Attrs.None.With("affected", Value.List(Affected(task))) },
+                        CheckingTask(WithDependencies(task), family.Root),
                     _ => new(Released, id),
                 });
                 task = board.Find(id)!;
@@ -122,4 +122,10 @@ public sealed partial class WorkService
         // helpers were writing, the last helper's close releases it here.
         else if (family?.Deferred is { } attempt) await DispatchAsync(id, attempt);
     }
+
+    static Message CheckingTask(BoardItem task, string builder) => new(Checking, task.Id)
+    {
+        Re = task.Claim, Body = builder,
+        Attrs = Attrs.None.With("affected", Value.List(task.Affected)).With("coverage", task.Coverage),
+    };
 }
