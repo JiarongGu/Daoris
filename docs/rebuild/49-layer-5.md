@@ -16,8 +16,8 @@ alone. Its requests stay callable under the caller's permissions.
 
 [Work](../../src/Daoris.Work/WorkService.cs) owns each repository's tasks and starts their
 [sessions](41-runtime.md). Home can start a session directly outside the home's managed
-`copies` tree. The [board](../../src/Daoris.Work/Board.cs) folds the same task facts on
-the service and in [Home](46-thin-window.md#one-stream-of-rows). A change anywhere in
+`copies` tree. Work, Records and [Home](46-thin-window.md#one-stream-of-rows) fold
+the same public [task transitions](../../src/Daoris.Work/Board.cs). A transition anywhere in
 a tree brings its root to the front, in bus order even at one clock reading. Each parent
 precedes its children, which stay in split order. Expand a task for its brief, candidate,
 requirements, attributed notes and [history](#reading-the-record), newest first. Expand a check for its output or a
@@ -68,8 +68,10 @@ as folder and lease. Only Work can start a root there. Failure, Stop or a close 
 a finish releases the claim. The task stays waiting if dependencies remain and otherwise
 becomes ready. Cancelling a later claim keeps the existing copy.
 
-Work's reader never awaits another service. The task records each [call](../../src/Daoris.Work/Calls.cs)
-it owes to Copies, Runtime or Delivery. The watch orders dispatch behind earlier stops.
+Work's reader never awaits another service. Only Work [tracks](../../src/Daoris.Work/Dispatch.cs)
+copy leases and the [calls](../../src/Daoris.Work/Calls.cs) it owes to Copies, Runtime or
+Delivery. A copy, offer, clearance or retry leaves the board order and history unchanged.
+The watch orders dispatch behind earlier stops.
 Only a call the watch already deferred for helpers goes out on the last helper's close. The
 reader takes answers and kernel notices in bus order while the claim renews beside it.
 A refusal, timeout, unread request or failed send leaves the call owed. Work records
@@ -498,8 +500,8 @@ keeps one fold for continuation and can replay the prefix after an intervening q
 restart, renewing the take as needed. Withdrawal releases the take without a reply.
 [Work](../../src/Daoris.Work/TaskHistory.cs) supplies the public
 changes from the same board fold Home uses. Fold openings and claims before filtering by
-time so an interval can begin in the middle of a check. Ignore stale results, internal calls
-and leases. A current board alone loses earlier checks on the next candidate. Home keeps
+time so an interval can begin in the middle of a check. Ignore stale results. A current
+board alone loses earlier checks on the next candidate. Home keeps
 those changes in *Task history* on the task, newest first.
 
 ## Running a retrospective

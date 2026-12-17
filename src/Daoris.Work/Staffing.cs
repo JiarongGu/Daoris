@@ -31,7 +31,7 @@ public sealed partial class WorkService
 
     async Task WithdrawAsync(BoardItem task)
     {
-        var call = task.Owed.Single();
+        var call = dispatch[task.Id].Owed.Single();
         if (!InFlight(call)) { await UnstaffedAsync(task); return; }
         await writes.RetryAsync(() =>
         {
@@ -41,9 +41,9 @@ public sealed partial class WorkService
         });
     }
 
-    static Message StartRequest(BoardItem task, Call call)
+    Message StartRequest(BoardItem task, Call call)
     {
-        var copy = task.Copy!;
+        var copy = dispatch[task.Id].Copy!;
         var attrs = Attrs.None.With("role", task.Role).With("folder", copy.Path)
             .With("repository", task.Repository).With("lease", copy.Id);
         if (task.Workspace is not null) attrs = attrs.With("workspace", task.Workspace);
@@ -69,7 +69,7 @@ public sealed partial class WorkService
     // A checkout used by a previous writer stays on the task.
     async Task UnstaffedAsync(BoardItem task)
     {
-        await RecordAsync(task.Fresh && task.Copy is not null
+        await RecordAsync(dispatch[task.Id] is { Fresh: true, Copy: not null }
             ? new(Returning, task.Id) { Body = "ready" } : new(Released, task.Id));
         if (claims.Remove(task.Id, out var claim))
         {

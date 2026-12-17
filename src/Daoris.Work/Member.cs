@@ -16,9 +16,12 @@ public sealed partial class WorkService
     internal const string ReadRetry = "task.readRetry@1";
     internal const string Checking = "task.checking@1";
 
+    internal static readonly string[] Transitions = [Opened, Staffing, Claimed, Noted, Changed, Released, Returning,
+        Returned, Waiting, Woken, Checking, DeliveryService.Cancelled];
+    static readonly string[] DispatchFacts = [Copied, Offered, Cleared, Retrying];
+
     public static Service Member { get; } = new("work",
-        [Opened, Staffing, Copied, Claimed, Noted, Changed, Released, Returning, Returned, Waiting, Woken, Offered, Cleared, Retrying,
-            Checking, DeliveryService.Cancelled, DeliveryService.ReadBack, ReadRetry],
+        [.. Transitions, .. DispatchFacts, DeliveryService.ReadBack, ReadRetry],
         [.. new[] { "open", "board", "claim", "status", "note", "split", "wait", "stop", "redirect", "retrospective" }
             .Select(RuntimeProtocol.Act)], [Due]);
 }

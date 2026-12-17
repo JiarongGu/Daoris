@@ -10,8 +10,8 @@ public sealed partial class WorkService
     Task SplitAsync(Read read, BoardItem parent, JsonElement input)
     {
         var ordered = input.TryGetProperty("ordered", out var flag) && flag.GetBoolean();
-        var branch = parent.Copy?.Branch ?? parent.Branch;
-        var brief = parent.StartBrief;
+        var branch = dispatch[parent.Id].Copy?.Branch ?? parent.Branch;
+        var brief = StartBrief(parent);
         var changes = new List<Message>();
         string? after = null;
         foreach (var part in input.GetProperty("children").EnumerateArray())
@@ -78,7 +78,7 @@ public sealed partial class WorkService
             if (before.Stopping) yield return Offer(before.Id, change.Body);
             else
             {
-                var later = before.Notes.Take(before.Notes.Count - before.Owed.Single().Notes);
+                var later = before.Notes.Take(before.Notes.Count - dispatch[before.Id].Owed.Single().Notes);
                 foreach (var redirect in later.Reverse().Where(n => n.Action == "redirect"))
                     yield return Offer(before.Id, change.Body, redirect.Text);
             }
@@ -90,7 +90,7 @@ public sealed partial class WorkService
             if (note.Action == "stop" && task.Status == "checking" && !board[task.Id].Stopping)
                 yield return new(DeliveryService.Cancelled, task.Id)
                 {
-                    Re = task.Claim, Text = task.Owed is [var call] && !InFlight(call) ? "unsent" : null,
+                    Re = task.Claim, Text = dispatch[task.Id].Owed is [var call] && !InFlight(call) ? "unsent" : null,
                 };
             if (note.Action is null || task.Holder is not { } holder) yield break;
             // Runtime ends the root's helpers on Stop. A Say reaches just its

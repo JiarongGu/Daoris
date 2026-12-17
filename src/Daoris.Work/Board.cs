@@ -1,24 +1,14 @@
 using System.Collections.Immutable;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Daoris.Copies;
 using Daoris.Delivery;
 using Daoris.Kernel;
 using Daoris.Records;
-using Protocol = Daoris.Runtime.Protocol.RuntimeProtocol;
 using static Daoris.Work.WorkService;
 
 namespace Daoris.Work;
 
 public sealed record Note(string Author, string Text, string? Action = null);
-
-// The sequence of the fact creating a call identifies one attempt, including
-// after a restart. Only a recorded failure gives it a new key.
-internal sealed record Call(long Id, string Kind, string? Session = null, string? Text = null, int Notes = 0, bool Retried = false)
-{
-    internal string Key => FormattableString.Invariant($"work/{Id}");
-    internal bool Staffing => Kind is CopiesService.Take or Protocol.Start;
-}
 
 public sealed record BoardItem(string Repository, string Folder, string Branch, string Title, string Brief, string Role,
     string? Workspace = null, string? Parent = null, string? After = null, RecordQuery? Retrospective = null)
@@ -35,21 +25,9 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
     public string? Commit { get; internal init; }
     public ImmutableList<Requirement> Requirements { get; internal init; } = [];
     public ImmutableList<LandingProof> Landings { get; internal init; } = [];
-    internal string? Builder { get; init; }
-    internal bool Automatic { get; init; }
-    internal long Verdict { get; init; }
     internal bool Settled => Holder is null && Status is "done" or "abandoned";
     internal bool Stopping { get; init; }
     internal long Claim { get; init; }
-    internal string Checkout => FormattableString.Invariant($"{Id}-{Claim}");
-    internal bool Fresh { get; init; }
-    internal ImmutableList<Call> Owed { get; init; } = [];
-    internal string StartBrief => Brief + (Delivery == "fix"
-        ? "\n\nFix the failed checks below in this checkout. Commit the fix and report done to submit it again." : "")
-        + string.Concat(Notes.Reverse().Where(n => n.Action == "redirect" ||
-            Delivery == "fix" && n.Action is null)
-        .Select(n => $"\n\n[{n.Author}]\n{n.Text}"));
-    internal CopyLease? Copy { get; init; }
     internal string? ReturnTo { get; init; }
     [JsonIgnore] public long Version { get; internal init; }
 }
@@ -57,7 +35,7 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
 /// <summary>Work and the window fold the same small changes. The bus orders simultaneous edits.</summary>
 public sealed class Board
 {
-    public static IReadOnlySet<string> Watched { get; } = new HashSet<string>(Member.Publications.Except([DeliveryService.ReadBack, ReadRetry]))
+    public static IReadOnlySet<string> Watched { get; } = new HashSet<string>(Transitions)
         { DeliveryService.Pinned, DeliveryService.Checked, DeliveryService.Landing, DeliveryService.Finished };
     readonly Dictionary<string, BoardItem> items = [];
     public IEnumerable<BoardItem> Roots => items.Values.Where(t => t.Parent is null).OrderByDescending(t => t.Version);
@@ -76,9 +54,7 @@ public sealed class Board
         }
     }
 
-    internal BoardItem After(Message change) => After(change, 0);
-
-    BoardItem After(Message change, long seq)
+    internal BoardItem After(Message change)
     {
         T Read<T>() => JsonSerializer.Deserialize<T>(change.Body, JsonSerializerOptions.Web)!;
         var id = change.Subject;
@@ -110,8 +86,8 @@ public sealed class Board
                 var index = task.Requirements.FindIndex(r => r.Check == result.Check && r.Tree == result.Tree && r.Commit == result.Commit);
                 return index < 0 ? task : task with { Requirements = task.Requirements.SetItem(index, result) };
             }
-            if (task.Stopping && change.Body != "landed") return Stopped(task) with { Verdict = seq };
-            return task with { Delivery = change.Body, Verdict = seq, Owed = [],
+            if (task.Stopping && change.Body != "landed") return Stopped(task);
+            return task with { Delivery = change.Body,
                 Notes = change.Text is null ? task.Notes : task.Notes.Insert(0, new("service:delivery", change.Text)) };
         }
         if (change.Kind == Noted)
@@ -121,50 +97,33 @@ public sealed class Board
             {
                 Notes = task.Notes.Insert(0, note),
                 Stopping = task.Stopping || note.Action == "stop",
-                Owed = note.Action == "stop" ? task.Owed.RemoveAll(c => c.Session is not null) : task.Owed,
             };
-        }
-        Call StartCall() => new(seq, Protocol.Start, Text: task.StartBrief, Notes: task.Notes.Count);
-        if (change.Kind == Retrying)
-        {
-            var prior = task.Owed.Single(c => c.Id == change.Re);
-            var next = prior.Kind == Protocol.Start ? StartCall() : prior with { Id = seq, Retried = true };
-            return task with { Owed = task.Owed.Replace(prior, next) };
         }
         return change.Kind switch
         {
-            Staffing => task with
-            {
-                Status = "staffing", Stopping = false, Claim = change.Re!.Value, Fresh = task.Copy is null,
-                Automatic = change.Text is "fix" or "retrospective" or "proposal",
-                Owed = [task.Copy is null ? new(seq, CopiesService.Take) : StartCall()],
-            },
-            Copied => task with { Copy = Read<CopyLease>(), Owed = [StartCall()] },
-            Claimed => task with { Holder = change.Body, Status = "working", Owed = [] },
-            Offered => task with { Owed = task.Owed.Add(new(seq, change.Text is null ? Protocol.Stop : Protocol.Say, change.Body, change.Text)) },
-            Cleared => task with { Owed = task.Owed.RemoveAll(c => c.Id == change.Re) },
+            Staffing => task with { Status = "staffing", Stopping = false, Claim = change.Re!.Value },
+            Claimed => task with { Holder = change.Body, Status = "working" },
             Waiting => task with { Status = "waiting", WaitingFor = Read<ImmutableList<string>>() },
             Woken => task with { Status = task.Holder is null ? "ready" : "working", WaitingFor = [] },
             Changed => task with { Status = change.Body, WaitingFor = [] },
-            Checking => task with { Holder = null, Builder = change.Body, Status = "checking", Delivery = null, Verdict = 0,
+            Checking => task with { Holder = null, Status = "checking", Delivery = null,
                 Affected = ((Value.Texts)change.Attrs["affected"]!).V,
                 Coverage = ((Value.Text)change.Attrs["coverage"]!).V,
-                Commit = null, Requirements = [], Owed = [new(seq, DeliveryService.Prove)] },
+                Commit = null, Requirements = [] },
             // An accepted submission still owns the copy until Finished. Only an unsent
             // submission can be dropped here. A racing acceptance is settled by its reply.
             DeliveryService.Cancelled => change.Text == "unsent" ? Stopped(task) with { Status = "ready" } : task,
             Released when task.Stopping && task.Status == "checking" => Stopped(task) with { Status = "ready" },
-            Released => task with { Holder = null, Status = task.WaitingFor.IsEmpty ? "ready" : "waiting", Owed = [] },
-            Returning => task with { Holder = null, Status = "returning", ReturnTo = change.Body, WaitingFor = [],
-                Owed = [new(seq, CopiesService.Return)] },
-            Returned => task with { Copy = null, Status = task.ReturnTo!, ReturnTo = null, Owed = [] },
+            Released => task with { Holder = null, Status = task.WaitingFor.IsEmpty ? "ready" : "waiting" },
+            Returning => task with { Holder = null, Status = "returning", ReturnTo = change.Body, WaitingFor = [] },
+            Returned => task with { Status = task.ReturnTo!, ReturnTo = null },
             _ => throw new ArgumentException(change.Kind),
         };
     }
 
     static BoardItem Stopped(BoardItem task) => task with
     {
-        Owed = [], Delivery = "stopped",
+        Delivery = "stopped",
         Landings = !task.Landings.IsEmpty && task.Landings[0].State is "waiting" or "running"
             ? task.Landings.SetItem(0, task.Landings[0] with { State = "stopped" }) : task.Landings,
         Requirements = [.. task.Requirements.Select(r => r.State is "running" or "pending"
@@ -173,7 +132,7 @@ public sealed class Board
 
     public BoardItem Fold(Message change, long version)
     {
-        var next = After(change, version);
+        var next = After(change);
         if (ReferenceEquals(next, Find(change.Subject))) return next;
         var task = items[change.Subject] = next with { Version = version };
         // A record question can select just the child.

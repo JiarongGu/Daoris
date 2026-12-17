@@ -31,14 +31,14 @@ public sealed partial class WorkService
         var service = new WorkService(new(handle, clock, lease, TimeSpan.FromMilliseconds(100)));
         const string watch = "work.facts";
         service.replayThrough = await service.writes.RetryAsync(() => handle.DeclareAndJoinAsync(watch,
-            [.. Board.Watched, .. ReaderFacts, .. RepositoryMap.Watched, CopiesService.Take, Start], fromStart: true, until), until);
+            [.. Board.Watched, .. DispatchFacts, .. ReaderFacts, .. RepositoryMap.Watched, CopiesService.Take, Start], fromStart: true, until), until);
         while (await handle.ReadThroughAsync(watch, service.replayThrough).WaitAsync(until) is { } read)
         {
             var message = read.Message.Message;
             if (RepositoryMap.Watched.Contains(message.Kind)) { service.map.Apply(message); continue; }
             if (service.ReadingFact(read, replay: true)) continue;
             if (message.Kind is CopiesService.Take or Start) service.Remember(read.Message);
-            else if (Board.Watched.Contains(message.Kind))
+            else if (Board.Watched.Contains(message.Kind) || DispatchFacts.Contains(message.Kind))
             {
                 service.Fold(message, read.Message.Seq);
                 service.Track(message, read.Message.From);
@@ -194,7 +194,7 @@ public sealed partial class WorkService
                     return;
                 case "status" when Field("status") == "abandoned" && task.Holder is null &&
                     task.Status is "ready" or "waiting" or "readyToLand" or "person" && session is null:
-                    change = new(task.Copy is null ? Changed : Returning, id) { Body = "abandoned" };
+                    change = new(dispatch[id].Copy is null ? Changed : Returning, id) { Body = "abandoned" };
                     break;
                 case "status":
                     if (task.Status == "abandoned") throw new Refusal("Abandonment is final.");
@@ -222,7 +222,7 @@ public sealed partial class WorkService
 
     BoardItem WithDependencies(BoardItem item, string? brief = null)
     {
-        var report = map.Impact(item.Repository, item.Workspace, brief ?? item.StartBrief);
+        var report = map.Impact(item.Repository, item.Workspace, brief ?? StartBrief(item));
         var coverage = report?.Coverage switch
         {
             { Analysed: true, Failure: { } reason } => $"stale ({reason})",
@@ -257,7 +257,7 @@ public sealed partial class WorkService
             if (messages is [{ Kind: Retrying } retry, ..])
                 unit.Send(new(Due, retry.Subject) { About = Handle.Consumer, Due = writes.Clock.GetUtcNow() + writes.Backoff }, re: 0);
             foreach (var id in stopped)
-                foreach (var call in board[id].Owed) unit.Withdraw(call.Key);
+                foreach (var call in dispatch[id].Owed) unit.Withdraw(call.Key);
             if (read is not null) unit.Acknowledge(read.Receipt, reply);
             return unit.CommitAsync();
         }
@@ -273,9 +273,9 @@ public sealed partial class WorkService
         for (var i = 0; i < messages.Length; i++)
             Fold(messages[i], sent[i].Seq);
         foreach (var id in stopped)
-            if (board[id].Status == "staffing" && !InFlight(board[id].Owed.Single()))
+            if (board[id].Status == "staffing" && !InFlight(dispatch[id].Owed.Single()))
                 await UnstaffedAsync(board[id]);
-            else if (board[id].Owed is [{ Kind: DeliveryService.Prove } proof])
+            else if (dispatch[id].Owed is [{ Kind: DeliveryService.Prove } proof])
             {
                 // The keyed request has ended. Collect its recorded answer even if
                 // the stop was ahead of the acceptance notice on our reader.

@@ -20,13 +20,14 @@ public sealed partial class WorkService
     {
         // An untaken staffing request expires with room left on its claim.
         var by = call.Staffing ? writes.Clock.GetUtcNow() + writes.Lease / 2 : writes.Deadline;
+        var job = dispatch[task.Id];
         var request = call.Kind switch
         {
-            CopiesService.Take => CopyClient.TakeRequest(new(task.Folder, task.Checkout, task.Branch, Detached: task.Retrospective is not null), by),
-            CopiesService.Return => CopyClient.ReturnRequest(task.Copy!.Id, by),
+            CopiesService.Take => CopyClient.TakeRequest(new(task.Folder, Checkout(task), task.Branch, Detached: task.Retrospective is not null), by),
+            CopiesService.Return => CopyClient.ReturnRequest(job.Copy!.Id, by),
             DeliveryService.Prove => new Message(call.Kind, task.Id) { Re = task.Claim,
-                Body = JsonSerializer.Serialize(new Submission(task.Repository, task.Folder, task.Copy!.Branch!, task.Branch,
-                    task.Builder!, task.Copy.Id, task.Brief, task.Affected, task.Coverage), Wire) },
+                Body = JsonSerializer.Serialize(new Submission(task.Repository, task.Folder, job.Copy!.Branch!, task.Branch,
+                    job.Builder!, job.Copy.Id, task.Brief, task.Affected, task.Coverage), Wire) },
             Start => StartRequest(WithDependencies(task, call.Text), call),
             _ => new Message(call.Kind, call.Session!) { Body = call.Text ?? "" },
         };
@@ -34,12 +35,12 @@ public sealed partial class WorkService
     }
 
     bool Cancelled(BoardItem task) => task.Stopping ||
-        !task.Automatic && (!claims.TryGetValue(task.Id, out var claim) || claim.Read.Ended.IsCancellationRequested);
+        !dispatch[task.Id].Automatic && (!claims.TryGetValue(task.Id, out var claim) || claim.Read.Ended.IsCancellationRequested);
 
     async Task DispatchAsync(string id, long attempt, bool replay = false)
     {
         var task = board[id];
-        if (task.Owed.Find(c => c.Id == attempt) is not { } call || InFlight(call)) return;
+        if (dispatch[id].Owed.Find(c => c.Id == attempt) is not { } call || InFlight(call)) return;
         if (call.Kind is CopiesService.Return or DeliveryService.Prove && writers.TryGetValue(id, out var family))
         {
             family.Deferred = attempt;
@@ -120,7 +121,7 @@ public sealed partial class WorkService
             await WithdrawAsync(task);
             return;
         }
-        if (task.Owed.Find(c => c.Id == outcome.Id) is not { } call) return;
+        if (dispatch[task.Id].Owed.Find(c => c.Id == outcome.Id) is not { } call) return;
         var reply = outcome.Reply;
         switch (call.Kind)
         {
@@ -130,7 +131,7 @@ public sealed partial class WorkService
             case Start when reply is { Kind: Started }:
                 await StartedAsync(task, reply.Subject);
                 return;
-            case CopiesService.Return when reply is { Kind: CopiesService.Done } && reply.Subject == task.Copy!.Id:
+            case CopiesService.Return when reply is { Kind: CopiesService.Done } && reply.Subject == dispatch[task.Id].Copy!.Id:
                 await RecordAsync(new(Returned, task.Id) { Re = call.Id });
                 return;
             case DeliveryService.Prove when reply is { Kind: DeliveryService.Accepted } && reply.Subject == task.Id:
@@ -148,13 +149,13 @@ public sealed partial class WorkService
         else await RetryAsync(task, call, reply?.Text ?? reply?.Kind ?? outcome.Error!);
     }
 
-    // Validate before committing. Every reader must be able to fold Copied.
+    // Validate before committing. Work needs the same lease on replay.
     static bool Handoff(BoardItem task, Message reply)
     {
         try
         {
-            return reply.Subject == task.Checkout && JsonSerializer.Deserialize<CopyLease>(reply.Body, Wire)
-                is { Id.Length: > 0, Path.Length: > 0 } lease && lease.Task == task.Checkout;
+            return reply.Subject == Checkout(task) && JsonSerializer.Deserialize<CopyLease>(reply.Body, Wire)
+                is { Id.Length: > 0, Path.Length: > 0 } lease && lease.Task == reply.Subject;
         }
         catch (JsonException) { return false; }
     }

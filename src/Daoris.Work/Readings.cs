@@ -16,9 +16,10 @@ public sealed partial class WorkService
     readonly CancellationTokenSource closing = new();
 
     // The watch can see the close before the start reply reaches the worker.
-    sealed class Reading(BoardItem task, long claim, ReadingRequest request)
+    sealed class Reading(BoardItem task, long claim, ReadingRequest request, string? builder)
     {
         internal readonly BoardItem Task = task;
+        internal readonly string? Builder = builder;
         internal readonly long Claim = claim;
         internal readonly ReadingRequest Request = request;
         internal readonly CancellationTokenSource Stop = new();
@@ -42,7 +43,7 @@ public sealed partial class WorkService
                         start.AvoidFamily != Request.AvoidFamily ||
                         start.Folder != Request.Copy.Path || start.Place.Repository != Task.Repository ||
                         start.Place.Workspace != Task.Workspace || start.Brief != Request.Brief ||
-                        Session == Task.Builder) failure = "Wrong reader or proof.";
+                        Session == Builder) failure = "Wrong reader or proof.";
                     break;
                 case SessionFact.ActEnded { HandedBack: true }:
                     HandedBack.Cancel();
@@ -69,8 +70,9 @@ public sealed partial class WorkService
             case DeliveryService.Reading:
                 var request = JsonSerializer.Deserialize<ReadingRequest>(m.Body, Wire)!;
                 var task = board[m.Subject];
-                var seat = readings[request.Copy.Id] = new(task, m.Re!.Value, request);
-                if (task.Status != "checking" || task.Stopping || task.Claim != seat.Claim || task.Copy is null || task.Copy.Id == seat.Id ||
+                var job = dispatch[task.Id];
+                var seat = readings[request.Copy.Id] = new(task, m.Re!.Value, request, job.Builder);
+                if (task.Status != "checking" || task.Stopping || task.Claim != seat.Claim || job.Copy is null || job.Copy.Id == seat.Id ||
                     task.Commit != request.Copy.Commit || request.Copy.Branch is not null ||
                     !task.Requirements.Any(r => r.Check == request.Check && r.State == "running") ||
                     replay && row.Seq <= Handle.AtOpen(new(Member.Name)).Through) seat.Stop.Cancel();
@@ -141,7 +143,7 @@ public sealed partial class WorkService
         {
             // Hand-back transfers cleanup to Runtime. It can win while Stop is
             // in flight or backing off, and its exit still decides the proof.
-            if (session is not null && session != task.Builder && !seat.Returned)
+            if (session is not null && session != seat.Builder && !seat.Returned)
             {
                 using var owed = CancellationTokenSource.CreateLinkedTokenSource(seat.HandedBack.Token, closing.Token);
                 try { await CallAsync(new(Stop, session), seat.Stops, owed.Token); }
@@ -151,7 +153,7 @@ public sealed partial class WorkService
                 : new(session ?? "", null, expiry.IsCancellationRequested ? $"Reader deadline expired. {reason}" : reason,
                     Expired: expiry.IsCancellationRequested);
         }
-        if (report.Session != (session ?? "") || session == task.Builder) report = new(session ?? "", null, "Wrong reader session.");
+        if (report.Session != (session ?? "") || session == seat.Builder) report = new(session ?? "", null, "Wrong reader session.");
         await Publish(DeliveryService.ReadBack, JsonSerializer.Serialize(report, Wire));
 
         Task Publish(string kind, string body) => writes.RetryAsync(() => Handle.SendAdmittedAsync(

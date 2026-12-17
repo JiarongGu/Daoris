@@ -15,20 +15,20 @@ public sealed partial class WorkService
         if (change.Kind is Claimed or Released or Returning or Copied or Retrying)
             interrupted.Remove(task.Id);
         if (task.Status == "staffing" && change.Kind is Staffing or Copied or Retrying)
-            attempts[task.Owed.Single().Key] = (task.Id, sender);
+            attempts[dispatch[task.Id].Owed.Single().Key] = (task.Id, sender);
     }
 
     void Remember(Stored row)
     {
         if (row.Message.Key is { } key && attempts.TryGetValue(key, out var attempt) && row.From == attempt.Sender
-            && board[attempt.Task].Owed.Any(c => c.Key == key && c.Kind == row.Message.Kind))
+            && dispatch[attempt.Task].Owed.Any(c => c.Key == key && c.Kind == row.Message.Kind))
             interrupted[attempt.Task] = row.Message;
     }
 
     async Task RecoverAsync(BoardItem task)
     {
         await SettleAsync(task.Id);
-        foreach (var call in task.Owed)
+        foreach (var call in dispatch[task.Id].Owed)
             await DispatchAsync(task.Id, call.Id, replay: true);
         interrupted.Remove(task.Id);
     }

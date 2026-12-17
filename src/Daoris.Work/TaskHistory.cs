@@ -42,7 +42,7 @@ public sealed record TaskHistory(long Seq, DateTimeOffset At, string Repository,
         var message = fact.Message;
         var before = board.Find(message.Subject);
         var task = board.Fold(message, fact.Seq);
-        if (ReferenceEquals(before, task) || message.Kind is Offered or Cleared or Retrying or Copied) return null;
+        if (ReferenceEquals(before, task)) return null;
         var opened = message.Kind == Opened;
         var note = task.Notes.Count > (before?.Notes.Count ?? 0) ? task.Notes[0] : null;
         // Stopping can finish pending checks and a landing in the settlement fact

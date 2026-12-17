@@ -27,9 +27,12 @@ public sealed partial class WorkService
 
     void Fold(Message change, long version)
     {
-        var task = board.Fold(change, version);
+        var transition = Board.Watched.Contains(change.Kind);
+        var task = transition ? board.Fold(change, version) : board[change.Subject];
         if (change.Kind == Delivery.DeliveryService.Cancelled)
             foreach (var reader in readings.Values.Where(r => r.Claim == change.Re)) reader.Stop.Cancel();
+        if (transition && task.Version != version) return;
+        dispatch[task.Id] = change.Kind == Opened ? new() : dispatch[task.Id].After(task, change, version);
         if (change.Kind == Claimed)
         {
             var family = Root(task.Holder!);
@@ -52,7 +55,7 @@ public sealed partial class WorkService
             {
                 var root = Root(request.Session);
                 // A fast turn can be on record ahead of task.claimed.
-                if (board.All.FirstOrDefault(t => t.Status == "staffing" && t.Copy?.Id == lease)?.Retrospective is { } source)
+                if (board.All.FirstOrDefault(t => t.Status == "staffing" && dispatch[t.Id].Copy?.Id == lease)?.Retrospective is { } source)
                     root.Review = new(source);
             }
             return null;
@@ -111,7 +114,7 @@ public sealed partial class WorkService
         {
             await RecordAsync(decision switch
             {
-                "fix" => new(Staffing, id) { Re = task.Verdict, Text = "fix" },
+                "fix" => new(Staffing, id) { Re = dispatch[id].Verdict, Text = "fix" },
                 "landed" when task.Landings.FirstOrDefault()?.State == "landed" => new(Returning, id) { Body = "done" },
                 "readyToLand" or "person" => new(Changed, id) { Body = decision },
                 "abandoned" => new(Returning, id) { Body = "abandoned" },
