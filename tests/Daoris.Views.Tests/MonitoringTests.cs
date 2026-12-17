@@ -175,8 +175,7 @@ public sealed class MonitoringTests
         Assert.Equal(clock.Now, row.At);
         Assert.True(row.Terminal!.Truncated);
         Assert.Equal(new string('a', 65535), row.Text);
-        Assert.Contains("input", row.Acts);
-        Assert.Contains("eof", row.Acts);
+        Assert.Equal(["cancel", "eof", "input"], row.Acts.Order());
         views.Command(command with { Phase = CommandPhase.Running, InputClosed = true });
         views.Command(command with { Phase = CommandPhase.Running, Output = "late" });
         Assert.Equal(["cancel"], Assert.Single(views.Paint()!.Upsert, r => r.Id == row.Id).Acts);
