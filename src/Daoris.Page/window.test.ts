@@ -9,6 +9,7 @@ import { configureBridge, IpcErrorCodes, ShenoraError } from "@shenora/react";
 import { connect } from "./src/core/host.ts";
 import { Store } from "./src/core/store.ts";
 import * as navigation from "./src/core/navigation.ts";
+import { change } from "./src/core/settings.ts";
 import { setLanguage as searchLanguage } from "./src/core/translate.ts";
 import { Actions } from "./src/core/press.ts";
 import { fixture } from "./src/gallery/rows.ts";
@@ -128,6 +129,59 @@ test("Permissions keeps the verdict beside its source and shows each recorded gr
     store.actions.edit("settingsSearch", { key: "history" });
     const history = await render(store, language);
     assert.ok(history.includes(revoked) && history.includes("#52") && history.includes("builder"));
+  }
+});
+
+test("a grant still effective for another session shows that session and the reason", async () => {
+  const store = fixture("settings-permissions", f => f());
+  await store.open({ place: "settings" });
+  await store.inspect("machine", undefined, { permissionRole: "builder" });
+  store.actions.edit("settingsSearch", { kind: "permissions", key: "history" });
+  const receipt = [...store.read().rows.values()].find(r => r.receipt)!.receipt!;
+  receipt.revocations = [];
+  receipt.retained = [{ door: "all", session: "other", reason: "switch blocked" }];
+  for (const [language, label] of [["en", "Still effective"], ["zh-Hans", "仍然生效"]]) {
+    const html = await render(store, language);
+    assert.ok(html.includes(label) && html.includes("other") && html.includes("switch blocked"));
+  }
+});
+
+test("history search uses the action as displayed in the current language", async () => {
+  const store = fixture("settings-permissions", f => f());
+  await store.open({ place: "settings" });
+  await store.inspect("machine", undefined, { permissionRole: "builder" });
+  const receipt = [...store.read().rows.values()].find(r => r.receipt)!.receipt!;
+  for (const [language, key, text] of [["en", "door.ask", "Ask a question"], ["zh-Hans", "door.helper", "启动助手"]]) {
+    receipt.card.action = { key };
+    store.actions.edit("settingsSearch", { kind: "permissions", key: "history", text });
+    assert.ok((await render(store, language)).includes("#52"), text);
+    store.actions.edit("settingsSearch", { text: text + " missing" });
+    assert.ok(!(await render(store, language)).includes("#52"));
+  }
+});
+
+test("All, Roles and Edit file keep the revision they started with when only the inherited declaration changes", async () => {
+  const store = fixture("settings-permissions", f => f());
+  await store.open({ place: "settings" });
+  await store.inspect("workspaces/garden", undefined, { permissionRole: "builder" });
+  const view = store.read().settings!;
+  const cell = view.rows.find(r => r.key === "roles.builder.doors.publish")!;
+  assert.ok(cell.path);
+  for (const kind of ["", "roles", "permissions"]) {
+    store.actions.edit("settingsSearch", { kind });
+    view.revision = "exact";
+    view.excluded = ["outsideRules", "plugins.garden.rules"];
+    const draft = change(view, kind === "permissions" ? undefined : cell);
+    store.actions.edit("settings", draft);
+    assert.equal(draft.revision, "exact");
+    const editing = await render(store, "en");
+    assert.match(editing, /<textarea/);
+    if (!draft.path) assert.ok(editing.includes("plugins.garden.rules") && editing.includes(view.selected.file));
+    view.revision = "wildcard";
+    const stale = await render(store, "en");
+    assert.match(stale, /Discard this draft/);
+    assert.match(stale, /<button[^>]*disabled[^>]*>Save<\/button>/);
+    store.actions.discardSetting();
   }
 });
 

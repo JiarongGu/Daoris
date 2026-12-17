@@ -43,6 +43,7 @@ public sealed class SettingsTests
         var defaults = await Press(rig, "machine", options: Attrs.None.With("permissionRole", "").With("requestKind", ConfigurationService.Grant));
         var reserved = SettingsView.Read(defaults.Body).Permissions!.Request!;
         Assert.Equal(Cell.Refused, reserved.Verdict);
+        Assert.NotEmpty(reserved.By);
         Assert.All(reserved.By, r => Assert.True(r.Charter < 0 && r.Kind == ConfigurationService.Grant));
     }
 
@@ -62,22 +63,71 @@ public sealed class SettingsTests
         Assert.Equal(before.Hash, after.Hash);
     }
 
+    static async Task<Handle> Writer(Rig rig, string session)
+    {
+        var prepared = await rig.Window.CallAsync(new(ConfigurationService.Prepare, session)
+        {
+            Request = true, Deadline = rig.Clock.Now.AddMinutes(1),
+            Attrs = Attrs.None.With("session", session).With("attempt", 1).With("role", "writer"),
+        }, cancel: Patience.Token);
+        return rig.Attach(Given.FromBody(prepared.Reply!.Message.Body).Consumer!.Value);
+    }
+
     [Fact]
-    public async Task Revoking_one_of_two_matching_rules_changes_the_next_request_and_survives_replay()
+    public async Task Revocation_waits_for_the_other_session_still_using_the_grant_even_across_unrelated_changes()
+    {
+        var clock = new Testing.FakeClock();
+        var blocked = clock.Now.AddSeconds(1);
+        var store = new Rig.Recorded { Deny = Kinds.ConsumerAttrs, DenyWhen = [
+            new("msg.subject", Op.Eq, Value.Of("second")), new("now", Op.Eq, Value.Of(blocked.ToUnixTimeMilliseconds()))] };
+        using var views = new ViewService(store.Broadcasts);
+        await using var rig = await Rig.Open(store, """
+            {"version":1,"doors":{"post":{"kind":"act.post@1","is":"tool"}},"defaults":{"doors":{"post":"ask"}}}
+            """, null, [], clock: clock, history: RestartTests.Follow(views.Watch)).WaitAsync(Patience.Token);
+        await using var owner = await Writer(rig, "first");
+        await using var other = await Writer(rig, "second");
+        Assert.Equal(Verdict.Held, (await owner.SendAsync(new("act.post@1", "first")).WaitAsync(Patience.Token)).Verdict);
+        var card = await rig.Asked();
+        await rig.Answer(card, "always", "machine");
+        await rig.Until(m => m.Message.Kind == ConfigurationService.Grant);
+        const string scope = "machine.grants", empty = """{"version":1}""";
+        var grants = SettingsView.Read((await Press(rig, scope)).Body);
+        clock.Now = blocked;
+        Assert.Equal(ConfigurationService.Written, (await Press(rig, scope, empty, grants.Hash)).Kind);
+        Assert.Equal(ConfigurationService.Written, (await Press(rig, "rooms/elsewhere", empty)).Kind);
+        var changes = await rig.Until(m => m.Message.Kind == ConfigurationService.Changed && m.Message.Body.Contains("elsewhere"));
+        var rejected = changes.Last(Rig.Written(ConfigurationService.Rejected, "second")).Message.Text!;
+        Assert.Equal(Verdict.Admitted, (await other.SendAsync(new("act.post@1", "second")).WaitAsync(Patience.Token)).Verdict);
+        var rows = views.Open(new("settings")).Rows;
+        var receipt = rows.Single(r => r.Receipt != null).Receipt!;
+        Assert.Empty(receipt.Revocations);
+        var warning = rows.Single(r => r.Id == "settings").Text;
+        Assert.Equal(rejected, warning);
+        Assert.Equal(new RetainedGrant("post", "second", rejected), Assert.Single(receipt.Retained));
+
+        clock.Now = blocked.AddSeconds(1);
+        // Retry the very same revision. There need not be another edit to a grants file.
+        var again = SettingsView.Read((await Press(rig, scope)).Body);
+        Assert.Equal(ConfigurationService.Written, (await Press(rig, scope, empty, again.Hash)).Kind);
+        var recovered = (await rig.Until(m => m.Seq > changes[^1].Seq && m.Message.Kind == ConfigurationService.Changed))[^1];
+        Assert.Equal(Verdict.Held, (await other.SendAsync(new("act.post@1", "second")).WaitAsync(Patience.Token)).Verdict);
+        rows = views.Open(new("settings")).Rows;
+        Assert.Null(rows.Single(r => r.Id == "settings").Text);
+        var updated = rows.Single(r => r.Receipt != null).Receipt!;
+        Assert.Equal(recovered.Seq, Assert.Single(updated.Revocations).Seq);
+        Assert.Empty(updated.Retained);
+    }
+
+    [Fact]
+    public async Task Revoking_one_of_two_matching_rules_rejudges_a_held_request_and_survives_replay()
     {
         var store = new Rig.Recorded();
         using var live = new ViewService(store.Broadcasts);
         await using var rig = await Rig.Open(store, """
-            {"version":1,"doors":{"post":{"kind":"act.post@1","is":"tool"},"all":{"kind":"act.*","is":"own"}},
-             "defaults":{"doors":{"post":"ask","all":"ask"}}}
+            {"version":1,"doors":{"post":{"kind":"act.post@1","is":"tool"},"all":{"kind":"act.*","is":"own"},
+             "send":{"kind":"act.send@1","is":"tool"}},"defaults":{"doors":{"post":"ask","all":"ask","send":"ask"}}}
             """, null, [], history: RestartTests.Follow(live.Watch)).WaitAsync(Patience.Token);
-        var prepared = await rig.Window.CallAsync(new(ConfigurationService.Prepare, "s")
-        {
-            Request = true, Deadline = rig.Clock.Now.AddMinutes(1),
-            Attrs = Attrs.None.With("session", "s").With("attempt", 1).With("role", "writer"),
-        }, cancel: Patience.Token);
-        var given = Given.FromBody(prepared.Reply!.Message.Body);
-        await using var agent = rig.Attach(given.Consumer!.Value);
+        await using var agent = await Writer(rig, "s");
         Task<Sent> Send() => agent.SendAsync(new("act.post@1", "s")).WaitAsync(Patience.Token);
         Assert.Equal(Verdict.Held, (await Send()).Verdict);
         var card = await rig.Asked();
@@ -86,6 +136,10 @@ public sealed class SettingsTests
         await rig.Until(m => m.Message.Kind == ConfigurationService.Grant);
         Assert.Empty(live.Open(new("settings")).Rows.Single(r => r.Receipt != null).Receipt!.Revocations);
         Assert.Equal(Verdict.Admitted, (await Send()).Verdict);
+        var held = await agent.SendAsync(new("act.send@1", "s")).WaitAsync(Patience.Token);
+        Assert.Equal(Verdict.Held, held.Verdict);
+        var waiting = await rig.Asked(card.Message.Seq);
+        Assert.Equal(["send"], Permission.Live(waiting).Doors);
         const string scope = "machine.grants";
         var file = SettingsView.Read((await Press(rig, scope)).Body);
         var edit = new PressRequest("settings", 1, "write", System.Text.Json.JsonSerializer.SerializeToElement(new
@@ -94,12 +148,29 @@ public sealed class SettingsTests
         }), "revoke");
         rig.Clock.Now += TimeSpan.FromSeconds(2);
         Assert.Equal(ConfigurationService.Written, (await Press(rig, scope, SettingsView.Replacement(edit), file.Hash)).Kind);
+        await rig.Answer(waiting, "once");
+        var fresh = await rig.Asked(waiting.Message.Seq);
+        Assert.Equal(held.Seq, Permission.Live(fresh).Held);
+        Assert.Equal(["all", "send"], Permission.Live(fresh).Doors.Order());
+        await rig.Answer(fresh, "refuse");
+        await rig.Until(m => m.Message.Kind == Kinds.RequestClosed && m.Message.Re == fresh.Message.Message.Re);
+        void Rejudged(ViewService service)
+        {
+            var history = service.Open(new("settings")).Rows;
+            var once = history.Single(r => r.Receipt?.Card.Seq == waiting.Message.Seq).Receipt!;
+            Assert.Equal(("once", "views.askedAgain"), (once.Choice!.Key, once.Outcome.Key));
+            var follow = history.Single(r => r.Receipt?.Card.Seq == fresh.Message.Seq).Receipt!;
+            Assert.Equal((once.Card.Held, "views.declined"), (follow.Card.Held, follow.Outcome.Key));
+            Assert.NotEqual(once.Card.Gate, follow.Card.Gate);
+        }
+        Rejudged(live);
         Assert.Equal(Verdict.Held, (await Send()).Verdict);
-        var next = await rig.Asked(card.Message.Seq);
+        var next = await rig.Asked(fresh.Message.Seq);
         Assert.Equal(["all"], Permission.Live(next).Doors);
         await rig.Answer(next, "refuse");
         using var views = new ViewService(rig.Store.Broadcasts);
         await using var restarted = await rig.Restart(history: RestartTests.Follow(views.Watch));
+        Rejudged(views);
         var receipt = views.Open(new("settings")).Rows.Single(r => r.Receipt?.Card.Seq == card.Message.Seq).Receipt!;
         Assert.Equal("views.entry.message", receipt.Author!.Key);
         Assert.Equal(card.Message.At, receipt.Card.AskedAt);
@@ -175,6 +246,7 @@ public sealed class SettingsTests
         Assert.Equal(ConfigurationService.Written, (await Press(rig, "rooms/m", room)).Kind);
         var view = SettingsView.Read((await Press(rig, "rooms/m")).Body);
         var constraints = view.Rows.Single(r => r.Key == "outsideRules");
+        Assert.Null(constraints.Path);
         Assert.Contains(outside.Text, constraints.Effective.Value);
         Assert.Contains("/work/room.json", constraints.Effective.Value);
         Assert.Equal([Contribution.Constrains, Contribution.Constrains], constraints.Contributions.Select(d => d.Effect));

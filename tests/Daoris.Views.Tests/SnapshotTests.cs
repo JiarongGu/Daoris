@@ -323,7 +323,10 @@ public sealed class SnapshotTests
         Fold(card);
         Fold(End(2, Kinds.Interrupted));
         Fold(card);
-        Assert.Equal("views.ended", views.Open(new("session/s")).Rows.Single(r => r.Receipt != null).Receipt!.Outcome.Key);
+        var interrupted = views.Open(new("session/s")).Rows.Single(r => r.Receipt != null).Receipt!;
+        Assert.Equal("views.ended", interrupted.Outcome.Key);
+        Assert.Equal(Kinds.Interrupted, interrupted.Word);
+        Assert.Null(interrupted.DecidedAt);
         for (var i = 5; i <= 19; i += 2)
         {
             Fold(Card(i).Message);

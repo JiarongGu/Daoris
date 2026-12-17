@@ -238,6 +238,44 @@ public sealed partial class LifetimeTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_file_editor_preserves_outside_sources_and_plugin_rules_and_refuses_to_insert_them()
+    {
+        const string scope = "workspaces/garden";
+        var path = home.Path / Scope.Workspace("garden").File(false);
+        await files.CreateFolderAsync(path.Parent!.Value);
+        await files.WriteWholeAsync(FilePath.Parse("/work/limits.json"), """{"rules":{"act.pick@1":false}}"""u8.ToArray());
+        await files.WriteWholeAsync(path, """
+            {"version":1,"outsideRules":["/work/limits.json"],"plugins":{"fruit":{"folder":"/work","command":["run"],
+             "tools":{"pick":{"description":"pick","input":{}}},"rules":{"act.cut@1":false}}}}
+            """u8.ToArray());
+        var window = await Interactive();
+        async Task<Views.SettingsView> Read() =>
+            (await Press(window, "settings", "read", new { scope, permissionRole = "preview" })).Settings!;
+        var view = await Read();
+        Assert.DoesNotContain("outsideRules", view.Text);
+        Assert.DoesNotContain("rules", view.Text);
+        Assert.Contains(view.Permissions!.Doors, d => d.Constraint && d.Source.Path == "plugins.fruit.rules.act.cut@1");
+        Assert.Null(view.Rows.Single(r => r.Key == "plugins.fruit").Path);
+        Task<Views.PressReply> Save(string text) => Press(window, "settings", "write",
+            new { scope, revision = view.Revision, replaces = view.Hash, text });
+        var draft = System.Text.Json.Nodes.JsonNode.Parse(view.Text)!;
+        draft["outsideRules"] = new System.Text.Json.Nodes.JsonArray();
+        Assert.NotNull((await Save(draft.ToJsonString())).Refusal);
+        draft.AsObject().Remove("outsideRules");
+        draft["plugins"]!["fruit"]!["rules"] = new System.Text.Json.Nodes.JsonObject();
+        Assert.NotNull((await Save(draft.ToJsonString())).Refusal);
+        Assert.NotNull((await Save("""{"version":1}""")).Refusal);
+        draft["plugins"]!["fruit"]!.AsObject().Remove("rules");
+        draft["defaults"] = new System.Text.Json.Nodes.JsonObject { ["askSeconds"] = 60 };
+        Assert.True((await Save(draft.ToJsonString())).InForce);
+        var after = await Read();
+        Assert.Equal("60", after.Rows.Single(r => r.Key == "defaults.askSeconds").Effective.Value);
+        var rules = after.Permissions!.Doors.Where(d => d.Constraint).Select(d => d.Source.File);
+        Assert.Contains(view.Selected.File, rules);
+        Assert.Contains("/work/limits.json", rules);
+    }
+
+    [Fact]
     public async Task A_permission_draft_keeps_the_revision_of_the_explanation_across_files()
     {
         var window = await Interactive();
@@ -246,6 +284,10 @@ public sealed partial class LifetimeTests : IAsyncLifetime
             scope = "rooms/r", permissionRole = "preview", requestKind = "act.send@1",
         })).Settings!;
         Assert.Equal(Cell.Ask, file.Permissions!.Request!.Verdict);
+        Assert.NotNull((await Press(window, "settings", "write", new
+        {
+            scope = file.Selected.Id, replaces = file.Hash, text = """{"version":1,"defaults":{"doors":{"send":"allow"}}}""",
+        })).Refusal);
         var changed = await Press(window, "settings", "write", new
         {
             scope = file.Selected.Id, replaces = file.Hash, revision = file.Revision, source = """{"version":1}""",
@@ -273,7 +315,7 @@ public sealed partial class LifetimeTests : IAsyncLifetime
         const string scope = "machine";
         async Task<Views.SettingsView> Read() => (await Press(window, "settings", "read", new { scope })).Settings!;
         var start = await Read();
-        var change = new { scope, replaces = start.Hash, source = start.Text, path = new[] { "general", "theme" }, text = "\"dark\"" };
+        var change = new { scope, replaces = start.Hash, revision = start.Revision, source = start.Text, path = new[] { "general", "theme" }, text = "\"dark\"" };
         var saved = await Press(window, "settings", "write", change, "save");
         Assert.True(saved.InForce);
         var now = await Read();
@@ -281,8 +323,9 @@ public sealed partial class LifetimeTests : IAsyncLifetime
         Assert.Equal(start.Rows.Single(r => r.Key == "roles.preview.askSeconds").Effective,
             now.Rows.Single(r => r.Key == "roles.preview.askSeconds").Effective);
         Assert.Equal(saved.Sequence, (await Press(window, "settings", "write", change, "save")).Sequence);
-        Assert.Contains(now.Hash, (await Press(window, "settings", "write", change)).Refusal?.Text);
-        var reset = new { scope, replaces = now.Hash, source = now.Text, change.path, reset = true };
+        Assert.Contains(now.Hash, (await Press(window, "settings", "write",
+            new { scope, change.replaces, revision = now.Revision, change.source, change.path, change.text })).Refusal?.Text);
+        var reset = new { scope, replaces = now.Hash, revision = now.Revision, source = now.Text, change.path, reset = true };
         Assert.True((await Press(window, "settings", "write", reset)).InForce);
         Assert.False((await Read()).Rows.Single(r => r.Key == "general.theme").Modified);
     }

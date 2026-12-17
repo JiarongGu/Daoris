@@ -90,7 +90,7 @@ public sealed partial class LifetimeTests
         var settings = (await Press(window, "settings", "read", new { scope })).Settings!;
         var saved = await Press(window, "settings", "write", new
         {
-            scope, replaces = settings.Hash, text = settings.Text.Replace("/agent-home/day", "/agent-home/new"),
+            scope, replaces = settings.Hash, revision = settings.Revision, text = settings.Text.Replace("/agent-home/day", "/agent-home/new"),
         });
         Assert.True(saved.InForce);
         await Press(window, "accounts", "inspect");
