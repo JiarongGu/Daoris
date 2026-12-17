@@ -73,7 +73,7 @@ async function draw(id: string, theme: string, lang: string) {
   if (id === "task-open") {
     const destination = { repository: "garden", folder: "/work/garden", branch: "main" };
     store.actions.edit("home", { ...destination, task: true, role: "writer", title: "Repair the calendar", text: "Keep last year's dates." });
-    await store.actions.run("home", 1, "requirements", destination);
+    await store.tasks.requirements("home", destination).preview();
   }
   if (id === "task-steer") store.actions.edit("task/2", { kind: "redirect", subtree: true, tree: 18, text: "Use the dates in the log." });
   if (id === "task-split") store.actions.edit("task/2", { kind: "split", ordered: true, parts: [

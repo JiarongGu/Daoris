@@ -27,11 +27,11 @@ function Affected({ store }: { store: Store }) {
   useEffect(() => {
     if (!query.repository || version === undefined) return;
     let current = true;
-    void actions.impact(version, query).then(
+    void store.tasks.impact(version, query).then(
       reply => { if (current) receive({ query, reply }); },
       () => { if (current) receive({ query, reply: { retryable: false, refusal: unavailable } }); });
     return () => { current = false; };
-  }, [actions, query, version]);
+  }, [store, query, version]);
   if (!repository) return null;
   const reply = result?.query === query ? result.reply : undefined;
   const impact = reply?.impact;
@@ -92,8 +92,8 @@ export function NewSession({ page, store }: { page: Row; store: Store }) {
     <Field multiline label={ui("brief")} value={draft.text} edit={text => actions.edit("home", { text })} submit={draft.task ? undefined : start.submit} />
     <Affected store={store} />
     {draft.task ? <Box layout="actions">
-      <Button disabled={opening} onClick={() => void actions.openTask(page.version, false)}>{ui("press.open")}</Button>
-      <Button disabled={opening} variant="primary" onClick={() => void actions.openTask(page.version, true)}>{ui("tasks.openStaff")}</Button>
+      <Button disabled={opening} onClick={() => void store.tasks.open(page.version, false)}>{ui("press.open")}</Button>
+      <Button disabled={opening} variant="primary" onClick={() => void store.tasks.open(page.version, true)}>{ui("tasks.openStaff")}</Button>
     </Box> : <Box layout="split">
       <Text tone="caption">{ui("newLine")}</Text>{start.button}
     </Box>}

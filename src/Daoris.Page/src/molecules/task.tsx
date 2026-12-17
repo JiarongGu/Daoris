@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef } from "react";
 import type { Row } from "../gen/views.ts";
 import type { Store } from "../core/store.ts";
-import type { Destination, Draft } from "../core/press.ts";
+import type { Draft } from "../core/press.ts";
+import type { Destination } from "../core/tasks.ts";
 import { pressLabel, say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
 import { Button } from "../atoms/button.tsx";
@@ -22,12 +23,11 @@ export function Requirements({ store, row, destination }: {
 }) {
   const { actions } = store;
   const { repository, folder, branch } = destination;
-  const { current, outstanding, busy } = actions.requirements(row, destination);
+  const { current, outstanding, busy, preview } = store.tasks.requirements(row, destination);
   const reading = current?.reply?.inherited;
   return <Box layout="stack">
     <Box layout="toolbar">
-      <Button disabled={!folder || !repository || !branch || busy}
-        onClick={() => void actions.run(row, 0, "requirements", { repository, folder, branch }, undefined, "independent")}>
+      <Button disabled={!folder || !repository || !branch || busy} onClick={() => void preview()}>
         {pressLabel("requirements")}
       </Button>
       <Text tone="caption">{ui("tasks.inherits")}</Text>
@@ -112,7 +112,7 @@ export function TaskActions({ row, store }: { row: Row; store: Store }) {
   }, [name]);
   function begin(action: string) {
     if (action === "claim") {
-      void actions.run(id, row.version, action, {}, undefined, "independent");
+      void store.tasks.run(id, row.version, action, {});
       return;
     }
     const offer = task!.steering?.find(s => s.action === action);
@@ -131,11 +131,11 @@ export function TaskActions({ row, store }: { row: Row; store: Store }) {
       : action === "wait" ? { tasks: draft.tasks?.length ? draft.tasks : undefined }
       : { subtree: draft.subtree, text: action === "redirect" || action === "note" ? draft.text : undefined };
     const filter = actions.draft("board");
-    void actions.run(id, draft.tree ?? row.version, action, payload, reply => {
+    void store.tasks.run(id, draft.tree ?? row.version, action, payload, reply => {
       if (!reply.refusal && draft === actions.draft(id)) close();
       if (reply.taskId && store.read().place === "home" && actions.draft("board") === filter)
         actions.edit("board", { text: "", key: "task/" + reply.taskId });
-    }, "independent");
+    });
   }
   return <Box layout="stack" reference={controls} onKeyDown={event => {
     if (name && event.key === "Escape" && !event.nativeEvent.isComposing && event.keyCode !== 229) close();
@@ -167,6 +167,6 @@ export function TaskActions({ row, store }: { row: Row; store: Store }) {
         <Button onClick={close}>{pressLabel("cancel")}</Button>
       </Box>
     </Box>}
-    <Feedback actions={actions} row={id} names={actions.taskFeedback(id)} />
+    <Feedback actions={actions} row={id} names={store.tasks.feedback(id)} />
   </Box>;
 }

@@ -109,7 +109,7 @@ type Props = { row: Row; link: Link; store: Store };
 
 function History({ row, link, store }: Props) {
   const { actions } = store;
-  const page = actions.history(row.id);
+  const page = store.tasks.history(row.id);
   const { bookmark, revision } = row.task!;
   // The watch can deliver the visit before or after the reply.
   const visit = page && page.start === bookmark?.start ? bookmark : undefined;
@@ -118,10 +118,10 @@ function History({ row, link, store }: Props) {
   const controls = useRef<HTMLElement>(null);
   const read = (cursor?: string) => {
     controls.current?.focus();
-    void actions.readRecord(row, cursor);
+    void store.tasks.readRecord(row, cursor);
   };
   return <Fold summary={<Text tone="strong">{ui("views.record.history")}</Text>}
-    onToggle={open => { if (open && !page && !operation) void actions.readRecord(row, bookmark?.start); }}>
+    onToggle={open => { if (open && !page && !operation) void store.tasks.readRecord(row, bookmark?.start); }}>
     <Box layout="stack" region="timeline">
       <Box layout="toolbar" reference={controls} tabIndex={-1} label={ui("views.record.history")} role="group">
         <Button disabled={busy} onClick={() => read()}>{ui("press.refresh")}</Button>

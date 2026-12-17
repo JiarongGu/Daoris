@@ -1,4 +1,5 @@
 import { Actions, type Invoke, unavailable } from "./press.ts";
+import { taskActions } from "./tasks.ts";
 import { settingsEditor } from "./settings.ts";
 import type { ContextReply, OpenReply, OpenRequest, Refusal, Row, SettingsView, WindowChange, WindowStatus } from "../gen/views.ts";
 
@@ -31,6 +32,7 @@ export class Store {
   private schedule: (paint: () => void) => void;
   readonly context: (session: string) => Promise<ContextReply>;
   readonly actions: Actions;
+  readonly tasks: ReturnType<typeof taskActions>;
   readonly editor: ReturnType<typeof settingsEditor>;
   private readings = new Map<string, Reading>();
   pane() { return this.reading(this.screen.place).pane; }
@@ -50,6 +52,7 @@ export class Store {
     this.schedule = schedule;
     this.context = context;
     this.actions = new Actions(invoke, () => this.visitStarted());
+    this.tasks = taskActions(this.actions, invoke);
     this.editor = settingsEditor(this.actions, invoke, this.read, settings => {
       this.settingsStream = this.screen.status?.stream;
       apply?.(settings.general);

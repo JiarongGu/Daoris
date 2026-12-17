@@ -83,15 +83,15 @@ test("the session keeps one pane through visits and sending a selection preserve
 
 test("opening and staffing use separate keys and a refused claim leaves the opened task available", async () => {
   const calls: PressRequest[] = [];
-  const actions = new Actions(async request => {
+  const { actions, tasks } = new Store(assert.fail, f => f(), context, async request => {
     calls.push(request);
     return request.verb === "open" ? { retryable: false, taskId: "42" } :
       { retryable: false, refusal: { words: { key: "views.denied" }, text: "no account" } };
-  }, () => assert.fail("a refused claim cannot navigate"));
+  });
   const draft = { role: "builder", branch: "next", folder: "/work", repository: "garden", title: "Label", text: "  {原文}\n" };
   actions.edit("home", draft);
   actions.edit("board", { text: "different task" });
-  await actions.openTask(4, true);
+  await tasks.open(4, true);
   assert.deepEqual(calls.map(c => [c.row, c.verb]), [["home", "open"], ["task/42", "claim"]]);
   assert.notEqual(calls[0].operationId, calls[1].operationId);
   assert.equal(calls[0].payload.brief, draft.text);
@@ -102,21 +102,21 @@ test("opening and staffing use separate keys and a refused claim leaves the open
 
 test("history reopens the bookmarked page and retries its empty continuation with the same key until refresh", async () => {
   const calls: PressRequest[] = [];
-  const actions = new Actions(async request => {
+  const { actions, tasks } = new Store(assert.fail, f => f(), context, async request => {
     calls.push(request);
     if (calls.length === 2) throw Error("lost");
     return { retryable: false, history: { start: request.payload.cursor ?? "fresh", entries: [], cursor: "next" } };
-  }, () => assert.fail());
+  });
   const task = row("task/a", "task", { task: { repository: "garden", revision: 14,
     bookmark: { revision: 9, start: "middle", previous: "start", limit: 2 } } });
-  await actions.readRecord(task, task.task.bookmark.start);
-  await actions.readRecord(task, actions.history(task.id)?.cursor);
-  assert.equal(actions.history(task.id)?.start, "middle");
+  await tasks.readRecord(task, task.task.bookmark.start);
+  await tasks.readRecord(task, tasks.history(task.id)?.cursor);
+  assert.equal(tasks.history(task.id)?.start, "middle");
   await actions.retry(calls[1].operationId);
   assert.notEqual(calls[0].operationId, calls[1].operationId);
   assert.deepEqual(calls[1], calls[2]);
-  assert.equal(actions.history(task.id)?.start, "next");
-  await actions.readRecord(task);
+  assert.equal(tasks.history(task.id)?.start, "next");
+  await tasks.readRecord(task);
   assert.deepEqual(calls.map(c => [c.version, c.payload.cursor, c.payload.limit]),
     [[9, "middle", 2], [9, "next", 2], [9, "next", 2], [14, undefined, undefined]]);
 });
@@ -134,7 +134,7 @@ test("a failed requirements preview keeps its recovery controls while a differen
   const preview = async (branch: string) => {
     const destination = { repository: "garden", folder: "/work", branch };
     store.actions.edit("home", { ...destination, task: true });
-    await store.actions.run("home", 0, "requirements", destination, undefined, "independent");
+    await store.tasks.requirements("home", destination).preview();
   };
   const render = () => renderToStaticMarkup(createElement(Window, { store }));
   await preview("previous");
@@ -1240,7 +1240,7 @@ for (const lang of ["en", "zh-Hans"]) {
     const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows } }), f => f(), context,
       async () => ({ retryable: false, history: { start: "opening", entries } }));
     await store.open({ place: "home" });
-    await store.actions.readRecord(rows.at(-1)!);
+    await store.tasks.readRecord(rows.at(-1)!);
     const home = await render(store, lang);
     assert.ok(home.includes(ui("tasks.replaced")));
     assert.match(home, zh ? /复盘.*任务记录.*正在检查.*previous-tip.*会话 85.*oak-4.*Keep &lt;dates&gt; 原样/s

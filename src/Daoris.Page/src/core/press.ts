@@ -1,5 +1,5 @@
 import { IpcErrorCodes, ShenoraError } from "@shenora/react";
-import type { BoardPage, Permission, PressReply, PressRequest, Row } from "../gen/views.ts";
+import type { Permission, PressReply, PressRequest, Row } from "../gen/views.ts";
 
 export type Draft = {
   text: string;
@@ -27,7 +27,6 @@ export type Draft = {
   reset?: boolean;
 };
 export type Invoke = (request: PressRequest) => Promise<PressReply>;
-export type Destination = Pick<Draft, "repository" | "folder" | "branch">;
 type ReadReport = Pick<PressRequest, "version" | "payload">;
 const mark = (report: ReadReport) => (report.payload as { mark?: number } | undefined)?.mark;
 
@@ -44,7 +43,7 @@ export type Operation = {
   finish?: () => void;
 };
 
-const definite = (reply?: PressReply) => !!reply && !(reply.refusal && reply.retryable);
+export const definite = (reply?: PressReply) => !!reply && !(reply.refusal && reply.retryable);
 export const sessionEdits = ["pin", "unpin", "mute", "unmute", "unread", "seen", "rename", "group"];
 
 // A dialog may still be open, or its reply may have been lost. The host
@@ -89,7 +88,6 @@ function failedPress(verb: string, error: unknown): PressReply {
 export class Actions {
   private drafts = new Map<string, Draft>();
   private operations = new Map<string, Operation>();
-  private records = new Map<string, BoardPage>();
   private invoke: Invoke;
   private started: (id: string) => void;
   private listeners = new Set<() => void>();
@@ -123,18 +121,8 @@ export class Actions {
     for (const op of this.operations.values())
       if (op.absent !== "replaced" && op.request.row === row && op.request.verb === verb) return op;
   }
-  // A retry belongs to its original checkout. Another line can be previewed
-  // independently, even while an earlier request still has no definite answer.
-  requirements(row: string, destination: Destination) {
-    let current: Operation | undefined;
-    const outstanding: Operation[] = [];
-    for (const op of this.operations.values()) {
-      if (op.request.row !== row || op.request.verb !== "requirements") continue;
-      const { repository, folder, branch } = op.request.payload as Destination;
-      if (repository === destination.repository && folder === destination.folder && branch === destination.branch) current = op;
-      else if (!definite(op.reply)) outstanding.push(op);
-    }
-    return { current, outstanding, busy: !!current && !definite(current.reply) };
+  forRow(row: string) {
+    return [...this.operations.values()].filter(op => op.request.row === row && !op.absent);
   }
   unconfirmed() {
     return [...this.operations.values()].filter(op => op.absent && op.reply && !definite(op.reply));
@@ -145,7 +133,7 @@ export class Actions {
   }
   private replace(op?: Operation) {
     if (!op) return;
-    if (["preview", "requirements", "select", "seen", "read"].includes(op.request.verb) || definite(op.reply)) {
+    if (["preview", "select", "seen", "read"].includes(op.request.verb) || definite(op.reply)) {
       op.finish?.();
       this.operations.delete(op.request.operationId);
     } else op.absent = "replaced";
@@ -165,10 +153,6 @@ export class Actions {
     }
   }
 
-  impact(version: number, payload: Pick<Draft, "repository" | "workspace" | "text">) {
-    return this.invoke({ row: "home", verb: "impact", operationId: crypto.randomUUID(), version, payload });
-  }
-
   inspect(session: Row, payload: unknown) {
     return this.invoke({ row: session.id, verb: "inspect", operationId: crypto.randomUUID(), version: session.version, payload })
       .catch(error => failedPress("inspect", error));
@@ -176,40 +160,6 @@ export class Actions {
 
   sendLines(session: Row, path: string, lines: string) {
     return this.run(session.id, session.version, "send", { text: path + "\n" + lines });
-  }
-
-  openTask(version: number, staff: boolean) {
-    const draft = this.draft("home");
-    const filter = this.draft("board");
-    const { title, text: brief, role, repository, folder, branch, workspace } = draft;
-    return this.run("home", version, "open", { title, brief, role, repository, folder, branch, workspace: workspace || undefined }, reply => {
-      if (!reply.taskId) return;
-      const row = "task/" + reply.taskId;
-      const left = this.operation("home", "open")?.destination === null;
-      if (!left && filter === this.draft("board")) this.edit("board", { text: "", key: row });
-      if (draft === this.draft("home")) this.edit("home", { title: "", text: "" });
-      if (staff) {
-        void this.run(row, version, "claim", {}, undefined, "independent");
-        if (left) this.operation(row, "claim")!.destination = null;
-      }
-    }, "independent");
-  }
-
-  taskFeedback(row: string) {
-    return [...this.operations.values()].filter(op => op.request.row === row && op.request.verb !== "record" && !op.absent)
-      .map(op => op.request.verb);
-  }
-
-  history(row: string) {
-    return this.records.get(row);
-  }
-
-  readRecord(row: Row, cursor?: string) {
-    const { repository, revision, bookmark } = row.task!;
-    const place = cursor ? bookmark : undefined;
-    return this.run(row.id, place?.revision ?? revision, "record", { repository, cursor, limit: place?.limit }, reply => {
-      if (reply.history) this.records.set(row.id, reply.history);
-    }, "independent");
   }
 
   reconcile(rows?: ReadonlyMap<string, Row>, cards?: Permission[]) {
@@ -250,12 +200,13 @@ export class Actions {
     return !!action && !definite(action.reply);
   }
   async run(row: string, version: number, verb: string, payload?: unknown, settled?: Operation["settled"],
-    lifetime: Operation["lifetime"] = "row") {
+    lifetime: Operation["lifetime"] = "row", related?: (op: Operation) => boolean) {
     // Selection belongs to the window. A late receipt for a previous place
     // must neither hold up the next visit nor offer a retry back to it.
     if (verb === "select") for (const op of this.operations.values())
       if (op.request.verb === verb) this.replace(op);
-    const prior = verb === "requirements" ? this.requirements(row, payload as Destination).current : this.operation(row, verb);
+    const group = related && this.forRow(row).filter(related);
+    const prior = group ? group.find(op => op.request.verb === verb && !definite(op.reply)) : this.operation(row, verb);
     if (prior && !definite(prior.reply) && verb !== "read") {
       if (verb !== "seen") return;
       // One press in flight per session. A fresh visit may have seen a newer
@@ -268,12 +219,8 @@ export class Actions {
       }
     }
     this.replace(prior);
-    if (verb === "requirements") {
-      for (const op of this.operations.values())
-        if (op.request.row === row && op.request.verb === verb && definite(op.reply)) this.replace(op);
-    } else if (row.startsWith("task/") && verb !== "record") {
-      for (const op of this.operations.values())
-        if (op.request.row === row && op.request.verb !== "record" && definite(op.reply)) this.replace(op);
+    if (group) {
+      for (const op of group) if (definite(op.reply)) this.replace(op);
     } else if (verb === "resume" || verb === "stop") this.replace(this.operation(row, verb === "resume" ? "stop" : "resume"));
     const draft = verb === "send" && payload ? { text: (payload as Draft).text } : this.draft(row);
     const request = { row, version, verb, payload: payload ?? (["start", "send", "preview"].includes(verb) ? draft : undefined),

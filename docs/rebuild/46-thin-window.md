@@ -167,7 +167,8 @@ Only the window entry carries root. The page names no actor. Agents publish thro
 The page keeps operations by id. A row displays feedback while the runtime judges the call.
 Success or a non-retryable refusal settles the operation. Remove finished feedback when the
 row advances or disappears. Settings keeps save feedback across a reload until the next edit.
-[Task controls](51-surface.md#task-controls-slice-5) keep the result until the next edit or act
+[Task workflows](../../src/Daoris.Page/src/core/tasks.ts) group related operations and keep
+[control feedback](51-surface.md#task-controls-slice-5) until the next edit or act
 on that task, including a refusal that arrives after the board has changed. Reading history
 keeps its own result.
 A missing row or control leaves an unresolved operation intact.

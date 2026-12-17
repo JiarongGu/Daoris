@@ -1,0 +1,58 @@
+import type { BoardPage, Row } from "../gen/views.ts";
+import { definite, type Actions, type Draft, type Invoke, type Operation } from "./press.ts";
+
+export type Destination = Pick<Draft, "repository" | "folder" | "branch">;
+
+export function taskActions(actions: Actions, invoke: Invoke) {
+  const records = new Map<string, BoardPage>();
+  const control = (op: Operation) => op.request.verb !== "record";
+
+  function run(row: string, version: number, verb: string, payload: unknown, settled?: Operation["settled"]) {
+    return actions.run(row, version, verb, payload, settled, "independent", control);
+  }
+
+  function open(version: number, staff: boolean) {
+    const draft = actions.draft("home"), filter = actions.draft("board");
+    const { title, text: brief, role, repository, folder, branch, workspace } = draft;
+    return actions.run("home", version, "open", { title, brief, role, repository, folder, branch, workspace: workspace || undefined }, reply => {
+      if (!reply.taskId) return;
+      const row = "task/" + reply.taskId;
+      const left = actions.operation("home", "open")?.destination === null;
+      if (!left && filter === actions.draft("board")) actions.edit("board", { text: "", key: row });
+      if (draft === actions.draft("home")) actions.edit("home", { title: "", text: "" });
+      if (staff) {
+        void run(row, version, "claim", {});
+        if (left) actions.operation(row, "claim")!.destination = null;
+      }
+    }, "independent");
+  }
+
+  // A retry belongs to its original checkout. Leave other unresolved previews alone.
+  function requirements(row: string, { repository, folder, branch }: Destination) {
+    const previews = actions.forRow(row).filter(op => op.request.verb === "requirements");
+    const here = (op: Operation) => {
+      const prior = op.request.payload as Destination;
+      return prior.repository === repository && prior.folder === folder && prior.branch === branch;
+    };
+    const current = previews.find(here);
+    const outstanding = previews.filter(op => op !== current && !definite(op.reply));
+    const preview = () => actions.run(row, 0, "requirements", { repository, folder, branch }, undefined,
+      "independent", op => op.request.verb === "requirements" && (definite(op.reply) || here(op)));
+    return { current, outstanding, preview, busy: !!current && !definite(current.reply) };
+  }
+
+  function readRecord(row: Row, cursor?: string) {
+    const { repository, revision, bookmark } = row.task!;
+    const place = cursor ? bookmark : undefined;
+    return actions.run(row.id, place?.revision ?? revision, "record", { repository, cursor, limit: place?.limit }, reply => {
+      if (reply.history) records.set(row.id, reply.history);
+    }, "independent");
+  }
+
+  function impact(version: number, payload: Pick<Draft, "repository" | "workspace" | "text">) {
+    return invoke({ row: "home", verb: "impact", operationId: crypto.randomUUID(), version, payload });
+  }
+
+  return { open, run, requirements, impact, readRecord, history: (row: string) => records.get(row),
+    feedback: (row: string) => actions.forRow(row).filter(control).map(op => op.request.verb) };
+}
