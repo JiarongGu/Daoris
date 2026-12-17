@@ -711,7 +711,9 @@ public sealed class DeliveryTests : IAsyncLifetime
         var running = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         programs.Register("verify", async (io, killed) =>
         {
-            await io.Error.WriteAsync("started\n"u8.ToArray(), killed);
+            // The process can run before Hal answers Start. Fill the pipe until
+            // Delivery has taken the streams and drained the diagnostic.
+            await io.Error.WriteAsync(Encoding.UTF8.GetBytes("started\n" + new string('x', 100000)), killed);
             running.SetResult();
             await new TaskCompletionSource().Task.WaitAsync(killed);
             return 0;

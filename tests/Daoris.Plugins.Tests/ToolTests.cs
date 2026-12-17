@@ -285,9 +285,10 @@ public sealed class ToolTests : IAsyncLifetime
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         rig.Processes.Register("picker", async (io, ct) =>
         {
+            var code = await Result()(io, ct);
             entered.SetResult();
             await release.Task.WaitAsync(ct);
-            return await Result()(io, ct);
+            return code;
         });
         await using var agent = await Agent("writer");
         var pending = agent.CallAsync(Call("writer"), cancel: until);
