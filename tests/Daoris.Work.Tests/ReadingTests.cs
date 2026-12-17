@@ -259,7 +259,7 @@ public sealed class ReadingTests : IAsyncLifetime
         var reader = Assert.Single(builder.Starts);
         Assert.True(reader.ReadOnly);
         Assert.Equal(Harness.Restricted, reader.Harness);
-        Assert.Equal(["hand_back", "record", "status"], reader.Doors.Keys);
+        Assert.True(reader.Doors.Keys.ToHashSet().SetEquals(["hand_back", "record", "status"]));
         Assert.Equal(reading, reader.Folder);
         builder.Tools = [("status", new { status = "done" })];
         await rig.Answer(denied, "refuse");

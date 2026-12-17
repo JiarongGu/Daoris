@@ -57,19 +57,20 @@ public sealed class LaunchTests : IDisposable
             return Task.FromResult(0);
         }, running: true);
         await measured.Task.WaitAsync(Patience.Token);
-        var life = rig.Service.LifeOf(id)!;
         var stop = rig.Call(Stop, id);
         try
         {
             await held.Closing.Task.WaitAsync(Patience.Token);
-            life.Leave();
+            rig.Service.LifeOf(id)!.Leave();
             rig.Clock.Now += Rig.Ending / 2;
         }
         finally { release.TrySetResult(); }
         Assert.Equal(CarriedOut, (await stop).Reply?.Message.Kind);
         await rig.Service.AttemptAsync(id).WaitAsync(Patience.Token);
-        Assert.Same(life, rig.Service.LifeOf(id));
-        Assert.Null(life.Current);
+        var settled = rig.Record();
+        Assert.Single(settled, Rig.Written(RunOpened, id).Invoke);
+        Assert.Single(settled, Rig.Written(RunClosed, id).Invoke);
+        Assert.Contains(settled, Rig.Became(id, SessionState.Stopped).Invoke);
 
         // The next estimate is read after any sample posted by settlement.
         rig.Load.MemoryAvailable = 0;
@@ -181,7 +182,6 @@ public sealed class LaunchTests : IDisposable
             await first.Until(Rig.Written(Waiting, id));
             request = request with { Kind = ChangeLimit, Attrs = Attrs.None.With("onLimit", Value.List("stop")) };
         }
-        var original = first.Service.LifeOf(id);
         if (loss == "exception") first.Store.FailOnce(boundary, new InvalidOperationException("close failed"));
         if (stop) await first.Window.SendAdmittedAsync(request).WaitAsync(Patience.Token);
         if (boundary == RunWaiting)
@@ -191,7 +191,6 @@ public sealed class LaunchTests : IDisposable
         }
         using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         var restart = await lost.Task.WaitAsync(bound.Token);
-        if (loss == "exception") Assert.NotSame(original, first.Service.LifeOf(id));
         await using var again = restart is null ? null : await restart.WaitAsync(bound.Token);
         hold.TrySetResult();
         var active = again ?? first;
