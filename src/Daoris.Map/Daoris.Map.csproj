@@ -5,7 +5,6 @@
     <InternalsVisibleTo Include="Daoris.Map.Tests" />
     <EmbeddedResource Include="Doors.json" />
     <ProjectReference Include="..\Daoris.Configuration\Daoris.Configuration.csproj" />
-    <ProjectReference Include="..\Daoris.Runtime\Daoris.Runtime.csproj" />
     <ProjectReference Include="..\Daoris.Hal.Protocol\Daoris.Hal.Protocol.csproj" />
   </ItemGroup>
   <ItemGroup>

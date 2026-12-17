@@ -239,7 +239,7 @@ public sealed partial class RuntimeService
                                 m.Kind == Start ? StartAsync(read, steps) : AskAsync(read, new Verb.ChangeLimit(steps)),
                             Start or ChangeLimit => AnswerAsync(read, Refusal(m, "onLimit needs a nonempty list of limit steps")),
                             Context => AnswerAsync(read, ContextOf(m)),
-                            Say => AskAsync(read, new Verb.Say(m.Body, From(read.Sender!), m.Key)),
+                            Say => AskAsync(read, new Verb.Say(m.Body, Services.From(read.Sender!), m.Key)),
                             Stop => AskAsync(read, new Verb.Stop()),
                             Interrupt => AskAsync(read, new Verb.Interrupt()),
                             Resume => AskAsync(read, new Verb.Resume()),
@@ -490,15 +490,6 @@ public sealed partial class RuntimeService
         try { await writes.RetryAsync(() => reader.Renew(read.Receipt), read.Ended).ConfigureAwait(false); }
         catch (OperationCanceledException) when (read.Ended.IsCancellationRequested) { }
         catch (ObjectDisposedException) { }
-    }
-
-    /// <summary>The attributed input stamp, shared by messages and authored records on other doors.</summary>
-    public static string From(Consumer sender)
-    {
-        if (sender.Parent is null && sender.Attrs[Services.Attr] is Value.Text service)
-            return service.V == Services.Window ? Person : ServicePrefix + service.V;
-        return sender.Attrs["session"] is Value.Text { V.Length: > 0 } session ? SessionPrefix + session.V
-            : FormattableString.Invariant($"consumer:{sender.Id}");
     }
 
     static string? Text(Message m, string name) => (m.Attrs[name] as Value.Text)?.V;

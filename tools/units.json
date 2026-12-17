@@ -336,7 +336,6 @@
       "references": [
         "kernel",
         "configuration",
-        "runtime",
         "hal-service",
         "hal-protocol",
         "copies"

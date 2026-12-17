@@ -28,8 +28,8 @@ public sealed record Evidence(string Repo, string Path, int Line, string Commit,
 /// <summary>One side of a dependency, reported alone by a reader.</summary>
 public sealed record Half(Side Side, Surface Surface, Evidence Evidence);
 
-/// <summary>The kind of evidence behind an edge, strongest first: a correction's, a repository's own declaration, two halves read from files. `Inferred` is for a looser rule a later reader may add; no starter reader makes one.</summary>
-public enum Rung { Pinned, Declared, Resolved, Inferred }
+/// <summary>Evidence in descending strength from a correction to a declaration to two halves read from files.</summary>
+public enum Rung { Pinned, Declared, Resolved }
 
 public enum EdgeStatus { Found, Suppressed, Pinned, PinnedNoEvidence, Added }
 

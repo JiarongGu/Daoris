@@ -9,6 +9,15 @@ public sealed class Services(params Service[] members)
     // Identities used by the attribute, continuation and withdrawal rules below.
     public const string Attr = "service", Config = ConfigurationService.Requests, Runtime = RuntimeProtocol.Requests, Window = "window";
 
+    /// <summary>The attributed input stamp shared by messages, notes and corrections.</summary>
+    public static string From(Consumer sender)
+    {
+        if (sender.Parent is null && sender.Attrs[Attr] is Value.Text service)
+            return service.V == Window ? RuntimeProtocol.Person : RuntimeProtocol.ServicePrefix + service.V;
+        return sender.Attrs["session"] is Value.Text { V.Length: > 0 } session ? RuntimeProtocol.SessionPrefix + session.V
+            : FormattableString.Invariant($"consumer:{sender.Id}");
+    }
+
     readonly HashSet<string> direct = [.. members.SelectMany(m => m.Direct)];
     readonly string[] reserved = [
         Kinds.Ask, Kinds.ConsumerEnded, Kinds.Opened, Kinds.RequestClosed, Kinds.RequestLate,

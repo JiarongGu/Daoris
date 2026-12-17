@@ -335,7 +335,7 @@ public sealed class BoardTests : IAsyncLifetime
         var read = await Take(runtime, kind);
         var request = read.Message.Message;
         Assert.Equal(session, request.Subject);
-        Assert.Equal("service:work", RuntimeService.From(read.Sender!));
+        Assert.Equal("service:work", Services.From(read.Sender!));
         Assert.NotNull(request.Key);
         await Answer(runtime, read, new(CarriedOut, session));
         return request;

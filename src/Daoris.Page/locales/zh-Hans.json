@@ -15,7 +15,6 @@
   "map.pinned": "已固定",
   "map.declared": "已声明",
   "map.resolved": "已解析",
-  "map.inferred": "推断",
   "map.pinnedNoEvidence": "已固定，当前无证据",
   "map.suppressed": "已拒绝，仍能检测到",
   "map.added": "手动添加",

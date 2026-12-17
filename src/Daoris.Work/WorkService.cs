@@ -143,7 +143,7 @@ public sealed partial class WorkService
         Doors[name].ValidateInput(input);
         CheckWords(input);
         string Field(string key) => input.GetProperty(key).GetString()!;
-        var author = RuntimeService.From(read.Sender!);
+        var author = Services.From(read.Sender!);
         var seq = read.Message.Seq;
         var id = seq.ToString(System.Globalization.CultureInfo.InvariantCulture);
         var session = author.StartsWith(SessionPrefix, StringComparison.Ordinal) ? author[SessionPrefix.Length..] : null;
@@ -238,7 +238,7 @@ public sealed partial class WorkService
     Task AnswerAsync(Read read, object result, params Message[] changes) =>
         CommitAsync([.. changes.Select(c => c with
         {
-            Re = read.Message.Seq, Attrs = Attrs.None.With("author", RuntimeService.From(read.Sender!)),
+            Re = read.Message.Seq, Attrs = Attrs.None.With("author", Services.From(read.Sender!)),
         })], read, new(Done, read.Message.Message.Subject) { Text = JsonSerializer.Serialize(result, Wire) });
 
     Task RecordAsync(Message change) => CommitAsync([change]);

@@ -77,7 +77,7 @@ public sealed partial class RuntimeService
         var managed = Under(requested, copies) || Under(folder, root);
         if ((managed || start.Lease is not null || start.ReadOnly) &&
             (start.Lease is not { Length: > 0 } lease || lease.Contains('/') ||
-             !names.Equals(folder, $"{root}/{lease}") || From(read.Sender!) != ServicePrefix + "work"))
+             !names.Equals(folder, $"{root}/{lease}") || Services.From(read.Sender!) != ServicePrefix + "work"))
         {
             await AnswerAsync(read, Refusal(m, "a managed checkout needs its task lease from Work")).ConfigureAwait(false);
             return;

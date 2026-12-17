@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Daoris.Configuration;
 using Daoris.Copies;
 using Daoris.Delivery;
 using Daoris.Kernel;
@@ -103,7 +104,7 @@ public sealed partial class WorkService
                 DeliveryService.Prove => DeliveryService.Member,
                 _ => RuntimeService.Member,
             };
-            if (read.Message.From is null || read.Sender is { } sender && RuntimeService.From(sender) == ServicePrefix + service.Name)
+            if (read.Message.From is null || read.Sender is { } sender && Services.From(sender) == ServicePrefix + service.Name)
             {
                 active.Remove(seq);
                 await FinishAsync(new(sent.Task, sent.Call.Id, reply));

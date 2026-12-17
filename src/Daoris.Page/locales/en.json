@@ -15,7 +15,6 @@
   "map.pinned": "Pinned",
   "map.declared": "Declared",
   "map.resolved": "Resolved",
-  "map.inferred": "Inferred",
   "map.pinnedNoEvidence": "Pinned, no evidence now",
   "map.suppressed": "Suppressed, still found",
   "map.added": "Added manually",

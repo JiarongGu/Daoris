@@ -19,8 +19,8 @@ ours. The old product's rule is kept (an edge stands on evidence, never on a poi
   two surfaces are two edges. Ignore a self-provider when counting external candidates. A consume
   provided only by its own repository creates no edge or gap.
 - **Rung** (the kind of evidence, never a number), strongest first: `pinned` (a correction holds it), `declared` (a half
-  comes from a repository's own declaration), `resolved` (both halves read from files, the same key), `inferred` (a looser rule a later reader may add; no starter reader makes one, since similar names never make an edge). Suggested and observed rungs come with the agents'
-  findings and the landing history.
+  comes from a repository's own declaration), `resolved` (both halves read from files, the same key).
+  Similar names alone never make an edge.
 - **Unmatched consume**: a consume no provider answers is kept and shown, since it is an outside dependency or a missed edge. A consume that several other repositories provide is shown as ambiguous, with its candidates, and joined to none.
 - **Coverage**, per repository: the commit read and when, which readers ran and how many files each read successfully (including zero), the files a
   reader claimed and could not read, the file types no reader understands (a count
