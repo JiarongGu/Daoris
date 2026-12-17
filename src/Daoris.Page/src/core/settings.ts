@@ -1,9 +1,9 @@
 import type { ResolvedSetting, RoleCast, ScopeChoice, SettingValue, SettingsView } from "../gen/views.ts";
-import type { Actions, Draft, Invoke } from "./press.ts";
+import type { Actions, Draft } from "./press.ts";
 import type { Screen } from "./store.ts";
 import { languageNames, say, ui } from "./translate.ts";
 
-export function settingsEditor(actions: Actions, invoke: Invoke, screen: () => Screen, install: (view: SettingsView) => void) {
+export function settingsEditor(actions: Actions, screen: () => Screen, install: (view: SettingsView) => void) {
   const version = () => screen().rows.get("settings")?.version ?? 0;
   function inspect(scope?: string | { scopeKind: string; name: string }, workspace?: string,
     permissions?: { permissionRole: string; requestKind?: string }) {
@@ -31,9 +31,7 @@ export function settingsEditor(actions: Actions, invoke: Invoke, screen: () => S
   }
   // Each visible role and the draft have independent, replaceable reads.
   async function casting(version: number, scope: string, workspace: string | undefined, value: RoleCast) {
-    const reply = await invoke({ row: "accounts", verb: "casting", operationId: crypto.randomUUID(), version,
-      payload: { scope, workspace, value } });
-    return reply.casting;
+    return (await actions.query("accounts", version, "casting", { scope, workspace, value })).casting;
   }
   return { inspect, edit, discard: () => edit(), save, casting };
 }

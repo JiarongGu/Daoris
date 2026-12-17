@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Pane, Store } from "../core/store.ts";
 import { controls } from "../core/press.ts";
+import { useQuery } from "../core/query.ts";
 import { label, say, ui } from "../core/translate.ts";
-import type { PaneIndex, PressReply, Row } from "../gen/views.ts";
+import type { PaneIndex, Row } from "../gen/views.ts";
 import { Box } from "../atoms/box.tsx";
 import { Button } from "../atoms/button.tsx";
 import { Diff } from "../atoms/diff.tsx";
@@ -106,18 +107,14 @@ function Reading({ store, pane, session }: Props) {
     tab === "artifacts" ? "artifact" : diff && committed ? "committed" : tab;
   const [address, edit] = useState(path);
   const [query, change] = useState<{ trail: number[]; stamp?: string }>({ trail: [0] });
-  const [result, show] = useState<{ reply: PressReply; position: number }>();
   const position = session.navigation?.position ?? session.evidence.seq;
   const offset = query.trail.at(-1)!;
-  const refresh = () => { show(undefined); change({ trail: [0] }); };
+  const refresh = () => change({ trail: [0] });
   const paging = useRef<HTMLElement>(null);
-  useEffect(() => {
-    let active = true;
-    void store.actions.query(session.id, session.version, "inspect", { mode, path, offset, stamp: query.stamp, line, observation: pane.observation?.toString() }).then(reply => {
-      if (active) show({ reply, position });
-    });
-    return () => { active = false; };
-  }, [query]);
+  const result = useQuery(async () => ({
+    position, reply: await store.actions.query(session.id, session.version, "inspect",
+      { mode, path, offset, stamp: query.stamp, line, observation: pane.observation?.toString() }),
+  }), [store, query.trail], { revalidate: query });
   const { page, index, refusal, readAt, warning } = result?.reply ?? {};
   const stamp = page?.stamp ?? index?.stamp ?? query.stamp;
   const stalePlan = index?.tasks.some(task => store.read().rows.get(task.id)?.version !== task.version);
@@ -130,7 +127,6 @@ function Reading({ store, pane, session }: Props) {
   const next = page?.next ?? index?.next;
   const turnPage = (trail: number[]) => {
     paging.current?.focus();
-    show(undefined);
     change({ trail, stamp });
   };
   const open = (path: string) => store.choosePane({ tab, path, committed });

@@ -52,8 +52,8 @@ export class Store {
     this.schedule = schedule;
     this.context = context;
     this.actions = new Actions(invoke, () => this.visitStarted());
-    this.tasks = taskActions(this.actions, invoke);
-    this.editor = settingsEditor(this.actions, invoke, this.read, settings => {
+    this.tasks = taskActions(this.actions);
+    this.editor = settingsEditor(this.actions, this.read, settings => {
       this.settingsStream = this.screen.status?.stream;
       apply?.(settings.general);
       this.show({ settings });

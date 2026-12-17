@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useQuery } from "../core/query.ts";
 import type { ContextReply, Row } from "../gen/views.ts";
 import type { Store } from "../core/store.ts";
 import { cast, label, say, ui } from "../core/translate.ts";
@@ -16,17 +17,9 @@ import { Button } from "../atoms/button.tsx";
 import "./session.css";
 
 function Context({ session, store }: { session: string; store: Store }) {
-  const [result, setResult] = useState<ContextReply>();
   const [expanded, setExpanded] = useState(false);
-  useEffect(() => {
-    if (!expanded) return;
-    let current = true;
-    setResult(undefined);
-    store.context(session).then(reply => { if (current) setResult(reply); }, () => {
-      if (current) setResult({ entries: [], waiting: [], fill: 0, refusal: unavailable });
-    });
-    return () => { current = false; };
-  }, [expanded, session, store]);
+  const result = useQuery<ContextReply>(() => expanded ? store.context(session)
+    .catch(() => ({ entries: [], waiting: [], fill: 0, refusal: unavailable })) : undefined, [expanded, session, store]);
   return <Fold summary={ui("context")} onToggle={setExpanded}>
     {expanded && (!result ? <Paragraph>{ui("loading")}</Paragraph> :
       result.refusal ? <Paragraph>{say(result.refusal.words)} {result.refusal.text}</Paragraph> :

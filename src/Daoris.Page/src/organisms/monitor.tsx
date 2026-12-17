@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Cost, MachineView, PressReply, TurnReading, UsageDay } from "../gen/views.ts";
 import type { Store } from "../core/store.ts";
+import { useQuery } from "../core/query.ts";
 import { lang, say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
 import { Button } from "../atoms/button.tsx";
@@ -70,31 +71,15 @@ function Problem({ reply }: { reply?: PressReply }) {
 }
 
 function Machine({ store }: { store: Store }) {
-  const [sample, show] = useState<PressReply>();
-  const [disk, report] = useState<PressReply>();
-  useEffect(() => {
-    let active = true, timer: number;
-    async function read() {
-      const reply = await store.actions.query("home", 0, "load");
-      if (!active) return;
-      show(reply);
-      timer = window.setTimeout(read, 2000);
-    }
-    void read();
-    return () => { active = false; window.clearTimeout(timer); };
-  }, [store]);
+  const sample = useQuery(() => store.actions.query("home", 0, "load"), [store], { poll: 2000 });
   // Walking the copies can be expensive. Scan only on opening and explicit refresh.
-  useEffect(() => {
-    if (disk) return;
-    let active = true;
-    void store.actions.query("home", 0, "disk").then(result => { if (active) report(result); });
-    return () => { active = false; };
-  }, [disk, store]);
+  const [scan, refresh] = useState(0);
+  const disk = useQuery(() => store.actions.query("home", 0, "disk"), [store, scan]);
   return <>
     {sample?.load ? <Load value={sample.load} /> : <Problem reply={sample} />}
     <Box layout="split">
       <Heading level={3}>{ui("machine.disk")}</Heading>
-      <Button disabled={!disk} onClick={() => report(undefined)}>{ui("press.refresh")}</Button>
+      <Button disabled={!disk} onClick={() => refresh(scan + 1)}>{ui("press.refresh")}</Button>
     </Box>
     {disk?.disk ? <>
       <Text>{ui("machine.bytes", { used: number(disk.disk.bytes), budget: number(disk.disk.budget) })}</Text>

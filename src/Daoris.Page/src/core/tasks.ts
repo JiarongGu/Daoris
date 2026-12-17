@@ -1,10 +1,10 @@
 import type { BoardPage, Row } from "../gen/views.ts";
-import { definite, type Actions, type Draft, type Invoke, type Operation } from "./press.ts";
+import { definite, type Actions, type Draft, type Operation } from "./press.ts";
 
 export type Destination = Pick<Draft, "repository" | "folder" | "branch">;
 export type HistoryMove = "previous" | "continue" | "refresh";
 
-export function taskActions(actions: Actions, invoke: Invoke) {
+export function taskActions(actions: Actions) {
   const records = new Map<string, BoardPage>();
   const control = (op: Operation) => op.request.verb !== "record";
 
@@ -51,10 +51,6 @@ export function taskActions(actions: Actions, invoke: Invoke) {
     }, "independent");
   }
 
-  function impact(version: number, payload: Pick<Draft, "repository" | "workspace" | "text">) {
-    return invoke({ row: "home", verb: "impact", operationId: crypto.randomUUID(), version, payload });
-  }
-
-  return { open, run, requirements, impact, readRecord, history: (row: string) => records.get(row),
+  return { open, run, requirements, readRecord, history: (row: string) => records.get(row),
     feedback: (row: string) => actions.forRow(row).filter(control).map(op => op.request.verb) };
 }

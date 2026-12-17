@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
-import type { PermissionReceipt, PressReply, Row } from "../gen/views.ts";
+import type { PermissionReceipt, Row } from "../gen/views.ts";
 import type { Store } from "../core/store.ts";
-import { controls, startControls, unavailable } from "../core/press.ts";
+import { controls, startControls } from "../core/press.ts";
+import { useQuery } from "../core/query.ts";
 import { cast, label, say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
 import { Choice, Field } from "../atoms/field.tsx";
@@ -22,18 +22,10 @@ function Affected({ store }: { store: Store }) {
   const repository = draft.task ? draft.repository : draft.repository?.trim();
   const workspace = (draft.task ? draft.workspace : draft.workspace?.trim()) || undefined;
   const version = rows.get("map/" + repository)?.version;
-  const query = useMemo(() => ({ repository, workspace, text: draft.text }), [repository, workspace, draft.text, version, status?.stream]);
-  const [result, receive] = useState<{ query: typeof query; reply: PressReply }>();
-  useEffect(() => {
-    if (!query.repository || version === undefined) return;
-    let current = true;
-    void store.tasks.impact(version, query).then(
-      reply => { if (current) receive({ query, reply }); },
-      () => { if (current) receive({ query, reply: { retryable: false, refusal: unavailable } }); });
-    return () => { current = false; };
-  }, [store, query, version]);
+  const reply = useQuery(() => repository && version !== undefined
+    ? actions.query("home", version, "impact", { repository, workspace, text: draft.text }) : undefined,
+    [actions, repository, workspace, draft.text, version, status?.stream]);
   if (!repository) return null;
-  const reply = result?.query === query ? result.reply : undefined;
   const impact = reply?.impact;
   return <Box region="draft-impact" layout="toolbar">
     <Text tone="strong">{ui("tasks.affected")}</Text>

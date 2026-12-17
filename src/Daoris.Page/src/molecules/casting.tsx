@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useQuery } from "../core/query.ts";
 import type { Cast, CastVerdict, ProviderView, RoleCast } from "../gen/views.ts";
 import type { Store } from "../core/store.ts";
 import { cast, say, ui } from "../core/translate.ts";
@@ -66,16 +66,9 @@ export function useCasting(store: Store, value?: RoleCast) {
   const { settings, rows, status } = store.read();
   const scope = settings?.selected.id, workspace = settings?.workspace;
   const version = rows.get("accounts")?.version;
-  const [result, receive] = useState<{ value: RoleCast; verdicts?: CastVerdict[] }>();
-  useEffect(() => {
-    if (!scope || !value || version === undefined) return;
-    let current = true;
-    void store.editor.casting(version, scope, workspace, value).then(
-      verdicts => { if (current) receive({ value, verdicts }); },
-      () => { if (current) receive({ value }); });
-    return () => { current = false; };
-  }, [store, scope, workspace, value, version, status?.stream]);
-  return result && result.value === value ? result.verdicts : undefined;
+  return useQuery(() => scope && value && version !== undefined
+    ? store.editor.casting(version, scope, workspace, value) : undefined,
+    [store, scope, workspace, value, status?.stream], { revalidate: version });
 }
 
 export function SavedCast({ value, store }: { value: RoleCast; store: Store }) {
