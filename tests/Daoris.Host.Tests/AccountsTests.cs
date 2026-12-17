@@ -8,15 +8,166 @@ namespace Daoris.Host.Tests;
 
 public sealed partial class LifetimeTests
 {
-    async Task<HostWindow> WithAccounts()
+    async Task<HostWindow> WithAccounts(string folder = "day")
     {
-        await files.WriteWholeAsync(home.Path / Scope.Machine.File(false), """
+        await files.WriteWholeAsync(home.Path / Scope.Machine.File(false), System.Text.Encoding.UTF8.GetBytes($$$$"""
             {"version":1,"accounts":{
-              "scripted":[{"name":"day","env":{"HOME":"/agent-home/day"}}]},
+              "scripted":[{"name":"day","env":{"HOME":"/agent-home/{{{{folder}}}}"}}]},
              "defaults":{"cast":{"provider":"scripted","model":"asked","account":"day"}}}
-            """u8.ToArray());
+            """));
         host = WithDriver(FakeClock.Lease);
         return await Open();
+    }
+
+    [Fact]
+    public async Task Sign_out_is_stable_until_the_provider_reports_an_expiry()
+    {
+        var report = new AccountReport(AccountPhase.SignedIn, "Day", ["asked"]);
+        driver = new("scripted") { Accounts = new("HOME", (_, _, _, _) => Task.FromResult(report)) };
+        var window = await WithAccounts();
+        await Press(window, "accounts", "inspect");
+        await Account(window, "scripted", a => a.Ready);
+        foreach (var phase in new[] { AccountPhase.SignedOut, AccountPhase.SignedOut, AccountPhase.Expired })
+        {
+            report = new(phase);
+            await Press(window, "accounts", "refresh", new { provider = "scripted", account = "day" });
+            var check = await Account(window, "scripted", a => !a.Busy);
+            Assert.Equal(phase, check.Phase);
+            Assert.False(check.Ready);
+            Assert.NotNull((await Press(window, "home", "preview", new { role = "builder" })).Refusal);
+        }
+    }
+
+    [Theory]
+    [InlineData("replacement", "Day")]
+    [InlineData("day", "Night")]
+    public async Task Replay_attaches_a_spent_window_only_to_the_original_home_and_identity(string folder, string identity)
+    {
+        var owner = "Day";
+        driver = new("scripted", new TaskCompletionSource().Task)
+        {
+            Accounts = new("HOME", (_, _, _, _) => Task.FromResult(new AccountReport(AccountPhase.SignedIn, owner, ["asked"]))),
+        };
+        var window = await WithAccounts();
+        await Press(window, "accounts", "inspect");
+        await Account(window, "scripted", a => a.Ready);
+        await StartSession(window);
+        await Written(Runtime.Protocol.RuntimeProtocol.TurnRan);
+        driver.Current.Report(new Report.Quota("allowed", Window: "week"));
+        driver.Current.Report(new Report.LimitHit(Resets: clock.Now.AddHours(1)));
+        driver.Current.End("limited");
+        await Account(window, "scripted", a => a.Phase == AccountPhase.Limited && a.Usage.Count == 2);
+        await Quit();
+
+        owner = identity;
+        window = await WithAccounts(folder);
+        await Press(window, "accounts", "inspect");
+        var replacement = await Account(window, "scripted", a => a.Identity == identity && !a.Busy);
+        Assert.Empty(replacement.Usage);
+        Assert.True(replacement.Ready);
+        await Quit();
+        owner = "Day";
+        window = await WithAccounts();
+        await Press(window, "accounts", "inspect");
+        var original = await Account(window, "scripted", a => a.Identity == owner && !a.Busy);
+        Assert.Equal(AccountPhase.Limited, original.Phase);
+        Assert.Equal(2, original.Usage.Count);
+    }
+
+    [Fact]
+    public async Task Replacing_a_home_while_a_run_is_live_keeps_its_late_reports_off_the_replacement()
+    {
+        driver = new("scripted", new TaskCompletionSource().Task)
+        {
+            Accounts = new("HOME", (_, _, _, _) => Task.FromResult(new AccountReport(AccountPhase.SignedIn, "Day", ["asked"]))),
+        };
+        var window = await WithAccounts();
+        await Press(window, "accounts", "inspect");
+        await Account(window, "scripted", a => a.Ready);
+        await StartSession(window);
+        await Written(Runtime.Protocol.RuntimeProtocol.TurnRan);
+        var scope = "machine";
+        var settings = (await Press(window, "settings", "read", new { scope })).Settings!;
+        var saved = await Press(window, "settings", "write", new
+        {
+            scope, replaces = settings.Hash, text = settings.Text.Replace("/agent-home/day", "/agent-home/new"),
+        });
+        Assert.True(saved.InForce);
+        await Press(window, "accounts", "inspect");
+        await Account(window, "scripted", a => a.Ready);
+        driver.Current.Report(new Report.Quota("allowed", Window: "week"));
+        driver.Current.End("limited");
+        while (window.Open(new("home")).Snapshot!.Rows.All(r => r.Limit is null)) await window.Changed.WaitAsync(bound.Token);
+        var current = await Account(window, "scripted", _ => true);
+        Assert.Empty(current.Usage);
+        Assert.True(current.Ready);
+    }
+
+    [Fact]
+    public async Task A_scoped_fallback_can_only_use_models_on_the_primary_pin()
+    {
+        var path = home.Path / Scope.Repository("app").File(false);
+        await files.CreateFolderAsync(path.Parent!.Value);
+        await files.WriteWholeAsync(path, """
+            {"version":1,"roles":{"builder":{"env":{"HOME":"/repo","REMOVE":false}}}}
+            """u8.ToArray());
+        await files.WriteWholeAsync(home.Path / Scope.Machine.File(false), """
+            {"version":1,"accounts":{"scripted":[{"name":"day","env":{}},{"name":"night","env":{"home":"/night"}}]},
+             "defaults":{"env":{"HOME":"/machine","REMOVE":"obsolete"},"cast":{"provider":"scripted","model":"asked","account":"day"}}}
+            """u8.ToArray());
+        programs.Register("discover", (io, _) => Task.FromResult(io.Environment.ContainsKey("REMOVE") ? 9 :
+            io.Environment["HOME"] switch { "/repo" => 1, "/night" => 2, _ => 3 }));
+        driver = new("scripted")
+        {
+            Accounts = new("HOME", async (process, _, _, ct) =>
+            {
+                var code = await process.RunAsync(["discover"], (_, exit, _) => exit(), ct);
+                return new(AccountPhase.SignedIn, "Day", [code switch { 1 => "asked", 2 => "small", _ => "wrong" }]);
+            }),
+        };
+        host = WithDriver(FakeClock.Lease);
+        var window = await Open();
+        async Task<System.Text.Json.JsonElement> Verdict(string? pin)
+        {
+            var role = new RoleCast("builder", new("scripted", "asked", Account: pin), [new("scripted", "small")]);
+            var reply = await Press(window, "accounts", "casting", new { scope = "repositories/app", value = role });
+            Assert.Null(reply.Refusal);
+            return System.Text.Json.JsonSerializer.SerializeToElement(reply, Messages.Json).GetProperty("casting");
+        }
+        while (true)
+        {
+            var changed = window.Changed;
+            var pinned = await Verdict("day");
+            if (pinned[0].GetProperty("discovered").GetBoolean() && pinned[1].GetProperty("discovered").GetBoolean())
+            {
+                Assert.False(pinned[0].TryGetProperty("problem", out _));
+                Assert.Equal("accounts.notOffered", pinned[1].GetProperty("problem").GetString());
+                break;
+            }
+            await changed.WaitAsync(bound.Token);
+        }
+        Assert.False((await Verdict(null))[1].TryGetProperty("problem", out _));
+        Assert.Null((await Press(window, "home", "preview", new { role = "builder", repository = "app" })).Refusal);
+    }
+
+    [Fact]
+    public async Task A_role_home_does_not_borrow_the_machine_homes_discovery()
+    {
+        driver = new("scripted")
+        {
+            Accounts = new("HOME", (_, _, _, _) => Task.FromResult(new AccountReport(AccountPhase.SignedIn, "Day", ["small"]))),
+        };
+        await files.WriteWholeAsync(home.Path / Scope.Machine.File(false), """
+            {"version":1,"accounts":{"scripted":[{"name":"day","env":{}}]},
+             "defaults":{"env":{"HOME":"/machine"},"cast":{"provider":"scripted","model":"asked","account":"day"}},
+             "roles":{"builder":{"env":{"HOME":"/role"}}}}
+            """u8.ToArray());
+        host = WithDriver(FakeClock.Lease);
+        var window = await Open();
+        await Press(window, "accounts", "inspect");
+        await Account(window, "scripted", a => a.Ready);
+        Assert.NotNull((await Press(window, "home", "preview", new { role = "other" })).Refusal);
+        Assert.Null((await Press(window, "home", "preview", new { role = "builder" })).Refusal);
     }
 
     async Task<AccountView> Account(HostWindow window, string provider, Func<AccountView, bool> ready)

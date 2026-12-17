@@ -247,10 +247,13 @@ async function checkAccounts() {
   const select = () => document.querySelectorAll<HTMLSelectElement>("[data-row=draft] select");
   const model = select()[2]!;
   if (model.value !== "Summer" || !model.selectedOptions[0]?.disabled) throw Error("Missing model silently changed");
+  const fallback = () => Array.from(select()).at(-1)!;
+  if (fallback().value !== "Summer" || !fallback().selectedOptions[0]?.disabled) throw Error("Fallback lost the primary pin");
   select()[1]!.value = "night";
   select()[1]!.dispatchEvent(new Event("change", { bubbles: true }));
   await frame();
   if (select()[2]!.value !== "Summer" || select()[2]!.selectedOptions[0]?.disabled) throw Error("Wrong account catalogue");
+  if (fallback().selectedOptions[0]?.disabled) throw Error("Fallback kept the old pin");
   return true;
 }
 

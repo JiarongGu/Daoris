@@ -9,6 +9,18 @@ namespace Daoris.Views.Tests;
 public sealed class AccountsTests
 {
     [Fact]
+    public void A_drivers_rejected_window_can_still_allow_work_without_Claude_overage_words()
+    {
+        var (views, _) = SnapshotTests.Watch();
+        var account = new AccountReading("day", true, new(AccountPhase.SignedIn, "Day",
+            Usage: [new("rejected", Overage: "extra")]), ReadAt: DateTimeOffset.UtcNow);
+        views.Accounts([new("first", "HOME", [account])]);
+        var day = views.Open(new("home")).Rows.Single(r => r.Id == "accounts").Providers![0].Accounts[0];
+        Assert.True(day.Ready);
+        Assert.Equal("extra", Assert.Single(day.Usage).Quota.Overage);
+    }
+
+    [Fact]
     public void A_cast_edit_writes_automatic_over_an_inherited_pin_and_preserves_adjacent_settings()
     {
         var edit = new RoleCast("build.web", new("new", "exact"), [new("other", "backup", Account: "day")]);

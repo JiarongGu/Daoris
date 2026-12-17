@@ -305,7 +305,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
       });
       return { ...ok, settings: {
         casts: [{ cast: {}, next: [] }, { role: "builder", cast: { provider: "codex", account: "day", model: "Summer" },
-          next: [{ provider: "claude", model: "Autumn" }, { provider: "codex", model: "Spring" }] }],
+          next: [{ provider: "claude", model: "Autumn" }, { provider: "codex", model: "Summer" }] }],
         selected, scopes, workspace, workspaces: selected.kind === "repository" ? ["garden", "field"] : [], general,
         problems: rejected ? { [file]: "defaults.instructions is false, where a text is expected" } : {},
         text: JSON.stringify({ version: 1, defaults: { instructions: rejected ? false : instructions },

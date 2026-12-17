@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using Daoris.Configuration;
 using Daoris.Host;
+using Daoris.Runtime;
 using Daoris.Testing;
 using Daoris.Views;
 using Xunit;
@@ -21,7 +22,10 @@ public sealed class AccountTests : DesktopFixture, IAsyncLifetime
         var path = home.Path / Scope.Machine.File(false);
         await files.CreateFolderAsync(path.Parent!.Value);
         await files.WriteWholeAsync(path, """
-            {"version":1,"accounts":{
+            {"version":1,"roles":{
+              "claude":{"cast":{"provider":"claude","account":"day","model":"current"}},
+              "codex":{"cast":{"provider":"codex","account":"day","model":"first"}}},
+             "accounts":{
               "codex":[{"name":"day","env":{"CODEX_HOME":"/agent-home/codex"}}],
               "claude":[{"name":"day","env":{"CLAUDE_CONFIG_DIR":"/agent-home/claude"}}]}}
             """u8.ToArray());
@@ -65,6 +69,8 @@ public sealed class AccountTests : DesktopFixture, IAsyncLifetime
     public async Task Claude_login_cancels_the_admitted_tree_then_reads_identity_and_models_without_a_turn()
     {
         var wait = true;
+        var switched = false;
+        var discovering = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         programs.Register("claude", async (io, killed) =>
         {
             if (io.Environment["CLAUDE_CONFIG_DIR"] != "/agent-home/claude") return 9;
@@ -74,10 +80,15 @@ public sealed class AccountTests : DesktopFixture, IAsyncLifetime
                 if (wait) await Task.Delay(Timeout.Infinite, killed).WaitAsync(bound.Token);
             }
             else if (io.Arguments.Take(2).SequenceEqual(["auth", "status"]))
-                await io.Output.WriteAsync("""{"loggedIn":true,"email":"Day"}"""u8.ToArray(), killed);
+                await io.Output.WriteAsync(JsonSerializer.SerializeToUtf8Bytes(new { loggedIn = true, email = switched ? "Night" : "Day" }), killed);
             else
             {
                 var line = await new StreamReader(io.Input).ReadLineAsync(killed);
+                if (switched)
+                {
+                    discovering.SetResult();
+                    await Task.Delay(Timeout.Infinite, killed).WaitAsync(bound.Token);
+                }
                 var id = JsonElement.Parse(line!).GetProperty("request_id");
                 var response = new { subtype = "success", request_id = id, response = new { models = new[] { new { value = "current" } } } };
                 await io.Output.WriteAsync(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { type = "control_response", response }) + "\n"), killed);
@@ -97,11 +108,31 @@ public sealed class AccountTests : DesktopFixture, IAsyncLifetime
         Assert.Equal("Day", signed.Identity);
         Assert.Equal("current", Assert.Single(signed.Models).Name);
         Assert.Equal(0, programs.Alive);
+        switched = true;
+        await Press(window, "accounts", "login", target);
+        await discovering.Task.WaitAsync(bound.Token);
+        var operation = (await Account(window, "claude", a => a.Busy)).Operation;
+        Assert.Null((await Press(window, "accounts", "cancel", new { target.provider, target.account, operation })).Refusal);
+        await Incomplete(window, "claude", "accounts.discoveryCancelled");
+    }
+
+    async Task Incomplete(HostWindow window, string provider, string reason)
+    {
+        var changed = await Account(window, provider, a => !a.Busy);
+        Assert.Equal("Night", changed.Identity);
+        Assert.Equal(AccountPhase.SignedIn, changed.Phase);
+        Assert.False(changed.Ready);
+        Assert.False(changed.Discovered);
+        Assert.Empty(changed.Models);
+        Assert.Empty(changed.Usage);
+        Assert.Equal(reason, changed.Problem?.Key);
+        Assert.NotNull((await Press(window, "home", "preview", new { role = provider })).Refusal);
     }
 
     [Fact]
     public async Task Codex_correlates_the_login_and_pages_models_and_limits_for_the_selected_home()
     {
+        var switched = false;
         programs.Register("codex", async (io, killed) =>
         {
             if (io.Environment["CODEX_HOME"] != "/agent-home/codex") return 9;
@@ -117,7 +148,8 @@ public sealed class AccountTests : DesktopFixture, IAsyncLifetime
                 {
                     "initialize" => new { userAgent = "test" },
                     "account/login/start" => new { type = "chatgpt", loginId = "a", authUrl = "https://example.org/start" },
-                    "account/read" => new { account = new { type = "chatgpt", email = "Day" } },
+                    "account/read" => new { account = new { type = "chatgpt", email = switched ? "Night" : "Day" } },
+                    "model/list" when switched => new { data = "invalid" },
                     "model/list" => frame.GetProperty("params").TryGetProperty("cursor", out var cursor) && cursor.GetString() == "more"
                         ? new { data = new[] { new { model = "second", id = "2" } } }
                         : new { data = new[] { new { model = "first", id = "1" } }, nextCursor = "more" },
@@ -137,5 +169,8 @@ public sealed class AccountTests : DesktopFixture, IAsyncLifetime
         Assert.Equal(["first", "second"], signed.Models.Select(m => m.Name));
         Assert.Equal(.35, Assert.Single(signed.Usage).Quota.Utilization);
         Assert.Equal(0, programs.Alive);
+        switched = true;
+        await Press(window, "accounts", "login", new { provider = "codex", account = "day" });
+        await Incomplete(window, "codex", "accounts.discoveryFailed");
     }
 }
