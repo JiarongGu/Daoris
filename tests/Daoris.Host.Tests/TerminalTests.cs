@@ -10,17 +10,20 @@ namespace Daoris.Host.Tests;
 
 public sealed partial class LifetimeTests
 {
-    async Task<(HostWindow Window, string Session)> TerminalSession(string rule = "allow")
+    async Task ConfigureTerminal(string rule)
     {
         programs.Register("tool", Behaviour.Run);
         await files.WriteWholeAsync(home.Path / Scope.Machine.File(false), Encoding.UTF8.GetBytes($$$"""
             {"version":1,"doors":{"run":{"kind":"act.own.run@1","is":"own"}},
              "defaults":{"cast":{"provider":"scripted"},"doors":{"run":"{{{rule}}}"}} }
             """));
-        var window = await Interactive();
-        var id = await StartSession(window);
-        await Written(TurnRan);
-        window.Open(new("session/" + id));
+    }
+
+    async Task<(HostWindow Window, string Session)> TerminalSession(string rule = "allow")
+    {
+        await ConfigureTerminal(rule);
+        var (window, id, row) = await InteractiveSession();
+        window.Open(new(row));
         return (window, id);
     }
 

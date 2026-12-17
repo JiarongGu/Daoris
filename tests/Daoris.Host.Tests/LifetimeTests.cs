@@ -214,6 +214,16 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
         return Open();
     }
 
+    async Task<(HostWindow Window, string Id, string Row)> InteractiveSession()
+    {
+        var window = await Interactive();
+        var id = await StartSession(window);
+        await Written(TurnRan);
+        var row = "session/" + id;
+        await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row));
+        return (window, id, row);
+    }
+
     sealed class Record(LifetimeTests test, string path) : IStore
     {
         readonly SqliteStore store = new(path);
@@ -508,9 +518,7 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
     [Fact]
     public async Task A_display_edit_replays_once_even_when_the_reply_was_lost_at_quit()
     {
-        var window = await Interactive();
-        var row = $"session/{await StartSession(window)}";
-        await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row));
+        var (window, _, row) = await InteractiveSession();
         Assert.Null((await Press(window, row, "select")).Refusal);
         Assert.NotNull((await Press(window, row, "unpin")).Refusal);
         var original = await Press(window, row, "rename", new { text = "First" }, "rename");
@@ -554,9 +562,7 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
     [InlineData(false)]
     public async Task The_limit_card_shows_the_recorded_reset_or_probe(bool probe)
     {
-        var window = await Interactive();
-        var row = $"session/{await StartSession(window)}";
-        await Written(TurnRan);
+        var (window, _, row) = await InteractiveSession();
         driver.Current.Report(new Report.LimitHit(Resets: probe ? null : clock.Now.AddMinutes(1)));
         driver.Current.End("limited");
         var wait = Assert.IsType<SessionFact.Waiting>(SessionFact.Read((await Written(Waiting)).Message));
@@ -708,8 +714,7 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
         Assert.Equal((original.Seq, "views.done.stop"), (rejoined.Sequence, rejoined.Outcome?.Key));
     }
 
-    [Fact]
-    public async Task A_started_question_survives_quit_during_replay_and_again_with_its_permission_card_showing()
+    async Task<(Message Question, Answer Original)> InterruptQuestion()
     {
         var window = await Open();
         var id = await StartSession(window);
@@ -721,7 +726,14 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
         var pending = window.CallAsync(question);
         await Written(TurnRan);
         await Quit();
-        var original = await pending.WaitAsync(bound.Token);
+        return (question, await pending.WaitAsync(bound.Token));
+    }
+
+    [Fact]
+    public async Task A_started_question_survives_quit_during_replay_and_again_with_its_permission_card_showing()
+    {
+        var (question, original) = await InterruptQuestion();
+        var id = question.Subject;
 
         replay = new(TaskCreationOptions.RunContinuationsAsynchronously);
         var opening = Open();
