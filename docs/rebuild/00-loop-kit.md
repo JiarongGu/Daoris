@@ -82,7 +82,8 @@ changed files. On Windows it ignores case.
   The real process in `Daoris.Plugins.Windows.Tests` runs for changes to Plugins, Hal or
   that test project. The committed tree in `Daoris.Map.Windows.Tests` runs for changes to
   Map, Copies, Hal or that test project. The shared [Git fixture](../../tests/Daoris.Copies.Windows.Tests/GitFixture.cs)
-  selects Copies, Land and Map on Windows. With no change list or with `--all`, all these suites run.
+  selects Copies, Land and Map on Windows. All four suites follow their linked test inputs, including
+  [Scratch.cs](../../tests/Daoris.Testing/Scratch.cs). With no change list or with `--all`, all these suites run.
 
 Every ordinary suite runs when the solution, `src/xunit.runner.json`, a `.runsettings` file or a shared build
 input changes. Shared build inputs are `Directory.Build.props`, `Directory.Packages.props`, `src/*.props`,

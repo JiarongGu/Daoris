@@ -108,12 +108,16 @@ test("real Git follows Copies, Hal and the boundary test itself", () => {
   assert.ok(run("Directory.Build.props", { all: true }));
 });
 
-test("a shared Windows Git fixture selects just the projects that compile it", () => {
+test("shared test sources select just the Windows projects that compile them", () => {
   const git = "tests/Daoris.Copies.Windows.Tests/GitFixture.cs";
+  const scratch = "tests/Daoris.Testing/Scratch.cs";
   const suites = ["Copies", "Land", "Map", "Plugins"].map(unit =>
     `tests/Daoris.${unit}.Windows.Tests/Daoris.${unit}.Windows.Tests.csproj`);
-  const picked = selection({}, suites, [git], name => name.includes("Plugins") ? [] : [git]);
-  for (const choice of picked.projects) assert.equal(choice.run, !choice.name.includes("Plugins"), choice.name);
+  const sources = projectInputs(join(import.meta.dirname, "../.."));
+  const picked = (path: string) => selection({}, suites, [path], sources).projects.filter(p => p.run).map(p => p.name);
+  assert.deepEqual(picked(git), suites.filter(name => !name.includes("Plugins")));
+  assert.deepEqual(picked(scratch), suites);
+  assert.deepEqual(picked("tests/Daoris.Testing/Other.cs"), []);
 });
 
 test("a real plugin runs only at the Plugins and Hal boundary", () => {

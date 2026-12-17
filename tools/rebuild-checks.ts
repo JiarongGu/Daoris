@@ -71,6 +71,12 @@ export function projectInputs(root: string) {
 const shared = new Set(["Directory.Build.props", "Directory.Packages.props", "global.json", "src/BannedSymbols.txt", "src/xunit.runner.json"].map(pathKey));
 const sharedPattern = /^(src|tests)\/[^/]*\.props$|\.(runsettings|slnx?)$/;
 const matches = (file: string, input: string) => /[*?]/.test(input) ? posix.matchesGlob(file, input) : under(file, input);
+const windowsSources = new Map([
+  ["copies", /^src\/Daoris\.Copies[./]/i],
+  ["land", /^(src\/Daoris\.(Copies\/Land\/|Delivery\/Land\.cs$)|tools\/land\.ts$)/i],
+  ["map", /^src\/Daoris\.(Map|Copies)\//i],
+  ["plugins", /^src\/Daoris\.Plugins\//i],
+]);
 
 export function selection(options: Options, projects: string[], changed: string[] | null, inputsOf: (project: string) => string[]) {
   const changes = changed?.map((file) => ({ file, key: pathKey(file) }));
@@ -80,20 +86,17 @@ export function selection(options: Options, projects: string[], changed: string[
     if (endsWith(name, ".E2E.Tests.csproj"))
       return { name, run: !!options.e2e, reason: options.e2e ? "--e2e" : "requires --e2e or --all" };
     if (!changes) return { name, run: true, reason: "no change list" };
-    const boundary = name.match(/\/Daoris\.(Plugins|Map|Land)\.Windows\.Tests\.csproj$/i)?.[1];
-    if (boundary) {
-      const sources = boundary.toLowerCase() === "land" ? /^(src\/Daoris\.(Copies\/Land\/|Delivery\/Land\.cs$)|tools\/land\.ts$)/i
-        : boundary.toLowerCase() === "map" ? /^src\/Daoris\.(Map|Copies)\//i : /^src\/Daoris\.Plugins\//i;
-      // A Windows test may link another boundary's fixture without taking all its tests.
-      const tests = [pathKey(posix.dirname(name)), ...inputs().filter(p => /\.Windows\.Tests\//i.test(p)).map(pathKey)];
+    const boundary = name.match(/\/Daoris\.([^/]+)\.Windows\.Tests\.csproj$/i)?.[1];
+    const sources = windowsSources.get(boundary?.toLowerCase() ?? "");
+    if (sources) {
+      // Follow every linked test input while keeping production changes within this boundary.
+      const tests = [pathKey(posix.dirname(name)), ...inputs().filter(p => /^tests\//i.test(p)).map(pathKey)];
       const file = changes.find(({ key }) => /^src\/Daoris\.Hal[./]/i.test(key) || sources.test(key) ||
         tests.some(path => matches(key, path)))?.file;
       return { name, run: !!file, reason: file ? file + " changed" : boundary + " boundary unchanged" };
     }
-    // The real Git exercise belongs to the Copies/Hal boundary. The ordinary Copies suite follows the whole graph.
-    const git = endsWith(name, "/Daoris.Copies.Windows.Tests.csproj");
-    if (common && !git) return { name, run: true, reason: "shared input " + common + " changed" };
-    const paths = inputs().filter(p => !git || /^(tests\/|src\/Daoris\.(Copies|Hal)(\.|\/))/i.test(p)).map(pathKey);
+    if (common) return { name, run: true, reason: "shared input " + common + " changed" };
+    const paths = inputs().map(pathKey);
     const file = changes.find(({ key }) => paths.some((path) => matches(key, path)))?.file;
     return { name, run: !!file, reason: file ? file + " changed" : "nothing it builds from changed" };
   }
