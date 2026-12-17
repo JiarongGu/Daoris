@@ -289,22 +289,26 @@ public sealed class MapTests : IAsyncLifetime
     public async Task A_failed_watch_marks_evidence_until_the_retry_covers_the_gap()
     {
         await Refresh();
-        await map.DisposeAsync();
-        await serving.WaitAsync(ct);
+        // Lose just this subscription. A failed write rolls back the whole kernel
+        // batch, so wait for the next backoff before sending the manual refresh.
+        await files.DeleteAsync(FilePath.Parse("/work/app/.git"), true, ct);
+        while (!(await window.ReadAsync().WaitAsync(ct))!.Message.Message.Body.Contains("Branch watch")) { }
+        await Commit("app", ("package.json", App));
         record.Block = m => m.Kind == HalProtocol.OpenWatch && m.Subject == "/work/app/.git";
-        map = bus.Attach(map.Consumer);
-        await Start();
+        var reopen = clock.Now.AddSeconds(5);
+        await clock.UntilWaiting(reopen, ct);
+        clock.Now = reopen;
+        var retry = reopen.AddSeconds(10);
+        await clock.UntilWaiting(retry, ct);
+        record.Block = null;
         var reply = (await Call("refresh_dependencies", new { repository = "app" })).Reply!.Message;
         Assert.Equal(Refused, reply.Kind);
         var report = await Report();
         var failure = report.GetProperty("coverage").GetProperty("failure").GetString();
         Assert.Contains("watch", failure, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("busy", failure, StringComparison.OrdinalIgnoreCase);
-        Assert.All(List(report, "uses"), edge => Assert.True(edge.GetProperty("stale").GetBoolean()));
-        var tip = await Commit("app", ("package.json", App));
-        record.Block = null;
-        var retry = clock.Now.AddSeconds(5);
-        await clock.UntilWaiting(retry, ct);
+        Assert.True(Assert.Single(List(report, "uses")).GetProperty("stale").GetBoolean());
+        var tip = await Commit("app", ("package.json", App), ("after.txt", "gap"));
         clock.Now = retry;
         while (!(await window.ReadAsync().WaitAsync(ct))!.Message.Message.Body.Contains(tip)) { }
         var recovered = await Report();
