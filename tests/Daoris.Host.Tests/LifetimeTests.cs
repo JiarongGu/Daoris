@@ -91,29 +91,18 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
                 { version = 1, repositoryFolder = "/work/" + name, mainLine = "next", workspace = "garden" }));
         }
         var window = await Interactive();
-        var edge = new { repository = "app", provider = "lib", kind = "schema", key = "words", reason = "used" };
-        Assert.Null((await Press(window, "map/app", "add", edge)).Refusal);
-        await Observe(window, rows => rows.FirstOrDefault(r => r.Dependency?.Edge.Surface.Key == edge.key));
+        var edge = new { repository = "app", provider = "lib", kind = "schema", key = "words", reason = "Keep {raw}" };
+        Task<Views.PressReply> Add() => Press(window, "map/app", "add", edge, "edge");
+        var added = await Add();
+        Assert.Equal("map.done.add", added.Outcome?.Key);
+        Assert.Equal(added.Sequence, (await Add()).Sequence);
+        var row = await Observe(window, rows => rows.FirstOrDefault(r => r.Dependency?.Edge.Surface.Key == edge.key));
+        Assert.Equal(edge.reason, Assert.Single(row.Dependency!.History).Reason);
         Task<Views.PressReply> Preview(string workspace) =>
             Press(window, "home", "impact", new { repository = "lib", workspace, text = "Edit words." });
         Assert.Equal(["lib", "app"], (await Preview("garden")).Impact!.Affected);
         Assert.Null((await Preview("other")).Impact);
         Assert.DoesNotContain(window.Open(new("home")).Snapshot!.Rows, r => r.Kind == "task");
-    }
-
-    [Fact]
-    public void A_dependency_press_reuses_the_typed_configuration_door_and_the_windows_retry_key()
-    {
-        var body = JsonSerializer.SerializeToElement(new { repository = "app", provider = "lib", kind = "api", key = "words", reason = "Keep {raw}" });
-        var press = new Views.PressRequest("map/app/edge", 2, "pin", body, "op");
-        var (call, error) = Presses.Request(press, default);
-        Assert.Null(error);
-        Assert.Equal(("act.correct_dependency@1", "op"), (call!.Kind, call.Key));
-        var input = JsonElement.Parse(call.Body);
-        Assert.Equal("pin", input.GetProperty("action").GetString());
-        Assert.Equal("Keep {raw}", input.GetProperty("reason").GetString());
-        Assert.Equal("map.done.pin", Presses.Reply(press,
-            new(9, new(10, null, default, new(Done, "window")), null, null, null)).Outcome?.Key);
     }
 
     [Fact]

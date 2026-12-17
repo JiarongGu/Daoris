@@ -1184,66 +1184,44 @@ public sealed class BoardTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData(null, true)]
-    [InlineData("other", false)]
-    public async Task Work_and_the_submission_name_only_neighbours_in_the_task_workspace(string? workspace, bool visible)
+    [InlineData("words", null, null, null, "not analysed", true)]
+    [InlineData("words", "other", "tip", null, "not analysed", false)]
+    [InlineData("other", null, "tip", null, "analysed, none found", false)]
+    [InlineData("words", null, "tip", "bad (input)", "stale (bad (input))", true)]
+    [InlineData("other", null, null, "bad (input)", "not analysed (bad (input))", false)]
+    public async Task The_builder_board_and_submission_share_the_latest_coverage_in_the_task_workspace(
+        string key, string? workspace, string? commit, string? failure, string expected, bool includesClient)
     {
+        var repository = new Repository("lib", "/work", "line", null);
+        var repositories = new[] { repository, new Repository("client", "/work/client", "main", null) };
         await config.SendAdmittedAsync(new(ConfigurationService.Loaded, "settings")
-        {
-            Body = """
-                {"repositories":[{"name":"lib","folder":"/work","line":"line"},
-                {"name":"client","folder":"/work/client","line":"main"}]}
-                """,
-        });
-        await map.SendAdmittedAsync(new("map.corrected@1", "client")
-        {
-            Body = """
-                {"act":"add","edge":{"consumer":"client","provider":"lib","surface":{"kind":"schema","key":"words"}},
-                 "reason":"shared contract","by":"person"}
-                """,
-        });
+            { Body = JsonSerializer.Serialize(new { repositories }, Wire) });
         var task = workspace is null ? await Open() : (await Ask("open", new
         {
             repository = "lib", workspace, folder = "/work", branch = "line", title = "Repair", brief = Brief, role = "maker",
         })).GetProperty("id").GetString()!;
-        var holder = await Staff(task, "used");
-        await Ask("status", new { task, status = "done" });
-        await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
-        var submission = JsonElement.Parse((await Accept(task)).Body);
-        var item = await Ask("status", new { task });
-        foreach (var value in new[] { item, submission })
-        {
-            Assert.Equal(visible ? ["lib", "client"] : ["lib"], value.GetProperty("affected").EnumerateArray().Select(a => a.GetString()));
-            Assert.False(value.GetProperty("coverage").GetProperty("analysed").GetBoolean());
-        }
-        var start = store.Broadcasts(0, long.MaxValue).Single(r => r.Kind == Start);
-        var brief = store.Get(start.Seq)!.Message.Body;
-        Assert.Contains("not analysed", brief);
-        Assert.Equal(visible, brief.Contains("client"));
-    }
-
-    [Theory]
-    [InlineData("tip", null, "analysed, none found")]
-    [InlineData("tip", "bad (input)", "stale (bad (input))")]
-    [InlineData(null, "bad (input)", "not analysed (bad (input))")]
-    public async Task Coverage_between_opening_and_staffing_reaches_builder_and_submission(string? commit, string? failure, string expected)
-    {
-        var repository = new Repository("lib", "/work", "line", null);
-        await config.SendAdmittedAsync(new(ConfigurationService.Loaded, "settings")
-            { Body = JsonSerializer.Serialize(new { repositories = new[] { repository } }, Wire) });
-        var task = await Open();
         var snapshot = new { repository, coverage = new { repo = "lib", commit, failure },
             declaration = new { kinds = Array.Empty<string>() }, files = Array.Empty<object>() };
         await map.SendAdmittedAsync(new("map.scanned@1", "map") { Body = JsonSerializer.Serialize(new[] { snapshot }, Wire) });
+        await map.SendAdmittedAsync(new("map.corrected@1", "client") { Body = JsonSerializer.Serialize(new
+        {
+            act = "add", edge = new { consumer = "client", provider = "lib", surface = new { kind = "schema", key } },
+            reason = "shared contract", by = "person",
+        }) });
         var holder = await Staff(task, "used");
         var start = store.Broadcasts(0, long.MaxValue).Single(r => r.Kind == Start);
-        Assert.Contains(expected, store.Get(start.Seq)!.Message.Body);
+        var brief = store.Get(start.Seq)!.Message.Body;
+        Assert.Contains(expected, brief);
+        Assert.Equal(includesClient, brief.Contains("client"));
         await Ask("status", new { task, status = "done" });
         await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
         var submission = JsonElement.Parse((await Accept(task)).Body);
-        var coverage = submission.GetProperty("coverage");
-        Assert.Equal(commit is not null, coverage.GetProperty("analysed").GetBoolean());
-        Assert.Equal(failure, coverage.GetProperty("failure").GetString());
+        foreach (var value in new[] { await Ask("status", new { task }), submission })
+        {
+            Assert.Equal(includesClient ? ["lib", "client"] : ["lib"], value.GetProperty("affected").Deserialize<string[]>());
+            var coverage = value.GetProperty("coverage").Deserialize<Delivery.DependencyCoverage>(Wire);
+            Assert.Equal((workspace is null && commit is not null, failure), (coverage.Analysed, coverage.Failure));
+        }
     }
 
     [Fact]

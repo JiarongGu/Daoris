@@ -70,19 +70,6 @@ public sealed class DeliveryTests
         Assert.Equal(0, task.Passed);
     }
 
-    [Fact]
-    public void Returning_an_abandoned_checkout_retires_readiness_and_its_instructions()
-    {
-        var (views, fold, _) = Submitted();
-        fold(new("delivery.finished@1", "a") { Re = 7, Body = "readyToLand" });
-        fold(new("task.status@1", "a") { Body = "readyToLand" });
-        fold(new("task.returning@1", "a") { Body = "abandoned" });
-        fold(new("task.returned@1", "a"));
-        var task = views.Open(new("home")).Rows.Single(r => r.Kind == "task").Task!;
-        Assert.Null(task.Outcome);
-        Assert.Null(task.Hold);
-    }
-
     [Theory]
     [InlineData(null)]
     [InlineData("tip")]
@@ -148,35 +135,22 @@ public sealed class DeliveryTests
     }
 
     [Fact]
-    public void A_proposal_updates_the_retrospective_link_even_after_the_copy_returns()
+    public void Returning_an_abandoned_checkout_retires_readiness_and_preserves_retrospective_links()
     {
-        var (views, fold) = SnapshotTests.Watch();
-        fold(Open());
-        fold(new("task.status@1", "a") { Body = "abandoned" });
+        var (views, fold, _) = Submitted();
+        fold(new("delivery.finished@1", "a") { Re = 7, Body = "readyToLand" });
+        fold(new("task.status@1", "a") { Body = "readyToLand" });
+        fold(new("task.returning@1", "a") { Body = "abandoned" });
+        fold(new("task.returned@1", "a"));
         fold(Open("b", retrospective: new { repository = "lib", task = "a" }));
         var rows = views.Open(new("home")).Rows;
         var source = rows.Single(r => r.Id == "task/a");
+        Assert.Null(source.Task!.Outcome);
+        Assert.Null(source.Task.Hold);
         Assert.Contains("retrospective", source.Acts);
         Assert.Equal("task/b", Assert.Single(source.Task!.Retrospectives));
         fold(Open("b.proposal"));
         var review = views.Paint()!.Upsert.Single(r => r.Id == "task/b");
         Assert.Equal("task/b.proposal", review.Task!.Proposal);
-    }
-
-    [Fact]
-    public void A_task_shows_only_the_edges_selected_by_Map_and_their_correction_evidence()
-    {
-        var (views, fold) = SnapshotTests.Watch();
-        fold(new(ConfigurationService.Loaded, "settings") { Body = """
-            {"repositories":[{"name":"app","folder":"/work/app","line":"main"},{"name":"lib","folder":"/work","line":"next"}]}
-            """ });
-        fold(Open());
-        views.Open(new("home"));
-        foreach (var key in new[] { "word", "words" })
-            fold(new("map.corrected@1", "app") { Body = JsonSerializer.Serialize(new { act = "add",
-                edge = new { consumer = "app", provider = "lib", surface = new { kind = "schema", key } }, reason = key, by = "person" }) });
-        var impact = views.Paint()!.Upsert.Single(r => r.Kind == "task").Task!.Impact!;
-        Assert.Equal(["lib", "app"], impact.Affected);
-        Assert.Equal("words", Assert.Single(Assert.Single(impact.Edges).History).Reason);
     }
 }

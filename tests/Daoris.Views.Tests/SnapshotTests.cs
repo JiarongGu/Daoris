@@ -5,9 +5,9 @@ using Daoris.Runtime;
 using Daoris.Runtime.Protocol;
 using Daoris.Runtime.Tests;
 using Daoris.Testing;
-using static Daoris.Views.Tests.TaskFacts;
 using Xunit;
 using static Daoris.Runtime.SessionFact;
+using static Daoris.Views.Tests.TaskFacts;
 
 namespace Daoris.Views.Tests;
 
@@ -50,20 +50,24 @@ public sealed class SnapshotTests
     }
 
     [Fact]
-    public void Home_shows_pending_registrations_and_a_correction_on_both_ends_until_deregistration()
+    public void A_correction_updates_both_pending_repositories_and_only_matching_task_evidence_until_deregistration()
     {
         var (views, fold) = Watch();
         fold(new(ConfigurationService.Loaded, "settings") { Body = """
             {"repositories":[{"name":"app","folder":"/work/app","line":"main"},{"name":"lib","folder":"/work/lib","line":"main"}]}
             """ });
+        fold(Open());
         var rows = views.Open(new("home")).Rows;
         Assert.Equal(2, rows.Count(row => row.State?.Key == "map.pending"));
-        fold(new("map.corrected@1", "app") { Body = """
-            {"act":"pin","edge":{"consumer":"app","provider":"lib","surface":{"kind":"schema","key":"words"}},
-             "reason":"shared contract","by":"person"}
-            """ });
-        var changes = views.Paint()!.Upsert.Where(row => row.Kind == "dependency").ToArray();
-        Assert.Equal(["app", "lib"], changes.Select(r => r.Text).Order());
+        foreach (var key in new[] { "word", "words" })
+            fold(new("map.corrected@1", "app") { Body = JsonSerializer.Serialize(new { act = "pin",
+                edge = new { consumer = "app", provider = "lib", surface = new { kind = "schema", key } }, reason = key, by = "person" }) });
+        var update = views.Paint()!.Upsert;
+        var impact = update.Single(r => r.Kind == "task").Task!.Impact!;
+        Assert.Equal(["lib", "app"], impact.Affected);
+        Assert.Equal("words", Assert.Single(Assert.Single(impact.Edges).History).Reason);
+        var changes = update.Where(row => row.Kind == "dependency").ToArray();
+        Assert.Equal(["app", "app", "lib", "lib"], changes.Select(r => r.Text).Order());
         Assert.All(changes, row => Assert.Equal("map.pinnedNoEvidence", row.State?.Key));
         Assert.All(changes, row => Assert.Equal(["restore"], row.Acts));
         fold(new(ConfigurationService.Changed, "settings") { Body = """{"repositories":[]}""" });

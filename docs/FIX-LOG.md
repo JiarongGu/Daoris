@@ -28,7 +28,8 @@ still wait for release and can retry it.
 
 The [service test](../tests/Daoris.Hal.Service.Tests/HalServiceTests.cs) holds the program
 through a failed group end and checks for `NotFound` before allowing exit. It reproduced
-`GroupEnded` before the fix. The ungrouped case disposes the streams before reporting
-rejection and caught the disposed entry at lookup. All 48 tests passed with
+`GroupEnded` before the fix. The ungrouped case queues a kill through the public client
+while the withdrawn start is still at the platform. It checks for `NotFound` while the
+program still holds up cleanup. All 48 tests passed with
 `dotnet test tests/Daoris.Hal.Service.Tests`.
 
