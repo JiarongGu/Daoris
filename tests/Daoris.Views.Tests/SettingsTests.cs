@@ -10,12 +10,54 @@ public sealed class SettingsTests
 {
     static async Task<Message> Press(Rig rig, string scope, string? text = null, string replaces = "", Attrs? options = null)
     {
-        var answer = await rig.Window.CallAsync(new(text is null ? "config.read@1" : ConfigurationService.Write, "window")
+        var answer = await rig.Window.CallAsync(new(text is null ? ConfigurationService.ReadScope : ConfigurationService.Write, "window")
         {
             Request = true, Deadline = rig.Clock.Now.AddMinutes(1), Body = text ?? "",
             Attrs = (options ?? Attrs.None).With("scope", scope).With("workspace", "w").With("replaces", replaces),
         }, cancel: Patience.Token);
         return answer.Reply!.Message;
+    }
+
+    static async Task<SettingsView> Read(Rig rig, string scope, Attrs? options = null) =>
+        SettingsView.Read((await Press(rig, scope, options: options)).Body);
+
+    static string Replace(object payload) =>
+        SettingsEdit.Replacement(new("settings", 1, "write", JsonSerializer.SerializeToElement(payload), "save"));
+
+    [Fact]
+    public void A_cast_edit_writes_automatic_over_an_inherited_pin_and_preserves_adjacent_settings()
+    {
+        var edit = new RoleCast("build.web", new("new", "exact"), [new("other", "backup", Account: "day")]);
+        var text = Replace(new
+        {
+            kind = "cast", text = JsonSerializer.Serialize(edit, Messages.Json),
+            path = new[] { "roles", edit.Role, "cast" },
+            source = """{"version":1,"roles":{"build.web":{"instructions":"keep"}}}""",
+        });
+        var file = SettingsFile.Read(Host.Wiring.Core, text, Scope.Machine);
+        var block = file.Roles[edit.Role!];
+        Assert.True(block.Automatic);
+        Assert.Equal(edit.Cast, block.Cast);
+        Assert.Equal(edit.Next, block.Next!.Value);
+        Assert.Equal("keep", block.Instructions);
+    }
+
+    [Fact]
+    public async Task Roles_show_the_pin_and_ordered_whole_casts_but_never_turn_an_automatic_choice_into_a_pin()
+    {
+        await using var rig = await Rig.Open("""
+            {"version":1,"accounts":{"first":[{"name":"day","env":{}},{"name":"night","env":{}}]},
+             "defaults":{"cast":{"provider":"first","model":"large","account":"night","effort":"high"}},
+             "roles":{"builder":{"cast":{"account":false,"effort":false,"model":"small","next":[
+               {"provider":"second","account":"day","model":"special"},{"provider":"first","model":"large"}]}}}}
+            """);
+        var view = await Read(rig, "machine");
+        Assert.Empty(view.Problems);
+        Assert.Equal("night", view.Casts.Single(c => c.Role is null).Cast.Account);
+        var builder = view.Casts.Single(c => c.Role == "builder");
+        Assert.Equal(new Cast("first", "small"), builder.Cast);
+        Assert.Equal([new Cast("second", "special", Account: "day"), new Cast("first", "large")], builder.Next);
+        Assert.Equal("day", view.Settings.Single(r => r.Key == "roles.builder.cast.account").Effective.Value);
     }
 
     [Fact]
@@ -30,8 +72,7 @@ public sealed class SettingsTests
         await rig.Files.WriteWholeAsync(path, """{"rules":{"act.post@1":false}}"""u8.ToArray());
         Assert.Equal(ConfigurationService.Written, (await Press(rig, "workspaces/w",
             """{"version":1,"outsideRules":["/work/limits.json"]}""")).Kind);
-        var read = await Press(rig, "rooms/r", options: Attrs.None.With("permissionRole", "a.b").With("requestKind", "act.p*"));
-        var view = SettingsView.Read(read.Body);
+        var view = await Read(rig, "rooms/r", Attrs.None.With("permissionRole", "a.b").With("requestKind", "act.p*"));
         var sheet = view.Permissions!;
         var door = sheet.Doors.Single(d => d.Name == "post");
         Assert.Equal(("act.post@1", Cell.Refused), (door.Decision!.Kind, door.Decision.Verdict));
@@ -41,8 +82,8 @@ public sealed class SettingsTests
         Assert.Equal(Cell.Ask, sheet.Request!.Verdict);
         Assert.Equal("roles.a.b.doors.batch", Assert.Single(sheet.Request.By).Source!.Path);
         Assert.Equal(new[] { "roles", "a.b", "doors", "post" }, view.Settings.Single(r => r.Key == "roles.a.b.doors.post").Path);
-        var defaults = await Press(rig, "machine", options: Attrs.None.With("permissionRole", "").With("requestKind", ConfigurationService.Grant));
-        var reserved = SettingsView.Read(defaults.Body).Permissions!.Request!;
+        var defaults = await Read(rig, "machine", Attrs.None.With("permissionRole", "").With("requestKind", ConfigurationService.Grant));
+        var reserved = defaults.Permissions!.Request!;
         Assert.Equal(Cell.Refused, reserved.Verdict);
         Assert.NotEmpty(reserved.By);
         Assert.All(reserved.By, r => Assert.True(r.Charter < 0 && r.Kind == ConfigurationService.Grant));
@@ -52,14 +93,14 @@ public sealed class SettingsTests
     public async Task An_approval_cannot_replace_a_different_declaration_even_when_the_grants_file_has_not_changed()
     {
         await using var rig = await Rig.Open("""{"version":1,"doors":{"post":{"kind":"act.post@1","is":"tool"}}}""");
-        var before = SettingsView.Read((await Press(rig, "workspaces/w.grants")).Body);
+        var before = await Read(rig, "workspaces/w.grants");
         Assert.Equal(ConfigurationService.Written, (await Press(rig, "workspaces/w",
             """{"version":1,"doors":{"post":{"kind":"act.*","is":"own"}}}""")).Kind);
         var refused = await Press(rig, before.Selected.Id,
             """{"version":1,"roles":{"reader":{"doors":{"post":{"kind":"act.post@1","is":"tool"}}}}}""",
             before.Hash, Attrs.None.With("revision", before.Revision));
         Assert.Equal(ConfigurationService.Refused, refused.Kind);
-        var after = SettingsView.Read((await Press(rig, before.Selected.Id)).Body);
+        var after = await Read(rig, before.Selected.Id);
         Assert.Contains(after.Revision, refused.Text);
         Assert.Equal(before.Hash, after.Hash);
     }
@@ -94,7 +135,7 @@ public sealed class SettingsTests
         await rig.Answer(card, "always", "machine");
         await rig.Until(m => m.Message.Kind == ConfigurationService.Grant);
         const string scope = "machine.grants", empty = """{"version":1}""";
-        var grants = SettingsView.Read((await Press(rig, scope)).Body);
+        var grants = await Read(rig, scope);
         clock.Now = blocked;
         Assert.Equal(ConfigurationService.Written, (await Press(rig, scope, empty, grants.Hash)).Kind);
         Assert.Equal(ConfigurationService.Written, (await Press(rig, "rooms/elsewhere", empty)).Kind);
@@ -120,7 +161,7 @@ public sealed class SettingsTests
         {
             clock.Now = blocked.AddSeconds(1);
             // Retry the very same revision. There need not be another edit to a grants file.
-            var again = SettingsView.Read((await Press(rig, scope)).Body);
+            var again = await Read(rig, scope);
             Assert.Equal(ConfigurationService.Written, (await Press(rig, scope, empty, again.Hash)).Kind);
             Assert.Equal(Verdict.Held, (await other.SendAsync(new("act.post@1", "second")).WaitAsync(Patience.Token)).Verdict);
         }
@@ -159,13 +200,13 @@ public sealed class SettingsTests
         var waiting = await rig.Asked(card.Message.Seq);
         Assert.Equal(["send"], Permission.Live(waiting).Doors);
         const string scope = "machine.grants";
-        var file = SettingsView.Read((await Press(rig, scope)).Body);
-        var edit = new PressRequest("settings", 1, "write", System.Text.Json.JsonSerializer.SerializeToElement(new
+        var file = await Read(rig, scope);
+        var edit = Replace(new
         {
             source = file.Text, path = file.Settings.Single(r => r.Key == "roles.writer.doors.all").Path, reset = true,
-        }), "revoke");
+        });
         rig.Clock.Now += TimeSpan.FromSeconds(2);
-        Assert.Equal(ConfigurationService.Written, (await Press(rig, scope, SettingsEdit.Replacement(edit), file.Hash)).Kind);
+        Assert.Equal(ConfigurationService.Written, (await Press(rig, scope, edit, file.Hash)).Kind);
         await rig.Answer(waiting, "once");
         var fresh = await rig.Asked(waiting.Message.Seq);
         Assert.Equal(held.Seq, Permission.Live(fresh).Held);
@@ -209,7 +250,7 @@ public sealed class SettingsTests
         Assert.Equal(ConfigurationService.Written, (await Press(rig, "workspaces/w", """
             {"version":1,"defaults":{"instructions":"second","env":{"A.B":false}}}
             """)).Kind);
-        var inherited = SettingsView.Read((await Press(rig, "repositories/r")).Body);
+        var inherited = await Read(rig, "repositories/r");
         var row = inherited.Settings.Single(r => r.Key == "roles.reader.instructions");
         Assert.False(row.Modified);
         Assert.Equal(new SettingValue("settings/workspaces/w.json", "defaults.instructions", "second"), row.Effective);
@@ -220,7 +261,7 @@ public sealed class SettingsTests
         Assert.Equal("", inherited.Hash);
         const string edit = """{"version":1,"roles":{"reader":{"instructions":"第三"}}}""";
         Assert.Equal(ConfigurationService.Written, (await Press(rig, "repositories/r", edit)).Kind);
-        var updated = SettingsView.Read((await Press(rig, "repositories/r")).Body);
+        var updated = await Read(rig, "repositories/r");
         var changed = updated.Settings.Single(r => r.Key == row.Key);
         Assert.True(changed.Modified);
         Assert.Equal("第三", changed.Effective.Value);
@@ -238,15 +279,15 @@ public sealed class SettingsTests
             {"version":1,"roles":{"reader":{"doors":{"post":{"kind":"act.post@1","is":"tool"}}}}}
             """;
         Assert.Equal(ConfigurationService.Written, (await Press(rig, "machine.grants", grant)).Kind);
-        var view = SettingsView.Read((await Press(rig, "machine")).Body);
+        var view = await Read(rig, "machine");
         var cell = view.Settings.Single(r => r.Key == "roles.reader.doors.post");
         Assert.True(cell.Modified);
         Assert.Equal("\"ask\"", cell.Json);
         Assert.Equal("allow", cell.Effective.Value);
         Assert.EndsWith(".grants.json", cell.Effective.File);
-        var workspace = SettingsView.Read((await Press(rig, "workspaces/w")).Body);
+        var workspace = await Read(rig, "workspaces/w");
         Assert.Equal("\"allow\"", workspace.Settings.Single(r => r.Key == cell.Key).Json);
-        var grants = SettingsView.Read((await Press(rig, "workspaces/w.grants")).Body);
+        var grants = await Read(rig, "workspaces/w.grants");
         var approval = JsonElement.Parse(grants.Settings.Single(r => r.Key == cell.Key).Json!);
         Assert.True(JsonElement.DeepEquals(JsonElement.Parse(grant).GetProperty("roles").GetProperty("reader")
             .GetProperty("doors").GetProperty("post"), approval));
@@ -264,7 +305,7 @@ public sealed class SettingsTests
         await rig.Files.WriteWholeAsync(Hal.FilePath.Parse("/work/room.json"), """{"rules":{"act.send@1":"ask"}}"""u8.ToArray());
         const string room = """{"version":1,"outsideRules":["/work/room.json"]}""";
         Assert.Equal(ConfigurationService.Written, (await Press(rig, "rooms/m", room)).Kind);
-        var view = SettingsView.Read((await Press(rig, "rooms/m")).Body);
+        var view = await Read(rig, "rooms/m");
         var constraints = view.Settings.Single(r => r.Key == "outsideRules");
         Assert.Null(constraints.Path);
         Assert.Contains(outside.Text, constraints.Effective.Value);
@@ -283,7 +324,7 @@ public sealed class SettingsTests
     {
         const string original = """{"version":1,"general":{"theme":"dark"}}""";
         await using var rig = await Rig.Open(original);
-        var first = SettingsView.Read((await Press(rig, "machine")).Body);
+        var first = await Read(rig, "machine");
         Assert.Contains(first.General.Theme, first.Settings.Single(r => r.Key == "general.theme").Choices!);
         var disk = original.Replace("dark", "missing");
         var rejection = new TaskCompletionSource<Message>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -295,7 +336,7 @@ public sealed class SettingsTests
         var rejected = await rejection.Task.WaitAsync(Patience.Token);
         var refused = await Press(rig, "machine", original.Replace("dark", "light"), first.Hash);
         Assert.Equal(ConfigurationService.Refused, refused.Kind);
-        var current = SettingsView.Read((await Press(rig, "machine")).Body);
+        var current = await Read(rig, "machine");
         Assert.Contains(current.Hash, refused.Text);
         Assert.NotEqual(first.Hash, current.Hash);
         Assert.Equal(disk, current.Text);

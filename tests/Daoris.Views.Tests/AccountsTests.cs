@@ -1,6 +1,5 @@
 using Daoris.Configuration;
 using Daoris.Runtime;
-using Daoris.Runtime.Tests;
 using Xunit;
 using static Daoris.Runtime.SessionFact;
 
@@ -18,25 +17,6 @@ public sealed class AccountsTests
         var day = views.Open(new("home")).Rows.Single(r => r.Id == "accounts").Providers![0].Accounts[0];
         Assert.True(day.Ready);
         Assert.Equal("extra", Assert.Single(day.Usage).Quota.Overage);
-    }
-
-    [Fact]
-    public void A_cast_edit_writes_automatic_over_an_inherited_pin_and_preserves_adjacent_settings()
-    {
-        var edit = new RoleCast("build.web", new("new", "exact"), [new("other", "backup", Account: "day")]);
-        var payload = System.Text.Json.JsonSerializer.SerializeToElement(new
-        {
-            kind = "cast", text = System.Text.Json.JsonSerializer.Serialize(edit, Messages.Json),
-            path = new[] { "roles", edit.Role, "cast" },
-            source = """{"version":1,"roles":{"build.web":{"instructions":"keep"}}}""",
-        });
-        var text = SettingsEdit.Replacement(new("settings", 0, "write", payload, "save"));
-        var file = SettingsFile.Read(Host.Wiring.Core, text, Scope.Machine);
-        var block = file.Roles[edit.Role!];
-        Assert.True(block.Automatic);
-        Assert.Equal(edit.Cast, block.Cast);
-        Assert.Equal(edit.Next, block.Next!.Value);
-        Assert.Equal("keep", block.Instructions);
     }
 
     [Fact]
@@ -102,27 +82,5 @@ public sealed class AccountsTests
         Assert.Equal([weekly, hourly], stopped.Usage.Select(r => r.Quota));
         Send(new AccountUsed("s", 1, "day", hourly with { Overage = "allowed", Blocks = false }));
         Assert.Equal(AccountPhase.SignedIn, views.Paint()!.Upsert.Single(r => r.Id == "accounts").Providers![1].Accounts[0].Phase);
-    }
-
-    [Fact]
-    public async Task Roles_show_the_pin_and_ordered_whole_casts_but_never_turn_an_automatic_choice_into_a_pin()
-    {
-        await using var rig = await Rig.Open("""
-            {"version":1,"accounts":{"first":[{"name":"day","env":{}},{"name":"night","env":{}}]},
-             "defaults":{"cast":{"provider":"first","model":"large","account":"night","effort":"high"}},
-             "roles":{"builder":{"cast":{"account":false,"effort":false,"model":"small","next":[
-               {"provider":"second","account":"day","model":"special"},{"provider":"first","model":"large"}]}}}}
-            """);
-        var reply = await rig.Window.CallAsync(new(ConfigurationService.ReadScope, "window")
-        {
-            Request = true, Deadline = rig.Clock.Now.AddMinutes(1), Attrs = Daoris.Kernel.Attrs.None.With("scope", "machine"),
-        }, cancel: Patience.Token);
-        var view = SettingsView.Read(reply.Reply!.Message.Body);
-        Assert.Empty(view.Problems);
-        Assert.Equal("night", view.Casts.Single(c => c.Role is null).Cast.Account);
-        var builder = view.Casts.Single(c => c.Role == "builder");
-        Assert.Equal(new Cast("first", "small"), builder.Cast);
-        Assert.Equal([new Cast("second", "special", Account: "day"), new Cast("first", "large")], builder.Next);
-        Assert.Equal("day", view.Settings.Single(r => r.Key == "roles.builder.cast.account").Effective.Value);
     }
 }
