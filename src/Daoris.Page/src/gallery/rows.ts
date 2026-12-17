@@ -20,12 +20,20 @@ const autumn = { discovered: false, canSave: true, problem: "accounts.signingIn"
 const night = { account: "night", discovered: true, canSave: true, models: [{ name: "Spring" }, { name: "Summer" }] };
 const day = { ...night, account: "day", problem: "accounts.notOffered",
   models: [{ name: "Spring" }, { name: "Summer", unavailable: "accounts.notOffered" }] };
-const casts: Record<string, CastVerdict[]> = {
-  "day/Summer": [day, autumn, day],
-  "night/Summer": [night, autumn, night],
-  "night/": [night, autumn, { ...night, canSave: false, saveProblem: "roles.resolve" }],
-  "night/Spring": [night, autumn, night],
-};
+const builder = (account: string, model?: string): RoleCast => ({
+  role: "builder", cast: { provider: "codex", account, model: "Summer" },
+  next: [{ provider: "claude", model: "Autumn" }, { provider: "codex", model }],
+});
+const defaults: RoleCast = { cast: {}, next: [] };
+const saved = builder("day", "Summer");
+const castKey = (value: RoleCast) => JSON.stringify(value, ["role", "cast", "next", "provider", "account", "model", "effort"]);
+const casts = new Map<string, CastVerdict[]>([
+  [castKey(defaults), [incomplete]],
+  [castKey(saved), [day, autumn, day]],
+  [castKey(builder("night", "Summer")), [night, autumn, night]],
+  [castKey(builder("night")), [night, autumn, { ...night, canSave: false, saveProblem: "roles.resolve" }]],
+  [castKey(builder("night", "Spring")), [night, autumn, night]],
+]);
 
 const fix = { before: earlier, checks: [dates], session: "7", submitted: pin };
 function row(id: string, kind: string, fields: Partial<Row> = {}): Row {
@@ -384,8 +392,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
       { name: "review", role: "critic", scope: "wide", minutes: 15 },
     ] } };
     if (verb === "casting") {
-      const { role, cast, next } = (payload as { value: RoleCast }).value;
-      return { ...ok, casting: role ? casts[cast.account + "/" + (next[1]?.model ?? "")] : [incomplete] };
+      return { ...ok, casting: casts.get(castKey((payload as { value: RoleCast }).value)) };
     }
     if (verb === "read") {
       const { scope = "machine", workspace, permissionRole, requestKind } = payload as {
@@ -449,8 +456,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
           ] };
       }
       return { ...ok, settings: {
-        casts: [{ cast: {}, next: [] }, { role: "builder", cast: { provider: "codex", account: "day", model: "Summer" },
-          next: [{ provider: "claude", model: "Autumn" }, { provider: "codex", model: "Summer" }] }],
+        casts: [defaults, saved],
         selected, scopes, workspace, workspaces: selected.kind === "repository" ? ["garden", "field"] : [], general,
         problems: rejected ? { [file]: "defaults.instructions is false, where a text is expected" } : {},
         text: JSON.stringify({ version: 1, defaults: { instructions: rejected ? false : instructions },
