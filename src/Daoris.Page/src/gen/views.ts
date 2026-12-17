@@ -388,6 +388,7 @@ export interface Opened {
 
 export interface Closed {
   failed?: string;
+  reader?: ReaderCompletion;
   result?: string;
   session: string;
 }
@@ -614,6 +615,21 @@ export interface Place {
   repository?: string;
   room?: string;
   workspace?: string;
+}
+
+export interface ReaderCompletion {
+  effort?: string;
+  exit?: number;
+  family?: string;
+  handedBack: boolean;
+  interrupted: boolean;
+  model?: string;
+  provider?: string;
+  revision?: string;
+  run: number;
+  singleFamily: boolean;
+  turn: number;
+  unclean: boolean;
 }
 
 export type InterruptSource = "person" | "withdrawal";
