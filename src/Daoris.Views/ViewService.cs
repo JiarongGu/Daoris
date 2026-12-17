@@ -139,32 +139,32 @@ public sealed class ViewService : IDisposable
         lock (gate) return map.Preview(repository, workspace, brief);
     }
 
-    public PaneView? Inspect(string row, CopyRead read, long? observation = null)
+    public PaneView? Inspect(string row, CopyRead read, long? observation = null, string? home = null)
     {
-        SessionFact.Requested source;
         Row? assigned;
         ImmutableDictionary<string, Row> snapshot;
         IReadOnlyList<PlanStep> steps;
         long version;
         lock (gate)
         {
-            if (shown?.Place != row || transcript is null || Header(row)?.Row.Evidence.Request is not { } request) return null;
-            source = request;
+            if (shown?.Place != row || transcript is null || Header(row)?.Row.Evidence.Request is not { } source) return null;
             var outputs = transcript.Outputs;
-            if (read.Mode == "index") return new(source, Reply: PaneView.Index(outputs, read));
+            if (read.Mode == "index") return new(PaneView.Index(outputs, read));
             if (read.Mode == "artifact")
-                return new(source, Artifact: long.TryParse(read.Path, out var seq) ? outputs.Result(seq) : null);
+                return PaneView.Artifact(long.TryParse(read.Path, out var seq) ? outputs.Result(seq) : null, read, home);
+            if (read.Mode is not ("plan" or "file" or "changes" or "committed" or "preview"))
+                return new(PressReply.Denied("views.invalid"));
             var root = source;
             while (root.Parent is { } parent && headers[parent.Session].Row.Evidence.Request is { } start) root = start;
             var task = root.Task is { } key ? $"task/{key}" : assignments.GetValueOrDefault($"session/{root.Session}");
             assigned = task is null ? null : tasks.GetValueOrDefault(task);
             if (read.Mode != "plan")
-                return new(source with { Lease = root.Lease, FolderIdentity = root.FolderIdentity },
-                    assigned?.Task?.Branch, Observed: outputs.ReadAt(read.Path, observation));
+                return new(Browse: new(source.Folder, root.Lease, root.FolderIdentity, assigned?.Task?.Branch, read),
+                    Observed: outputs.ReadAt(read.Path, observation));
             // Take the current rows by reference. Only a plan walks them, outside the watch.
             (snapshot, steps, version) = (tasks, outputs.Steps, outputs.PlanVersion);
         }
-        return new(source, Reply: PaneView.Plan(snapshot, assigned, steps, version, read.Stamp));
+        return new(PaneView.Plan(snapshot, assigned, steps, version, read.Stamp));
     }
 
     SessionRows Transcript(string id)

@@ -30,8 +30,8 @@ public sealed class InspectionTests
         var open = views.Open(new("session/s", Tail: 1));
         Assert.Equal("page.md", open.Rows.Single(r => r.Kind == "act").Evidence.Intent!.Files!.Single().Path);
         var saved = views.Inspect("session/s", new(""))!;
-        Assert.Equal("copy", saved.Source.Lease);
-        Assert.Equal("Keep {枝}", saved.Source.Brief);
+        Assert.Equal("copy", saved.Browse!.Lease);
+        Assert.Equal("Keep {枝}", open.Rows.Single(r => r.Id == "session/s").Evidence.Request!.Brief);
         var plan = views.Inspect("session/s", new("", Mode: "plan"))!.Reply!.Index!;
         Assert.Equal("tested", Assert.Single(plan.Steps).Text);
         Assert.Empty(plan.Artifacts);
@@ -75,7 +75,8 @@ public sealed class InspectionTests
         fold(new Reported("s", 1, 1, Patch: "replacement").ToMessage());
         Assert.Equal("inspect.staleIndex", Index(views, 0, index.Stamp).Refusal?.Words.Key);
         Assert.Equal(["last", "replacement"], Index(views).Index!.Artifacts.Select(a => a.Text));
-        Assert.Null(views.Inspect("session/s", new(index.Artifacts[1].Seq.ToString(), Mode: "artifact"))!.Artifact);
+        var removed = views.Inspect("session/s", new(index.Artifacts[1].Seq.ToString(), Mode: "artifact"));
+        Assert.Equal("inspect.missing", removed!.Reply!.Refusal?.Words.Key);
     }
 
     [Fact]

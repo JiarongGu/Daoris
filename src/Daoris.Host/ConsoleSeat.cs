@@ -239,7 +239,7 @@ sealed class ConsoleSeat
     async Task Write(bool json, string name, object data, string? operationId = null, bool notice = false, Catalogue? language = null)
     {
         var line = json ? JsonSerializer.Serialize(new { reply = notice ? null : name, @event = notice ? name : null, operationId, data }, Messages.Json)
-            : (language ?? words).Print(name, data, operationId);
+            : new ConsoleLayout(language ?? words).Print(name, data, operationId);
         await output.WriteLineAsync(line);
         await output.FlushAsync();
     }

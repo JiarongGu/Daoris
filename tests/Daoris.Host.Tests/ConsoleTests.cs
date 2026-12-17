@@ -114,7 +114,7 @@ public sealed partial class LifetimeTests
         foreach (var language in new[] { "en", "zh-Hans" })
         {
             var catalogue = new Catalogue(language);
-            var verdict = JsonElement.Parse(catalogue.Print("press", reply, null)).GetProperty("casting")[0];
+            var verdict = JsonElement.Parse(new ConsoleLayout(catalogue).Print("press", reply, null)).GetProperty("casting")[0];
             Assert.Equal(catalogue["accounts.noDriver"], verdict.GetProperty("problem").GetString());
             Assert.Equal(catalogue["roles.resolve"], verdict.GetProperty("saveProblem").GetString());
             Assert.Equal("roles.resolve", verdict.GetProperty("account").GetString());
@@ -136,7 +136,7 @@ public sealed partial class LifetimeTests
         var nav = header.Navigation!;
         Assert.True(header.Version > nav.Position && nav.Marked.HasValue);
         var snapshot = window.Open(new("home")).Snapshot;
-        var summary = new Catalogue().Print("open", new OpenReply(new(1, 1, true, [], null), snapshot, null), null);
+        var summary = new ConsoleLayout(new()).Print("open", new OpenReply(new(1, 1, true, [], null), snapshot, null), null);
         Assert.Contains($$"""press {{row}} seen @{{nav.Position}} {"mark":{{nav.Marked}}}""", summary);
     }
 

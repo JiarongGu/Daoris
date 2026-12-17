@@ -9,8 +9,7 @@ public sealed record PaneIndex(IReadOnlyList<PlanTask> Tasks, IReadOnlyList<Plan
 
 /// <summary>Bind a read to the selected transcript before leaving the watch lock.
 /// Only the index crosses the bridge. Full results and patches open by their recorded sequence.</summary>
-public sealed record PaneView(SessionFact.Requested Source, string? Destination = null, PressReply? Reply = null,
-    SessionArtifact? Artifact = null, DateTimeOffset? Observed = null)
+public sealed record PaneView(PressReply? Reply = null, BrowseRequest? Browse = null, DateTimeOffset? Observed = null)
 {
     internal static PressReply Plan(IReadOnlyDictionary<string, Row> rows, Row? root, IReadOnlyList<PlanStep> steps,
         long version, string? expected)
@@ -47,12 +46,16 @@ public sealed record PaneView(SessionFact.Requested Source, string? Destination 
         page.Issue is { } issue ? PressReply.Denied($"inspect.{issue}", page.Reason)
         : new(Page: page, Warning: page.Modified > observed ? new("inspect.newer") : null);
 
-    public static PressReply Recorded(SessionArtifact artifact, long offset)
+    internal static PaneView Artifact(SessionArtifact? artifact, CopyRead read, string? home)
     {
-        if (artifact.NotKept is { } reason) return PressReply.Denied("inspect.notKept", reason);
-        if (artifact.Text is not { } text || offset < 0 || offset > text.Length) return PressReply.Denied("inspect.missing");
+        if (artifact?.Kept is { } path && home is not null && artifact.Blob is { } blob)
+            return new(Browse: new(home, null, null, null, read with { Path = path }, blob));
+        if (artifact?.NotKept is { } reason) return new(PressReply.Denied("inspect.notKept", reason));
+        var offset = read.Offset;
+        if (artifact is not { Kept: null, Text: { } text } || offset < 0 || offset > text.Length)
+            return new(PressReply.Denied("inspect.missing"));
         var end = (int)Math.Min(text.Length, offset + 65536);
         if (end < text.Length && char.IsHighSurrogate(text[end - 1])) end--;
-        return new(Page: new(Text: text[(int)offset..end], Next: end < text.Length ? end : null));
+        return new(Reply: new(Page: new(Text: text[(int)offset..end], Next: end < text.Length ? end : null)));
     }
 }

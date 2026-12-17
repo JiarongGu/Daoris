@@ -93,7 +93,7 @@ public sealed record ChangeMsg(long Seq, IReadOnlyList<Row> Upsert, IReadOnlyLis
 /// names the displayed subtree revision. The caller never specifies a principal.</summary>
 public sealed record PressRequest(string Row, long Version, string Verb, JsonElement? Payload, string OperationId)
 {
-    internal JsonElement? Value(string name) => Payload is { ValueKind: JsonValueKind.Object } data
+    public JsonElement? Value(string name) => Payload is { ValueKind: JsonValueKind.Object } data
         && data.TryGetProperty(name, out var field) ? field : null;
 
     public string? Field(string name) => Value(name) is { ValueKind: JsonValueKind.String } field ? field.GetString() : null;

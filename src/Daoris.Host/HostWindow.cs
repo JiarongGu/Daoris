@@ -20,7 +20,18 @@ sealed class SeatOperations
     public readonly FolderPicker Picker = new();
     public readonly CommandHistory Commands = new();
 
-    public bool Bind(PressRequest press)
+    public (Message? Edit, string? Refusal) Check(PressRequest press, IStore store, ViewService views)
+    {
+        // The kernel returns the first send for a key. Compare the envelope even
+        // for edits sharing a route, then check the offer only for a new request.
+        var prior = store.Find(press.OperationId) is { } first ? store.Get(first.Seq)?.Message : null;
+        var edit = views.Navigation(press, retry: prior is not null);
+        if (prior is not null && prior != (edit ?? Presses.Request(press, prior.Deadline ?? default).Request)
+            || !Bind(press)) return (null, "views.operationConflict");
+        return (edit, prior is null && edit is null && press.Verb != "answer" ? views.Unavailable(press) : null);
+    }
+
+    bool Bind(PressRequest press)
     {
         // A load sample has no result to rejoin. Respect an existing binding without retaining every poll.
         if (press is { Row: "home", Verb: "load" }) return !keys.ContainsKey(press.OperationId);
@@ -96,88 +107,18 @@ public sealed class HostWindow
     /// <summary>A card can close while it is queued. Its Closed task follows the live take.</summary>
     public ChannelReader<WindowAsk> Asks => cards.Reader;
 
+    PressReply Closed() => PressReply.Denied($"views.{ClosingAction}", retryable: Restarting);
+
     public async Task<PressReply> PressAsync(PressRequest press, Func<Task<string?>> pick)
     {
-        PressReply Closed() => PressReply.Denied($"views.{ClosingAction}", retryable: Restarting);
         if (Closing.IsCancellationRequested) return Closed();
         if (string.IsNullOrWhiteSpace(press.OperationId) || string.IsNullOrWhiteSpace(press.Row) || string.IsNullOrWhiteSpace(press.Verb))
             return PressReply.Denied("views.invalid");
         if (press.Verb != "answer" && !Ready.IsCompletedSuccessfully) return PressReply.Denied("views.replaying", retryable: true);
         try
         {
-            // The kernel returns the first send for a key. Check its envelope
-            // before rejoining, including actions sharing a kind (e.g. map edits).
-            var prior = store.Find(press.OperationId) is { } first ? store.Get(first.Seq)?.Message : null;
-            var edit = views.Navigation(press, retry: prior is not null);
-            if (prior is not null && prior != (edit ?? Presses.Request(press, prior.Deadline ?? default).Request)
-                || !operations.Bind(press)) return PressReply.Denied("views.operationConflict");
-            // Recovery itself can need approval before the initial snapshot.
-            if (press.Verb == "answer")
-            {
-                if (!press.Row.StartsWith("ask/", StringComparison.Ordinal) || !long.TryParse(press.Row.AsSpan(4), out var seq)
-                    || press.Row != $"ask/{seq}" || press.Field("answer") is not { } choice) return PressReply.Denied("views.invalid");
-                var sent = await asks.AnswerAsync(seq, press.Version, choice, press.Field("scope"), press.Field("text")).ConfigureAwait(false);
-                if (sent.Verdict == Verdict.Admitted) return new(Outcome: new("views.pending"), Sequence: sent.Seq);
-                return Closing.IsCancellationRequested ? Closed() : !asks.IsOpen(seq, press.Version)
-                    ? PressReply.Denied("views.stale") : PressReply.Denied("views.refused", sent.Reason, retryable: true);
-            }
-            if (edit is not null)
-            {
-                var sent = await window.SendAsync(edit).ConfigureAwait(false);
-                return sent.Verdict == Verdict.Admitted ? new(Sequence: sent.Seq) : PressReply.Denied("views.denied", sent.Reason);
-            }
-            if (prior is null && views.Unavailable(press) is { } reason) return PressReply.Denied(reason);
-            if (press is { Row: "home", Verb: "load" } && Admission is not null)
-                return new(Load: MachineView.Of(await Admission.InspectAsync(Closing).ConfigureAwait(false)));
-            if (press is { Row: "home", Verb: "disk" })
-                return new(Disk: await new CopyClient(window).UsageAsync(clock.GetUtcNow() + lease, Closing).ConfigureAwait(false),
-                    ReadAt: clock.GetUtcNow());
-            if (press.Row.StartsWith("terminal/", StringComparison.Ordinal) && Sessions is { } sessions)
-            {
-                var argv = press.Verb == "run" ? Daoris.Admission.ProgramRunner.Arguments(press.Field("text") ?? "") : null;
-                if (press.Verb == "run" && argv is null) return PressReply.Denied("terminal.quote");
-                if (argv is []) return PressReply.Denied("views.needText");
-                return await sessions.TerminalAsync(press.Row[9..], press.OperationId, press.Verb, argv,
-                    press.Field("operation"), press.Field("text"), Environment.GetEnvironmentVariable("PATH"), operations.Commands, views.Command, Closing)
-                    .ConfigureAwait(false) ? new() : PressReply.Denied("views.stale");
-            }
-            if (press.Verb == "inspect" && press.Row.StartsWith("session/", StringComparison.Ordinal))
-                return await InspectAsync(press).ConfigureAwait(false);
-            if (press is { Row: "accounts", Verb: "casting" } && Accounts is not null)
-            {
-                if (press.Field("scope") is not { } scope || press.Payload is not { ValueKind: JsonValueKind.Object } payload ||
-                    !payload.TryGetProperty("value", out var value) ||
-                    value.Deserialize<RoleCast>(Messages.Json) is not { Cast: not null, Next: not null } role ||
-                    role.Next.Any(c => c is null)) return PressReply.Denied("views.invalid");
-                return new(Casting: Accounts.Judge(scope, press.Field("workspace"), role, press.OperationId));
-            }
-            if (press.Row == "accounts")
-                return Accounts?.Press(press.Verb, press.OperationId, press.Field("provider"), press.Field("account"), press.Field("operation")) == true
-                    ? new() : PressReply.Denied("views.stale");
-            if (press is { Row: "home", Verb: "impact" } && press.Field("repository") is { Length: > 0 } repo)
-                return new(Impact: views.Preview(repo, press.Field("workspace"), press.Field("text") ?? ""));
-            if (press is { Row: "home", Verb: "folder" })
-            {
-                var path = await operations.Picker.Choose(press.OperationId, pick).WaitAsync(Closing).ConfigureAwait(false);
-                // Dismissing a dialog ends the pending press without changing
-                // the draft or leaving a message, including on a keyed retry.
-                if (path is null) return new();
-                var stat = await new HalClient(window).StatAsync(path, clock.GetUtcNow() + lease, cancel: Closing).ConfigureAwait(false);
-                if (Closing.IsCancellationRequested) return Closed();
-                return stat.Value?.Folder == true ? new(Folder: path) : PressReply.Denied("views.badFolder", stat.Reason);
-            }
-            var (request, error) = Presses.Request(press, clock.GetUtcNow() + lease);
-            if (error is not null) return error;
-            var answer = await CallAsync(request!).ConfigureAwait(false);
-            var reply = answer.Reply is null && Closing.IsCancellationRequested ? Closed() : Presses.Reply(press, answer);
-            if (reply.TaskId is { } task && press.Verb is "open" or "retrospective")
-                await views.TaskAvailable(task).WaitAsync(lease, Closing).ConfigureAwait(false);
-            if (reply.History is { } page)
-            {
-                var saved = await window.SendAsync(HistoryBookmark.Visit(press, page)).ConfigureAwait(false);
-                if (saved.Verdict != Verdict.Admitted) return PressReply.Denied("views.denied", saved.Reason, retryable: true);
-            }
-            return reply;
+            var (edit, refusal) = operations.Check(press, store, views);
+            return refusal is null ? await DispatchAsync(press, edit, pick).ConfigureAwait(false) : PressReply.Denied(refusal);
         }
         catch (Exception e) when (Closing.IsCancellationRequested && e is ObjectDisposedException or OperationCanceledException)
         {
@@ -190,29 +131,85 @@ public sealed class HostWindow
         }
     }
 
+    async Task<PressReply> DispatchAsync(PressRequest press, Message? edit, Func<Task<string?>> pick)
+    {
+        // Recovery itself can need approval before the initial snapshot.
+        if (press.Verb == "answer")
+        {
+            if (!press.Row.StartsWith("ask/", StringComparison.Ordinal) || !long.TryParse(press.Row.AsSpan(4), out var seq)
+                || press.Row != $"ask/{seq}" || press.Field("answer") is not { } choice) return PressReply.Denied("views.invalid");
+            var sent = await asks.AnswerAsync(seq, press.Version, choice, press.Field("scope"), press.Field("text")).ConfigureAwait(false);
+            if (sent.Verdict == Verdict.Admitted) return new(Outcome: new("views.pending"), Sequence: sent.Seq);
+            return Closing.IsCancellationRequested ? Closed() : !asks.IsOpen(seq, press.Version)
+                ? PressReply.Denied("views.stale") : PressReply.Denied("views.refused", sent.Reason, retryable: true);
+        }
+        if (edit is not null)
+        {
+            var sent = await window.SendAsync(edit).ConfigureAwait(false);
+            return sent.Verdict == Verdict.Admitted ? new(Sequence: sent.Seq) : PressReply.Denied("views.denied", sent.Reason);
+        }
+        if (press is { Row: "home", Verb: "load" } && Admission is not null)
+            return new(Load: MachineView.Of(await Admission.InspectAsync(Closing).ConfigureAwait(false)));
+        if (press is { Row: "home", Verb: "disk" })
+            return new(Disk: await new CopyClient(window).UsageAsync(clock.GetUtcNow() + lease, Closing).ConfigureAwait(false),
+                ReadAt: clock.GetUtcNow());
+        if (press.Row.StartsWith("terminal/", StringComparison.Ordinal) && Sessions is { } sessions)
+        {
+            var argv = press.Verb == "run" ? Daoris.Admission.ProgramRunner.Arguments(press.Field("text") ?? "") : null;
+            if (press.Verb == "run" && argv is null) return PressReply.Denied("terminal.quote");
+            if (argv is []) return PressReply.Denied("views.needText");
+            return await sessions.TerminalAsync(press.Row[9..], press.OperationId, press.Verb, argv,
+                press.Field("operation"), press.Field("text"), Environment.GetEnvironmentVariable("PATH"), operations.Commands, views.Command, Closing)
+                .ConfigureAwait(false) ? new() : PressReply.Denied("views.stale");
+        }
+        if (press.Verb == "inspect" && press.Row.StartsWith("session/", StringComparison.Ordinal))
+            return await InspectAsync(press).ConfigureAwait(false);
+        if (press is { Row: "accounts", Verb: "casting" } && Accounts is not null)
+        {
+            if (press.Field("scope") is not { } scope || press.Value("value") is not { } value ||
+                value.Deserialize<RoleCast>(Messages.Json) is not { Cast: not null, Next: not null } role ||
+                role.Next.Any(c => c is null)) return PressReply.Denied("views.invalid");
+            return new(Casting: Accounts.Judge(scope, press.Field("workspace"), role, press.OperationId));
+        }
+        if (press.Row == "accounts")
+            return Accounts?.Press(press.Verb, press.OperationId, press.Field("provider"), press.Field("account"), press.Field("operation")) == true
+                ? new() : PressReply.Denied("views.stale");
+        if (press is { Row: "home", Verb: "impact" } && press.Field("repository") is { Length: > 0 } repo)
+            return new(Impact: views.Preview(repo, press.Field("workspace"), press.Field("text") ?? ""));
+        if (press is { Row: "home", Verb: "folder" })
+        {
+            var path = await operations.Picker.Choose(press.OperationId, pick).WaitAsync(Closing).ConfigureAwait(false);
+            // Dismissing a dialog ends the pending press without changing
+            // the draft or leaving a message, including on a keyed retry.
+            if (path is null) return new();
+            var stat = await new HalClient(window).StatAsync(path, clock.GetUtcNow() + lease, cancel: Closing).ConfigureAwait(false);
+            if (Closing.IsCancellationRequested) return Closed();
+            return stat.Value?.Folder == true ? new(Folder: path) : PressReply.Denied("views.badFolder", stat.Reason);
+        }
+        var (request, error) = Presses.Request(press, clock.GetUtcNow() + lease);
+        if (error is not null) return error;
+        var answer = await CallAsync(request!).ConfigureAwait(false);
+        var reply = answer.Reply is null && Closing.IsCancellationRequested ? Closed() : Presses.Reply(press, answer);
+        if (reply.TaskId is { } task && press.Verb is "open" or "retrospective")
+            await views.TaskAvailable(task).WaitAsync(lease, Closing).ConfigureAwait(false);
+        if (reply.History is { } page)
+        {
+            var saved = await window.SendAsync(HistoryBookmark.Visit(press, page)).ConfigureAwait(false);
+            if (saved.Verdict != Verdict.Admitted) return PressReply.Denied("views.denied", saved.Reason, retryable: true);
+        }
+        return reply;
+    }
+
     async Task<PressReply> InspectAsync(PressRequest press)
     {
         if (press.Payload?.Deserialize<CopyRead>(Messages.Json) is not { Path: not null, Offset: >= 0 } read)
             return PressReply.Denied("views.invalid");
         long? observation = long.TryParse(press.Field("observation"), out var seq) ? seq : null;
-        if (views.Inspect(press.Row, read, observation) is not { } pane) return PressReply.Denied("views.stale");
-        if (pane.Reply is not null) return pane.Reply;
-        var source = pane.Source;
+        if (views.Inspect(press.Row, read, observation, Home) is not { } pane) return PressReply.Denied("views.stale");
+        if (pane.Browse is not { } request) return pane.Reply!;
         var now = clock.GetUtcNow();
-        var copies = new CopyClient(window);
-        if (read.Mode == "artifact")
-        {
-            if (pane.Artifact is not { } output) return PressReply.Denied("inspect.missing");
-            if (output.Kept is null) return PaneView.Recorded(output, read.Offset);
-            if (Home is null || output.Blob is null) return PressReply.Denied("inspect.missing");
-            var result = await copies.BrowseAsync(new(Home, null, null, null, read with { Path = output.Kept }, output.Blob),
-                now + lease, Closing).ConfigureAwait(false);
-            return PaneView.Project(result);
-        }
-        if (read.Mode is not ("file" or "changes" or "committed" or "preview")) return PressReply.Denied("views.invalid");
-        var page = await copies.BrowseAsync(new(source.Folder, source.Lease,
-            source.FolderIdentity, pane.Destination, read), now + lease, Closing).ConfigureAwait(false);
-        return PaneView.Project(page, pane.Observed) with { ReadAt = now };
+        var page = await new CopyClient(window).BrowseAsync(request, now + lease, Closing).ConfigureAwait(false);
+        return PaneView.Project(page, pane.Observed) with { ReadAt = request.Blob is null ? now : null };
     }
 
     /// <summary>Read the runtime's current model window only on disclosure. A trim
