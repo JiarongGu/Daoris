@@ -1,0 +1,76 @@
+using Daoris.Configuration;
+using Daoris.Runtime;
+using Daoris.Runtime.Tests;
+using Xunit;
+using static Daoris.Runtime.SessionFact;
+
+namespace Daoris.Views.Tests;
+
+public sealed class AccountsTests
+{
+    [Fact]
+    public void A_missing_model_stays_named_with_its_reason_even_if_another_account_offers_it()
+    {
+        var (views, _) = SnapshotTests.Watch();
+        views.Accounts([new("first", "HOME", [
+            new("night", true, new(AccountPhase.SignedIn, "Night", ["large"])),
+            new("day", true, new(AccountPhase.SignedIn, "Day", ["small"])),
+            new("off", false, new(AccountPhase.Expired))])]);
+        var provider = Assert.Single(views.Open(new("settings")).Rows.Single(r => r.Id == "accounts").Providers!);
+        Assert.Equal(["night", "day", "off"], provider.Accounts.Select(a => a.Name));
+        var day = provider.Accounts[1];
+        Assert.Equal("Day", day.Identity);
+        Assert.Null(Assert.Single(day.Models, m => m.Name == "small").Unavailable);
+        Assert.NotNull(Assert.Single(day.Models, m => m.Name == "large").Unavailable);
+        Assert.False(provider.Accounts[2].Ready);
+    }
+
+    [Fact]
+    public void Usage_follows_the_run_even_on_home_and_keeps_each_reported_window()
+    {
+        var (views, fold) = SnapshotTests.Watch();
+        var day = new AccountReading("day", true, new(AccountPhase.SignedIn, "Day", ["small"]));
+        views.Accounts([new("first", "HOME", [day]), new("second", "HOME", [day])]);
+        var before = views.Open(new("home")).Rows.Single(r => r.Id == "accounts");
+        var cast = new Cast("second", "small", Account: "day");
+        var reset = DateTimeOffset.UtcNow.AddHours(1);
+        Report.Quota weekly = new("allowed_warning", reset, "allowed", .875, "week");
+        Report.Quota hourly = new("rejected", reset, "rejected", 1, "hour");
+        void Send(SessionFact fact) => fold(fact.ToMessage());
+        Send(new Requested("s", "builder", new(), "/work", "build", cast));
+        Send(new Opened("s", 1, "builder", new(), cast, 1) { Resolved = cast });
+        Send(new RunOpened("s", 1, cast, null, Opening.Cold, Seeding.Native, [], null, 0));
+        Send(new AccountUsed("s", 1, "day", weekly));
+        Send(new AccountUsed("s", 1, "day", hourly));
+        var row = views.Paint()!.Upsert.Single(r => r.Id == "accounts");
+        Assert.True(row.Version > before.Version);
+        Assert.Empty(row.Providers![0].Accounts[0].Usage);
+        var used = row.Providers[1].Accounts[0];
+        Assert.Equal(AccountPhase.Limited, used.Phase);
+        Assert.Equal([weekly, hourly], used.Usage.Select(r => r.Quota));
+        Send(new AccountUsed("s", 1, "day", hourly with { Overage = "allowed" }));
+        Assert.Equal(AccountPhase.SignedIn, views.Paint()!.Upsert.Single(r => r.Id == "accounts").Providers![1].Accounts[0].Phase);
+    }
+
+    [Fact]
+    public async Task Roles_show_the_pin_and_ordered_whole_casts_but_never_turn_an_automatic_choice_into_a_pin()
+    {
+        await using var rig = await Rig.Open("""
+            {"version":1,"accounts":{"first":[{"name":"day","env":{}},{"name":"night","env":{}}]},
+             "defaults":{"cast":{"provider":"first","model":"large","account":"night","effort":"high"}},
+             "roles":{"builder":{"cast":{"account":false,"effort":false,"model":"small","next":[
+               {"provider":"second","account":"day","model":"special"},{"provider":"first","model":"large"}]}}}}
+            """);
+        var reply = await rig.Window.CallAsync(new(ConfigurationService.ReadScope, "window")
+        {
+            Request = true, Deadline = rig.Clock.Now.AddMinutes(1), Attrs = Daoris.Kernel.Attrs.None.With("scope", "machine"),
+        }, cancel: Patience.Token);
+        var view = SettingsView.Read(reply.Reply!.Message.Body);
+        Assert.Empty(view.Problems);
+        Assert.Equal("night", view.Casts.Single(c => c.Role is null).Cast.Account);
+        var builder = view.Casts.Single(c => c.Role == "builder");
+        Assert.Equal(new Cast("first", "small"), builder.Cast);
+        Assert.Equal([new Cast("second", "special", Account: "day"), new Cast("first", "large")], builder.Next);
+        Assert.Equal("day", view.Rows.Single(r => r.Key == "roles.builder.cast.account").Effective.Value);
+    }
+}

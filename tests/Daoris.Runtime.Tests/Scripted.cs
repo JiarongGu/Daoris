@@ -28,6 +28,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
 
     /// <summary>What actually runs: its model and effort are the driver's, whatever the cast asked.</summary>
     public Report.Ran Ran { get; } = new(0, provider, null, model, "high");
+    public AccountAccess? Accounts { get; init; }
 
     public Card Describe() => new(provider)
     {

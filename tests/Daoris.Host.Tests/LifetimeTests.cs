@@ -13,7 +13,7 @@ using static Daoris.Runtime.RuntimeService;
 
 namespace Daoris.Host.Tests;
 
-public sealed class LifetimeTests : IAsyncLifetime
+public sealed partial class LifetimeTests : IAsyncLifetime
 {
     [Fact]
     public void A_dependency_press_reuses_the_typed_configuration_door_and_the_windows_retry_key()
@@ -94,8 +94,8 @@ public sealed class LifetimeTests : IAsyncLifetime
         host = WithDriver(policy.Backoff);
     }
 
-    HostRuntime WithDriver(TimeSpan lease) =>
-        new(home, files, programs, load, [driver], policy, new(lease, FakeClock.Lease, FakeClock.Lease), clock, FakeClock.Retry)
+    HostRuntime WithDriver(TimeSpan lease, params IDriver[] additional) =>
+        new(home, files, programs, load, [driver, .. additional], policy, new(lease, FakeClock.Lease, FakeClock.Lease), clock, FakeClock.Retry)
             { OpenStore = path => new Record(this, path), Watch = watch => watch with { Row = read =>
             {
                 if (read.Message.Message.Kind == Opened && replay is { Task.IsCompleted: false } held)
