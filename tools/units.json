@@ -79,7 +79,7 @@
       ],
       "tests": [],
       "ceiling": {
-        "production": 380,
+        "production": 397,
         "tests": 0,
         "ratio": 0
       }
@@ -117,9 +117,9 @@
         "tests/Daoris.Admission.Tests/"
       ],
       "ceiling": {
-        "production": 610,
+        "production": 652,
         "tests": 569,
-        "ratio": 0.94
+        "ratio": 0.88
       }
     },
     {
@@ -148,7 +148,7 @@
       ],
       "tests": [],
       "ceiling": {
-        "production": 59,
+        "production": 64,
         "tests": 0,
         "ratio": 0
       }
@@ -170,7 +170,7 @@
         "tests/Daoris.Configuration.Tests/"
       ],
       "ceiling": {
-        "production": 2269,
+        "production": 2278,
         "tests": 2420,
         "ratio": 1.07
       }
@@ -192,8 +192,8 @@
         "tests/Daoris.Runtime.Tests/"
       ],
       "ceiling": {
-        "production": 5035,
-        "tests": 7844,
+        "production": 5053,
+        "tests": 7843,
         "ratio": 1.56
       }
     },
@@ -305,7 +305,7 @@
       ],
       "ceiling": {
         "production": 1242,
-        "tests": 1180,
+        "tests": 1184,
         "ratio": 0.96
       }
     },
@@ -326,9 +326,9 @@
         "tests/Daoris.Delivery.Tests/"
       ],
       "ceiling": {
-        "production": 1020,
-        "tests": 1091,
-        "ratio": 1.07
+        "production": 997,
+        "tests": 1092,
+        "ratio": 1.1
       }
     },
     {
@@ -348,9 +348,9 @@
         "tests/Daoris.Map.Windows.Tests/"
       ],
       "ceiling": {
-        "production": 1129,
-        "tests": 685,
-        "ratio": 0.61
+        "production": 1128,
+        "tests": 675,
+        "ratio": 0.6
       }
     },
     {
@@ -373,9 +373,9 @@
         "tests/Daoris.Work.Tests/"
       ],
       "ceiling": {
-        "production": 1462,
-        "tests": 1782,
-        "ratio": 1.22
+        "production": 1441,
+        "tests": 1785,
+        "ratio": 1.24
       }
     },
     {
@@ -397,9 +397,9 @@
         "tests/Daoris.Plugins.Windows.Tests/"
       ],
       "ceiling": {
-        "production": 222,
+        "production": 170,
         "tests": 387,
-        "ratio": 1.75
+        "ratio": 2.28
       }
     },
     {
@@ -477,7 +477,7 @@
       ],
       "ceiling": {
         "production": 1178,
-        "tests": 1112,
+        "tests": 1110,
         "ratio": 0.95
       }
     },
@@ -547,8 +547,8 @@
         "tools/rebuild/"
       ],
       "ceiling": {
-        "production": 1257,
-        "tests": 1284,
+        "production": 1261,
+        "tests": 1295,
         "ratio": 1.03
       }
     }
