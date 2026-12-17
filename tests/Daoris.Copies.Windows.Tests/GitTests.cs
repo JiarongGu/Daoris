@@ -168,7 +168,18 @@ public sealed class GitTests
                 await Git(work, "add", name);
                 await File.WriteAllTextAsync($"{work}/{name}", "disk\r\n", ct);
                 await File.WriteAllTextAsync($"{work}/new file", "untracked", ct);
+                Task<CopyPage> Browse(string path, string mode) =>
+                    client.BrowseAsync(new(held.Path, held.Id, null, "main", new(path, Mode: mode)), by, ct);
+                var changes = await Browse("", "changes");
+                Assert.Null(changes.Issue);
+                Assert.Equal((held.Commit, candidate), (changes.Base, changes.Candidate));
+                Assert.Contains(changes.Items!, i => i.Untracked && i.Path == "new file");
+                Assert.Contains("+disk", (await Browse(name, "changes")).Text);
+                Assert.Contains("+candidate", (await Browse(name, "committed")).Text);
+                Assert.Contains("+untracked", (await Browse("new file", "changes")).Text);
                 var proof = await client.ProofAsync(ask with { Branch = held.Branch }, candidate, "check", by, ct);
+                var detached = await client.BrowseAsync(new(proof.Path, proof.Id, null, "main", new(name, Mode: "committed")), by, ct);
+                Assert.Contains("+candidate", detached.Text);
                 Assert.Empty(await Git(FilePath.Parse(proof.Path), "branch", "--show-current"));
                 Assert.Equal("candidate\r\n", await File.ReadAllTextAsync($"{proof.Path}/{name}", ct));
                 Assert.Null((await Return(proof.Id)).Pending);

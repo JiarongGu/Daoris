@@ -51,6 +51,10 @@ Each ask for one of these tools waits for the runtime's `Decide`
 through the same `act.own.write@1` permission as a file change (note 41). Leaving them in `other`
 would let every ask through automatically. Capture still has to prove the hold for each tool.
 
+Report file locations on read and write proposals, including a positive read offset when given.
+A successful top-level `TodoWrite` reports the ordered steps and their states through `Progress`.
+An unfamiliar list shape leaves the previous plan intact and still delivers the tool result.
+
 For a seen class the driver reports the act and immediately returns the input as allowed if asked.
 The runtime never sends it a decision. The [capture scenario](../../src/Daoris.Capture/Claude/Scenario.cs)
 uses the [stream tap](../../src/Daoris.Runtime/StreamRun.cs) to withhold that automatic allow.

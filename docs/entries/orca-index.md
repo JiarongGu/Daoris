@@ -169,7 +169,8 @@ carries it, by topic; *rejected* gives the reason. Notes like `05-lines.md` are 
 - **A tool run as one sentence; a turn's line; a changed-files roll-up.**
   `src/shared/native-chat/tools/native-chat-tool-run-sentence.ts`, `src/renderer/src/components/native-chat/conversation/turns/NativeChatWorkingStatus.tsx`,
   `src/renderer/src/components/native-chat/tools/diffs/NativeChatTurnDiffRollup.tsx`. Daoris took the compact
-  status and expandable evidence for individual actions and turns. Changed files wait for delivery.
+  status and expandable evidence for individual actions and turns. The [session pane](../rebuild/51-surface.md#session-inspection-slice-7)
+  groups reported outputs by turn and reads changed files from Copies.
 - **The wait takes the composer's place, then a receipt.** `src/renderer/src/components/native-chat/prompts/NativeChatApprovalCard.tsx`,
   `src/renderer/src/components/native-chat/prompts/NativeChatResolutionReceipt.tsx`. Daoris: to take (the session transcript).
 - **Composer controls by priority; queued messages and Steer.** `src/renderer/src/components/native-chat/composer/controls/NativeChatComposerToolbar.tsx`,
@@ -185,7 +186,8 @@ carries it, by topic; *rejected* gives the reason. Notes like `05-lines.md` are 
   identity check (`worktree-removal-path-identity.ts`) and move aside in [Copies](../rebuild/49-layer-5.md#copies).
   Measure creation before considering a pool. Automatic cleanup policies wait for a use.
 - **Notes on diff lines sent to the agent; failed checks with log tails.** `src/shared/file-review/diff-comments-format.ts`,
-  `src/shared/source-control/checks/pr-checks-fix-prompt.ts`. Daoris: to take later (Delivery's findings gain a log tail).
+  `src/shared/source-control/checks/pr-checks-fix-prompt.ts`. Daoris sends selected diff lines with the
+  path through the composer command. Delivery shows check output alongside findings.
 - **Rejected:** worktree cards and their template language, tabs and splits, the forge-centred PR page, model-drafted
   PR text and branch names, creature names: Daoris lands locally and names a line by its ask.
 

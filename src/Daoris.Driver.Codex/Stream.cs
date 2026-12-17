@@ -110,9 +110,16 @@ public sealed partial class Codec
                         if (!p.GetProperty("willRetry").GetBoolean() && Current.Failure == null)
                             Current = Current with { Failure = Failure(p.GetProperty("error")) };
                         break;
+                    case "turn/plan/updated":
+                        reports.Add(new Progress(Current.Number, p.GetProperty("plan").EnumerateArray()
+                            .Select(step => new PlanStep(step.Text("step"), step.Name("status"))).ToArray()));
+                        break;
+                    case "turn/diff/updated":
+                        reports.Add(new Progress(Current.Number, Patch: p.Text("diff")));
+                        break;
                     case "item/reasoning/summaryTextDelta" or "item/reasoning/summaryPartAdded" or "item/reasoning/textDelta"
                         or "item/plan/delta" or "item/fileChange/outputDelta"
-                        or "item/commandExecution/terminalInteraction" or "turn/diff/updated" or "turn/plan/updated": break;
+                        or "item/commandExecution/terminalInteraction": break;
                     default: throw new JsonException();
                 }
                 break;
@@ -182,7 +189,10 @@ public sealed partial class Codec
                 break;
             case "contextCompaction": if (!start) Compacted(); break;
             case "hookPrompt" or "mcpToolCall": throw new Broken("unexpected hook or MCP tool");
-            case "dynamicToolCall" or "functionCallOutput" or "plan": break;
+            case "plan":
+                if (!start) reports.Add(new Progress(Current.Number, [new(item.Text("text"))]));
+                break;
+            case "dynamicToolCall" or "functionCallOutput": break;
             default: NativeItem(item, type, id, start); break;
         }
     }

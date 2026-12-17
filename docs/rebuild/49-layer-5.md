@@ -189,7 +189,7 @@ wakes each waiter when idle. Another limit gives them one next probe time.
 
 [Copies](../../src/Daoris.Copies/CopiesService.cs) owns worktrees, saves and the disk
 budget. Use [CopyClient](../../src/Daoris.Copies/CopyClient.cs) on the caller's handle.
-The eight requests take JSON bodies and answer `copies.done@1` with the result or
+The ten requests take JSON bodies and answer `copies.done@1` with the result or
 `copies.refused@1` with the reason. A creation key identifies one attempt across restarts.
 
 | Request | Input | Result |
@@ -198,11 +198,24 @@ The eight requests take JSON bodies and answer `copies.done@1` with the result o
 | `copies.candidate@1` | Main checkout, task id, task `branch` and destination `line` | Candidate commit and tree, destination head and the declaration read at that exact head, null when absent |
 | `copies.proof@1` | Same fields plus the full commit id on the named branch | A separate locked worktree detached at that commit. Returning it leaves the source branch alone |
 | `copies.inspect@1` | Held proof id as subject and destination `head` in the body | Cleanliness, patch from the merge base and stable patch id, or the reason the proof could not be verified. Only the holder can inspect it. |
+| `copies.browse@1` | Session folder and identity, optional copy id and destination, relative path, mode and page | A read-only folder, file, preview, changed paths or patch page with its version, or an explanation |
 | `copies.prepare@1` | Delivery names Work's held copy as subject and supplies `commit`, `head` and merge `rules` | Prepared commit and tree, a moved line, a referral to the person or the result of comparing the change |
 | `copies.landed@1` | Delivery names the same copy, prepared `commit` and original destination `head` | Ancestry or content proof against the current line with its head, diagnostic and conflict paths |
 | `copies.settled@1` | Delivery names a copy after withdrawing preparation | The single Copies reader has finished the preceding work, including Git shutdown |
 | `copies.return@1` | Occupant id from either lease | Release with cleanup pending. A repeated return reports the last save ref, ignored paths at risk and any pending reason, and retries unfinished cleanup |
 | `copies.usage@1` | `{}` | Bytes held and the budget in bytes |
+
+[Browsing](../../src/Daoris.Copies/Browse.cs) shares the reader with returns. A copy id
+must still be held. Check directory identity, branch and tip around the read. Compare a
+writer with its reserved commit and a detached proof with the merge base of its candidate
+and destination. A direct folder has only working changes against HEAD. Use Git through Hal
+for committed or combined changes, including untracked files in the combined view.
+This read cannot certify a proof or change the holder.
+
+Return up to 100 paths or 64 KiB of UTF-8 at a time, with at most 400 selectable diff
+lines. Bind continuation to the directory listing, file version or digest of the patch.
+Limit directories to 32,768 entries, line searches to 16 MiB and each Git listing or patch
+to 32 MiB. Report an exceeded limit instead of presenting partial evidence as complete.
 
 One taking group serializes changes to the budget. Measure file lengths under the home's
 `copies` directory, including ignored output and trash, skipping links. The repository owns

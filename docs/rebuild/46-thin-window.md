@@ -24,7 +24,8 @@ defaults to five minutes.
    and window state. A second launch activates the first window. Following
    [Orca's profile lock](../entries/orca-index.md#instance-and-profile-locks), hold `host.lock`
    before opening `record.db` and across the gap between stores.
-2. **Store compatibility.** Record version 25 distinguishes a prepared merge from a replay and
+2. **Store compatibility.** Record version 26 adds `copies.browse@1` to the Copies request group
+   and `turn.reported@1` to the session facts. Version 25 distinguishes a prepared merge from a replay and
    records the target and reason for reusing evidence. It also stores page visits in
    window navigation. Version 24 added `act.land@1` to Work's stored request group.
    Delivery records the expected commit on resubmission, the checks behind fixes and the landing
@@ -268,8 +269,8 @@ share a line and expand to the column width. Dock the queue above the draft and 
 attempt or probe to the second. Keep refused drafts and clear only the submitted edit on success.
 
 The [component check](../../src/Daoris.Page/check-css.ts) reserves token definitions to `tokens.css`.
-Surfaces select their own structural Box regions. Box owns typed layouts and treatments. The shell's
-single narrow query controls both the overlay and its dismissal. Commands share button and Enter
+Surfaces select their own structural Box regions. Box owns typed layouts and treatments. The shell
+uses window and pane widths to place the sidebar and sheet. Commands share button and Enter
 handling. Ignore repeats and IME composition. Shift+Enter inserts a line in a draft.
 [MainForm](../../src/Daoris.Desktop/MainForm.cs) temporarily copies ground and edge colours and caption
 sizes until Shenora carries them.
@@ -280,3 +281,5 @@ Run `npm run dev` in `src/Daoris.Page` for the [gallery](http://localhost:3920/g
 Settings has a scoped editor with [Accounts and Roles](51-surface.md#accounts-and-roles-slice-3)
 and [Permissions and history](51-surface.md#permissions-and-history-slice-4). Tasks show
 [delivery evidence](51-surface.md#delivery-evidence-slice-6), Map's selection and paged history.
+Sessions have one [inspection pane](51-surface.md#session-inspection-slice-7) for files,
+changes, plans, artifacts and previews.

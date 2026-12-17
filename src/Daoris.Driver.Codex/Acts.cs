@@ -43,7 +43,7 @@ public sealed partial class Codec
         // A disabled sandbox asks even about ordinary commands. Never infer escalation from error prose.
         var write = patch || state.Sandbox != "disabled" || p.Has("additionalPermissions") || p.Has("networkApprovalContext");
         var key = use.Acts.IsEmpty ? "item:" + item : "approval:" + JsonSerializer.Serialize(new { item, approval, rpc });
-        var proposed = Propose(key, write ? ActClass.Write : ActClass.Run, p.Optional("command") ?? use.Input);
+        var proposed = Propose(key, write ? ActClass.Write : ActClass.Run, p.Optional("command") ?? use.Input, native: use);
         use = use with { Acts = use.Acts.Add(proposed) };
         if (approval != null) use = use with { Approvals = use.Approvals.Add(approval) };
         Save(item, use);
@@ -69,12 +69,21 @@ public sealed partial class Codec
         id, result = new { success = end == ActEnd.Done, contentItems = new[] { new { type = "inputText", text } } }
     });
 
-    ActId Propose(string key, ActClass of, string input, string? door = null)
+    ActId Propose(string key, ActClass of, string input, string? door = null, Native? native = null)
     {
         if (Current.Used.Contains(key)) throw new JsonException();
         var act = new ActId(state.Launch.Start.Run, Current.Number, key);
         Current = Current with { Used = Current.Used.Add(key) };
-        reports.Add(new ActProposed(act, of, door, input));
+        reports.Add(new ActProposed(act, of, door, input)
+        {
+            Files = native?.Type switch
+            {
+                "imageView" => [new(input)],
+                "fileChange" => JsonElement.Parse(native.Input).EnumerateArray()
+                    .Where(c => c.Has("path")).Select(c => new FileLocation(c.Name("path"))).ToArray(),
+                _ => null,
+            },
+        });
         return act;
     }
 
@@ -91,7 +100,7 @@ public sealed partial class Codec
 
     Native Observe(string id, Native use)
     {
-        var act = Propose("item:" + id, use.Class, use.Input);
+        var act = Propose("item:" + id, use.Class, use.Input, native: use);
         return use with { Acts = [act] };
     }
 

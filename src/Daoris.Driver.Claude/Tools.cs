@@ -78,7 +78,20 @@ public sealed partial class Codec
             throw new JsonException();
         use = use with { Input = input, ChildPermission = agent != null, Proposed = use.Class != ActClass.Door };
         Turn = Turn with { Open = Turn.Open.SetItem(id, use) };
-        if (use.Proposed) reports.Add(new ActProposed(Act(id), use.Class, null, input.GetRawText()));
+        if (use.Proposed) Propose(id, use);
+    }
+
+    void Propose(string id, ToolUse use)
+    {
+        var input = use.Input;
+        string? Location(string key) => input.Field(key) is { ValueKind: JsonValueKind.String } field ? field.GetString() : null;
+        var path = Location("file_path") ?? Location("notebook_path") ?? Location("path");
+        int? line = input.TryGetProperty("offset", out var offset) && offset.ValueKind == JsonValueKind.Number &&
+            offset.TryGetInt32(out var n) && n > 0 ? n : null;
+        reports.Add(new ActProposed(Act(id), use.Class, null, input.GetRawText())
+        {
+            Files = path is { Length: > 0 } && use.Class is ActClass.Read or ActClass.Write ? [new(path, line)] : null,
+        });
     }
 
     string? Door(string id, string door, JsonElement input)
@@ -99,7 +112,7 @@ public sealed partial class Codec
 
     void ReportUnasked(string id, ToolUse use)
     {
-        if (!use.Proposed && use.Class != ActClass.Door) reports.Add(new ActProposed(Act(id), use.Class, null, use.Input.GetRawText()));
+        if (!use.Proposed && use.Class != ActClass.Door) Propose(id, use);
     }
 
     void Complete(JsonElement block, string? parent)
@@ -123,6 +136,7 @@ public sealed partial class Codec
                 _ => throw new JsonException()
             } : "";
             reports.Add(new ActDone(Act(id), result));
+            if (error != true && use.Name == "TodoWrite" && parent is null) Plan(use.Input.Field("todos"));
         }
         Release(id);
         Turn = Turn with
@@ -130,5 +144,18 @@ public sealed partial class Codec
             Open = Turn.Open.Remove(id),
             Completed = Turn.Completed.Add(id)
         };
+    }
+
+    void Plan(JsonElement todos)
+    {
+        if (todos.ValueKind != JsonValueKind.Array) return;
+        List<PlanStep> steps = [];
+        foreach (var todo in todos.EnumerateArray())
+        {
+            if (todo.Field("content").ValueKind != JsonValueKind.String) return;
+            var status = todo.Field("status") is { ValueKind: JsonValueKind.String } field ? field.GetString() : null;
+            steps.Add(new(todo.Text("content"), status is "in_progress" ? "inProgress" : status));
+        }
+        reports.Add(new Progress(Turn.Number, steps));
     }
 }

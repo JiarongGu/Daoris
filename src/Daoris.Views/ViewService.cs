@@ -67,6 +67,27 @@ public sealed class ViewService : IDisposable
         lock (gate) return map.Preview(repository, workspace, brief);
     }
 
+    public PaneView? Inspect(string row)
+    {
+        lock (gate)
+        {
+            if (shown?.Place != row || transcript is null || Header(row)?.Row.Evidence.Request is not { } source) return null;
+            var root = source;
+            while (root.Parent is { } parent && headers[parent.Session].Row.Evidence.Request is { } start) root = start;
+            var task = root.Task is { } key ? $"task/{key}" : assignments.GetValueOrDefault($"session/{root.Session}");
+            var assigned = task is null ? null : tasks.GetValueOrDefault(task);
+            var plan = new List<PlanTask>();
+            void Add(Row item, int depth)
+            {
+                plan.Add(new(item.Id, item.Text!, item.State!, item.Wait, depth));
+                foreach (var child in item.Children) Add(tasks[child], depth + 1);
+            }
+            if (assigned is not null) Add(assigned, 0);
+            return new(source with { Lease = root.Lease, FolderIdentity = root.FolderIdentity },
+                assigned?.Task?.Branch, plan, transcript.Outputs.Steps, transcript.Outputs.Artifacts);
+        }
+    }
+
     SessionRows Transcript(string id)
     {
         var rows = new SessionRows();

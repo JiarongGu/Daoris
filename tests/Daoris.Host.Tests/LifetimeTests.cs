@@ -441,6 +441,28 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
     }
 
     [Fact]
+    public async Task Inspection_reads_only_the_open_session_and_rejects_a_replaced_folder()
+    {
+        var window = await Interactive();
+        var root = FilePath.Parse("/work/session");
+        await files.CreateFolderAsync(root);
+        var row = $"session/{await StartSession(window, root.Text)}";
+        await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row));
+        window.Open(new(row));
+        var request = new { mode = "preview", path = "readme.md", folder = "/work/ignored" };
+        await files.WriteWholeAsync(root / "readme.md", "# 枝"u8.ToArray());
+        var page = await Press(window, row, "inspect", request);
+        Assert.Null(page.Refusal);
+        Assert.Equal("# 枝", page.Page!.Text);
+        var history = await Press(window, row, "inspect", new { mode = "committed", path = "" });
+        Assert.Equal("inspect.noReservation", history.Refusal?.Words.Key);
+        await files.MoveAsync(root, FilePath.Parse("/work/old"));
+        await files.CreateFolderAsync(root);
+        await files.WriteWholeAsync(root / "readme.md", "unrelated"u8.ToArray());
+        Assert.Equal("inspect.changed", (await Press(window, row, "inspect", request)).Refusal?.Words.Key);
+    }
+
+    [Fact]
     public async Task A_busy_folder_names_the_session_in_the_windows_words()
     {
         var window = await Interactive();

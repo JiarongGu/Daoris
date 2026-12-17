@@ -1,0 +1,9 @@
+.diff { font-family: var(--font-code); font-size: var(--text-small); white-space: pre-wrap; background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius-control); overflow: hidden; }
+.diff label { display: flex; align-items: start; padding: var(--space-1); min-height: var(--size-control-sm); gap: var(--space-1); }
+.diff label:has(input) { cursor: pointer; }
+.diff input { flex: none; accent-color: var(--accent); }
+.diff span { overflow-wrap: anywhere; min-width: 0; }
+.diff .hunk { background: var(--sunken); color: var(--ink-soft); }
+.diff .addition { color: var(--ok-ink); background: var(--ok-soft); }
+.diff .removal { color: var(--fail-ink); background: var(--fail-soft); }
+.diff label:has(input:checked) { background: var(--accent-soft); color: var(--accent-ink); }

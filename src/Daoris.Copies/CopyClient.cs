@@ -33,6 +33,9 @@ public sealed class CopyClient(Handle caller)
     public Task<Inspection> InspectAsync(string id, string head, DateTimeOffset by, CancellationToken until) =>
         Call<Inspection>(Request(CopiesService.Inspect, id, new { head }, null, by), until);
 
+    public Task<CopyPage> BrowseAsync(BrowseRequest ask, DateTimeOffset by, CancellationToken until) =>
+        Call<CopyPage>(Request(CopiesService.Browse, ask.Lease ?? ask.Folder, ask, null, by), until);
+
     public Task<LandResult> PrepareAsync(string id, string commit, string head, MergeRules rules, string key, DateTimeOffset by, CancellationToken until) =>
         Call<LandResult>(Request(CopiesService.Prepare, id, new { commit, head, rules }, key, by), until);
 

@@ -101,6 +101,8 @@ public sealed partial class CopiesService
                         reply = Answer(message.Subject, new CandidateSource(commit, tree, head,
                             await CheckoutFiles.DeclarationAsync(programs, repo, head, ct)));
                     }
+                    else if (message.Kind == Browse && JsonSerializer.Deserialize<BrowseRequest>(message.Body, Wire) is { } browse)
+                        reply = Answer(message.Subject, await BrowseAsync(browse, ct));
                     else if (message.Kind is Prepare or Landed)
                         reply = Answer(message.Subject, await LandAsync(read, ct));
                     // This single reader can answer only after the withdrawn preparation has unwound.

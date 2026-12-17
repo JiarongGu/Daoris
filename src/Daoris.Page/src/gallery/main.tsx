@@ -10,6 +10,7 @@ import { Window } from "../places/window.tsx";
 import { states, homes, frameAddress, frames, height } from "./frames.ts";
 import { frame, openAccountMenu } from "./interactions.ts";
 import { held, fixture } from "./rows.ts";
+import type { Pane } from "../core/store.ts";
 
 const query = new URLSearchParams(location.search);
 const id = query.get("id");
@@ -43,6 +44,11 @@ async function draw(id: string, theme: string, lang: string) {
   configureBridge({ fallback: () => ({}) });
   const store = fixture(id);
   await store.open({ place: id.startsWith("settings") ? "settings" : homes.includes(id) ? "home" : "session/7" });
+  if (id.startsWith("inspect-")) {
+    const tab = id === "inspect-changed" ? "file" : id.slice(8) as Pane["tab"];
+    store.choosePane({ tab, path: ["changes", "preview", "file"].includes(tab) ? "calendar.md" : undefined });
+    store.actions.edit("session/7", { text: "Keep the greenhouse dates." });
+  }
   if (id.startsWith("settings")) {
     const panel = id.slice("settings-".length);
     if (["roles", "accounts"].includes(panel)) store.actions.edit("settingsSearch", { kind: panel });
@@ -78,6 +84,7 @@ async function draw(id: string, theme: string, lang: string) {
   root.render(<Window store={store} />);
   await document.fonts.ready;
   await frame();
+  if (id.startsWith("inspect-")) await frame();
   if (id === "board" || id === "task-steer" || id === "task-split") {
     document.querySelector<HTMLElement>("[data-region=board]")!.scrollIntoView();
   }

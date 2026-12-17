@@ -12,6 +12,7 @@ sealed class SessionRows
     readonly Dictionary<long, string> questions = [];
     string? stream;
     Session? current;
+    public SessionOutputs Outputs { get; } = new();
 
     public int Count => order.Count;
     public int Through(string? anchor)
@@ -34,6 +35,7 @@ sealed class SessionRows
         var (fact, _, seq, re, at) = read;
         var before = current;
         var session = current = Session.Fold(before, fact, seq);
+        Outputs.Observe(fact, before, session, seq, at);
         var evidence = new Evidence(seq, re);
         var id = $"session/{session.Id}";
         Row New(string key, string kind, Words? words = null) =>
@@ -150,6 +152,7 @@ sealed class SessionRows
                 EntryRow(e.Entry, evidence with { OfferedTo = e.Turn });
                 break;
             case F.ActIntended intent:
+                if (intent.Files is { } files) intent = intent with { Files = [.. files.Select(f => f.RelativeTo(session.Folder))] };
                 Put(Act(intent.Act) with { State = new("status.pending"), Evidence = evidence with { Intent = intent, IntentSeq = seq } });
                 break;
             case F.ActEnded outcome:

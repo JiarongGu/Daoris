@@ -95,7 +95,9 @@ public sealed class RunMachineTests
         public int Reads;
         public string Name => "rules";
         public ValueTask<FileEntry?> StatAsync(string path) => new(new FileEntry(true, 0, default));
-        public ValueTask<IReadOnlyList<(string Path, FileEntry Entry)>> ListAsync(string path = "") =>
+        public ValueTask<int> ReadRangeAsync(string path, long offset, Memory<byte> buffer, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+        public ValueTask<IReadOnlyList<(string Path, FileEntry Entry)>> ListAsync(string path = "", int most = int.MaxValue) =>
             new([("one.rules", new(false, 1, default)), ("two.rules", new(false, 1, default))]);
 
         public ValueTask<byte[]?> ReadAsync(string path, CancellationToken ct = default)

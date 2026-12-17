@@ -88,6 +88,28 @@ public sealed class CopiesTests : IAsyncLifetime
     }
 
     Task<CopyLease> Take(string task = "T1") => client.TakeAsync(Ask with { Task = task }, task, By, Until).WaitAsync(Until);
+
+    [Fact]
+    public async Task Changes_use_the_reserved_base_and_refuse_a_moved_checkout_or_a_different_patch_between_pages()
+    {
+        var copy = await Take();
+        Task<CopyPage> Read(CopyRead query) => client.BrowseAsync(new(copy.Path, copy.Id, null, "main", query), By, Until);
+        var query = new CopyRead("source", Mode: "changes");
+        patchText = new string('+', 100000);
+        var first = await Read(query);
+        Assert.Equal(copy.Commit, first.Base);
+        Assert.Contains(runs, run => run.WorkingFolder.Text == copy.Path && run.Arguments.Contains("diff") &&
+            run.Arguments.Contains(copy.Commit) && run.Arguments[^1] == query.Path && run.Environment["GIT_OPTIONAL_LOCKS"] == "0");
+        Assert.NotNull(first.Next);
+        var next = query with { Offset = first.Next.Value, Stamp = first.Stamp };
+        Assert.Equal(patchText, first.Text + (await Read(next)).Text);
+        patchText = "-" + patchText[1..];
+        Assert.Equal("changed", (await Read(next)).Issue);
+        switched = "main";
+        Assert.Equal("changed", (await Read(new("source"))).Issue);
+    }
+
+    string patchText = "patch";
     async Task<CopyReturn> Give(CopyLease copy)
     {
         await client.ReturnAsync(copy.Id, By, Until).WaitAsync(Until);
@@ -701,7 +723,7 @@ public sealed class CopiesTests : IAsyncLifetime
                 await io.Input.CopyToAsync(Stream.Null, killed);
                 output = "patch id";
                 break;
-            case ["diff", ..]: output = "patch"; break;
+            case ["diff", ..]: output = patchText; break;
             case ["ls-tree", ..]: output = "daoris.json"; break;
             case ["show", ..]:
                 output = """{"copies":{"carry":["settings","source","../outside"],"setup":["prepare"]}}""";

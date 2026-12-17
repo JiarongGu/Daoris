@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Threading.Channels;
 using Daoris.Configuration;
+using Daoris.Copies;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
 using Daoris.Runtime;
@@ -39,6 +40,7 @@ public sealed class HostWindow
     readonly FolderPicker picker;
     readonly ViewService views;
     ProviderAccounts? Accounts { get; init; }
+    string? Home { get; init; }
     readonly TimeProvider clock;
     readonly TimeSpan lease;
     readonly Channel<WindowAsk> cards = Channel.CreateUnbounded<WindowAsk>();
@@ -60,10 +62,10 @@ public sealed class HostWindow
     }
 
     internal static async Task<HostWindow> JoinAsync(Handle window, ViewService views, TimeSpan lease, TimeProvider clock,
-        CancellationToken closing, FolderPicker picker, CancellationToken until, ProviderAccounts? accounts = null)
+        CancellationToken closing, FolderPicker picker, CancellationToken until, ProviderAccounts? accounts = null, string? home = null)
     {
         var asks = await WindowAsks.OpenAsync(window, lease, clock, until).ConfigureAwait(false);
-        return new HostWindow(window, views, asks, closing, clock, lease, picker) { Accounts = accounts };
+        return new HostWindow(window, views, asks, closing, clock, lease, picker) { Accounts = accounts, Home = home };
     }
 
     /// <summary>Ends this listener on quit or restart. Pass this token when waiting for Changed or a card.</summary>
@@ -90,6 +92,8 @@ public sealed class HostWindow
         if (!Ready.IsCompletedSuccessfully) return PressReply.Denied("views.replaying", retryable: true);
         try
         {
+            if (press.Verb == "inspect" && press.Row.StartsWith("session/", StringComparison.Ordinal))
+                return await InspectAsync(press).ConfigureAwait(false);
             if (press is { Row: "accounts", Verb: "casting" } && Accounts is not null)
             {
                 if (press.Field("scope") is not { } scope || press.Payload is not { ValueKind: JsonValueKind.Object } payload ||
@@ -133,10 +137,36 @@ public sealed class HostWindow
         {
             return Closed();
         }
-        catch (Exception e) when (e is ArgumentException or IOException or InvalidOperationException or JsonException)
+        catch (Exception e) when (e is ArgumentException or IOException or InvalidOperationException or JsonException or CopyRefusedException or HalFault)
         {
             return PressReply.Denied("views.unavailable", e.Message, retryable: true);
         }
+    }
+
+    async Task<PressReply> InspectAsync(PressRequest press)
+    {
+        if (views.Inspect(press.Row) is not { } pane) return PressReply.Denied("views.stale");
+        if (press.Payload?.Deserialize<CopyRead>(Messages.Json) is not { Path: not null, Offset: >= 0 } read)
+            return PressReply.Denied("views.invalid");
+        var source = pane.Source;
+        var now = clock.GetUtcNow();
+        if (read.Mode == "index" && read.Offset <= int.MaxValue) return pane.Index((int)read.Offset, read.Stamp);
+        if (read.Mode == "artifact" && long.TryParse(read.Path, out var seq))
+        {
+            var output = pane.Artifacts.FirstOrDefault(a => a.Seq == seq && a.Path is null);
+            if (output is null) return PressReply.Denied("inspect.missing");
+            if (output.Kept is null) return pane.Recorded(output, read.Offset);
+            if (Home is null) return PressReply.Denied("inspect.missing");
+            using var files = (await new HalClient(window).OpenLeaseAsync(Home, now + lease, cancel: Closing)).OrThrow()!;
+            var result = await CopyFiles.ReadAsync(files, read with { Path = output.Kept }, Closing);
+            return result.Modified > output.At ? PressReply.Denied("inspect.changed") : PaneView.Project(result);
+        }
+        if (read.Mode is not ("file" or "changes" or "committed" or "preview")) return PressReply.Denied("views.invalid");
+        var page = await new CopyClient(window).BrowseAsync(new(source.Folder, source.Lease,
+            source.FolderIdentity, pane.Destination, read), now + lease, Closing).ConfigureAwait(false);
+        var specific = long.TryParse(press.Field("observation"), out var observation);
+        var seen = pane.Artifacts.FirstOrDefault(a => a.Path == read.Path && a.Kind == "read" && (!specific || a.Seq == observation));
+        return PaneView.Project(page, seen?.At) with { ReadAt = now };
     }
 
     /// <summary>Read the runtime's current model window only on disclosure. A trim

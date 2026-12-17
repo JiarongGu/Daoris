@@ -10,6 +10,14 @@ namespace Daoris.Desktop.E2E.Tests;
 public sealed class WindowTests : DesktopFixture
 {
     [Fact]
+    public async Task The_session_shortcut_opens_a_local_file_and_escape_restores_the_trigger()
+    {
+        await Seed();
+        using var child = Start("dotnet", typeof(WindowTests).Assembly.Location, "inspect");
+        await Passed(child);
+    }
+
+    [Fact]
     public async Task A_failed_host_closes_the_form_and_reaches_the_native_caller_without_a_form_dialog()
     {
         using var held = File.Open(Path.Combine(home.Folder, "host.lock"), FileMode.Create, FileAccess.Write, FileShare.Read);
@@ -103,7 +111,14 @@ public sealed class WindowTests : DesktopFixture
         bool verified = false, opened = false, reported = false;
         Process? browser = null;
         if (args is not ["fault"]) Application.Idle += Inspect;
-        try { Program.Run(profile, new Machine().Host(profile), args, Created); }
+        var machine = new Machine();
+        if (args is ["inspect"])
+        {
+            var folder = Hal.FilePath.Parse("/work/garden");
+            machine.Files.CreateFolder(folder);
+            machine.Files.WriteWholeAsync(folder / "calendar.md", "# Autumn"u8.ToArray()).GetAwaiter().GetResult();
+        }
+        try { Program.Run(profile, machine.Host(profile), args, Created); }
         catch (Exception error) when (args is ["fault"])
         {
             reported = error is IOException && error.Message.Contains("Another host");
@@ -129,7 +144,7 @@ public sealed class WindowTests : DesktopFixture
         {
             if (Application.OpenForms.OfType<MainForm>().FirstOrDefault() is not { } form) return;
             Application.Idle -= Inspect;
-            if (args is not ["first" or "picker"]) { form.Close(); return; }
+            if (args is not ["first" or "picker" or "inspect"]) { form.Close(); return; }
             using var until = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             var view = form.Controls.OfType<WebView2>().Single();
             var loaded = new TaskCompletionSource();
@@ -154,6 +169,42 @@ public sealed class WindowTests : DesktopFixture
                 core.DocumentTitleChanged += (_, _) => { if (core.DocumentTitle == "drawn") visible.TrySetResult(); };
                 await view.ExecuteScriptAsync(drawn).WaitAsync(until.Token);
                 await visible.Task.WaitAsync(until.Token);
+                if (args is ["inspect"])
+                {
+                    var proof = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    core.DocumentTitleChanged += (_, _) => { if (core.DocumentTitle == "inspected") proof.TrySetResult(); };
+                    await view.ExecuteScriptAsync("""
+                        (() => {
+                          let step = 0;
+                          const read = new MutationObserver(() => {
+                            const button = document.querySelector('[data-command="inspect"]');
+                            if (!button) return;
+                            const file = [...document.querySelectorAll('#inspector button')].find(b => b.innerText === 'calendar.md');
+                            if (step === 0) {
+                              step++;
+                              requestAnimationFrame(() => {
+                                button.focus();
+                                button.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', ctrlKey: true, shiftKey: true, bubbles: true }));
+                              });
+                            } else if (step === 1 && file) {
+                              step++;
+                              file.click();
+                            } else if (step === 2 && document.querySelector('#inspector pre')?.textContent === '# Autumn') {
+                              step++;
+                              document.querySelector('#inspector').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+                            } else if (step === 3 && !document.querySelector('#inspector') && document.activeElement === button) {
+                              read.disconnect();
+                              document.title = 'inspected';
+                            }
+                          });
+                          read.observe(document, { childList: true, subtree: true });
+                          document.querySelector('[data-region=session-item]').closest('button').click();
+                        })();
+                        """).WaitAsync(until.Token);
+                    await proof.Task.WaitAsync(until.Token);
+                    verified = true;
+                    return;
+                }
                 if (args is ["picker"])
                 {
                     await OpenPicker(view, until.Token);

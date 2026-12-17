@@ -229,8 +229,11 @@ refuses an item before the reply, even after `turn/started`. In all eight
 |---|---|
 | `item/agentMessage/delta` | `Partial` |
 | `item/completed` for `agentMessage` or `reasoning` | `Text` or `Thought` respectively |
+| `turn/plan/updated` or a completed `plan` item | `Progress` with ordered steps and states or the completed plan text |
+| `turn/diff/updated` | `Progress` with the turn's latest patch |
 | `turn/completed` | `TurnEnded` for that turn. Map `completed` to `yielded`, `interrupted` to `interrupted` and `contextWindowExceeded` to `overflow`. Apply the limit rule below. Any other failure gives `providerFailed` naming the error. A malformed outcome gives `Malformed` and ends the accepted turn with its earlier definitive failure, including a usage limit, or `providerFailed` if none was reported. |
 
+Include reported paths for native file changes and image views on their proposed acts.
 Recognise `turn/moderationMetadata` by its exact method as in
 [Orca's notification list](https://github.com/stablyai/orca/blob/94436098b37/src/main/codex/app-server/codex-app-server-notification-schema.ts).
 Use the [0.177.4 schema](../../tests/Daoris.Driver.Codex.Tests/Schema/ServerNotification.json)

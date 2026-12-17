@@ -8,6 +8,8 @@ import { Feedback } from "../molecules/press.tsx";
 import { Sessions } from "../organisms/sessions.tsx";
 import { TitleStrip } from "../organisms/title-strip.tsx";
 import { AccountMenu } from "../organisms/account-menu.tsx";
+import { Inspector } from "../organisms/inspector.tsx";
+import { Sheet, Splitter } from "../atoms/sheet.tsx";
 import "./shell.css";
 
 function Notice({ role, children, action, onClick }: {
@@ -19,14 +21,23 @@ function Notice({ role, children, action, onClick }: {
   </Box>;
 }
 
-const small = typeof matchMedia === "undefined" ? undefined : matchMedia("(max-width: 44rem)");
 function watchSize(changed: () => void) {
-  small?.addEventListener("change", changed);
-  return () => small?.removeEventListener("change", changed);
+  window.addEventListener("resize", changed);
+  return () => window.removeEventListener("resize", changed);
 }
 
 export function Shell({ screen, store, children }: { screen: Screen; store: Store; children: ReactNode }) {
-  const narrow = useSyncExternalStore(watchSize, () => !!small?.matches, () => false);
+  const width = useSyncExternalStore(watchSize, () => window.innerWidth, () => 1180);
+  const [size, resize] = useState(400);
+  const session = screen.place.startsWith("session/") ? screen.rows.get(screen.place) : undefined;
+  const pane = session && store.pane();
+  const narrow = width <= 704 || !!pane && width < size + 280 + 736;
+  const overlay = !!pane && width < size + 352;
+  const prior = useRef<HTMLElement | null>(null);
+  const close = () => {
+    store.choosePane();
+    setFocus("inspection");
+  };
   const [wide, setWide] = useState(true);
   const [drawer, setDrawer] = useState(false);
   const shown = narrow ? drawer : wide;
@@ -55,13 +66,24 @@ export function Shell({ screen, store, children }: { screen: Screen; store: Stor
   useEffect(() => { if (!narrow) setDrawer(false); }, [narrow]);
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
+      if (event.isComposing || event.keyCode === 229) return;
+      if (session && !drawer && event.ctrlKey && event.shiftKey && event.key.toLowerCase() === "e") {
+        event.preventDefault();
+        if (event.repeat) return;
+        if (pane) close();
+        else {
+          prior.current = document.activeElement as HTMLElement;
+          store.choosePane({ tab: "file" });
+        }
+        return;
+      }
       if (!event.ctrlKey || event.key.toLowerCase() !== "k" || event.isComposing || event.keyCode === 229) return;
       event.preventDefault();
       if (!event.repeat) openSearch();
     }
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
-  }, [narrow]);
+  }, [narrow, session, pane, drawer, store]);
   const visit = async (next: string, target?: string) => {
     setDrawer(false);
     if (target === "brief" || target === "start") store.actions.edit("home", { task: false });
@@ -82,7 +104,11 @@ export function Shell({ screen, store, children }: { screen: Screen; store: Stor
     const area = main.current;
     if (!area) return;
     let element: HTMLElement | null = null;
-    if (focus === "return" && previous.current?.isConnected) element = previous.current;
+    if (focus === "inspection") {
+      element = prior.current?.isConnected ? prior.current : area.querySelector('[data-command="inspect"]');
+      prior.current = null;
+    }
+    else if (focus === "return" && previous.current?.isConnected) element = previous.current;
     else if (focus === "brief") element = area.querySelector("textarea");
     else if (focus === "settingsSearch") element = area.querySelector("input[type=search]");
     else if (focus === "origins") {
@@ -100,6 +126,7 @@ export function Shell({ screen, store, children }: { screen: Screen; store: Stor
       // Search can move focus onto a native button before Enter comes up.
       if (event.key === "Enter" && event.repeat) event.preventDefault();
       if (event.key === "Escape" && (drawer || search.current === event.target)) dismissSearch();
+      else if (event.key === "Escape" && pane && !event.defaultPrevented && !event.repeat) close();
     }}>
       <TitleStrip shown={shown} search={openSearch} updates={updates} visit={visit} toggle={() => {
         if (shown && narrow) dismissSearch();
@@ -119,7 +146,13 @@ export function Shell({ screen, store, children }: { screen: Screen; store: Stor
       <Box region="workspace">
         {shown && <Sessions screen={screen} actions={store.actions} visit={visit} search={search} />}
         {drawer && <Box region="backdrop" onPointerDown={dismissSearch} />}
-        <Box as="main" region="main" reference={main} tabIndex={-1} inert={drawer}>{children}</Box>
+        <Box as="main" region="main" reference={main} tabIndex={-1} inert={drawer || overlay}>{children}</Box>
+        {session && pane && !drawer && <>
+          {!overlay && <Splitter width={size} max={width - 352} resize={resize} />}
+          <Sheet width={size} overlay={overlay} close={close}>
+            <Inspector key={session.id} session={session} store={store} pane={pane} close={close} />
+          </Sheet>
+        </>}
       </Box>
       {!drawer && <AccountMenu store={store} manage={() => void visit("settings", "accounts")} />}
     </Box>

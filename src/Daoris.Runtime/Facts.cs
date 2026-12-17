@@ -29,6 +29,8 @@ public abstract record SessionFact(string Session)
     {
         /// <summary>Work's copy id. The session loses access at stop or kernel shutdown.</summary>
         public string? Lease { get; init; }
+        public string? FolderIdentity { get; init; }
+        public string? Task { get; init; }
         public bool ReadOnly { get; init; }
         public ImmutableArray<string> ReaderDoors { get; init; } = [];
         public string? AvoidFamily { get; init; }
@@ -67,6 +69,8 @@ public abstract record SessionFact(string Session)
     }
     /// <summary>A turn of the run started, its input the entry of that number.</summary>
     public sealed record TurnStarted(string Session, int Run, int Turn, int Input) : SessionFact(Session);
+    public sealed record Reported(string Session, int Run, int Turn, IReadOnlyList<PlanStep>? Steps = null,
+        string? Patch = null) : SessionFact(Session);
     public sealed record TurnRan(string Session, int Run, int Turn, Report.Ran Ran) : SessionFact(Session)
     {
         // Replay has the observation, without the driver's card.
@@ -92,7 +96,10 @@ public abstract record SessionFact(string Session)
     /// <summary>An act's intent: the act the run proposed, by its own id, of its class, on a door where it is a door's, with its input, and whether Daoris
     /// decides it or only saw it.</summary>
     public sealed record ActIntended(string Session, ActId Act, ActClass Class, string? Door, string Input, Catch Caught)
-        : SessionFact(Session);
+        : SessionFact(Session)
+    {
+        public IReadOnlyList<FileLocation>? Files { get; init; }
+    }
     /// <summary>An act's outcome: how it ended, and its result, the entry it becomes.</summary>
     public sealed record ActEnded(string Session, ActId Act, ActEnd End, Entry Result, long? Question = null) : SessionFact(Session)
     {
@@ -145,6 +152,7 @@ public abstract record SessionFact(string Session)
         [typeof(RunOpening)] = RuntimeProtocol.RunOpening,
         [typeof(RunOpened)] = RuntimeProtocol.RunOpened,
         [typeof(TurnStarted)] = RuntimeProtocol.TurnStarted,
+        [typeof(Reported)] = RuntimeProtocol.Reported,
         [typeof(TurnRan)] = RuntimeProtocol.TurnRan,
         [typeof(Used)] = RuntimeProtocol.Used,
         [typeof(AccountUsed)] = RuntimeProtocol.AccountUsed,

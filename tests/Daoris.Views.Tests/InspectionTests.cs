@@ -25,7 +25,8 @@ public sealed class InspectionTests
         var id = new ActId(1, 4, "write");
         Send(new ActIntended("s", id, ActClass.Write, null, "{}", Catch.Seen)
             { Files = [new("/work/copy/page.md", 31)] });
-        views.Open(new("session/s", Tail: 1));
+        var open = views.Open(new("session/s", Tail: 1));
+        Assert.Equal("page.md", open.Rows.Single(r => r.Kind == "act").Evidence.Intent!.Files!.Single().Path);
         var saved = views.Inspect("session/s")!;
         Assert.Equal("copy", saved.Source.Lease);
         Assert.Equal("Keep {枝}", saved.Source.Brief);
@@ -38,6 +39,22 @@ public sealed class InspectionTests
         Assert.Contains(outputs, a => a.Turn == 4 && a.Kept == "results/s/6.txt");
         Assert.Contains(outputs, a => a.Text == "delivered");
         Assert.Null(views.Inspect("session/other"));
+    }
+
+    [Fact]
+    public void A_file_newer_than_the_read_is_labelled_and_a_changed_output_list_cannot_continue_at_an_old_offset()
+    {
+        var (views, fold) = SnapshotTests.Watch();
+        var clock = DateTimeOffset.UnixEpoch;
+        Assert.Equal("inspect.newer", PaneView.Project(new(Modified: clock.AddSeconds(1)), clock).Warning?.Key);
+        Assert.Null(PaneView.Project(new(Modified: clock), clock).Warning);
+        fold(new Requested("s", "builder", new(), "/work", "build", null).ToMessage());
+        for (int i = 1; i <= 60; i++) fold(new Reported("s", 1, i, Patch: "patch " + i).ToMessage());
+        views.Open(new("session/s"));
+        var first = views.Inspect("session/s")!.Index(0).Index!;
+        Assert.NotNull(first.Next);
+        fold(new Reported("s", 1, 61, Patch: "latest").ToMessage());
+        Assert.Equal("views.stale", views.Inspect("session/s")!.Index(first.Next.Value, first.Stamp).Refusal?.Words.Key);
     }
 
     [Fact]
@@ -74,5 +91,8 @@ public sealed class InspectionTests
         Assert.Equal("inspect.changed", changed.Refusal?.Words.Key);
         await rig.Files.DeleteAsync(file, ct: ct);
         Assert.Equal("inspect.missing", (await Read(request)).Refusal?.Words.Key);
+        await rig.Files.WriteWholeAsync(file, Encoding.UTF8.GetBytes(text + "\nline two"), ct);
+        Assert.Equal("line two", (await Read(request with { Line = 2 })).Page!.Text);
+        Assert.Equal("inspect.line", (await Read(request with { Line = 3 })).Refusal?.Words.Key);
     }
 }

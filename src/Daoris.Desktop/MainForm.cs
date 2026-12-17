@@ -9,7 +9,8 @@ namespace Daoris.Desktop;
 
 /// <summary>The window: a web view on the page, joined to the app's IPC dispatcher and event bus by Shenora's bridge.
 /// The view is pinned to the page's own origin: a navigation
-/// or a frame that leaves it is cancelled and a new window is denied, so no other page holds the bridge. A failed renderer ends the app: the Host never runs behind
+/// away is cancelled. A preview frame can show an inline document. Web links open in the system browser.
+/// A failed renderer ends the app: the Host never runs behind
 /// a dead window.
 /// The frame is Shenora's frameless chrome: the page's title strip is the caption (it drags, maximizes and opens the system menu through Shenora's window commands),
 /// and the window paints the caption buttons itself in the room the strip reserves, so the maximize button is the system's and offers Snap Layouts.</summary>
@@ -109,8 +110,15 @@ sealed class MainForm : OptimizedForm
     void Pin(CoreWebView2 core, string origin)
     {
         core.NavigationStarting += (_, e) => e.Cancel |= !IsOwn(origin, e.Uri);
-        core.FrameNavigationStarting += (_, e) => e.Cancel |= !IsOwn(origin, e.Uri);
-        core.NewWindowRequested += (_, e) => e.Handled = true;   // handled and not opened: denied
+        core.FrameNavigationStarting += (_, e) => e.Cancel |= e.Uri != "about:srcdoc" && !IsOwn(origin, e.Uri);
+        core.NewWindowRequested += (_, e) =>
+        {
+            e.Handled = true;
+            if (!e.IsUserInitiated || !Uri.TryCreate(e.Uri, UriKind.Absolute, out var link) ||
+                link.Scheme is not ("http" or "https")) return;
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(link.AbsoluteUri) { UseShellExecute = true })?.Dispose(); }
+            catch (System.ComponentModel.Win32Exception error) { MessageBox.Show(this, error.Message, Text); }
+        };
         core.ProcessFailed += (_, _) => BeginInvoke(Close);
     }
 

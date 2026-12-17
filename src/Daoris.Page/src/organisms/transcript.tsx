@@ -11,7 +11,7 @@ import { Evidence } from "../molecules/evidence.tsx";
 import { DetailRow, Fold, Wait } from "../molecules/facts.tsx";
 import "./transcript.css";
 
-const Entry = memo(function Entry({ row }: { row: Row; language: typeof lang }) {
+const Entry = memo(function Entry({ row, store }: { row: Row; language: typeof lang; store: Store }) {
   const { entry, intent, end, action } = row.evidence;
   const state = label(row.state, end?.reason);
   const headline = <>
@@ -33,6 +33,13 @@ const Entry = memo(function Entry({ row }: { row: Row; language: typeof lang }) 
         <Fold summary={headline}>
           {thought && body}
           <Evidence row={row} />
+          {intent?.files?.map(({ path, line }) =>
+            <Button key={path} onClick={() => store.choosePane({ tab: "file", path, line, observation: row.evidence.seq })}>
+              {path}{line && "#" + line}
+            </Button>)}
+          {entry?.kept && <Button onClick={() => store.choosePane({ tab: "artifacts", path: String(row.evidence.seq) })}>
+            {ui("inspect.result")}
+          </Button>}
         </Fold>}
       {!thought && body}
     </DetailRow>
@@ -48,7 +55,7 @@ export function Transcript({ entries, detail, store, session }: { entries: Row[]
           {detail && <Paragraph tone="soft">{say(detail)}</Paragraph>}
           {entries.map(row => row.kind === "earlier" ?
             <Box region="earlier" key={row.id}><Button onClick={() => store.more(earlier)}>{say(row.words)}</Button></Box> :
-            <Entry key={row.id} row={row} language={lang} />)}
+            <Entry key={row.id} row={row} language={lang} store={store} />)}
         </Box>
       </Box>
       {behind && <Box region="jump" shadow="floating"><Button onClick={toFoot}>{ui("latestMessage")} ↓</Button></Box>}

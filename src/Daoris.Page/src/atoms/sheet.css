@@ -1,0 +1,5 @@
+.inspector { flex: none; display: flex; flex-direction: column; max-width: 100%; overflow: auto; overflow-wrap: anywhere; background: var(--page); border-inline-start: 1px solid var(--line); }
+.sheet-cover { position: absolute; inset: 0; background: var(--scrim); z-index: calc(var(--z-sheet) - 1); }
+.inspector.sheet { position: absolute; inset: 0 0 0 auto; z-index: var(--z-sheet); box-shadow: var(--shadow-sheet); }
+.splitter { flex: none; width: var(--space-2); margin-inline-end: calc(-1 * var(--space-2)); transform: translateX(-50%); cursor: col-resize; touch-action: none; z-index: var(--z-sticky); }
+.splitter:hover, .splitter:focus-visible { background: var(--accent-soft); border-inline-end: var(--size-edge) solid var(--accent); }

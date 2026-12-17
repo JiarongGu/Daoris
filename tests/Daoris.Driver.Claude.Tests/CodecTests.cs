@@ -44,6 +44,21 @@ public class CodecTests
     static readonly ActId B = new(2, 7, "b");
 
     [Fact]
+    public void A_completed_todo_list_reports_steps_without_losing_the_result_when_the_shape_is_unknown()
+    {
+        Reading Complete(string input)
+        {
+            var proposed = Codec.Read(Running, Recordings.Ask("q", "a", "TodoWrite", input).Wire);
+            return Codec.Read(proposed.State,
+                """{"type":"user","uuid":"done","message":{"content":[{"type":"tool_result","tool_use_id":"a","content":"saved"}]}}""");
+        }
+        var known = Complete("""{"todos":[{"content":"Check","status":"in_progress"}]}""");
+        Assert.Equal(new PlanStep("Check", "inProgress"), Assert.Single(Assert.Single(known.Reports.OfType<Progress>()).Steps!));
+        var unknown = Complete("""{"todos":[{"title":"Check"}]}""");
+        Assert.Equal(new ActDone(A, "saved"), Assert.Single(unknown.Reports));
+    }
+
+    [Fact]
     public void A_read_only_run_can_call_its_offered_status_door_but_no_unoffered_door()
     {
         var state = Running with { ReadOnly = true, Doors = Running.Doors.Add("status", DriverContract.Status()) };
@@ -183,7 +198,7 @@ public class CodecTests
         yield return ("unasked worktree", Running, [Broken(Tool, uses.Replace("Write", "EnterWorktree"))]);
         yield return ("isolated helper", Running, [Broken(Ask, ask.Replace("Write", "Task").Replace("\"file_path\":\"note\"", "\"isolation\":\"worktree\""))]);
         const string results = """{"type":"user","uuid":"done","message":{"content":[{"type":"tool_result","tool_use_id":"b","content":"found"},{"type":"tool_result","tool_use_id":"a","content":"written"}]}}""";
-        var write = new ActProposed(A, ActClass.Write, null, """{"file_path":"note"}""");
+        var write = new ActProposed(A, ActClass.Write, null, """{"file_path":"note"}""") { Files = [new("note")] };
         const string unstamped = """{"type":"result","subtype":"success","is_error":false}""";
         const string foreign = """{"type":"result","subtype":"success","is_error":false,"user_message_uuids":["job"]}""";
         yield return ("foreign input", Running, [
@@ -214,7 +229,7 @@ public class CodecTests
         yield return ("held and seen", Running, [
             new(Tool, uses),
             Bad(Inferred + Tool, """{"type":"assistant","parent_tool_use_id":"c","message":{"model":"child","content":[{"type":"tool_use","id":"b","name":"Read","input":{}}]}}"""),
-            new(Inferred + Ask, moved, write with { Input = """{"file_path":"elsewhere"}""" })
+            new(Inferred + Ask, moved, write with { Input = """{"file_path":"elsewhere"}""", Files = [new("elsewhere")] })
                 { Check = read => Assert.Equal("elsewhere", read.State.Turn!.Open["a"].Input.GetProperty("file_path").GetString()) },
             new(Done, results, new ActProposed(B, ActClass.Read, null, "{}"), new ActDone(B, "found"), new ActDone(A, "written"))
                 { Check = read => { Assert.Empty(read.State.Turn!.Open); Assert.Empty(read.State.Pending); } },
@@ -402,7 +417,13 @@ public class CodecTests
         foreach (var line in lines)
         {
             var read = Codec.Read(state, line.Wire);
-            Assert.True(line.Expected.SequenceEqual(read.Reports),
+            static bool Matches(Report? expected, Report? actual) => (expected, actual) switch
+            {
+                (ActProposed a, ActProposed b) when a.Files is not null && b.Files is not null =>
+                    a.Files.SequenceEqual(b.Files) && a == b with { Files = a.Files },
+                _ => expected == actual,
+            };
+            Assert.True(line.Expected.SequenceEqual(read.Reports, EqualityComparer<Report>.Create(Matches)),
                 $"{line.Source} gave [{string.Join<Report>(", ", read.Reports)}], expected [{string.Join<Report>(", ", line.Expected)}]");
             line.Check?.Invoke(read);
             if (read.Reports is [Malformed] && read.Request == null) Assert.Equal(state, read.State);

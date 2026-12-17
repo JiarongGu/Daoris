@@ -56,7 +56,8 @@ Only `session.state` changes its state. `Resident` separately says whether it ho
    parse as [Hal's `FilePath`](37-platform.md). The start request's sequence is the session id. The starter
    can later read the result by that id. The wiring supplies Hal's path parser and folder comparer at open.
    `session.requested` records Hal's resolved folder when available, otherwise the trimmed folder in Hal's printed form, separately
-   from the place that selects configuration. Every run opens in that recorded
+   from the place that selects configuration. Keep the directory identity when Hal supplies it,
+   and Work's task id beside a copy lease. Every run opens in that recorded
    folder, including after replay. `SessionTable` folds one writer per folder using the
    same platform comparison on replay and live requests. A start or resume reserves it before committing, then the facts hold it
    through queueing, parking, moves and closing. A refused attempt releases its reservation.
@@ -411,10 +412,11 @@ Quota, limits, provider compaction and diagnostics belong to the run.
   | `Ready(mark, tree?, seeded, windowsSandbox?)` | The opening with its mark, launched tree, seed confirmation and effective Windows sandbox level where applicable |
   | `Ran(turn, provider, account, model, effort)` | Each observation in `turn.ran` selects the reported work model without changing any measurement. A driver declaring `ReportsFullTier` replaces the model and effort together, even when a field becomes unknown. Other drivers can supply one field at a time. The fact carries this distinction through replay. |
   | `Partial(turn, part)`, `Text(turn, said, tokens?)`, `Thought(turn, content, tokens?)` | Live text to the stream, completed texts and thoughts to entries by the agent |
+  | `Progress(turn, steps?, patch?)` | `turn.reported` replaces the reported plan or that turn's patch. An omitted field leaves the previous value alone. |
   | `SayTaken(entry)` | `context.taken` |
   | `SayNotTaken(entry)` | `context.deferred` for an open offer |
   | [Open offer deadline](#mid-turn-offers) | `context.unconfirmed` |
-  | `ActProposed`, `ActDone` | The intent and the provider's own outcome |
+  | `ActProposed`, `ActDone` | The intent with any reported paths and lines, and the provider's own outcome |
   | `Usage(turn, input, output)` | `turn.usage` with the turn's totals so far, excluding cache tokens |
   | `Quota(status, resets?, overage?, utilization?, window?, blocks)` | `account.usage` with the run's account, reading and driver's verdict on whether the window blocks use |
   | `Fill(turn, tokens, window, model)` | `context.fill` with the measured model, live count and capacity. Only the selected work model's count applies to its run and cast. A move, a close, compaction or a turn ending without a fresh fill for that model retires the live count and keeps the capacity. |
@@ -423,6 +425,11 @@ Quota, limits, provider compaction and diagnostics belong to the run.
   | `Malformed(raw)` | `run.malformed` keeps the line whole |
   | `TurnEnded(turn, reason, detail?)` | The end of this turn alone, including a provider failure |
   | `RunEnded(reason, exit?, last lines)` | The owner keeps the evidence until settlement writes `run.closed`. Only a death spends a retry |
+
+[SessionOutputs](../../src/Daoris.Runtime/SessionOutputs.cs) folds the session record for
+inspection. It keeps the last reported plan and each turn's latest patch alongside completed
+action results, their file locations and hand-backs. Each carries its source sequence and
+time. The model window can drop an entry while its recorded evidence remains readable.
 
 ## On the bus
 
@@ -435,7 +442,7 @@ use `@1`. The planned `session.move` and `runtime.drain` currently receive a ref
 | `session.start`, `resume`, `stop`, `interrupt`, `limit`, `move`, `context` | the window or sessions through doors | the runtime takes |
 | `session.say` | the window or a permitted bus caller. No agent door | the runtime takes |
 | `runtime.drain` | the updater | the runtime takes |
-| `session.requested`, `opened`, `state`, `closed`, `stream`, `asked`, `answered`, `run.opening`, `opened`, `waiting`, `closed`, `malformed`, `turn.started`, `ran`, `usage`, `ended` | the runtime | the window watches and the runtime folds |
+| `session.requested`, `opened`, `state`, `closed`, `stream`, `asked`, `answered`, `run.opening`, `opened`, `waiting`, `closed`, `malformed`, `turn.started`, `reported`, `ran`, `usage`, `ended` | the runtime | the window watches and the runtime folds |
 | `context.taken`, `context.deferred`, `context.unconfirmed` | the runtime settles [mid-turn offers](#mid-turn-offers) | the window watches and the runtime folds |
 | `context.entry`, `fill`, `compacted`, `trimmed`, `act.intent`, `outcome`, `cutoff`, `account.limited`, `account.usage` | the runtime | the same |
 | `act.<door>` (a request), `act.own.<class>` | the session's consumer | the service takes door requests and the window watches both kinds |

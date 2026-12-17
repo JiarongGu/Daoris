@@ -102,6 +102,18 @@ public sealed class MarkRefusedException : Exception;
 
 /// <summary>An act's run, turn and the driver's id within that turn. The driver may reuse the id in another turn.</summary>
 public sealed record ActId(int Run, int Turn, string Id);
+public sealed record PlanStep(string Text, string? Status = null);
+public sealed record FileLocation(string Path, int? Line = null)
+{
+    public FileLocation RelativeTo(string folder)
+    {
+        var prefix = folder.TrimEnd('/') + "/";
+        var path = Path.Replace('\\', '/');
+        if (path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) path = path[prefix.Length..];
+        if (path.StartsWith("./", StringComparison.Ordinal)) path = path[2..];
+        return this with { Path = path };
+    }
+}
 
 /// <summary>The operation paired with its result or cut-off note. Only a result has a known end.</summary>
 public sealed record Call(ActClass Class, string? Door, string Input, ActEnd? End);
@@ -158,7 +170,11 @@ public abstract record Report
     public sealed record Thought(int Turn, string Content, int? Tokens = null) : ForTurn(Turn);
     public sealed record SayTaken(int Entry) : Report;
     public sealed record SayNotTaken(int Entry) : Report;
-    public sealed record ActProposed(ActId Act, ActClass Class, string? Door, string Input) : ForAct(Act);
+    public sealed record Progress(int Turn, IReadOnlyList<PlanStep>? Steps = null, string? Patch = null) : ForTurn(Turn);
+    public sealed record ActProposed(ActId Act, ActClass Class, string? Door, string Input) : ForAct(Act)
+    {
+        public IReadOnlyList<FileLocation>? Files { get; init; }
+    }
     public sealed record ActDone(ActId Act, string Result, int? Tokens = null) : ForAct(Act);
     /// <summary>Turn totals so far. Cache reads and writes are not counted yet.</summary>
     public sealed record Usage(int Turn, long Input, long Output) : ForTurn(Turn);

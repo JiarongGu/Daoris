@@ -307,6 +307,30 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     fill: 127, limit, waiting: [], entries: [{ n: 2, source: "brief", words: { key: "views.entry.brief" }, text: active.text!, size: 17 }],
   }), async ({ row, version, verb, payload }): Promise<PressReply> => {
     const ok = { retryable: false };
+    if (verb === "inspect" && row.startsWith("session/")) {
+      const { mode, path } = payload as { mode: string; path: string };
+      if (state === "inspect-changed") return { ...ok, refusal: { words: { key: "inspect.changed" } } };
+      const text = "# Garden calendar\n\n## Autumn\n\nPlant bulbs in March.\nCheck the greenhouse log.\n";
+      const patch = "@@ -2,3 +2,3 @@\n ## Autumn\n-Plant bulbs in April.\n+Plant bulbs in March.\n Check the greenhouse log.";
+      if (mode === "index") return { ...ok, index: {
+        stamp: "3/7",
+        steps: [{ text: "Check the planting dates", status: "completed" }, { text: "Update the calendar", status: "inProgress" }],
+        tasks: [{ id: "task/2", title: "Review the changes", depth: 0, state: { key: "views.task.working" } }],
+        artifacts: [
+          { seq: 7, turn: 2, at, kind: "handBack", text: "Dates corrected." },
+          { seq: 6, turn: 2, at, kind: "patch", text: patch },
+          { seq: 5, turn: 1, at, kind: "output", path: "calendar.md", line: 3 },
+        ],
+      } };
+      if (mode === "artifact") return { ...ok, page: { text: path === "6" ? patch : "Dates corrected." } };
+      if (path === "missing.md") return { ...ok, refusal: { words: { key: "inspect.missing" } } };
+      const diff = mode === "changes" || mode === "committed";
+      return { ...ok, readAt: held, page: {
+        ...(diff ? { base: earlier.commit, head: pin.head, candidate: pin.commit, destination: "main" } : {}),
+        ...(!path ? { items: [{ path: "calendar.md", folder: false, untracked: false }] } :
+          diff ? { text: patch } : { text, modified: at, bytes: text.length }),
+      } };
+    }
     if (verb === "impact") return { ...ok, impact: { affected: ["garden", "seeds"], coverage: { key: "map.analysed" } } };
     if (verb === "record") {
       const cursor = (payload as { cursor?: string }).cursor;

@@ -35,6 +35,12 @@ sealed class Programs(RecordWrites writes, string? path, ChannelReader<Message>?
     public Task ListAsync(string folder, string commit, Action<string> entry, CancellationToken ct) =>
         Invoke("git", folder, ["ls-tree", "-r", "-z", "--full-tree", commit], ct, entry: entry);
 
+    public Task PathsAsync(string folder, string[] args, Action<string> entry, CancellationToken ct) =>
+        Invoke("git", folder, args, ct, entry: entry, browsing: true);
+
+    public Task PatchAsync(string folder, string[] args, Action<ReadOnlyMemory<byte>> chunk, CancellationToken ct) =>
+        Invoke("git", folder, args, ct, predicate: args.Contains("--no-index"), chunk: chunk, browsing: true);
+
     public async Task<bool> Matches(string folder, CancellationToken ct, params string[] args) =>
         (await Invoke("git", folder, args, ct, predicate: true)).Code == 0;
 
@@ -50,7 +56,8 @@ sealed class Programs(RecordWrites writes, string? path, ChannelReader<Message>?
     public Task Setup(string folder, string[] argv, CancellationToken ct) => Invoke(argv[0], folder, argv[1..], ct, setup: true);
 
     async Task<(int Code, string Output)> Invoke(string program, string cwd, string[] arguments, CancellationToken ct,
-        bool predicate = false, string? index = null, bool setup = false, string? input = null, Action<string>? entry = null)
+        bool predicate = false, string? index = null, bool setup = false, string? input = null, Action<string>? entry = null,
+        Action<ReadOnlyMemory<byte>>? chunk = null, bool browsing = false)
     {
         ct.ThrowIfCancellationRequested();
         if (environment is null)
@@ -64,6 +71,7 @@ sealed class Programs(RecordWrites writes, string? path, ChannelReader<Message>?
             ["GIT_TERMINAL_PROMPT"] = "0", ["GIT_NO_LAZY_FETCH"] = "1",
         };
         if (index is not null) env["GIT_INDEX_FILE"] = index;
+        if (browsing) env["GIT_LITERAL_PATHSPECS"] = "1";
         var blob = !setup && arguments[0] == "cat-file";
         if (!setup)
         {
@@ -85,9 +93,9 @@ sealed class Programs(RecordWrites writes, string? path, ChannelReader<Message>?
             try { if (input is not null) await streams.Input.WriteAsync(Encoding.UTF8.GetBytes(input), ct); }
             finally { streams.Input.Close(); }
         }
-        int? limit = exits is null ? null : entry is not null ? 32 << 20 : blob ? 4 << 20 : 64 << 10;
-        var output = Drain(streams.Output, ct, limit, entry);
-        var error = Drain(streams.Error, ct, exits is null ? null : 64 << 10);
+        int? limit = browsing || entry is not null ? 32 << 20 : exits is null ? null : blob ? 4 << 20 : 64 << 10;
+        var output = Drain(streams.Output, ct, limit, entry, chunk);
+        var error = Drain(streams.Error, ct, exits is null && !browsing ? null : 64 << 10);
         var exit = Exit(start.Tree, settlement.Token);
         await Task.WhenAll(output, error, exit, Supply());
         ct.ThrowIfCancellationRequested();
@@ -101,7 +109,8 @@ sealed class Programs(RecordWrites writes, string? path, ChannelReader<Message>?
 
     // A scan reads one bounded blob or one NUL-delimited tree entry at a time.
     // Finish the pipe even after a bad entry so the program can report its exit.
-    static async Task<string> Drain(Stream stream, CancellationToken ct, int? limit, Action<string>? entry = null)
+    static async Task<string> Drain(Stream stream, CancellationToken ct, int? limit, Action<string>? entry = null,
+        Action<ReadOnlyMemory<byte>>? chunk = null)
     {
         if (limit is not { } remaining)
         {
@@ -118,6 +127,7 @@ sealed class Programs(RecordWrites writes, string? path, ChannelReader<Message>?
             {
                 remaining -= count;
                 if (remaining < 0) throw new InvalidDataException("Git output exceeded the scan size limit.");
+                if (chunk is not null) { chunk(buffer.AsMemory(0, count)); continue; }
                 int from = 0;
                 while (entry is not null && Array.IndexOf(buffer, (byte)0, from, count - from) is >= 0 and var end)
                 {

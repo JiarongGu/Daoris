@@ -11,7 +11,9 @@ export type Screen = {
 };
 
 type Anchor = (open: () => Promise<boolean>) => Promise<boolean>;
-export type Reading = { row?: string; top?: number; tail?: number };
+export type Pane = { tab: "file" | "changes" | "plan" | "artifacts" | "preview"; path?: string; line?: number;
+  observation?: number; committed?: boolean };
+export type Reading = { row?: string; top?: number; tail?: number; pane?: Pane };
 
 /// The receiving end of OPEN and CHANGE. Keep the last complete picture on screen
 /// while a new tail loads. Record positions version rows, not deliveries.
@@ -31,6 +33,11 @@ export class Store {
   readonly actions: Actions;
   readonly editor: ReturnType<typeof settingsEditor>;
   private readings = new Map<string, Reading>();
+  pane() { return this.reading(this.screen.place).pane; }
+  choosePane(pane?: Pane) {
+    this.reading(this.screen.place).pane = pane;
+    this.show({});
+  }
   reading(place: string) {
     if (!this.readings.has(place)) this.readings.set(place, {});
     return this.readings.get(place)!;

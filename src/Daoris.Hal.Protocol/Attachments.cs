@@ -27,10 +27,13 @@ public interface ILease : IDisposable
     /// <summary>None where nothing is.</summary>
     ValueTask<byte[]?> ReadAsync(string path, CancellationToken ct = default);
 
+    /// <summary>Read at most the supplied buffer from a byte offset. Zero at EOF.</summary>
+    ValueTask<int> ReadRangeAsync(string path, long offset, Memory<byte> buffer, CancellationToken ct = default);
+
     ValueTask<FileEntry?> StatAsync(string path);
 
     /// <summary>What the folder named holds, each path under the lease's folder.</summary>
-    ValueTask<IReadOnlyList<(string Path, FileEntry Entry)>> ListAsync(string path = "");
+    ValueTask<IReadOnlyList<(string Path, FileEntry Entry)>> ListAsync(string path = "", int most = int.MaxValue);
 
     ValueTask WriteWholeAsync(string path, ReadOnlyMemory<byte> content, CancellationToken ct = default);
 

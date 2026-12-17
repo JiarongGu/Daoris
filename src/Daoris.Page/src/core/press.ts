@@ -169,6 +169,15 @@ export class Actions {
     return this.invoke({ row: "home", verb: "impact", operationId: crypto.randomUUID(), version, payload });
   }
 
+  inspect(session: Row, payload: unknown) {
+    return this.invoke({ row: session.id, verb: "inspect", operationId: crypto.randomUUID(), version: session.version, payload })
+      .catch(error => failedPress("inspect", error));
+  }
+
+  sendLines(session: Row, path: string, lines: string) {
+    return this.run(session.id, session.version, "send", { text: path + "\n" + lines });
+  }
+
   openTask(version: number, staff: boolean) {
     const draft = this.draft("home");
     const filter = this.draft("board");
@@ -275,7 +284,7 @@ export class Actions {
       for (const op of this.operations.values())
         if (op.request.row === row && op.request.verb !== "record" && definite(op.reply)) this.replace(op);
     } else if (verb === "resume" || verb === "stop") this.replace(this.operation(row, verb === "resume" ? "stop" : "resume"));
-    const draft = this.draft(row);
+    const draft = verb === "send" && payload ? { text: (payload as Draft).text } : this.draft(row);
     const request = { row, version, verb, payload: payload ?? (["start", "send", "preview"].includes(verb) ? draft : undefined),
       operationId: crypto.randomUUID() };
     const op = { request, draft, settled, lifetime };

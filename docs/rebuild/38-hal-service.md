@@ -273,7 +273,8 @@ start hands streams; Hal holds each in section 6's table under its opener, so ea
     `NotFound`, a file `Taken`.
 - **The uses.** A write lease can also create a temporary file exclusively with `TryHoldAsync`. An occupied path
   returns no hold. Readers can identify the owner until the caller disposes the hold and removes its file.
-  A lease reads whole files.
+  A lease reads whole files or fills a caller's buffer from a byte offset with `ReadRangeAsync`.
+  A listing can stop after a caller-supplied number of entries.
   It looks at and lists, and under `write` writes whole files and makes folders, each at a path
   relative to its folder (empty: the folder) joined by the platform's path, which refuses a rooted path and `..`: no
   use names a place outside. A use is its holder's own call into the platform: no handle, no row, no clock, beside the
@@ -297,7 +298,7 @@ start hands streams; Hal holds each in section 6's table under its opener, so ea
   - An ended lease refuses every later use, while a use in flight finishes; an ended watch's changes finish.
   - As a start: held before the answer, its end told only once the open's answer was accepted, so the record holds the
     done before the end; one whose answer reached no one is forgotten untold.
-- **Left out:** ending another's lease by name (when configuration changes a rule), expiry and renewal, streamed content,
+- **Left out:** ending another's lease by name (when configuration changes a rule), expiry and renewal, streamed writes,
   moves and deletes under a lease, links in a leased folder that lead out, and anything across a restart (a holder opens
   again).
 

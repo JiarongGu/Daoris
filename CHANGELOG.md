@@ -7,6 +7,11 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- Open a session's right-hand pane with Ctrl+Shift+E. Browse files and previews, compare
+  changes with the copy's base, send selected lines and follow plans and artifacts by turn.
+  The pane flags missing or changed evidence. Record version 26 requires a fresh home or
+  purging an incompatible one before use.
+
 - Hal now reports a withdrawn program start's rejected tree as missing throughout cleanup.
   A stop or kill during release could previously report that a group had ended.
 

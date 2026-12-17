@@ -104,7 +104,8 @@ public sealed record Refusal(Words Words, string? Text = null);
 public sealed record PressReply(Refusal? Refusal = null, Words? Outcome = null, long? Sequence = null,
     string? Session = null, string? Folder = null, RolePreview? Preview = null, bool Retryable = false,
     SettingsView? Settings = null, bool? InForce = null, IReadOnlyList<Runtime.CastVerdict>? Casting = null,
-    string? TaskId = null, InheritedChecks? Inherited = null, BoardPage? History = null, DraftImpact? Impact = null)
+    string? TaskId = null, InheritedChecks? Inherited = null, BoardPage? History = null, DraftImpact? Impact = null,
+    PaneIndex? Index = null, Copies.CopyPage? Page = null, Words? Warning = null, DateTimeOffset? ReadAt = null)
 {
     public static PressReply Denied(string key, string? text = null, bool retryable = false) =>
         new(Refusal: new(new(key), text), Retryable: retryable);

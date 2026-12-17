@@ -44,15 +44,19 @@ export interface PressReply {
   history?: BoardPage;
   impact?: DraftImpact;
   inForce?: boolean;
+  index?: PaneIndex;
   inherited?: InheritedChecks;
   outcome?: Words;
+  page?: CopyPage;
   preview?: RolePreview;
+  readAt?: string;
   refusal?: Refusal;
   retryable: boolean;
   sequence?: number;
   session?: string;
   settings?: SettingsView;
   taskId?: string;
+  warning?: Words;
 }
 
 export interface Refusal {
@@ -113,6 +117,14 @@ export interface DraftImpact {
   failure?: string;
 }
 
+export interface PaneIndex {
+  artifacts: SessionArtifact[];
+  next?: number;
+  stamp: string;
+  steps: PlanStep[];
+  tasks: PlanTask[];
+}
+
 export interface InheritedChecks {
   checks: Check[];
   head: string;
@@ -121,6 +133,22 @@ export interface InheritedChecks {
 export interface Words {
   args?: Record<string, string>;
   key: string;
+}
+
+export interface CopyPage {
+  base?: string;
+  bytes?: number;
+  candidate?: string;
+  destination?: string;
+  head?: string;
+  image?: string;
+  issue?: string;
+  items?: CopyItem[];
+  modified?: string;
+  next?: number;
+  reason?: string;
+  stamp?: string;
+  text?: string;
 }
 
 export interface RolePreview {
@@ -246,12 +274,44 @@ export interface BoardEvent {
   waitingFor?: string[];
 }
 
+export interface SessionArtifact {
+  at: string;
+  kept?: string;
+  kind: string;
+  line?: number;
+  notKept?: string;
+  path?: string;
+  seq: number;
+  text?: string;
+  turn: number;
+}
+
+export interface PlanStep {
+  status?: string;
+  text: string;
+}
+
+export interface PlanTask {
+  depth: number;
+  id: string;
+  state: Words;
+  title: string;
+  wait?: Words;
+}
+
 export interface Check {
   minutes: number;
   name: string;
   role?: string;
   run?: string;
   scope?: string;
+}
+
+export interface CopyItem {
+  bytes?: number;
+  folder: boolean;
+  path: string;
+  untracked: boolean;
 }
 
 export interface Cast {
@@ -726,6 +786,7 @@ export interface ActIntended {
   caught: Catch;
   class: ActClass;
   door?: string;
+  files?: FileLocation[];
   input: string;
   session: string;
 }
@@ -784,6 +845,7 @@ export interface Requested {
   avoidFamily?: string;
   brief: string;
   folder: string;
+  folderIdentity?: string;
   lease?: string;
   onLimit?: LimitStep[];
   parent?: Parent;
@@ -792,6 +854,7 @@ export interface Requested {
   readerDoors: string[];
   role: string;
   session: string;
+  task?: string;
 }
 
 export interface Trimmed {
@@ -970,6 +1033,11 @@ export interface Fill {
 export type Catch = "decided" | "seen" | "unseen";
 
 export type ActClass = "read" | "write" | "run" | "fetch" | "door" | "helper" | "other";
+
+export interface FileLocation {
+  line?: number;
+  path: string;
+}
 
 export type LimitStep = "account" | "agent" | "wait" | "stop";
 

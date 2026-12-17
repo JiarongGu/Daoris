@@ -44,10 +44,7 @@ sealed class Worktrees(Programs programs, RecordWrites writes)
 
     public async Task CheckAsync(CopyLease copy, string identity, CancellationToken ct, bool reading = false)
     {
-        await VerifyAsync(copy, identity, ct);
-        if (await programs.Git(copy.Path, ct, "rev-parse", "--abbrev-ref", "HEAD") != (copy.Branch ?? "HEAD"))
-            throw new IOException("The checkout switched to a different branch");
-        if (await programs.Git(copy.Path, ct, "rev-parse", "HEAD") != copy.Commit)
+        if (await CheckoutAsync(copy, identity, ct) != copy.Commit)
             throw new IOException("The checkout moved from the requested commit");
         if (copy.Branch is null)
         {
@@ -55,6 +52,14 @@ sealed class Worktrees(Programs programs, RecordWrites writes)
             if ((await Status(copy.Path, reading ? "all" : "no", ct)).Length != 0)
                 throw new IOException($"Files changed in proof candidate {copy.Commit}");
         }
+    }
+
+    public async Task<string> CheckoutAsync(CopyLease copy, string identity, CancellationToken ct)
+    {
+        await VerifyAsync(copy, identity, ct);
+        if (await programs.Git(copy.Path, ct, "rev-parse", "--abbrev-ref", "HEAD") != (copy.Branch ?? "HEAD"))
+            throw new IOException("The checkout switched to a different branch");
+        return await programs.Git(copy.Path, ct, "rev-parse", "HEAD");
     }
 
     async Task<FileEntry?> Stat(string path, CancellationToken ct)

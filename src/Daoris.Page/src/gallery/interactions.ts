@@ -5,12 +5,43 @@ export const frame = () => new Promise<void>(done => requestAnimationFrame(() =>
 
 // Run in the browser after saving the still. Capture and its test share this list.
 export const checks = {
+  "inspect-changes": inspect,
   board, "task-split": split, "task-steer": steer, "task-open": openTask,
   "task-timeline": timeline, "task-proposal": proposal, "task-output": output,
   navigation, settings, "settings-accounts": accounts, "settings-permissions": permissions,
   refused: () => draft(false), ask: () => draft(true),
   history: () => history(false), restart: () => history(true),
 };
+
+async function inspect() {
+  const draft = document.querySelector<HTMLTextAreaElement>("[data-region=dock] textarea")!;
+  const split = document.querySelector<HTMLElement>('[role="separator"]');
+  if (split) {
+    split.focus();
+    const width = split.ariaValueNow;
+    await key("ArrowRight");
+    if (width === split.ariaValueNow) throw Error("The splitter did not move");
+  } else if (!document.querySelector('main[inert]') || !document.querySelector('[role="dialog"]'))
+    throw Error("Missing inspection sheet");
+  const box = document.querySelector<HTMLInputElement>(".addition input")!;
+  await click(box);
+  await click(button(ui("inspect.send")));
+  if (!draft.value.includes("greenhouse")) throw Error("Sending the selection cleared the draft");
+  await click(button(ui("inspect.plan")));
+  if (!document.querySelector("#inspector")?.textContent.includes("Update the calendar")) throw Error("Missing plan");
+  await key("Escape", true);
+  if (!document.querySelector("#inspector")) throw Error("Composition closed the pane");
+  await key("Escape");
+  if (document.querySelector("#inspector") || document.activeElement !== button(ui("inspect.open")))
+    throw Error("Close did not restore focus");
+  draft.focus();
+  draft.dispatchEvent(new KeyboardEvent("keydown", { key: "e", ctrlKey: true, shiftKey: true, bubbles: true }));
+  await frame();
+  await frame();
+  if (!document.querySelector("#inspector")?.textContent.includes("calendar.md")) throw Error("Did not open the file list");
+  await key("Escape");
+  if (document.activeElement !== draft) throw Error("Lost the composer");
+}
 
 async function timeline() {
   const list = document.querySelector("[data-region=board] details[open] [data-region=timeline]")!;

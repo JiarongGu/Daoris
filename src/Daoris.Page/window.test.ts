@@ -47,6 +47,25 @@ const status: WindowStatus = { stream: 1, revision: 1, ready: true, asks: [
 ] };
 const context = async () => ({ entries: [], waiting: [], fill: 0 });
 
+test("the session keeps one pane through visits and sending a selection preserves the draft", async () => {
+  const sent: PressRequest[] = [];
+  const store = new Store(async request => ({ status, snapshot: { place: request.place, seq: 1, rows: [session, list] } }),
+    f => f(), context, async press => { sent.push(press); return { retryable: false }; });
+  await store.open({ place: id });
+  store.actions.edit(id, { text: "unfinished" });
+  store.choosePane({ tab: "file", path: "a.md" });
+  store.choosePane({ tab: "changes", path: "a.md" });
+  const markup = () => renderToStaticMarkup(createElement(Window, { store }));
+  assert.equal(markup().match(/role="tabpanel"/g)?.length, 1);
+  await store.open({ place: "home" });
+  assert.equal(store.pane(), undefined);
+  await store.open({ place: id });
+  assert.equal(store.pane()?.tab, "changes");
+  await store.actions.sendLines(session, "a.md", "+changed");
+  assert.deepEqual(sent.at(-1)?.payload, { text: "a.md\n+changed" });
+  assert.equal(store.actions.draft(id).text, "unfinished");
+});
+
 test("opening and staffing use separate keys and a refused claim leaves the opened task available", async () => {
   const calls: PressRequest[] = [];
   const actions = new Actions(async request => {

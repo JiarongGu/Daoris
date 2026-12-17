@@ -349,6 +349,37 @@ The [gallery](../../src/Daoris.Page/src/gallery/frames.ts) includes `task-output
 `task-landing` and `task-proposal`. Exercise output focus, Map evidence, history controls and
 proposal links in [interactions](../../src/Daoris.Page/src/gallery/interactions.ts).
 
+### Session inspection (slice 7)
+
+Use **Inspect** or Ctrl+Shift+E in a session. One [pane](../../src/Daoris.Page/src/organisms/inspector.tsx)
+opens on the right. Choose Files, Changes, Plan, Artifacts or Preview with the same tabs as
+Settings. Switching sessions remembers the choice and path for each visit in this window.
+Escape, the close button or the shortcut closes it. Return to the control that held focus
+before the shortcut, falling back to Inspect. Ignore composing keys and held shortcuts.
+
+| Piece | Behaviour |
+|---|---|
+| [Splitter and sheet](../../src/Daoris.Page/src/atoms/sheet.tsx) | Start at 400px. Drag the separator or use Left and Right in 16px steps. Home and End reach the 280px minimum and the available maximum. Move the sidebar into its drawer first. Below 320px of reading space plus padding, cover the session with a sheet. Focus the selected tab, wrap Tab inside the sheet and dismiss on the backdrop. Keep the composer mounted with its draft, queue and transcript anchor. Use the existing compact controls without motion. |
+| Files | Open a folder, move up, enter a relative path or follow an action's path and line. Show the snapshot time, modification time and byte count. Distinguish an empty folder, empty file, absent line, missing source, link and unsupported format. |
+| [Diff](../../src/Daoris.Page/src/atoms/diff.tsx) | Choose all changes or committed only. Show the base, candidate, destination and its head when known. Mark untracked paths. Open a path for the unified patch or go to its file. Preserve hunk headers, whitespace and addition and deletion signs. When Send is available, toggle lines with Space and send their path and text as one message. Keep any draft. |
+| Plan | Put the session brief beside the task and its children in split order. Show waits and link to the board. Display the latest reported steps in order, with their states. Say when none were reported. |
+| Artifacts | Group reported locations, action results, patches and hand-backs by turn. Open a result by its recorded sequence or a file by its location. Distinguish a failed save from a result that has since disappeared. |
+| [Preview](../../src/Daoris.Page/src/atoms/document.tsx) | Show text and Markdown headings, static single-page HTML in a sandbox, and PNG, JPEG, WebP and GIF up to 2 MiB. Show longer HTML as source. Follow an HTTP or HTTPS link in the system browser. |
+
+[Copies](49-layer-5.md#copies) supplies snapshots on demand. Show loading while changing pages.
+Keep focus on the paging controls and use saved offsets for Previous. Check the source version
+on continuation and on window focus. Replace missing or changed evidence with an explanation
+and offer a fresh read. Warn when a file is newer than the session's recorded read or when
+the session has advanced. Ignore replies for a pane or session that has since closed.
+
+The [runtime](41-runtime.md) supplies reports even outside the displayed transcript tail.
+Views indexes 50 artifacts per page with short excerpts. Open recorded text in pages of
+up to 65,536 UTF-16 units and retained files through a read lease. A changed index requires
+a fresh first page. The [gallery](../../src/Daoris.Page/src/gallery/frames.ts) includes
+`inspect-file`, `inspect-changes`, `inspect-plan`, `inspect-artifacts`, `inspect-preview`
+and `inspect-changed`. Exercise the sheet, splitter, draft, selection and focus in
+[interactions](../../src/Daoris.Page/src/gallery/interactions.ts).
+
 ## 5. Slices
 
 Write failing Views model tests first throughout. Unit tests use in-memory stand-ins. Main-window
@@ -363,7 +394,7 @@ the real run in slice 10. No suite starts it.
 | 4 | [Edit permissions and inspect history](#permissions-and-history-slice-4) | Wildcard requests, stale receipts and grant reversal |
 | 5 | [Open, staff, split, wait and steer tasks](#task-controls-slice-5) | Cycles, partial staffing and subtree races |
 | 6 | [Inspect checks, fixes, landings and retrospectives](#delivery-evidence-slice-6) | Candidate replacement, drift, referrals and cursor continuation |
-| 7 | Inspect files, changes, plans, artifacts and previews | Missing evidence and changed checkouts |
+| 7 | [Inspect files, changes, plans, artifacts and previews](#session-inspection-slice-7) | Missing evidence and changed checkouts |
 | 8 | Run commands and inspect machine, costs and limits | Shutdown, missing readings and shared resets |
 | 9 | Operate headlessly | The same journeys over console input, restart and replay |
 | 10 | Complete a real repository change with a real provider from sign-in through another-family review and proven landing | The person-started layer-end check, both languages and themes |

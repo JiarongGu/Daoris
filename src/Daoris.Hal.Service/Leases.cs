@@ -112,11 +112,20 @@ sealed class Leases(IFiles files, Table table)
 
         public ValueTask<byte[]?> ReadAsync(string path, CancellationToken ct = default) => Use(path, false, at => files.ReadAsync(at, ct));
 
+        public ValueTask<int> ReadRangeAsync(string path, long offset, Memory<byte> buffer, CancellationToken ct = default) =>
+            Use(path, false, async at =>
+            {
+                ct.ThrowIfCancellationRequested();
+                using var stream = files.OpenRead(at);
+                stream.Position = offset;
+                return await stream.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, ct).ConfigureAwait(false);
+            });
+
         public ValueTask<FileEntry?> StatAsync(string path) =>
             Use<FileEntry?>(path, false, async at => await files.StatAsync(at).ConfigureAwait(false) is { } e ? Files.Of(e) : null);
 
-        public async ValueTask<IReadOnlyList<(string Path, FileEntry Entry)>> ListAsync(string path = "") =>
-            await Use(path, false, async at => (await files.ListAsync(at).ToListAsync().ConfigureAwait(false)).Select(e => (e.Path.RelativeTo(folder), Files.Of(e))).ToList())
+        public async ValueTask<IReadOnlyList<(string Path, FileEntry Entry)>> ListAsync(string path = "", int most = int.MaxValue) =>
+            await Use(path, false, async at => (await files.ListAsync(at).Take(most).ToListAsync().ConfigureAwait(false)).Select(e => (e.Path.RelativeTo(folder), Files.Of(e))).ToList())
                 .ConfigureAwait(false);
 
         public ValueTask WriteWholeAsync(string path, ReadOnlyMemory<byte> content, CancellationToken ct = default) =>

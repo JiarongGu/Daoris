@@ -10,6 +10,21 @@ namespace Daoris.Driver.Codex.Tests;
 
 public sealed class StreamTests : Rows
 {
+    [Fact]
+    public void Plan_and_patch_belong_to_the_reporting_turn()
+    {
+        var state = Begin().State;
+        var plan = Codec.Read(state, Event("TurnPlanUpdatedNotification", new
+        {
+            threadId, turnId, plan = new[] { new { step = "check", status = "inProgress" } }
+        }));
+        var report = Assert.IsType<Progress>(Assert.Single(plan.Reports));
+        Assert.Equal(new PlanStep("check", "inProgress"), Assert.Single(report.Steps!));
+        var patch = Codec.Read(plan.State, Event("TurnDiffUpdatedNotification", new { threadId, turnId, diff = "+枝" }));
+        var change = Assert.IsType<Progress>(Assert.Single(patch.Reports));
+        Assert.Equal((report.Turn, "+枝"), (change.Turn, change.Patch));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

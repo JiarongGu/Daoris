@@ -86,7 +86,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
             var plugins = await PluginService.OpenAsync(members[PluginService.Member.Name], TimeSpan.FromMinutes(10), clock,
                 until, Environment.GetEnvironmentVariable("PATH")).ConfigureAwait(false);
             readers.Add(PluginService.Member.Name, plugins.RunAsync());
-            stream = await HostWindow.JoinAsync(members[WindowAsks.Member.Name], views, leases.Runtime, clock, closing.Token, picker, until, accounts).ConfigureAwait(false);
+            stream = await HostWindow.JoinAsync(members[WindowAsks.Member.Name], views, leases.Runtime, clock, closing.Token, picker, until, accounts, home.Path.Text).ConfigureAwait(false);
             readers.Add(WindowAsks.Member.Name, stream.ReadAsync(recovered.Task, Watch?.Invoke(views.Watch)));
             return await claim.OpenAsync(folder => FilePath.Parse(folder).Text, home.FolderComparer).ConfigureAwait(false);
         }

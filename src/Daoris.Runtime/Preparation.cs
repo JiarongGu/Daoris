@@ -31,12 +31,12 @@ public sealed partial class RuntimeService
     }
 
     // Hal opens the folder to resolve links anywhere in its path, including in the home.
-    async Task<string> ResolveFolderAsync(string path)
+    async Task<FileEntry?> FolderStatAsync(string path)
     {
         var hal = new HalClient(handle);
         var stat = await writes.RetryAsync(() => hal.StatAsync(path, writes.Deadline, cancel: stop.Token), stop.Token).ConfigureAwait(false);
         if (stat.Fault is { } fault) throw new HalFault(fault, stat.Reason);
-        return stat.Value?.Resolved ?? path;
+        return stat.Value;
     }
 
     /// <summary>Record the start and give out its id, the start's seq, together.</summary>
@@ -52,11 +52,13 @@ public sealed partial class RuntimeService
         }
         var copies = $"{home}/copies";
         string requested, root;
+        FileEntry? directory;
         try
         {
             requested = canonicalFolder(folder);
-            folder = await ResolveFolderAsync(requested).ConfigureAwait(false);
-            root = await ResolveFolderAsync(copies).ConfigureAwait(false);
+            directory = await FolderStatAsync(requested).ConfigureAwait(false);
+            folder = directory?.Resolved ?? requested;
+            root = (await FolderStatAsync(copies).ConfigureAwait(false))?.Resolved ?? copies;
         }
         catch (Exception e) when (e is ArgumentException or HalFault)
         {
@@ -67,6 +69,7 @@ public sealed partial class RuntimeService
         var start = new SessionFact.Requested(id, Text(m, "role")!, place, folder, m.Body, ConfigurationService.RequestedCast(m), OnLimit: onLimit)
         {
             Lease = Text(m, "lease"), ReadOnly = Text(m, "readOnly") == "true", AvoidFamily = Text(m, "avoidFamily"),
+            FolderIdentity = directory?.Identity, Task = Text(m, "lease") is null ? null : m.Subject,
             ReaderDoors = m.Attrs["readerDoors"] is Value.Texts extra ? extra.V : [],
         };
         // The managed tree includes setup, idle copies and trash, even with no writer.

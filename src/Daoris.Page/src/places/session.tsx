@@ -53,6 +53,8 @@ export function Session({ session, rows, store }: { session: Row; rows: Readonly
       <Box column="compact">
         <Box layout="split">
           <Box layout="grow"><Heading level={1} title={session.text}>{label(session.title, session.text)}</Heading></Box>
+          <Button command="inspect" title={ui("inspect.shortcut")} aria-expanded={!!store.pane()}
+            onClick={() => store.choosePane(store.pane() ? undefined : { tab: "file" })}>{ui("inspect.open")}</Button>
           {header.map(name => command(store.actions, session.id, session.version, name).button)}
         </Box>
         <Box region="byline">
