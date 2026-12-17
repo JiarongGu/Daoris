@@ -150,7 +150,9 @@ function History({ row, link, store }: Props) {
             <Text tone="strong">{say(event.state)}{event.outcome && <> · {say(event.outcome)}</>}</Text>
             {event.author && <Text>{say(event.author)}</Text>}
             {event.session && <Session id={event.session} link={link} />}
-            {event.waitingFor?.map(id => <Button key={id} onClick={() => link("task/" + id)}>{ui("tasks.wait.task")} #{id}</Button>)}
+            {event.waitingFor?.map(({ target, words }) => target && <Button key={target} command={target} onClick={() => link(target)}>
+              {say(words)} {store.read().rows.get(target)?.text ?? target}
+            </Button>)}
           </Box>
           {event.fix && <Fix fix={event.fix} link={link} />}
           {event.pin && event.checks && <Candidate pin={event.pin} />}

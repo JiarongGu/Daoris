@@ -51,9 +51,12 @@ public sealed partial class Board
         }
     }
 
+    public static IEnumerable<Blocker> Waits(IEnumerable<string> ids) =>
+        ids.Select(id => new Blocker("tasks.wait.task", $"task/{id}"));
+
     public static IEnumerable<Blocker> Blockers(BoardItem task, string? failure)
     {
-        foreach (var id in task.WaitingFor) yield return new("tasks.wait.task", $"task/{id}");
+        foreach (var wait in Waits(task.WaitingFor)) yield return wait;
         if (task.Settling) yield return new("tasks.settling");
         if (task.Paused) yield return new("tasks.wait.paused");
         if (task.Status == "person") yield return new("tasks.wait.person", Text: task.Notes.FirstOrDefault(n => n.Author == "service:delivery")?.Text);

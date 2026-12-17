@@ -309,7 +309,7 @@ public sealed class ViewService : IDisposable
     {
         var header = item.LastSession is { } id ? headers.GetValueOrDefault(id) : null;
         return Board.Blockers(item, header?.Row.Evidence.Close?.Failed)
-            .Select(b => new BoardBlocker(new(b.Key), b.Target, b.Text, null))
+            .Select(BoardBlocker.Of)
             .Concat(header is not null && item.Holder is not null ? header.Blockers(receipts.OpenFor(header.Current.Id)) : []).ToArray();
     }
 

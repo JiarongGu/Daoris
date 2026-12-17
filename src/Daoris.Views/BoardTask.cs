@@ -5,7 +5,11 @@ using Daoris.Work;
 
 namespace Daoris.Views;
 
-public sealed record BoardBlocker(Words Words, string? Target, string? Text, DateTimeOffset? Next);
+public sealed record BoardBlocker(Words Words, string? Target, string? Text, DateTimeOffset? Next)
+{
+    internal static BoardBlocker Of(Blocker blocker) => new(new(blocker.Key), blocker.Target, blocker.Text, null);
+}
+
 public sealed record BoardNote(Words Author, string Text, Words? Action)
 {
     internal static BoardNote Of(Note n) => new(Words.Author(Entry.Message, n.Author), n.Text,
@@ -34,7 +38,7 @@ public sealed record BoardLanding(Words State, string Line, string Commit, strin
 
 public sealed record BoardEvent(long Seq, DateTimeOffset At, Words State, Words? Author, string? Session, BoardNote? Note,
     TaskPin? Pin, IReadOnlyList<BoardCheck>? Checks, BoardLanding? Landing, Words? Outcome,
-    IReadOnlyList<string>? WaitingFor, FixAttempt? Fix, long? Claim);
+    IReadOnlyList<BoardBlocker>? WaitingFor, FixAttempt? Fix, long? Claim);
 
 /// <summary>One answer from Records. Even an empty selection can have a continuation.</summary>
 public sealed record BoardPage(IReadOnlyList<BoardEvent> Entries, string Start, string? Cursor)
@@ -48,7 +52,8 @@ public sealed record BoardPage(IReadOnlyList<BoardEvent> Entries, string Start, 
             e.Author is null || e.Note is not null ? null : Words.Author(Entry.Message, e.Author), e.Session,
             e.Note is null ? null : BoardNote.Of(e.Note), e.Pin, e.Checks?.Select(BoardCheck.Of).ToArray(),
             e.Landing is null ? null : BoardLanding.Of(e.Landing), e.Delivery is null ? null : new($"views.record.{e.Delivery}"),
-            e.WaitingFor, e.Fix, e.Claim))], page.Start, page.Cursor);
+            e.WaitingFor is null ? null : [.. Board.Waits(e.WaitingFor).Select(BoardBlocker.Of)], e.Fix, e.Claim))],
+            page.Start, page.Cursor);
     }
 }
 

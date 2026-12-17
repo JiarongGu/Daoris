@@ -311,8 +311,9 @@ The [board](../../src/Daoris.Work/Controls.cs) supplies available acts and the s
 Work accepts for a split or a named wait. It shows when helpers still hold the checkout.
 Views links unanswered cards and uses the [session header](../../src/Daoris.Views/SessionHeader.cs)
 for the holder's wait, including exit and capacity updates between task facts.
-The [treegrid](../../src/Daoris.Page/src/atoms/treegrid.tsx) and the session plan follow the same
-task links from Work's blockers, including waits changed while a session is quiet.
+The [treegrid](../../src/Daoris.Page/src/atoms/treegrid.tsx), session plan and history use the
+same wait labels and links from Work. The board and plan follow changes while a session is
+quiet. History shows the waits recorded at each change, even after the task wakes.
 Apply the [revision check](../entries/orca-index.md#permissions-asks-and-approvals) to the selected
 tree in Work. Its ordered facts already supply both the revision and the result. The
 [steering rules](49-layer-5.md#splits-waits-and-steering) explain how an interrupted writer restarts.

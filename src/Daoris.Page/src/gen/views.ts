@@ -271,7 +271,7 @@ export interface BoardEvent {
   seq: number;
   session?: string;
   state: Words;
-  waitingFor?: string[];
+  waitingFor?: BoardBlocker[];
 }
 
 export interface SessionArtifact {
