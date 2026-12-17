@@ -88,8 +88,14 @@ public sealed class ReadingTests : IAsyncLifetime
         await Answer(take, new CopyReturn(id, null, []));
     }
 
-    async Task Pin(string declaration, string commit = "abc") =>
-        await Answer(await Take(CopiesService.Candidate), new CandidateSource(commit, "tree", "base", declaration));
+    CandidateSource tip = null!;
+    async Task Pin(string declaration, string commit = "abc")
+    {
+        tip = new(commit, "tree", "base", declaration);
+        await ConfirmTip();
+    }
+
+    async Task ConfirmTip() => await Answer(await Take(CopiesService.Candidate), tip);
 
     async Task Inspect(string folder, bool clean = true)
     {
@@ -149,6 +155,7 @@ public sealed class ReadingTests : IAsyncLifetime
 
     async Task<JsonElement> Settled(string outcome)
     {
+        if (outcome == "readyToLand") await ConfirmTip();
         var seen = await rig.Until(Rig.Written("delivery.finished@1", task)).WaitAsync(until);
         Assert.Equal(outcome, seen[^1].Message.Body);
         if (outcome == "readyToLand") await rig.Until(m => m.Message.Kind == "task.status@1" && m.Message.Body == outcome).WaitAsync(until);
@@ -209,6 +216,7 @@ public sealed class ReadingTests : IAsyncLifetime
         await Pin(One, "def");
         first.HandBackText = () => Pass;
         await ReadProof("def");
+        await ConfirmTip();
         await rig.Until(m => m.Message.Kind == "task.status@1" && m.Message.Body == "readyToLand").WaitAsync(until);
         Assert.Equal(2, first.Starts.Count);
         Assert.Equal("readyToLand", (await Ask("status", new { task })).GetProperty("delivery").GetString());
