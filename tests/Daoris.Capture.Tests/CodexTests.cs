@@ -191,7 +191,7 @@ namespace Daoris.Driver.Claude.Tests
         }
     }
 
-    sealed class ProbeServer : CodexServer
+    sealed class ProbeServer : StandaloneCodexServer
     {
         public FakeClock Clock { get; } = new();
         public TimeSpan Hold { get; }

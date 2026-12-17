@@ -5,7 +5,7 @@ using Daoris.Testing;
 
 namespace Daoris.Driver.Codex.Tests;
 
-sealed partial class Server : CodexServer
+sealed partial class Server : StandaloneCodexServer
 {
     public static IDriver Driver(TimeProvider clock) => new CodexDriver([new("requested", 200_000)], clock);
     public readonly Captures.Machine Machine;

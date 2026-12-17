@@ -103,7 +103,7 @@ public sealed class WindowTests : DesktopFixture
         bool verified = false, opened = false, reported = false;
         Process? browser = null;
         if (args is not ["fault"]) Application.Idle += Inspect;
-        try { Program.Run(profile, Fake(profile), args, Created); }
+        try { Program.Run(profile, new Machine().Host(profile), args, Created); }
         catch (Exception error) when (args is ["fault"])
         {
             reported = error is IOException && error.Message.Contains("Another host");

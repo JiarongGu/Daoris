@@ -6,11 +6,22 @@ using Xunit;
 
 namespace Daoris.Testing;
 
-// The provider side of the pipes. The same program runs on the driver's machine and behind the Hal service.
-public class CodexServer : CodexRows
+// Capture and the single-driver tests run the program on a dedicated machine.
+public class StandaloneCodexServer : CodexServer
 {
     public readonly MemoryFiles Files = new();
     public readonly FakeProcesses Processes;
+
+    public StandaloneCodexServer(CancellationToken deadline) : base(deadline)
+    {
+        Processes = new(Files) { RequiredEnvironment = new Dictionary<string, string> { ["SystemRoot"] = "required" } };
+        Processes.Register("codex", Play);
+    }
+}
+
+// The provider side of the pipes. The same program runs on the driver's machine and behind the Hal service.
+public class CodexServer(CancellationToken deadline) : CodexRows
+{
     public readonly TaskCompletionSource Launched = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public int Launches;
     public int Resumes;
@@ -32,16 +43,8 @@ public class CodexServer : CodexRows
     public string TurnId = turnId;
     ExceptionDispatchInfo? failure;
     StreamReader input = null!;
-    readonly CancellationToken deadline;
     protected ProgramIo io = null!;
     protected CancellationToken ct;
-
-    public CodexServer(CancellationToken deadline)
-    {
-        this.deadline = deadline;
-        Processes = new(Files) { RequiredEnvironment = new Dictionary<string, string> { ["SystemRoot"] = "required" } };
-        Processes.Register("codex", Play);
-    }
 
     public void Verify() => failure?.Throw();
 

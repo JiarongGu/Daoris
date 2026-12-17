@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Daoris.Configuration;
 using Daoris.Hal;
-using Daoris.Host;
 using Daoris.Testing;
 using Daoris.Views;
 using Xunit;
@@ -10,36 +9,19 @@ namespace Daoris.Desktop.Tests;
 
 public sealed partial class DesktopTests
 {
-    HostWindow window = null!;
-
-    async Task Visit(CodexServer server, Func<Task> visit)
-    {
-        var ready = new TaskCompletionSource<HostWindow>(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var quit = CancellationTokenSource.CreateLinkedTokenSource(bound.Token);
-        server.HostQuit = quit.Token;
-        var running = Fake(home, server).RunAsync(w => ready.SetResult(w), e => throw e, quit.Token);
-        try
-        {
-            window = await ready.Task.WaitAsync(bound.Token);
-            await window.Ready.WaitAsync(bound.Token);
-            await visit();
-        }
-        finally
-        {
-            quit.Cancel();
-            await running.WaitAsync(TimeSpan.FromSeconds(10));
-            Assert.Equal(0, server.Processes.Alive);
-        }
-        server.Verify();
-    }
-
     [Fact]
     public async Task First_use_keeps_the_Codex_conversation_and_both_door_decisions_across_quit()
     {
         var server = new CodexServer(bound.Token) { Profile = _ => new { id = ":read-only" } };
+        machine.Programs.Register("codex", server.Play);
+        async Task VisitCodex(Func<Task> visit)
+        {
+            await Visit(visit, quit => server.HostQuit = quit);
+            server.Verify();
+        }
         var file = home.Path / Scope.Machine.File(false);
-        await server.Files.CreateFolderAsync(file.Parent!.Value);
-        await server.Files.CreateFolderAsync(FilePath.Parse("/work/garden"));
+        await machine.Files.CreateFolderAsync(file.Parent!.Value);
+        await machine.Files.CreateFolderAsync(FilePath.Parse("/work/garden"));
         var guide = await File.ReadAllTextAsync(Path.Combine(Root(), "docs/rebuild/46-thin-window.md"), bound.Token);
         var settings = guide.Split("```json")[1].Split("```")[0].Replace("<signed-in home>", "/agent-home/codex")
             .Replace("<tool directories>", "/work/tools").Replace("<available model id>", "requested");
@@ -74,7 +56,7 @@ public sealed partial class DesktopTests
             var take = await window.Asks.ReadAsync(bound.Token);
             var card = Permission.Live(take);
             Assert.False(card.DeliversRefusalReason);
-            Assert.Equal(server.Processes.Clock.GetUtcNow().AddMinutes(5), card.Deadline);
+            Assert.Equal(machine.Programs.Clock.GetUtcNow().AddMinutes(5), card.Deadline);
             Assert.Equal((id, "hand_back", "violet"), ("session/" + card.Session, Assert.Single(card.Doors), card.Input));
             await Press($"ask/{card.Seq}", "answer", new { answer }, card.Version);
             return card.Seq;
@@ -87,19 +69,19 @@ public sealed partial class DesktopTests
                 window.Open(new(id)).Snapshot!.Rows.Where(r => r.Receipt != null).Select(r => (r.Receipt!.Card.Seq, r.Receipt.Outcome.Key)));
         }
 
-        await Visit(server, async () =>
+        await VisitCodex(async () =>
         {
             Assert.NotNull(window.Open(new("home")).Snapshot);
             var loaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             void Read(FilePath path) { if (path == file) loaded.TrySetResult(); }
-            server.Files.ReadFile += Read;
+            machine.Files.ReadFile += Read;
             try
             {
-                await server.Files.WriteWholeAsync(file, System.Text.Encoding.UTF8.GetBytes(settings), bound.Token);
+                await machine.Files.WriteWholeAsync(file, System.Text.Encoding.UTF8.GetBytes(settings), bound.Token);
                 // Configuration serves preview on the same loop that finishes this reload.
                 await loaded.Task.WaitAsync(bound.Token);
             }
-            finally { server.Files.ReadFile -= Read; }
+            finally { machine.Files.ReadFile -= Read; }
             var folder = (await Press("home", "folder")).Folder;
             var draft = new { folder, role = "builder", text = "remember" };
             var preview = (await Press("home", "preview", draft)).Preview!;
@@ -136,7 +118,7 @@ public sealed partial class DesktopTests
             Assert.True(await s.HandBack("violet"));
             await s.Finish();
         };
-        await Visit(server, async () =>
+        await VisitCodex(async () =>
         {
             var header = window.Open(new("home")).Snapshot!.Rows.Single(r => r.Id == id);
             var rows = window.Open(new(id)).Snapshot!.Rows;
@@ -152,6 +134,6 @@ public sealed partial class DesktopTests
             allowed = await Answer("once");
             Finished((await Until(r => r.Detail?.Key == "views.state.Done")).Single(r => r.Id == id));
         });
-        await Visit(server, async () => Finished(window.Open(new("home")).Snapshot!.Rows.Single(r => r.Id == id)));
+        await VisitCodex(async () => Finished(window.Open(new("home")).Snapshot!.Rows.Single(r => r.Id == id)));
     }
 }

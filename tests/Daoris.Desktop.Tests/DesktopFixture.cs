@@ -11,6 +11,8 @@ namespace Daoris.Desktop.Tests;
 public abstract class DesktopFixture : Host.Tests.WindowFixture, IDisposable
 {
     protected readonly Home home;
+    protected readonly Machine machine = new();
+    protected HostWindow window = null!;
 
     protected static string Root()
     {
@@ -22,11 +24,35 @@ public abstract class DesktopFixture : Host.Tests.WindowFixture, IDisposable
     protected DesktopFixture() : base(40, "/work/garden") => home = Home.Resolve(Directory.CreateDirectory(
         Path.Combine(Root(), "_fixtures", $"desktop-{Guid.NewGuid():N}")).FullName);
 
-    protected static HostRuntime Fake(Home home, CodexServer? server = null)
+    protected sealed class Machine
     {
-        var files = server?.Files ?? new MemoryFiles();
-        var programs = server?.Processes ?? new FakeProcesses(files);
-        return Program.CreateHost(home, files, programs, new FakeLoad(files, programs.Clock), programs.Clock);
+        public readonly MemoryFiles Files = new();
+        public readonly FakeProcesses Programs;
+
+        public Machine() => Programs = new(Files);
+
+        public HostRuntime Host(Home profile) =>
+            Program.CreateHost(profile, Files, Programs, new FakeLoad(Files, Programs.Clock), Programs.Clock);
+    }
+
+    protected async Task Visit(Func<Task> visit, Action<CancellationToken>? starting = null)
+    {
+        var ready = new TaskCompletionSource<HostWindow>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var quit = CancellationTokenSource.CreateLinkedTokenSource(bound.Token);
+        starting?.Invoke(quit.Token);
+        var running = machine.Host(home).RunAsync(w => ready.SetResult(w), e => throw e, quit.Token);
+        try
+        {
+            window = await ready.Task.WaitAsync(bound.Token);
+            await window.Ready.WaitAsync(bound.Token);
+            await visit();
+        }
+        finally
+        {
+            quit.Cancel();
+            await running.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Equal(0, machine.Programs.Alive);
+        }
     }
 
     protected async Task Seed()

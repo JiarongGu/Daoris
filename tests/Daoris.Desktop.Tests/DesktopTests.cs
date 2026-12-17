@@ -32,7 +32,7 @@ public sealed partial class DesktopTests : DesktopFixture
         });
         using var ipc = new IpcHostBridge(new() { Dispatcher = dispatcher });
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(bound.Token);
-        var running = module.Feed.RunAsync(Fake(home), stop.Token);
+        var running = module.Feed.RunAsync(machine.Host(home), stop.Token);
         try
         {
             await (await Task.WhenAny(ready.Task, running).WaitAsync(bound.Token));

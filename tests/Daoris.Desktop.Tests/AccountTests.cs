@@ -9,10 +9,10 @@ namespace Daoris.Desktop.Tests;
 
 public sealed partial class DesktopTests
 {
-    async Task<CodexServer> WithAccounts()
+    async Task WithAccounts(string provider, FakeProgram handler, Func<Task> visit)
     {
-        var server = new CodexServer(bound.Token);
-        var files = server.Files;
+        machine.Programs.Register(provider, handler);
+        var files = machine.Files;
         var path = home.Path / Scope.Machine.File(false);
         await files.CreateFolderAsync(path.Parent!.Value);
         await files.WriteWholeAsync(path, """
@@ -23,7 +23,7 @@ public sealed partial class DesktopTests
               "codex":[{"name":"day","env":{"CODEX_HOME":"/agent-home/codex"}}],
               "claude":[{"name":"day","env":{"CLAUDE_CONFIG_DIR":"/agent-home/claude"}}]}}
             """u8.ToArray());
-        return server;
+        await Visit(visit);
     }
 
     [Fact]
@@ -32,9 +32,7 @@ public sealed partial class DesktopTests
         var wait = true;
         var switched = false;
         var discovering = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var server = await WithAccounts();
-        var programs = server.Processes;
-        programs.Register("claude", async (io, killed) =>
+        await WithAccounts("claude", async (io, killed) =>
         {
             if (io.Environment["CLAUDE_CONFIG_DIR"] != "/agent-home/claude") return 9;
             if (io.Arguments.Take(2).SequenceEqual(["auth", "login"]))
@@ -57,21 +55,20 @@ public sealed partial class DesktopTests
                 await io.Output.WriteAsync(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { type = "control_response", response }) + "\n"), killed);
             }
             return 0;
-        });
-        await Visit(server, async () =>
+        }, async () =>
         {
             var target = new { provider = "claude", account = "day" };
             await Press(window, "accounts", "login", target);
             var attempt = await Account(window, "claude", a => a.Prompt?.Link is not null);
             Assert.Null((await Press(window, "accounts", "cancel", new { target.provider, target.account, operation = attempt.Operation })).Refusal);
             await Account(window, "claude", a => !a.Busy);
-            Assert.Equal(0, programs.Alive);
+            Assert.Equal(0, machine.Programs.Alive);
             wait = false;
             await Press(window, "accounts", "login", target);
             var signed = await Account(window, "claude", a => a.Ready);
             Assert.Equal("Day", signed.Identity);
             Assert.Equal("current", Assert.Single(signed.Models!));
-            Assert.Equal(0, programs.Alive);
+            Assert.Equal(0, machine.Programs.Alive);
             switched = true;
             await Press(window, "accounts", "login", target);
             await discovering.Task.WaitAsync(bound.Token);
@@ -97,9 +94,7 @@ public sealed partial class DesktopTests
     public async Task Codex_correlates_the_login_and_pages_models_and_limits_for_the_selected_home()
     {
         var switched = false;
-        var server = await WithAccounts();
-        var programs = server.Processes;
-        programs.Register("codex", async (io, killed) =>
+        await WithAccounts("codex", async (io, killed) =>
         {
             if (io.Environment["CODEX_HOME"] != "/agent-home/codex") return 9;
             using var reader = new StreamReader(io.Input);
@@ -128,14 +123,13 @@ public sealed partial class DesktopTests
                         await Write(new { method = "account/login/completed", @params = new { loginId, success = loginId == "a" } });
             }
             return 0;
-        });
-        await Visit(server, async () =>
+        }, async () =>
         {
             await Press(window, "accounts", "login", new { provider = "codex", account = "day" });
             var signed = await Account(window, "codex", a => a.Ready);
             Assert.Equal(["first", "second"], signed.Models);
             Assert.Equal(.35, Assert.Single(signed.Usage).Quota.Utilization);
-            Assert.Equal(0, programs.Alive);
+            Assert.Equal(0, machine.Programs.Alive);
             switched = true;
             await Press(window, "accounts", "login", new { provider = "codex", account = "day" });
             await Incomplete("codex", "accounts.discoveryFailed");
