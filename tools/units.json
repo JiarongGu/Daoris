@@ -429,9 +429,9 @@
         "tests/Daoris.Host.Tests/"
       ],
       "ceiling": {
-        "production": 1247,
-        "tests": 1950,
-        "ratio": 1.57
+        "production": 1355,
+        "tests": 2184,
+        "ratio": 1.62
       }
     },
     {
@@ -454,8 +454,8 @@
       ],
       "ceiling": {
         "production": 264,
-        "tests": 728,
-        "ratio": 2.76
+        "tests": 729,
+        "ratio": 2.77
       }
     },
     {
@@ -478,9 +478,9 @@
         "tests/Daoris.Views.Tests/"
       ],
       "ceiling": {
-        "production": 2081,
-        "tests": 2392,
-        "ratio": 1.15
+        "production": 2179,
+        "tests": 2394,
+        "ratio": 1.10
       }
     },
     {
@@ -508,8 +508,8 @@
       ],
       "tests": [],
       "ceiling": {
-        "production": 7219,
-        "tests": 1761,
+        "production": 7224,
+        "tests": 1765,
         "ratio": 0.25
       }
     },
