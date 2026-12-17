@@ -38,7 +38,7 @@ public sealed partial class LifetimeTests
     }
 
     [Fact]
-    public async Task An_automatic_cast_needs_an_account_only_when_the_provider_declares_a_list()
+    public async Task An_automatic_cast_needs_a_declared_account_only_for_a_list_and_an_explicit_model_to_save()
     {
         var window = await Interactive();
         var value = new RoleCast("builder", new("scripted"), []);
@@ -49,7 +49,7 @@ public sealed partial class LifetimeTests
             var cast = await Press(window, "accounts", "casting", new { scope = "machine", value });
             var verdict = Assert.Single(cast.Casting!);
             Assert.Equal(available ? null : "accounts.noAccount", verdict.Problem);
-            Assert.True(verdict.CanSave);
+            Assert.False(verdict.CanSave);
         }
         await Check(true);
         await ReplaceAccounts(window, Homes("day"));

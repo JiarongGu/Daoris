@@ -43,6 +43,31 @@ public sealed class SettingsTests
     }
 
     [Fact]
+    public async Task Clearing_a_roles_model_survives_a_scope_write_and_reread_without_changing_the_wider_choice()
+    {
+        await using var rig = await Rig.Open("""
+            {"version":1,"roles":{"builder":{"cast":{"provider":"first","model":"large"}}}}
+            """);
+        const string scope = "workspaces/w";
+        var before = await Read(rig, scope);
+        var role = before.Casts.Single(c => c.Role == "builder");
+        Assert.Equal("large", role.Cast.Model);
+        var edit = role with { Cast = role.Cast with { Model = null } };
+        var text = Replace(new
+        {
+            kind = "cast", text = JsonSerializer.Serialize(edit, Messages.Json),
+            path = new[] { "roles", role.Role, "cast" }, source = """{"version":1}""",
+        });
+        Assert.Equal(ConfigurationService.Written, (await Press(rig, scope, text, before.Hash)).Kind);
+        var saved = await Read(rig, scope);
+        Assert.Equal(edit.Cast, saved.Casts.Single(c => c.Role == role.Role).Cast);
+        var model = saved.Settings.Single(s => s.Key == "roles.builder.cast.model");
+        Assert.Equal("false", model.Json);
+        Assert.Equal(Contribution.Removes, model.Declarations.Last().Effect);
+        Assert.Equal(role.Cast, (await Read(rig, "machine")).Casts.Single(c => c.Role == role.Role).Cast);
+    }
+
+    [Fact]
     public async Task Roles_show_the_pin_and_ordered_whole_casts_but_never_turn_an_automatic_choice_into_a_pin()
     {
         await using var rig = await Rig.Open("""

@@ -24,12 +24,13 @@ async function loadWindow() {
     const vite = await createServer({ cacheDir, server: { middlewareMode: true, hmr: false, watch: null }, root: import.meta.dirname });
     try {
       const { Window } = await vite.ssrLoadModule("/src/places/window.tsx");
-      const { setLanguage } = await vite.ssrLoadModule("/src/core/translate.ts");
-      return { Window, setLanguage };
+      const { Casting } = await vite.ssrLoadModule("/src/molecules/casting.tsx");
+      const { setLanguage, ui } = await vite.ssrLoadModule("/src/core/translate.ts");
+      return { Window, Casting, setLanguage, ui };
     } finally { await vite.close(); }
   } finally { rmSync(cacheDir, { recursive: true, force: true, maxRetries: 5 }); }
 }
-const { Window, setLanguage } = await loadWindow();
+const { Window, Casting, setLanguage, ui } = await loadWindow();
 const at = "2026-12-01T04:12:00Z";
 function row(id: string, kind: string, values: Partial<Row> = {}): Row {
   return { id, kind, words: { key: "views." + kind }, version: 1, children: [], acts: [], at, since: at, evidence: { seq: 1 }, ...values };
@@ -110,6 +111,7 @@ test("a refused switch leaves both the visible scope and its workspace as the ne
   await store.editor.inspect(target.scope, target.workspace);
   assert.match(renderToStaticMarkup(createElement(Window, { store })), /<option value="field">field<\/option>/);
   await store.editor.inspect({ scopeKind: "workspace", name: "a/b" });
+  store.actions.reconcile(new Map());
   assert.equal(store.read().settings, visible);
   assert.match(await render(store, "en"), /invalid a\/b/);
   await store.editor.save();
@@ -160,12 +162,37 @@ test("history search uses the action as displayed in the current language", asyn
   }
 });
 
+test("a signed-out account and a missing model are both explained in the cast editor", () => {
+  const store = fixture("settings-roles", f => f());
+  const value = { cast: { provider: "codex", account: "day" }, next: [] };
+  const verdicts = [{ problem: "accounts.signedOut", canSave: false, discovered: false, models: [] }];
+  for (const language of ["en", "zh-Hans"]) {
+    setLanguage(language);
+    const html = renderToStaticMarkup(createElement(Casting, { store, value, verdicts, edit: assert.fail }));
+    assert.ok(html.includes(ui("accounts.signedOut")));
+    assert.ok(html.includes(ui("roles.resolve")));
+  }
+});
+
+test("the gallery returns a save verdict for each edited cast, independent of model availability", async () => {
+  const store = fixture("settings-roles", f => f());
+  await store.open({ place: "settings" });
+  await store.editor.inspect("machine");
+  const role = store.read().settings!.casts.find(c => c.role === "builder")!;
+  const verdicts = await store.editor.casting(1, "machine", undefined, {
+    ...role, next: [{ provider: "claude" }, { provider: "codex", model: " " }, {}, ...role.next],
+  });
+  assert.equal(verdicts![0]!.problem, "accounts.notOffered");
+  assert.deepEqual(verdicts!.map(v => v.canSave), [true, false, false, false, true, true]);
+});
+
 test("All, Roles and Edit file keep the revision they started with when only the inherited declaration changes", async () => {
   const store = fixture("settings-permissions", f => f());
   await store.open({ place: "settings" });
   await store.editor.inspect("workspaces/garden", undefined, { permissionRole: "builder" });
   const view = store.read().settings!;
   const cell = view.settings.find(r => r.key === "roles.builder.doors.publish")!;
+  const role = view.casts.find(c => c.role === "builder")!;
   assert.ok(cell.path);
   setLanguage("en");
   const markup = () => renderToStaticMarkup(createElement(Window, { store }));
@@ -173,11 +200,13 @@ test("All, Roles and Edit file keep the revision they started with when only the
     store.actions.edit("settingsSearch", { kind });
     view.revision = "exact";
     view.excluded = [{ file: view.selected.file, path: "plugins.garden.rules", value: '{"act.pick@1":false}' }];
-    const draft = change(view, kind === "permissions" ? undefined : cell);
+    const draft = kind === "roles" ? { ...change(view), kind: "cast", key: role.role,
+      path: ["roles", role.role!, "cast"], text: JSON.stringify(role) } : change(view, kind === "permissions" ? undefined : cell);
     store.editor.edit(draft);
     assert.equal(draft.revision, "exact");
     const editing = markup();
-    assert.match(editing, /<textarea/);
+    if (kind === "roles") assert.match(editing, /role="group"[^>]*aria-label="Primary"/);
+    else assert.match(editing, /<textarea/);
     if (!draft.path) assert.ok(editing.includes("plugins.garden.rules") && editing.includes("act.pick@1") && editing.includes(view.selected.file));
     view.revision = "wildcard";
     const stale = markup();
@@ -621,6 +650,15 @@ test("the driver must deliver refusal reasons for the card to ask for one", asyn
   assert.doesNotMatch(await render(store, "en"), /Reason if refusing/);
   store.status({ ...status, revision: 2, asks: [{ ...status.asks[0]!, deliversRefusalReason: true }] });
   assert.match(await render(store, "en"), /Reason if refusing/);
+});
+
+test("handling completion does not keep a stale row operation alive", async () => {
+  const actions = new Actions(async () => ({ retryable: false }), assert.fail);
+  let completed = false;
+  await actions.run(id, 1, "send", undefined, () => { completed = true; });
+  assert.ok(completed);
+  actions.reconcile(new Map([[id, { ...session, version: 2, acts: ["send"] }]]));
+  assert.equal(actions.operation(id, "send"), undefined);
 });
 
 test("a new fragment cannot submit the busy draft a second time", async () => {
