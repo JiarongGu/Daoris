@@ -25,7 +25,7 @@ sealed class ConsoleSeat
         var seat = new ConsoleSeat(output);
         if (args is not ["serve", "--seat", "console"])
         {
-            await error.WriteLineAsync(seat.words["console.usage"]);
+            await error.WriteLineAsync(seat.current.Language["console.usage"]);
             return 2;
         }
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(quit);
@@ -51,7 +51,7 @@ sealed class ConsoleSeat
         catch (OperationCanceledException) when (quit.IsCancellationRequested) { return 0; }
         catch (Exception failure)
         {
-            await error.WriteLineAsync(seat.words.Describe(failure));
+            await error.WriteLineAsync(seat.current.Language.Describe(failure));
             return 1;
         }
     }
@@ -59,11 +59,11 @@ sealed class ConsoleSeat
     readonly TextWriter output;
     readonly WindowFeed feed;
     readonly Channel<object> events = Channel.CreateUnbounded<object>();
-    Catalogue words = new();
+    ConsoleLayout current = new(new());
     OpenRequest place = new("workspace");
     bool? watchJson;
     long stream, seq, revision;
-    sealed record Reply(bool Json, string Name, object Data, string? Key, Catalogue Language);
+    sealed record Reply(bool Json, string Name, object Data, string? Key, ConsoleLayout Layout);
 
     ConsoleSeat(TextWriter output)
     {
@@ -107,7 +107,7 @@ sealed class ConsoleSeat
         return reply;
     }
 
-    async Task<Reply> Execute(ConsoleCommand command, bool json, Catalogue language, CancellationToken stop, CancellationToken detach)
+    async Task<Reply> Execute(ConsoleCommand command, bool json, ConsoleLayout layout, CancellationToken stop, CancellationToken detach)
     {
         var name = command.Command;
         string? key = null;
@@ -121,7 +121,7 @@ sealed class ConsoleSeat
                     data = new Words("console.help");
                     break;
                 case "language" when command.Language is "en" or "zh-Hans":
-                    language = words = new(command.Language);
+                    layout = current = new(new(command.Language));
                     data = new Words("settings.language");
                     break;
                 case "status":
@@ -146,7 +146,7 @@ sealed class ConsoleSeat
                     if (press is { Row: "home", Verb: "folder" })
                     {
                         try { path = FilePath.Parse((press.Field("path") ?? "").Replace('\\', '/')).Text; }
-                        catch (ArgumentException) { return new(json, name, PressReply.Denied("console.path"), key, language); }
+                        catch (ArgumentException) { return new(json, name, PressReply.Denied("console.path"), key, layout); }
                     }
                     var call = feed.PressAsync(press, () => Task.FromResult(path));
                     // These calls can outlive the seat. Detach only the wait,
@@ -174,7 +174,7 @@ sealed class ConsoleSeat
             name = "error";
             data = PressReply.Denied("console.invalid");
         }
-        return new(json, name, data, key, language);
+        return new(json, name, data, key, layout);
     }
 
     // The reader, the watch and each call wake one writer. Queue even a
@@ -189,13 +189,13 @@ sealed class ConsoleSeat
     {
         // Console.In may implement ReadLineAsync with a blocking terminal read.
         void Read() => _ = Queue(Task.Run(async () => await input.ReadLineAsync(stop), stop));
-        var deferred = new Queue<(ConsoleCommand Command, bool Json, Catalogue Language)>();
+        var deferred = new Queue<(ConsoleCommand Command, bool Json, ConsoleLayout Layout)>();
         using var detach = CancellationTokenSource.CreateLinkedTokenSource(stop);
         int pending = 0;
-        void Submit(ConsoleCommand command, bool json, Catalogue language)
+        void Submit(ConsoleCommand command, bool json, ConsoleLayout layout)
         {
             pending++;
-            _ = Queue(Execute(command, json, language, stop, detach.Token));
+            _ = Queue(Execute(command, json, layout, stop, detach.Token));
         }
         var eof = false;
         bool? bye = null;
@@ -206,7 +206,7 @@ sealed class ConsoleSeat
             stop.ThrowIfCancellationRequested();
             if (!starting && deferred.TryDequeue(out var saved))
             {
-                Submit(saved.Command, saved.Json, saved.Language);
+                Submit(saved.Command, saved.Json, saved.Layout);
                 continue;
             }
             var next = await events.Reader.ReadAsync(stop);
@@ -214,7 +214,7 @@ sealed class ConsoleSeat
             {
                 pending--;
                 var reply = await done;
-                await Write(reply.Json, reply.Name, reply.Data, reply.Key, language: reply.Language);
+                await Write(reply.Json, reply.Name, reply.Data, reply.Key, layout: reply.Layout);
                 continue;
             }
             if (next is not Task<string?> read)
@@ -229,17 +229,17 @@ sealed class ConsoleSeat
             // Defer the script, never the reader. Status remains usable
             // even before the first take or snapshot.
             if (starting && command.Command is "open" or "watch" or "unwatch" or "evidence" or "context" or "press")
-                deferred.Enqueue((command, json, words));
-            else Submit(command, json, words);
+                deferred.Enqueue((command, json, current));
+            else Submit(command, json, current);
             Read();
         }
         if (bye is bool format) await Write(format, "quit", new Words("console.bye"));
     }
 
-    async Task Write(bool json, string name, object data, string? operationId = null, bool notice = false, Catalogue? language = null)
+    async Task Write(bool json, string name, object data, string? operationId = null, bool notice = false, ConsoleLayout? layout = null)
     {
         var line = json ? JsonSerializer.Serialize(new { reply = notice ? null : name, @event = notice ? name : null, operationId, data }, Messages.Json)
-            : new ConsoleLayout(language ?? words).Print(name, data, operationId);
+            : (layout ?? current).Print(name, data, operationId);
         await output.WriteLineAsync(line);
         await output.FlushAsync();
     }

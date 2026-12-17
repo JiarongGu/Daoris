@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
@@ -12,17 +11,12 @@ namespace Daoris.Host;
 public sealed class Catalogue
 {
     readonly Dictionary<string, string> text;
-    internal readonly JsonSerializerOptions Detail = new(Messages.Json)
-    {
-        WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-    };
 
     public Catalogue(string? language = null)
     {
         language ??= CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh" ? "zh-Hans" : "en";
         using var resource = typeof(Catalogue).Assembly.GetManifestResourceStream($"catalogue.{language}.json");
         text = JsonSerializer.Deserialize<Dictionary<string, string>>(resource!)!;
-        Detail.Converters.Add(new Translation(this));
     }
 
     internal string this[string key] => text.GetValueOrDefault(key, key);
@@ -37,7 +31,7 @@ public sealed class Catalogue
     internal string Say(Words words) => words.Args is null ? this[words.Key] :
         Regex.Replace(this[words.Key], @"\{(\w+)\}", match => words.Args.GetValueOrDefault(match.Groups[1].Value, match.Value));
 
-    sealed class Translation(Catalogue words) : JsonConverter<Words>
+    internal sealed class Translation(Catalogue words) : JsonConverter<Words>
     {
         public override Words Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) => throw new NotSupportedException();
         public override void Write(Utf8JsonWriter writer, Words value, JsonSerializerOptions options) => writer.WriteStringValue(words.Say(value));

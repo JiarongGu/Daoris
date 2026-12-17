@@ -1,11 +1,19 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using Daoris.Views;
 
 namespace Daoris.Host;
 
-readonly struct ConsoleLayout(Catalogue catalogue)
+sealed class ConsoleLayout(Catalogue catalogue)
 {
-    string Detail(object value) => JsonSerializer.Serialize(value, catalogue.Detail);
+    internal Catalogue Language => catalogue;
+    readonly JsonSerializerOptions detail = new(Messages.Json)
+    {
+        WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        Converters = { new Catalogue.Translation(catalogue) },
+    };
+
+    string Detail(object value) => JsonSerializer.Serialize(value, detail);
     static string Join(params string?[] parts) => string.Join("  ", parts.Where(s => !string.IsNullOrEmpty(s)));
 
     IEnumerable<string> Rows(IEnumerable<Row> rows)
@@ -54,10 +62,10 @@ readonly struct ConsoleLayout(Catalogue catalogue)
             result.Retryable ? catalogue["console.retry"] : null);
         // Keep the full structured answer to a query, even when a refusal also
         // has an explanation (for example a preview with an unavailable cast).
-        var body = JsonSerializer.SerializeToNode(catalogue.Translate(result), catalogue.Detail)!.AsObject();
+        var body = JsonSerializer.SerializeToNode(catalogue.Translate(result), detail)!.AsObject();
         foreach (var field in new[] { "sequence", "outcome", "taskId", "session", "folder", "refusal", "retryable" })
             body.Remove(field);
-        return body.Count == 0 ? heading : $"{heading}\n{body.ToJsonString(catalogue.Detail)}";
+        return body.Count == 0 ? heading : $"{heading}\n{body.ToJsonString(detail)}";
     }
 
     internal string Print(string name, object data, string? id) => data switch
