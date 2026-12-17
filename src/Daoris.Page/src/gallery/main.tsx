@@ -7,7 +7,7 @@ import { createRoot } from "react-dom/client";
 import { holdClock } from "../core/clock.ts";
 import { setLanguage } from "../core/translate.ts";
 import { Window } from "../places/window.tsx";
-import { states, homes, frameAddress, frames, height } from "./frames.ts";
+import { states, homes, frameAddress, frame, frames, height } from "./frames.ts";
 import { held, fixture } from "./rows.ts";
 
 const query = new URLSearchParams(location.search);
@@ -66,7 +66,7 @@ async function draw(id: string, theme: string, lang: string) {
   if (store.read().status?.ready && store.read().refusal) throw new Error("Could not open the fixture.");
   root.render(<Window store={store} />);
   await document.fonts.ready;
-  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  await frame();
   if (id === "board") {
     document.querySelector<HTMLDetailsElement>("[data-region=board] details")!.open = true;
   }
@@ -78,7 +78,7 @@ async function draw(id: string, theme: string, lang: string) {
   if (id === "settings-grants") document.querySelector("main [data-row=rule]")!.scrollIntoView();
   if (id === "account-menu") {
     document.querySelector<HTMLButtonElement>('[data-command="accountMenu"]')!.click();
-    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+    await frame();
   }
   if (id === "dependencies") {
     const section = document.querySelector<HTMLElement>("[data-region=dependencies]")!;

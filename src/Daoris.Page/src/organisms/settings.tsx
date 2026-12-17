@@ -32,7 +32,7 @@ export function Roles({ view, store, start, query }: {
       return <Box key={item.role ?? ""} layout="panel">
         <Box layout="split">
           <Text tone="strong">{label}</Text>
-          <Button disabled={!start} onClick={() => edit(item)}>{ui("roles.cast")}</Button>
+          <Button aria-label={ui("roles.cast") + " " + label} disabled={!start} onClick={() => edit(item)}>{ui("roles.cast")}</Button>
         </Box>
         <SavedCast value={item} store={store} />
       </Box>;

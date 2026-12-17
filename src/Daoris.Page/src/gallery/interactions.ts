@@ -1,0 +1,254 @@
+import { lang, pressLabel, setLanguage, ui } from "../core/translate.ts";
+import { frame } from "./frames.ts";
+
+// Run in the browser after saving the still. Capture and its test share this list.
+export const checks = {
+  navigation, settings, "settings-accounts": accounts, "settings-permissions": permissions,
+  refused: () => draft(false), ask: () => draft(true),
+  history: () => history(false), restart: () => history(true),
+};
+
+function button(name: string, root: ParentNode = document) {
+  const found = [...root.querySelectorAll("button")].find(b => (b.ariaLabel ?? b.textContent).trim().startsWith(name));
+  if (!found) throw Error("Missing button: " + name);
+  return found;
+}
+
+function choice(name: string, group?: string) {
+  const root = group ? document.querySelector(`[role=group][aria-label="${CSS.escape(group)}"]`)! : document;
+  const found = [...root.querySelectorAll("select")].find(s => [...s.labels].some(l => l.textContent.startsWith(name)));
+  if (!found) throw Error("Missing choice: " + name);
+  return found;
+}
+
+async function key(key: string, isComposing = false, repeat = false, target = document.activeElement!) {
+  const allowed = target.dispatchEvent(new KeyboardEvent("keydown", { key, ctrlKey: key === "k", bubbles: true, cancelable: true, isComposing, repeat }));
+  await frame();
+  return allowed;
+}
+
+async function click(control: HTMLElement) {
+  control.click();
+  await frame();
+}
+
+async function search(label: string, text: string) {
+  const input = document.querySelector<HTMLInputElement>(`input[aria-label="${CSS.escape(label)}"]`)!;
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, text);
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  await frame();
+  return input;
+}
+
+async function draft(ask: boolean) {
+  const toggle = button(ui("sidebar"));
+  if (toggle.ariaExpanded === "false") {
+    const main = document.querySelector("main")!, width = main.clientWidth;
+    await click(toggle);
+    const side = document.querySelector("nav")!;
+    if (main.clientWidth !== width) throw Error("The narrow list displaced the draft");
+    await key("Escape");
+    if (side.isConnected) throw Error("Escape left the narrow list open");
+  }
+  if (ask) {
+    if (document.querySelector("textarea")) throw Error("The live ask did not replace the composer");
+    await click(button(ui("once")));
+    if (!document.querySelector("[data-region=dock] summary")?.textContent.includes(ui("views.allowedOnce")))
+      throw Error("Missing receipt");
+  }
+  const draft = document.querySelector("textarea")!;
+  if (!draft?.value) throw Error("Missing refused draft");
+  const original = draft.value;
+  if (!await key("Enter", true, false, draft)) throw Error("The IME lost Enter");
+  if (draft.value !== original) throw Error("Composition submitted the draft");
+  await key("Enter", false, true, draft);
+  if (draft.value !== original) throw Error("Key repeat submitted the draft");
+  const entry = document.querySelector<HTMLDetailsElement>('[data-row="attempt"] details')!;
+  entry.open = true;
+  setLanguage(lang === "en" ? "zh-Hans" : "en");
+  if (await key("Enter", false, false, draft)) throw Error("Enter did not submit");
+  if (draft.value || !document.querySelector('[role="status"]')) throw Error("A successful Send did not clear the draft");
+  if (!entry.isConnected || !entry.open || !entry.querySelector("summary")!.textContent.includes(ui("views.attempt", { number: "1" }))
+    || entry.querySelector("dt")!.textContent !== ui("record")) throw Error("The open transcript kept the previous language");
+}
+
+async function navigation() {
+  const toggle = button(ui("sidebar"));
+  const narrow = toggle.ariaExpanded === "false";
+  async function find(text: string) {
+    await key("k");
+    const input = await search(ui("searchAll"), text);
+    if (document.activeElement !== input) throw Error("Search did not take focus");
+    return input;
+  }
+  toggle.focus();
+  await key("k", true);
+  if (document.activeElement !== toggle) throw Error("IME opened search");
+  for (const name of ["stop", "send"]) {
+    const command = button(pressLabel(name));
+    await find(pressLabel(name));
+    await key("Enter");
+    if (document.activeElement !== command) throw Error("Search missed " + name);
+    if (await key("Enter", false, true)) throw Error("Held Enter could activate " + name);
+    if (!await key("Enter")) throw Error("A fresh Enter could not activate " + name);
+  }
+  const input = await find("greenhouse");
+  if (document.querySelectorAll("nav [data-region=session-item]").length !== 1) throw Error("Last words did not filter sessions");
+  await key("Enter", true);
+  if (!input.isConnected || document.activeElement !== input) throw Error("IME selected a result");
+  await key("Enter");
+  if (!document.querySelector("main h1")?.textContent.includes("整理花园笔记")) throw Error("Wrong session opened");
+  if (narrow && document.querySelector("nav")) throw Error("The drawer covered the selected session");
+  if (document.activeElement !== document.querySelector("main")) throw Error("Lost focus after selection");
+  await key("k");
+  await click(button(ui("newSession")));
+  if (!document.activeElement?.matches("main textarea")) throw Error("New session missed the brief");
+}
+
+async function editChoice(title: string, label = title) {
+  const edit = button(ui("settings.edit") + " " + title);
+  await click(edit);
+  const field = choice(label);
+  if (document.activeElement !== field) throw Error(title + " missed its choices");
+  await click(button(ui("discard")));
+  if (document.activeElement !== edit.closest("article")) throw Error("Discard lost " + title);
+  return field;
+}
+
+async function settings() {
+  await editChoice(ui("settings.theme"));
+  const tab = () => document.querySelector<HTMLButtonElement>('main [role=tab][aria-selected=true]')!;
+  const person = tab();
+  person.focus();
+  await key("ArrowRight", true);
+  if (person !== tab()) throw Error("Composition switched scopes");
+  await key("ArrowRight");
+  if (document.activeElement !== tab() || tab() === person) throw Error("Lost the workspace tab");
+  await search(ui("settings.search"), "@modified autumn");
+  const found = document.querySelectorAll("main article");
+  if (found.length !== 1 || !found[0]!.textContent.includes("春天")) throw Error("Search missed the overridden value");
+}
+
+async function permissions() {
+  const outside = document.querySelector("[data-row=constraint]")!;
+  if (outside.querySelector("button, select") || !outside.textContent?.includes("/work/limits.json"))
+    throw Error("Outside constraint lost its source or offered edits");
+  const title = ui("permissions.cell") + " · publish";
+  const cell = await editChoice(title, ui("permissions.cell"));
+  if (cell.value !== "ask" || cell.options.length !== 3) throw Error("The gate verdict displaced the local door setting");
+  await click(button(ui("permissions.standing")));
+  await click(button(ui("permissions.revoke") + " " + title));
+  if (!document.querySelector("[data-row=draft]")?.textContent?.includes("act.*"))
+    throw Error("Revocation did not show the original declaration");
+}
+
+async function accounts() {
+  if (!document.querySelector("main meter") || !document.querySelector("main [role=status]")?.textContent?.includes("ABCD"))
+    throw Error("Account usage or sign-in prompt missing");
+  const menu = document.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
+  await click(menu);
+  if (document.activeElement !== button(ui("accounts.manage"))) throw Error("Menu missed focus");
+  await key("Escape");
+  if (document.activeElement !== menu || document.querySelector("[role=menu]")) throw Error("Menu did not return focus");
+  await click(button(ui("settings.roles")));
+  await click(button(ui("roles.cast") + " builder"));
+  const primary = ui("roles.primary");
+  for (const account of ["day", "night"]) {
+    const pin = choice(ui("account"), primary);
+    if (account === "night") {
+      pin.value = account;
+      pin.dispatchEvent(new Event("change", { bubbles: true }));
+      await frame();
+    }
+    for (const group of [primary, ui("roles.fallback", { number: "2" })]) {
+      const model = choice(ui("model"), group);
+      if (model.value !== "Summer" || model.selectedOptions[0]?.disabled !== (account === "day"))
+        throw Error(group + " lost the saved model or used the wrong catalogue for " + account);
+    }
+  }
+}
+
+async function history(restarting: boolean) {
+  const area = document.querySelector<HTMLElement>(`[aria-label="${ui("views.session")}"][tabindex]`)!;
+  const earlier = () => button(ui("views.earlier", { number: "#" }).split("#")[0]!, area);
+  const latest = () => button(ui("latestMessage"));
+  const foot = () => Math.abs(area.scrollTop + area.clientHeight - area.scrollHeight) <= 2;
+  const last = area.querySelector<HTMLElement>("article:last-child")!;
+  const grow = (pixels: number) => {
+    last.style.paddingBottom = pixels + "px";
+    return frame();
+  };
+  if (restarting) {
+    const issues = [];
+    const summaries = ["attempt", "run", "turn"].map(kind => area.querySelector<HTMLElement>(`[data-kind="${kind}"] summary`)!);
+    const head = document.querySelector<HTMLElement>("[data-region=session-head] summary")!;
+    const style = (el: HTMLElement) => {
+      const s = getComputedStyle(el);
+      return [s.color, s.fontSize, s.gap, s.padding, s.borderRadius].join();
+    };
+    if (style(head) !== style(summaries[0]!)) issues.push("Header and transcript use different disclosures.");
+    if (innerWidth >= 1024 && new Set(summaries.map(el => el.getBoundingClientRect().top)).size !== 1)
+      issues.push("Short attempt, run and turn should fit together.");
+    head.click();
+    const context = document.querySelector<HTMLElement>("[data-region=session-head] details details summary");
+    if (!context || style(context) !== style(head)) issues.push("Context needs the same disclosure.");
+    if (issues.length) throw Error(issues.join(" "));
+    await click(context!);
+    const brief = area.querySelector('[data-kind="brief"] p')!.textContent!;
+    if (!document.querySelector("[data-region=context]")?.textContent?.includes(brief)) throw Error("Context did not load on disclosure.");
+    await click(head);
+    button(ui("dismiss")).click();
+    await grow(area.clientHeight);
+    if (!foot()) throw Error("The reader did not follow the growing entry.");
+    earlier().click();
+    for (const failure of ["refusal", "timeout"]) {
+      await frame();
+      const retry = button(ui("retry"));
+      await grow(last.offsetHeight);
+      if (!foot()) {
+        await click(latest());
+        if (!foot()) throw Error("Earlier stranded the reader after " + failure);
+      }
+      if (failure === "timeout") {
+        area.style.overflowAnchor = "none";
+        area.scrollTop = 0;
+        await frame();
+        const first = area.querySelector<HTMLElement>("[data-row]")!;
+        const offset = () => first.getBoundingClientRect().top - area.getBoundingClientRect().top;
+        const before = offset();
+        await click(retry);
+        if (Math.abs(offset() - before) > 4) throw Error("Retry lost the Earlier anchor.");
+      } else retry.click();
+    }
+    await frame();
+    if (!area.querySelector('[data-row="entry/1"]')) throw Error("Retry lost the longer tail.");
+    if (document.querySelector('[role="alert"]')) throw Error("The new stream repeated the dismissed loss.");
+    return;
+  }
+  if (area.scrollHeight <= area.clientHeight || !foot()) throw Error("History did not open at the foot.");
+  area.scrollTop = 0;
+  await frame();
+  const first = area.querySelector<HTMLElement>("[data-row]")!;
+  if (getComputedStyle(latest()).borderRadius !== getComputedStyle(earlier()).borderRadius) throw Error("Transcript buttons have different radii.");
+  const top = first.getBoundingClientRect().top;
+  await click(earlier());
+  if (area.querySelector("[data-row]") === first || Math.abs(first.getBoundingClientRect().top - top) > 4)
+    throw Error("Earlier lost the reading position.");
+  const old = area.scrollTop;
+  await grow(220);
+  if (Math.abs(area.scrollTop - old) > 1) throw Error("Pulled to the foot after scrolling away.");
+  await click(latest());
+  await grow(440);
+  if (!foot()) throw Error("The reader did not resume following the foot.");
+  area.scrollTop = old;
+  await frame();
+  const offset = first.getBoundingClientRect().top;
+  async function visit(name: string) {
+    if (!document.querySelector("nav")) await click(button(ui("sidebar")));
+    await click(button(name, document.querySelector("nav")!));
+  }
+  await visit(ui("newSession"));
+  await visit("Check the planting calendar");
+  const back = document.querySelector<HTMLElement>(`[data-row="${first.dataset.row}"]`);
+  if (!back || Math.abs(back.getBoundingClientRect().top - offset) > 4) throw Error("Reopening lost the saved reading position");
+}

@@ -156,7 +156,7 @@ English and Chinese catalogues and authored words as written.
 ### Session navigation (slice 1)
 
 Use the [navigation gallery entry](../../src/Daoris.Page/src/gallery/frames.ts) in all five frames.
-It shows a pin, an unread reply, a muted session and earlier work. The [gallery check](../../src/Daoris.Page/capture.ts)
+It shows a pin, an unread reply, a muted session and earlier work. The [gallery check](../../src/Daoris.Page/src/gallery/interactions.ts)
 uses the same sidebar and transcript as the desktop.
 
 | Piece | Behaviour |
@@ -196,7 +196,7 @@ No read spends a permission receipt.
 
 Open Settings at the foot of the sidebar. The [gallery](../../src/Daoris.Page/src/gallery/frames.ts)
 shows `settings`, `settings-conflict` and `settings-rejected` in all five frames. The
-[gallery check](../../src/Daoris.Page/capture.ts) exercises keyboard scope changes, IME,
+[gallery check](../../src/Daoris.Page/src/gallery/interactions.ts) exercises keyboard scope changes, IME,
 focus restoration and finding a value beneath an override.
 
 | Piece | Behaviour |
@@ -251,8 +251,8 @@ Changing the account's environment or removing it retires its operation. Closing
 through [Admission](50-admission.md) with the other local work.
 
 The [gallery](../../src/Daoris.Page/src/gallery/frames.ts) includes `settings-accounts`,
-`settings-roles` and `account-menu`. Its [interaction checks](../../src/Daoris.Page/capture.ts)
-exercise menu focus and a model that becomes unavailable when changing accounts.
+`settings-roles` and `account-menu`. Its [interaction checks](../../src/Daoris.Page/src/gallery/interactions.ts)
+exercise menu focus and check the saved model on the primary and its fallback before and after changing the pin.
 [Views](../../tests/Daoris.Views.Tests/AccountsTests.cs), [Host](../../tests/Daoris.Host.Tests/AccountsTests.cs)
 and [Desktop](../../tests/Daoris.Desktop.Tests/AccountTests.cs) use scripted replies and the stub program.
 
@@ -280,7 +280,7 @@ Views keeps exact schema numbers through edits and joins [grant evidence](39-con
 to the existing [receipts](46-thin-window.md#permission-answers).
 
 The [gallery](../../src/Daoris.Page/src/gallery/frames.ts) shows `settings-permissions`,
-`settings-grants` and `settings-history` in all five frames. The [interaction check](../../src/Daoris.Page/capture.ts)
+`settings-grants` and `settings-history` in all five frames. The [interaction check](../../src/Daoris.Page/src/gallery/interactions.ts)
 opens an asking cell under an outside denial, checks the read-only source and focus return, and
 opens the saved grant for revocation.
 

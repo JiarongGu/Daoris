@@ -87,16 +87,17 @@ export function Casting({ value, store, verdicts, edit }: {
   const providers = store.read().rows.get("accounts")?.providers ?? [];
   const { cast, next } = value;
   return <Box layout="stack">
-    <Heading level={3}>{ui("roles.primary")}</Heading>
-    <Entry providers={providers} verdict={verdicts?.[0]} value={cast} edit={edit && (change => edit({ ...value, cast: { ...cast, ...change } }))} />
-    {next.map((fallback, index) => <Box key={index} edge="top" padding="small" layout="stack">
-      <Box layout="split">
-        <Heading level={3}>{ui("roles.fallback", { number: String(index + 1) })}</Heading>
-        {edit && <Order index={index} count={next.length} move={to => edit({ ...value, next: reorder(next, index, to) })} />}
-      </Box>
-      <Entry providers={providers} verdict={verdicts?.[index + 1]} value={fallback} edit={edit && (change =>
-        edit({ ...value, next: next.with(index, { ...fallback, ...change }) }))} />
-    </Box>)}
+    {[cast, ...next].map((item, i) => {
+      const title = i ? ui("roles.fallback", { number: String(i) }) : ui("roles.primary");
+      return <Box key={i} role={edit && "group"} label={edit && title} edge={i ? "top" : undefined} padding={i ? "small" : undefined} layout="stack">
+        <Box layout="split">
+          <Heading level={3}>{title}</Heading>
+          {edit && i > 0 && <Order index={i - 1} count={next.length} move={to => edit({ ...value, next: reorder(next, i - 1, to) })} />}
+        </Box>
+        <Entry providers={providers} verdict={verdicts?.[i]} value={item} edit={edit && (change => edit(i
+          ? { ...value, next: next.with(i - 1, { ...item, ...change }) } : { ...value, cast: { ...cast, ...change } }))} />
+      </Box>;
+    })}
     {edit && <Button onClick={() => edit({ ...value, next: [...next, {}] })}>{ui("roles.add")}</Button>}
   </Box>;
 }

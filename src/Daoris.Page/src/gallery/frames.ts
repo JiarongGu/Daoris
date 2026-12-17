@@ -14,6 +14,9 @@ export const frames: Frame[] = [
 /// How tall a frame is, in the gallery and in a capture.
 export const height = 720;
 
+// Allow React to commit a scheduled change and the browser to lay it out.
+export const frame = () => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+
 export const homes = ["home", "empty", "sessions", "board", "dependencies", "preview", "missing", "codex-preview", "codex-incomplete",
   "replay", "approval-replay"];
 export const states = [...homes, "navigation", "settings", "settings-conflict", "settings-rejected",

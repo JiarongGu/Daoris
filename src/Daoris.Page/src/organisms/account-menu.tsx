@@ -43,7 +43,7 @@ export function AccountMenu({ store, manage }: { store: Store; manage: () => voi
         : (index + (event.key === "ArrowUp" ? -1 : 1) + items.length) % items.length;
       items[next]?.focus();
     }}>
-    <Button variant="ghost" command="accountMenu" aria-controls="account-menu" aria-expanded={open}
+    <Button variant="ghost" command="accountMenu" aria-controls="account-menu" aria-haspopup="menu" aria-expanded={open}
       onClick={() => toggle(!open)}>{ui("accounts.title")} · {active.length}</Button>
     {open && <Box region="account-menu" id="account-menu" role="menu" label={ui("accounts.title")}
       layout="panel" shadow="floating">
