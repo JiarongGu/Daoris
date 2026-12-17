@@ -216,15 +216,8 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
         Assert.EndsWith("/admission", (await Written("lease.open@1")).Message.Subject);
         await Written(TurnRan);
         var second = await StartSession(window, "/other");
-        async Task<Views.Words> Detail(string key)
-        {
-            while (true)
-            {
-                var row = window.Open(new("home")).Snapshot!.Rows.SingleOrDefault(r => r.Id == $"session/{second}");
-                if (row?.Detail?.Key == key) return row.Detail;
-                await window.Changed.WaitAsync(bound.Token);
-            }
-        }
+        Task<Views.Words> Detail(string key) => Observe(window, rows =>
+            rows.SingleOrDefault(r => r.Id == $"session/{second}" && r.Detail?.Key == key)?.Detail);
         Assert.Equal(first, (await Detail("views.room.memory")).Args!["behind"]);
         load.MemoryAvailable = load.MemoryTotal;
         await clock.UntilWaiting(clock.Now + Admission.AdmissionService.Beat, bound.Token);
@@ -371,7 +364,7 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
     {
         var window = await Interactive();
         var row = $"session/{await StartSession(window)}";
-        while (!window.Open(new("home")).Snapshot!.Rows.Any(r => r.Id == row)) await window.Changed.WaitAsync(bound.Token);
+        await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row));
         Assert.Null((await Press(window, row, "select")).Refusal);
         var original = await Press(window, row, "rename", new { text = "First" }, "rename");
         Assert.NotNull(original.Sequence);
@@ -421,9 +414,7 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
         driver.Current.End("limited");
         var wait = Assert.IsType<SessionFact.Waiting>(SessionFact.Read((await Written(Waiting)).Message));
         await Written(Reset);
-        while (window.Open(new("home")).Snapshot!.Rows.SingleOrDefault(r => r.Id == row)?.Limit is null)
-            await window.Changed.WaitAsync(bound.Token);
-        var card = window.Open(new("home")).Snapshot!.Rows.Single(r => r.Id == row).Limit!;
+        var card = await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row)?.Limit);
         Assert.Equal((wait.Until, wait.Next, wait.Probe), (card.Until, card.Next, card.Probe));
     }
 
@@ -698,7 +689,7 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
         var id = await StartSession(first);
         var consumer = Assert.IsType<SessionFact.Opened>(SessionFact.Read((await Written(Opened)).Message)).Consumer;
         await Written(TurnRan);
-        while (!first.Open(new("home")).Snapshot!.Rows.Any(r => r.Id == $"session/{id}")) await first.Changed.WaitAsync(bound.Token);
+        await Observe(first, rows => rows.SingleOrDefault(r => r.Id == $"session/{id}"));
         var place = new Views.OpenRequest($"session/{id}", 1);
         var before = first.Open(place).Snapshot!;
         var waiting = first.CallAsync(Request(WorkAsk, id) with { About = consumer, Body = "check" });

@@ -115,7 +115,7 @@ public sealed partial class LifetimeTests
         await Account(window, "scripted", a => a.Ready);
         driver.Current.Report(new Report.Quota("allowed", Window: "week"));
         driver.Current.End("limited");
-        while (window.Open(new("home")).Snapshot!.Rows.All(r => r.Limit is null)) await window.Changed.WaitAsync(bound.Token);
+        await Observe(window, rows => rows.FirstOrDefault(r => r.Limit is not null));
         var current = await Account(window, "scripted", _ => true);
         Assert.Empty(current.Usage);
         Assert.True(current.Ready);

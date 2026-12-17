@@ -64,16 +64,11 @@ public sealed partial class DesktopTests
             Assert.Null(reply.Refusal);
             return reply;
         }
-        async Task<IReadOnlyList<Row>> Until(Func<Row, bool> seen)
+        Task<IReadOnlyList<Row>> Until(Func<Row, bool> seen) => Observe(window, rows =>
         {
-            while (true)
-            {
-                var current = window.Open(new(id)).Snapshot!.Rows;
-                server.Verify();
-                if (current.Any(seen)) return current;
-                await window.Changed.WaitAsync(bound.Token);
-            }
-        }
+            server.Verify();
+            return rows.Any(seen) ? rows : null;
+        }, id);
         async Task<long> Answer(string answer)
         {
             var take = await window.Asks.ReadAsync(bound.Token);

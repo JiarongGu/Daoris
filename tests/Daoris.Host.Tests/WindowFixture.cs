@@ -11,14 +11,19 @@ public abstract class WindowFixture(int seconds, string folder)
         window.PressAsync(new(row, version, verb, JsonSerializer.SerializeToElement(payload), key ?? Guid.NewGuid().ToString()),
             () => Task.FromResult<string?>(folder)).WaitAsync(bound.Token);
 
-    protected async Task<AccountView> Account(HostWindow window, string provider, Func<AccountView, bool> ready)
+    protected async Task<T> Observe<T>(HostWindow window, Func<IReadOnlyList<Row>, T?> read, string place = "home") where T : class
     {
         while (true)
         {
-            var rows = window.Open(new("home")).Snapshot!.Rows;
-            var item = rows.Single(r => r.Id == "accounts").Providers!.Single(p => p.Provider == provider).Accounts.Single();
-            if (ready(item)) return item;
+            if (read(window.Open(new(place)).Snapshot!.Rows) is { } result) return result;
             await window.Changed.WaitAsync(bound.Token);
         }
     }
+
+    protected Task<AccountView> Account(HostWindow window, string provider, Func<AccountView, bool> ready) =>
+        Observe(window, rows =>
+        {
+            var item = rows.Single(r => r.Id == "accounts").Providers!.Single(p => p.Provider == provider).Accounts.Single();
+            return ready(item) ? item : null;
+        });
 }
