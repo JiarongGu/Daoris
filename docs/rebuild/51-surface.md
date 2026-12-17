@@ -183,6 +183,9 @@ position. At the foot of a focused, visible transcript, report the displayed ses
 Ignore hidden, covered and replaying views. Coalesce streamed fragments. Reading can only advance
 through the reported position, even when a room reading has advanced the header version. A manual
 mark survives a late read of the old picture. Mark read or a fresh visit can clear that exact mark.
+While a report is in flight, retain the newest reading for that session and send it when the reply
+arrives. Retry a transient failure under the same key until the watch confirms it, a newer reading
+supersedes it or the person discards it. Show the failure and recovery controls outside row options.
 No read spends a permission receipt.
 
 ## 5. Slices

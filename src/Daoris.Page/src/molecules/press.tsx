@@ -51,6 +51,7 @@ export function Feedback({ actions, row, names }: { actions: Actions; row: strin
     if (!operation || operation.reply && !operation.reply.refusal && !operation.reply.outcome) return null;
     return <Box key={name} layout="toolbar" role="status">
       {!operation.reply?.outcome && name !== "answer" && <Text tone="strong">{pressLabel(name)}</Text>}
+      {name === "seen" && <Text>{ui("sessionId")} · {row.slice(8)}</Text>}
       <Result reply={operation.reply} />
       <Retry actions={actions} operation={operation} />
     </Box>;

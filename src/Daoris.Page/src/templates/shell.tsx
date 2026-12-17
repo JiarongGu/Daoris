@@ -107,6 +107,8 @@ export function Shell({ screen, store, children }: { screen: Screen; store: Stor
       </Notice>}
       {store.actions.operation(screen.place, "select")?.reply?.refusal &&
         <Feedback actions={store.actions} row={screen.place} names={["select"]} />}
+      {store.actions.failedReads().map(row =>
+        <Feedback key={row} actions={store.actions} row={row} names={["seen"]} />)}
       <Box region="workspace">
         {shown && <Sessions screen={screen} actions={store.actions} visit={visit} search={search} />}
         {drawer && <Box region="backdrop" onPointerDown={dismissSearch} />}

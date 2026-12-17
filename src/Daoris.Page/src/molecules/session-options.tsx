@@ -7,6 +7,8 @@ import { Button } from "../atoms/button.tsx";
 import { Field } from "../atoms/field.tsx";
 import { Feedback } from "./press.tsx";
 
+const optionEdits = sessionEdits.filter(name => name !== "seen");
+
 export function SessionOptions({ row, actions }: { row: Row; actions: Actions }) {
   const nav = row.navigation!;
   const button = (verb: "pin" | "unpin" | "mute" | "unmute" | "unread" | "seen") =>
@@ -20,7 +22,7 @@ export function SessionOptions({ row, actions }: { row: Row; actions: Actions })
     </Box>
     <Edit key={"name/" + nav.name} row={row} actions={actions} name="rename" value={nav.name} />
     <Edit key={"group/" + nav.group} row={row} actions={actions} name="group" value={nav.group} />
-    <Feedback actions={actions} row={row.id} names={sessionEdits} />
+    <Feedback actions={actions} row={row.id} names={optionEdits} />
   </Box>;
 }
 

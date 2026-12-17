@@ -49,7 +49,7 @@ export function useFollow(store: Store, session: Row) {
           visible: document.visibilityState === "visible" && el.clientHeight > 0 && !el.closest("[inert]"),
           foot: atFoot.current && el.scrollHeight - el.scrollTop - el.clientHeight < 2,
         }, visiting.current);
-        if (position) void store.actions.run(session.id, position, "seen", { mark: visiting.current });
+        if (position) void store.actions.run(session.id, position, "seen", { mark: nav.marked });
       }, nav.unread ? 0 : 250);
     };
     report();

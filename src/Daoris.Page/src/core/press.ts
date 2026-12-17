@@ -13,10 +13,14 @@ export type Draft = {
   key?: string;
 };
 export type Invoke = (request: PressRequest) => Promise<PressReply>;
+type ReadReport = Pick<PressRequest, "version" | "payload">;
+const mark = (report: ReadReport) => (report.payload as { mark?: number } | undefined)?.mark;
+
 export type Operation = {
   request: PressRequest;
   draft: Draft;
   reply?: PressReply;
+  nextRead?: ReadReport;
   destination?: string | null;
   // A hidden control may return. A replacement (such as a new take) has its own control.
   absent?: "hidden" | "replaced";
@@ -102,9 +106,13 @@ export class Actions {
   unconfirmed() {
     return [...this.operations.values()].filter(op => op.absent && op.reply && !definite(op.reply));
   }
+  failedReads() {
+    return [...this.operations.values()].filter(op => op.request.verb === "seen" && op.reply?.refusal)
+      .map(op => op.request.row);
+  }
   private replace(op?: Operation) {
     if (!op) return;
-    if (op.request.verb === "preview" || op.request.verb === "select" || definite(op.reply)) {
+    if (["preview", "select", "seen"].includes(op.request.verb) || definite(op.reply)) {
       op.finish?.();
       this.operations.delete(op.request.operationId);
     } else op.absent = "replaced";
@@ -140,6 +148,13 @@ export class Actions {
         if (live && live.get(row) !== version) this.replace(op);
       } else if (rows) {
         const current = rows.get(row === "home" ? "place/home" : row);
+        if (verb === "seen") {
+          // The watch may confirm a lost reply. A header version says nothing
+          // about the position or the exact manual mark the visit reported.
+          const nav = current?.navigation, latest = op.nextRead ?? op.request;
+          if (nav && nav.seen >= latest.version && (!nav.marked || nav.marked !== mark(latest))) this.replace(op);
+          continue;
+        }
         const navigation = current?.navigation && (verb === "select" || sessionEdits.includes(verb));
         op.absent = row !== "home" && row !== "sessions" && !navigation && !current?.acts.includes(verb) ? "hidden" : undefined;
         if (definite(op.reply) && (op.absent || current && version < current.version && !op.destination))
@@ -159,8 +174,19 @@ export class Actions {
     // must neither hold up the next visit nor offer a retry back to it.
     if (verb === "select") for (const op of this.operations.values())
       if (op.request.verb === verb) this.replace(op);
-    if (this.busy(row, verb)) return;
-    this.replace(this.operation(row, verb));
+    const prior = this.operation(row, verb);
+    if (prior && !definite(prior.reply)) {
+      if (verb !== "seen") return;
+      // One press in flight per session. A fresh visit may have seen a newer
+      // manual mark even when the transcript itself hasn't moved.
+      const latest = prior.nextRead ?? prior.request, next = { version, payload };
+      if (version < latest.version || version === latest.version && (mark(next) ?? 0) <= (mark(latest) ?? 0)) return;
+      if (!prior.reply) {
+        prior.nextRead = next;
+        return;
+      }
+    }
+    this.replace(prior);
     if (verb === "resume" || verb === "stop") this.replace(this.operation(row, verb === "resume" ? "stop" : "resume"));
     const draft = this.draft(row);
     const writing = verb === "start" || verb === "send";
@@ -177,6 +203,7 @@ export class Actions {
   discard(id: string) {
     const op = this.operations.get(id);
     if (!op?.reply || definite(op.reply)) return;
+    op.finish?.();
     this.operations.delete(id);
     if (op.request.verb === "start") this.clearSubmitted(op);
     this.paint();
@@ -191,6 +218,16 @@ export class Actions {
     operation.finish?.();
     operation.finish = undefined;
     operation.reply = reply;
+    if (operation.nextRead) {
+      const { version, payload } = operation.nextRead;
+      this.replace(operation);
+      void this.run(row, version, verb, payload);
+      return;
+    }
+    if (verb === "seen" && !definite(reply)) {
+      const timer = setTimeout(() => void this.retry(operationId), 2_000);
+      operation.finish = () => clearTimeout(timer);
+    }
     if (operation.absent && definite(reply)) this.operations.delete(operationId);
     if (reply.refusal) return;
     if (verb === "folder" && reply.folder) {
