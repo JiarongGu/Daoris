@@ -105,9 +105,9 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
                 watch.Row(read);
             } } };
 
-    Task<HostWindow> Interactive()
+    Task<HostWindow> Interactive(Scripted? scripted = null)
     {
-        driver = new("scripted", new TaskCompletionSource().Task, Scripted.Deaf, restrictable: false);
+        driver = scripted ?? new("scripted", new TaskCompletionSource().Task, Scripted.Deaf, restrictable: false);
         host = WithDriver(FakeClock.Lease);
         return Open();
     }

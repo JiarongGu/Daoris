@@ -1,6 +1,5 @@
 using Daoris.Configuration;
 using Daoris.Runtime;
-using Daoris.Testing;
 using Daoris.Views;
 using Xunit;
 
@@ -20,12 +19,10 @@ public sealed partial class LifetimeTests
     async Task<HostWindow> WithAccounts(string? machine = null, AccountAccess? access = null)
     {
         await files.WriteWholeAsync(home.Path / Scope.Machine.File(false), System.Text.Encoding.UTF8.GetBytes(machine ?? Machine("day")));
-        driver = new("scripted", new TaskCompletionSource().Task)
+        var window = await Interactive(new("scripted", new TaskCompletionSource().Task)
         {
             Accounts = access ?? new("HOME", (_, _, _, _) => Task.FromResult(report)),
-        };
-        host = WithDriver(FakeClock.Lease);
-        var window = await Open();
+        });
         if (access is null) await Press(window, "accounts", "inspect");
         return window;
     }
@@ -54,6 +51,8 @@ public sealed partial class LifetimeTests
             Assert.Equal(available ? null : "accounts.noAccount", verdict.Problem);
             Assert.True(verdict.CanSave);
         }
+        await Check(true);
+        await ReplaceAccounts(window, Homes("day"));
         await Check(true);
         await ReplaceAccounts(window, "[]");
         await Check(false);
