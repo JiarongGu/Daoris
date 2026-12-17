@@ -17,7 +17,7 @@ public sealed partial class PluginService
     readonly CancellationTokenSource closing = new();
     Handle Handle => writes.Handle;
 
-    PluginService(RecordWrites writes, string? path) => (this.writes, programs, this.path) = (writes, new(writes, closing.Token), path);
+    PluginService(RecordWrites writes, string? path) => (this.writes, programs, this.path) = (writes, new(writes, closing), path);
 
     public static async Task<PluginService> OpenAsync(Handle handle, TimeSpan lease, TimeProvider clock, CancellationToken until,
         string? path = null)
@@ -27,43 +27,11 @@ public sealed partial class PluginService
         return new(writes, path);
     }
 
-    public async Task RunAsync()
+    public Task RunAsync() => programs.SuperviseAsync(read =>
     {
-        List<Task> workers = [];
-        Task<Read?>? next = null;
-        try
-        {
-            while (true)
-            {
-                next ??= Handle.ReadAsync();
-                var ready = await Task.WhenAny([next, .. workers]);
-                if (ready != next)
-                {
-                    workers.Remove(ready);
-                    await ready;
-                    continue;
-                }
-                if (await next is not { } read) break;
-                next = null;
-                if (read.Request) workers.Add(ServeAsync(read));
-                else
-                {
-                    using var attachment = read.Attachment;
-                    programs.Exited(read.Message.Message);
-                    await writes.RetryAsync(() => Handle.Acknowledge(read.Receipt), closing.Token);
-                }
-            }
-        }
-        catch (ObjectDisposedException) { }
-        finally
-        {
-            closing.Cancel();
-            try { await Task.WhenAll(workers); }
-            catch (ObjectDisposedException) { }
-            catch (OperationCanceledException) { }
-            closing.Dispose();
-        }
-    }
+        programs.Track(ServeAsync(read));
+        return Task.CompletedTask;
+    });
 
     async Task ServeAsync(Read read)
     {

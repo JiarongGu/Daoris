@@ -4,15 +4,57 @@ using Daoris.Kernel;
 
 namespace Daoris.Admission;
 
-/// <summary>One admitted program per Hal group. The owning service reads exit notices
-/// and supplies the stream protocol and any facts required before launch or cleanup.</summary>
-public sealed class ProgramRunner(RecordWrites writes, CancellationToken closing)
+/// <summary>One admitted program per Hal group. The owning service supplies the stream
+/// protocol and any facts required before launch or cleanup.</summary>
+public sealed class ProgramRunner(RecordWrites writes, CancellationTokenSource lifetime)
 {
+    readonly CancellationToken closing = lifetime.Token;
     readonly HalClient hal = new(writes.Handle);
     readonly ConcurrentDictionary<string, TaskCompletionSource<Message>> exits = [];
+    readonly List<Task> workers = [];
 
-    public void Exited(Message message)
+    // Only the service reader adds workers, including jobs recovered before the first read.
+    public void Track(Task worker) => workers.Add(worker);
+
+    public async Task SuperviseAsync(Func<Read, Task> receive)
     {
+        Task<Read?>? next = null;
+        try
+        {
+            while (true)
+            {
+                next ??= writes.Handle.ReadAsync();
+                var ready = await Task.WhenAny([next, .. workers]).ConfigureAwait(false);
+                if (ready != next)
+                {
+                    workers.Remove(ready);
+                    await ready.ConfigureAwait(false);
+                    continue;
+                }
+                if (await next.ConfigureAwait(false) is not { } read) break;
+                next = null;
+                if (read.Receipt == 0 || read.Request) await receive(read).ConfigureAwait(false);
+                else await ExitAsync(read).ConfigureAwait(false);
+            }
+        }
+        catch (ObjectDisposedException) { }
+        finally
+        {
+            lifetime.Cancel();
+            try { await Task.WhenAll(workers).ConfigureAwait(false); }
+            catch (OperationCanceledException) { }
+            catch (ObjectDisposedException) { }
+            finally { lifetime.Dispose(); }
+        }
+    }
+
+    async Task ExitAsync(Read read)
+    {
+        using var attachment = read.Attachment;
+        // Acknowledge before waking the writer. A rolled-back result must not
+        // put the reader of stops into the same retry.
+        await writes.RetryAsync(() => writes.Handle.Acknowledge(read.Receipt), closing).ConfigureAwait(false);
+        var message = read.Message.Message;
         var slash = message.Subject.LastIndexOf('/');
         if (message.Kind == HalProtocol.ProcEnded && slash > 0 && message.Attrs[HalProtocol.AttrNames.For] == Value.Of(writes.Handle.Consumer))
             exits.GetValueOrDefault(message.Subject[..slash])?.TrySetResult(message);

@@ -85,7 +85,6 @@ public sealed partial class DeliveryService
         new(task, r.Commit, r.Tree, r.Check, r.Inputs, revision, patch);
     readonly ConcurrentDictionary<EvidenceKey, Requirement> evidence = [];
     volatile string? revision;
-    readonly Dictionary<long, Task> running = [];
     static JsonSerializerOptions Wire => JsonSerializerOptions.Web;
     Handle Handle => writes.Handle;
 
@@ -95,7 +94,7 @@ public sealed partial class DeliveryService
         this.path = path;
         copies = new(Handle);
         hal = new(Handle);
-        programs = new(writes, closing.Token);
+        programs = new(writes, closing);
     }
 
     public static async Task<DeliveryService> OpenAsync(Handle handle, TimeSpan lease, TimeProvider clock,
@@ -141,7 +140,7 @@ public sealed partial class DeliveryService
             accepted.Add(claim);
             var opened = jobs[claim] = new(id, claim, Read<Submission>(), failures.GetValueOrDefault(id) + 1);
             if (withdrawn.Remove(claim)) opened.Stop.Cancel();
-            if (!replay) running[claim] = CarryAsync(opened);
+            if (!replay) programs.Track(CarryAsync(opened));
             return;
         }
         if (!jobs.TryGetValue(claim, out var job))
@@ -205,42 +204,17 @@ public sealed partial class DeliveryService
         try
         {
             foreach (var job in jobs.Values.OrderByDescending(j => j.Landing?.State == "running"))
-                running[job.Claim] = CarryAsync(job);
-            Task<Read?>? next = null;
-            while (true)
+                programs.Track(CarryAsync(job));
+            await programs.SuperviseAsync(async read =>
             {
-                next ??= Handle.ReadAsync();
-                var ready = await Task.WhenAny([next, .. running.Values]);
-                if (ready != next)
-                {
-                    running.Remove(running.First(pair => pair.Value == ready).Key);
-                    await ready;
-                    continue;
-                }
-                if (await next is not { } read) break;
-                next = null;
                 using var attachment = read.Attachment;
-                var message = read.Message.Message;
                 if (read.Receipt == 0) Fold(read.Message, false);
-                else if (read.Request) await AcceptAsync(read);
-                else
-                {
-                    // Finish the notice before waking the writer. A rolled-back
-                    // result must not put the reader of stops into the same retry.
-                    await writes.RetryAsync(() => Handle.Acknowledge(read.Receipt));
-                    programs.Exited(message);
-                }
-            }
+                else await AcceptAsync(read);
+            });
         }
-        catch (ObjectDisposedException) { }
         finally
         {
-            closing.Cancel();
-            try { await Task.WhenAll(running.Values); }
-            catch (OperationCanceledException) { }
-            catch (ObjectDisposedException) { }
             foreach (var job in jobs.Values) job.Stop.Dispose();
-            closing.Dispose();
         }
     }
 

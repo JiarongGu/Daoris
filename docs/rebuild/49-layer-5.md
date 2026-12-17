@@ -299,7 +299,9 @@ subsequent facts on the same task and claim.
    notes. On success enter Land if enabled. Otherwise the unheld task stays
    `readyToLand` with its checkout and branch.
 
-The taking group never waits on another service. The [worker](../../src/Daoris.Delivery/Requirements.cs)
+Delivery and Plugins use [Admission's program runner](../../src/Daoris.Admission/ProgramRunner.cs)
+to supervise workers, acknowledge each Hal exit before waking the writer and drain workers
+at shutdown. The taking group never waits on another service. The [worker](../../src/Daoris.Delivery/Requirements.cs)
 retries unpaid calls with fresh deadlines after a recorded failure and backoff. A launch
 can already have changed the proof when its answer goes missing. Treat that loss, a
 running fact without an outcome on replay, an incomplete observation, a write that
