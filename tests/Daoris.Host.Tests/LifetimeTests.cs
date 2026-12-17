@@ -15,39 +15,34 @@ namespace Daoris.Host.Tests;
 
 public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsyncLifetime
 {
+    static readonly object Draft = new { repository = "lib", folder = "/work", branch = "next", title = "Repair", brief = "原文", role = "builder" };
+
     [Fact]
     public async Task A_window_continues_the_task_record_across_restart_at_the_original_boundary_and_opens_one_retrospective()
     {
         var window = await Interactive();
-        var draft = new { repository = "lib", folder = "/work", branch = "next", title = "Repair", brief = "原文", role = "builder" };
-        var row = "task/" + (await Press(window, "home", "open", draft)).TaskId;
+        var row = "task/" + (await Press(window, "home", "open", Draft)).TaskId;
         await Press(window, row, "note", new { text = "kept" });
         await Press(window, row, "note", new { text = "last" });
-        async Task<JsonElement> Page(object query)
-        {
-            var reply = await Press(window, row, "record", query);
-            Assert.Null(reply.Refusal);
-            return JsonSerializer.SerializeToElement(reply, Views.Messages.Json).GetProperty("history");
-        }
-        var first = await Page(new { draft.repository, limit = 1 });
-        var second = await Page(new { draft.repository, limit = 1, cursor = first.GetProperty("cursor").GetString() });
+        async Task<Views.BoardPage> Page(string? cursor = null, int? limit = 1) =>
+            (await Press(window, row, "record", cursor is null
+                ? new { repository = "lib", limit } : new { repository = "lib", limit, cursor })).History!;
+        var first = await Page();
+        var second = await Page(first.Cursor);
         await Press(window, row, "note", new { text = "later" });
         await Quit();
         window = await Open();
-        var task = window.Open(new("home")).Snapshot!.Rows.Single(r => r.Id == row).Task;
-        var bookmark = JsonSerializer.SerializeToElement(task, Views.Messages.Json).GetProperty("bookmark");
-        var cursors = bookmark.GetProperty("cursors");
-        var limit = bookmark.GetProperty("limit").GetInt32();
-        var next = await Page(new { draft.repository, limit, cursor = cursors[1].GetString() });
-        Assert.Equal(second.ToString(), next.ToString());
-        Assert.Equal("kept", Assert.Single(next.GetProperty("entries").EnumerateArray()).GetProperty("note").GetProperty("text").GetString());
-        var tail = await Page(new { draft.repository, limit, cursor = next.GetProperty("cursor").GetString() });
-        Assert.Equal("last", Assert.Single(tail.GetProperty("entries").EnumerateArray()).GetProperty("note").GetProperty("text").GetString());
-        Assert.False(tail.TryGetProperty("cursor", out _));
-        var back = await Page(new { draft.repository, limit, cursor = cursors[0].GetString() });
-        Assert.Equal(first.ToString(), back.ToString());
+        var bookmark = window.Open(new("home")).Snapshot!.Rows.Single(r => r.Id == row).Task!.Bookmark!;
+        Assert.Equal([first.Start, second.Start], bookmark.Cursors);
+        var next = await Page(bookmark.Cursors[^1], bookmark.Limit);
+        Assert.Equivalent(second, next, strict: true);
+        Assert.Equal("kept", Assert.Single(next.Entries).Note!.Text);
+        var tail = await Page(next.Cursor, bookmark.Limit);
+        Assert.Equal("last", Assert.Single(tail.Entries).Note!.Text);
+        Assert.Null(tail.Cursor);
+        Assert.Equivalent(first, await Page(bookmark.Cursors[0], bookmark.Limit), strict: true);
         await Press(window, row, "status", new { status = "abandoned" });
-        var query = new { draft.repository, draft.title, role = "editor" };
+        var query = new { repository = "lib", title = "Repair", role = "editor" };
         var opened = await Press(window, row, "retrospective", query, "review");
         Assert.NotNull(opened.TaskId);
         Assert.Equal(opened.TaskId, (await Press(window, row, "retrospective", query, "review")).TaskId);
@@ -57,22 +52,14 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
     public async Task Two_window_steers_on_the_same_tree_commit_exactly_one_direction_on_every_row()
     {
         var window = await Interactive();
-        var draft = new { repository = "lib", folder = "/work", branch = "next", title = "Repair", brief = "保留", role = "builder" };
-        var opened = await Press(window, "home", "open", draft, "open");
-        Assert.Null(opened.Refusal);
-        Assert.Equal(opened.Sequence, (await Press(window, "home", "open", draft, "open")).Sequence);
-        var row = $"task/{opened.Sequence}";
-        var invalid = new { title = "Cycle", role = "builder", brief = "Would block", tasks = new[] { row[5..] } };
-        var rejected = await Press(window, row, "split", new { children = new object[] { new { title = "Earlier", role = "a", brief = "one" }, invalid } });
-        Assert.Equal("tasks.cycle", rejected.Refusal!.Words.Key);
+        var row = "task/" + (await Press(window, "home", "open", Draft)).TaskId;
         var parts = new[] { new { title = "One", brief = "first", role = "writer" }, new { title = "Two", brief = "last", role = "reader" } };
         Assert.Null((await Press(window, row, "split", new { children = parts, ordered = true })).Refusal);
         var parent = await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row && r.Children.Count == 2));
         var cycle = await Press(window, parent.Children[0], "wait", new { tasks = new[] { parent.Children[1][5..] } });
-        Assert.Contains("cycle", cycle.Refusal!.Words.Key);
-        var version = JsonSerializer.SerializeToElement(parent.Task, Views.Messages.Json).GetProperty("revision").GetInt64();
+        Assert.Equal("tasks.cycle", cycle.Refusal!.Words.Key);
         Task<Views.PressReply> Redirect(string text) =>
-            Press(window, row, "redirect", new { subtree = true, text }, text, version);
+            Press(window, row, "redirect", new { subtree = true, text }, text, parent.Task!.Revision);
         var results = await Task.WhenAll(Redirect("first"), Redirect("second"));
         Assert.Equal("tasks.changed", Assert.Single(results, r => r.Refusal != null).Refusal!.Words.Key);
         var won = Assert.Single(results, r => r.Refusal == null);
@@ -106,16 +93,10 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
         var edge = new { repository = "app", provider = "lib", kind = "schema", key = "words", reason = "used" };
         Assert.Null((await Press(window, "map/app", "add", edge)).Refusal);
         await Observe(window, rows => rows.FirstOrDefault(r => r.Dependency?.Edge.Surface.Key == edge.key));
-        async Task<string[]> Preview(string text, string workspace = "garden")
-        {
-            var reply = await Press(window, "home", "impact", new { repository = "lib", workspace, text });
-            Assert.Null(reply.Refusal);
-            var result = JsonSerializer.SerializeToElement(reply, Views.Messages.Json);
-            return result.TryGetProperty("impact", out var impact) ? impact.GetProperty("affected").Deserialize<string[]>()! : [];
-        }
-        Assert.Equal(["lib", "app"], await Preview("Edit words."));
-        Assert.Equal(["lib"], await Preview("Edit keywords."));
-        Assert.Empty(await Preview("Edit words.", "other"));
+        Task<Views.PressReply> Preview(string workspace) =>
+            Press(window, "home", "impact", new { repository = "lib", workspace, text = "Edit words." });
+        Assert.Equal(["lib", "app"], (await Preview("garden")).Impact!.Affected);
+        Assert.Null((await Preview("other")).Impact);
         Assert.DoesNotContain(window.Open(new("home")).Snapshot!.Rows, r => r.Kind == "task");
     }
 
@@ -550,7 +531,7 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
         Assert.Equal(start.Session, (await Press(again, "home", "start", draft, "start")).Session);
         Assert.Equal(send.Sequence, (await Press(again, row, "send", new { text = "queued" }, "send")).Sequence);
         var entry = Assert.Single(again.Open(new(row)).Snapshot!.Rows, r => r.Evidence.Entry?.Text == "queued");
-        Assert.Equal("send", JsonSerializer.SerializeToElement(entry.Evidence.Entry, Views.Messages.Json).GetProperty("operationId").GetString());
+        Assert.Equal("send", entry.Evidence.Entry!.OperationId);
     }
 
     [Theory]

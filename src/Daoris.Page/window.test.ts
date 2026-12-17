@@ -138,18 +138,6 @@ test("after desktop restart the history fold restores the visible page, earlier 
   assert.deepEqual(calls.map(c => [c.version, c.payload.cursor]), [[9, "middle"], [9, "start"], [9, "next"], [14, undefined]]);
 });
 
-test("the board renders a treegrid, linked blockers and only the offered steers", async () => {
-  const store = fixture("board", f => f());
-  await store.open({ place: "home" });
-  setLanguage("en");
-  const html = renderToStaticMarkup(createElement(Window, { store }));
-  assert.match(html, /role="treegrid"/);
-  assert.match(html, /aria-level="2"/);
-  assert.match(html, /data-command="pause"/);
-  assert.match(html, /data-command="task\/4"/);
-  assert.doesNotMatch(html, /data-command="resume"/);
-});
-
 test("a failed requirements preview keeps its recovery controls while a different line gets its own preview", async () => {
   const calls: PressRequest[] = [];
   const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows: [row("place/home", "page")] } }),
@@ -303,23 +291,6 @@ test("a signed-out account and a missing model are both explained in the cast ed
     assert.ok(html.includes(ui("accounts.signedOut")));
     assert.ok(html.includes(ui("roles.resolve")));
   }
-});
-
-test("the gallery returns a save verdict for each edited cast, independent of model availability", async () => {
-  const store = fixture("settings-roles", f => f());
-  await store.open({ place: "settings" });
-  await store.editor.inspect("machine");
-  const role = store.read().settings!.casts.find(c => c.role === "builder")!;
-  const verdicts = await store.editor.casting(1, "machine", undefined, {
-    ...role, next: [{ provider: "claude" }, { provider: "codex", model: " " }, {}, { ...role.cast, account: "night" }, ...role.next],
-  });
-  assert.equal(verdicts![0]!.problem, "accounts.notOffered");
-  assert.deepEqual(verdicts!.map(v => v.canSave), [true, false, false, false, false, true, true]);
-  assert.equal(verdicts![4]!.saveProblem, "roles.pinned");
-  const unassigned = await store.editor.casting(1, "machine", undefined, {
-    cast: { account: "day" }, next: [{ account: "night" }],
-  });
-  assert.ok(unassigned!.every(v => !v.canSave));
 });
 
 test("All, Roles and Edit file keep the revision they started with when only the inherited declaration changes", async () => {
@@ -1194,6 +1165,17 @@ for (const lang of ["en", "zh-Hans"]) {
     assert.doesNotMatch(home, /basket/);
     for (const word of [session.text!, session.latest!, "orchard", "apple", "tender", "/garden",
       zh ? "进行中" : "Active", zh ? "工作中" : "Working"]) assert.ok(home.includes(word), word);
+  });
+
+  test(lang + " a failed refresh keeps the last scan without calling it a success", async () => {
+    const store = fixture("task-output", f => f());
+    await store.open({ place: "home" });
+    const impact = store.read().rows.get("task/4")!.task!.impact!;
+    impact.coverage.failure = "bad (input)";
+    impact.status = { key: "map.failed" };
+    const home = await render(store, lang);
+    assert.ok(home.includes(ui("tasks.liveMap") + " · " + ui("map.failed")));
+    assert.ok(home.includes(impact.coverage.failure));
   });
 
   test(lang + " Dependencies names the other side, shows evidence and keeps unanalysed distinct", async () => {

@@ -531,9 +531,9 @@ public sealed class DeliveryTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("not analysed", "not analysed")]
-    [InlineData("analysed", "analysed, none found")]
-    public async Task A_reader_sees_coverage_and_finished_checks_even_when_proofs_were_requested_together(string coverage, string expected)
+    [InlineData(false, "not analysed")]
+    [InlineData(true, "analysed, none found")]
+    public async Task A_reader_sees_coverage_and_finished_checks_even_when_proofs_were_requested_together(bool analysed, string expected)
     {
         programs.Register("verify", async (io, killed) =>
         {
@@ -542,8 +542,8 @@ public sealed class DeliveryTests : IAsyncLifetime
         });
         await work.DeclareAndJoinAsync("readings", [DeliveryService.Reading], false, Until);
         var requestBody = Request(11, "1");
-        var source = JsonSerializer.Deserialize<Dictionary<string, string>>(requestBody.Body)!;
-        source["coverage"] = coverage;
+        var source = System.Text.Json.Nodes.JsonNode.Parse(requestBody.Body)!;
+        source["coverage"] = JsonSerializer.SerializeToNode(new { analysed });
         var accepted = await work.CallAsync(requestBody with { Body = JsonSerializer.Serialize(source) }, cancel: Until);
         Assert.Equal("delivery.accepted@1", accepted.Reply?.Message.Kind);
         await Pin("""{"checks":[{"name":"unit","run":"verify"},{"name":"design","role":"critic"}]}""");

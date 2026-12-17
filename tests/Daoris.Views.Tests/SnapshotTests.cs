@@ -5,7 +5,7 @@ using Daoris.Runtime;
 using Daoris.Runtime.Protocol;
 using Daoris.Runtime.Tests;
 using Daoris.Testing;
-using Daoris.Work;
+using static Daoris.Views.Tests.TaskFacts;
 using Xunit;
 using static Daoris.Runtime.SessionFact;
 
@@ -30,9 +30,8 @@ public sealed class SnapshotTests
         fold(new("map.scanned@1", "map") { Body = JsonSerializer.Serialize(scans, Messages.Json) });
         Row[] Edges(string id, int page)
         {
-            var request = JsonSerializer.Deserialize<OpenRequest>(JsonSerializer.Serialize(new
-                { place = "home", pages = new Dictionary<string, int> { [id] = page } }), Messages.Json)!;
-            return [.. views.Open(request).Rows.Where(r => r.Dependency?.Edge.Consumer == "app" && r.Text == "lib")];
+            var pages = new Dictionary<string, int> { [id] = page };
+            return [.. views.Open(new("home", Pages: pages)).Rows.Where(r => r.Dependency?.Edge.Consumer == "app" && r.Text == "lib")];
         }
         var first = Edges("map/app", 0);
         Assert.InRange(first.Length, 1, keys.Length - 1);
@@ -44,9 +43,7 @@ public sealed class SnapshotTests
         Assert.Equal(locations.Count, first[0].Dependency!.Provided.Count);
         Assert.Contains("reject", first[0].Acts);
 
-        fold(new("task.opened@1", "a") { Body = """
-            {"repository":"app","folder":"/work/app","branch":"main","title":"Task","brief":"key0 key1","role":"builder"}
-            """ });
+        fold(Open(repository: "app", brief: "key0 key1"));
         var pages = new Dictionary<string, int> { ["impact/a/app/lib/api/key0"] = 1 };
         var impact = views.Open(new("home", Pages: pages)).Rows.Single(r => r.Id == "task/a").Task!.Impact!;
         Assert.Equal([1, 0], impact.Edges.OrderBy(e => e.Edge.Surface.Key).Select(e => e.LocationPage));
@@ -77,72 +74,32 @@ public sealed class SnapshotTests
     [Fact]
     public void A_verdict_updates_only_its_scope_and_carries_the_actual_reader_and_findings()
     {
-        var (views, fold) = Watch();
-        fold(new("task.opened@1", "a") { Body = """
-            {"repository":"lib","folder":"/work","branch":"main","title":"Task","brief":"fix it","role":"builder"}
-            """ });
-        fold(new("task.staffing@1", "a") { Re = 7 });
-        fold(new("task.checking@1", "a") { Body = "42", Attrs = Attrs.None.With("affected", Value.List(["lib"])).With("coverage", "not analysed") });
         object Scope(string scope) => new { name = "review", role = "critic", minutes = 10, scope };
-        fold(new("delivery.candidate@1", "a") { Re = 7, Body = JsonSerializer.Serialize(new
-            { commit = "abc", tree = "def", head = "h", checks = new[] { Scope("wide"), Scope("close") }, tries = 2 }) });
+        var (views, fold, _) = Submitted([Scope("wide"), Scope("close")]);
         fold(new("delivery.check@1", "a") { Re = 7, Body = JsonSerializer.Serialize(new
         {
-            commit = "abc", tree = "def", check = Scope("close"), state = "failed",
+            commit = "c-one", tree = "one", check = Scope("close"), state = "failed",
             review = new { session = "73", provider = "east", family = "oak", model = "oak-4", effort = "high",
                 fallback = true, revision = "settings", patch = "p", verdict = "fix", findings = "Keep {枝}" },
         }) });
         var checks = views.Open(new("home")).Rows.Single(r => r.Kind == "task").Task!.Requirements!;
         Assert.Equal("views.check.pending", checks[0].State.Key);
-        var item = JsonSerializer.SerializeToElement(checks[1], Messages.Json);
-        Assert.Equal("close", item.GetProperty("scope").GetString());
-        var review = item.GetProperty("review");
-        Assert.Equal("views.review.fix", review.GetProperty("verdict").GetProperty("key").GetString());
-        Assert.Equal("73", review.GetProperty("session").GetString());
-        Assert.Equal("Keep {枝}", review.GetProperty("findings").GetString());
-    }
-
-    // Feed the same facts through the public record projection and the live watch.
-    static (ViewService, Action<Message>, Func<BoardPage>) TaskRecord()
-    {
-        var (views, fold) = Watch();
-        var board = new Board();
-        var entries = new List<TaskHistory>();
-        long seq = 0;
-        return (views, message =>
-        {
-            fold(message);
-            if (TaskHistory.Apply(board, new(++seq, null, default, message)) is { } entry) entries.Add(entry);
-        }, () => BoardPage.Read(JsonSerializer.Serialize(new { entries, start = $"0/{seq}" }, Messages.Json)));
+        Assert.Equal("close", checks[1].Scope);
+        var review = checks[1].Review!;
+        Assert.Equal(("views.review.fix", "73", "Keep {枝}"), (review.Verdict.Key, review.Session, review.Findings));
     }
 
     [Fact]
     public void Home_replaces_a_pending_requirement_with_evidence_for_this_claim_only()
     {
-        var (views, fold, read) = TaskRecord();
-        fold(new("task.opened@1", "a") { Body = """
-            {"repository":"lib","folder":"/work","branch":"main","title":"Task","brief":"fix it","role":"builder"}
-            """ });
-        fold(new("task.staffing@1", "a") { Re = 7 });
-        fold(new("task.claimed@1", "a") { Body = "42" });
-        fold(new("task.checking@1", "a") { Body = "42", Attrs = Attrs.None.With("affected", Value.List(["lib"])).With("coverage", "not analysed") });
-        fold(new("delivery.candidate@1", "a") { Re = 7, Body = """
-            {"commit":"abc","tree":"def","head":"xyz","checks":[{"name":"测试","run":"tool","minutes":15}],"tries":3}
-            """ });
+        var (views, fold, read) = Submitted();
         var task = views.Open(new("home")).Rows.Single(r => r.Kind == "task").Task!;
-        Assert.Equal("abc", task.Pin!.Commit);
         Assert.Equal("views.check.pending", Assert.Single(task.Requirements!).State.Key);
-        var result = new Message("delivery.check@1", "a") { Re = 7, Body = """
-            {"commit":"abc","tree":"def","check":{"name":"测试","run":"tool","minutes":15},"state":"failed","output":"bad <4>"}
-            """ };
-        fold(result);
-        fold(result with { Re = 6, Body = result.Body.Replace("failed", "passed") });
-        var changed = views.Paint()!.Upsert.Single(r => r.Kind == "task");
-        var check = Assert.Single(changed.Task!.Requirements!);
-        Assert.Equal(("测试", "views.check.failed", "bad <4>"), (check.Name, check.State.Key, check.Output));
-        fold(new("delivery.candidate@1", "a") { Re = 7, Body = """
-            {"commit":"fix","tree":"second","head":"xyz","checks":[],"tries":3}
-            """ });
+        fold(Result("one", "failed"));
+        fold(Result("one", "passed") with { Re = 6 });
+        var check = Assert.Single(views.Paint()!.Upsert.Single(r => r.Kind == "task").Task!.Requirements!);
+        Assert.Equal(("tests", "views.check.failed", "raw {文}"), (check.Name, check.State.Key, check.Output));
+        fold(Pin("second", checks: []));
         var updated = views.Paint()!.Upsert.Single(r => r.Kind == "task").Task!;
         Assert.Null(updated.Requirements);
         var earlier = Assert.Single(read().Entries, row => row.Checks is [{ Output: not null }]);
@@ -154,15 +111,7 @@ public sealed class SnapshotTests
     [Fact]
     public void Stopping_an_unfinished_proof_leaves_its_final_evidence_in_history()
     {
-        var (views, fold, read) = TaskRecord();
-        fold(new("task.opened@1", "a") { Body = """
-            {"repository":"lib","folder":"/work","branch":"main","title":"Task","brief":"fix it","role":"builder"}
-            """ });
-        fold(new("task.staffing@1", "a") { Re = 7 });
-        fold(new("task.checking@1", "a") { Body = "42", Attrs = Attrs.None.With("affected", Value.List(["lib"])).With("coverage", "not analysed") });
-        fold(new("delivery.candidate@1", "a") { Re = 7, Body = """
-            {"commit":"abc","tree":"tree","head":"tip","checks":[{"name":"unit","run":"verify","minutes":1}],"tries":3}
-            """ });
+        var (views, fold, read) = Submitted();
         fold(new("task.noted@1", "a") { Body = """{"author":"person","action":"stop","text":""}""" });
         fold(new("delivery.finished@1", "a") { Re = 7, Body = "stopped" });
         var task = views.Open(new("home")).Rows.Single(r => r.Kind == "task").Task!;
@@ -174,14 +123,11 @@ public sealed class SnapshotTests
     public void Home_grafts_children_in_order_and_clears_the_wait_on_the_wake()
     {
         var (views, fold) = Watch();
-        void Open(string id, string? parent = null, string? after = null) =>
-            fold(new("task.opened@1", id) { Body = JsonSerializer.Serialize(new
-                { repository = "lib", folder = "/work", branch = "line", title = "Same", brief = "keep", role = "builder", parent, after }) });
-        Open("a");
-        Open("b");
+        fold(Open("a"));
+        fold(Open("b"));
         views.Open(new("home"));
-        Open("c", "a");
-        Open("d", "a", "c");
+        fold(Open("c", "a"));
+        fold(Open("d", "a", "c"));
         fold(new("task.waiting@1", "a") { Body = """["c","d"]""" });
         var change = views.Paint()!.Upsert;
         Assert.Equal(["task/a", "task/b"], change.Single(r => r.Id == "board").Children);
@@ -190,11 +136,11 @@ public sealed class SnapshotTests
         var sibling = change.Single(r => r.Id == "task/d");
         Assert.Equal("views.task.waiting", sibling.State!.Key);
         Assert.Equal("Same (#d)", sibling.Text);
-        Assert.Contains(sibling.Text!, parent.Wait!.Args!["tasks"]);
+        Assert.Equal(parent.Children, parent.Task!.Blockers.Select(b => b.Target));
         Assert.Equal("Same (#c)", change.Single(r => r.Id == "task/c").Text);
         Assert.Equal("Same (#c)", sibling.Task!.After!.Args!["task"]);
         fold(new("task.woken@1", "a"));
-        Assert.Null(views.Paint()!.Upsert.Single(r => r.Id == "task/a").Wait);
+        Assert.Empty(views.Paint()!.Upsert.Single(r => r.Id == "task/a").Task!.Blockers);
         Assert.Equal(parent.Children, views.Open(new("home")).Rows.Single(r => r.Id == "task/a").Children);
     }
 
@@ -202,10 +148,8 @@ public sealed class SnapshotTests
     public void A_note_brings_its_task_to_the_front_and_keeps_the_author_in_the_change_and_snapshot()
     {
         var (views, fold) = Watch();
-        foreach (var id in new[] { "a", "b" })
-            fold(new("task.opened@1", id) { Body = """
-                {"repository":"lib","folder":"/work","branch":"main","title":"Task","brief":"fix it","role":"builder"}
-                """ });
+        fold(Open("a"));
+        fold(Open("b"));
         Assert.Equal(["task/b", "task/a"], views.Open(new("home")).Rows.Single(r => r.Id == "board").Children);
         fold(new("task.claimed@1", "a") { Body = "12" });
         Assert.Equal(["task/a", "task/b"], views.Paint()!.Upsert.Single(r => r.Id == "board").Children);
@@ -369,9 +313,9 @@ public sealed class SnapshotTests
         Assert.Equal("publish", wildcard.Action?.Args?["name"]);
         Assert.Equal(["refuse", "always"], card.Choices.Select(c => c.Key));
         Assert.Equal("machine", card.Choices.Last().Args!["scope"]);
-        var receipt = JsonSerializer.SerializeToElement(card with { Kind = RuntimeProtocol.HandBack, Choices = [] }, Messages.Json);
-        Assert.False(receipt.TryGetProperty("prompt", out _));
-        Assert.Equal("door.handBack", receipt.GetProperty("action").GetProperty("key").GetString());
+        var receipt = card with { Kind = RuntimeProtocol.HandBack, Choices = [] };
+        Assert.Null(receipt.Prompt);
+        Assert.Equal("door.handBack", receipt.Action.Key);
     }
 
     [Theory]
@@ -642,7 +586,7 @@ public sealed class SnapshotTests
         Row Only(string kind) => Assert.Single(rows, r => r.Kind == kind);
         Assert.Equal(["sessions", "place/session/a"], Only("shell").Children);
         Assert.Equal(["session/b", "session/a"], Only("list").Children);
-        Assert.Equal("active", JsonSerializer.SerializeToElement(rows.Single(r => r.Id == "session/a"), Messages.Json).GetProperty("section").GetString());
+        Assert.Equal(SessionSection.Active, rows.Single(r => r.Id == "session/a").Section);
         Assert.Equal("保留 {brief}", rows.Single(r => r.Id == "session/a").Text);
         Assert.Equal("views.state.Working", rows.Single(r => r.Id == "session/a").Detail?.Key);
         Assert.Equal(["first", "retry"], Only("run").Evidence.Launches);

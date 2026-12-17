@@ -1214,7 +1214,7 @@ public sealed class BoardTests : IAsyncLifetime
         foreach (var value in new[] { item, submission })
         {
             Assert.Equal(visible ? ["lib", "client"] : ["lib"], value.GetProperty("affected").EnumerateArray().Select(a => a.GetString()));
-            Assert.Equal("not analysed", value.GetProperty("coverage").GetString());
+            Assert.False(value.GetProperty("coverage").GetProperty("analysed").GetBoolean());
         }
         var start = store.Broadcasts(0, long.MaxValue).Single(r => r.Kind == Start);
         var brief = store.Get(start.Seq)!.Message.Body;
@@ -1222,23 +1222,28 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Equal(visible, brief.Contains("client"));
     }
 
-    [Fact]
-    public async Task A_completed_empty_scan_between_opening_and_staffing_reaches_builder_and_submission()
+    [Theory]
+    [InlineData("tip", null, "analysed, none found")]
+    [InlineData("tip", "bad (input)", "stale (bad (input))")]
+    [InlineData(null, "bad (input)", "not analysed (bad (input))")]
+    public async Task Coverage_between_opening_and_staffing_reaches_builder_and_submission(string? commit, string? failure, string expected)
     {
         var repository = new Repository("lib", "/work", "line", null);
         await config.SendAdmittedAsync(new(ConfigurationService.Loaded, "settings")
             { Body = JsonSerializer.Serialize(new { repositories = new[] { repository } }, Wire) });
         var task = await Open();
-        var snapshot = new { repository, coverage = new { repo = "lib", commit = "tip" },
+        var snapshot = new { repository, coverage = new { repo = "lib", commit, failure },
             declaration = new { kinds = Array.Empty<string>() }, files = Array.Empty<object>() };
         await map.SendAdmittedAsync(new("map.scanned@1", "map") { Body = JsonSerializer.Serialize(new[] { snapshot }, Wire) });
         var holder = await Staff(task, "used");
         var start = store.Broadcasts(0, long.MaxValue).Single(r => r.Kind == Start);
-        Assert.Contains("analysed, none found", store.Get(start.Seq)!.Message.Body);
+        Assert.Contains(expected, store.Get(start.Seq)!.Message.Body);
         await Ask("status", new { task, status = "done" });
         await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
         var submission = JsonElement.Parse((await Accept(task)).Body);
-        Assert.Equal("analysed", submission.GetProperty("coverage").GetString());
+        var coverage = submission.GetProperty("coverage");
+        Assert.Equal(commit is not null, coverage.GetProperty("analysed").GetBoolean());
+        Assert.Equal(failure, coverage.GetProperty("failure").GetString());
     }
 
     [Fact]

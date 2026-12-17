@@ -1,22 +1,13 @@
-using System.Text.Json;
 using Daoris.Configuration;
 using Daoris.Kernel;
 using Daoris.Runtime;
 using Xunit;
+using static Daoris.Views.Tests.TaskFacts;
 
 namespace Daoris.Views.Tests;
 
 public sealed class TaskTests
 {
-    static Message Open(string id, string? parent = null, string? after = null, string repository = "lib", string[]? waits = null) =>
-        new("task.opened@1", id) { Body = JsonSerializer.Serialize(new
-        {
-            repository, folder = "/work/lib", branch = "next", title = "Same", brief = "Keep {原文}",
-            role = id, parent, after, waitingFor = waits ?? [],
-        }) };
-
-    static JsonElement Task(Row row) => JsonSerializer.SerializeToElement(row.Task, Messages.Json);
-
     [Fact]
     public void The_plan_tracks_a_child_wait_even_when_the_session_has_no_new_facts()
     {
@@ -50,17 +41,17 @@ public sealed class TaskTests
         Assert.Contains("claim", rows.Single(r => r.Id == "task/a").Acts);
         var sibling = rows.Single(r => r.Id == "task/c");
         Assert.DoesNotContain("claim", sibling.Acts);
-        Assert.Equal("task/b", Task(sibling).GetProperty("blockers")[0].GetProperty("target").GetString());
+        Assert.Equal("task/b", Assert.Single(sibling.Task!.Blockers).Target);
         var held = views.Open(new("session/42")).Rows.Single(r => r.Id == "task/b");
-        Assert.Equal("next", Task(held).GetProperty("branch").GetString());
-        Assert.Equal("session/42", Task(held).GetProperty("holder").GetString());
+        Assert.Equal("next", held.Task!.Branch);
+        Assert.Equal("session/42", held.Task.Holder);
         fold(new SessionFact.Closed("42", Failed: "No eligible account").ToMessage());
         fold(new("task.released@1", "b"));
         var released = views.Paint()!.Upsert.Single(r => r.Id == held.Id);
         Assert.Contains("claim", released.Acts);
-        var why = Task(released).GetProperty("blockers")[0];
-        Assert.Equal("No eligible account", why.GetProperty("text").GetString());
-        Assert.Equal("session/42", why.GetProperty("target").GetString());
+        var why = Assert.Single(released.Task!.Blockers);
+        Assert.Equal("No eligible account", why.Text);
+        Assert.Equal("session/42", why.Target);
     }
 
     [Fact]
@@ -71,18 +62,18 @@ public sealed class TaskTests
         fold(new SessionFact.Requested("42", "a", new(), "/work", "build", null).ToMessage());
         fold(new("task.claimed@1", "a") { Body = "42" });
         views.Open(new("home"));
-        JsonElement Blocker() => Task(views.Paint()!.Upsert.Single(r => r.Id == "task/a")).GetProperty("blockers")[0];
+        BoardBlocker Blocker() => views.Paint()!.Upsert.Single(r => r.Id == "task/a").Task!.Blockers[0];
         fold(new(ConfigurationService.Ask, "42") { Re = 91, Body = """
             {"kind":"act.pick@1","subject":"42","session":"42","doors":[],"once":true,"refuse":true,"held":12}
             """ });
-        Assert.Equal("ask/4", Blocker().GetProperty("target").GetString());
+        Assert.Equal("ask/4", Blocker().Target);
         fold(new(Kinds.RequestClosed, "42") { Re = 4, Body = "ended" });
         fold(new SessionFact.Became("42", SessionState.WaitingOnPerson).ToMessage());
-        Assert.Contains("person", Blocker().ToString(), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("person", Blocker().Words.Key, StringComparison.OrdinalIgnoreCase);
         fold(new SessionFact.Waiting("42", "day", null, true, 1, default).ToMessage());
         var limit = Blocker();
-        Assert.Equal("day", limit.GetProperty("text").GetString());
-        Assert.Equal("session/42", limit.GetProperty("target").GetString());
+        Assert.Equal("day", limit.Text);
+        Assert.Equal("session/42", limit.Target);
         fold(new SessionFact.RunWaiting("42", 1).ToMessage());
         var update = views.Paint()!.Upsert;
         var exit = Assert.Single(update.Single(r => r.Id == "task/a").Task!.Blockers);
@@ -159,7 +150,7 @@ public sealed class TaskTests
         fold(Open("b"));
         var updated = views.Paint()!.Upsert.Single(r => r.Id == alone.Id);
         Assert.Contains("wait", updated.Acts);
-        Assert.Equal(["b"], Task(updated).GetProperty("targets").EnumerateArray().Select(id => id.GetString()));
+        Assert.Equal(["b"], updated.Task!.Targets);
         fold(new("task.waiting@1", "b") { Body = """["a"]""" });
         Assert.DoesNotContain("wait", views.Paint()!.Upsert.Single(r => r.Id == alone.Id).Acts);
     }
@@ -181,7 +172,7 @@ public sealed class TaskTests
         foreach (var fact in facts[^2..]) fold(fact);
         var updates = views.Paint()!.Upsert;
         var parent = updates.Single(r => r.Id == before.Id);
-        Assert.True(Task(parent).GetProperty("revision").GetInt64() > Task(before).GetProperty("revision").GetInt64());
+        Assert.True(parent.Task!.Revision > before.Task!.Revision);
         var leaf = updates.Single(r => r.Id == "task/leaf");
         Assert.Contains("resume", leaf.Acts);
         Assert.DoesNotContain("claim", leaf.Acts);
@@ -199,7 +190,7 @@ public sealed class TaskTests
             var current = live[row.Id];
             Assert.Equal(row.Children, current.Children);
             Assert.Equal(row.Acts, current.Acts);
-            Assert.Equal(JsonSerializer.Serialize(row.Task, Messages.Json), JsonSerializer.Serialize(current.Task, Messages.Json));
+            Assert.Equivalent(row.Task, current.Task, strict: true);
         }
     }
 }

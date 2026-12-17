@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Text.Json;
 using Daoris.Configuration;
 using Daoris.Runtime;
 using Daoris.Runtime.Tests;
@@ -99,13 +98,12 @@ public sealed class RestartTests
         Assert.Single(rows, r => r.Evidence.Entry?.Kind == Entry.Continue);
         Assert.Equal("continued", Assert.Single(rows, r => r.Kind == "session").Latest);
         // Home and a short tail still identify the agent after the run parks.
-        var header = JsonSerializer.SerializeToElement(rows.Single(r => r.Id == place.Place), Messages.Json);
-        Assert.Equal("needsYou", header.GetProperty("section").GetString());
-        Assert.Equal(Rig.Provider, header.GetProperty("evidence").GetProperty("resolved").GetProperty("provider").GetString());
+        var header = rows.Single(r => r.Id == place.Place);
+        Assert.Equal(SessionSection.NeedsYou, header.Section);
+        Assert.Equal(Rig.Provider, header.Evidence.Resolved!.Provider);
 
-        static string Image(IEnumerable<Row> rows) => JsonSerializer.Serialize(rows.OrderBy(r => r.Id));
         var updates = changes.SelectMany(c => c.Upsert).GroupBy(r => r.Id).Select(g => g.Last()).ToDictionary(r => r.Id);
-        Assert.Equal(Image(rows.Where(r => updates.ContainsKey(r.Id))), Image(updates.Values));
+        Assert.Equivalent(rows.Where(r => updates.ContainsKey(r.Id)), updates.Values, strict: true);
 
         // A new kernel assigns the watch a different replay boundary. Only the layout rows
         // are measured there. Compare the evidence, versions and order from the record.
@@ -119,6 +117,6 @@ public sealed class RestartTests
         await using var reopened = await rig.Restart(quit: true, history: Follow(replay.Watch with { CaughtUp = CaughtUp }));
         Assert.Equal(rows.Single(r => r.Kind == "session").Evidence.Seq, snapshot.Rows.Single(r => r.Kind == "session").Evidence.Seq);
         Assert.Equal(rows.Single(r => r.Kind == "page").Children, snapshot.Rows.Single(r => r.Kind == "page").Children);
-        Assert.Equal(Image(rows.Where(r => r.Evidence.Seq != 0)), Image(snapshot.Rows.Where(r => r.Evidence.Seq != 0)));
+        Assert.Equivalent(rows.Where(r => r.Evidence.Seq != 0), snapshot.Rows.Where(r => r.Evidence.Seq != 0), strict: true);
     }
 }

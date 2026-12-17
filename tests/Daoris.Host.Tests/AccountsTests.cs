@@ -140,9 +140,9 @@ public sealed partial class LifetimeTests
             var code = await process.RunAsync(["discover"], (_, exit, _) => exit(), ct);
             return new(AccountPhase.SignedIn, "Day", [code switch { 1 => "asked", 2 => "small", _ => "wrong" }]);
         }));
-        async Task<IReadOnlyList<CastVerdict>> Verdict(string? pin)
+        async Task<IReadOnlyList<CastVerdict>> Verdict(string? pin, string? fallback = null)
         {
-            var role = new RoleCast("builder", new("scripted", "asked", Account: pin), [new("scripted", "small")]);
+            var role = new RoleCast("builder", new("scripted", "asked", Account: pin), [new("scripted", "small", Account: fallback)]);
             var reply = await Press(window, "accounts", "casting", new { scope = "repositories/app", value = role });
             Assert.Null(reply.Refusal);
             return reply.Casting!;
@@ -163,6 +163,7 @@ public sealed partial class LifetimeTests
             }
             await changed.WaitAsync(bound.Token);
         }
+        Assert.Equal("roles.pinned", (await Verdict("day", "night"))[1].SaveProblem);
         Assert.Null((await Verdict(null))[1].Problem);
         Assert.Null((await Press(window, "home", "preview", new { role = "builder", repository = "app" })).Refusal);
     }
