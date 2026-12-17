@@ -53,10 +53,31 @@ public sealed class RunMachineTests
     }
 
     [Fact]
+    public async Task A_host_stop_during_results_release_after_detachment_is_safe()
+    {
+        await using var rig = await Rig.Open();
+        await rig.DropRuntime();
+        await rig.RuntimeEnded;
+        await rig.HalHandle.DisposeAsync();
+        await rig.Window.DeclareAndJoinAsync("held", [HalProtocol.OpenLease], 1, Rig.QueueLease);
+
+        // Deliver the host stop synchronously inside the detached runtime's last cleanup step.
+        var released = false;
+        var lease = new TestLease(disposing: () => { rig.RequestStop(); released = true; });
+        var restart = rig.RestartRuntime();
+        var open = await rig.Asked(HalProtocol.OpenLease);
+        await rig.Window.Acknowledge(open.Receipt, new Message(HalProtocol.Done, open.Message.Message.Subject), lease);
+        await restart.WaitAsync(Patience.Token);
+        await rig.DropRuntime();
+        await rig.RuntimeEnded;
+        Assert.True(released);
+    }
+
+    [Fact]
     public async Task Cancellation_drains_the_current_read_and_starts_no_next_file()
     {
         using var stop = new CancellationTokenSource();
-        var lease = new HeldRead(stop);
+        var lease = new TestLease(reading: stop.Cancel);
         var check = RunMachine.ReadFromAsync(lease, ".rules", stop.Token);
         try
         {
@@ -68,7 +89,7 @@ public sealed class RunMachineTests
         Assert.Equal(1, lease.Reads);
     }
 
-    sealed class HeldRead(CancellationTokenSource stop) : ILease
+    sealed class TestLease(Action? reading = null, Action? disposing = null) : ILease
     {
         public readonly TaskCompletionSource<byte[]?> Release = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public int Reads;
@@ -80,13 +101,13 @@ public sealed class RunMachineTests
         public ValueTask<byte[]?> ReadAsync(string path, CancellationToken ct = default)
         {
             Reads++;
-            stop.Cancel();
+            reading?.Invoke();
             return new(Release.Task);
         }
 
         public ValueTask WriteWholeAsync(string path, ReadOnlyMemory<byte> content, CancellationToken ct = default) => throw new NotSupportedException();
         public ValueTask<IDisposable?> TryHoldAsync(string path, ReadOnlyMemory<byte> content) => throw new NotSupportedException();
         public ValueTask CreateFolderAsync(string path = "") => throw new NotSupportedException();
-        public void Dispose() { }
+        public void Dispose() => disposing?.Invoke();
     }
 }
