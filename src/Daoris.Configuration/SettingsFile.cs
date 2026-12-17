@@ -64,6 +64,7 @@ public sealed record Block(Harness? Harness, ImmutableSortedDictionary<string, D
     int? AskSeconds, string? Instructions)
 {
     public bool Automatic { get; init; }
+    public bool ClearModel { get; init; }
     public bool ClearEffort { get; init; }
 }
 
@@ -296,6 +297,7 @@ public sealed partial record SettingsFile(Scope Scope, bool Grants, Block Defaul
             var cast = Fields(keys.GetValueOrDefault("cast"), $"{at}.cast", [.. CastKeys, "next"]);
             bool Clear(string key) => cast.GetValueOrDefault(key).ValueKind == JsonValueKind.False && cast.Remove(key);
             var automatic = Clear("account");
+            var clearModel = Clear("model");
             var clearEffort = Clear("effort");
             return new(keys.TryGetValue("harness", out var harness) ? One(Harnesses, harness, Join(at, "harness")) : null,
                 Map(keys.GetValueOrDefault("doors"), Join(at, "doors"), (v, path) => grants
@@ -309,7 +311,7 @@ public sealed partial record SettingsFile(Scope Scope, bool Grants, Block Defaul
                 cast.TryGetValue("next", out var next) ? List(next, $"{at}.cast.next", (v, path) => WholeCast(v, path, CastKeys)) : null,
                 Positive(keys, at, "askSeconds", (int)Kernel.Core.AskWait.TotalSeconds),
                 keys.TryGetValue("instructions", out var words) ? Text(words, Join(at, "instructions"), "a text") : null)
-                { Automatic = automatic, ClearEffort = clearEffort };
+                { Automatic = automatic, ClearModel = clearModel, ClearEffort = clearEffort };
         }
 
         ImmutableArray<LimitStep> OnLimit(JsonElement e, string at)

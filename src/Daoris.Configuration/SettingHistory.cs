@@ -16,8 +16,8 @@ public sealed record RoleCast(string? Role, Cast Cast, IReadOnlyList<Cast> Next)
 {
     public string Replacement() => JsonSerializer.Serialize(new
     {
-        Cast.Provider, Cast.Model, account = (object?)Cast.Account ?? false,
-        effort = (object?)Cast.Effort ?? false, Next,
+        Cast.Provider, model = (object?)Cast.Model ?? false,
+        account = (object?)Cast.Account ?? false, effort = (object?)Cast.Effort ?? false, Next,
     }, Given.Wire);
 }
 

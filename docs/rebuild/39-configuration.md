@@ -74,7 +74,7 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   - `env`: per variable, a text, or `false` to unset an inherited one;
   - `cast` gives the `provider`, `model`, `effort` and optional `account` pin. Its `next` key gives an ordered
     list of whole casts, each requiring a provider. The list defaults to empty. Write `false`
-    for the primary cast's `account` to restore automatic selection or `effort` to clear a wider choice.
+    for the primary cast's `account` to restore automatic selection or for `model` or `effort` to clear a wider choice.
     Omission inherits. Scope reads return the effective casts and ordered alternatives for defaults
     and each role, keeping an automatic account empty even when explain has a provisional choice.
   - `onLimit` lists one or more steps in order from `account`, `agent`, `wait` and `stop`. It defaults to `["account","agent","wait"]`.

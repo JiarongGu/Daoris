@@ -200,6 +200,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
                 if (block.Cast.Effort is { } effort) { cast = cast with { Effort = effort }; Set("cast.effort"); }
                 if (block.Cast.Account is { } account) { cast = cast with { Account = account }; Set("cast.account"); }
                 if (block.Automatic) { cast = cast with { Account = null }; Set("cast.account", remove: true); }
+                if (block.ClearModel) { cast = cast with { Model = null }; Set("cast.model", remove: true); }
                 if (block.ClearEffort) { cast = cast with { Effort = null }; Set("cast.effort", remove: true); }
             }
             if (block.Next is { } casts) { next = casts; Set("cast.next"); }
