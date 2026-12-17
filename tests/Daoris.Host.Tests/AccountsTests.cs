@@ -8,48 +8,61 @@ namespace Daoris.Host.Tests;
 
 public sealed partial class LifetimeTests
 {
-    async Task<HostWindow> WithAccounts(string folder = "day")
+    AccountReport report = new(AccountPhase.SignedIn, "Day", ["asked"]);
+
+    static string Homes(string folder) => $$$"""[{"name":"day","env":{"HOME":"/agent-home/{{{folder}}}"}}]""";
+
+    static string Machine(string folder) => $$$$"""
+        {"version":1,"accounts":{"scripted":{{{{Homes(folder)}}}}},
+         "defaults":{"cast":{"provider":"scripted","model":"asked","account":"day"}}}
+        """;
+
+    async Task<HostWindow> WithAccounts(string? machine = null, AccountAccess? access = null)
     {
-        await files.WriteWholeAsync(home.Path / Scope.Machine.File(false), System.Text.Encoding.UTF8.GetBytes($$$$"""
-            {"version":1,"accounts":{
-              "scripted":[{"name":"day","env":{"HOME":"/agent-home/{{{{folder}}}}"}}]},
-             "defaults":{"cast":{"provider":"scripted","model":"asked","account":"day"}}}
-            """));
+        await files.WriteWholeAsync(home.Path / Scope.Machine.File(false), System.Text.Encoding.UTF8.GetBytes(machine ?? Machine("day")));
+        driver = new("scripted", new TaskCompletionSource().Task)
+        {
+            Accounts = access ?? new("HOME", (_, _, _, _) => Task.FromResult(report)),
+        };
         host = WithDriver(FakeClock.Lease);
-        return await Open();
+        var window = await Open();
+        if (access is null) await Press(window, "accounts", "inspect");
+        return window;
+    }
+
+    async Task ReplaceAccounts(HostWindow window, string text)
+    {
+        const string scope = "machine";
+        var read = (await Press(window, "settings", "read", new { scope })).Settings!;
+        Assert.True((await Press(window, "settings", "write", new
+        {
+            scope, replaces = read.Hash, revision = read.Revision, source = read.Text, path = new[] { "accounts", "scripted" }, text,
+        })).InForce);
     }
 
     [Fact]
     public async Task An_automatic_cast_needs_an_account_only_when_the_provider_declares_a_list()
     {
         var window = await Interactive();
-        const string scope = "machine";
         var value = new RoleCast("builder", new("scripted"), []);
         async Task Check(bool available)
         {
             var preview = await Press(window, "home", "preview", new { role = value.Role });
             Assert.Equal(available, preview.Refusal is null);
-            var cast = await Press(window, "accounts", "casting", new { scope, value });
+            var cast = await Press(window, "accounts", "casting", new { scope = "machine", value });
             var verdict = Assert.Single(cast.Casting!);
             Assert.Equal(available ? null : "accounts.noAccount", verdict.Problem);
             Assert.True(verdict.CanSave);
         }
         await Check(true);
-        var read = (await Press(window, "settings", "read", new { scope })).Settings!;
-        Assert.True((await Press(window, "settings", "write", new
-        {
-            scope, replaces = read.Hash, revision = read.Revision, source = read.Text, path = new[] { "accounts", "scripted" }, text = "[]",
-        })).InForce);
+        await ReplaceAccounts(window, "[]");
         await Check(false);
     }
 
     [Fact]
     public async Task Sign_out_is_stable_until_the_provider_reports_an_expiry()
     {
-        var report = new AccountReport(AccountPhase.SignedIn, "Day", ["asked"]);
-        driver = new("scripted") { Accounts = new("HOME", (_, _, _, _) => Task.FromResult(report)) };
         var window = await WithAccounts();
-        await Press(window, "accounts", "inspect");
         await Account(window, "scripted", a => a.Ready);
         foreach (var phase in new[] { AccountPhase.SignedOut, AccountPhase.SignedOut, AccountPhase.Expired })
         {
@@ -67,13 +80,7 @@ public sealed partial class LifetimeTests
     [InlineData("day", "Night")]
     public async Task Replay_attaches_a_spent_window_only_to_the_original_home_and_identity(string folder, string identity)
     {
-        var owner = "Day";
-        driver = new("scripted", new TaskCompletionSource().Task)
-        {
-            Accounts = new("HOME", (_, _, _, _) => Task.FromResult(new AccountReport(AccountPhase.SignedIn, owner, ["asked"]))),
-        };
         var window = await WithAccounts();
-        await Press(window, "accounts", "inspect");
         await Account(window, "scripted", a => a.Ready);
         await StartSession(window);
         await Written(Runtime.Protocol.RuntimeProtocol.TurnRan);
@@ -83,17 +90,15 @@ public sealed partial class LifetimeTests
         await Account(window, "scripted", a => a.Phase == AccountPhase.Limited && a.Usage.Count == 2);
         await Quit();
 
-        owner = identity;
-        window = await WithAccounts(folder);
-        await Press(window, "accounts", "inspect");
+        report = report with { Identity = identity };
+        window = await WithAccounts(Machine(folder));
         var replacement = await Account(window, "scripted", a => a.Identity == identity && !a.Busy);
         Assert.Empty(replacement.Usage);
         Assert.True(replacement.Ready);
         await Quit();
-        owner = "Day";
+        report = report with { Identity = "Day" };
         window = await WithAccounts();
-        await Press(window, "accounts", "inspect");
-        var original = await Account(window, "scripted", a => a.Identity == owner && !a.Busy);
+        var original = await Account(window, "scripted", a => a.Identity == "Day" && !a.Busy);
         Assert.Equal(AccountPhase.Limited, original.Phase);
         Assert.Equal(2, original.Usage.Count);
     }
@@ -101,22 +106,11 @@ public sealed partial class LifetimeTests
     [Fact]
     public async Task Replacing_a_home_while_a_run_is_live_keeps_its_late_reports_off_the_replacement()
     {
-        driver = new("scripted", new TaskCompletionSource().Task)
-        {
-            Accounts = new("HOME", (_, _, _, _) => Task.FromResult(new AccountReport(AccountPhase.SignedIn, "Day", ["asked"]))),
-        };
         var window = await WithAccounts();
-        await Press(window, "accounts", "inspect");
         await Account(window, "scripted", a => a.Ready);
         await StartSession(window);
         await Written(Runtime.Protocol.RuntimeProtocol.TurnRan);
-        var scope = "machine";
-        var settings = (await Press(window, "settings", "read", new { scope })).Settings!;
-        var saved = await Press(window, "settings", "write", new
-        {
-            scope, replaces = settings.Hash, revision = settings.Revision, text = settings.Text.Replace("/agent-home/day", "/agent-home/new"),
-        });
-        Assert.True(saved.InForce);
+        await ReplaceAccounts(window, Homes("new"));
         await Press(window, "accounts", "inspect");
         await Account(window, "scripted", a => a.Ready);
         driver.Current.Report(new Report.Quota("allowed", Window: "week"));
@@ -135,23 +129,18 @@ public sealed partial class LifetimeTests
         await files.WriteWholeAsync(path, """
             {"version":1,"roles":{"builder":{"env":{"HOME":"/repo","REMOVE":false}}}}
             """u8.ToArray());
-        await files.WriteWholeAsync(home.Path / Scope.Machine.File(false), """
+        const string machine = """
             {"version":1,"accounts":{"scripted":[{"name":"day","env":{}},{"name":"night","env":{"home":"/night"}}]},
              "defaults":{"env":{"HOME":"/machine","REMOVE":"obsolete"},"cast":{"provider":"scripted","model":"asked","account":"day"}}}
-            """u8.ToArray());
+            """;
         programs.Register("discover", (io, _) => Task.FromResult(io.Environment.ContainsKey("REMOVE") ? 9 :
             io.Environment.Single(p => p.Key.Equals("HOME", StringComparison.OrdinalIgnoreCase)).Value switch
                 { "/repo" => 1, "/night" => 2, _ => 3 }));
-        driver = new("scripted")
+        var window = await WithAccounts(machine, new("HOME", async (process, _, _, ct) =>
         {
-            Accounts = new("HOME", async (process, _, _, ct) =>
-            {
-                var code = await process.RunAsync(["discover"], (_, exit, _) => exit(), ct);
-                return new(AccountPhase.SignedIn, "Day", [code switch { 1 => "asked", 2 => "small", _ => "wrong" }]);
-            }),
-        };
-        host = WithDriver(FakeClock.Lease);
-        var window = await Open();
+            var code = await process.RunAsync(["discover"], (_, exit, _) => exit(), ct);
+            return new(AccountPhase.SignedIn, "Day", [code switch { 1 => "asked", 2 => "small", _ => "wrong" }]);
+        }));
         async Task<IReadOnlyList<CastVerdict>> Verdict(string? pin)
         {
             var role = new RoleCast("builder", new("scripted", "asked", Account: pin), [new("scripted", "small")]);
@@ -182,18 +171,12 @@ public sealed partial class LifetimeTests
     [Fact]
     public async Task A_role_home_does_not_borrow_the_machine_homes_discovery()
     {
-        driver = new("scripted")
-        {
-            Accounts = new("HOME", (_, _, _, _) => Task.FromResult(new AccountReport(AccountPhase.SignedIn, "Day", ["small"]))),
-        };
-        await files.WriteWholeAsync(home.Path / Scope.Machine.File(false), """
+        report = report with { Models = ["small"] };
+        var window = await WithAccounts("""
             {"version":1,"accounts":{"scripted":[{"name":"day","env":{}}]},
              "defaults":{"env":{"HOME":"/machine"},"cast":{"provider":"scripted","model":"asked","account":"day"}},
              "roles":{"builder":{"env":{"HOME":"/role"}}}}
-            """u8.ToArray());
-        host = WithDriver(FakeClock.Lease);
-        var window = await Open();
-        await Press(window, "accounts", "inspect");
+            """);
         await Account(window, "scripted", a => a.Ready);
         Assert.NotNull((await Press(window, "home", "preview", new { role = "other" })).Refusal);
         Assert.Null((await Press(window, "home", "preview", new { role = "builder" })).Refusal);
@@ -203,13 +186,8 @@ public sealed partial class LifetimeTests
     public async Task A_reported_login_deadline_expires_in_the_open_window_without_another_program()
     {
         var end = clock.Now.AddMinutes(2);
-        driver = new("scripted")
-        {
-            Accounts = new("HOME", (_, _, _, _) => Task.FromResult(
-                new AccountReport(AccountPhase.SignedIn, "Day", ["asked"], Expires: end))),
-        };
+        report = report with { Expires = end };
         var window = await WithAccounts();
-        await Press(window, "accounts", "inspect");
         var day = await Account(window, "scripted", a => a.Ready);
         var preview = await Press(window, "home", "preview", new { role = "builder" });
         Assert.Equal(day.Name, preview.Preview!.Cast.Account);
@@ -224,23 +202,19 @@ public sealed partial class LifetimeTests
     public async Task A_cancelled_attempt_cannot_overwrite_the_retry_and_a_refresh_can_report_expiry()
     {
         var calls = 0;
-        driver = new("scripted")
+        var window = await WithAccounts(access: new("HOME", async (_, login, prompt, ct) =>
         {
-            Accounts = new("HOME", async (_, login, prompt, ct) =>
+            if (!login) return new(AccountPhase.Expired);
+            var attempt = Interlocked.Increment(ref calls);
+            prompt(new("https://example.org/login", "ABCD"));
+            if (attempt == 1)
             {
-                if (!login) return new(AccountPhase.Expired);
-                var attempt = Interlocked.Increment(ref calls);
-                prompt(new("https://example.org/login", "ABCD"));
-                if (attempt == 1)
-                {
-                    try { await Task.Delay(Timeout.Infinite, ct).WaitAsync(bound.Token); }
-                    catch (OperationCanceledException) { return new(AccountPhase.SignedIn, "Late"); }
-                }
-                if (attempt == 2) throw new IOException("failed");
-                return new(AccountPhase.SignedIn, "Day", ["small"]);
-            }),
-        };
-        var window = await WithAccounts();
+                try { await Task.Delay(Timeout.Infinite, ct).WaitAsync(bound.Token); }
+                catch (OperationCanceledException) { return new(AccountPhase.SignedIn, "Late"); }
+            }
+            if (attempt == 2) throw new IOException("failed");
+            return new(AccountPhase.SignedIn, "Day", ["small"]);
+        }));
         var target = new { provider = "scripted", account = "day" };
         Assert.Null((await Press(window, "accounts", "login", target, "first")).Refusal);
         var signing = await Account(window, "scripted", a => a.Prompt?.Code == "ABCD");
