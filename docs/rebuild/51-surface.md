@@ -253,8 +253,8 @@ through [Admission](50-admission.md) with the other local work.
 The [gallery](../../src/Daoris.Page/src/gallery/frames.ts) includes `settings-accounts`,
 `settings-roles` and `account-menu`. Its [interaction checks](../../src/Daoris.Page/src/gallery/interactions.ts)
 exercise menu focus and check the saved model on the primary and its fallback before and after changing the pin.
-The Views generator supplies Runtime's draft verdicts to the offline gallery. Clearing and restoring a
-fallback model exercises the same Save control and explanation as the window.
+The offline gallery scripts Runtime replies for those edits and for clearing and restoring a
+fallback model. It checks Save and the explanation. Host asks Runtime to judge conflicting pins.
 [Views](../../tests/Daoris.Views.Tests/AccountsTests.cs), [Host](../../tests/Daoris.Host.Tests/AccountsTests.cs)
 and [Desktop](../../tests/Daoris.Desktop.Tests/AccountTests.cs) use scripted replies and the stub program.
 

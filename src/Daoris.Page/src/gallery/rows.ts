@@ -1,5 +1,4 @@
-import type { AccountView, OpenReply, Permission, PermissionReceipt, PressReply, RoleCast, RolePermissions, Row, ScopeGroup, SessionSection, ResolvedSetting, WindowStatus, Words } from "../gen/views.ts";
-import { castDrafts } from "../gen/views.ts";
+import type { AccountView, CastVerdict, OpenReply, Permission, PermissionReceipt, PressReply, RoleCast, RolePermissions, Row, ScopeGroup, SessionSection, ResolvedSetting, WindowStatus, Words } from "../gen/views.ts";
 import { Store } from "../core/store.ts";
 import { sessionEdits } from "../core/press.ts";
 
@@ -13,6 +12,21 @@ const result = { commit: pin.commit, tree: pin.tree, round: 1 };
 const proof = { state: { key: "views.land.landed" }, line: "main", commit: pin.commit, tree: pin.tree,
   head: "f367b275", paths: [], proof: { key: "views.land.content" } };
 const dates = { name: "dates", run: "check dates", minutes: 10 };
+
+// Runtime replies for the saved roles and the edits in the accounts interaction.
+const incomplete = { discovered: false, models: [], canSave: false, saveProblem: "roles.resolve" };
+const autumn = { discovered: false, canSave: true, problem: "accounts.signingIn",
+  models: [{ name: "Autumn", unavailable: "accounts.signingIn" }] };
+const night = { account: "night", discovered: true, canSave: true, models: [{ name: "Spring" }, { name: "Summer" }] };
+const day = { ...night, account: "day", problem: "accounts.notOffered",
+  models: [{ name: "Spring" }, { name: "Summer", unavailable: "accounts.notOffered" }] };
+const casts: Record<string, CastVerdict[]> = {
+  "day/Summer": [day, autumn, day],
+  "night/Summer": [night, autumn, night],
+  "night/": [night, autumn, { ...night, canSave: false, saveProblem: "roles.resolve" }],
+  "night/Spring": [night, autumn, night],
+};
+
 const fix = { before: earlier, checks: [dates], session: "7", submitted: pin };
 function row(id: string, kind: string, fields: Partial<Row> = {}): Row {
   return { id, kind, words: { key: "views." + kind }, version: 1, children: [], acts: [], at, since: at, evidence: { seq: 9 }, ...fields };
@@ -366,23 +380,8 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
       { name: "review", role: "critic", scope: "wide", minutes: 15 },
     ] } };
     if (verb === "casting") {
-      const { cast, next } = (payload as { value: RoleCast }).value;
-      const casting = [cast, ...next].map(entry => {
-        const pin = entry.provider === cast.provider ? cast.account : undefined;
-        const account = entry.account ?? pin;
-        const conflict = !!pin && pin !== account;
-        const { verdict } = castDrafts.find(d => d.provider === !!entry.provider?.trim() &&
-          d.model === !!entry.model?.trim() && d.conflict === conflict)!;
-        if (verdict.problem || !entry.provider) return verdict;
-        if (entry.provider === "claude") {
-          const problem = account === "night" ? "accounts.expired" : "accounts.signingIn";
-          return { ...verdict, account, problem, discovered: account === "night", models: [{ name: "Autumn", unavailable: problem }] };
-        }
-        const unavailable = account === "day" ? "accounts.notOffered" : undefined;
-        return { ...verdict, account, discovered: true, problem: entry.model === "Summer" ? unavailable : undefined,
-          models: [{ name: "Spring" }, { name: "Summer", unavailable }] };
-      });
-      return { ...ok, casting };
+      const { role, cast, next } = (payload as { value: RoleCast }).value;
+      return { ...ok, casting: role ? casts[cast.account + "/" + (next[1]?.model ?? "")] : [incomplete] };
     }
     if (verb === "read") {
       const { scope = "machine", workspace, permissionRole, requestKind } = payload as {

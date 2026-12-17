@@ -1090,14 +1090,3 @@ export interface UsageWindow {
 }
 
 export type ActEnd = "done" | "refused" | "cancelled";
-
-export const castDrafts: { provider: boolean; model: boolean; conflict: boolean; verdict: CastVerdict }[] = [
-  {"provider":false,"model":false,"conflict":false,"verdict":{"saveProblem":"roles.resolve","discovered":false,"models":[],"canSave":false}},
-  {"provider":false,"model":false,"conflict":true,"verdict":{"problem":"roles.pinned","saveProblem":"roles.resolve","discovered":false,"models":[],"canSave":false}},
-  {"provider":false,"model":true,"conflict":false,"verdict":{"saveProblem":"roles.resolve","discovered":false,"models":[],"canSave":false}},
-  {"provider":false,"model":true,"conflict":true,"verdict":{"problem":"roles.pinned","saveProblem":"roles.resolve","discovered":false,"models":[],"canSave":false}},
-  {"provider":true,"model":false,"conflict":false,"verdict":{"saveProblem":"roles.resolve","discovered":false,"models":[],"canSave":false}},
-  {"provider":true,"model":false,"conflict":true,"verdict":{"problem":"roles.pinned","saveProblem":"roles.resolve","discovered":false,"models":[],"canSave":false}},
-  {"provider":true,"model":true,"conflict":false,"verdict":{"discovered":false,"models":[],"canSave":true}},
-  {"provider":true,"model":true,"conflict":true,"verdict":{"problem":"roles.pinned","saveProblem":"roles.pinned","discovered":false,"models":[],"canSave":false}},
-];
