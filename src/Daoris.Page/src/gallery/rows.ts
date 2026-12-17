@@ -252,7 +252,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
       if (state !== "task-output")
         rows.push(row("map/garden", "repository", { repository: { name: "garden", folder: task.folder, line: task.branch } }));
       const garden = rows.find(r => r.id === "map/garden")?.dependencies;
-      const impact = garden && { affected: ["garden", "seeds"], coverage: garden.coverage, page: 0, pages: 1,
+      const impact = garden && { affected: ["garden", "seeds"], coverage: garden.coverage, status: { key: "map.analysed" }, page: 0, pages: 1,
         edges: [rows.find(r => r.id === "map/edge")!.dependency!] };
       const holder = { key: "views.entry.session", args: { name: "7" } };
       rows.push(row("board", "board", { children: ["task/2", "task/1", "task/1.proposal"], words: { key: "views.board", args: { number: "7" } } }),

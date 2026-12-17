@@ -122,7 +122,6 @@
   "tasks.affected": "受影响的仓库",
   "tasks.recorded": "最近记录的范围",
   "tasks.liveMap": "任务说明对应的当前依据",
-  "tasks.staleCoverage": "分析已过期 · {reason}",
   "tasks.noMap": "此工作区没有匹配的仓库登记。",
   "tasks.claim": "认领记录",
   "tasks.continue": "继续读取记录",

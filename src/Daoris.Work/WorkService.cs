@@ -271,13 +271,8 @@ public sealed partial class WorkService
     BoardItem WithDependencies(BoardItem item, string? brief = null)
     {
         var report = map.Impact(item.Repository, item.Workspace, brief ?? StartBrief(item));
-        var coverage = report?.Coverage switch
-        {
-            { Analysed: true, Failure: { } reason } => $"stale ({reason})",
-            { Analysed: true } => "analysed",
-            _ => "not analysed",
-        };
-        return item with { Affected = report?.Affected ?? [item.Repository], Coverage = coverage };
+        return item with { Affected = report?.Affected ?? [item.Repository],
+            Coverage = report is null ? default : new(report.Coverage.Analysed, report.Coverage.Failure) };
     }
 
     Message Opening(string id, BoardItem item) => new(Opened, id)

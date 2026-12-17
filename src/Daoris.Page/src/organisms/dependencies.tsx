@@ -124,8 +124,9 @@ export function Impact({ row, turn }: Paging & { row: Row }) {
   </>}>
     <Box layout="stack">
       <Text>{ui("tasks.recorded")} · {task.affected.join(" · ")} · {say(task.coverage)}</Text>
+      {task.coverageFailure && <Text tone="warning">{task.coverageFailure}</Text>}
       {data ? <>
-        <Text tone="strong">{ui("tasks.liveMap")} · {ui(data.coverage.analysed ? "map.analysed" : "map.pending")}</Text>
+        <Text tone="strong">{ui("tasks.liveMap")} · {say(data.status)}</Text>
         <Pages id={id} page={data.page} pages={data.pages} turn={turn} />
         {data.edges.map(edge => <Edge key={edge.id} data={edge} turn={turn} />)}
         <Coverage data={data.coverage} />

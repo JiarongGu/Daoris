@@ -122,7 +122,6 @@
   "tasks.affected": "Affected repositories",
   "tasks.recorded": "Last recorded selection",
   "tasks.liveMap": "Current evidence for the brief",
-  "tasks.staleCoverage": "Stale coverage · {reason}",
   "tasks.noMap": "No matching registration in this workspace.",
   "tasks.claim": "Claim",
   "tasks.continue": "Continue history",

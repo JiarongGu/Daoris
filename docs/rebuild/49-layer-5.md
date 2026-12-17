@@ -733,9 +733,10 @@ The full report stays available beside the selection. Check coverage before draw
 Work follows the same registrations, snapshot batches and correction facts as Map and Views.
 At task opening, staffing and submission it selects from the brief, including directions, within
 the task's workspace. A missing or out-of-workspace registration gives only the task repository
-and unknown coverage. The board and keyed submission keep coverage and affected names. Each builder
-and reader brief distinguishes “not analysed” from “analysed, none found” and gives the reason
-for stale evidence. Delivery includes that context in the reuse comparison. The task still runs
+and unknown coverage. The board and keyed submission keep the affected names and a `coverage`
+object. Its `analysed` flag says whether a scan completed. Its `failure` keeps the latest refresh
+diagnostic even if no scan has succeeded. Delivery formats both builder and reader briefs,
+distinguishing “not analysed” from “analysed, none found” and identifying stale evidence. Delivery includes that context in the reuse comparison. The task still runs
 and lands in one repository.
 
 The [reader](../../src/Daoris.Map/MapService.cs) serves the last complete fold while a worker

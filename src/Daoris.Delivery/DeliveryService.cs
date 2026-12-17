@@ -8,12 +8,20 @@ using Daoris.Kernel;
 
 namespace Daoris.Delivery;
 
+public readonly record struct DependencyCoverage(bool Analysed, string? Failure);
+
 public sealed record Submission(string Repository, string Folder, string Branch, string Line, string Session, string Lease,
-    string? Brief = null, IReadOnlyList<string>? Affected = null, string Coverage = "not analysed", string? Expected = null)
+    string? Brief = null, IReadOnlyList<string>? Affected = null, DependencyCoverage Coverage = default, string? Expected = null)
 {
-    public static string Dependencies(string coverage, IReadOnlyList<string> affected)
+    public static string Dependencies(DependencyCoverage coverage, IReadOnlyList<string> affected)
     {
-        var status = coverage == "analysed" && affected.Count == 1 ? "analysed, none found" : coverage;
+        var status = coverage switch
+        {
+            (true, { } reason) => $"stale ({reason})",
+            (false, { } reason) => $"not analysed ({reason})",
+            (false, _) => "not analysed",
+            _ => affected.Count == 1 ? "analysed, none found" : "analysed",
+        };
         return $"Dependency coverage: {status}\nAffected repositories: {string.Join(", ", affected)}";
     }
 }

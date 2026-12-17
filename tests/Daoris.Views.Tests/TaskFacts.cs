@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Daoris.Delivery;
 using Daoris.Kernel;
 using Daoris.Work;
 
@@ -14,8 +15,8 @@ static class TaskFacts
             role = id, parent, after, waitingFor = waits ?? [], retrospective,
         }) };
 
-    public static Message Checking(long claim) => new("task.checking@1", "a") { Re = claim, Body = "42",
-        Attrs = Attrs.None.With("affected", Value.List(["lib"])).With("coverage", "not analysed") };
+    public static Message Checking(long claim, DependencyCoverage coverage = default) => new("task.checking@1", "a") { Re = claim, Body = "42",
+        Attrs = Attrs.None.With("affected", Value.List(["lib"])).With("coverage", JsonSerializer.Serialize(coverage, Messages.Json)) };
 
     public static readonly object Run = new { name = "tests", run = "verify", minutes = 5 };
     public static Message Pin(string tree, long claim = 7, bool merged = false, object[]? checks = null) =>

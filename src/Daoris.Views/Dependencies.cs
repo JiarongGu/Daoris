@@ -23,6 +23,7 @@ public sealed record DraftImpact(IReadOnlyList<string> Affected, Words Coverage,
 public sealed record BoardImpact(IReadOnlyList<string> Affected, Covered Coverage, IReadOnlyList<Dependency> Edges,
     int Page, int Pages)
 {
+    public Words Status => MapRows.Status(Coverage);
     internal long Version { get; init; }
     internal IReadOnlyDictionary<string, int>? Selection { get; init; }
 }
@@ -64,8 +65,9 @@ sealed class MapRows
             [.. edge.History.Select(h => new Decision(Label(h.Act), Words.Author(Entry.Message, h.By), h.Reason))],
             edge.LocationPage, edge.LocationPages);
 
-    static Words Status(Covered coverage) =>
-        new(coverage.Failure is not null ? "map.failed" : coverage.Analysed ? "map.analysed" : "map.pending");
+    internal static Words Status(Covered coverage) => Status(coverage.Analysed, coverage.Failure);
+    internal static Words Status(bool analysed, string? failure) =>
+        new(failure is not null ? "map.failed" : analysed ? "map.analysed" : "map.pending");
 
     public DraftImpact? Preview(string repository, string? workspace, string brief)
     {

@@ -83,14 +83,27 @@ public sealed class DeliveryTests
         Assert.Null(task.Hold);
     }
 
-    [Fact]
-    public void Stale_coverage_translates_only_the_label_around_the_diagnostic()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("tip")]
+    public void A_failed_refresh_has_the_same_label_and_diagnostic_on_the_map_draft_and_both_task_readings(string? commit)
     {
         var (views, fold) = SnapshotTests.Watch();
+        var repository = new Repository("lib", "/work", "next", null);
+        const string failure = "bad (input) {原文}";
+        fold(new(ConfigurationService.Loaded, "settings") { Body = JsonSerializer.Serialize(new { repositories = new[] { repository } }, Messages.Json) });
+        var scan = new { repository, coverage = new { repo = "lib", commit, failure, unreadable = Array.Empty<object>(), notes = Array.Empty<object>() },
+            declaration = new { kinds = Array.Empty<string>() }, files = Array.Empty<object>() };
+        fold(new("map.scanned@1", "map") { Body = JsonSerializer.Serialize(new[] { scan }, Messages.Json) });
         fold(Open());
-        fold(Checking(7) with { Attrs = Checking(7).Attrs.With("coverage", "stale (bad (input))") });
-        var task = views.Open(new("home")).Rows.Single(r => r.Kind == "task").Task!;
-        Assert.Equal("bad (input)", task.Coverage.Args!["reason"]);
+        fold(Checking(7, new(commit is not null, failure)));
+        var rows = views.Open(new("home")).Rows;
+        var task = rows.Single(r => r.Kind == "task").Task!;
+        var draft = views.Preview("lib", null, task.Brief)!;
+        Assert.Equal("map.failed", draft.Coverage.Key);
+        Assert.Equal(draft.Coverage, rows.Single(r => r.Id == "map/lib").State);
+        Assert.Equal((draft.Coverage, failure), (task.Coverage, task.CoverageFailure));
+        Assert.Equal((draft.Coverage, failure), (task.Impact!.Status, task.Impact.Coverage.Failure));
     }
 
     [Fact]

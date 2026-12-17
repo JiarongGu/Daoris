@@ -539,6 +539,7 @@ export interface BoardTask {
   branch: string;
   brief: string;
   coverage: Words;
+  coverageFailure?: string;
   fix?: FixAttempt;
   folder: string;
   hold?: Words;
@@ -933,6 +934,7 @@ export interface BoardImpact {
   edges: Dependency[];
   page: number;
   pages: number;
+  status: Words;
 }
 
 export interface Steer {

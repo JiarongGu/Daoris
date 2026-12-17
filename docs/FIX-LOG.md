@@ -7,6 +7,16 @@ repository.
 
 Defects before the rebuild (D4) are in the reference area's copy of this file (`local/reference/docs/FIX-LOG.md`).
 
+## A failed dependency refresh looked successful on the board
+
+The live task used the presence of a commit to label a scan. Work also discarded the
+diagnostic when no scan had succeeded. Work now carries the analysis flag and failure
+through submission. Views checks for failure first on every surface.
+
+The Work tests exercise a failed first scan and a retained commit. The Views tests compare
+both task readings with the draft and repository. The Page regression failed in English
+and Chinese before the fix and passed in both afterwards.
+
 ## A withdrawn start exposed its tree during cleanup
 
 A kill by name could return `GroupEnded` between a rejected start and completion of the

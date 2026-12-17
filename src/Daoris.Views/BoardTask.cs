@@ -77,6 +77,7 @@ public sealed record BoardTask(string Repository, string Role, string Brief, IRe
     public BoardImpact? Impact { get; init; }
     public required IReadOnlyList<string> Affected { get; init; }
     public required Words Coverage { get; init; }
+    public string? CoverageFailure { get; init; }
 
     internal static BoardTask Of(BoardItem task, Words? after) =>
         new(task.Repository, task.Role, task.Brief, [.. task.Notes.Take(3).Select(BoardNote.Of)], after, task.Pin,
@@ -94,15 +95,7 @@ public sealed record BoardTask(string Repository, string Role, string Brief, IRe
             NoteCount = task.Notes.Count,
             Source = task.Retrospective?.Task is { } source ? $"task/{source}" : null,
             Affected = task.Affected,
-            Coverage = task.Coverage switch
-            {
-                "analysed" => new("map.analysed"),
-                "not analysed" => new("map.pending"),
-                var text => new("tasks.staleCoverage", new Dictionary<string, string>
-                {
-                    ["reason"] = text.StartsWith("stale (", StringComparison.Ordinal) && text.EndsWith(')')
-                        ? text["stale (".Length..^1] : text,
-                }),
-            },
+            Coverage = MapRows.Status(task.Coverage.Analysed, task.Coverage.Failure),
+            CoverageFailure = task.Coverage.Failure,
         };
 }

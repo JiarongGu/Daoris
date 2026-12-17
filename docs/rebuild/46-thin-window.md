@@ -24,8 +24,9 @@ defaults to five minutes.
    and window state. A second launch activates the first window. Following
    [Orca's profile lock](../entries/orca-index.md#instance-and-profile-locks), hold `host.lock`
    before opening `record.db` and across the gap between stores.
-2. **Store compatibility.** Record version 27 adds `copies.blob@1` to the Copies request group
-   and records the blob ID alongside each retained result. Browse replies keep references only.
+2. **Store compatibility.** Record version 28 stores the analysis flag and refresh failure separately
+   on task openings, submissions and checking facts. Version 27 added `copies.blob@1` to the Copies request group
+   and recorded the blob ID alongside each retained result. Browse replies keep references only.
    Version 26 added `copies.browse@1` to the Copies request group
    and `turn.reported@1` to the session facts. Version 25 distinguishes a prepared merge from a replay and
    records the target and reason for reusing evidence. It also stores page visits in

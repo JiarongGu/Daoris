@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Daoris.Kernel;
 using Daoris.Runtime;
 
@@ -126,6 +127,6 @@ public sealed partial class WorkService
     static Message CheckingTask(BoardItem task, string builder) => new(Checking, task.Id)
     {
         Re = task.Claim, Body = builder,
-        Attrs = Attrs.None.With("affected", Value.List(task.Affected)).With("coverage", task.Coverage),
+        Attrs = Attrs.None.With("affected", Value.List(task.Affected)).With("coverage", JsonSerializer.Serialize(task.Coverage, Wire)),
     };
 }

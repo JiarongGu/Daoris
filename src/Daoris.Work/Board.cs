@@ -39,7 +39,7 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
     public string Status { get; internal init; } = "ready";
     public string? Holder { get; internal init; }
     public IReadOnlyList<string> Affected { get; init; } = [Repository];
-    public string Coverage { get; init; } = "not analysed";
+    public DependencyCoverage Coverage { get; init; }
     public ImmutableList<string> Children { get; internal init; } = [];
     [JsonInclude] public ImmutableList<string> WaitingFor { get; internal init; } = [];
     public ImmutableList<Note> Notes { get; internal init; } = [];
@@ -177,7 +177,7 @@ public sealed partial class Board
             Changed => task with { Status = change.Body, WaitingFor = [] },
             Checking => task with { Holder = null, Status = "checking", Delivery = null,
                 Affected = ((Value.Texts)change.Attrs["affected"]!).V,
-                Coverage = ((Value.Text)change.Attrs["coverage"]!).V,
+                Coverage = JsonSerializer.Deserialize<DependencyCoverage>(((Value.Text)change.Attrs["coverage"]!).V, JsonSerializerOptions.Web),
                 Claim = change.Re ?? task.Claim, Expected = task.CanLand ? task.Commit : null, Stopping = false,
                 Previous = task.Pin ?? task.Previous, Pin = null, Requirements = [] },
             // An accepted submission still owns the copy until Finished. Only an unsent
