@@ -10,6 +10,29 @@ namespace Daoris.Desktop.Tests;
 
 public sealed partial class DesktopTests
 {
+    HostWindow window = null!;
+
+    async Task Visit(CodexServer server, Func<Task> visit)
+    {
+        var ready = new TaskCompletionSource<HostWindow>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var quit = CancellationTokenSource.CreateLinkedTokenSource(bound.Token);
+        server.HostQuit = quit.Token;
+        var running = Fake(home, server).RunAsync(w => ready.SetResult(w), e => throw e, quit.Token);
+        try
+        {
+            window = await ready.Task.WaitAsync(bound.Token);
+            await window.Ready.WaitAsync(bound.Token);
+            await visit();
+        }
+        finally
+        {
+            quit.Cancel();
+            await running.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Equal(0, server.Processes.Alive);
+        }
+        server.Verify();
+    }
+
     [Fact]
     public async Task First_use_keeps_the_Codex_conversation_and_both_door_decisions_across_quit()
     {
@@ -21,7 +44,6 @@ public sealed partial class DesktopTests
         var settings = guide.Split("```json")[1].Split("```")[0].Replace("<signed-in home>", "/agent-home/codex")
             .Replace("<tool directories>", "/work/tools").Replace("<available model id>", "requested");
         var id = "";
-        HostWindow window = null!;
         long refused = 0, allowed = 0;
         server.Turns = async s =>
         {
@@ -38,8 +60,7 @@ public sealed partial class DesktopTests
 
         async Task<PressReply> Press(string row, string verb, object? payload = null, long version = 1)
         {
-            var reply = await window.PressAsync(new(row, version, verb, JsonSerializer.SerializeToElement(payload),
-                Guid.NewGuid().ToString()), () => Task.FromResult<string?>("/work/garden")).WaitAsync(bound.Token);
+            var reply = await this.Press(window, row, verb, payload, version: version);
             Assert.Null(reply.Refusal);
             return reply;
         }
@@ -71,7 +92,7 @@ public sealed partial class DesktopTests
                 window.Open(new(id)).Snapshot!.Rows.Where(r => r.Receipt != null).Select(r => (r.Receipt!.Card.Seq, r.Receipt.Outcome.Key)));
         }
 
-        await Visit(async () =>
+        await Visit(server, async () =>
         {
             Assert.NotNull(window.Open(new("home")).Snapshot);
             var loaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -120,7 +141,7 @@ public sealed partial class DesktopTests
             Assert.True(await s.HandBack("violet"));
             await s.Finish();
         };
-        await Visit(async () =>
+        await Visit(server, async () =>
         {
             var header = window.Open(new("home")).Snapshot!.Rows.Single(r => r.Id == id);
             var rows = window.Open(new(id)).Snapshot!.Rows;
@@ -136,27 +157,6 @@ public sealed partial class DesktopTests
             allowed = await Answer("once");
             Finished((await Until(r => r.Detail?.Key == "views.state.Done")).Single(r => r.Id == id));
         });
-        await Visit(async () => Finished(window.Open(new("home")).Snapshot!.Rows.Single(r => r.Id == id)));
-
-        async Task Visit(Func<Task> visit)
-        {
-            var ready = new TaskCompletionSource<HostWindow>(TaskCreationOptions.RunContinuationsAsynchronously);
-            using var quit = CancellationTokenSource.CreateLinkedTokenSource(bound.Token);
-            server.HostQuit = quit.Token;
-            var running = Fake(home, server).RunAsync(w => ready.SetResult(w), e => throw e, quit.Token);
-            try
-            {
-                window = await ready.Task.WaitAsync(bound.Token);
-                await window.Ready.WaitAsync(bound.Token);
-                await visit();
-            }
-            finally
-            {
-                quit.Cancel();
-                await running.WaitAsync(TimeSpan.FromSeconds(10));
-                Assert.Equal(0, server.Processes.Alive);
-            }
-            server.Verify();
-        }
+        await Visit(server, async () => Finished(window.Open(new("home")).Snapshot!.Rows.Single(r => r.Id == id)));
     }
 }

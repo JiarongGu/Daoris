@@ -199,17 +199,6 @@ public sealed partial class LifetimeTests
         Assert.Null((await Press(window, "home", "preview", new { role = "builder" })).Refusal);
     }
 
-    async Task<AccountView> Account(HostWindow window, string provider, Func<AccountView, bool> ready)
-    {
-        while (true)
-        {
-            var rows = window.Open(new("home")).Snapshot!.Rows;
-            var item = rows.Single(r => r.Id == "accounts").Providers!.Single(p => p.Provider == provider).Accounts.Single();
-            if (ready(item)) return item;
-            await window.Changed.WaitAsync(bound.Token);
-        }
-    }
-
     [Fact]
     public async Task A_reported_login_deadline_expires_in_the_open_window_without_another_program()
     {

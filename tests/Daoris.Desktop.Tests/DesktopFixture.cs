@@ -8,9 +8,8 @@ using Xunit;
 
 namespace Daoris.Desktop.Tests;
 
-public abstract class DesktopFixture : IDisposable
+public abstract class DesktopFixture : Host.Tests.WindowFixture, IDisposable
 {
-    protected readonly CancellationTokenSource bound = new(TimeSpan.FromSeconds(40));
     protected readonly Home home;
 
     protected static string Root()
@@ -20,7 +19,7 @@ public abstract class DesktopFixture : IDisposable
         return at;
     }
 
-    protected DesktopFixture() => home = Home.Resolve(Directory.CreateDirectory(
+    protected DesktopFixture() : base(40, "/work/garden") => home = Home.Resolve(Directory.CreateDirectory(
         Path.Combine(Root(), "_fixtures", $"desktop-{Guid.NewGuid():N}")).FullName);
 
     protected static HostRuntime Fake(Home home, CodexServer? server = null)

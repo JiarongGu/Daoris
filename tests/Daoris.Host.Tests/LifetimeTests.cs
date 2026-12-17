@@ -13,7 +13,7 @@ using static Daoris.Runtime.RuntimeService;
 
 namespace Daoris.Host.Tests;
 
-public sealed partial class LifetimeTests : IAsyncLifetime
+public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsyncLifetime
 {
     [Fact]
     public void A_dependency_press_reuses_the_typed_configuration_door_and_the_windows_retry_key()
@@ -55,7 +55,6 @@ public sealed partial class LifetimeTests : IAsyncLifetime
     readonly Channel<HostWindow> windows = Channel.CreateUnbounded<HostWindow>();
     readonly Channel<Stored> writes = Channel.CreateUnbounded<Stored>();
     readonly List<RestartRequired> faults = [];
-    readonly CancellationTokenSource bound = new(TimeSpan.FromSeconds(20));
     TaskCompletionSource? replay;
     TaskCompletionSource folding = new(TaskCreationOptions.RunContinuationsAsynchronously);
     readonly Policy policy = new(FakeClock.Retry);
@@ -205,10 +204,6 @@ public sealed partial class LifetimeTests : IAsyncLifetime
         var start = Request(Start, "work") with { Body = "build", Attrs = Attrs.None.With("role", "builder").With("folder", folder) };
         return (await window.CallAsync(start).WaitAsync(bound.Token)).Reply!.Message.Subject;
     }
-
-    Task<Views.PressReply> Press(HostWindow window, string row, string verb, object? payload = null, string? key = null, long version = 1) =>
-        window.PressAsync(new(row, version, verb, JsonSerializer.SerializeToElement(payload), key ?? Guid.NewGuid().ToString()),
-            () => Task.FromResult<string?>("/work")).WaitAsync(bound.Token);
 
     [Fact]
     public async Task The_first_ask_opens_the_cost_lease_and_the_window_follows_the_wait_to_its_grant()
