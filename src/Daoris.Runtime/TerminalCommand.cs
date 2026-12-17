@@ -30,12 +30,10 @@ public sealed record CommandUpdate(string Session, string Operation, CommandPhas
     public CommandUpdate After(CommandUpdate? previous) =>
         Phase == CommandPhase.Running && previous?.InputClosed == true ? this with { InputClosed = true } : this;
 
-    internal static IReadOnlyList<string> Controls(bool input) => input ? ["input", "eof", "cancel"] : ["cancel"];
-
-    public static IReadOnlyList<string> Offered(bool available, CommandUpdate? latest) => !available ? [] : latest?.Phase switch
+    public static IReadOnlyList<string> Offered(bool available, CommandUpdate? latest) => !available ? [] : latest switch
     {
-        CommandPhase.Permission or CommandPhase.Queued or CommandPhase.Starting => Controls(false),
-        CommandPhase.Running => Controls(!latest.InputClosed),
+        { Phase: CommandPhase.Running, InputClosed: false } => ["input", "eof", "cancel"],
+        { Phase: CommandPhase.Permission or CommandPhase.Queued or CommandPhase.Starting or CommandPhase.Running } => ["cancel"],
         _ => ["run"],
     };
 }
@@ -75,10 +73,9 @@ sealed class TerminalCommand
     readonly CancellationTokenSource stop;
     readonly HashSet<string> seen = [];
     readonly Channel<string> lines = Channel.CreateBounded<string>(64);
-    readonly CommandUpdate command;
+    readonly Lock gate = new();
     readonly Action<CommandUpdate> show;
-    volatile bool accepting;
-    volatile bool inputClosed;
+    CommandUpdate current;
     public Task Ended { get; }
 
     public TerminalCommand(Session session, string key, string[] argv, string? path, Life life, ProgramRunner runner,
@@ -87,8 +84,8 @@ sealed class TerminalCommand
         stop = CancellationTokenSource.CreateLinkedTokenSource(life.Token, closing);
         seen.Add(key);
         show = publish;
-        command = new(session.Id, key, CommandPhase.Permission, Argv: argv);
-        show(command);
+        current = new(session.Id, key, CommandPhase.Permission, Argv: argv);
+        show(current);
         Ended = ExecuteAsync(session, life.Agent!, life.Given!.Env, runner, path, clock);
     }
 
@@ -100,23 +97,37 @@ sealed class TerminalCommand
 
     public bool Control(string? operation, string key, string verb, string? text)
     {
-        if (command.Operation != operation) return false;
-        if (seen.Contains(key)) return true;
-        if (Ended.IsCompleted || !CommandUpdate.Controls(accepting && !inputClosed).Contains(verb)) return false;
-        if (verb == "cancel") Cancel();
-        else if (verb == "eof")
+        lock (gate)
         {
-            inputClosed = true;
-            lines.Writer.TryComplete();
+            if (current.Operation != operation) return false;
+            if (seen.Contains(key)) return true;
+            if (!CommandUpdate.Offered(true, current).Contains(verb)) return false;
+            if (verb == "eof") CloseInput();
+            else if (verb == "input" && (text is null || !lines.Writer.TryWrite(text))) return false;
+            seen.Add(key);
         }
-        else if (text is null || !lines.Writer.TryWrite(text)) return false;
-        seen.Add(key);
+        if (verb == "cancel") Cancel();
         return true;
+    }
+
+    void Publish(CommandUpdate update)
+    {
+        lock (gate) show(current = update);
+    }
+
+    // Under the gate, stop accepting lines and publish that decision together.
+    // The writer can still be draining earlier lines when the person cancels.
+    void CloseInput()
+    {
+        if (current.InputClosed) return;
+        lines.Writer.TryComplete();
+        show(current = current with { InputClosed = true });
     }
 
     async Task ExecuteAsync(Session session, Handle agent, IReadOnlyDictionary<string, string> variables,
         ProgramRunner runner, string? path, TimeProvider clock)
     {
+        var command = current;
         var argv = command.Argv!;
         CommandUpdate result;
         try
@@ -136,20 +147,19 @@ sealed class TerminalCommand
                 result = command with { Phase = CommandPhase.Denied, Problem = Machine.Why(answer) };
             else
             {
-                show(command with { Phase = CommandPhase.Queued });
+                Publish(command with { Phase = CommandPhase.Queued });
                 var demand = new Demand(Demand.ProgramKind, $"terminal.{argv[0]}",
                     session.Place.Repository ?? session.Place.Workspace ?? "", session.Id, Span: TimeSpan.FromMinutes(10));
                 var exit = await runner.RunAsync(demand, "terminal", async run =>
                 {
-                    show(command with { Phase = CommandPhase.Starting });
+                    Publish(command with { Phase = CommandPhase.Starting });
                     var env = new Dictionary<string, string>(await runner.EnvironmentAsync(run.Until).ConfigureAwait(false),
                         StringComparer.OrdinalIgnoreCase);
                     if (path is not null) env["PATH"] = path;
                     foreach (var (name, value) in variables) env[name] = value;
                     var program = (await run.StartAsync(argv, session.Folder, env).ConfigureAwait(false)).OrThrow()!;
                     using var streams = program.Streams!;
-                    accepting = true;
-                    show(command with { Phase = CommandPhase.Running });
+                    Publish(command with { Phase = CommandPhase.Running });
                     using var io = CancellationTokenSource.CreateLinkedTokenSource(run.Until);
                     var writer = WriteAsync(streams.Input, io.Token);
                     var pipes = Task.WhenAll(ReadAsync(streams.Output, io.Token), ReadAsync(streams.Error, io.Token));
@@ -161,7 +171,7 @@ sealed class TerminalCommand
                     }
                     finally
                     {
-                        accepting = false;
+                        lock (gate) CloseInput();
                         io.Cancel();
                         try { await Task.WhenAll(writer, pipes).ConfigureAwait(false); }
                         catch (OperationCanceledException) when (io.IsCancellationRequested) { }
@@ -177,7 +187,7 @@ sealed class TerminalCommand
         }
         catch (Exception e) { result = command with { Phase = CommandPhase.Failed, Problem = e.Message }; }
         stop.Dispose();
-        show(result);
+        Publish(result);
     }
 
     async Task ReadAsync(Stream stream, CancellationToken ct)
@@ -192,7 +202,7 @@ sealed class TerminalCommand
             var n = await stream.ReadAsync(bytes, ct).ConfigureAwait(false);
             var count = decoder.GetChars(bytes, 0, n, chars, 0, flush: n == 0);
             if (count > 0)
-                show(command with { Phase = CommandPhase.Running, Output = new string(chars, 0, count), InputClosed = inputClosed });
+                lock (gate) show(current with { Output = new string(chars, 0, count) });
             if (n == 0) return;
         }
     }
@@ -206,10 +216,6 @@ sealed class TerminalCommand
             stream.Dispose();
         }
         catch (IOException) { }
-        finally
-        {
-            inputClosed = true;
-            show(command with { Phase = CommandPhase.Running, InputClosed = true });
-        }
+        finally { lock (gate) CloseInput(); }
     }
 }

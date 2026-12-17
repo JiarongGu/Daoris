@@ -7,11 +7,23 @@ repository.
 
 Defects before the rebuild (D4) are in the reference area's copy of this file (`local/reference/docs/FIX-LOG.md`).
 
-## Machine polling retained every sample id
+## EOF left input controls on a blocked command
 
-Host bound each two-second load sample as a retryable operation for the seat's lifetime.
-Load now checks existing bindings without adding one. The Host test reuses each poll id
-for a disk read and checks that a later poll respects the disk operation.
+Runtime refused new lines at EOF but waited for the writer to finish before telling Views.
+The command now publishes the same state it uses for acceptance as soon as input closes.
+The Host test fills an unread pipe, sends EOF, checks the refusal and controls, then cancels.
+
+## A failed draft preview warned that an action might have taken effect
+
+Page routed query rejections through the press timeout handler. A failed query now reports
+the unavailable reading and keeps the bridge diagnostic. The gallery checks both languages
+and delivers two draft replies in reverse order to verify that the newer preview stays visible.
+
+## Machine polling and draft edits retained every sample id
+
+Host bound each two-second load sample and each impact preview for the seat's lifetime.
+These reads now check existing bindings without adding one. The Host test reuses each id
+for a disk read and checks that a later sample respects the disk operation.
 
 ## Shared resets combined different logins with the same name
 

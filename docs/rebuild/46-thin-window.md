@@ -173,7 +173,8 @@ as root. Neither names an actor in a request. Agents publish through their sessi
 [Host](../../src/Daoris.Host/Presses.cs) uses it as the [bus request key](43-once.md#one-key-for-the-life-of-a-request).
 Both seats check new presses against the current offer in Views. The seat binds an operation id
 to its row and verb across host replacements, including local controls and calls still in flight.
-Machine load samples check for a conflicting id but leave no binding. Each poll reads fresh data.
+Machine load samples and draft impact previews check for a conflicting id but leave no binding.
+Each poll or draft edit reads fresh data.
 For a committed id, Host compares the original request before asking the kernel for its
 ending. A different act receives a refusal. A matching retry can retrieve the original
 ending even after the control disappears.
@@ -189,8 +190,10 @@ Reading history keeps its own result.
 A missing row or control leaves an unresolved operation intact.
 The page waits up to 30 seconds per call. Choosing a folder, Stop, Interrupt and Resume
 wait for Host to finish or the bridge to detach.
-A timeout or retryable failure leaves the result
-uncertain. If the row or control is gone, Home shows the operation once as **Not confirmed**
+When the bridge rejects a [query](../../src/Daoris.Page/src/core/press.ts), Page reports
+the reading as unavailable and retains the diagnostic.
+A timeout or retryable failure on an action leaves its outcome uncertain.
+If the row or control is gone, Home shows the operation once as **Not confirmed**
 with **Try again** and **Discard**. Retry uses the original key, version and payload to rejoin
 the request or retrieve its recorded ending. A late definite reply can still settle that key.
 

@@ -72,16 +72,17 @@ export const askRow = (card: Permission) => "ask/" + card.seq;
 
 export const unavailable = { words: { key: "views.unavailable" } };
 
+const diagnostic = (error: unknown) => error instanceof Error ? error.message
+  : typeof error === "string" ? error : undefined;
+
 // A bridge failure leaves the outcome unknown. Keep the diagnostic alongside
 // the translated label and let Retry resubmit the original request unchanged.
 function failedPress(verb: string, error: unknown): PressReply {
   const words = verb !== "preview" && error instanceof ShenoraError && error.code === IpcErrorCodes.timeout
     ? { key: "views.pressTimeout" }
     : unavailable.words;
-  const text = error instanceof Error ? error.message
-    : typeof error === "string" ? error : undefined;
   return {
-    refusal: { words, text },
+    refusal: { words, text: diagnostic(error) },
     retryable: true,
   };
 }
@@ -156,9 +157,12 @@ export class Actions {
     }
   }
 
-  query(row: string, version: number, verb: string, payload?: unknown) {
-    return this.invoke({ row, verb, operationId: crypto.randomUUID(), version, payload })
-      .catch(error => failedPress(verb, error));
+  async query(row: string, version: number, verb: string, payload?: unknown): Promise<PressReply> {
+    try {
+      return await this.invoke({ row, verb, operationId: crypto.randomUUID(), version, payload });
+    } catch (error) {
+      return { refusal: { ...unavailable, text: diagnostic(error) }, retryable: false };
+    }
   }
 
   sendLines(session: Row, path: string, lines: string) {

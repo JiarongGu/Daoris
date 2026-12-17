@@ -199,7 +199,7 @@ as text. Hal checks that the folder exists. A press prints its id and any record
 outcome and reason. After a timeout or retryable refusal repeat the same press with its
 original id, version and payload.
 Omit the id for a new press. Reusing a bound id for a different action gives a refusal.
-The `home load` sample checks existing bindings and leaves its own id free.
+The `home load` and `home impact` reads check existing bindings and leave their own ids free.
 You can answer a permission card or run another command while waiting. Stop, Interrupt
 and Resume wait for Host to settle the run. Quit or end of input detaches these waits.
 You can retrieve a committed result with the same press on the next seat. Ordinary calls
@@ -509,7 +509,9 @@ animated scrolling. A fresh stream replaces readings and clears terminal output.
 [Runtime](../../src/Daoris.Runtime/TerminalCommand.cs) sends the command and folder through the
 session's Run permission once, then requests an admitted program. Give it ten minutes of
 run time subject to Admission's adjustment and one hour overall including the permission
-and capacity waits. Stop the Hal group before returning a session's copy or closing the host.
+and capacity waits. Accepting EOF immediately removes the input and EOF controls. Stop
+remains available while previously accepted lines drain into the program.
+Stop the Hal group before returning a session's copy or closing the host.
 Keep accepted command keys for the seat's lifetime because a lost reply can be retried after
 a different command or a new stream. Record version 29 adds the provider amount and currency
 to usage and permits missing token counts. Older builds over a purged store are unsupported.
