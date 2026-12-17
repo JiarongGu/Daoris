@@ -24,6 +24,7 @@ public sealed class CopiesTests : IAsyncLifetime
     CopyClient client = null!;
     string? fail, setup, switched, warning;
     readonly Dictionary<string, string> branches = [];
+    readonly Dictionary<string, string> saves = [];
     string ignored = "";
     bool dirty, conflict, lostSave;
     Func<FilePath, Task>? duringSetup;
@@ -602,8 +603,7 @@ public sealed class CopiesTests : IAsyncLifetime
         foreach (var save in new[] { first.Save, next.Save })
         {
             Assert.NotNull(save);
-            var write = Assert.Single(runs, r => r.Arguments.Contains("update-ref") && r.Arguments.Contains(save));
-            Assert.Contains(new string('0', Tip.Length), write.Arguments);
+            Assert.Equal(Earlier, saves.GetValueOrDefault(save));
         }
     }
 
@@ -791,7 +791,8 @@ public sealed class CopiesTests : IAsyncLifetime
                 output = switched ?? (made.Contains("--detach") ? "HEAD" : made[^1]);
                 break;
             case ["rev-parse", ..] when args[^1].StartsWith("refs/daoris/saves/", StringComparison.Ordinal):
-                output = lostSave ? Tip : changed is null ? Earlier : Change;
+                if (!saves.TryGetValue(args[^1].Split('^')[0], out var saved)) return 1;
+                output = lostSave ? Tip : saved;
                 break;
             case ["rev-parse", ..]:
                 output = args.Contains("HEAD") && runs.LastOrDefault(r => r.Arguments.Contains("--detach")) is { } detached
@@ -824,9 +825,14 @@ public sealed class CopiesTests : IAsyncLifetime
                 return branches.TryAdd(args[^3], args[Array.IndexOf(args, "-m") + 1]) ? 0 : 1;
             case ["reflog", ..]: output = branches.GetValueOrDefault(args[^1]) ?? ""; break;
             case ["update-ref", ..] when args.Contains("-d"): branches.Remove(args[^2]); break;
+            case ["update-ref", .., var reference, var target, var expected] when reference.StartsWith("refs/daoris/saves/", StringComparison.Ordinal):
+                if (saves.GetValueOrDefault(reference, new string('0', Tip.Length)) != expected) return 1;
+                saves[reference] = target;
+                break;
+            case ["update-ref", ..]: return 1;
             case ["read-tree", ..]: await Write(io.Environment["GIT_INDEX_FILE"], "private"); break;
             case ["write-tree", ..] or ["commit-tree", ..]: output = Earlier; break;
-            case ["merge-base", ..] or ["worktree", "list" or "unlock", ..] or ["update-ref", ..] or
+            case ["merge-base", ..] or ["worktree", "list" or "unlock", ..] or
                  ["ls-files", ..] or ["add", ..] or ["check-ref-format", ..]: break;
             default: throw new InvalidOperationException(string.Join(' ', args));
         }
