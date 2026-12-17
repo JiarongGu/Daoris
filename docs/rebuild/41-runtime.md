@@ -367,6 +367,9 @@ family is ready. Retry a proof vacancy under Work's deadline. Offer only `hand_b
 proof reader. A [retrospective](49-layer-5.md#running-a-retrospective) also requires
 the role's `record` and `status` doors. Work lists these in `readerDoors` on the leased
 read-only start. A missing door or unavailable cast fails that attempt.
+The successful act outcome marks hand-back so Work can stop enforcing its deadline.
+The session close carries the reader's completion evidence from the same fold that
+ends the turn and settles the run. A retry cannot erase an interruption or unclean exit.
 A terminal protocol failure invalidates the reading even if the driver exits
 with zero during a runtime close. Derive family from the model that ran, using the driver's family for a
 single-family card and the model name when neither declares one.

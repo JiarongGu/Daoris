@@ -44,6 +44,7 @@ public sealed record Session(string Id)
     public string Folder { get; private init; } = "";
     internal bool Leased { get; private init; }
     internal bool ReadOnly { get; private init; }
+    internal ReaderCompletion? Reader { get; private init; }
     internal ImmutableArray<string> ReaderDoors { get; private init; } = [];
     internal string? AvoidFamily { get; private init; }
     public Cast? Asked { get; init; }
@@ -160,7 +161,12 @@ public sealed record Session(string Id)
         },
         ({ } s, SessionFact.Requested { Parent: { } parent } r) =>
             s.Settled(parent.Act, new(s.NextNumber, Entry.ActResult, r.Session), ActEnd.Done, child: r.Session),
-        ({ } s, SessionFact.Opened o) => s with { Attempt = o.Attempt, Consumer = o.Consumer, Serves = o.Serves, Result = s.Close?.Fact.Result, Cuts = 0 },
+        ({ } s, SessionFact.Opened o) => s with
+        {
+            Attempt = o.Attempt, Consumer = o.Consumer, Serves = o.Serves, Result = s.Close?.Fact.Result, Cuts = 0,
+            Reader = s.ReadOnly ? new(o.Hashes?.Revision, o.SingleFamily, Interrupted: s.Reader?.Interrupted == true,
+                Unclean: s.Reader?.Unclean == true) : null,
+        },
         ({ } s, SessionFact.Entered e) => s.Enter(e.Entry, e.Turn) with { TakenQuestion = e.Entry.Kind == Entry.Question ? e : s.TakenQuestion },
         ({ } s, SessionFact.SteerReceipt receipt) => s.Settle(receipt.Entry, receipt.Outcome),
         ({ } s, SessionFact.Unconfirmed u) => s.Settle(u.Entry, OfferOutcome.Unconfirmed),
@@ -215,6 +221,10 @@ public sealed record Session(string Id)
         ({ } s, SessionFact.RunClosed c) => s.CloseOffers() with
         {
             Resident = false, ExitWaitRun = null, Run = c.Run,
+            Reader = s.Reader is null ? null : s.Reader with
+            {
+                Exit = c.Exit, Unclean = s.Reader.Unclean || !s.Resident || c.Run != s.Run || c.Cause != RunCause.Runtime || c.Exit != 0,
+            },
             Launches = s.Launches.RemoveAll(l => l.Fact.Run == c.Run),
             Cuts = c.Cause switch { RunCause.Death => s.Cuts + 1, RunCause.Lost => 0, _ => s.Cuts },
         },
@@ -359,6 +369,12 @@ public sealed record Session(string Id)
         var after = (cut ? CloseOffers() : this) with
         {
             Turning = false, Ran = null, Fragments = [], Limits = Limits.Finish(end),
+            Reader = Reader is null ? null : Reader with
+            {
+                Run = end.Run, Turn = end.Turn, Provider = end.Ran?.Provider, Model = end.Ran?.Model,
+                Effort = end.Ran?.Effort, Family = end.Ran?.Family,
+                Interrupted = Reader.Interrupted || end.InterruptedBy is not null || end.Reason != "yielded" || end.Ran is null,
+            },
             HeldByPerson = HeldByPerson || end.InterruptedBy == InterruptSource.Person,
         };
         if (Summarising) return after;
@@ -407,6 +423,7 @@ public sealed record Session(string Id)
     Session Settled(ActId act, Entry entry, ActEnd? end, long? question = null, string? child = null)
     {
         var intent = Open[act].Intent;
+        var handedBack = end == ActEnd.Done && intent.Door == HandBack;
         var call = new Call(intent.Class, intent.Door, intent.Input, end);
         var offered = intent.Door is not null && Receives(act);
         return Enter(entry with { Act = act, Call = call, QuestionId = question }) with
@@ -415,7 +432,9 @@ public sealed record Session(string Id)
             Questions = question is { } id ? Questions.Add(id, Question.Read(intent.Input)) : Questions,
             BeforeDoor = BeforeDoor ?? (offered ? BeforeGap ?? Delivered : null),
             BeforeGap = BeforeGap ?? (end is null || intent.Door is not null && !offered ? Delivered : null),
-            Result = end == ActEnd.Done && intent.Door == HandBack ? intent.Input : Result,
+            Result = handedBack ? intent.Input : Result,
+            Reader = handedBack && Reader is not null && (act.Run, act.Turn) == (Run, Turn)
+                ? Reader with { HandedBack = true } : Reader,
         };
     }
 

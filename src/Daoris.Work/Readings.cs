@@ -9,14 +9,13 @@ namespace Daoris.Work;
 public sealed partial class WorkService
 {
     static readonly string[] ReaderFacts = [DeliveryService.Reading, DeliveryService.ReadBack, ReadRetry,
-        Requested, Runtime.Protocol.RuntimeProtocol.Opened, RunOpened, TurnStarted, TurnRan, TurnEnded, RunClosed, Closed, Became, ActIntent, ActOutcome];
+        Requested, Closed, Became, ActIntent, ActOutcome];
 
     readonly Dictionary<string, Reading> readings = [];
     readonly Dictionary<string, Reading> sessions = [];
     readonly CancellationTokenSource closing = new();
 
-    // The watch owns the observation. A short session can finish before the
-    // continuation of the start call even learns its id.
+    // The watch can see the close before the start reply reaches the worker.
     sealed class Reading(BoardItem task, long claim, ReadingRequest request)
     {
         internal readonly BoardItem Task = task;
@@ -31,13 +30,7 @@ public sealed partial class WorkService
         internal string? Session;
         internal string Id => Request.Copy.Id;
 
-        SessionFact.Opened? prepared;
-        bool resident, observed, singleFamily;
-        int run, turn;
-        string? failure, result, revision;
-        ActId? handBack;
-        Report.Ran? tier;
-        bool closed;
+        string? failure;
 
         internal void Observe(SessionFact fact)
         {
@@ -51,55 +44,19 @@ public sealed partial class WorkService
                         start.Place.Workspace != Task.Workspace || start.Brief != Request.Brief ||
                         Session == Task.Builder) failure = "Wrong reader or proof.";
                     break;
-                case SessionFact.Opened attempt:
-                    prepared = attempt;
-                    break;
-                case SessionFact.RunOpened opened:
-                    resident = true;
-                    run = opened.Run;
-                    revision = prepared?.Hashes?.Revision;
-                    singleFamily = prepared?.SingleFamily == true;
-                    break;
-                case SessionFact.TurnStarted started when started.Run == run && resident:
-                    turn = started.Turn;
-                    observed = false;
-                    break;
-                case SessionFact.TurnRan ran when (ran.Run, ran.Turn) == (run, turn):
-                    observed = true;
-                    break;
-                case SessionFact.ActIntended { Door: HandBackDoor } act when (act.Act.Run, act.Act.Turn) == (run, turn):
-                    handBack = act.Act;
-                    break;
-                case SessionFact.ActEnded { End: ActEnd.Done } act when act.Act == handBack:
+                case SessionFact.ActEnded { HandedBack: true }:
                     HandedBack.Cancel();
                     break;
-                case SessionFact.TurnEnded ended:
-                    if (ended.InterruptedBy is not null || ended.Reason != "yielded" || !observed || (ended.Run, ended.Turn) != (run, turn))
-                        failure = "The reading turn was interrupted.";
-                    if (handBack?.Turn == ended.Turn && handBack.Run == ended.Run) tier = ended.Ran;
-                    break;
-                case SessionFact.RunClosed exit:
-                    if (!resident || exit.Run != run || exit.Cause != RunCause.Runtime || exit.Exit is not 0)
-                        failure = "The reader did not exit cleanly.";
-                    resident = false;
-                    break;
                 case SessionFact.Closed end:
-                    closed = true;
-                    result = end.Result;
-                    failure ??= end.Failed;
+                    End.TrySetResult(new(end.Session, end.Result, failure ?? end.Failed, end.Reader));
                     break;
                 case SessionFact.Became { State: SessionState.Stopped }:
-                    closed = true;
-                    failure = "The reader stopped.";
+                    End.TrySetResult(new(fact.Session, null, "The reader stopped."));
                     break;
                 case SessionFact.Became { State: SessionState.WaitingOnPerson } when !Returned:
                     Stop.Cancel();
                     break;
             }
-            if (!closed || resident) return;
-            if (revision is null || !Returned || tier is null) failure ??= "Incomplete reading.";
-            End.TrySetResult(new(fact.Session, result, failure, tier?.Provider, tier?.Model, tier?.Effort,
-                tier?.Family, singleFamily, Revision: revision));
         }
     }
 

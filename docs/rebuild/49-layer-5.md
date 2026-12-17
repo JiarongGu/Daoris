@@ -349,13 +349,14 @@ The running check and `delivery.reading@1` on the task and claim authorize
 The making session can never supply the verdict (D12). Staff sibling scopes in order.
 Ask [Runtime](41-runtime.md#the-driver-interface) to avoid the previous reader's actual
 family. If only one family is ready, use another session and record that reason.
-The watch follows the start, run, turn, hand-back and exit even when they precede the
-start reply. A worker retries calls using the attempt recorded in `task.readRetry@1`.
+Work's watch matches the start to the proof lease even when the session closes before
+the start reply. A worker retries calls using the attempt recorded in `task.readRetry@1`.
 Until hand-back, Stop withdraws the start or stops the reader. A successful hand-back
 ends the reading. Runtime ends the turn itself. Work owes no further Stop and waits
-for exit proof even if the reading deadline passes during cleanup. Work reports the
-observation and the revision from the running attempt's `session.opened` on
-`task.read@1` keyed by the proof id. A replacement recovers the observation by replay.
+for exit proof even if the reading deadline passes during cleanup. Runtime includes
+the turn, hand-back, observed tier, family choice, preparation revision and exit in
+`session.closed`. Work forwards that evidence on `task.read@1` keyed by the proof id.
+A replacement reads the same close by replay. Delivery judges the evidence.
 
 Require an uninterrupted turn with a completed hand-back, its actual model, a clean
 runtime exit and session close. An interrupt disqualifies even a yield. Inspect the

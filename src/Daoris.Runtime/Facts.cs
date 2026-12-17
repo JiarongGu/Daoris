@@ -91,7 +91,11 @@ public abstract record SessionFact(string Session)
     public sealed record ActIntended(string Session, ActId Act, ActClass Class, string? Door, string Input, Catch Caught)
         : SessionFact(Session);
     /// <summary>An act's outcome: how it ended, and its result, the entry it becomes.</summary>
-    public sealed record ActEnded(string Session, ActId Act, ActEnd End, Entry Result, long? Question = null) : SessionFact(Session);
+    public sealed record ActEnded(string Session, ActId Act, ActEnd End, Entry Result, long? Question = null) : SessionFact(Session)
+    {
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool HandedBack { get; init; }
+    }
     public sealed record QuestionSent(string Session, long Question, string Key) : SessionFact(Session);
     public sealed record Answered(string Session, long Question, string End, Entry Input) : SessionFact(Session);
     /// <summary>An act settled without an outcome, with the note it leaves as an entry.</summary>
@@ -105,7 +109,7 @@ public abstract record SessionFact(string Session)
         public bool QuestionEnded { get; init; }
     }
     /// <summary>The session ended: it handed back its result, or it failed, saying why.</summary>
-    public sealed record Closed(string Session, string? Result = null, string? Failed = null) : SessionFact(Session);
+    public sealed record Closed(string Session, string? Result = null, string? Failed = null, ReaderCompletion? Reader = null) : SessionFact(Session);
     public sealed record RunWaiting(string Session, int Run) : SessionFact(Session);
     public sealed record RunClosed(string Session, int Run, string Reason, [property: JsonRequired] RunCause Cause) : SessionFact(Session)
     {

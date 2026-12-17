@@ -336,6 +336,9 @@ public sealed class ReadingTests : IAsyncLifetime
         await Return(reader.Path);
         await Settled("readyToLand");
         Assert.DoesNotContain(rig.Record(), m => m.Message.Kind == Stop && m.Message.Subject == reader.Session);
+        var close = Assert.Single(rig.Record(), Rig.Written(Closed, reader.Session).Invoke);
+        Assert.True(SessionFact.Read(close.Message) is SessionFact.Closed
+            { Result: Pass, Reader: { Turn: 1, HandedBack: true, Provider: "first", Exit: 0 } });
     }
 
     [Fact]

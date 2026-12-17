@@ -52,10 +52,14 @@ public static partial class Machine
         var after = Session.Fold(s, fact);
         // A reader has no more work once its verdict is in. End the turn in the
         // hand-back commit, even if the provider never yields after the reply.
-        if (after.ReadOnly && after.Turning && s.Result is null && after.Result is not null)
+        if (after.ReadOnly && s.Result is null && after.Result is not null && fact is SessionFact.ActEnded handBack)
         {
-            var end = MarkInterrupt(after.EndTurn("yielded"), held, withdrawn: false);
-            return new([fact, .. TurnEnd(after, end)], [.. then, new Do.Close()]);
+            fact = handBack with { HandedBack = true };
+            if (after.Turning)
+            {
+                var end = MarkInterrupt(after.EndTurn("yielded"), held, withdrawn: false);
+                return new([fact, .. TurnEnd(after, end)], [.. then, new Do.Close()]);
+            }
         }
         if (!after.Turning && s.Result is null && HandBack(after) is { } close)
             return HandedBack(after, held, [fact], close);

@@ -14,16 +14,16 @@ public static partial class Machine
     static SessionFact.Closed? HandBack(Session s)
     {
         if (s.Ended) return null;
-        if (s.Result is not null) return new(s.Id, s.Result);
+        if (s.Result is not null) return new(s.Id, s.Result, Reader: s.Reader);
         if (s.Parent is null || s.EndReason is null or "limited" || s.HeldByPerson || s.Inactive
             || !s.Questions.IsEmpty || DoorOpen(s) || !s.Waiting.IsEmpty || s.OpenOffers.Any()) return null;
         if (s.EndReason == "yielded") return new(s.Id, s.LastText);
         return new(s.Id, Failed: s.EndReason);
     }
 
-    static Step HandedBack(Session s, Verb? held, SessionFact[] facts, SessionFact.Closed? close = null) =>
-        close?.Failed is { } why ? Fail(s, held, why, before: facts) :
-        Write(s, [.. facts, close ?? new SessionFact.Closed(s.Id, s.Result)], Done,
+    static Step HandedBack(Session s, Verb? held, SessionFact[] facts, SessionFact.Closed close) =>
+        close.Failed is { } why ? Fail(s, held, why, before: facts) :
+        Write(s, [.. facts, close], Done,
             [.. Answered(held is Verb.Interrupt), .. Release(s),
                 .. held is Verb.Stop ? [new Do.Refuse("it has already handed back")] : Array.Empty<Do>()]);
 }

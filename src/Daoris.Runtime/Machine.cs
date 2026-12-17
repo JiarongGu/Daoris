@@ -296,7 +296,7 @@ public static partial class Machine
         .. Answered(held is Verb.Stop or Verb.ChangeLimit && !s.HasChildren)];
 
     static Step Fail(Session s, Verb? held, string why, SessionFact[]? before = null) => s.Ended ? Nothing : new(
-        [.. before ?? [], new SessionFact.Closed(s.Id, Failed: why), new SessionFact.Became(s.Id, Failed, why)],
+        [.. before ?? [], new SessionFact.Closed(s.Id, Failed: why, Reader: s.Reader), new SessionFact.Became(s.Id, Failed, why)],
         s.Inactive && held is Verb.Stop or Verb.ChangeLimit ? [.. Release(s, held)]
             : [.. Release(s), .. held is null ? [] : new Do[] { new Do.Refuse("it failed") }]);
 

@@ -2,6 +2,11 @@ using System.Collections.Immutable;
 
 namespace Daoris.Runtime.Protocol;
 
+/// <summary>Evidence on a reader's session close. An earlier interruption or unclean run still counts after a retry.</summary>
+public sealed record ReaderCompletion(string? Revision, bool SingleFamily, int Run = 0, int Turn = 0,
+    bool HandedBack = false, bool Interrupted = false, bool Unclean = false, int? Exit = null,
+    string? Provider = null, string? Model = null, string? Effort = null, string? Family = null);
+
 /// <summary>The vocabulary shared by the charter and its runtime member.
 /// Configuration owns the charter before any runtime can open (notes 39 and 41).</summary>
 public static class RuntimeProtocol

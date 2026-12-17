@@ -2,12 +2,12 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Daoris.Copies;
+using Daoris.Runtime.Protocol;
 
 namespace Daoris.Delivery;
 
 public sealed record ReadingRequest(Check Check, CopyLease Copy, string Brief, string? AvoidFamily, DateTimeOffset Deadline);
-public sealed record ReadReport(string Session, string? Result, string? Reason, string? Provider = null, string? Model = null,
-    string? Effort = null, string? Family = null, bool SingleFamily = false, bool Expired = false, string? Revision = null);
+public sealed record ReadReport(string Session, string? Result, string? Reason, ReaderCompletion? Reader = null, bool Expired = false);
 public sealed record Review(string Session, string Provider, string Model, string? Effort, string Family, bool Fallback,
     string Revision, string Patch, string Verdict, string Findings, string? PatchId);
 
@@ -98,15 +98,18 @@ public sealed partial class DeliveryService
         var after = await Inspect();
         if (!after.Clean || after.Patch != before.Patch) return await Miss(after.Reason ?? "The proof changed.");
         if (report.Expired) return await ResultAsync(job, pending with { State = "notRun", Reason = report.Reason });
+        if (report.Reader is { Unclean: true }) return await Miss("The reader did not exit cleanly.");
+        if (report.Reader is { Interrupted: true }) return await Miss("The reading turn was interrupted.");
         if (report.Reason is not null) return await Miss(report.Reason);
-        if (string.IsNullOrWhiteSpace(report.Revision)) return await Miss("Missing reader configuration revision.");
+        if (report.Reader is not { Run: > 0, Turn: > 0, HandedBack: true, Exit: 0 } reader) return await Miss("Incomplete reading.");
+        if (string.IsNullOrWhiteSpace(reader.Revision)) return await Miss("Missing reader configuration revision.");
         if (!readers.Accepts(report.Session) ||
-            string.IsNullOrWhiteSpace(report.Model) || string.IsNullOrWhiteSpace(report.Provider) ||
-            string.IsNullOrWhiteSpace(report.Family) || report.Family == avoid && !report.SingleFamily)
+            string.IsNullOrWhiteSpace(reader.Model) || string.IsNullOrWhiteSpace(reader.Provider) ||
+            string.IsNullOrWhiteSpace(reader.Family) || reader.Family == avoid && !reader.SingleFamily)
             return await Miss("The reader, model or family did not satisfy the reading.");
         if (VerdictOf(report.Result) is not { } verdict) return await Miss("Missing or invalid verdict.");
-        var verdictBy = new Review(report.Session, report.Provider, report.Model, report.Effort, report.Family,
-            report.Family == avoid, report.Revision, patch, verdict.Verdict, verdict.Findings, before.PatchId);
+        var verdictBy = new Review(report.Session, reader.Provider, reader.Model, reader.Effort, reader.Family,
+            reader.Family == avoid, reader.Revision, patch, verdict.Verdict, verdict.Findings, before.PatchId);
         var result = pending with { State = verdict.Verdict == "pass" ? "passed" : "failed", Review = verdictBy };
         await RecordAsync(job, Checked, result, until: ct);
         return result;
