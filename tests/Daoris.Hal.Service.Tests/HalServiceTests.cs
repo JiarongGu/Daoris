@@ -725,6 +725,8 @@ public sealed class HalServiceTests
             await rig.Clock.UntilWaiting(rig.Clock.Now.AddSeconds(1), Patience.Token);
             rig.Clock.Now += TimeSpan.FromSeconds(1);
             Assert.Equal(Fault.Other, (await end.WaitAsync(Patience.Token)).Fault);
+            var seq = rig.Record().FindIndex(m => m.Kind == HalProtocol.Start) + 1;
+            Assert.Equal(Fault.NotFound, (await rig.Hal.KillAsync($"{group}/~{seq}", rig.Until).WaitAsync(Patience.Token)).Fault);
         }
         finally { exit.TrySetResult(0); }
         Assert.True((await rig.Hal.EndGroupAsync(group, rig.Until).WaitAsync(Patience.Token)).Done);

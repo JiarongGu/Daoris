@@ -57,7 +57,9 @@ sealed class Table(Handle handle, TimeProvider clock)
     {
         lock (held)
         {
-            if (!held.TryGetValue(name, out var h) || h.Thing is not T thing) throw new KeyNotFoundException($"Hal holds no such thing as '{name}'");
+            // A rejected start remains in the drain until release, but no caller acquired its tree.
+            if (!held.TryGetValue(name, out var h) || h.Rejected || h.Thing is not T thing)
+                throw new KeyNotFoundException($"Hal holds no such thing as '{name}'");
             ObjectDisposedException.ThrowIf(h.Releasing is not null, thing);
             return thing;
         }

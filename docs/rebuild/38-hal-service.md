@@ -244,7 +244,8 @@ end, the service waits for the acts in flight, then ends all it holds (sections 
     kernel refuses its answer and disposes its streams, which releases the tree. The tree is held before the answer, so a
     consumer's end or the stop still reaches it; once the answer is sent, the act is told whether it was accepted (an
     acknowledgement that throws counts as rejection). A rejected open ends its group. For a rejected start,
-    Hal registers tree cleanup before the next overlapping act and tells no exit. The group end waits for
+    Hal registers tree cleanup before the next overlapping act and tells no exit. A stop or
+    kill by that tree's name answers `NotFound` even while cleanup is pending. The group end waits for
     that cleanup alongside the kill under [one deadline](37-platform.md#the-parts). A whole write, its
     content's copy included, and a delete are bounded by the take's token, and one it
     cut answers `Busy`, cut before it finished, and sending it again finishes it: a cut whole write changes nothing

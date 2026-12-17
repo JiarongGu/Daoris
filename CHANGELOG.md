@@ -7,6 +7,9 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- Hal now reports a withdrawn program start's rejected tree as missing throughout cleanup.
+  A stop or kill during release could previously report that a group had ended.
+
 - On Home, inspect checks and readings against their exact trees, follow findings through
   fixes and see which repositories Map connects to a task. Request landing through Delivery,
   inspect merged checks and proof, page through task history and follow a retrospective's
