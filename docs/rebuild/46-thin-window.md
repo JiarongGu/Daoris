@@ -5,7 +5,7 @@
 | `OPEN` | Page first requests `workspace` to restore the place. It opens `settings`, Home with dependency pages by row id or `session/<id>` with a tail and optional anchor. Host returns status and a snapshot or refusal. | One lock orders opens, folds and paints. Only the newest page request can install a reply. | The page keeps its requested place, pages, tail and reading anchor. On Ready it opens them once. |
 | `CHANGE` | Host sends whole rows to upsert and versioned ids to remove. | Within one stream, snapshots and changes share a consecutive sequence starting at 1. | The last complete picture stays frozen until the new snapshot. Discard the old stream's buffered changes. |
 | `STATUS` | Host sends readiness, all live asks and restart notices. | A rising revision independent of the watch orders whole replacements, including the status in an open reply. | The feed keeps its revision and last eight notices. The page remembers dismissals. The stream number advances and cards must be taken afresh. |
-| `PRESS` | Page sends a row, version, verb, payload and operation id. Host returns a result or refusal. | [Presses](#presses) defines retries. Only an answer spends the displayed version. | Drafts, the folder dialog, pending operations and recorded endings survive. A retry of a card answer still names the original take. |
+| `PRESS` | Page sends a row, version, verb, payload and operation id. Host returns a result or refusal. | [Presses](#presses) defines retries. An answer names the displayed take. A task steer names the previewed subtree revision. | Drafts, the folder dialog, pending operations and recorded endings survive. A retry of a card answer still names the original take. |
 | `CONTEXT` | Page requests the selected session's current model window from the runtime. | Each expansion reads the runtime fold at the time of the call. | The record rebuilds the window. Reopen the disclosure to read it again. |
 
 ## Opening and quitting
@@ -24,7 +24,8 @@ defaults to five minutes.
    and window state. A second launch activates the first window. Following
    [Orca's profile lock](../entries/orca-index.md#instance-and-profile-locks), hold `host.lock`
    before opening `record.db` and across the gap between stores.
-2. **Store compatibility.** Record version 22 adds the grants retained by live sessions after
+2. **Store compatibility.** Record version 23 adds requirements, pause and resume to Work's
+   stored request group and records the initial waits of split children. Version 22 added the grants retained by live sessions after
    failed switches and the change that clears each failure. Version 21 records the asking role, the answer's author
    and the approved declarations at load and on grant changes. Version 20 added the account fingerprint to runs and waits
    and the driver's blocking verdict to quota reports. Version 19 added `config.read@1` to the stored
@@ -157,6 +158,8 @@ Only the window entry carries root. The page names no actor. Agents publish thro
 The page keeps operations by id. A row displays feedback while the runtime judges the call.
 Success or a non-retryable refusal settles the operation. Remove finished feedback when the
 row advances or disappears. Settings keeps save feedback across a reload until the next edit.
+[Task controls](51-surface.md#task-controls-slice-5) keep the result until the next act on that task,
+including a refusal that arrives after the board has changed.
 A missing row or control leaves an unresolved operation intact.
 The page waits up to 30 seconds per call except when choosing a folder.
 A timeout or retryable failure leaves the result
@@ -169,7 +172,7 @@ snapshot or change confirms recording, even if the bridge never replies. Confirm
 clears only the unchanged submitted draft. Discard keeps the words because the Send
 may never have reached the host. Discard or a page reload loses the page's key.
 The message may still appear. Sending the words again uses a new key and can repeat them.
-Stop and Resume replace each other's displayed feedback. Send and Interrupt wait independently.
+Session Stop and Resume replace each other's displayed feedback. Send and Interrupt wait independently.
 
 - **Settings** reads the selected scope through `config.read@1` on the first snapshot, a scope switch,
   reload, refusal or recovery. Only the newest read can supply the [editor](51-surface.md#scoped-settings-slice-2)

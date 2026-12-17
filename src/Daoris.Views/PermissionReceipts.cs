@@ -20,6 +20,7 @@ sealed class PermissionReceipts
     readonly HashSet<long> pending = [];
 
     public int Count => rows.Count;
+    public IEnumerable<long> OpenFor(string session) => open.Values.Where(c => c.Session == session).Select(c => c.Seq);
     public IEnumerable<Row> History => endings.Select(e => rows[e.Id]);
     public IEnumerable<Row> Shown(string place)
     {

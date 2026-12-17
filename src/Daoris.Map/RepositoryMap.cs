@@ -56,6 +56,7 @@ public sealed class RepositoryMap
     }
 
     public IEnumerable<string> Repositories => Registered.Select(r => r.Name);
+    public Repository Registration(string name) => Registered.First(r => r.Name == name);
 
     // A missing workspace denotes the unnamed workspace, never a wildcard.
     internal bool InWorkspace(string name, IEnumerable<string> places)

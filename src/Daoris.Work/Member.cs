@@ -22,6 +22,6 @@ public sealed partial class WorkService
 
     public static Service Member { get; } = new("work",
         [.. Transitions, .. DispatchFacts, DeliveryService.ReadBack, ReadRetry],
-        [.. new[] { "open", "board", "claim", "status", "note", "split", "wait", "stop", "redirect", "retrospective" }
+        [.. new[] { "open", "requirements", "board", "claim", "status", "note", "split", "wait", "pause", "resume", "stop", "redirect", "retrospective" }
             .Select(RuntimeProtocol.Act)], [Due]);
 }

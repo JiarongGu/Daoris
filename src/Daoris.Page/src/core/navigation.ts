@@ -66,6 +66,7 @@ export function find(screen: Screen, query: string) {
     for (const row of rows.values()) if (row.kind === "task" && row.text) link(row.text, "home", row.id);
     link(ui("views.home"), "home");
     link(ui("newSession"), "home", "brief");
+    link(ui("tasks.new"), "home", "newTask");
     link(ui("views.settings"), "settings", "settingsSearch");
     link(ui("accounts.title"), "settings", "accounts");
     link(ui("settings.roles"), "settings", "roles");

@@ -12,6 +12,7 @@ import { controls, unavailable } from "../core/press.ts";
 import { command, Feedback } from "../molecules/press.tsx";
 import { Receipt } from "../molecules/permissions.tsx";
 import { Composer } from "../organisms/composer.tsx";
+import { Button } from "../atoms/button.tsx";
 import "./session.css";
 
 function Context({ session, store }: { session: string; store: Store }) {
@@ -44,6 +45,7 @@ export function Session({ session, rows, store }: { session: Row; rows: Readonly
   const page = rows.get("place/" + session.id);
   const entries = page?.children.flatMap(id => rows.get(id) ?? []) ?? [];
   const e = session.evidence;
+  const assigned = [...rows.values()].find(r => r.task);
   const { header } = controls(session);
   const [latest, ...older] = store.receipts();
   return <>
@@ -57,6 +59,12 @@ export function Session({ session, rows, store }: { session: Row; rows: Readonly
           <Text tone="muted">{session.folder}</Text><Text tone="muted">{cast(e.resolved, e.missingProvider)}</Text>
           {session.detail && <Text tone="muted">{say(session.detail)}</Text>}{session.until && <Time iso={session.until} />}<Age iso={session.at} />
         </Box>
+        {assigned && <Box layout="toolbar">
+          <Button onClick={async () => {
+            if (await store.open({ place: "home" })) store.actions.edit("board", { text: "", key: assigned.id });
+          }}>{ui("views.board")} · {assigned.text}</Button>
+          <Text tone="state">{label(assigned.state)}</Text>
+        </Box>}
         <Fold summary={ui("evidence")}>
           {older.map(receipt => <Receipt key={receipt.card.seq} receipt={receipt} />)}
           <Evidence row={session} />

@@ -16,9 +16,19 @@ public sealed record BoardCheck(string Name, Words State, string? Detail, string
 public sealed record BoardLanding(Words State, string Line, string Commit, string Head, string Tree, IReadOnlyList<string> Paths, string? Reason);
 public sealed record BoardEvent(long Seq, DateTimeOffset At, Words State, Words? Author, Words? Session, BoardNote? Note,
     string? Commit, IReadOnlyList<BoardCheck>? Checks, BoardLanding? Landing, Words? Outcome, Words? Wait);
+public sealed record BoardBlocker(Words Words, string? Target, string? Text, DateTimeOffset? Next);
 public sealed record BoardTask(string Repository, string Role, string Brief, IReadOnlyList<BoardNote> Notes, Words? After,
     string? Commit, IReadOnlyList<BoardCheck>? Requirements, IReadOnlyList<BoardLanding>? Landings, Words? Retrospective)
 {
+    public required long Revision { get; init; }
+    public required string Branch { get; init; }
+    public required string Folder { get; init; }
+    public string? Workspace { get; init; }
+    public string? Holder { get; init; }
+    public string? Predecessor { get; init; }
+    public IReadOnlyList<Steer> Steering { get; init; } = [];
+    public IReadOnlyList<BoardBlocker> Blockers { get; init; } = [];
+    public int Passed { get; init; }
     internal ImmutableList<BoardEvent> Events { get; init; } = [];
     public IReadOnlyList<BoardEvent>? History => Events;
 
@@ -42,7 +52,13 @@ public sealed record BoardTask(string Repository, string Role, string Brief, IRe
         return new(task.Repository, task.Role, task.Brief, [.. task.Notes.Select(Note)], after, task.Commit,
             task.Requirements.IsEmpty ? null : [.. task.Requirements.Select(Check)],
             task.Landings.IsEmpty ? null : [.. task.Landings.Select(Landing)],
-            task.Retrospective is null ? null : new("views.record.retrospective")) { Events = history };
+            task.Retrospective is null ? null : new("views.record.retrospective"))
+        {
+            Events = history, Revision = task.Version, Folder = task.Folder, Branch = task.Branch, Workspace = task.Workspace,
+            Holder = task.Holder is null ? null : $"session/{task.Holder}",
+            Predecessor = task.After is null ? null : $"task/{task.After}",
+            Passed = task.Requirements.Count(r => r.State == "passed"),
+        };
     }
 }
 public sealed record PendingInput(int Number, string Text, Words Author, Words State)
@@ -97,6 +113,7 @@ public sealed record Row(string Id, string Kind, long Version, Words Words, Date
 {
     public string? Text { get; init; }
     public BoardTask? Task { get; init; }
+    public Repository? Repository { get; init; }
     public Dependencies? Dependencies { get; init; }
     public Dependency? Dependency { get; init; }
     public Words? Title => Kind == "session" && string.IsNullOrWhiteSpace(Text) ? Words : null;

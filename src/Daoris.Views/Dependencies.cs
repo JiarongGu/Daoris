@@ -80,7 +80,7 @@ sealed class MapRows
                 report.Others, report.Kinds, report.Page, report.Pages);
             result.Add(new(id, "repository", version, new("map.title"), at, at, new(seq))
             {
-                Text = name, Dependencies = list, Children = [.. list.Uses, .. list.UsedBy],
+                Text = name, Repository = map.Registration(name), Dependencies = list, Children = [.. list.Uses, .. list.UsedBy],
                 State = new(coverage.Failure is not null ? "map.failed" : coverage.Commit is null ? "map.pending" : "map.analysed"),
                 Acts = list.Providers.Count == 0 ? ["refresh"] : ["refresh", "add"],
             });

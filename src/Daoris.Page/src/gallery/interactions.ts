@@ -5,10 +5,60 @@ export const frame = () => new Promise<void>(done => requestAnimationFrame(() =>
 
 // Run in the browser after saving the still. Capture and its test share this list.
 export const checks = {
+  board, "task-split": split, "task-steer": steer, "task-open": openTask,
   navigation, settings, "settings-accounts": accounts, "settings-permissions": permissions,
   refused: () => draft(false), ask: () => draft(true),
   history: () => history(false), restart: () => history(true),
 };
+
+async function split() {
+  const task = document.querySelector('[data-row="task/2"]')!;
+  await click(button(ui("tasks.addChild"), task));
+  if (task.querySelectorAll("textarea").length !== 3) throw Error("The split lost a child");
+  await click(button(ui("roles.remove"), task));
+  await click(button(ui("tasks.confirm"), task));
+  if (!task.textContent.includes(ui("tasks.cycle")) || task.querySelectorAll("textarea").length !== 2)
+    throw Error("The refused split lost the reason or the draft");
+}
+
+async function steer() {
+  const task = document.querySelector('[data-row="task/2"]')!;
+  if (choice(ui("tasks.scope")).value !== "tree" || !task.textContent.includes(ui("tasks.effect.redirect")))
+    throw Error("Missing subtree preview");
+  await click(button(ui("tasks.confirm"), task));
+  if (!task.textContent.includes(ui("tasks.changed")) || !task.querySelector("textarea")?.value)
+    throw Error("Missing competing steer outcome or words");
+}
+
+async function openTask() {
+  const repository = choice(ui("tasks.registered"));
+  if (repository.value !== "garden" || !document.querySelector("main")!.textContent.includes("7a1b940"))
+    throw Error("Missing registered line or requirements");
+  repository.value = "";
+  repository.dispatchEvent(new Event("change", { bubbles: true }));
+  await frame();
+  if (document.querySelector("main")!.textContent.includes("7a1b940")) throw Error("Changed line kept the old requirements");
+}
+
+async function board() {
+  const grid = document.querySelector<HTMLElement>('[role="treegrid"]')!;
+  const first = grid.querySelector<HTMLElement>('[role="row"]')!;
+  first.focus();
+  if (!await key("ArrowLeft", true) || first.ariaExpanded !== "true") throw Error("Composition collapsed a task");
+  await key("ArrowLeft");
+  if (first.getAttribute("aria-expanded") !== "false") throw Error("The parent stayed open");
+  await key("ArrowRight");
+  await key("ArrowDown");
+  if (document.activeElement?.getAttribute("aria-level") !== "2") throw Error("Missed the first child");
+  await key("ArrowLeft");
+  if (document.activeElement !== first) throw Error("Missed the parent");
+  const pause = await click(button(pressLabel("pause"), first));
+  if (document.activeElement !== choice(ui("tasks.scope"))) throw Error("Missing steering scope");
+  await key("Escape");
+  if (document.activeElement !== pause) throw Error("Did not return to Pause");
+  await click(first.querySelector<HTMLButtonElement>('[data-command="task/4"]')!);
+  if (!grid.querySelector<HTMLDetailsElement>('[data-row="task/4"] details')?.open) throw Error("Blocker link missed its task");
+}
 
 function button(name: string, root: ParentNode = document) {
   const found = [...root.querySelectorAll("button")].find(b => (b.ariaLabel ?? b.textContent).trim().startsWith(name));

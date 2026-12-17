@@ -42,6 +42,7 @@ export interface PressReply {
   casting?: CastVerdict[];
   folder?: string;
   inForce?: boolean;
+  inherited?: InheritedChecks;
   outcome?: Words;
   preview?: RolePreview;
   refusal?: Refusal;
@@ -49,6 +50,7 @@ export interface PressReply {
   sequence?: number;
   session?: string;
   settings?: SettingsView;
+  taskId?: string;
 }
 
 export interface Refusal {
@@ -95,6 +97,11 @@ export interface CastVerdict {
   problem?: string;
   saveProblem?: string;
   scopedPhases?: Record<string, AccountPhase>;
+}
+
+export interface InheritedChecks {
+  checks: Check[];
+  head: string;
 }
 
 export interface Words {
@@ -157,6 +164,7 @@ export interface Row {
   providers?: ProviderView[];
   queue?: PendingInput[];
   receipt?: PermissionReceipt;
+  repository?: Repository;
   section?: SessionSection;
   since: string;
   state?: Words;
@@ -207,6 +215,14 @@ export interface ModelChoice {
 }
 
 export type AccountPhase = "unchecked" | "signedOut" | "signingIn" | "signedIn" | "expired" | "limited";
+
+export interface Check {
+  minutes: number;
+  name: string;
+  role?: string;
+  run?: string;
+  scope?: string;
+}
 
 export interface Cast {
   account?: string;
@@ -413,19 +429,35 @@ export interface PermissionReceipt {
   word?: string;
 }
 
+export interface Repository {
+  folder: string;
+  line: string;
+  name: string;
+  workspace?: string;
+}
+
 export type SessionSection = "needsYou" | "active" | "earlier";
 
 export interface BoardTask {
   after?: Words;
+  blockers: BoardBlocker[];
+  branch: string;
   brief: string;
   commit?: string;
+  folder: string;
   history?: BoardEvent[];
+  holder?: string;
   landings?: BoardLanding[];
   notes: BoardNote[];
+  passed: number;
+  predecessor?: string;
   repository: string;
   requirements?: BoardCheck[];
   retrospective?: Words;
+  revision: number;
   role: string;
+  steering: Steer[];
+  workspace?: string;
 }
 
 export interface Declaration {
@@ -724,6 +756,13 @@ export interface Revocation {
   seq: number;
 }
 
+export interface BoardBlocker {
+  next?: string;
+  target?: string;
+  text?: string;
+  words: Words;
+}
+
 export interface BoardEvent {
   at: string;
   author?: Words;
@@ -761,6 +800,12 @@ export interface BoardCheck {
   role?: string;
   scope?: string;
   state: Words;
+}
+
+export interface Steer {
+  action: string;
+  count: number;
+  single: boolean;
 }
 
 export type DoorIs = "tool" | "mcp" | "plugin" | "own";

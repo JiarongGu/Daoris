@@ -64,12 +64,22 @@ async function draw(id: string, theme: string, lang: string) {
   if (["queued", "ask", "refused", "retry", "receipt"].includes(id))
     store.actions.edit("session/7", { text: "Also check the dates in the greenhouse log." });
   if (id === "refused" || id === "retry") await store.actions.run("session/7", 1, "send");
+  if (id === "task-open") {
+    const destination = { repository: "garden", folder: "/work/garden", branch: "main" };
+    store.actions.edit("home", { ...destination, task: true, role: "writer", title: "Repair the calendar", text: "Keep last year's dates." });
+    await store.actions.run("home", 1, "requirements", destination);
+  }
+  if (id === "task-steer") store.actions.edit("task/2", { kind: "redirect", subtree: true, tree: 18, text: "Use the dates in the log." });
+  if (id === "task-split") store.actions.edit("task/2", { kind: "split", ordered: true, parts: [
+    { title: "Frost", role: "writer", brief: "Add the first frost." },
+    { title: "Update", role: "reviewer", brief: "Check the changes.", tasks: ["2"] },
+  ] });
   if (store.read().status?.ready && store.read().refusal) throw new Error("Could not open the fixture.");
   root.render(<Window store={store} />);
   await document.fonts.ready;
   await frame();
-  if (id === "board") {
-    document.querySelector<HTMLDetailsElement>("[data-region=board] details")!.open = true;
+  if (id === "board" || id === "task-steer" || id === "task-split") {
+    document.querySelector<HTMLElement>("[data-region=board]")!.scrollIntoView();
   }
   if (id === "settings-history") {
     const details = document.querySelector<HTMLDetailsElement>("main details")!;

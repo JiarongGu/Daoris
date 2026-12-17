@@ -327,6 +327,26 @@ public sealed class BoardTests : IAsyncLifetime
     static string Id(JsonElement task) => task.GetProperty("id").GetString()!;
 
     [Fact]
+    public async Task A_split_combines_existing_waits_with_sibling_order_and_refuses_an_indirect_cycle_atomically()
+    {
+        var task = await Open();
+        var other = await Open();
+        var dependency = await Open();
+        await Ask("wait", new { task = other, tasks = new[] { task } });
+        object Split(string after) => new
+        {
+            task, ordered = true, children = new[] { Parts[0], new { title = "two", role = "test", brief = "read", tasks = new[] { after } } },
+        };
+        await Ask("split", Split(other), refused: true);
+        Assert.Empty((await Ask("status", new { task })).GetProperty("children").EnumerateArray());
+        var children = await Ask("split", Split(dependency));
+        Assert.Equal([Id(children[0]), dependency], children[1].GetProperty("waitingFor").EnumerateArray().Select(t => t.GetString()));
+        await Ask("status", new { task = dependency, status = "abandoned" });
+        var last = await Ask("status", new { task = Id(children[1]) });
+        Assert.Equal(Id(children[0]), Assert.Single(last.GetProperty("waitingFor").EnumerateArray()).GetString());
+    }
+
+    [Fact]
     public async Task A_child_cannot_wait_on_its_own_ancestor_even_before_an_explicit_parent_wait()
     {
         var task = await Open();
@@ -336,13 +356,18 @@ public sealed class BoardTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Pause_holds_the_tree_across_restart_and_resume_restarts_only_the_previous_writer()
+    public async Task Pause_holds_the_tree_across_restart_and_resume_restarts_only_previous_writers_with_distinct_claims()
     {
         var task = await Open();
-        var idle = Id((await Ask("split", new { task, children = Parts }))[0]);
+        var parts = await Ask("split", new { task, children = Parts });
+        var idle = Id(parts[0]);
+        var brief = parts[1].GetProperty("brief").GetString()!;
+        var sibling = await Staff(Id(parts[1]), "sibling", brief: brief);
         var holder = await Staff(task, "used");
         await Ask("pause", new { task, subtree = true });
         await Command(Stop, holder);
+        await Command(Stop, sibling);
+        await runtime.SendAdmittedAsync(new SessionFact.Became(sibling, SessionState.Stopped).ToMessage());
         await runtime.SendAdmittedAsync(new SessionFact.Became(holder, SessionState.Stopped).ToMessage());
         await Unheld(task, "ready");
         await Detach();
@@ -350,7 +375,11 @@ public sealed class BoardTests : IAsyncLifetime
         await Ask("claim", new { task = idle }, refused: true);
         await Ask("redirect", new { task, text = "more" });
         await Ask("resume", new { task, subtree = true });
-        await Answer(runtime, await StartIn("used", Brief + "\n\n[person]\nmore"), new(Started, "fresh"));
+        var root = await StartIn("used", Brief + "\n\n[person]\nmore");
+        await Answer(runtime, root, new(Started, "fresh"));
+        var resumed = await StartIn("sibling", brief);
+        Assert.NotEqual(root.Message.Message.Re, resumed.Message.Message.Re);
+        await Answer(runtime, resumed, new(Started, "other"));
         await Unheld(idle, "ready");
         Assert.Equal("fresh", (await Ask("status", new { task })).GetProperty("holder").GetString());
     }

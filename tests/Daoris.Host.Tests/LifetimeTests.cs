@@ -24,6 +24,9 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
         Assert.Null(opened.Refusal);
         Assert.Equal(opened.Sequence, (await Press(window, "home", "open", draft, "open")).Sequence);
         var row = $"task/{opened.Sequence}";
+        var invalid = new { title = "Cycle", role = "builder", brief = "Would block", tasks = new[] { row[5..] } };
+        var rejected = await Press(window, row, "split", new { children = new object[] { new { title = "Earlier", role = "a", brief = "one" }, invalid } });
+        Assert.Equal("tasks.cycle", rejected.Refusal!.Words.Key);
         var parts = new[] { new { title = "One", brief = "first", role = "writer" }, new { title = "Two", brief = "last", role = "reader" } };
         Assert.Null((await Press(window, row, "split", new { children = parts, ordered = true })).Refusal);
         var parent = await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row && r.Children.Count == 2));

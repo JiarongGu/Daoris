@@ -7,6 +7,12 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- On Home, open a repository task, preview the checks on its destination branch and staff
+  its role. Split work into ordered or independent children, follow waits and switch between
+  a task and its session. Preview a pause, resume, stop or re-brief for one task or a subtree.
+  If the tree changes, review the result before steering again. Record version 23 adds Work's
+  task controls to the stored subscription. Purge an incompatible home before use.
+
 - In Settings → Permissions, choose a scope and role, edit doors and answer times, and grant or
   revoke standing access. Explain a request to see the deciding rules and their sources. Permission
   history distinguishes an interrupted card from a gate verdict and shows who answered and when.

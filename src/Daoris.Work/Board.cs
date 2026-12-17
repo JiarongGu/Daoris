@@ -8,18 +8,35 @@ using static Daoris.Work.WorkService;
 
 namespace Daoris.Work;
 
-public sealed record Note(string Author, string Text, string? Action = null);
+public sealed record Note(string Author, string Text, string? Action = null)
+{
+    internal bool Stops => Action is "stop" or "pause";
+}
 
 public sealed record BoardItem(string Repository, string Folder, string Branch, string Title, string Brief, string Role,
     string? Workspace = null, string? Parent = null, string? After = null, RecordQuery? Retrospective = null)
 {
+    public bool Paused { get; internal init; }
+    internal bool RestartWriter { get; init; }
+    public string? LastSession { get; internal init; }
+    internal string? RetryReason { get; init; }
+    public string DisplayState => Paused ? "paused" : Status;
+    internal bool Editable => !Paused && Status is "ready" or "working";
+    internal bool Claimable => !Paused && Status is "ready" or "readyToLand" or "person";
+    internal bool Accepts(string action) => !Settled && ReturnTo is null && action switch
+    {
+        "pause" => !Paused && Status != "abandoned",
+        "resume" => Paused && Holder is null && Status is not ("staffing" or "checking"),
+        "stop" or "redirect" => true,
+        _ => false,
+    };
     public string Id { get; internal init; } = "";
     public string Status { get; internal init; } = "ready";
     public string? Holder { get; internal init; }
     public IReadOnlyList<string> Affected { get; init; } = [Repository];
     public string Coverage { get; init; } = "not analysed";
     public ImmutableList<string> Children { get; internal init; } = [];
-    public ImmutableList<string> WaitingFor { get; internal init; } = [];
+    [JsonInclude] public ImmutableList<string> WaitingFor { get; internal init; } = [];
     public ImmutableList<Note> Notes { get; internal init; } = [];
     public string? Delivery { get; internal init; }
     public string? Commit { get; internal init; }
@@ -33,7 +50,7 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
 }
 
 /// <summary>Work and the window fold the same small changes. The bus orders simultaneous edits.</summary>
-public sealed class Board
+public sealed partial class Board
 {
     public static IReadOnlySet<string> Watched { get; } = new HashSet<string>(Transitions)
         { DeliveryService.Pinned, DeliveryService.Checked, DeliveryService.Landing, DeliveryService.Finished };
@@ -61,7 +78,8 @@ public sealed class Board
         if (change.Kind == Opened)
         {
             var opened = Read<BoardItem>() with { Id = id };
-            return opened.After is { } prior ? opened with { Status = "waiting", WaitingFor = [prior] } : opened;
+            var waits = opened.After is { } prior ? opened.WaitingFor.Insert(0, prior) : opened.WaitingFor;
+            return waits.IsEmpty ? opened : opened with { Status = "waiting", WaitingFor = waits };
         }
         var task = items[id];
         if (change.Kind is DeliveryService.Pinned or DeliveryService.Checked or DeliveryService.Landing or DeliveryService.Finished)
@@ -96,13 +114,16 @@ public sealed class Board
             return task with
             {
                 Notes = task.Notes.Insert(0, note),
-                Stopping = task.Stopping || note.Action == "stop",
+                Paused = note.Action == "pause" || task.Paused && note.Action is not ("resume" or "stop"),
+                RestartWriter = note.Action == "pause" ? task.Holder is not null || task.Status == "staffing" : task.RestartWriter,
+                Stopping = note.Stops || task.Stopping && note.Action != "resume",
+                RetryReason = note.Action == "staffing" ? note.Text : task.RetryReason,
             };
         }
         return change.Kind switch
         {
-            Staffing => task with { Status = "staffing", Stopping = false, Claim = change.Re!.Value },
-            Claimed => task with { Holder = change.Body, Status = "working" },
+            Staffing => task with { Status = "staffing", Stopping = false, Claim = change.Re!.Value, RetryReason = null },
+            Claimed => task with { Holder = change.Body, LastSession = change.Body, Status = "working", RetryReason = null },
             Waiting => task with { Status = "waiting", WaitingFor = Read<ImmutableList<string>>() },
             Woken => task with { Status = task.Holder is null ? "ready" : "working", WaitingFor = [] },
             Changed => task with { Status = change.Body, WaitingFor = [] },
@@ -116,7 +137,7 @@ public sealed class Board
             Released when task.Stopping && task.Status == "checking" => Stopped(task) with { Status = "ready" },
             Released => task with { Holder = null, Status = task.WaitingFor.IsEmpty ? "ready" : "waiting" },
             Returning => task with { Holder = null, Status = "returning", ReturnTo = change.Body, WaitingFor = [] },
-            Returned => task with { Status = task.ReturnTo!, ReturnTo = null },
+            Returned => task with { Status = task.ReturnTo!, ReturnTo = null, Paused = task.Paused && task.ReturnTo == "ready" },
             _ => throw new ArgumentException(change.Kind),
         };
     }
@@ -133,14 +154,23 @@ public sealed class Board
     public BoardItem Fold(Message change, long version)
     {
         var next = After(change);
+        // A single Resume can fund several starts. Delivery keys its jobs by
+        // claim alone, so each writer needs its own staffing fact's sequence.
+        if (change is { Kind: Staffing, Text: "resume" }) next = next with { Claim = version };
         if (ReferenceEquals(next, Find(change.Subject))) return next;
         var task = items[change.Subject] = next with { Version = version };
         // A record question can select just the child.
         if (task.Parent is not { } id || !items.ContainsKey(id)) return task;
         if (change.Kind == Opened)
             items[id] = items[id] with { Children = items[id].Children.Add(task.Id) };
-        while (items[id].Parent is { } parent) id = parent;
-        items[id] = items[id] with { Version = version };
+        // Every ancestor is a selectable subtree. A change below it invalidates
+        // an earlier steering preview, even if the list of children is unchanged.
+        while (true)
+        {
+            items[id] = items[id] with { Version = version };
+            if (items[id].Parent is not { } parent) break;
+            id = parent;
+        }
         return task;
     }
 }

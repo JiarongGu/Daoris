@@ -6,6 +6,12 @@ namespace Daoris.Delivery;
 
 public sealed record Check(string Name, string? Run, int Minutes, string? Role = null, string? Scope = null)
 {
+    public static Check[] Declared(string? text)
+    {
+        try { return Declaration.Parse(text).Checks; }
+        catch (DeclarationRefused error) { throw new JsonException(error.Message, error); }
+    }
+
     internal string Key => JsonSerializer.Serialize(new[] { Name, Scope });
 
     // Split at whitespace outside double quotes. Preserve an empty quoted argument.

@@ -3,6 +3,14 @@ import type { Permission, PressReply, PressRequest, Row } from "../gen/views.ts"
 
 export type Draft = {
   text: string;
+  title?: string;
+  branch?: string;
+  task?: boolean;
+  parts?: { title: string; brief: string; role: string; tasks?: string[] }[];
+  ordered?: boolean;
+  tasks?: string[];
+  subtree?: boolean;
+  tree?: number;
   folder?: string;
   role?: string;
   workspace?: string;
@@ -122,7 +130,7 @@ export class Actions {
   }
   private replace(op?: Operation) {
     if (!op) return;
-    if (["preview", "select", "seen", "read"].includes(op.request.verb) || definite(op.reply)) {
+    if (["preview", "requirements", "select", "seen", "read"].includes(op.request.verb) || definite(op.reply)) {
       op.finish?.();
       this.operations.delete(op.request.operationId);
     } else op.absent = "replaced";
@@ -131,15 +139,36 @@ export class Actions {
   // Undefined awaits a Start reply. Null ends this operation's right to
   // navigate, even if a late reply or Retry supplies a session afterwards.
   leaveHome() {
-    const press = this.operation("home", "start");
-    if (press) press.destination = null;
+    for (const press of this.operations.values())
+      if (["start", "open", "claim"].includes(press.request.verb)) press.destination = null;
   }
   takeDestination(rows: ReadonlyMap<string, Row>) {
-    const press = this.operation("home", "start");
-    if (!press?.destination || !rows.has(press.destination)) return;
-    const place = press.destination;
-    press.destination = null;
-    return place;
+    for (const press of this.operations.values()) if (press.destination && rows.has(press.destination)) {
+      const place = press.destination;
+      this.leaveHome();
+      return place;
+    }
+  }
+
+  openTask(version: number, staff: boolean) {
+    const draft = this.draft("home");
+    const filter = this.draft("board");
+    const { title, text: brief, role, repository, folder, branch, workspace } = draft;
+    return this.run("home", version, "open", { title, brief, role, repository, folder, branch, workspace: workspace || undefined }, reply => {
+      if (!reply.taskId) return;
+      const row = "task/" + reply.taskId;
+      const left = this.operation("home", "open")?.destination === null;
+      if (!left && filter === this.draft("board")) this.edit("board", { text: "", key: row });
+      if (draft === this.draft("home")) this.edit("home", { title: "", text: "" });
+      if (staff) {
+        void this.run(row, version, "claim", {}, undefined, "independent");
+        if (left) this.operation(row, "claim")!.destination = null;
+      }
+    }, "independent");
+  }
+
+  taskFeedback(row: string) {
+    return [...this.operations.values()].filter(op => op.request.row === row && !op.absent).map(op => op.request.verb);
   }
 
   reconcile(rows?: ReadonlyMap<string, Row>, cards?: Permission[]) {
@@ -198,7 +227,10 @@ export class Actions {
       }
     }
     this.replace(prior);
-    if (verb === "resume" || verb === "stop") this.replace(this.operation(row, verb === "resume" ? "stop" : "resume"));
+    if (row.startsWith("task/")) {
+      for (const op of this.operations.values())
+        if (op.request.row === row && definite(op.reply)) this.replace(op);
+    } else if (verb === "resume" || verb === "stop") this.replace(this.operation(row, verb === "resume" ? "stop" : "resume"));
     const draft = this.draft(row);
     const request = { row, version, verb, payload: payload ?? (["start", "send", "preview"].includes(verb) ? draft : undefined),
       operationId: crypto.randomUUID() };
@@ -246,7 +278,7 @@ export class Actions {
     }
 
     this.clearSubmitted(operation);
-    if (verb === "start" && reply.session && operation.destination !== null) {
+    if ((verb === "start" || verb === "claim") && reply.session && operation.destination !== null) {
       operation.destination = "session/" + reply.session;
       this.started(operation.destination);
     }

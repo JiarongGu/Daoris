@@ -33,6 +33,7 @@ public sealed class ViewService : IDisposable
     readonly Board board = new();
     readonly MapRows map = new();
     readonly Dictionary<string, Row> tasks = [];
+    readonly Dictionary<string, string> assignments = [];
     Row? settings;
     string? revision;
     readonly HashSet<string> switchWarnings = [];
@@ -185,7 +186,8 @@ public sealed class ViewService : IDisposable
             }
             if (PermissionReceipts.Watched.Contains(read.Message.Message.Kind))
             {
-                if (receipts.Fold(read) && shown is not null) changed.TrySetResult();
+                if ((receipts.Fold(read) || message.Kind == ConfigurationService.Ask && assignments.Count > 0)
+                    && shown is not null) changed.TrySetResult();
                 return;
             }
             var fact = SessionFact.Read(read.Message.Message);
@@ -219,15 +221,7 @@ public sealed class ViewService : IDisposable
         var task = board[fact.Message.Subject];
         var id = $"task/{task.Id}";
         var prior = tasks.GetValueOrDefault(id);
-        if (prior is null && task.Parent is { } parent)
-        {
-            var row = tasks[$"task/{parent}"];
-            tasks[row.Id] = row with
-            {
-                Children = [.. board[parent].Children.Select(child => $"task/{child}")],
-                Version = position, At = at, Evidence = new(fact.Seq, fact.Message.Re),
-            };
-        }
+        if (task.Holder is { } session) assignments[$"session/{session}"] = id;
         string Name(string key) => $"{board[key].Title} (#{key})";
         var wait = task.WaitingFor.IsEmpty ? null : new Words("views.task.wait", new Dictionary<string, string>
             { ["tasks"] = string.Join(" · ", task.WaitingFor.Select(Name)) });
@@ -235,13 +229,36 @@ public sealed class ViewService : IDisposable
         {
             Children = prior?.Children ?? [],
             Text = Name(task.Id),
-            State = new($"views.task.{task.Status}"),
+            State = new($"views.task.{task.DisplayState}"),
             Detail = task.Holder is { } holder ? Words.Author(Entry.Message, RuntimeProtocol.SessionPrefix + holder) : null,
             Wait = wait,
             Task = BoardTask.Of(task,
                 task.After is { } after ? new("views.task.after", new Dictionary<string, string> { ["task"] = Name(after) }) : null,
                 wait, prior?.Task, entry),
         };
+        for (BoardItem? item = task; item != null; item = item.Parent is { } p ? board[p] : null)
+        {
+            var row = tasks[$"task/{item.Id}"];
+            var steering = board.Choices(item).ToArray();
+            tasks[row.Id] = row with
+            {
+                Children = [.. item.Children.Select(child => $"task/{child}")],
+                Version = position, At = at,
+                Task = row.Task! with { Revision = item.Version, Steering = steering },
+                Acts = [.. Board.Actions(item), .. steering.Select(s => s.Action)],
+            };
+        }
+    }
+
+    Row WithBlockers(Row row)
+    {
+        var item = board[row.Id[5..]];
+        var header = item.LastSession is { } id ? headers.GetValueOrDefault(id) : null;
+        var blockers = Board.Blockers(item, header?.Current, header?.Row.Evidence.Close?.Failed,
+            header is null ? [] : receipts.OpenFor(header.Current.Id))
+            .Select(b => new BoardBlocker(new($"tasks.wait.{b.Kind}"), b.Target, b.Text, b.Next)).ToArray();
+        if (row.Task!.Blockers.SequenceEqual(blockers)) return row;
+        return tasks[row.Id] = row with { Version = position, Task = row.Task with { Blockers = blockers } };
     }
 
     public SnapshotMsg Open(OpenRequest request)
@@ -330,11 +347,12 @@ public sealed class ViewService : IDisposable
             if (tasks.Count > 0)
             {
                 rows.Add(Group("board", "board", [.. board.Roots.Select(t => $"task/{t.Id}")], Words.Number("views.board", tasks.Count)));
-                rows.AddRange(tasks.Values);
+                rows.AddRange(tasks.Values.Select(WithBlockers));
             }
         }
         else
-            rows.AddRange(tasks.Values.Select(row => row with { Task = null, Children = [] }));
+            rows.AddRange(tasks.Values.Select(row => assignments.GetValueOrDefault(request.Place) == row.Id
+                ? WithBlockers(row) : row with { Task = null, Children = [] }));
         if (request.Place == "settings")
         {
             if (settings is not null) children.Add(settings.Id);

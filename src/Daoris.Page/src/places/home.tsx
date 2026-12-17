@@ -16,11 +16,13 @@ export function Home({ page, store }: { page?: Row; store: Store }) {
   return (
     <Box scroll>
       <Box column="regular">
-        <Heading level={1}>{ui("views.home")} · {ui("newSession")}</Heading>
+        <Heading level={1}>{ui("views.home")} · {ui(store.actions.draft("home").task ? "tasks.new" : "newSession")}</Heading>
         <Unconfirmed actions={store.actions} />
         <Requests cards={asks} actions={store.actions} receipt={receipt} />
         {page && <NewSession store={store} page={page} />}
-        {board && <Board board={board} rows={rows} />}
+      </Box>
+      {board ? <Board board={board} store={store} /> : page && <Box column="compact"><Paragraph tone="soft">{ui("tasks.empty")}</Paragraph></Box>}
+      <Box column="regular">
         <Dependencies rows={rows} actions={store.actions} turn={store.dependencyPage} />
         {page?.detail && <Paragraph tone="soft">{say(page.detail)}</Paragraph>}
       </Box>

@@ -234,17 +234,24 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
       const edge = rows.find(item => item.id === "map/edge")!;
       rows.push({ ...edge, id: "map/reverse", text: "garden" });
     }
-    if (!selected && state === "board") {
-      const task = { repository: "garden", role: "reviewer", notes: [] };
+    if (!selected && (state === "board" || state.startsWith("task-"))) {
+      const task = { repository: "garden", role: "reviewer", notes: [], branch: "main", folder: "/work/garden",
+        revision: 18, passed: 0, steering: [], blockers: [] };
+      const splitting = state === "task-split";
+      const steering = ["pause", "stop", "redirect"].map(action => ({ action, single: true, count: 5 }));
+      const acts = ["note", "split", "wait", ...steering.map(s => s.action)];
+      rows.push(row("map/garden", "repository", { repository: { name: "garden", folder: task.folder, line: task.branch } }));
       const holder = { key: "views.entry.session", args: { name: "7" } };
-      rows.push(row("board", "board", { children: ["task/2", "task/1"], words: { key: "views.board", args: { number: "4" } } }),
-        row("task/2", "task", { text: "Planting calendar (#2)", children: ["task/4", "task/3"],
-          state: { key: "views.task.waiting" }, wait: { key: "views.task.wait", args: { tasks: "Soil readings (#4) · 整理花园笔记 (#3)" } }, detail: holder,
-          task: { ...task, brief: "Check the planting dates against the weather log.",
+      rows.push(row("board", "board", { children: ["task/2", "task/1"], words: { key: "views.board", args: { number: "6" } } }),
+        row("task/2", "task", { text: "Planting calendar (#2)", children: ["task/4", "task/3", "task/5", "task/6"],
+          acts: splitting ? acts : ["note", "pause", "stop", "redirect"],
+          state: { key: splitting ? "views.task.working" : "views.task.waiting" }, detail: holder,
+          task: { ...task, brief: "Check the planting dates against the weather log.", holder: "session/7", steering,
+            blockers: splitting ? [] : [{ words: { key: "tasks.wait.task" }, target: "task/4" }, { words: { key: "tasks.wait.task" }, target: "task/3" }],
             notes: [{ action: { key: "views.task.redirect" }, author: { key: "views.entry.message" }, text: "Keep the greenhouse dates." },
               { author: holder, text: "The autumn dates have moved." }] } }),
         row("task/4", "task", { text: "Soil readings (#4)", state: { key: "views.task.checking" },
-          task: { ...task, brief: "Add the latest soil readings to the log.", commit: "d1ec391e",
+          task: { ...task, brief: "Add the latest soil readings to the log.", commit: "d1ec391e", passed: 2,
             landings: [{ state: { key: "views.land.unknown" }, line: "main", commit: "b6208def",
               tree: "697cf3fe", head: "b8d3a14c", paths: ["garden/soil.csv"] }], requirements: [
             { name: "soil", state: { key: "views.check.passed" } },
@@ -259,7 +266,16 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
           ] } }),
         row("task/3", "task", { text: "整理花园笔记 (#3)", state: { key: "views.task.waiting" },
           wait: { key: "views.task.wait", args: { tasks: "Soil readings (#4)" } },
-          task: { ...task, brief: "请保留温室记录。", after: { key: "views.task.after", args: { task: "Soil readings (#4)" } } } }),
+          task: { ...task, brief: "请保留温室记录。", predecessor: "task/4",
+            blockers: [{ words: { key: "tasks.wait.task" }, target: "task/4" }],
+            after: { key: "views.task.after", args: { task: "Soil readings (#4)" } } } }),
+        row("task/5", "task", { text: "Weather report (#5)", state: { key: "views.task.working" },
+          detail: { key: "views.entry.session", args: { name: "4" } },
+          task: { ...task, role: "writer", holder: "session/4", brief: "Record the frost dates.",
+            blockers: [{ words: { key: "tasks.wait.limit" }, target: "session/4", text: "team", next }] } }),
+        row("task/6", "task", { text: "Harvest log (#6)", state: { key: "views.task.ready" }, acts: ["claim", ...acts],
+          task: { ...task, role: "builder", brief: "Record the harvest.", steering: steering.map(s => ({ ...s, count: 1 })),
+            blockers: [{ words: { key: "tasks.wait.failed" }, target: "session/1", text: "No account ready for Orchard" }] } }),
         row("task/1", "task", { text: "Irrigation log (#1)", state: { key: "views.task.done" },
           task: { ...task, brief: "Document the missed readings from last week.", retrospective: { key: "views.record.retrospective" },
             history: [
@@ -278,6 +294,15 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     fill: 127, limit, waiting: [], entries: [{ n: 2, source: "brief", words: { key: "views.entry.brief" }, text: active.text!, size: 17 }],
   }), async ({ row, version, verb, payload }): Promise<PressReply> => {
     const ok = { retryable: false };
+    if (verb === "split" && state === "task-split") return { ...ok, refusal: { words: { key: "tasks.cycle" } } };
+    if (verb === "redirect" && state === "task-steer") {
+      if (version !== 18 || !(payload as { subtree: boolean }).subtree) throw Error("Wrong preview");
+      return { ...ok, refusal: { words: { key: "tasks.changed" } } };
+    }
+    if (verb === "requirements") return { ...ok, inherited: { head: "7a1b940", checks: [
+      { name: "dates", run: "node --test", minutes: 15 },
+      { name: "review", role: "critic", scope: "wide", minutes: 15 },
+    ] } };
     if (verb === "casting") {
       const { cast, next } = (payload as { value: RoleCast }).value;
       const casting = [cast, ...next].map(entry => {

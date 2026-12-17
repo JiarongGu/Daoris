@@ -3,7 +3,9 @@ import type { Store } from "../core/store.ts";
 import { controls, startControls } from "../core/press.ts";
 import { cast, label, say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
-import { Field } from "../atoms/field.tsx";
+import { Choice, Field } from "../atoms/field.tsx";
+import { Button } from "../atoms/button.tsx";
+import { Requirements, RoleField } from "../molecules/task.tsx";
 import { Text } from "../atoms/text.tsx";
 import { Time } from "../atoms/time.tsx";
 import { Fold } from "../molecules/facts.tsx";
@@ -15,30 +17,55 @@ import "./composer.css";
 export function NewSession({ page, store }: { page: Row; store: Store }) {
   const { actions } = store;
   const draft = actions.draft("home");
+  const repos = [...store.read().rows.values()].flatMap(row => row.repository ? [row.repository] : []);
+  const selected = repos.find(r => r.name === draft.repository && r.folder === draft.folder && r.line === draft.branch);
+  const opening = actions.busy("home", "open");
   const { folder, preview: check, start } = startControls(name => command(actions, "home", page.version, name));
   const preview = actions.operation("home", "preview")?.reply?.preview;
   return <Box as="section" edge="section" layout="stack">
+    <Box layout="toolbar">
+      <Button variant={!draft.task ? "primary" : "default"} onClick={() => actions.edit("home", { task: false })}>{ui("newSession")}</Button>
+      <Button command="newTask" variant={draft.task ? "primary" : "default"}
+        onClick={() => actions.edit("home", { task: true, room: undefined })}>{ui("tasks.new")}</Button>
+    </Box>
+    {draft.task && <>
+      <Field label={ui("tasks.title")} value={draft.title} edit={title => actions.edit("home", { title })} />
+      {!!repos.length && <Choice label={ui("tasks.registered")} value={selected?.name ?? ""}
+        options={["", ...repos.map(r => r.name)]} display={name => name || ui("tasks.custom")}
+        edit={repository => {
+          const repo = repos.find(r => r.name === repository);
+          actions.edit("home", { repository, workspace: repo?.workspace, folder: repo?.folder, branch: repo?.line });
+        }} />}
+      <Box layout="toolbar">
+        <Field label={ui("repository")} value={draft.repository} edit={repository => actions.edit("home", { repository })} />
+        <Field label={ui("tasks.branch")} value={draft.branch} edit={branch => actions.edit("home", { branch })} />
+        <Field label={ui("workspace")} value={draft.workspace} edit={workspace => actions.edit("home", { workspace })} />
+      </Box>
+    </>}
     <Box layout="split">
       <Box layout="grow"><Text tone="soft">{ui("folder")}</Text> <Text tone="strong">{draft.folder}</Text></Box>
       {folder.button}
     </Box>
     <Box region="role-picker">
-      <Field label={ui("role")} value={draft.role} edit={role => actions.edit("home", { role })} submit={check.submit} />
+      <RoleField store={store} value={draft.role} edit={role => actions.edit("home", { role })} submit={check.submit} />
       {check.button}
     </Box>
-    <Fold summary={ui("scopes")}>
+    {draft.task ? <Requirements row="home" store={store} destination={draft} /> : <Fold summary={ui("scopes")}>
       <Box layout="toolbar">
         {(["workspace", "repository", "room"] as const).map(key =>
           <Field key={key} label={ui(key)} value={draft[key]} edit={text => actions.edit("home", { [key]: text })} />)}
       </Box>
-    </Fold>
+    </Fold>}
     {preview && <Preview preview={preview} />}
     <Feedback actions={actions} row="home" names={["folder", "preview"]} />
-    <Field multiline label={ui("brief")} value={draft.text} edit={text => actions.edit("home", { text })} submit={start.submit} />
-    <Box layout="split">
+    <Field multiline label={ui("brief")} value={draft.text} edit={text => actions.edit("home", { text })} submit={draft.task ? undefined : start.submit} />
+    {draft.task ? <Box layout="actions">
+      <Button disabled={opening} onClick={() => void actions.openTask(page.version, false)}>{ui("press.open")}</Button>
+      <Button disabled={opening} variant="primary" onClick={() => void actions.openTask(page.version, true)}>{ui("tasks.openStaff")}</Button>
+    </Box> : <Box layout="split">
       <Text tone="caption">{ui("newLine")}</Text>{start.button}
-    </Box>
-    <Feedback actions={actions} row="home" names={["start"]} />
+    </Box>}
+    <Feedback actions={actions} row="home" names={["start", "open"]} />
   </Box>;
 }
 

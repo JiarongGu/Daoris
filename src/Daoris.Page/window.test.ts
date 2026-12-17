@@ -47,6 +47,37 @@ const status: WindowStatus = { stream: 1, revision: 1, ready: true, asks: [
 ] };
 const context = async () => ({ entries: [], waiting: [], fill: 0 });
 
+test("opening and staffing use separate keys and a refused claim leaves the opened task available", async () => {
+  const calls: PressRequest[] = [];
+  const actions = new Actions(async request => {
+    calls.push(request);
+    return request.verb === "open" ? { retryable: false, taskId: "42" } :
+      { retryable: false, refusal: { words: { key: "views.denied" }, text: "no account" } };
+  }, () => assert.fail("a refused claim cannot navigate"));
+  const draft = { role: "builder", branch: "next", folder: "/work", repository: "garden", title: "Label", text: "  {原文}\n" };
+  actions.edit("home", draft);
+  actions.edit("board", { text: "different task" });
+  await actions.openTask(4, true);
+  assert.deepEqual(calls.map(c => [c.row, c.verb]), [["home", "open"], ["task/42", "claim"]]);
+  assert.notEqual(calls[0].operationId, calls[1].operationId);
+  assert.equal(calls[0].payload.brief, draft.text);
+  actions.reconcile(new Map([["task/42", row("task/42", "task", { version: 6 })]]));
+  assert.deepEqual(actions.draft("board"), { text: "", key: "task/42" });
+  assert.equal(actions.operation("task/42", "claim")?.reply?.refusal?.text, "no account");
+});
+
+test("the board renders a treegrid, linked blockers and only the offered steers", async () => {
+  const store = fixture("board", f => f());
+  await store.open({ place: "home" });
+  setLanguage("en");
+  const html = renderToStaticMarkup(createElement(Window, { store }));
+  assert.match(html, /role="treegrid"/);
+  assert.match(html, /aria-level="2"/);
+  assert.match(html, /data-command="pause"/);
+  assert.match(html, /data-command="task\/4"/);
+  assert.doesNotMatch(html, /data-command="resume"/);
+});
+
 test("a superseded read cannot change the window and General applies before the next frame", async t => {
   const previous = Promise.withResolvers<void>();
   const root = { dataset: {}, lang: "en" };

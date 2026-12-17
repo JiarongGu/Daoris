@@ -46,8 +46,8 @@ checklist leads through provider, account, repository, role and first brief. Kee
 
 **Start.** Choose a folder or registered repository, workspace or room, role, provider, model, effort
 and automatic or pinned account. Preview through `config.explain@1` and driver cards. Automatic selection
-is provisional until Runtime reserves the account. Session calls `session.start@1`. Task calls Work's
-`act.open@1` then `act.claim@1`. Keep an opened task available if staffing fails. A configured front
+is provisional until Runtime reserves the account. Session calls `session.start@1`. Open task calls Work's
+`act.open@1`. Open and staff follows with `act.claim@1`. Keep an opened task available if staffing fails. A configured front
 desk uses the same composer.
 
 **Conversation.** Stream text, reported thoughts, compact tool sentences and expandable evidence.
@@ -81,7 +81,7 @@ An unavailable source says why. Changing panes leaves running work alone.
 
 **Board.** Show id, title, repository, role, holder, state, predecessor, outstanding waits, requirement
 totals and destination. Expand in split order. Use Work's `act.board`, `status`, `claim`, `note`,
-`split`, `wait`, `redirect` and `stop`, including ordered siblings and explicit subtree selection.
+`split`, `wait`, `pause`, `resume`, `redirect` and `stop`, including ordered siblings and explicit subtree selection.
 Link each blocker and holding session.
 
 **Delivery.** Show checks in declaration order, scoped readings, actual family and fallback, verdicts,
@@ -286,6 +286,35 @@ The [gallery](../../src/Daoris.Page/src/gallery/frames.ts) shows `settings-permi
 opens an asking cell under an outside denial, checks the read-only source and focus return, and
 opens the saved grant for revocation.
 
+### Task controls (slice 5)
+
+From Home choose **New task**. Select a registered repository to fill in its workspace, folder
+and line, or choose a folder and name the repository and branch. Give the task a title, role and
+brief. Role suggestions come from the loaded settings. Preview the role in the task's scope.
+Preview requirements calls Work's `act.requirements@1`. Copies reads the committed destination
+and Delivery expands each declared reading. Changing the destination hides the old preview.
+Delivery reads the declaration again when checking a submission.
+
+| Piece | Behaviour |
+|---|---|
+| Open and staff | Open task leaves the task ready. Open and staff uses a separate claim key and visits the new session when it reaches the watch. Choosing another place cancels that navigation. A refused claim leaves the task and the reason on the board. Staff each child from its own row. |
+| Treegrid | Follow Work's root and split order. Filter by title, repository, state, role or holder and keep the ancestors of each match. Up and Down move by visible row, Home and End go to the ends. Left collapses children or visits the parent. Right expands or enters the first child. Enter toggles details. Tab reaches links and compact actions. Leave composing keys and field navigation alone. Use the shared reduced-motion timing. |
+| Links | Show the destination, checks passed and total, predecessor, holder and resolved cast. Follow a blocker to its task, decision or session. Ctrl+K and the session's board link reveal the row even under a collapsed parent or filter. A released session retains its task link. A failed start keeps its explanation beside the role. |
+| Split and wait | Add or remove children in the desired order. Choose independent or ordered siblings. Each child may also wait for existing tasks. A cyclic split keeps the whole draft and creates no children. For an existing task select named waits or leave the list empty for all direct children. A wake removes the satisfied blockers. |
+| Steer | Choose Pause, Resume, Stop or Re-brief. Review the effect and choose one task or the subtree with the affected count before Confirm. Escape cancels and returns focus. A changed tree invalidates the preview. A race leaves the winning notes and the current state visible. |
+| Recovery | During replay and refresh keep the last picture. Distinguish an empty board, no matches, a pending act, a refusal and an uncertain reply. Retry with the original operation id. Keep the draft on refusal. |
+
+The [board](../../src/Daoris.Work/Controls.cs) supplies available acts, targets and waits from
+task transitions, the last holding session and unanswered cards. Views updates those links even
+when no task fact arrived. Page draws them with the [treegrid](../../src/Daoris.Page/src/atoms/treegrid.tsx).
+Apply the [revision check](../entries/orca-index.md#permissions-asks-and-approvals) to the selected
+tree in Work. Its ordered facts already supply both the revision and the result. The
+[steering rules](49-layer-5.md#splits-waits-and-steering) explain how an interrupted writer restarts.
+
+The [gallery](../../src/Daoris.Page/src/gallery/frames.ts) shows `board`, `task-open`, `task-split`
+and `task-steer`. Its [checks](../../src/Daoris.Page/src/gallery/interactions.ts) exercise keyboard
+selection, focus return, a blocker link, a changed destination, a refused split and a competing steer.
+
 ## 5. Slices
 
 Write failing Views model tests first throughout. Unit tests use in-memory stand-ins. Main-window
@@ -298,7 +327,7 @@ the real run in slice 10. No suite starts it.
 | 2 | Read and edit scoped settings | Origin, inheritance, conflicting writes and reload refusal |
 | 3 | Sign in and cast either provider | Scripted login, cancellation, account selection and unavailable models |
 | 4 | [Edit permissions and inspect history](#permissions-and-history-slice-4) | Wildcard requests, stale receipts and grant reversal |
-| 5 | Open, staff, split, wait and steer tasks | Cycles, partial staffing and subtree races |
+| 5 | [Open, staff, split, wait and steer tasks](#task-controls-slice-5) | Cycles, partial staffing and subtree races |
 | 6 | Inspect checks, fixes, landings and retrospectives | Candidate replacement, drift, referrals and cursor continuation |
 | 7 | Inspect files, changes, plans, artifacts and previews | Missing evidence and changed checkouts |
 | 8 | Run commands and inspect machine, costs and limits | Shutdown, missing readings and shared resets |

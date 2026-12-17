@@ -44,7 +44,7 @@ public sealed partial class WorkService
             }
             return change.Kind switch
             {
-                Staffing => new(Copy, Copy is null, change.Text is "fix" or "retrospective" or "proposal")
+                Staffing => new(Copy, Copy is null, change.Text is "fix" or "retrospective" or "proposal" or "resume")
                     { Owed = [Copy is null ? new(seq, CopiesService.Take) : StartCall()] },
                 Copied => this with { Copy = JsonSerializer.Deserialize<CopyLease>(change.Body, Wire), Owed = [StartCall()] },
                 Checking => new(Copy, Builder: change.Body) { Owed = [new(seq, DeliveryService.Prove)] },
@@ -53,7 +53,7 @@ public sealed partial class WorkService
                 Returned => new(),
                 Claimed or Released => new(Copy),
                 DeliveryService.Cancelled when change.Text == "unsent" => new(Copy),
-                Noted when task.Notes[0].Action == "stop" => this with { Owed = Owed.RemoveAll(c => c.Session is not null) },
+                Noted when task.Notes[0].Stops => this with { Owed = Owed.RemoveAll(c => c.Session is not null) },
                 Offered => this with { Owed = Owed.Add(new(seq, change.Text is null ? Stop : Say, change.Body, change.Text)) },
                 Cleared => this with { Owed = Owed.RemoveAll(c => c.Id == change.Re) },
                 _ => this,

@@ -64,12 +64,16 @@ export function Shell({ screen, store, children }: { screen: Screen; store: Stor
   }, [narrow]);
   const visit = async (next: string, target?: string) => {
     setDrawer(false);
+    if (target === "brief" || target === "start") store.actions.edit("home", { task: false });
     if (target?.startsWith("setting/") || target === "accounts" || target === "roles" || target === "permissions") {
       store.actions.edit("settingsSearch", { text: "", kind: target.startsWith("setting/") ? "" : target });
       if (target === "accounts") void store.editor.inspect("machine");
     }
     setFocus("main");
-    if (await store.open({ place: next }) && target) setFocus(target);
+    if (await store.open({ place: next }) && target) {
+      if (target.startsWith("task/")) store.actions.edit("board", { text: "", key: target });
+      else setFocus(target);
+    }
   };
   useLayoutEffect(() => {
     if (!focus) return;
@@ -86,10 +90,7 @@ export function Shell({ screen, store, children }: { screen: Screen; store: Stor
       if (fold) fold.open = true;
       element = fold?.querySelector("summary") ?? area.querySelector("[data-region=role-picker] input");
     }
-    else if (focus.startsWith("task/")) {
-      const fold = area.querySelector<HTMLDetailsElement>(`[data-row="${CSS.escape(focus)}"] details`);
-      if (fold) { fold.open = true; element = fold.querySelector("summary"); }
-    } else if (focus !== "main") element = area.querySelector(`[data-command="${CSS.escape(focus)}"]`);
+    else if (focus !== "main") element = area.querySelector(`[data-command="${CSS.escape(focus)}"]`);
     (element ?? area).focus();
     element?.scrollIntoView({ block: "nearest" });
   }, [focus, rows]);

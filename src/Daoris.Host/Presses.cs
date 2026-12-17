@@ -4,6 +4,7 @@ using Daoris.Kernel;
 using Daoris.Map;
 using Daoris.Runtime.Protocol;
 using Daoris.Views;
+using Daoris.Work;
 
 namespace Daoris.Host;
 
@@ -18,6 +19,21 @@ static class Presses
         var text = press.Field("text");
         var attrs = Attrs.None;
         string kind, subject;
+        if (press.Row == "home" && press.Verb is "open" or "requirements" or "board" ||
+            press.Row.StartsWith("requirements/", StringComparison.Ordinal) && press.Verb == "requirements" ||
+            press.Row.StartsWith("task/", StringComparison.Ordinal) && press.Row.Length > 5 &&
+            (press.Verb is "claim" or "status" or "split" or "note" or "wait" || Board.Steering.Contains(press.Verb)))
+        {
+            var input = press.Payload is { ValueKind: JsonValueKind.Object } fields
+                ? fields.Deserialize<Dictionary<string, JsonElement>>()! : [];
+            if (press.Row.StartsWith("task/", StringComparison.Ordinal)) input["task"] = JsonSerializer.SerializeToElement(press.Row[5..]);
+            if (Board.Steering.Contains(press.Verb))
+                attrs = attrs.With("tree", press.Version.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            return (new(RuntimeProtocol.Act(press.Verb), "window")
+            {
+                Key = press.OperationId, Request = true, Deadline = deadline, Attrs = attrs, Body = JsonSerializer.Serialize(input),
+            }, null);
+        }
         if (press.Row == "settings" && press.Verb is "read" or "write")
         {
             var body = "";
@@ -95,13 +111,27 @@ static class Presses
         },
         [RuntimeProtocol.Started] = (message, _) => new(Session: message.Subject, Outcome: new("views.started")),
         [RuntimeProtocol.CarriedOut] = (_, verb) => new(Outcome: new($"views.done.{verb}")),
-        [RuntimeProtocol.Done] = (_, verb) => new(Outcome: new($"map.done.{verb}")),
-        [RuntimeProtocol.Refused] = (message, verb) => message.Attrs["settling"] is Value.Text root
+        [RuntimeProtocol.Done] = (message, verb) => verb switch
+        {
+            "requirements" => new(Inherited: JsonSerializer.Deserialize<InheritedChecks>(message.Text!, Messages.Json)),
+            "open" or "claim" => TaskResult(message, verb),
+            _ => new(Outcome: new(WorkService.Doors.ContainsKey(verb) ? $"tasks.done.{verb}" : $"map.done.{verb}")),
+        },
+        [RuntimeProtocol.Refused] = (message, verb) => message.Attrs["work"] is Value.Text code
+            ? PressReply.Denied($"tasks.{code.V}")
+            : message.Attrs["settling"] is Value.Text root
             ? new(Refusal: new(new("views.folderSettling", new Dictionary<string, string> { ["session"] = root.V })))
             : message.Attrs["holder"] is Value.Text holder
             ? new(Refusal: new(new("views.folderHeld", new Dictionary<string, string> { ["session"] = holder.V })))
             : new(Refusal: new(new(verb == "send" ? "views.messageRefused" : "views.denied"), message.Text)),
     };
+
+    static PressReply TaskResult(Message message, string verb)
+    {
+        var task = JsonElement.Parse(message.Text!);
+        return new(Outcome: new($"tasks.done.{verb}"), TaskId: task.GetProperty("id").GetString(),
+            Session: task.GetProperty("holder").GetString());
+    }
 
     public static PressReply Reply(PressRequest press, Answer answer) =>
         answer.Reply?.Message is { } message && replies.TryGetValue(message.Kind, out var read)

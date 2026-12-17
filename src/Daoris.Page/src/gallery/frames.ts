@@ -14,7 +14,8 @@ export const frames: Frame[] = [
 /// How tall a frame is, in the gallery and in a capture.
 export const height = 720;
 
-export const homes = ["home", "empty", "sessions", "board", "dependencies", "preview", "missing", "codex-preview", "codex-incomplete",
+export const homes = ["home", "empty", "sessions", "board", "task-open", "task-split", "task-steer",
+  "dependencies", "preview", "missing", "codex-preview", "codex-incomplete",
   "replay", "approval-replay"];
 export const states = [...homes, "navigation", "settings", "settings-conflict", "settings-rejected",
   "settings-accounts", "settings-roles", "account-menu",

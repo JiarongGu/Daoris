@@ -95,7 +95,7 @@ public sealed partial class WorkService
                     try { await ServeAsync(read); }
                     catch (Exception error) when (error is JsonException or ArgumentException or Refusal or OperationCanceledException)
                     {
-                        await RefuseAsync(read, error.Message);
+                        await RefuseAsync(read, error.Message, (error as Refusal)?.Code);
                     }
                 }
             }
@@ -112,10 +112,14 @@ public sealed partial class WorkService
         }
     }
 
-    sealed class Refusal(string reason) : Exception(reason);
+    sealed class Refusal(string reason, string? code = null) : Exception(reason)
+    {
+        public string? Code => code;
+    }
 
-    Task RefuseAsync(Read read, string reason) => writes.RetryAsync(() =>
-        Handle.Acknowledge(read.Receipt, new(Refused, read.Message.Message.Subject) { Text = reason }));
+    Task RefuseAsync(Read read, string reason, string? code = null) => writes.RetryAsync(() =>
+        Handle.Acknowledge(read.Receipt, new(Refused, read.Message.Message.Subject)
+            { Text = reason, Attrs = code is null ? Attrs.None : Attrs.None.With("work", code) }));
 
     static void CheckWords(JsonElement value)
     {
@@ -154,6 +158,12 @@ public sealed partial class WorkService
             input.TryGetProperty("task", out _) && Field("task") != own.Task))
             throw new Refusal("A retrospective may report only on its own task.");
         if (input.TryGetProperty("repository", out _)) Place.RequireRepository(read.Sender!, Field("repository"));
+        if (name == "requirements")
+        {
+            if (author != Person) throw new Refusal("Only the person can preview a checkout.");
+            pending.Add(RequirementsAsync(read, new(Field("folder"), id, Field("branch"))));
+            return;
+        }
         if (name == "retrospective")
         {
             await RetrospectiveAsync(read, id, input);
@@ -176,14 +186,17 @@ public sealed partial class WorkService
             {
                 case "split" or "wait" when session is not null && (task.Holder is null || task.Holder != own?.Root):
                     throw new Refusal("Use your own live claim.");
-                case "split" when task.Status is "ready" or "working":
+                case "split" when task.Editable:
                     await SplitAsync(read, task, input);
                     return;
-                case "wait" when task.Status is "ready" or "working":
+                case "wait" when task.Editable:
                     await WaitAsync(read, task, input);
                     return;
-                case "stop" or "redirect":
+                case "pause" or "resume" or "stop" or "redirect":
                     if (author != Person) throw new Refusal("Only the person can steer a task.");
+                    if (message.Attrs["tree"] is Value.Text seen &&
+                        seen.V != task.Version.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                        throw new Refusal("The task tree changed. Review the current outcome.", "changed");
                     await SteerAsync(read, task, name, input);
                     return;
                 case "note":
@@ -192,6 +205,8 @@ public sealed partial class WorkService
                 case "status" when !input.TryGetProperty("status", out _):
                     await AnswerAsync(read, task);
                     return;
+                case "status" when task.Paused:
+                    throw new Refusal("Resume the task first.", "paused");
                 case "status" when Field("status") == "abandoned" && task.Holder is null &&
                     task.Status is "ready" or "waiting" or "readyToLand" or "person" && session is null:
                     change = new(dispatch[id].Copy is null ? Changed : Returning, id) { Body = "abandoned" };
@@ -208,16 +223,33 @@ public sealed partial class WorkService
                         throw new Refusal("Read the retrospective's source through record before submitting.");
                     change = new(Changed, id) { Body = Field("status") };
                     break;
-                case "claim" when task.Status is "ready" or "readyToLand" or "person" && !writers.ContainsKey(id):
+                case "claim" when task.Claimable && !writers.ContainsKey(id):
                     await RecordAsync(new(Staffing, id) { Re = seq });
                     BeginClaim(id, read);
                     return;
                 default:
-                    throw new Refusal($"Task {id} is already {task.Status}.");
+                    throw new Refusal($"Task {id} is already {task.DisplayState}.", task.Paused ? "paused" : null);
             }
         }
         await AnswerAsync(read, board.After(change), change);
         if (change.Kind == Returning) await SettleAsync(id);
+    }
+
+    // A preview never holds the board reader or pins the subsequent submission.
+    async Task RequirementsAsync(Read read, CopyRequest source)
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(read.Ended, closing.Token);
+        try
+        {
+            var tip = await new CopyClient(Handle).CandidateAsync(source, source.Branch, source.Task, writes.Deadline, stop.Token);
+            var checks = Check.Declared(tip.Declaration);
+            await AnswerAsync(read, new { tip.Head, checks });
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+        catch (Exception error) when (error is CopyRefusedException or JsonException or ArgumentException)
+        {
+            await RefuseAsync(read, error.Message);
+        }
     }
 
     BoardItem WithDependencies(BoardItem item, string? brief = null)
@@ -248,7 +280,7 @@ public sealed partial class WorkService
     async Task CommitAsync(Message[] changes, Read? read = null, Message? reply = null)
     {
         var messages = changes.SelectMany(Effects).ToArray();
-        var stopped = messages.Where(m => m.Kind == Noted && board.After(m).Notes[0].Action == "stop")
+        var stopped = messages.Where(m => m.Kind == Noted && board.After(m).Notes[0].Stops)
             .Select(m => m.Subject).ToArray();
         Task<Sent[]> SendAsync()
         {

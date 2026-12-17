@@ -1,0 +1,153 @@
+import { useLayoutEffect, useRef } from "react";
+import type { Row } from "../gen/views.ts";
+import type { Store } from "../core/store.ts";
+import type { Draft } from "../core/press.ts";
+import { pressLabel, say, ui } from "../core/translate.ts";
+import { Box } from "../atoms/box.tsx";
+import { Button } from "../atoms/button.tsx";
+import { Choice, Field } from "../atoms/field.tsx";
+import { Paragraph, Text } from "../atoms/text.tsx";
+import { Feedback } from "./press.tsx";
+import { Fold } from "./facts.tsx";
+
+export function RoleField({ store, value, edit, submit }: {
+  store: Store; value?: string; edit: (role: string) => void; submit?: () => void;
+}) {
+  const names = store.read().settings?.casts.flatMap(c => c.role ? [c.role] : []);
+  return <Field label={ui("role")} value={value} suggestions={names} edit={edit} submit={submit} />;
+}
+
+export function Requirements({ store, row, destination }: {
+  store: Store; row: string; destination: Pick<Draft, "repository" | "folder" | "branch">;
+}) {
+  const { actions } = store;
+  const { repository, folder, branch } = destination;
+  const operation = actions.operation(row, "requirements");
+  const input = operation?.request.payload as Draft | undefined;
+  const same = input && input.repository === repository && input.folder === folder && input.branch === branch;
+  const reading = same && operation?.reply?.inherited;
+  return <Box layout="stack">
+    <Box layout="toolbar">
+      <Button disabled={!folder || !repository || !branch || actions.busy(row, "requirements")}
+        onClick={() => void actions.run(row, 0, "requirements", { repository, folder, branch }, undefined, "independent")}>
+        {pressLabel("requirements")}
+      </Button>
+      <Text tone="caption">{ui("tasks.inherits")}</Text>
+    </Box>
+    {same && <Feedback actions={actions} row={row} names={["requirements"]} />}
+    {reading && <Box layout="stack" tone="accent" padding="start">
+      <Text tone="muted">{branch} · {reading.head}</Text>
+      {!reading.checks.length && <Text>{ui("tasks.noChecks")}</Text>}
+      {reading.checks.map((check, i) => <Paragraph key={i} lines>
+        <Text tone="strong">{check.name}</Text> · {check.run ?? [check.role, check.scope].join(" · ")}
+      </Paragraph>)}
+    </Box>}
+  </Box>;
+}
+
+type Edit = (change: Partial<Draft>) => void;
+
+function Split({ store, draft, edit, row }: { store: Store; draft: Draft; edit: Edit; row: Row }) {
+  const parts = draft.parts!;
+  const role = row.task!.role;
+  return <>
+    <Choice label={ui("tasks.order")} options={["independent", "ordered"]} display={key => say({ key: "tasks." + key })}
+      value={draft.ordered ? "ordered" : "independent"} edit={choice => edit({ ordered: choice === "ordered" })} />
+    {parts.map((part, i) => {
+      const update = (next: Partial<typeof part>) => edit({ parts: parts.with(i, { ...part, ...next }) });
+      return <Box key={i} layout="stack" edge="top">
+        <Box layout="toolbar">
+          <Text tone="strong">{ui("tasks.child", { number: String(i + 1) })}</Text>
+          <Button disabled={parts.length < 2} onClick={() => edit({ parts: parts.toSpliced(i, 1) })}>{ui("roles.remove")}</Button>
+        </Box>
+        <Box layout="toolbar">
+          <Field label={ui("tasks.title")} value={part.title} edit={title => update({ title })} />
+          <RoleField store={store} value={part.role} edit={role => update({ role })} />
+        </Box>
+        <Field multiline label={ui("brief")} value={part.brief} edit={brief => update({ brief })} />
+        <Fold summary={pressLabel("wait")}>
+          <WaitFor store={store} row={row} names={part.tasks} choose={tasks => update({ tasks })} />
+        </Fold>
+      </Box>;
+    })}
+    <Box layout="toolbar"><Button onClick={() => edit({ parts: [...parts, { role, title: "", brief: "" }] })}>
+      {ui("tasks.addChild")}
+    </Button></Box>
+  </>;
+}
+
+function WaitFor({ store, row, names = [], choose, existing }: {
+  store: Store; row: Row; names?: string[]; choose: (tasks?: string[]) => void; existing?: boolean;
+}) {
+  const others = [...store.read().rows.values()].filter(r => r.task?.repository === row.task!.repository && (!existing || r.id !== row.id));
+  return <>
+    {existing && <Text tone="soft">{ui("tasks.children")}</Text>}
+    <Box layout="toolbar">{others.map(other => {
+      const id = other.id.slice(5), selected = names.includes(id);
+      return <Button key={id} variant={selected ? "primary" : "default"} aria-current={selected}
+        onClick={() => choose(selected ? names.length === 1 ? undefined : names.filter(n => n !== id) : [...names, id])}>{other.text}</Button>;
+    })}</Box>
+  </>;
+}
+
+export function TaskActions({ row, store }: { row: Row; store: Store }) {
+  const { actions } = store;
+  const { id, task } = row;
+  const draft = actions.draft(id), name = draft.kind;
+  const controls = useRef<HTMLElement>(null);
+  const edit: Edit = change => actions.edit(id, change);
+  const steer = task!.steering?.find(s => s.action === name);
+  const stale = draft.tree !== undefined && draft.tree !== task!.revision;
+  const close = () => {
+    const button = controls.current?.querySelector<HTMLElement>(`[data-command="${name}"]`);
+    actions.edit(id);
+    (button ?? controls.current?.closest("[role=row]"))?.focus();
+  };
+  useLayoutEffect(() => {
+    if (name) controls.current?.querySelector<HTMLElement>("select, input, textarea, [data-confirm] button")?.focus();
+  }, [name]);
+  function begin(action: string) {
+    if (action === "claim") {
+      void actions.run(id, row.version, action, {}, undefined, "independent");
+      return;
+    }
+    const offer = task!.steering?.find(s => s.action === action);
+    const child = { title: "", brief: "", role: task!.role };
+    edit({ kind: action, tree: offer && task!.revision, subtree: offer && !offer.single,
+      parts: action === "split" ? [child, child] : undefined, text: "", tasks: [], ordered: false });
+  }
+  function confirm(action: string) {
+    const payload = action === "split" ? { children: draft.parts, ordered: draft.ordered }
+      : action === "wait" ? { tasks: draft.tasks?.length ? draft.tasks : undefined }
+      : { subtree: draft.subtree, text: action === "redirect" || action === "note" ? draft.text : undefined };
+    void actions.run(id, draft.tree ?? row.version, action, payload, reply => {
+      if (!reply.refusal && draft === actions.draft(id)) close();
+    }, "independent");
+  }
+  return <Box layout="stack" reference={controls} onKeyDown={event => {
+    if (name && event.key === "Escape" && !event.nativeEvent.isComposing && event.keyCode !== 229) close();
+  }}>
+    <Box layout="toolbar">{row.acts.map(action => <Button key={action} command={action}
+      disabled={actions.busy(id, action)} variant={action === "claim" ? "primary" : "default"}
+      onClick={() => begin(action)}>{pressLabel(action)}</Button>)}</Box>
+    {name && <Box layout="panel">
+      <Text tone="strong">{pressLabel(name)} · {row.text}</Text>
+      {stale ? <Text tone="warning">{ui("tasks.changed")}</Text> : <>
+        {steer && <Choice label={ui("tasks.scope")} value={draft.subtree ? "tree" : "single"}
+          options={[...steer.single ? ["single"] : [], ...row.children.length ? ["tree"] : []]}
+          display={value => value === "single" ? ui("tasks.single") : ui("tasks.tree", { number: String(steer.count) })}
+          edit={value => edit({ subtree: value === "tree" })} />}
+        <Text tone="soft">{say({ key: "tasks.effect." + name })}</Text>
+        {name === "split" && <Split store={store} draft={draft} row={row} edit={edit} />}
+        {name === "wait" && <WaitFor store={store} row={row} existing names={draft.tasks} choose={tasks => edit({ tasks })} />}
+      </>}
+      {(name === "redirect" || name === "note") && <Field multiline label={pressLabel(name)} value={draft.text} edit={text => edit({ text })} />}
+      <Box layout="actions" data-confirm="">
+        <Button variant={name === "stop" ? "danger" : "primary"} disabled={stale || actions.busy(id, name)}
+          onClick={() => confirm(name)}>{ui("tasks.confirm")}</Button>
+        <Button onClick={close}>{pressLabel("cancel")}</Button>
+      </Box>
+    </Box>}
+    <Feedback actions={actions} row={id} names={actions.taskFeedback(id)} />
+  </Box>;
+}

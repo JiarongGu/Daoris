@@ -19,6 +19,10 @@ public sealed partial class WorkService
             string Field(string name) => part.GetProperty(name).GetString()!;
             var child = new BoardItem(parent.Repository, parent.Folder, branch, Field("title"),
                 brief + "\n\n" + Field("brief"), Field("role"), parent.Workspace, parent.Id, after);
+            // The parent will depend on this child. Validate every edge before
+            // committing any opening, including dependencies through other trees.
+            if (part.TryGetProperty("tasks", out var tasks))
+                child = child with { WaitingFor = [.. Outstanding(parent, Names(tasks))] };
             var id = FormattableString.Invariant($"{read.Message.Seq}.{changes.Count + 1}");
             changes.Add(Opening(id, child));
             if (ordered) after = id;
@@ -26,28 +30,36 @@ public sealed partial class WorkService
         return AnswerAsync(read, changes.Select(board.After), [.. changes]);
     }
 
+    static string[] Names(JsonElement names) => names.EnumerateArray().Select(t => t.GetString()!).Distinct().ToArray();
+
     Task WaitAsync(Read read, BoardItem task, JsonElement input)
     {
-        var ids = input.TryGetProperty("tasks", out var names)
-            ? names.EnumerateArray().Select(t => t.GetString()!).Distinct().ToArray()
-            : task.Children.ToArray();
+        var ids = input.TryGetProperty("tasks", out var names) ? Names(names) : task.Children.ToArray();
         if (ids.Length == 0) throw new Refusal("Name tasks or split this task first.");
+        var remaining = Outstanding(task, ids);
+        if (remaining.Length == 0) return AnswerAsync(read, task);
+        var change = WaitFor(task.Id, remaining);
+        return AnswerAsync(read, board.After(change), change);
+    }
 
+    string[] Outstanding(BoardItem task, string[] ids)
+    {
         // An ordered sibling and a named wait are edges in the same graph.
         var next = new Stack<string>(ids);
         var seen = new HashSet<string>();
         while (next.TryPop(out var id))
         {
             if (!seen.Add(id)) continue;
-            if (id == task.Id) throw new Refusal("The task would wait on itself.");
+            if (id == task.Id) throw new Refusal("The task would wait on itself.", "cycle");
             if (board.Find(id) is not { } other || other.Repository != task.Repository)
                 throw new Refusal($"No task {id} on this board.");
             foreach (var dependency in other.WaitingFor) next.Push(dependency);
+            // A parent also needs every child to settle before it can finish.
+            if (!other.Settled)
+                foreach (var child in other.Children)
+                    if (!board[child].Settled) next.Push(child);
         }
-        var remaining = ids.Where(id => !board[id].Settled).ToArray();
-        if (remaining.Length == 0) return AnswerAsync(read, task);
-        var change = WaitFor(task.Id, remaining);
-        return AnswerAsync(read, board.After(change), change);
+        return ids.Where(id => !board[id].Settled).ToArray();
     }
 
     static Message WaitFor(string id, IEnumerable<string> remaining) =>
@@ -59,8 +71,10 @@ public sealed partial class WorkService
         var note = new Note(Person, action == "redirect" ? input.GetProperty("text").GetString()! : "", action);
         var body = JsonSerializer.Serialize(note, Wire);
         var targets = subtree ? board.Tree(task) : [task];
-        var changes = targets.Where(t => !t.Settled && t.ReturnTo is null).Select(t => new Message(Noted, t.Id) { Body = body }).ToArray();
-        if (changes.Length == 0) throw new Refusal("There is no unfinished task to steer.");
+        var changes = targets.Where(t => t.Accepts(action)).Select(t => new Message(Noted, t.Id) { Body = body }).ToArray();
+        if (changes.Length == 0) throw new Refusal("There is no matching task to steer.", "changed");
+        if (action == "resume" && changes.Any(c => writers.ContainsKey(c.Subject)))
+            throw new Refusal("Wait for the helpers to finish.", "settling");
         return AnswerAsync(read, changes.Select(board.After), changes);
     }
 
@@ -87,16 +101,18 @@ public sealed partial class WorkService
         {
             var task = board.After(change);
             var note = task.Notes[0];
-            if (note.Action == "stop" && task.Status == "checking" && !board[task.Id].Stopping)
+            if (note.Action == "resume" && task.RestartWriter && task.Claimable)
+                yield return new(Staffing, task.Id) { Re = change.Re, Text = "resume" };
+            if (note.Stops && task.Status == "checking" && !board[task.Id].Stopping)
                 yield return new(DeliveryService.Cancelled, task.Id)
                 {
                     Re = task.Claim, Text = dispatch[task.Id].Owed is [var call] && !InFlight(call) ? "unsent" : null,
                 };
-            if (note.Action is null || task.Holder is not { } holder) yield break;
+            if (task.Holder is not { } holder) yield break;
             // Runtime ends the root's helpers on Stop. A Say reaches just its
             // addressee, so offer the words to each live member separately.
-            if (note.Action == "stop") yield return Offer(task.Id, holder);
-            else if (!task.Stopping)
+            if (note.Stops) yield return Offer(task.Id, holder);
+            else if (note.Action == "redirect" && !task.Stopping)
             {
                 yield return Offer(task.Id, holder, note.Text);
                 foreach (var (session, family) in families)
@@ -114,7 +130,7 @@ public sealed partial class WorkService
             {
                 var prior = waiter.After;
                 while (prior is not null && (prior == ended.Id || board[prior].Settled)) prior = board[prior].After;
-                if (prior is not null) left = left.Add(prior);
+                if (prior is not null && !left.Contains(prior)) left = left.Add(prior);
             }
             if (!left.IsEmpty) yield return WaitFor(waiter.Id, left);
             else

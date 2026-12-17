@@ -166,7 +166,12 @@ public sealed partial class WorkService
     async Task RetryAsync(BoardItem task, Call call, string error)
     {
         var retry = new Message(Retrying, task.Id) { Re = call.Id };
-        if (!call.Retried && call.Session is { } session)
+        if (call.Staffing && task.RetryReason != error)
+        {
+            var note = new Note(ServicePrefix + Member.Name, error, "staffing");
+            await CommitAsync([retry, new(Noted, task.Id) { Body = JsonSerializer.Serialize(note, Wire) }]);
+        }
+        else if (!call.Retried && call.Session is { } session)
         {
             var note = new Note(ServicePrefix + Member.Name, $"Retrying {call.Kind} for session {session}. {error}");
             await CommitAsync([retry, new(Noted, task.Id) { Body = JsonSerializer.Serialize(note, Wire) }]);

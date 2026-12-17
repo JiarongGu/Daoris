@@ -34,15 +34,18 @@ or the task against the session's stamped `place`. The window can reach every bo
 
 | Door | Arguments | Result |
 |---|---|---|
+| `act.requirements@1` | `repository`, `folder`, `branch` | Preview the committed destination head and Delivery's checks at that head for the person. |
 | `act.open@1` | Logical `repository`, main checkout `folder` in Hal form, local source `branch`, `title`, `brief`, `role` and optional `workspace` | A ready task. Its id is the opening request's sequence as text. Equal titles are independent. |
 | `act.retrospective@1` | `repository`, `title`, `role` and either a settled `task` or an interval and checkout [as below](#running-a-retrospective) | A read-only task already in `staffing`. Its `retrospective` field is the source query. |
 | `act.board@1` | `repository` | That repository's trees as one list. Each task gives its `parent`, `children`, predecessor `after`, outstanding `waitingFor`, status, holder, notes, candidate `commit`, `requirements`, `landings` and `delivery` outcome. |
 | `act.claim@1` | `task` id | Starts the task's role in its copy. The new session holds the task. Claim a task in `readyToLand` or `person` again to revise or resubmit it. |
 | `act.status@1` | `task` and optional `status` | Read the task, or report `working`, `done` or `abandoned`. Sessions report on their own live claim. Abandonment is final for the holder. Completion requires every child to have settled. The person can also abandon a ready or waiting task without a holder. |
 | `act.note@1` | `task` and `text` | Append the words verbatim. Configuration's [service identities](../../src/Daoris.Configuration/Services.cs) identify the author from the kernel's sender stamp. |
-| `act.split@1` | `task`, nonempty `children` array of objects with `title`, `brief` and `role`, optional `ordered` boolean | Create the children together and return them in input order. Claim each separately. |
+| `act.split@1` | `task`, nonempty `children` array of objects with `title`, `brief`, `role` and optional `tasks` to wait for, optional `ordered` boolean | Create the children together and return them in input order. Claim each separately. |
 | `act.wait@1` | `task` and optional nonempty array `tasks` of ids | Wait for the named tasks on the same board or, by default, all current direct children. Return the task immediately. |
-| `act.stop@1` | `task` and optional `subtree` boolean | Request a stop for each selected writer and cancel pending starts, checks and landings. Return the affected tasks. |
+| `act.pause@1` | `task` and optional `subtree` boolean | Stop the work and hold it against new claims and edits. |
+| `act.resume@1` | `task` and optional `subtree` boolean | Lift the pause and start fresh sessions for interrupted writers whose tasks are ready. |
+| `act.stop@1` | `task` and optional `subtree` boolean | Request a stop for each selected writer and cancel pending starts, checks and landings. Release any pause. Return the affected tasks. |
 | `act.redirect@1` | `task`, `text` and optional `subtree` boolean | Offer the person's words to the selected sessions and keep them for later starts. Return the affected tasks. |
 
 On `status`, `note`, `split` and `wait`, writers and helpers can omit `task` for their own claim.
@@ -70,7 +73,8 @@ becomes ready. Cancelling a later claim keeps the existing copy.
 
 Work's reader never awaits another service. Only Work [tracks](../../src/Daoris.Work/Dispatch.cs)
 copy leases and the [calls](../../src/Daoris.Work/Calls.cs) it owes to Copies, Runtime or
-Delivery. A copy, offer, clearance or retry leaves the board order and history unchanged.
+Delivery. A copy, offer, clearance or retry leaves the board order and history unchanged
+unless Work adds a note. A new staffing failure reason gets a note alongside the retry.
 The watch orders dispatch behind earlier stops.
 Only a call the watch already deferred for helpers goes out on the last helper's close. The
 reader takes answers and kernel notices in bus order while the claim renews beside it.
@@ -101,7 +105,7 @@ holder runner, panel and review policy have no remaining job here.
 
 ### Splits, waits and steering
 
-Split or wait on a ready or working task. Sessions can do so only on their own claim.
+Split or wait on an unpaused ready or working task. Sessions can do so only on their own claim.
 Each child gets the parent's repository, workspace and main checkout. Its source line
 is the parent's copy branch at split time, or the parent's source branch if it has no
 copy yet. Copies resolves that branch at first staffing. Commit work the child needs
@@ -113,7 +117,9 @@ By default siblings are independent. With `ordered: true`, each child after the 
 waits for the previous sibling in that split. Abandoning a blocked sibling leaves the
 next one waiting on the earlier unfinished work. Both kinds of wait use the
 [same dependencies](../../src/Daoris.Work/Dependencies.cs), so a named wait that
-would close a cycle through an ordered sibling is refused.
+would close a cycle through an ordered sibling is refused. A child can also name existing
+tasks on the board when splitting. Include the parent's obligation to finish its children
+in the cycle check. Refuse the entire split if any proposed dependency leads back to the parent.
 
 A task settles when it is unheld and finally `done` or `abandoned`. A report, a
 failed attempt or a copy still returning cannot wake its dependents. A wait on
@@ -125,13 +131,22 @@ and records an offer for a live holder unless that holder is stopping. An unheld
 waiter becomes ready, a held one returns to working. Retrying the offer or replaying
 the board cannot create another wake.
 
-Only the person can stop or redirect. Both select one task unless `subtree: true`
-includes its current descendants. Skip tasks already settled or returning. Home
+Only the person can pause, resume, stop or redirect. Each selects one task unless `subtree: true`
+includes its current descendants. Skip tasks already settled or returning. The window sends the
+previewed task's latest subtree sequence as the `tree` attribute. Check it on Work's single reader
+before committing the batch. A competing steer based on the same picture gets a refusal. Home
 credits the person on the steering notes. Work sends [`session.stop@1`](41-runtime.md#the-persons-verbs)
 to each selected root session, whose runtime ends the helpers. Stopping preserves
 the task, its dependencies and any used copy. The stop withdraws outstanding offers,
 takes and starts in the same commit. If the checkout already arrived, return it unused.
 If the start already succeeded, send the stop to its new holder.
+
+Pause uses the same stop and records a hold that survives replay. Keep the underlying status,
+dependencies and directions. Allow notes and new directions during the hold. Resume can lift a
+hold after the writer and any cancellation have settled. A stopped session has lost its lease,
+so a ready task that had a writer or pending claim gets a fresh automatic start. Each staffing
+fact supplies a separate claim number even within one subtree. Idle tasks and unfinished waits
+still need a claim when ready. Stop releases the hold without restarting.
 
 For a redirect, Work sends the exact text to the holder and each live helper through
 `session.say@1`. The runtime credits `service:work` in the transcript and to the agent.

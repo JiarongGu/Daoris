@@ -18,6 +18,18 @@
         }
       }
     },
+    "requirements": {
+      "kind": "act.requirements@1", "is": "tool",
+      "description": "For the person. Preview the checks declared on the task destination.",
+      "input": {
+        "type": "object", "additionalProperties": false, "required": ["repository", "folder", "branch"],
+        "properties": {
+          "repository": { "type": "string", "minLength": 1 },
+          "folder": { "type": "string", "minLength": 1 },
+          "branch": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
     "retrospective": {
       "kind": "act.retrospective@1", "is": "tool",
       "description": "Start a read-only retrospective. Name a settled task in this repository or give from and until with offsets and a board destination (folder, branch and optional workspace). The role reads record and hands its proposal to a separate documents task under the same role.",
@@ -65,7 +77,7 @@
     },
     "split": {
       "kind": "act.split@1", "is": "tool",
-      "description": "Create children on this task's line. Omit task for your own claim. Each brief keeps the parent's words. Set ordered to make each wait for the previous sibling. Claim children separately.",
+      "description": "Create children on this task's line. Omit task for your own claim. Each brief keeps the parent's words. Set ordered to make each wait for the previous sibling. A child's tasks can also name existing tasks to wait for. Claim children separately.",
       "input": {
         "type": "object", "additionalProperties": false, "required": ["children"],
         "properties": {
@@ -77,7 +89,8 @@
               "properties": {
                 "title": { "type": "string", "minLength": 1 },
                 "brief": { "type": "string", "minLength": 1 },
-                "role": { "type": "string", "minLength": 1 }
+                "role": { "type": "string", "minLength": 1 },
+                "tasks": { "type": "array", "items": { "type": "string", "minLength": 1 } }
               }
             }
           }
@@ -93,6 +106,22 @@
           "task": { "type": "string", "minLength": 1 },
           "tasks": { "type": "array", "items": { "type": "string", "minLength": 1 } }
         }
+      }
+    },
+    "pause": {
+      "kind": "act.pause@1", "is": "tool",
+      "description": "For the person. Stop work and hold the task against new claims until resumed. Include descendants if subtree is true.",
+      "input": {
+        "type": "object", "additionalProperties": false, "required": ["task"],
+        "properties": { "task": { "type": "string", "minLength": 1 }, "subtree": { "type": "boolean" } }
+      }
+    },
+    "resume": {
+      "kind": "act.resume@1", "is": "tool",
+      "description": "For the person. Release paused tasks and staff interrupted writers again when ready. Include descendants if subtree is true.",
+      "input": {
+        "type": "object", "additionalProperties": false, "required": ["task"],
+        "properties": { "task": { "type": "string", "minLength": 1 }, "subtree": { "type": "boolean" } }
       }
     },
     "stop": {

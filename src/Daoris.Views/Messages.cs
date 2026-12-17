@@ -88,8 +88,8 @@ public sealed record Gone(string Id, long Version);
 /// <summary>Event `CHANGE`: whole rows upserted, ids removed; `Seq` follows the one before it by one.</summary>
 public sealed record ChangeMsg(long Seq, IReadOnlyList<Row> Upsert, IReadOnlyList<Gone> Remove);
 
-/// <summary>PRESS carries the operation id across retries. Only a permission answer
-/// spends the displayed version. The caller never specifies a principal.</summary>
+/// <summary>PRESS carries the operation id across retries. An answer names its take and a steer
+/// names the displayed subtree revision. The caller never specifies a principal.</summary>
 public sealed record PressRequest(string Row, long Version, string Verb, JsonElement? Payload, string OperationId)
 {
     internal JsonElement? Value(string name) => Payload is { ValueKind: JsonValueKind.Object } data
@@ -103,11 +103,14 @@ public sealed record Refusal(Words Words, string? Text = null);
 
 public sealed record PressReply(Refusal? Refusal = null, Words? Outcome = null, long? Sequence = null,
     string? Session = null, string? Folder = null, RolePreview? Preview = null, bool Retryable = false,
-    SettingsView? Settings = null, bool? InForce = null, IReadOnlyList<Runtime.CastVerdict>? Casting = null)
+    SettingsView? Settings = null, bool? InForce = null, IReadOnlyList<Runtime.CastVerdict>? Casting = null,
+    string? TaskId = null, InheritedChecks? Inherited = null)
 {
     public static PressReply Denied(string key, string? text = null, bool retryable = false) =>
         new(Refusal: new(new(key), text), Retryable: retryable);
 }
+
+public sealed record InheritedChecks(string Head, IReadOnlyList<Delivery.Check> Checks);
 
 public static class Messages
 {

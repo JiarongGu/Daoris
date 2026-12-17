@@ -59,7 +59,7 @@ export function Ask({ card, actions }: { card: Permission; actions: Actions }) {
   const answer = (choice: Words) => actions.run(row, card.version, "answer", {
     answer: choice.key, scope: choice.args?.scope, text: card.deliversRefusalReason && choice.key === "refuse" && reason || undefined,
   });
-  return <Box as="article" layout="panel" tone="prompt">
+  return <Box as="article" layout="panel" tone="prompt" data={row} tabIndex={-1}>
     <Box layout="split">
       <Details card={card} />
       {card.deadline && <Text tone="small">{ui("deadline")} · <Time iso={card.deadline} /></Text>}
