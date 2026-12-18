@@ -64,7 +64,8 @@ even if Work replays the writer's end before taking the note.
   only by calling `hand_back`, so its start text ends with that instruction and the `status`
   door's description says it too. A writer whose session ends any other way after reporting
   `done` releases the task with a `service:work` note saying nothing was submitted and its
-  commits stay in the checkout. Wait for the last helper before
+  commits stay in the checkout. The note's action `ready` keeps it on the board and out of
+  later fix briefs. Wait for the last helper before
   submitting the branch. Keep the copy through fixes. Only a proven landing or abandonment
   makes a used writer copy `returning`. A retrospective returns its detached copy on handoff
   or abandonment. Copies' first acceptance suffices even with cleanup pending.

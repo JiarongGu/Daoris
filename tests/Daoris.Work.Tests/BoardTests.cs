@@ -919,6 +919,7 @@ public sealed class BoardTests : IAsyncLifetime
         var note = (await Ask("status", new { task })).GetProperty("notes")[0];
         Assert.Equal("service:work", note.GetProperty("author").GetString());
         Assert.Contains("hand_back", note.GetProperty("text").GetString());
+        Assert.Equal("ready", note.GetProperty("action").GetString());
     }
 
     [Fact]
