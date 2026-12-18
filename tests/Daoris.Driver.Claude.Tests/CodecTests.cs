@@ -127,7 +127,12 @@ public class CodecTests
             new(Query + "118-131", init) { Check = read => Assert.Null(read.Initialized) }
         ]);
         yield return ("wrong mark", Turning with { Doors = doors }, [Broken(Types + "1660", init.Replace("\"s\"", "\"other\""))]);
-        yield return ("inventory", Turning, [Bad(Ts + "sdksystemmessage", unknown)]);
+        const string run1219 = "Claude Code 2.1.352, real run 12-19";
+        yield return ("inventory with unknown tools", Turning, [new(run1219, unknown)]);
+        yield return ("unknown tool beside a turn starter", Turning, [Broken(run1219, unknown.Replace("Another", "CronCreate"))]);
+        yield return ("unknown tool without the offered door", Turning with { Doors = doors }, [Bad(run1219, unknown)]);
+        foreach (var subtype in new[] { "commands_changed", "thinking_tokens", "vcs_state_changed" })
+            yield return (subtype, Running, [new(run1219, $$"""{"type":"system","subtype":"{{subtype}}","session_id":"s"}""")]);
         var input = Recordings.FirstInput.GetProperty("uuid").GetString()!;
         var captured = new Protocol(2, Recordings.FirstLimit.Arguments.Last()) { Turn = new(1, input), Doors = doors };
         foreach (var row in new[] { Recordings.Inventory, Recordings.Requesting })
@@ -135,6 +140,9 @@ public class CodecTests
                 new(row.Source, row.Wire, new Ran(1, "claude", null, null, null)),
                 Broken(Inferred + row.Source, row.Wire.Replace(input, "foreign"))
             ]);
+        yield return ("stamped inventory with an unknown tool", captured, [
+            new(run1219, Recordings.Inventory.Wire.Replace("\"tools\":[", "\"tools\":[\"SavePlugin\","), new Ran(1, "claude", null, null, null))
+        ]);
         const string lifecycle = """{"type":"command_lifecycle","session_id":"s","command_uuid":"start","state":"completed"}""";
         foreach (var state in new[] { Turning, Opening })
             yield return ("command lifecycle " + (state.Turn == null ? "after result" : "during turn"), state, [

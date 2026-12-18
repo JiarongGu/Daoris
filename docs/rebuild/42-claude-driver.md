@@ -194,8 +194,12 @@ An ask or use of an excluded tool breaks the launch, including worktree isolatio
 in the first inventory so the original run can replay. In an ordinary run an unasked shell or
 web action still counts as seen if reported. Check the inventory at every `system/init`. Recognise `ProposeGoal` as
 the legacy turn starter for `SetGoal` (`sdk.mjs`, `LEGACY_TOOL_NAME_ALIASES`) and `Task` for `Agent`.
-The known built-ins and aliases include those classified as `other`. A name outside the known
-set and offered doors, or an absent offered door, makes the init line `Malformed`.
+The known built-ins and aliases include those classified as `other`. A newer CLI adds tools before
+the card knows them (2.1.352 listed `SavePlugin`), so a built-in outside the known set leaves the
+init line readable and its checks still run: a turn starter breaks the launch, and a use of the new
+tool is classed `other` and reported or asked as Claude does it. Capture's probe still lists it
+against the classified set. A Daoris door that was not offered, or an absent offered door, makes
+the init line `Malformed`.
 
 The first recording excluded only the six turn starters. Its ask list named the three file tools and
 both shells. Replay checks the four added exclusions and seven added asks against that launch. The other
@@ -265,7 +269,11 @@ entry for the tree named in `run.opened`.
 turn number, input UUID, offered doors and pending controls. A successful read publishes
 the new state and reports together, with any initialization, control error or incoming request.
 Unknown lines and control subtypes produce `Malformed` with the raw line. The codec never
-infers an act from a malformed line. A mirror error leaves the run open. At EOF (`null`)
+infers an act from a malformed line. A mirror error leaves the run open. Recognise the
+system subtypes `commands_changed`, `thinking_tokens` and `vcs_state_changed` by their exact
+names, as Claude Code 2.1.352 sent them in the 12-19 real run, and ignore them: they carry no
+act, turn outcome or model report, and no capture has recorded their fields yet. Any other
+unknown subtype stays `Malformed`. At EOF (`null`)
 it reports outstanding unasked uses in order and signals EOF to the run, preserving the
 mark and pending requests.
 

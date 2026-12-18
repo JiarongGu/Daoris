@@ -119,7 +119,7 @@ public sealed partial class Codec
                 frame.Name("session_id");
                 var tools = frame.GetProperty("tools").EnumerateArray().Select(t => t.Identifier()).ToArray();
                 if (tools.Any(StartsTurn)) throw new BrokenLaunch();
-                if (tools.Any(name => Known(name) is null)
+                if (tools.Any(name => name.StartsWith(DoorPrefix, StringComparison.Ordinal) && Known(name) is null)
                     || state.Doors.Keys.Any(door => !tools.Contains(DoorPrefix + door))) throw new JsonException();
                 break;
             case "status" when parent is null && frame.Optional("status") == "requesting":
@@ -129,6 +129,7 @@ public sealed partial class Codec
                 return;
             case "session_state_changed":
             case "mirror_error" or "status" or "task_started" or "task_progress" or "task_notification" or "task_updated" or "api_retry":
+            case "commands_changed" or "thinking_tokens" or "vcs_state_changed":
                 return;
             default: throw new JsonException();
         }
