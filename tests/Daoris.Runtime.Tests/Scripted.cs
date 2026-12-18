@@ -23,6 +23,8 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
     public const string CloseThrows = "close throws";
     public const string NoExit = "exit unconfirmed";
     public const string NoYield = "stalled after hand-back";
+    /// <summary>As Claude Code does after hand-back: no yield, then a turn still open at the close ends interrupted and the program exits 1.</summary>
+    public const string FailsWhenClosed = "fails when closed mid-turn";
     public const string OpenThrows = "dies before open throws";
     public const string Late = "opens after cancellation";
 
@@ -213,6 +215,11 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
             using var streams = program?.Streams;
             int? exit = program is null ? 0 : await machine.EndedAsync(program.Tree, Patience.Token);
             driver.Disposed.TrySetResult();
+            if (breaks == FailsWhenClosed && running != 0)
+            {
+                End("interrupted");
+                exit = 1;
+            }
             if (!Ended) Report(new Report.RunEnded("closed", breaks == NoExit ? null : exit));
         }
 
@@ -227,7 +234,7 @@ sealed class Scripted(string provider, Task? stall = null, string? breaks = null
                 if (driver.Describe().Caught(act.Class) == Catch.Decided) return;
                 driver.Did(sink, act.Act);
             }
-            if (breaks != NoYield) End("yielded");
+            if (breaks is not (NoYield or FailsWhenClosed)) End("yielded");
         }
 
         public void Text(string text, int? tokens = null) => Report(new Report.Text(running, text, tokens));

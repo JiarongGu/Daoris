@@ -417,7 +417,8 @@ the turn, hand-back, observed tier, family choice, preparation revision and exit
 A replacement reads the same close by replay. Delivery judges the evidence.
 
 Require an uninterrupted turn with a completed hand-back, its actual model, a clean
-runtime exit and session close. An interrupt disqualifies even a yield. Inspect the
+runtime exit ([note 41](41-runtime.md#the-driver-interface): after the hand-back any known exit
+code) and session close. An interrupt disqualifies even a yield. Inspect the
 proof again and require the same patch on a clean copy. Record the verdict, findings,
 session, provider, model, effort, family, fallback, preparation revision and SHA-256
 of the patch on `delivery.check@1`. Before reuse inspect a clean proof and match its

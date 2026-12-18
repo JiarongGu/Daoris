@@ -224,7 +224,10 @@ public sealed record Session(string Id)
             Resident = false, ExitWaitRun = null, Run = c.Run,
             Reader = s.Reader is null ? null : s.Reader with
             {
-                Exit = c.Exit, Unclean = s.Reader.Unclean || !s.Resident || c.Run != s.Run || c.Cause != RunCause.Runtime || c.Exit != 0,
+                // After a hand-back the runtime itself stops the run mid-turn. The provider's exit
+                // then answers that stop, so only a known exit is required.
+                Exit = c.Exit, Unclean = s.Reader.Unclean || !s.Resident || c.Run != s.Run || c.Cause != RunCause.Runtime
+                    || (s.Reader.HandedBack ? c.Exit is null : c.Exit != 0),
             },
             Launches = s.Launches.RemoveAll(l => l.Fact.Run == c.Run),
             Cuts = c.Cause switch { RunCause.Death => s.Cuts + 1, RunCause.Lost => 0, _ => s.Cuts },

@@ -384,6 +384,9 @@ Only a successful hand-back for the reader's current run and turn marks the act 
 Work stops enforcing its deadline on that mark.
 The session close carries the reader's completion evidence from the same fold that
 ends the turn and settles the run. A retry cannot erase an interruption or unclean exit.
+A clean exit is the runtime's own close of the resident run with a known exit code: zero, or
+any code once the reader has handed back, because the runtime then stops the provider mid-turn
+and the exit only answers that stop (Claude Code reports the aborted hand-back call and exits 1).
 A terminal protocol failure invalidates the reading even if the driver exits
 with zero during a runtime close. Derive family from the model that ran, using the driver's family for a
 single-family card and the model name when neither declares one.

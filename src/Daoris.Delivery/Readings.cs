@@ -94,7 +94,7 @@ public sealed partial class DeliveryService
         if (report.Reader is { Unclean: true }) return await Miss("The reader did not exit cleanly.");
         if (report.Reader is { Interrupted: true }) return await Miss("The reading turn was interrupted.");
         if (report.Reason is not null) return await Miss(report.Reason);
-        if (report.Reader is not { Run: > 0, Turn: > 0, HandedBack: true, Exit: 0 } reader) return await Miss("Incomplete reading.");
+        if (report.Reader is not { Run: > 0, Turn: > 0, HandedBack: true, Exit: not null } reader) return await Miss("Incomplete reading.");
         if (string.IsNullOrWhiteSpace(reader.Revision)) return await Miss("Missing reader configuration revision.");
         if (!readers.Accepts(report.Session) ||
             string.IsNullOrWhiteSpace(reader.Model) || string.IsNullOrWhiteSpace(reader.Provider) ||

@@ -350,6 +350,21 @@ public sealed class ReadingTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_verdict_survives_the_failing_exit_of_the_run_the_runtime_closed_after_hand_back()
+    {
+        first = new("first", model: "observed", breaks: Scripted.FailsWhenClosed);
+        await Submit(One);
+        var reader = await HoldReader();
+        first.Current.Report(new Report.ActProposed(new(1, 1, "read"), ActClass.Door, HandBackDoor, Pass));
+        await Inspect(reader.Path);
+        await Return(reader.Path);
+        await Settled("readyToLand");
+        var close = Assert.Single(rig.Record(), Rig.Written(Closed, reader.Session).Invoke);
+        Assert.True(SessionFact.Read(close.Message) is SessionFact.Closed
+            { Result: Pass, Reader: { HandedBack: true, Exit: 1, Interrupted: false, Unclean: false } });
+    }
+
+    [Fact]
     public async Task A_yield_with_a_person_interrupt_cannot_supply_the_verdict()
     {
         first = new("first", breaks: Scripted.Deaf);
