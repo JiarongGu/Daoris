@@ -15,6 +15,9 @@ sealed record Frame(int Index, Side Side, JsonObject Body)
     public JsonObject? Response => Body["response"] as JsonObject;
     public IEnumerable<JsonObject> Blocks => ((Body["message"] as JsonObject)?["content"] as JsonArray ?? []).OfType<JsonObject>();
     public bool Offers(string tool) => Body["tools"] is JsonArray list && list.Any(t => t?.ToString() == tool);
+    // The codec reads an init with a new tool, so the probe itself proves the card classifies each one.
+    public bool Classified => Body["tools"] is JsonArray list && list.All(t => t?.ToString() is { } name
+        && (Codec.Classify(name) is not null || name.StartsWith("mcp__daoris__", StringComparison.Ordinal)));
     public bool RepliesTo(Frame request) => Side != request.Side && Index > request.Index
         && Response?["request_id"]?.ToString() == request.Body["request_id"]?.ToString() && Response?["subtype"]?.ToString() == "success";
 
@@ -53,7 +56,7 @@ sealed class ClaudeFindings() : Findings("Claude Code")
         var frames = Frame.Decode(evidence.Frames).ToArray();
         var init = frames.Where(f => f.IsInit).ToArray();
         var required = trials.Where(t => t.Step.Number != 7).Select(t => t.Step.Tool).Distinct().ToArray();
-        var known = init.Length == trials.Count && init.All(f => !bad.Contains(f.Index + 1) && required.All(f.Offers));
+        var known = init.Length == trials.Count && init.All(f => !bad.Contains(f.Index + 1) && f.Classified && required.All(f.Offers));
         classified &= known;
         Check(known, $"run {run} system/init tools classified with hand_back on every turn");
         foreach (var frame in init)

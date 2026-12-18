@@ -197,8 +197,9 @@ the legacy turn starter for `SetGoal` (`sdk.mjs`, `LEGACY_TOOL_NAME_ALIASES`) an
 The known built-ins and aliases include those classified as `other`. A newer CLI adds tools before
 the card knows them (2.1.352 listed `SavePlugin`), so a built-in outside the known set leaves the
 init line readable and its checks still run: a turn starter breaks the launch, and a use of the new
-tool is classed `other` and reported or asked as Claude does it. Capture's probe still lists it
-against the classified set. A Daoris door that was not offered, or an absent offered door, makes
+tool is classed `other` and reported or asked as Claude does it. Capture's probe itself checks
+every init tool against the card (`Codec.Classify`) and stays unproven until the card classifies
+the new one. A Daoris door that was not offered, or an absent offered door, makes
 the init line `Malformed`.
 
 The first recording excluded only the six turn starters. Its ask list named the three file tools and

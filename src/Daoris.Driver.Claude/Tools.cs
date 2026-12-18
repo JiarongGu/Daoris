@@ -18,7 +18,11 @@ public sealed partial class Codec
 
     static bool StartsTurn(string name) => name == "ProposeGoal" || TurnStarters.Contains(name);
 
-    ActClass? Known(string name) => name switch
+    ActClass? Known(string name) => Classify(name) ??
+        (name.StartsWith(DoorPrefix, StringComparison.Ordinal) && state.Doors.ContainsKey(name[DoorPrefix.Length..]) ? ActClass.Door : null);
+
+    /// <summary>The class the card gives a built-in tool or alias, null for one the card does not know yet.</summary>
+    public static ActClass? Classify(string name) => name switch
     {
         _ when Writes.Contains(name) => ActClass.Write,
         _ when Executions.Contains(name) => ActClass.Run,
@@ -36,8 +40,6 @@ public sealed partial class Codec
             or "TaskList" or "TaskStop" or "TaskUpdate" or "TodoWrite" or "ToolSearch" or "WaitForMcpServers"
             or "KillShell" or "KillBash" or "ListPeers" or "Brief" or "ListMcpResources"
             or "ReadMcpResource" or "ReadMcpResourceDir" => ActClass.Other,
-        _ when name.StartsWith(DoorPrefix, StringComparison.Ordinal) && state.Doors.ContainsKey(name[DoorPrefix.Length..])
-            => ActClass.Door,
         _ => null
     };
 
