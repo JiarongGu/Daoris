@@ -1,7 +1,8 @@
 # ![logo](docs/assets/daoris-logo.svg) Daoris (道衍)
 
-**A desktop application that runs a software company of AI coding agents for one owner**, and the doctrine it gives every
-repository it serves: who decides what, where things are, how work lands, in the fewest words.
+**A desktop application where AI agents from many makers work for one person, and together, on any of that person's
+projects** ([what it is for](docs/purpose.md)), and the doctrine it gives every repository it serves: who decides what,
+where things are, how work lands, in the fewest words.
 
 > 道衍 (dàoyǎn), *propagation and unfolding*: doctrine flows into repositories, and their refinements evolve the canon.
 

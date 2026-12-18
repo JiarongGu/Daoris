@@ -1,10 +1,6 @@
 # Daoris (道衍) — roadmap
 
-Daoris runs a development company whose staff are agents (D1): the person owns it and gives it work, Ask Daoris is
-its front desk, each repository is a department that owns its work, sessions are its staff, the fabric is how each
-department works, message levels keep its rhythm, the CLI and the connector are its network, knowledge is its growing
-know-how, and machines are its offices. The concept (written before the rebuild, in the reference area) maps each part to the
-mechanism that serves it. The desktop is where the owner sees and steers it.
+What Daoris is for, and the eleven goals every layer serves, are [the purpose](docs/purpose.md) (D38).
 
 This file gives the forward sequence: the one order of the work. [TASKS.md](TASKS.md) holds open work and dependencies;
 [the archive](docs/task-archive.md) holds completion receipts. A design states a contract, not a
@@ -61,8 +57,9 @@ signed in again (D4).
 
 ## How a layer is built
 
-- **The purpose brief:** what a person using Daoris must be able to do and see at this layer, and its constraints; no
-  code and no old mechanism in it (the `fresh-design-pass` entry).
+- **The purpose brief:** [the purpose](docs/purpose.md) and the goals this layer serves, as the person wrote them; no
+  code, no old mechanism and no constraint in it. What a person must be able to do or see bounds a design and is never
+  its purpose; constraints come in at the comparison (the `fresh-design-pass` entry).
 - **Two designs** from the brief alone, by makers of different families.
 - **The comparison:** the designs beside the code of the units the layer takes in, the prior art (Orca's code first,
   the operating systems, the platform's own libraries) and the decisions; what is kept, changed and deleted, and the
@@ -141,8 +138,8 @@ page file names a rule. The [thin window](docs/rebuild/46-thin-window.md) runs o
 ## Replanning
 
 The plan is redrawn when a stop rule fires and at each layer's end: a model with no stake in the current order drafts it
-from the product's purpose and the measured numbers, the steward adopts what holds, and the owner sees the result. The
-former phases, the retirement waves of 2026-11-30 and the unit waves of D4 are in git.
+from [the product's purpose](docs/purpose.md) and the measured numbers, the steward adopts what holds, and the owner
+sees the result. The former phases, the retirement waves of 2026-11-30 and the unit waves of D4 are in git.
 
 ## Growth criteria
 

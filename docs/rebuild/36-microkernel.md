@@ -1,6 +1,7 @@
 # 36: the microkernel (D20)
 
-Daoris is an operating system for coding agents, built from the inside out. This note covers its centre,
+Daoris is built as an operating system for coding agents, from the inside out; what it is for is
+[the purpose](../purpose.md). This note covers its centre,
 `src/Daoris.Kernel`, which is mechanism only, and the layers around it that supply the policy.
 
 ## The layers, and what each does

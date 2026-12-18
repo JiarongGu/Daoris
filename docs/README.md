@@ -9,6 +9,7 @@ relative to this file.
 | Document | Purpose
 |---|---|
 |`../AGENTS.md`|The brief every session reads: the doctrine and this repository's rules
+|`purpose.md`|What Daoris is for: the purpose and the eleven goals the person confirmed (D38)
 |`../ROADMAP.md`|The rebuild: the one order of the work (the layers), how a layer is built, risks
 |`../TASKS.md`|Open work: the units' board and the open rows
 |`../README.md`|Landing page
@@ -38,7 +39,7 @@ review of a design before it was built.
 |`rebuild/11-actors.md`|Actors: who acted is known by the channel the core opened to it (D5)
 |`rebuild/m1-pass.md`|The review at milestone M1
 |`rebuild/49-layer-5.md`|Programs, plugins and the work flow from the board to a proven landing (D34, D35)
-|`rebuild/51-surface.md`|Layer 6, running the company from a session. The full window, console, component specification and slices (D37)
+|`rebuild/51-surface.md`|Layer 6, seeing and stepping into the agents' work from a session. The full window, console, component specification and slices (D37)
 
 ## The library
 

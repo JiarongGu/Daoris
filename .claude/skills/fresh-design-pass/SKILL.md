@@ -12,9 +12,10 @@ cannot inherit those shapes, so it names the gaps the history hides.
 
 ## Steps
 
-1. **The purpose brief**: one page in the owner's picture, without architecture, names, files or decisions: what the
-   product is for and who uses it; its parts as the owner sees them; what the owner must be able to do and see; the goals
-   in the owner's words. It is everything a designer is handed.
+1. **The purpose brief**: one page, without architecture, names, files, decisions or constraints: what the product is
+   for and the goals it must reach, in the owner's words, as the owner confirmed them. What a user must be able to do or
+   see bounds a design and is never its purpose; constraints come back at the comparison. It is everything a designer is
+   handed.
 2. **Independent designs.** Two makers of different model families where two are ready, otherwise two strong models, each
    at its highest reasoning setting, each in its own session, each writing one file from the brief alone. Each design
    records its maker, what it read (the brief by a digest) and whether it saw another answer. Where independence failed

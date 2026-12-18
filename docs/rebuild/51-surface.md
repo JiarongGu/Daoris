@@ -1,4 +1,4 @@
-# 51. Running the company from a session
+# 51. Seeing and stepping into the agents' work from a session
 
 Layer 6 completes [the thin window](46-thin-window.md) over [layer 5](49-layer-5.md).
 [D37](../decisions/D37.md) records the five choices. The slices below say when each part arrives.
@@ -78,7 +78,7 @@ distinguishes choice, gate verdict and grant effect. Observed acts have no appro
 
 An unavailable source says why. Changing panes leaves running work alone.
 
-### The company's work
+### The agents' work
 
 **Board.** Show id, title, repository, role, holder, state, predecessor, outstanding waits, requirement
 totals and destination. Expand in split order. Views folds the board from Work's facts.
