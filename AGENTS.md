@@ -1,6 +1,6 @@
 # Daoris (道衍): the brief
 
-Daoris is where AI agents from many makers work for one person, and together, on any of that person's projects (its
+Daoris is where AI agents from many makers work for one person, and work together, on any of that person's projects (its
 purpose: `docs/purpose.md`). This repository is the product, developed by agents, the product's own sessions among them.
 It is being rebuilt as an Agent OS from the core out, layer by layer (D4, D20, D21, `ROADMAP.md`): `Daoris.Rebuild.slnx`
 holds the layers built so far and the doctrine command. `src/Daoris.Doctrine/` is the doctrine command and holds the

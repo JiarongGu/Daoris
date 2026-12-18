@@ -40,8 +40,8 @@ Views records local preferences and the last visible record position per session
 completion clears unread. Reading never resolves an ask. Ctrl+K finds sessions, tasks, settings and
 offered commands.
 
-**Home.** Outstanding decisions come first, earliest deadline first. Follow with a compact company-wide
-task tree, Dependencies and the two status bar views, **Machine** and **Costs and limits**.
+**Home.** Outstanding decisions come first, earliest deadline first. Follow with a compact task tree across
+every repository, Dependencies and the two status bar views, **Machine** and **Costs and limits**.
 Filter by repository, state, role or holder. A first-use
 checklist leads through provider, account, repository, role and first brief. Keep New session at hand.
 

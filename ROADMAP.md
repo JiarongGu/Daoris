@@ -57,9 +57,9 @@ signed in again (D4).
 
 ## How a layer is built
 
-- **The purpose brief:** [the purpose](docs/purpose.md) and the goals this layer serves, as the person wrote them; no
-  code, no old mechanism and no constraint in it. What a person must be able to do or see bounds a design and is never
-  its purpose; constraints come in at the comparison (the `fresh-design-pass` entry).
+- **The purpose brief:** [the purpose](docs/purpose.md) and the goals this layer serves, as the person confirmed them;
+  no code, no old mechanism and no constraint in it. What a person must be able to do or see bounds a design and is
+  never its purpose; constraints come in at the comparison (the `fresh-design-pass` entry).
 - **Two designs** from the brief alone, by makers of different families.
 - **The comparison:** the designs beside the code of the units the layer takes in, the prior art (Orca's code first,
   the operating systems, the platform's own libraries) and the decisions; what is kept, changed and deleted, and the
