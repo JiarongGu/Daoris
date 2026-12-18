@@ -1,10 +1,11 @@
 // The gallery's captures: starts the page's dev server on a free port and one Microsoft Edge (headless, from its standard install places, on a profile folder of this run's
 // own), opens each fixture in each frame at the frame's size, waits until the page says the fixture is drawn (`data-fixture-state`), and takes its picture over the DevTools
-// protocol, under reduced motion so a picture is the still end of every motion. Every process it started ends, each whole tree by its PID while its parent still runs.
+// protocol, under reduced motion so a picture is the still end of every motion. Every process it started ends: Edge through the DevTools `Browser.close`, because its
+// launcher can hand over to a relaunched browser that is no child of ours, and each child's whole tree by its PID while its parent still runs.
 // `node src/Daoris.Page/capture.ts [--to <name>] [id...]` writes `_fixtures/gallery/<name>/<id>/<frame>.png` (`captures` unless named, so a slice can keep `before` beside
 // `after`), every fixture unless ids are named; a name that is not one folder, or an id the gallery does not hold, is refused.
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, watch, writeFileSync } from "node:fs";
 import { createServer, type AddressInfo } from "node:net";
 import { join, relative } from "node:path";
 import { parseArgs } from "node:util";
@@ -59,6 +60,24 @@ function edge(): string {
   return found;
 }
 
+/// Where Edge's DevTools listen. Chromium writes the port and the browser target's path to `DevToolsActivePort` in its profile once it listens; the launcher's own
+/// output can end before that, when it exits to hand over to a relaunched browser.
+const listening = (profile: string, launcher: ChildProcess, ms: number) => new Promise<string>((done, fail) => {
+  const file = join(profile, "DevToolsActivePort");
+  let launcherEnd = "while its launcher still ran";
+  const read = () => {
+    try {
+      const [port, path] = readFileSync(file, "utf8").split(/\r?\n/);
+      if (port && path) { finish(); done(`ws://127.0.0.1:${port}${path}`); }
+    } catch { }   // not written yet
+  };
+  const watcher = watch(join(profile, ".."), { recursive: true }, (_, name) => { if (!name || name.endsWith("DevToolsActivePort")) read(); });
+  const timer = setTimeout(() => { finish(); fail(new Error(`Edge wrote no ${file} within ${ms / 1000} s, ${launcherEnd}`)); }, ms);
+  launcher.on("exit", (code) => { launcherEnd = `after its launcher exited with code ${code}`; });
+  function finish() { clearTimeout(timer); watcher.close(); }
+  read();
+});
+
 const freePort = () => new Promise<number>((done, fail) => {
   const probe = createServer().on("error", fail).listen(0, "127.0.0.1", () => { const { port } = probe.address() as AddressInfo; probe.close(() => done(port)); });
 });
@@ -77,6 +96,7 @@ function devtools(url: string) {
     else for (const hear of [...listening]) hear(message);
   });
   const open = new Promise<void>((done, fail) => { socket.addEventListener("open", () => done()); socket.addEventListener("error", () => fail(new Error("the DevTools socket did not open"))); });
+  const closed = new Promise<void>((done) => socket.addEventListener("close", () => done()));
   const send = (method: string, params: object = {}, sessionId?: string) => new Promise<Record<string, any>>((done, fail) => {
     const id = ++next;
     waiting.set(id, (reply) => { waiting.delete(id); if (reply.error) fail(new Error(`${method}: ${reply.error.message}`)); else done(reply.result ?? {}); });
@@ -86,7 +106,16 @@ function devtools(url: string) {
     const hear = (message: Message) => { if (message.method === method && message.sessionId === sessionId) { listening.delete(hear); done(); } };
     listening.add(hear);
   });
-  return { open, send, once, close: () => socket.close() };
+  /// Ends the browser itself; the socket closing as it goes is the proof, since it can go before it answers.
+  const quit = async (ms: number) => {
+    send("Browser.close").catch(() => {});
+    let timer: NodeJS.Timeout | undefined;
+    const ended = await Promise.race([closed.then(() => true), new Promise<boolean>((done) => { timer = setTimeout(() => done(false), ms); })]);
+    clearTimeout(timer);
+    socket.close();
+    if (!ended) throw new Error(`Edge did not close within ${ms / 1000} s`);
+  };
+  return { open, send, once, quit };
 }
 type Devtools = ReturnType<typeof devtools>;
 
@@ -125,6 +154,7 @@ const taken: string[] = [];
 const missed: string[] = [];
 mkdirSync(scratch, { recursive: true });
 const run = mkdtempSync(join(scratch, ".run-"));
+let browserTools: Devtools | undefined;
 try {
   const port = await within(startMs, freePort());
   const server = start(process.execPath, [join(page, "node_modules", "vite", "bin", "vite.js"), "--host", "127.0.0.1", "--port", String(port), "--strictPort", "--clearScreen", "false"],
@@ -132,10 +162,9 @@ try {
   if (!(await heard(server, /ready in/i, startMs))) throw new Error(`the dev server did not say it was ready within ${startMs / 1000} s`);
   const browser = start(edge(), ["--headless", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync",
     "--force-device-scale-factor=1", "--remote-debugging-port=0", `--user-data-dir=${join(run, "edge")}`, "about:blank"]);
-  const socket = await heard(browser, /DevTools listening on (ws:\/\/\S+)/, startMs);
-  if (!socket) throw new Error(`Edge did not open its DevTools within ${startMs / 1000} s`);
-  const tools = devtools(socket[1]!);
+  const tools = devtools(await listening(join(run, "edge"), browser, startMs));
   await within(startMs, tools.open);
+  browserTools = tools;
   const queue = [...shots];
   await Promise.all(Array.from({ length: together }, async () => {
     const sessionId = await within(startMs, openWindow(tools));
@@ -151,11 +180,11 @@ try {
       }
     }
   }));
-  tools.close();
 } catch (fault) {
   missed.push(`the run: ${(fault as Error).message}`);
 } finally {
-  for (const child of [...started].reverse()) stop(child);   // Edge, then the dev server
+  try { await browserTools?.quit(startMs); } catch (fault) { missed.push(`the run: ${(fault as Error).message}`); }
+  for (const child of [...started].reverse()) stop(child);   // Edge's launcher if it is still the browser, then the dev server
 }
 try { rmSync(run, { recursive: true, force: true, maxRetries: 5 }); } catch (fault) { console.log(`left the run folder ${relative(process.cwd(), run)}: ${(fault as Error).message}`); }
 for (const line of missed) console.log(`not captured: ${line}`);
