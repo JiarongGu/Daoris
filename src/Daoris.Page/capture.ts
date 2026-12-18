@@ -1,7 +1,8 @@
 // The gallery's captures: starts the page's dev server on a free port and one Microsoft Edge (headless, from its standard install places, on a profile folder of this run's
 // own), opens each fixture in each frame at the frame's size, waits until the page says the fixture is drawn (`data-fixture-state`), and takes its picture over the DevTools
-// protocol, under reduced motion so a picture is the still end of every motion. Every process it started ends: Edge through the DevTools `Browser.close`, because its
-// launcher can hand over to a relaunched browser that is no child of ours, and each child's whole tree by its PID while its parent still runs.
+// protocol, under reduced motion so a picture is the still end of every motion. Every process it started ends on every path, Ctrl+C included: Edge through the DevTools
+// `Browser.close` when its socket is open, and otherwise every process on this run's own profile folder, because its launcher can hand over to a relaunched browser
+// that is no child of ours; then each child's whole tree by its PID while its parent still runs.
 // `node src/Daoris.Page/capture.ts [--to <name>] [id...]` writes `_fixtures/gallery/<name>/<id>/<frame>.png` (`captures` unless named, so a slice can keep `before` beside
 // `after`), every fixture unless ids are named; a name that is not one folder, or an id the gallery does not hold, is refused.
 import { spawn, type ChildProcess } from "node:child_process";
@@ -9,7 +10,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, watch, writeF
 import { createServer, type AddressInfo } from "node:net";
 import { join, relative } from "node:path";
 import { parseArgs } from "node:util";
-import { killTree } from "../../tools/timed.mjs";
+import { killHolding, killTree } from "../../tools/timed.mjs";
 import { frameAddress, frames, height, states as known, type Frame } from "./src/gallery/frames.ts";
 
 const page = import.meta.dirname;
@@ -28,15 +29,15 @@ const out = join(scratch, values.to);
 const ids = positionals.length > 0 ? positionals : known;
 
 const started = new Set<ChildProcess>();
-function start(cmd: string, args: string[], env = process.env): ChildProcess {
-  const child = spawn(cmd, args, { cwd: page, env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+/// A child whose output nothing reads gets none, so it cannot block on a full pipe.
+function start(cmd: string, args: string[], env = process.env, output: "pipe" | "ignore" = "pipe"): ChildProcess {
+  const child = spawn(cmd, args, { cwd: page, env, stdio: ["ignore", output, output], windowsHide: true });
   started.add(child);
   return child;
 }
 function stop(child: ChildProcess): void {
   if (started.delete(child) && child.pid && child.exitCode === null && child.signalCode === null) killTree(child.pid);
 }
-process.on("SIGINT", () => { for (const child of [...started].reverse()) stop(child); process.exit(130); });
 
 /// What the child prints that matches, or nothing by the deadline or its end.
 const heard = (child: ChildProcess, pattern: RegExp, ms: number) => new Promise<RegExpMatchArray | undefined>((done) => {
@@ -154,15 +155,26 @@ const taken: string[] = [];
 const missed: string[] = [];
 mkdirSync(scratch, { recursive: true });
 const run = mkdtempSync(join(scratch, ".run-"));
+const profile = join(run, "edge");
 let browserTools: Devtools | undefined;
+let ending: Promise<void> | undefined;
+/// Ends what the run started, once, on whichever path gets here first.
+const end = () => ending ??= (async () => {
+  let closed = false;
+  try { if (browserTools) { await browserTools.quit(startMs); closed = true; } } catch (fault) { missed.push(`the run: ${(fault as Error).message}`); }
+  if (!closed) killHolding(`--user-data-dir=${profile}`);   // the folder is this run's own, so whatever holds it is ours
+  for (const child of [...started].reverse()) stop(child);   // Edge's launcher if it is still the browser, then the dev server
+})();
+const tidy = () => { try { rmSync(run, { recursive: true, force: true, maxRetries: 5 }); } catch (fault) { console.log(`left the run folder ${relative(process.cwd(), run)}: ${(fault as Error).message}`); } };
+process.on("SIGINT", () => { void end().finally(() => { tidy(); process.exit(130); }); });
 try {
   const port = await within(startMs, freePort());
   const server = start(process.execPath, [join(page, "node_modules", "vite", "bin", "vite.js"), "--host", "127.0.0.1", "--port", String(port), "--strictPort", "--clearScreen", "false"],
     { ...process.env, DAORIS_VITE_CACHE: join(run, "vite") });
   if (!(await heard(server, /ready in/i, startMs))) throw new Error(`the dev server did not say it was ready within ${startMs / 1000} s`);
   const browser = start(edge(), ["--headless", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync",
-    "--force-device-scale-factor=1", "--remote-debugging-port=0", `--user-data-dir=${join(run, "edge")}`, "about:blank"]);
-  const tools = devtools(await listening(join(run, "edge"), browser, startMs));
+    "--force-device-scale-factor=1", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"], process.env, "ignore");
+  const tools = devtools(await listening(profile, browser, startMs));
   await within(startMs, tools.open);
   browserTools = tools;
   const queue = [...shots];
@@ -183,10 +195,9 @@ try {
 } catch (fault) {
   missed.push(`the run: ${(fault as Error).message}`);
 } finally {
-  try { await browserTools?.quit(startMs); } catch (fault) { missed.push(`the run: ${(fault as Error).message}`); }
-  for (const child of [...started].reverse()) stop(child);   // Edge's launcher if it is still the browser, then the dev server
+  await end();
 }
-try { rmSync(run, { recursive: true, force: true, maxRetries: 5 }); } catch (fault) { console.log(`left the run folder ${relative(process.cwd(), run)}: ${(fault as Error).message}`); }
+tidy();
 for (const line of missed) console.log(`not captured: ${line}`);
 console.log(`gallery: ${taken.length} of ${shots.length} pictures in ${relative(process.cwd(), out) || "."}`);
 process.exit(taken.length === shots.length && missed.length === 0 ? 0 : 1);

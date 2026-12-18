@@ -4,7 +4,8 @@ import { existsSync } from "node:fs";
 import { createServer, type Socket } from "node:net";
 import { join } from "node:path";
 import { test } from "node:test";
-import { spawnTimed } from "../timed.mjs";
+import { spawn } from "node:child_process";
+import { killHolding, spawnTimed } from "../timed.mjs";
 import { fixture } from "./fixture.ts";
 
 test("a command past its deadline is killed with its grandchildren, and one inside it answers as spawnSync does", { timeout: 60_000 }, async () => {
@@ -38,5 +39,32 @@ test("a command past its deadline is killed with its grandchildren, and one insi
   } finally {
     socket?.destroy();
     if (server.listening) server.close();
+  }
+});
+
+test("every process whose command line holds a run's own folder ends, and others live on", { timeout: 60_000 }, async () => {
+  const dir = fixture("holding");
+  const signal = AbortSignal.timeout(45_000);
+  const servers = [createServer(), createServer()];
+  const spawned: number[] = [];
+  const sockets: Socket[] = [];
+  try {
+    // Each process holds a connection to its own server until it ends, so that connection closing is the fact it ended.
+    for (const [i, folder] of ["edge", "other"].entries()) {
+      servers[i].listen(0, "127.0.0.1");
+      await once(servers[i], "listening", { signal });
+      const { port } = servers[i].address() as { port: number };
+      const holder = `require("net").connect(${port}, "127.0.0.1"); setTimeout(() => process.exit(), 50000)`;
+      spawned.push(spawn(process.execPath, ["-e", holder, "--", `--user-data-dir=${join(dir, folder)}`], { stdio: "ignore", detached: true }).pid!);
+      const [socket] = await once(servers[i], "connection", { signal }) as [Socket];
+      sockets.push(socket.on("error", () => {}).resume());
+    }
+    killHolding(`--user-data-dir=${join(dir, "edge")}`);
+    await new Promise((done) => sockets[0].once("close", done));   // a killed process resets its connection: close follows the error
+    assert.equal(sockets[1].closed, false, "a process on another folder ended too");
+  } finally {
+    for (const pid of spawned) try { process.kill(pid); } catch { /* it ended already */ }
+    for (const socket of sockets) socket.destroy();
+    for (const server of servers) if (server.listening) server.close();
   }
 });

@@ -248,7 +248,8 @@ component's CSS in tokens. Nothing is imported from the reference area, and noth
   `npm run capture` starts the dev server and one headless Microsoft Edge, opens each fixture in each frame, waits for the
   page to say it is drawn (`data-fixture-state`), and takes its picture under reduced motion into
   `_fixtures/gallery/captures/` (`-- --to before` names another set, to compare a slice's before and after); it stops
-  every process it started.
+  every process it started on every path, Ctrl+C included: Edge over DevTools while its socket is open, otherwise
+  every process on the run's own profile folder.
 
 **Molecules and organisms** (`src/work`, `src/person`, `src/agents`, `src/settings`, `src/help`, `src/app`)
 - Ported: `StoryStream`'s reading (root’s words on the sunken ground, the agent named with maker and model, a burst as
