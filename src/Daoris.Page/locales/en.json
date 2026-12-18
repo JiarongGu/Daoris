@@ -246,6 +246,7 @@
   "tasks.single": "This task only",
   "tasks.tree": "Subtree · {number} affected",
   "tasks.confirm": "Confirm",
+  "tasks.stop": "Stop task",
   "tasks.filter": "Filter by repository, state, role or session",
   "tasks.visit": "Go to session",
   "tasks.empty": "No tasks yet",

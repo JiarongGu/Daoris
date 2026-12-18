@@ -246,6 +246,7 @@
   "tasks.single": "仅此任务",
   "tasks.tree": "整个子树 · 影响 {number} 项",
   "tasks.confirm": "确认",
+  "tasks.stop": "停止任务",
   "tasks.filter": "按仓库、状态、角色或会话筛选",
   "tasks.visit": "前往会话",
   "tasks.empty": "暂无任务",

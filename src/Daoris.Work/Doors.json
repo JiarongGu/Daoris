@@ -74,7 +74,7 @@
     },
     "status": {
       "kind": "act.status@1", "is": "tool",
-      "description": "Read a task and its checks. Omit task for your own claim. Report progress or mark it done once waits clear and every child settles. Writers commit before reporting done and submit the branch for checks on close. A read-only retrospective reports done after reading its source, then hands back proposal text. Abandonment is final. Abandon an idle task to return its copy.",
+      "description": "Read a task and its checks. Omit task for your own claim. Report progress or mark it done once waits clear and every child settles. A writer commits, reports done, then calls hand_back: hand_back ends its session and submits the branch for checks, and nothing is submitted before it. A read-only retrospective reports done after reading its source, then hands back proposal text. Abandonment is final. Abandon an idle task to return its copy.",
       "input": {
         "type": "object", "additionalProperties": false,
         "properties": {

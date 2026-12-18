@@ -60,7 +60,11 @@ even if Work replays the writer's end before taking the note.
 - **Claim per session.** An accepted start holds the task until that session closes or
   stops. Helpers can delay the next writer or the return, never the release of the claim.
 - **Return per task.** Writers commit on the task branch before reporting `done`. A successful close
-  after that report leaves the task `checking` without a holder. Wait for the last helper before
+  after that report leaves the task `checking` without a holder. A root writer closes successfully
+  only by calling `hand_back`, so its start text ends with that instruction and the `status`
+  door's description says it too. A writer whose session ends any other way after reporting
+  `done` releases the task with a `service:work` note saying nothing was submitted and its
+  commits stay in the checkout. Wait for the last helper before
   submitting the branch. Keep the copy through fixes. Only a proven landing or abandonment
   makes a used writer copy `returning`. A retrospective returns its detached copy on handoff
   or abandonment. Copies' first acceptance suffices even with cleanup pending.
@@ -349,7 +353,7 @@ subsequent facts on the same task and claim.
    Delivery names those checks in the `checks` attribute. Work links them to the rejected
    candidate, the fixing session and the first candidate that session submits.
    Work starts a fresh session of the same role in the existing checkout. The verdict
-   authorizes the start across restart. Report `done` and close again to submit the fix.
+   authorizes the start across restart. Report `done` and call `hand_back` again to submit the fix.
    At the attempt limit Work abandons the task with the findings from each attempt in its
    notes. On success enter Land if enabled. Otherwise the unheld task stays
    `readyToLand` with its checkout and branch.

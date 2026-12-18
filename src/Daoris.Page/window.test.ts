@@ -1334,6 +1334,19 @@ for (const lang of ["en", "zh-Hans"]) {
       assert.ok(children.includes(words), words);
   });
 
+  test(lang + " a task's Stop reads as stopping the task, apart from a session's Stop", async () => {
+    const task = { repository: "garden", role: "grower", brief: "Grow", notes: [] };
+    const rows = [row("sessions", "list"), row("place/home", "page"), row("board", "board", { children: ["a"] }),
+      row("a", "task", { text: "Garden", task, acts: ["pause", "stop"] })];
+    const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows } }), f => f(), context);
+    await store.open({ place: "home" });
+    await render(store, lang);
+    const home = renderToStaticMarkup(createElement(Window, { store }));
+    assert.notEqual(ui("tasks.stop"), ui("press.stop"));
+    assert.ok(home.includes(">" + ui("tasks.stop") + "<"));
+    assert.ok(!home.includes(">" + ui("press.stop") + "<"));
+  });
+
   test(lang + " transcript paints a burst once, replaces it in place and reopens a longer tail across a gap", async () => {
     const calls: OpenRequest[] = [], paints: (() => void)[] = [];
     const stream = row("s", "stream", { text: "D" });

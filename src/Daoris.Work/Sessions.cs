@@ -100,6 +100,7 @@ public sealed partial class WorkService
                     "abandoned" => new(Returning, id) { Body = task.Status },
                     "done" when task.Retrospective is null && family.Successful && !task.Stopping =>
                         CheckingTask(WithDependencies(task), family.Root),
+                    "done" when task.Retrospective is null && !task.Stopping => new(Released, id) { Text = Unsubmitted },
                     _ => new(Released, id),
                 });
                 task = board.Find(id)!;
@@ -123,6 +124,9 @@ public sealed partial class WorkService
         // helpers were writing, the last helper's close releases it here.
         else if (family?.Deferred is { } attempt) await DispatchAsync(id, attempt);
     }
+
+    const string Unsubmitted = "The writer reported done, but its session ended without calling hand_back, so nothing was submitted. "
+        + "Its commits stay in the task's checkout. Staff the task again to submit them.";
 
     static Message CheckingTask(BoardItem task, string builder) => new(Checking, task.Id)
     {

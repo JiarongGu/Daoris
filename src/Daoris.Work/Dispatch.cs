@@ -22,7 +22,7 @@ public sealed partial class WorkService
     static string Checkout(BoardItem task) => FormattableString.Invariant($"{task.Id}-{task.Claim}");
 
     public static string StartBrief(BoardItem task) => task.Brief + (task.Delivery == "fix"
-        ? "\n\nFix the failed checks below in this checkout. Commit the fix and report done to submit it again." : "")
+        ? "\n\nFix the failed checks below in this checkout, then submit the fix again." : "")
         + string.Concat(task.Notes.Reverse().Where(n => n.Action == "redirect" ||
             task.Delivery == "fix" && n.Action is null)
         .Select(n => $"\n\n[{n.Author}]\n{n.Text}"));

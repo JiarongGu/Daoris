@@ -908,6 +908,20 @@ public sealed class BoardTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_writer_that_reported_done_but_ended_without_hand_back_leaves_the_reason_on_the_task()
+    {
+        var task = await Open();
+        var id = await Staff(task, "one");
+        await using var writer = await Agent(id);
+        await Ask("status", new { status = "done" }, from: writer);
+        await runtime.SendAdmittedAsync(new SessionFact.Became(id, SessionState.Stopped).ToMessage());
+        await Unheld(task, "ready");
+        var note = (await Ask("status", new { task })).GetProperty("notes")[0];
+        Assert.Equal("service:work", note.GetProperty("author").GetString());
+        Assert.Contains("hand_back", note.GetProperty("text").GetString());
+    }
+
+    [Fact]
     public async Task A_note_admitted_during_the_claim_keeps_its_task_and_author_when_Work_replays_the_close_first()
     {
         var task = await Open();
@@ -1138,6 +1152,7 @@ public sealed class BoardTests : IAsyncLifetime
         var start = await Take(runtime, Start);
         var m = start.Message.Message;
         Assert.Equal(brief, m.Body.Split("\n\nDependency coverage: ")[0]);
+        Assert.Equal(m.Attrs["readOnly"] is null, m.Body.EndsWith("\n\n" + WorkService.Submission, StringComparison.Ordinal));
         Assert.Equal([$"/agent-home/copies/{lease}", role, "lib", lease],
             new[] { "folder", "role", "repository", "lease" }.Select(k => (m.Attrs[k] as Value.Text)?.V));
         return start;

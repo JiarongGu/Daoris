@@ -94,6 +94,9 @@ function WaitFor({ store, row, names = [], choose, existing }: {
   </>;
 }
 
+// A session also has Stop. Name the task so the two read as different acts.
+const steerLabel = (action: string) => action === "stop" ? ui("tasks.stop") : pressLabel(action);
+
 export function TaskActions({ row, store }: { row: Row; store: Store }) {
   const { actions } = store;
   const { id, task } = row;
@@ -142,9 +145,9 @@ export function TaskActions({ row, store }: { row: Row; store: Store }) {
   }}>
     <Box layout="toolbar">{row.acts.map(action => <Button key={action} command={action}
       disabled={actions.busy(id, action)} variant={action === "claim" ? "primary" : "default"}
-      onClick={() => begin(action)}>{pressLabel(action)}</Button>)}</Box>
+      onClick={() => begin(action)}>{steerLabel(action)}</Button>)}</Box>
     {name && <Box layout="panel">
-      <Text tone="strong">{pressLabel(name)} · {row.text}</Text>
+      <Text tone="strong">{steerLabel(name)} · {row.text}</Text>
       {stale ? <Text tone="warning">{ui("tasks.changed")}</Text> : <>
         {steer && <Choice label={ui("tasks.scope")} value={draft.subtree ? "tree" : "single"}
           options={[...steer.single ? ["single"] : [], ...row.children.length ? ["tree"] : []]}

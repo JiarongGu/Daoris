@@ -54,7 +54,6 @@ public sealed partial class WorkService
         var id = ProposalId(review);
         var brief = $"""
             Implement the proposal from retrospective {review.Id} in this repository's documents, rules or backlog.
-            Commit in this task's checkout, report done through status for checks and review, then hand_back.
 
             {proposal}
             """;

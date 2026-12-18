@@ -17,6 +17,9 @@ public sealed partial class WorkService
 
     readonly Dictionary<string, Claim> claims = [];
 
+    public const string Submission = "To submit, commit in this checkout, report done with status, then call hand_back. "
+        + "hand_back ends this session and submits the branch for checks. Nothing is submitted until you call it.";
+
     void BeginClaim(string id, Read read)
     {
         var claim = claims[id] = new(read);
@@ -49,7 +52,8 @@ public sealed partial class WorkService
         if (task.Workspace is not null) attrs = attrs.With("workspace", task.Workspace);
         if (task.Retrospective is not null)
             attrs = attrs.With("readOnly", "true").With("readerDoors", Value.List([Records.RecordService.Name, "status"]));
-        var brief = call.Text + "\n\n" + Delivery.Submission.Dependencies(task.Coverage, task.Affected);
+        var brief = call.Text + "\n\n" + Delivery.Submission.Dependencies(task.Coverage, task.Affected)
+            + (task.Retrospective is null ? "\n\n" + Submission : "");
         return new(Start, task.Id) { Re = task.Claim, Body = brief, Attrs = attrs };
     }
 
