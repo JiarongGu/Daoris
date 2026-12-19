@@ -11,7 +11,7 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
   task that regenerated `docs/decisions/README.md` (or `src/Daoris.Page/src/gen/**`, or `.claude/skills/**`) had it
   reverted on the person's land press, the recheck went red and the task could not land. A generated path takes the
   line's entry, absence included, only when the line changed it since the merge base; a path only the task changed
-  keeps the task's entry.
+  or added keeps the task's entry, even where Git reports a conflict on it.
 - A writer's copy no longer fails when its branch name is already taken. A fresh home restarts its task and claim
   numbers, so a copy's `daoris/{task}-{claim}` could name a branch an earlier home kept, and every set-up of that
   task failed while Work retried. The copy now takes `daoris/{task}-{claim}.2`, `.3` and so on, the first name no

@@ -78,8 +78,8 @@ public sealed partial class CopiesService
         return (fields[0], fields[1..]);
     }
 
-    // Generated text is not merged line by line, so the line's entry stands wherever the line changed it, and wherever Git
-    // reports a conflict. A path only the task changed is the task's: the line has no entry of its own to put against it.
+    // Generated text is not merged line by line, so the line's entry stands wherever the line changed it. A path only the task
+    // changed is the task's, even where Git reports a conflict on it: the line has no entry of its own to put against it.
     Task<string> EntryAsync(string repo, string revision, string path, CancellationToken ct) =>
         programs.Git(repo, ct, "--literal-pathspecs", "ls-tree", "-z", revision, "--", path);
 
@@ -109,12 +109,17 @@ public sealed partial class CopiesService
             p.Equals("daoris.lock", StringComparison.OrdinalIgnoreCase)).ToArray();
         if (config.Length > 0) return new("person", head, commit, "", config, "Configuration needs the person.");
         var overrides = new List<string>();
+        var tasks = new HashSet<string>();
         foreach (var p in changes)
-            if (rules.Records.ContainsKey(p) ||
-                (rules.IsGenerated(p) && (conflicts.Contains(p) || await LineChangedAsync(repo, basis, head, p, ct)))) overrides.Add(p);
+        {
+            if (rules.Records.ContainsKey(p)) overrides.Add(p);
+            else if (!rules.IsGenerated(p)) continue;
+            else if (await LineChangedAsync(repo, basis, head, p, ct)) overrides.Add(p);
+            else if (conflicts.Contains(p)) { overrides.Add(p); tasks.Add(p); }
+        }
         var unresolved = conflicts.Except(overrides).ToList();
         if (overrides.Count > 0 && unresolved.Count == 0)
-            tree = await ResolveAsync(copy, rules, [.. overrides], unresolved, basis, head, commit, tree, ct);
+            tree = await ResolveAsync(copy, rules, [.. overrides], tasks, unresolved, basis, head, commit, tree, ct);
         if (unresolved.Count > 0) return new("unknown", head, commit, "", [.. unresolved], "Merge conflict.");
         if (tree == await Tree(repo, head, ct))
             return new("notLanded", head, commit, tree, [], "Nothing to land.");
@@ -150,7 +155,7 @@ public sealed partial class CopiesService
 
     // Resolve in a private index. Never stage a conflict marker, edit the line
     // or ask Git to guess the identity of a record by its position.
-    async Task<string> ResolveAsync(CopyLease copy, MergeRules rules, string[] paths, List<string> unresolved,
+    async Task<string> ResolveAsync(CopyLease copy, MergeRules rules, string[] paths, HashSet<string> tasks, List<string> unresolved,
         string basis, string head, string commit, string tree, CancellationToken ct)
     {
         var repo = copy.Repository;
@@ -162,7 +167,7 @@ public sealed partial class CopiesService
             await Index("read-tree", tree);
             foreach (var path in paths)
             {
-                var entry = await EntryAsync(repo, head, path, ct);
+                var entry = await EntryAsync(repo, tasks.Contains(path) ? commit : head, path, ct);
                 var parts = entry.Split([' ', '\t'], 4);
                 if (rules.Records.TryGetValue(path, out var column))
                 {
