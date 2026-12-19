@@ -7,6 +7,10 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- A later session on a task now starts with the task's notes, not the brief alone: the brief, its redirections and, in
+  a fix, its findings whole, then the other notes with words, oldest first, the newest within 8000 characters. A line
+  counts the older notes left out, and a newest note over the bound is cut with a mark. The first start is still the
+  brief alone.
 - This repository's declared land command is `node tools/land.ts --push`, so a Delivery landing pushes main as the
   steward's own landing does. `tools/land.ts` accepts one `--push`, anywhere, in the plain and the expected form, and
   still refuses any other extra argument. Builders are told to build and test with `--disable-build-servers` and no

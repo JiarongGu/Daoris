@@ -111,12 +111,16 @@ Put standing repository and role instructions in the [settings block](39-configu
 At start Work sends the task's brief followed by later directions in the order received.
 In a fix it also sends the notes, including Delivery's findings. That is the start brief; splits and
 dependency analysis, at every start and at submission, read it alone, from the task as the board holds it
-when they run, so on a retry after backoff it includes directions that arrived since the call was recorded. A redirection, and in a fix a
+when they run, so a retried start includes directions that arrived since the call was recorded (a retried
+`delivery.prove` resends what was recorded at checking). A redirection, and in a fix a
 note or a finding, that names a mapped surface therefore widens the affected repositories; the notes
 a later start adds beyond the start brief never do. The first start sends the start brief alone. Every start after it, once a session has held the task, sends the start
-brief whole, so no redirection and no fix finding is dropped or cut. Delivery's findings outside a fix
-(a `blocked` or `stale` note) are not in the start brief, since the next staffing resets the task's
-delivery state, so they are carried like any other note, within the bound. They are not always carried
+brief whole, so no redirection is dropped or cut, and no fix finding while the task's delivery state is
+`fix`. Delivery's findings outside a fix (a `blocked` or `stale` note) are not in the next start brief,
+since the next staffing resets the task's delivery state; a fix finding followed by one of them loses
+the state the same way. Such notes are carried like any other note, within the bound, and can be left
+out and counted or cut. Once a later submission returns `fix`, the start brief carries every note
+without an action whole, the old `blocked` or `stale` one included. They are not always carried
 because a finding of an earlier check is history once a later one has run. After the start brief come the task's other notes
 that have words (not redirections, not those the start brief carries, not Work's own staffing and
 retry notes), each with its author, oldest first, the newest kept within 8000 characters. One line
