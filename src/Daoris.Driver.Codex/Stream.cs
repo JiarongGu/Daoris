@@ -18,10 +18,11 @@ public sealed partial class Codec
         "item/plan/delta", "item/fileChange/outputDelta", "item/commandExecution/terminalInteraction",
     ];
 
+    static readonly HashSet<string> RequestMethods =
+        ["item/tool/call", "item/commandExecution/requestApproval", "item/fileChange/requestApproval", "item/tool/requestUserInput"];
+
     void Receive(string method, JsonElement p, string line)
     {
-        // A notice of a kind this codec does not know is recorded and changes nothing, whichever thread or turn it names.
-        if (request is null && !Methods.Contains(method)) throw new JsonException();
         if (p.Optional("threadId") is { } thread && thread != state.Thread) throw new Broken("foreign thread");
         var turnId = method is "turn/started" or "turn/completed" ? p.GetProperty("turn").Name("id") : p.Optional("turnId");
         // A bad snapshot invalidates the baseline. Later replay still belongs to history.
