@@ -17,8 +17,9 @@ Build the brief's slice from its note in `docs/rebuild/`, by the way of working 
 - **The first commit holds the tests alone**, and you quote their failing run in the hand-back; the land tool refuses a
   slice whose first commit touches production. No empty commit. Every commit is `type(scope): what changed` and ends with
   your maker's `Co-Authored-By` line.
-- **Rebase on main before the hand-back**, never merge (the land tool takes no merge commit), and resolve conflicts in
-  your own files. Never push or rewrite main.
+- **Rebase on main before the hand-back**, never merge, and resolve conflicts in your own files: a rebased branch keeps
+  its tests-first commit first and lands without a replay, and a merge commit's default message has no `Co-Authored-By`
+  line, which the land tool refuses. Never push or rewrite main.
 - **Never edit the records** (`TASKS.md`, `docs/task-archive.md`). Take only the decision number the brief reserves.
 - A unit past its ceiling in `tools/units.json` is a signal, never a stop: say in the hand-back which job grew and why no
   existing piece could do it; the steward moves the ceiling in a commit of its own.
