@@ -505,7 +505,7 @@ checkout ends readiness.
 ```
 
 - A generated path takes the line's exact entry, including absence, when the line
-  changed it since the merge base, even when the task did too: generated text is never
+  changed it since the merge base or Git reports it as a conflict, even when the task did too: generated text is never
   merged line by line, and Git may carry a task edit across a rename the line made. A
   path only the task changed keeps the task's entry. When both changed it, the checks
   on the prepared tree say whether the line's entry is stale; a red check goes back to
