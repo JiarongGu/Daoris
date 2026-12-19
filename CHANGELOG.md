@@ -15,6 +15,11 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
   a fresh writer starts in its checkout with the words at the end of its brief, and `land` is not offered meanwhile.
   Before, the redirect only recorded the words, and a second press, `claim`, was needed. A redirect on a working task
   still goes to its writer and helpers, and a task no writer has held keeps the words for its first claim.
+- A `redirect` on a task its last writer left ready (released or stopped), ready to land or with the person now sends
+  it back to work, unless it is paused or its helpers are still settling: a fresh writer starts in its checkout with
+  the words at the end of its brief, and `land` is not offered meanwhile. Before, the redirect only recorded the words,
+  and a second press, `claim`, was needed. A redirect on a working task still goes to its writer and helpers; any
+  other task, in checks, waiting, paused, settling or never held, keeps the words for its next start.
 - A person's `land` press lands a ready task even when the destination's `daoris.json` sets `autoLand` to false:
   `autoLand` now means only "land without a press". The press checks the candidate again and, once its checks pass,
   runs the landing command. Before, it answered and returned the task to ready. The console now names a ready task's hold on its row, as

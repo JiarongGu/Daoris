@@ -96,8 +96,8 @@ public sealed partial class WorkService
         {
             var task = board.After(change);
             var note = task.Notes[0];
-            // A steer that restarts a writer staffs as Resume does. A redirect sends back
-            // a task a builder left unheld: ready to land, with the person, or released.
+            // A steer that restarts a writer staffs as Resume does. A redirect sends back a
+            // claimable task its last writer left ready, ready to land or with the person.
             if (note.Action == "resume" && task.RestartWriter && task.Claimable
                 || note.Action == "redirect" && task.Claimable && task.LastSession is not null)
                 yield return new(Staffing, task.Id) { Re = change.Re, Text = note.Action };
