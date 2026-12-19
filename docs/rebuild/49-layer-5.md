@@ -298,7 +298,8 @@ Follow [Orca](../entries/orca-index.md) on ignored files, identity and removal. 
 ignored directories apart from regenerable output. Skip links and byte-identical files
 in the main checkout. Keep a task-owned copy pending for ignored files at risk, including uncertain
 comparisons, except the files Copies carried in and the ignored files the declared set-up left (recorded by exact
-path as the copy's `Brought` when it is handed out, a folder too large to list as one entry). A consumer's copy (a check, a reading, a proof) is returned whole with
+path as the copy's `Brought` when it is handed out; a folder past the shared listing budget of 5000 files stays one
+entry, so a writer's later file there is not counted). A consumer's copy (a check, a reading, a proof) is returned whole with
 its ignored files, even a repository inside its ignored output (a populated submodule or a
 registration `modules` folder still keeps it pending): nothing in it is anyone's work. The carried files
 are recorded by exact path, so a writer's file beside one in an ignored folder still counts.
