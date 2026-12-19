@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 import { census, loadConfig, run } from "../size-census.ts";
 import { count, run as sleeps } from "../sleeps-census.ts";
 import { blocks, judge, run as duplicates, type Block } from "../duplicates-census.ts";
+import { table } from "../decision-status.ts";
 import { fixture } from "./fixture.ts";
 
 // A scratch git repository with config as its tools/units.json and the files given (a number is that many lines):
@@ -120,4 +121,29 @@ test("a block the list holds passes and one it does not fails; a listed pair tha
 test("comments, blank lines and braces do not make a match", () => {
   const thin = ["/// <summary>A</summary>", "{", ...nine.slice(0, 4), "", "/* a", " * b */", "// c", "});", ...nine.slice(4, 7), "}"].join("\n");
   assert.deepEqual(blocks(listed([], { "src/A/a.cs": thin, "src/A/b.cs": thin })), []);
+});
+
+// Four decisions: D1 cited by a current note, D2 only by a note marked history, D3 marked wanted and D4 given another dated note.
+const decided = (head = "") => `## D0 — A choice (2026-12-01)\n\n${head}**Decision.** The choice.\n`;
+const decisions = () => tree({}, {
+  "docs/decisions/D1.md": decided(),
+  "docs/decisions/D2.md": decided(),
+  "docs/decisions/D3.md": decided("**Wanted, not built (2026-12-19).** Its unit is not rebuilt.\n\n"),
+  "docs/decisions/D4.md": decided("**Not built (2026-12-19).** Its point 2 is not rebuilt.\n\n"),
+  "docs/rebuild/01-current.md": "# One\n\nHolds D1, D3 and D4.\n",
+  "docs/rebuild/02-old.md": "# Two\n\n> **History (2026-12-19).** Its code is not in the solution.\n\nHolds D2.\n",
+});
+const stateOf = (text: string, id: number) => text.split("\n").find((l) => l.startsWith(`| D${id} |`))?.split(" | ")[1];
+
+test("a note marked history under its title is no current document, so a decision only it cites is history", () => {
+  const text = table(decisions());
+  assert.deepEqual([stateOf(text, 1), stateOf(text, 2)], ["live", "history"]);
+  assert.doesNotMatch(text, /rebuild\/02-old/);
+});
+
+test("a decision marked wanted under its title reads wanted, in the legend and the count; one with another dated note keeps its state", () => {
+  const text = table(decisions());
+  assert.deepEqual([stateOf(text, 3), stateOf(text, 4)], ["wanted", "live"]);
+  assert.match(text, /^- \*\*wanted:\*\* /m);
+  assert.match(text, /2 live, 0 superseded, 1 wanted, 1 history\./);
 });
