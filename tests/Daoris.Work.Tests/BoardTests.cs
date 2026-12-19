@@ -655,6 +655,18 @@ public sealed class BoardTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_first_start_stays_the_brief_alone_even_after_notes()
+    {
+        var task = await Open();
+        await Ask("note", new { task, text = "before the first start" });
+        var claim = Ask("claim", new { task });
+        await HandOff(await Take(copies, CopiesService.Take), "one");
+        var start = await Take(runtime, Start);
+        Assert.Equal(Brief, start.Message.Message.Body.Split("\n\nDependency coverage: ")[0]);
+        Assert.NotNull(claim);
+    }
+
+    [Fact]
     public async Task Notes_on_a_later_start_are_bounded_keeping_the_newest_and_the_brief()
     {
         var task = await Open();
@@ -1226,7 +1238,10 @@ public sealed class BoardTests : IAsyncLifetime
     {
         var start = await Take(runtime, Start);
         var m = start.Message.Message;
-        Assert.Equal(brief, m.Body.Split("\n\nDependency coverage: ")[0]);
+        // A later start follows its brief with the task's notes; the first start is held exact by its own test.
+        var head = m.Body.Split("\n\nDependency coverage: ")[0];
+        Assert.StartsWith(brief, head);
+        Assert.True(head == brief || head[brief.Length..].StartsWith("\n\n["), head);
         Assert.Equal(m.Attrs["readOnly"] is null, m.Body.EndsWith("\n\n" + WorkService.Submission, StringComparison.Ordinal));
         Assert.Equal([$"/agent-home/copies/{lease}", role, "lib", lease],
             new[] { "folder", "role", "repository", "lease" }.Select(k => (m.Attrs[k] as Value.Text)?.V));

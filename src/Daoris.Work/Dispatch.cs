@@ -21,11 +21,35 @@ public sealed partial class WorkService
 
     static string Checkout(BoardItem task) => FormattableString.Invariant($"{task.Id}-{task.Claim}");
 
+    // The notes a later start carries are the newest that fit, so a long history cannot crowd out the brief.
+    const int NotesBound = 8000;
+
     public static string StartBrief(BoardItem task) => task.Brief + (task.Delivery == "fix"
         ? "\n\nFix the failed checks below in this checkout, then submit the fix again." : "")
-        + string.Concat(task.Notes.Reverse().Where(n => n.Action == "redirect" ||
+        + (task.Delivery != "fix" && task.LastSession is not null ? LaterNotes(task)
+        : string.Concat(task.Notes.Reverse().Where(n => n.Action == "redirect" ||
             task.Delivery == "fix" && n.Action is null)
-        .Select(n => $"\n\n[{n.Author}]\n{n.Text}"));
+        .Select(n => $"\n\n[{n.Author}]\n{n.Text}")));
+
+    static string LaterNotes(BoardItem task)
+    {
+        var kept = new List<string>();
+        var size = 0;
+        // A pause, resume or stop with no words says nothing to the next holder.
+        foreach (var n in task.Notes.Where(n => !string.IsNullOrWhiteSpace(n.Text)))
+        {
+            var text = $"\n\n[{n.Author}]\n{n.Text}";
+            if (size + text.Length > NotesBound)
+            {
+                if (kept.Count == 0) kept.Add(text[..NotesBound]);
+                break;
+            }
+            kept.Add(text);
+            size += text.Length;
+        }
+        kept.Reverse();
+        return string.Concat(kept);
+    }
 
     // Only Work replays leases and calls. A retry takes its brief from the
     // public task at that point in the record, including intervening notes.
