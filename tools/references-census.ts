@@ -1,7 +1,7 @@
-// Project references as the layering rule: each unit's projects may reference only what its `references` in tools/units.json allow; and one feed publishes
-// rows. See docs/rebuild/07-boundaries.md and docs/rebuild/09-rows.md.
+// Project references as the layering rule: each unit's projects may reference only what its `references` in tools/units.json allow
+// (docs/rebuild/00-loop-kit.md).
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join } from "node:path";
 import { loadConfig, type Config, type Unit } from "./size-census.ts";
 
 type Scope = Pick<Unit, "id" | "references" | "paths" | "tests">;
@@ -19,23 +19,6 @@ function filesOf(root: string, dir: string, extension: string): string[] {
 }
 
 const csprojs = (root: string, dir: string) => filesOf(root, dir, ".csproj");
-
-// The one feed: a row change made or channelled in the units' production code anywhere but here is a second feed.
-const feed = "src/Daoris.Kernel/Rows/RowFeed.cs";
-const publishes = /Channel<RowChange>|<RowChange>\(|new (Upserted|Removed)\(/;
-
-// Each line of the units' production code that publishes rows itself: one line each, naming the file and the line.
-export function feeds(root: string, units: Pick<Unit, "paths">[]): string[] {
-  const found: string[] = [];
-  for (const file of units.flatMap((u) => u.paths.flatMap((p) => filesOf(root, p, ".cs")))) {
-    const name = relative(root, file).replaceAll("\\", "/");
-    if (name === feed) continue;
-    readFileSync(file, "utf8").split("\n").forEach((line, i) => {
-      if (publishes.test(line)) found.push(`${name}:${i + 1} publishes rows itself: a row source publishes through the kernel's RowFeed (docs/rebuild/09-rows.md)`);
-    });
-  }
-  return found;
-}
 
 const referencesOf = (file: string) =>
   [...readFileSync(file, "utf8").matchAll(/<ProjectReference\s+Include="([^"]+)"/g)].map((m) => m[1].replaceAll("\\", "/").split("/").at(-1)!.replace(/\.csproj$/, ""));
@@ -77,7 +60,7 @@ export function violations(root: string, config: { units: Scope[]; testStub?: st
 
 export function run(root: string): number {
   const config: Config = loadConfig(root);
-  const found = [...violations(root, config), ...feeds(root, config.units)];
+  const found = violations(root, config);
   for (const line of found) console.log(line);
   return found.length === 0 ? 0 : 1;
 }

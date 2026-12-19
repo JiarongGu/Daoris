@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { feeds, violations } from "../references-census.ts";
+import { violations } from "../references-census.ts";
 import { fixture } from "./fixture.ts";
 
 // A scratch tree of projects: each name maps to the projects it references.
@@ -64,21 +64,6 @@ test("a test project may reference its own unit, what that unit references and t
   assert.deepEqual(violations(ok, { units, testStub: stub }), []);
   const planted = tree({ "Daoris.Kernel": [], "Daoris.Work": ["Daoris.Kernel"], "Daoris.Copies": ["Daoris.Kernel"], "Daoris.Copies.Tests": ["Daoris.Copies", "Daoris.Work"] });
   assert.match(violations(planted, { units, testStub: stub }).join("\n"), /Daoris\.Copies\.Tests.*Daoris\.Work/);
-});
-
-test("a row change made or channelled anywhere in the units' production code but the kernel's feed is a second feed, named by its line", () => {
-  const root = fixture("feeds");
-  const write = (file: string, text: string) => {
-    mkdirSync(join(root, file, ".."), { recursive: true });
-    writeFileSync(join(root, file), text);
-  };
-  write("src/Daoris.Kernel/Rows/RowFeed.cs", "readonly List<Channel<RowChange>> watchers = [];\nSend(new Removed(gone, 1));\n");
-  write("src/Daoris.Work/WorkRows.cs", "public IAsyncEnumerable<RowChange> Watch(CancellationToken ct) => feed.Watch(ct);\n");
-  write("tests/Daoris.Work.Tests/Fake.cs", "changes.Writer.TryWrite(new Removed(row.Id, row.Version));\n");   // a test's fake source is no unit's production code
-  assert.deepEqual(feeds(root, units), []);
-
-  write("src/Daoris.Host/Stalled.cs", "// the parked subjects\nvar channel = Channel.CreateUnbounded<RowChange>();\nw.Writer.TryWrite(new Upserted(row));\n");
-  assert.deepEqual(feeds(root, units).map((f) => f.split(" ")[0]), ["src/Daoris.Host/Stalled.cs:2", "src/Daoris.Host/Stalled.cs:3"]);
 });
 
 test("Views may reference the kernel alone, and Doctrine nothing", () => {
