@@ -289,7 +289,7 @@ registration at the next save. Create each
 `refs/daoris/saves/<id>/<save>` only if absent and verify its commit. The first parent
 keeps the tip and a second keeps a distinct staged tree. Pin a moved clean tip directly.
 Even a clean status needs a check for nested repositories and submodules (a consumer's
-copy skips only the scan for repositories inside its ignored output). An incomplete
+copy skips the scan for repositories anywhere in its checkout; its submodules still count). An incomplete
 scan, unresolved conflict or uncertain identity leaves the copy pending. Keep cleanup
 pending if the registration contains a `modules` directory. It can hold commits outside
 the save even after the submodule is deinitialized.
@@ -297,8 +297,8 @@ the save even after the submodule is deinitialized.
 Follow [Orca](../entries/orca-index.md) on ignored files, identity and removal. Expand
 ignored directories apart from regenerable output. Skip links and byte-identical files
 in the main checkout. Keep a task-owned copy pending for ignored files at risk, including uncertain
-comparisons, except the files Copies carried in and the ignored paths the declared set-up left (recorded as the
-copy's `Brought` when it is handed out). A consumer's copy (a check, a reading, a proof) is returned whole with
+comparisons, except the files Copies carried in and the ignored files the declared set-up left (recorded by exact
+path as the copy's `Brought` when it is handed out, a folder too large to list as one entry). A consumer's copy (a check, a reading, a proof) is returned whole with
 its ignored files, even a repository inside its ignored output (a populated submodule or a
 registration `modules` folder still keeps it pending): nothing in it is anyone's work. The carried files
 are recorded by exact path, so a writer's file beside one in an ignored folder still counts.

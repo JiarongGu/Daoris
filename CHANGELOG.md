@@ -24,6 +24,8 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
   or added keeps the task's entry, even where Git reports a conflict on it.
 - Copies now returns a check or reading copy. Before, the save refused any checkout holding ignored files, so every
   consumer copy (its build output, and the files Copies carried in) stayed with its cleanup pending; in S4's first run
+- Copies now returns a check or reading copy. Before, the save refused a checkout holding ignored files at risk, and every
+  consumer copy's build output and the files Copies carried in counted, so its cleanup stayed pending; in S4's first run
   21 copies held 11.9 GB against the 10 GB budget and every new copy was refused, and a host restart freed nothing. A
   consumer's copy is now returned whole. A task's copy still stays pending for an ignored file its writer made, but
   not for the files Copies carried in or the set-up made. Record state gains `Brought` on a copy's hand-out.
