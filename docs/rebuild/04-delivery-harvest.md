@@ -1,5 +1,7 @@
 # Delivery harvest
 
+> **History (2026-12-19).** A lesson recorded from the old Delivery code, which is not in the solution. Current truth: [note 49](49-layer-5.md#delivery).
+
 ## What the reader needs to know (READERWORDS1)
 
 At M1.5 the checks had passed, but the reader received only the patch and the repository brief. Unable to rerun

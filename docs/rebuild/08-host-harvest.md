@@ -1,5 +1,7 @@
 # Host harvest
 
+> **History (2026-12-19).** A flaky-test record from the old Host, whose test is not in the solution. Current truth: [note 46](46-thin-window.md).
+
 ## Reading rows after a crash (HOSTROWSFLAKE1)
 
 On 2026-12-01 `A_host_killed_in_the_middle_of_a_run…` timed out once under the full solution's load.

@@ -1,5 +1,7 @@
 # Wave 4b: the window (D7)
 
+> **History (2026-12-19).** The previous desktop and its React surface, which are not in the solution. Current truth: [note 46](46-thin-window.md) and [note 51](51-surface.md).
+
 This note records the previous desktop. [Note 46](46-thin-window.md) describes the rebuilt
 Views, Host and page contract. The desktop and React surface here are outside the solution.
 

@@ -1,5 +1,7 @@
 # Checks: a run waits on requests, and a check is one (kernel route, slice 5)
 
+> **History (2026-12-19).** The old design of a check as one bus request, whose code is not in the solution. Current truth: [note 49](49-layer-5.md#delivery).
+
 Read at 1ef1197; nothing built or run. Purpose: a declared check and a reading are both checks of a result. Each is one
 bus `Request` of kind `check`, bound to what it judged, and its `Reply` is the verdict. The file, the code and the window
 say Check (检查); "gate" is left meaning the permission gate alone (two `Gate` types exist today: Access's and

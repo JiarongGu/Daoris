@@ -1,5 +1,7 @@
 # Acts: the act is data, matching is Access's (design 46, slice 1)
 
+> **History (2026-12-19).** The old act-as-data and command matcher slice, whose code is not in the solution. Current truth: [note 36](36-microkernel.md) and [note 41](41-runtime.md).
+
 Purpose: what a session asks the gate to judge was a `Call` whose command parts were predicates captured over the asker's
 copy. A decision made of closures cannot be recorded, shared with the dispatcher that will route acts, or tested by a
 table. Slice 1 makes the act data; it changes no decision. It lands in three branches: 1a the act and its matcher (built),

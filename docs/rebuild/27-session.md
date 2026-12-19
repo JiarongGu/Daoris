@@ -1,5 +1,7 @@
 # Session: the session is the task (kernel route, slice 6)
 
+> **History (2026-12-19).** The old design of one id per piece of work, whose code is not in the solution. Current truth: [note 41](41-runtime.md).
+
 Read at 34e9130; nothing built or run. Purpose: one piece of work is one record with one id. Today it is an ask, a
 quest, a line and a run, whose ids are one string spelled three ways: a line's id is its quest's (`Lines/Lines.cs:127`,
 `:188`), its branch is too (`:179`), and a run's is a hash of it (`Delivery/Delivery.cs:94`).

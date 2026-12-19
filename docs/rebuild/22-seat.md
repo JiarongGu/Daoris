@@ -1,5 +1,7 @@
 # One seat: a role at a place, and who may fill it (kernel route, slice 2)
 
+> **History (2026-12-19).** The old seat record and its rename map over deleted records, whose code is not in the solution. Current truth: [note 39](39-configuration.md).
+
 A seat is `Seat(Role, Place, Agent, Account, Model, Effort, Mode)`: a role at a place and who fills it. Casting grew eight records for it: `Holder`
 (Work), `CastRow` (the file's row), `Casted` (the filler alone), `Seated` (a place and a filler), `CastSeat` (own and wider rows), `CastOffer`,
 `MachineCasting` (the machine's assistant form) and `DeskSeat` (the assistant's turn). They carry the same four to seven fields; each only

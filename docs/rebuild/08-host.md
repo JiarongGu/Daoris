@@ -1,5 +1,7 @@
 # Wave 4a, slice 1: the Host
 
+> **History (2026-12-19).** The old Host, the previous executable, whose code is not in the solution. Current truth: [note 46](46-thin-window.md#opening-and-quitting).
+
 Historical design of the previous executable. [Note 46](46-thin-window.md#opening-and-quitting)
 describes the current Host, lock, record and lifetime. [Note 51](51-surface.md#3-console)
 describes the current console entry.

@@ -2,6 +2,8 @@
 
 # Brainstorm `uiux-window`
 
+> **History (2026-12-19).** The window design pass of 2026-11-19, a record of reasons for a window that is not in the solution. Current truth: [note 46](46-thin-window.md) and [note 51](51-surface.md).
+
 > # Daoris's window: the purpose
 > 
 > - **What it is for, and who uses it.** A desktop application that runs a small software company of AI coding agents for

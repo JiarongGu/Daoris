@@ -1,5 +1,7 @@
 # Wave 4a, slices 2 to 4: real agents, permissions through the one ruler, the role-holder runner
 
+> **History (2026-12-19).** The M1.5 real-agent slices (real build, permissions, role-holder runner), whose code is not in the solution. Current truth: [note 41](41-runtime.md), [note 42](42-claude-driver.md) and [note 52](52-real-run.md).
+
 These three slices, with the Host (`08-host.md`), reach M1.5: a real ask on this repository lands through the product,
 headless. Tests first by shape in each (the land tool enforces it).
 

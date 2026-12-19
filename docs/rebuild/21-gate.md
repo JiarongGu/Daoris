@@ -1,5 +1,7 @@
 # The gate's words and its ledger
 
+> **History (2026-12-19).** The old gate words and ledger of the removed Access unit, whose code is not in the solution. Current truth: [note 36](36-microkernel.md) and [note 39](39-configuration.md).
+
 Slice 1 of the kernel route: Daoris is run as an operating system. A session is a process, one gate decides every outward act
 IAM-style, and root is root. This slice gives Access the route's words and the gate its ledger. It touches only Access, Work's settings and
 the callers' type names, and adds one refusal at each enforcement point: a deny is refused with no question, and root's press never meets it.

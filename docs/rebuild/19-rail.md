@@ -1,5 +1,7 @@
 # The right panel: panes picked by tabs (window slice 17, redrawn by slices 6 and 8 of the window redesign)
 
+> **History (2026-12-19).** The old right panel of the previous window, which is not in the solution. Current truth: [note 51](51-surface.md).
+
 The right region is the panel, as in Claude Desktop: one pane at a time, picked by tabs at its head, each tab with a figure and a dot (`14-window-design.md`).
 The assistant is the session the owner opens (`17-assistant.md`), so the panel holds nothing else: no assistant tab, `region/assistant`, `assistant.tsx` or
 Ctrl+Alt+I. The eight cards (Environment, Agents, Progress, Changes, Acts, Calls, Context, MCP, Usage) stacked in a column with a detail over them and a Back

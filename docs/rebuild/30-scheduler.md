@@ -2,6 +2,8 @@ Read at c02c183.
 
 # Scheduler: what may run now (kernel route, slice 8)
 
+> **History (2026-12-19).** The old scheduler, whose code is not in the solution. Current truth: [note 50](50-admission.md).
+
 Nothing built or run when this was written. Purpose: one place decides whether a piece of Daoris's work starts now or waits,
 from what the machine reads now and what that work took the last time it ran. Today three fixed numbers and four file
 queues decide it, an agent session is never asked about at all, and nothing reads the machine.

@@ -1,5 +1,7 @@
 # Wave 3: unit 6 (Work and authority)
 
+> **History (2026-12-19).** The old Work and authority unit, whose code is not in the solution. Current truth: [note 49](49-layer-5.md#work) and [note 39](39-configuration.md).
+
 Historical design. [Layer 5, slice 6](49-layer-5.md#work) replaced this program with Work's board.
 
 Purpose: keep what root asked and what it became, decide by one policy whether an act needs a yes and whose, ask

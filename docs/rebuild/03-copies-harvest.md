@@ -1,5 +1,7 @@
 # Harvest sheet, unit 3 Copies (old product at 3b3378f7a6). Cites: R: = local/reference/ path; FL = docs/FIX-LOG.md id; Dnnn = docs/decisions
 
+> **History (2026-12-19).** The facts read out of the old Copies code; that code is not in the solution. Current truth: [note 49](49-layer-5.md#copies); facts found only here stay here.
+
 ## Git on Windows
 - Every git call carries `-c core.longpaths=true` on its own command line (a tree's prefix is longer than the root's; without it files past 260 chars read as deleted or "Filename too long"). R:src/Daoris.Desktop/Daoris.Desktop.Driver/Workplace/GitRuns.cs:40-43
 - A session's agent git needs the same via the environment (GIT_CONFIG_COUNT scope), always, no pre-read of the person's config (that read cost a git start per start). FL "2026-11-?? long paths" lines 2942-2957 (Spawning.Shell, GitLongPaths.Hand)

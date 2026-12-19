@@ -1,5 +1,7 @@
 # Wave 4b: setting a repository up (window slice 12)
 
+> **History (2026-12-19).** The old set-up editor slice of the previous window, which is not in the solution. Current truth: [note 39](39-configuration.md) and [note 49](49-layer-5.md).
+
 Root adds a repository in Settings, Repositories and makes it ready for work without editing a file by hand: the choices, the
 plan, then Apply, each step with its outcome, each setting on the thing it is about. The behaviour and the words come from
 the earlier window's set-up (choices, a review, Apply with each step's outcome, a value's source with its *Clear*); its

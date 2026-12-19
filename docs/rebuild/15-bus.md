@@ -1,5 +1,7 @@
 # The bus, plugins and agents' talk
 
+> **History (2026-12-19).** The old bus, plugins and agents-talk design, whose code is not in the solution. Current truth: [note 40](40-bus.md) for the bus and [note 49](49-layer-5.md) for plugins; agents talk has no current note.
+
 Purpose: one mechanism by which a fact wakes the work it makes due, an obligation always ends, a plugin extends the product
 from outside the Host, and agents ask one another, every producer an actor the core minted (D5). Designed from the old
 designs (D64 and its siblings, FOUNDATION1, the event hook and channel designs, the fabric events, co-working, the

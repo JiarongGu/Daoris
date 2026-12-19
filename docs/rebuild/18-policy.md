@@ -1,5 +1,7 @@
 # One policy, in IAM's words
 
+> **History (2026-12-19).** The old Access unit as one policy in IAM words, removed on 2026-12-15; its code is not in the solution. Current truth: [note 36](36-microkernel.md) and [note 39](39-configuration.md).
+
 > The Access unit was removed on 2026-12-15 at the end of layer 3. Git history keeps its code and tests.
 
 Root, 2026-12-03: what Daoris built is attribute-based access control (ABAC), in the shape of AWS IAM. Root is

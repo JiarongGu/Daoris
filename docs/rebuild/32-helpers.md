@@ -2,6 +2,8 @@ Read at 3c52428.
 
 # Helpers: a helper is the session (kernel route, slice 10)
 
+> **History (2026-12-19).** The old design of a helper as the session, over adapters that are not in the solution. Current truth: [note 39](39-configuration.md).
+
 Purpose: a sub-agent that an agent starts (Claude Code's Agent/Task tool, Codex's `spawnAgent`) is the session. It acts
 with the session's permissions, nothing is narrowed for it and nothing is decided by who opened it. Where the agent's
 messages name the opener, Daoris records it for tracing only (owner, 2026-12-04).

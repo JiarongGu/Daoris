@@ -1,5 +1,7 @@
 # Part: one request, proved on the builder's ask to another repository (kernel route, slice 3)
 
+> **History (2026-12-19).** The old design for a request carried to another repository, whose code is not in the solution. Current truth: [note 49](49-layer-5.md); `ROADMAP.md` for the need.
+
 Purpose: a builder that needs work in another repository asks for it and is told how it ended. Today its `quest` tool
 publishes a quest and forgets it (`Lines/Asking.cs`): nothing comes back. This slice carries the ask on the bus's one
 `Request` and one `Reply`, with no record or port of its own for it. It is the trial of the route (`comparison.md`

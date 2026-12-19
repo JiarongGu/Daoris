@@ -1,5 +1,7 @@
 # Wave 3: unit 5 (Lines)
 
+> **History (2026-12-19).** The old Lines (later Sessions) unit, removed on 2026-12-15; its code is not in the solution. Current truth: [note 41](41-runtime.md) for sessions and [note 49](49-layer-5.md) for the work flow.
+
 > The Sessions unit (formerly Lines) was removed on 2026-12-15 at the end of layer 3. Git history keeps its code and tests.
 
 Purpose: carry one quest's work across agent sessions (parts): start the builder on the session's own copy, hand it what it must

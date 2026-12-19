@@ -1,5 +1,7 @@
 # Harvest sheet, unit 5 Lines (facts from the old Loop, Course, Participants and Context; cited, in our words)
 
+> **History (2026-12-19).** The facts read out of the old Lines code; that code is not in the solution. Current truth: [note 41](41-runtime.md), [note 44](44-limits.md) and [note 45](45-codex-driver.md); facts found only here stay here.
+
 Citations: CC = reference:docs/areas/conversations-and-context.md (rule n, lines 98-216 hold rules 1-29, 217-260 the brief and start rules); DR = reference:docs/areas/driving.md (line); FL = docs/FIX-LOG.md (line); Dnnn = docs/decisions. Code: reference:src/Daoris.Desktop/Daoris.Desktop.Driver/Course/Domain/LineCourse.Decide.cs, LimitCourse.cs.
 
 ## The line and its parts

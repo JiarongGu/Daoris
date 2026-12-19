@@ -1,5 +1,7 @@
 # Window harvest
 
+> **History (2026-12-19).** A lesson recorded from the previous window, whose code is not in the solution. Current truth: [note 46](46-thin-window.md).
+
 ## Linking a session to its delivery run (RUNJOIN1)
 
 The session panel in Views found a line's delivery run by matching the run's title to the line's quest id.

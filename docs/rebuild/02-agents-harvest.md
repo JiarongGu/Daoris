@@ -1,4 +1,7 @@
 # Harvest sheet: unit 2, Agents (facts the old code holds; read at commit 184be7b30c, 2026-12-01)
+
+> **History (2026-12-19).** The facts read out of the old Agents code for the makers; that code is not in the solution. Current truth: [note 42](42-claude-driver.md) and [note 45](45-codex-driver.md); facts found only here stay here until a driver note takes them.
+
 Paths: A = docs/areas/agents-and-harnesses.md (rule no.), P = src/Daoris.Desktop/Daoris.Desktop.Driver/Agents/Providers, T = .../Agents/Transports, F = docs/FIX-LOG.md. Recorded sentences carry a date and an agent version; keep that habit.
 
 ## Providers and their doors

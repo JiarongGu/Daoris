@@ -1,5 +1,7 @@
 # Harvest: unit 6, Work and authority (read for the builders; they never read the old code)
 
+> **History (2026-12-19).** The settled rules and recorded failures read out of the old Work code, which is not in the solution. Current truth: [note 49](49-layer-5.md#work); facts found only here stay here.
+
 Sources: `ref:` = reference area path:line; Dnnn = docs/decisions; FIX ids = docs/FIX-LOG.md. Old rules = old product, restate not copy.
 
 ## A. The risk policy (settled)

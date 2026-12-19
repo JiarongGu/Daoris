@@ -1,5 +1,7 @@
 # The whole-product pass at M1 (2026-12-01, read at a70f7cd)
 
+> **History (2026-12-19).** The whole-product review at milestone M1, a dated record of a product whose code is not in the solution. Current truth: `ROADMAP.md`.
+
 Census: 21,853 lines. Pilot to M1 took about 17 wall hours and 45 commits.
 
 ## 1. What M1 proves, and what it does not

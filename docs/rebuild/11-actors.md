@@ -1,5 +1,7 @@
 # Wave 4a, slice: actors (D5)
 
+> **History (2026-12-19).** The old actors slice (D5) over units whose code is not in the solution. Current truth: [note 36](36-microkernel.md).
+
 Purpose: one way to say who acted. Every actor (root, an agent's session, a role's holder) is minted by the core and known
 by the channel the core opened to it; no press, tool call, argument or word selects it. Work's `Door` and its lineage-by-caller,
 the Host's agents' pipe, its stdio connector and every per-door refusal are gone. The production lines of kernel, agents, lines,

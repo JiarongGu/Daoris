@@ -2,6 +2,8 @@
 
 # Brainstorm `workflow-1130`
 
+> **History (2026-12-19).** The design pass that preceded the old Delivery note, a record of reasons for a design whose code is not in the solution. Current truth: [note 49](49-layer-5.md#delivery).
+
 > Design, from purpose alone, the smallest delivery workflow for one piece of work in a desktop app where AI coding agents build software for one owner and review each other.
 > 
 > Purpose: a piece of work (a quest) goes from an agent taking it to its change being on the repository's main line, with the owner asked only what the risk policy makes theirs. On the way: the work is built in its own working copy; it is proved by checks (tests, censuses) and read by a second agent of another model family; it lands only when both pass on the same content; whether it landed is a hard fact code proves (the content is on the line), never an agent's word; afterwards the working copy is saved and returned for reuse; at every moment the run says what it waits on and since when.

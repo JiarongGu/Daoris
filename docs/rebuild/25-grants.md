@@ -1,5 +1,7 @@
 # Grants: no root, no guest, only the permission and the right to hand it on (D13)
 
+> **History (2026-12-19).** The old grants design (D13) over the removed Access unit, whose code is not in the solution. Current truth: [note 36](36-microkernel.md) and [note 39](39-configuration.md).
+
 Root’s rule: there is no root or guest, only whether you have the permission and whether you may hand it on. Daoris is ABAC in IAM's shape
 (`21-gate.md`): this slice turns every "is this root?" into "does the caller hold this act?", decided by the Gate, and lets a rule give a role the act
 `grant`, which hands acts on within a boundary.

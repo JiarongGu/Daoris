@@ -2,6 +2,8 @@ Read at b8c6344.
 
 # Parking: a waiting session holds no process (kernel route, slice 9)
 
+> **History (2026-12-19).** The old design of parking a waiting session, whose code is not in the solution. Current truth: [note 41](41-runtime.md).
+
 Purpose: a session whose builder has nothing to do holds no agent process and no
 place of the machine. Today a part stays open and idle from its turn's end until the next word, for the session's whole
 life: it keeps its memory while its own commit's checks ask for memory, it switches off "nothing held admits" for every

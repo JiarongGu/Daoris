@@ -1,5 +1,7 @@
 # Wave 4a, slice 0: two boundaries corrected before anything builds on them
 
+> **History (2026-12-19).** Two boundaries corrected in wave 4a between units and a kernel port that are no longer in the solution (the reference census it describes is still run by `tools/references-census.ts`). Current truth: [note 36](36-microkernel.md) and [note 00](00-loop-kit.md).
+
 The whole-product pass at M1 (`m1-pass.md`) found two boundaries that would cost more later. Both are refactors: no
 behaviour changes, every existing test keeps passing, and the units end smaller or equal.
 

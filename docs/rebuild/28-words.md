@@ -1,5 +1,7 @@
 # Words: root’s words become sessions one way (kernel route, slice 7)
 
+> **History (2026-12-19).** The old design of the person's words becoming sessions, whose code is not in the solution. Current truth: [note 49](49-layer-5.md); `ROADMAP.md` for the need.
+
 Read at fd262d3; nothing built or run. Purpose: root’s words reach work by one door with no model in it. Said at a
 repository, they open a builder's session there. Said anywhere else, they go to the assistant, a role like any other,
 whose asking a repository and whose `configure` the gate decides. Today a second door stands between: an `intake` role's agent reads the

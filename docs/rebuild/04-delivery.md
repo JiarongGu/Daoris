@@ -1,5 +1,7 @@
 # Wave 3: unit 4 (Delivery)
 
+> **History (2026-12-19).** The old Delivery loop, whose code is not in the solution. Current truth: [note 49](49-layer-5.md#delivery).
+
 Purpose: take one piece of work from its first commit to on the line, Prove, Land, with root asked only what the
 risk policy makes theirs, and say at every moment what the run waits on, since when, and until when. Ceiling: 12,000 /
 9,000 lines; tests at most 0.7 of production. Builders read this note and `04-delivery-pass.md` (the design pass, a record

@@ -2,6 +2,8 @@ Read at 6868b96.
 
 # Lifetimes: how long a permission lasts (kernel route, after slice 7)
 
+> **History (2026-12-19).** The old design of how long a permission lasts (D15), which was never built into the solution. Current truth: [note 36](36-microkernel.md) and [note 39](39-configuration.md).
+
 Nothing built or run when this was written. Purpose: root's card answers a permission ask once, for this session, for a
 time, or always, and that is the whole of it. A lifetime is two attributes of a rule (`Until`, `Session`), read at the
 act by the one filter the gate already walks behind. Nothing outside the gate asks how long anything lasts, and no

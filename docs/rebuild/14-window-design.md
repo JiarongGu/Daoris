@@ -1,5 +1,7 @@
 # Wave 4b: the window's design (D10)
 
+> **History (2026-12-19).** The design of the previous window, whose places and slices are not in the solution. Current truth: [note 46](46-thin-window.md) and [note 51](51-surface.md).
+
 The design the window is built to, from the purpose and from the earlier window's good parts (ported, not redrawn).
 Written by the designer (Fable) on 2026-12-01; the steward's choices on its open questions are in D10. Each slice of
 `13-window.md` builds a part of this; when a slice lands, the parts it built are stated there in the present tense.

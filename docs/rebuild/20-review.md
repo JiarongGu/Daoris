@@ -1,5 +1,7 @@
 # One rule of separation: a session never checks or reviews its own work (D12)
 
+> **History (2026-12-19).** The old rule of separation between a session and its review, written over code that is not in the solution (D12 stands by its own text). Current truth: [note 49](49-layer-5.md#delivery).
+
 Root, 2026-12-03, described Daoris as an organisation, with separation of duties and IAM authorisation, and then reshaped the rule: there is no
 lineage and no vendor. The base is one Daoris **session** with its context, behind one interface that can be handed over to another agent; a hand-over keeps
 the session. The session belongs to the one doing the work. Separation of duties is just this: neither a check nor a review is ever answered from a session

@@ -1,5 +1,7 @@
 # Asks: one way for a line to ask (kernel route, slice 4)
 
+> **History (2026-12-19).** The old single way for a line to ask, whose code is not in the solution. Current truth: [note 40](40-bus.md) and [note 41](41-runtime.md).
+
 Purpose: a line asks others in two ways today. A builder's permission ask and its `ask` go through Work's question
 (`IWork.AskAsync`, `IWork.PutAsync`); the line's own asks (a stall, a failed place, a provider that kept failing, a builder's
 `say`) go through a second port, `ISupervision`, which Work answers by wrapping the same question again

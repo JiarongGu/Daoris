@@ -1,5 +1,7 @@
 # The core and Hal: design 52's route, slice by slice
 
+> **History (2026-12-19).** The route of 2026-12-08 that cut the core from Hal over units that are not in the solution; D21 made it history. Current truth: [note 37](37-platform.md), [note 38](38-hal-service.md) and `ROADMAP.md`.
+
 Purpose: the owner, 12-08: the core pulled out on its own, the onion as agreed. The kernel held the system layer beside
 the core (processes, Win32 job objects, machine readings, program resolution), so every OS unit's test started real
 processes, and nothing stopped platform code coming back. Design 52 re-cuts the core: ports at the funnels every effect
