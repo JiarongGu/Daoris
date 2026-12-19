@@ -28,7 +28,7 @@ public sealed class CopiesTests : IAsyncLifetime
     static readonly Dictionary<string, string> Handed = new() { ["PATH"] = "/tools", ["USERPROFILE"] = "/profile", ["LOCALAPPDATA"] = "/profile/local" };
     readonly Dictionary<string, string> branches = [];
     readonly Dictionary<string, string> saves = [];
-    string ignored = "";
+    string ignored = "", declared = "settings";
     bool dirty, conflict, lostSave;
     Func<FilePath, Task>? duringSetup;
     Func<Task>? beforeMove;
@@ -651,7 +651,7 @@ public sealed class CopiesTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_consumer_copy_is_returned_whole_with_its_ignored_output_and_carried_files_when_its_consumer_ends()
+    public async Task A_consumer_copy_is_returned_whole_with_its_ignored_output_and_carried_files_when_it_is_given_back()
     {
         await Write("/work/settings", "carried");
         ignored = "settings\0";
@@ -699,14 +699,35 @@ public sealed class CopiesTests : IAsyncLifetime
         await Close();
         await Open(work: true);
         await Write("/work/settings", "carried");
-        ignored = "settings\0bin/\0";
+        ignored = "settings\0";
+        duringSetup = async path =>
+        {
+            ignored = "settings\0bin/\0";
+            files.CreateFolder(path / "bin");
+            await Write((path / "bin/out").Text, "set-up output");
+        };
         var copy = await Take();
-        files.CreateFolder(FilePath.Parse(copy.Path + "/bin"));
-        await Write(copy.Path + "/bin/out", "set-up output");
         await Write(copy.Path + "/settings", "changed since");
         var result = await Give(copy);
         Assert.Null(result.Pending);
         Assert.Null(await files.StatAsync(FilePath.Parse(copy.Path)));
+    }
+
+    [Fact]
+    public async Task A_carried_file_in_an_ignored_folder_does_not_hide_the_writers_files_there()
+    {
+        await Close();
+        await Open(work: true);
+        declared = "cfg/settings";
+        files.CreateFolder(FilePath.Parse("/work/cfg"));
+        await Write("/work/cfg/settings", "carried");
+        ignored = "cfg/\0";
+        var copy = await Take();
+        await Write(copy.Path + "/cfg/mine", "writer's work");
+        var result = await Give(copy);
+        Assert.Contains("Ignored files outside the save", result.Pending);
+        Assert.Equal(["cfg/mine"], result.AtRisk);
+        Assert.NotNull(await files.StatAsync(FilePath.Parse(copy.Path)));
     }
 
     [Fact]
@@ -975,9 +996,9 @@ public sealed class CopiesTests : IAsyncLifetime
             case ["diff", ..]: output = patchText; break;
             case ["ls-tree", ..]: output = "daoris.json"; break;
             case ["show", ..]:
-                output = """{"copies":{"carry":["settings","source","../outside"],"setup":["prepare"]}}""";
+                output = $$$"""{"copies":{"carry":["{{{declared}}}","source","../outside"],"setup":["prepare"]}}""";
                 break;
-            case ["check-ignore", ..]: return args[^1] == "settings" ? 0 : 1;
+            case ["check-ignore", ..]: return args[^1] == declared ? 0 : 1;
             case ["ls-files", ..] when args.Contains("--ignored"):
                 output = ignored;
                 if (beforeMove is not null) await beforeMove();
