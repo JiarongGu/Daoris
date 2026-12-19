@@ -550,8 +550,8 @@
       ],
       "ceiling": {
         "production": 1280,
-        "tests": 1382,
-        "ratio": 1.08
+        "tests": 1400,
+        "ratio": 1.1
       }
     }
   ],
