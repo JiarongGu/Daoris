@@ -192,8 +192,8 @@
         "tests/Daoris.Runtime.Tests/"
       ],
       "ceiling": {
-        "production": 5871,
-        "tests": 7912,
+        "production": 5874,
+        "tests": 7919,
         "ratio": 1.35
       }
     },
@@ -210,8 +210,8 @@
         "tests/Daoris.Driver.Claude.Tests/"
       ],
       "ceiling": {
-        "production": 989,
-        "tests": 1624,
+        "production": 992,
+        "tests": 1632,
         "ratio": 1.65
       }
     },
@@ -265,7 +265,7 @@
         "tests/Daoris.Capture.Tests/"
       ],
       "ceiling": {
-        "production": 1695,
+        "production": 1698,
         "tests": 1083,
         "ratio": 0.64
       }
@@ -373,9 +373,9 @@
         "tests/Daoris.Work.Tests/"
       ],
       "ceiling": {
-        "production": 1667,
-        "tests": 1971,
-        "ratio": 1.19
+        "production": 1676,
+        "tests": 2002,
+        "ratio": 1.20
       }
     },
     {
@@ -508,8 +508,8 @@
       ],
       "tests": [],
       "ceiling": {
-        "production": 7231,
-        "tests": 1776,
+        "production": 7274,
+        "tests": 1789,
         "ratio": 0.25
       }
     },
@@ -549,9 +549,9 @@
         "tools/rebuild/"
       ],
       "ceiling": {
-        "production": 1264,
-        "tests": 1299,
-        "ratio": 1.03
+        "production": 1277,
+        "tests": 1327,
+        "ratio": 1.04
       }
     }
   ],
