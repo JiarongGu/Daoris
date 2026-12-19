@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync, readFileSync } from "node
 import childProcess, { spawnSync } from "node:child_process";
 import { syncBuiltinESMExports } from "node:module";
 import { join } from "node:path";
-import { land } from "../land.ts";
+import { land, parseArgs } from "../land.ts";
 import { check, runWithReceipt, steps } from "../rebuild-checks.ts";
 import { checksVersion, findReceipt, receiptFile, treeOf, writeReceipt } from "../receipt.ts";
 import { fixture } from "./fixture.ts";
@@ -429,4 +429,26 @@ test("a red run, a run that began dirty and a run that changed the tree write no
   none();
   runWithReceipt(tree, () => result(true));
   assert.ok(findReceipt(tree, key(tree)));
+});
+
+test("Delivery's declared command puts --push before the branch and the expected form still lands and pushes", () => {
+  const { main, tree } = scratch();
+  const remote = join(main, "..", "origin.git");
+  git(main, "init", "--bare", "-b", "main", remote);
+  git(main, "remote", "add", "origin", remote);
+  git(main, "push", "origin", "main");
+  commit(tree, "new", "candidate", "change" + trailer);
+  const proof = expected(main, tree);
+  const call = ["--push", "rw/x", "--expected-candidate", proof.candidate, "--expected-tree", proof.tree, "--expected-head", proof.head, "--line", "main"];
+  const parsed = parseArgs(call);
+  assert.ok(!("usage" in parsed));
+  if ("usage" in parsed) return;
+  assert.equal(parsed.push, true);
+  assert.equal(parsed.branch, "rw/x");
+  assert.deepEqual(parsed.expected, proof);
+  assert.ok(land(parsed.branch, { main, expected: parsed.expected, push: parsed.push, checks: ok }).ok);
+  assert.equal(git(remote, "rev-parse", "main"), proof.candidate);
+  assert.ok("usage" in parseArgs([...call, "--extra"]));
+  assert.ok("usage" in parseArgs(["--push", "--push", ...call.slice(1)]));
+  assert.ok("usage" in parseArgs(call.slice(0, 4)));
 });
