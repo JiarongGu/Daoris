@@ -25,7 +25,17 @@ public sealed partial class WorkService
     public static string StartBrief(BoardItem task) => task.Brief + (task.Delivery == "fix" ? FixLine : "")
         + string.Concat(task.Notes.Reverse().Where(n => n.Action == "redirect" ||
             task.Delivery == "fix" && n.Action is null)
-        .Select(n => $"\n\n[{n.Author}]\n{n.Text}"));
+        .Select(n => Render(n)));
+
+    // The one writer of a note into a brief; a room cuts an over-long note at a safe point with a mark.
+    static string Render(Note n, int room = int.MaxValue)
+    {
+        var text = $"\n\n[{n.Author}]\n{n.Text}";
+        if (text.Length <= room) return text;
+        var at = room - Cut.Length;
+        if (char.IsHighSurrogate(text[at - 1])) at--;
+        return text[..at] + Cut;
+    }
 
     const string FixLine = "\n\nFix the failed checks below in this checkout, then submit the fix again.";
 
@@ -33,31 +43,29 @@ public sealed partial class WorkService
     const int NotesBound = 8000;
     const string Cut = "\n[cut: the note goes on]";
 
-    // A start after the first (a session already held the task) carries every note with words, oldest first, within the bound.
-    // A fix start is one, so Delivery's findings, the newest notes, are kept and older history is dropped first.
+    // A start after the first (a session already held the task) sends StartBrief whole, then the other notes with words:
+    // not redirections or what StartBrief carries, not Work's own staffing and retry notes. Oldest first, the newest within the bound.
     static string LaterStartBrief(BoardItem task)
     {
         var kept = new List<string>();
         var size = 0;
-        // A pause, resume or stop with no words says nothing to the next holder.
-        foreach (var n in task.Notes.Where(n => !string.IsNullOrWhiteSpace(n.Text)))
+        var others = task.Notes.Where(n => !string.IsNullOrWhiteSpace(n.Text) && n.Action != "redirect"
+            && !(task.Delivery == "fix" && n.Action is null)
+            && !(n.Author == ServicePrefix + Member.Name && n.Action is null or "staffing")).ToList();
+        foreach (var n in others)
         {
-            var text = $"\n\n[{n.Author}]\n{n.Text}";
+            var text = Render(n);
             if (size + text.Length > NotesBound)
             {
-                if (kept.Count == 0)
-                {
-                    var at = NotesBound - Cut.Length;
-                    if (char.IsHighSurrogate(text[at - 1])) at--;
-                    kept.Add(text[..at] + Cut);
-                }
+                if (kept.Count == 0) kept.Add(Render(n, NotesBound));
                 break;
             }
             kept.Add(text);
             size += text.Length;
         }
+        var left = others.Count - kept.Count;
         kept.Reverse();
-        return task.Brief + (task.Delivery == "fix" ? FixLine : "") + string.Concat(kept);
+        return StartBrief(task) + (left == 0 ? "" : $"\n\n[{left} earlier {(left == 1 ? "note" : "notes")} left out]") + string.Concat(kept);
     }
 
     // Only Work replays leases and calls. A retry takes its brief from the

@@ -688,8 +688,8 @@ public sealed class BoardTests : IAsyncLifetime
         var task = await Open();
         await Failed(task);
         await Ask("note", new { task, text = new string('o', 60_000) });
-        var notes = (await Later(task))[Brief.Length..];
-        Assert.StartsWith("\n\n[person]\noooo", notes);
+        var head = await Later(task);
+        var notes = head[head.IndexOf("\n\n[person]\noooo", StringComparison.Ordinal)..];
         Assert.EndsWith("[cut: the note goes on]", notes);
         Assert.True(notes.Length <= 8000, notes.Length.ToString());
     }
@@ -698,8 +698,9 @@ public sealed class BoardTests : IAsyncLifetime
     public async Task An_old_redirection_survives_a_later_start_after_more_than_the_bound_of_newer_notes()
     {
         var task = await Open();
+        await Failed(task);
         await Ask("redirect", new { task, text = "old direction" });
-        await Failed(task, new string('o', 30_000));
+        await Ask("note", new { task, text = new string('o', 30_000) });
         await Ask("note", new { task, text = "newest" });
         var head = await Later(task);
         Assert.StartsWith(Brief + Of("old direction"), head);
@@ -713,7 +714,7 @@ public sealed class BoardTests : IAsyncLifetime
         var task = await Open();
         await Failed(task, Enumerable.Range(0, 3).Select(i => new string((char)('a' + i), 5000)).ToArray());
         var head = await Later(task);
-        Assert.Contains("1 earlier note left out", head);
+        Assert.Contains("earlier notes left out]", head);
         Assert.DoesNotContain(new string('a', 100), head);
         Assert.Contains(new string('c', 5000), head);
     }

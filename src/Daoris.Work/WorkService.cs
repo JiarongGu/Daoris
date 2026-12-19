@@ -264,9 +264,9 @@ public sealed partial class WorkService
         }
     }
 
-    BoardItem WithDependencies(BoardItem item, string? brief = null)
+    BoardItem WithDependencies(BoardItem item)
     {
-        var report = map.Impact(item.Repository, item.Workspace, brief ?? StartBrief(item));
+        var report = map.Impact(item.Repository, item.Workspace, StartBrief(item));
         return item with { Affected = report?.Affected ?? [item.Repository],
             Coverage = report is null ? default : new(report.Coverage.Analysed, report.Coverage.Failure) };
     }
