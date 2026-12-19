@@ -1,11 +1,15 @@
-# 55. The first run of this repository's own work through the console, which did not land
+# 55. This repository's own work through the console: two runs, neither landed
 
-This is the first run of `ROADMAP.md`'s step [S3](../../ROADMAP.md#s3-daoris-carries-one-piece-of-its-own-work):
+This note records the runs of `ROADMAP.md`'s step [S3](../../ROADMAP.md#s3-daoris-carries-one-piece-of-its-own-work):
 one small piece of this repository's own work, started at the [console seat](51-surface.md#3-console) and built,
 checked and read through Work and Delivery under this repository's own declaration. It follows the scratch runs of
 [note 52](52-real-run.md) and uses the same relay and send helpers. A stand-in for the person drove the console and
-counted every line it sent. The piece passed both of Daoris's readings on its second task, both on the builder's own
-maker, but it did not land, and a reading by another maker taken afterwards failed it. S3 is not done.
+counted every line it sent. In the first run the piece passed both of Daoris's readings on its second task, both on
+the builder's own maker, but it did not land, and a reading by another maker taken afterwards failed it. The sections
+from "Set-up" to "Matched the notes" are that run's. [The finish](#the-finish-2026-12-19-evening), the same evening,
+brought the piece to ready to land twice; another maker's reading failed it both times, and the run stopped after
+one fix round with no `land` press. [The build list placed](#the-build-list-placed) puts what the product could not
+do in either run against the next steps. S3 is not done.
 
 ## Set-up
 
@@ -149,6 +153,11 @@ What the product could not do:
     though its instructions say to use its file tools. Instructions are text, and nothing holds them, as D39 means.
 14. **Let a reader run anything.** Every reader said it could not run tests, the build or git in the read-only proof,
     and relied on the checks' line. As in note 52, no reader ran the tests, the build or git in the proof.
+15. **Return its copies when the host quits.** The copies stayed behind after the hosts quit and were removed by
+    hand.
+16. **Read with another maker.** Both readings that passed `4cd76d0` were on the builder's own maker, and the reading
+    by another maker, taken outside the product, failed it. Nothing in the product could have taken that reading,
+    since no other family was configured.
 
 ## Matched the notes
 
@@ -163,20 +172,140 @@ What the product could not do:
 - Delivery read both readings in separate sessions. The third failed try abandoned the task, as
   [note 49](49-layer-5.md#program-requirements-slice-8-built) says of the attempt limit.
 
+## The finish (2026-12-19, evening)
+
+### Three branches first
+
+The steward's answers to the first run went in as three branches before the second. Each was built by a builder
+started outside Daoris, read by a Claude reader and a DeepSeek reader, given one fix pass and landed by the land tool.
+The verdicts are the first readings'.
+
+- `canon/subagents-rebase`: canon's subagents entry has a builder rebase on main before its hand-back, never merge,
+  with the reason in general terms. Claude and DeepSeek: pass with fixes. Landed as `d207cb4`.
+- `chore/d41-ceilings`: the ceilings of copies, delivery and plugins at D41's measured numbers. Claude: pass with
+  fixes; DeepSeek: pass. Landed as `8322c17`.
+- `code/land-on-press`: `autoLand` means only "land without a press", a person's `land` press lands a ready candidate
+  with it false, and the console's row names a task's hold; note 49, `ROADMAP.md` and this note followed. Claude and
+  DeepSeek: fail. Landed as `87168bc`.
+
+### The run
+
+The set-up was the first run's, with these differences. The host ran build `87168bc` (main, carrying land-on-press) in
+a fresh home. The account text was the first run's, with the profile folders already in its `env` (item 3's
+work-around). The repository was registered by hand again (item 1). The builder and reader casts were the same, and
+every session answered as `claude-sonnet-5-5`. Times are UTC.
+
+1. Request 3 (task 304) named branch `daoris/9055-9058` and the three findings the other maker's reading had made on
+   `4cd76d0`. The test `A_fix_start_keeps_its_findings_whole_beyond_the_bound` passed without the change, since main
+   already sent a fix's notes whole. `A_later_start_says_how_many_older_notes_it_leaves_out` asserted no number. Note
+   49 and `Board.cs` said the next holder's start carries a release note, though that note is bounded like any other
+   and can be left out.
+2. Opened at 11:50:00 and claimed at 11:50:12; the claim answered in time. Builder 389 brought the seven commits over,
+   added a test commit (`8f20494`) and a fix (`e99d8cd`), and handed back at 11:53:26.
+3. Delivery's checks passed by reusing the builder's own receipt ("green in 0.0s"). Wide (998) and close (1330) gave
+   **pass**, the wide reading `fallback false` and the close one `fallback true`. The task read ready to land at
+   12:01:23, about eleven minutes after the open.
+4. Another maker's reading of `e99d8cd` (DeepSeek), taken outside the product, gave **fail**. Its must: note 49's "so a
+   note never widens the affected repositories" was false for redirections and fix findings, which the start brief
+   carries into the analysis. Its should: the test that a note does not widen them had no mapped surface and could not
+   fail. Its nits: the fix test failed in a helper before its own assertion, and the release note's bound was worded
+   loosely.
+5. The steward allowed one fix round. At 12:10:09 the stand-in sent `redirect` with those findings on the ready task.
+   It answered done and the note was recorded, but **the task stayed ready to land with no holder and still offered
+   `land`**: on a ready task a redirect only records its note. At 12:10:31 `claim` sent it back. Builder 1605's start
+   carried request 3 whole, then the redirection. It handed back `f7462da` at 12:13:12, one commit holding tests and
+   documents, with no tests-first commit.
+6. The checks reused the builder's receipt again. Wide (2221) gave pass. Close 2628 was a broken launch; Delivery ran it
+   again, and close 2902 gave **fix**: note 49 said "at the first start … for a fix", though a fix is never a first
+   start. Work staffed fix builder 3094 by itself. It made `4aedd8f`, a tests-first commit whose test passes before and
+   after its change, and `51a5cfd`.
+7. On `51a5cfd` the checks ran for real (87 s), because the builder had run them before committing and left no receipt
+   for that tree. Wide 3667 and 3949 and close 4668 were broken launches, each run again; wide 4227 and close 4972 gave
+   **pass**. The task read ready to land again at 12:27:25.
+8. Another maker's reading of `51a5cfd` gave **fail**. Its must: note 49's "every start after it … sends the start
+   brief whole, so no redirection and no finding is dropped or cut" is false for Delivery's findings outside a fix, the
+   `blocked` and `stale` notes. The next staffing resets the task's delivery state (`Board.cs`), so the start brief
+   leaves them out and the bound can drop or cut them. Its should: "one note over the bound is cut", where only the
+   newest is. Its nits: the release note's cut cannot be reached, and the cut's surrogate branch is untested. It found
+   the rest sound, including that each named test now fails on main for its own reason.
+9. **No `land` press.** The steward's rule allowed one fix round, and the run stopped. At 12:46:56 the board was
+   written out as text; at 12:47:09 `quit` answered and the host exited 0. Fourteen copies were left as locked
+   worktrees after the quit and removed by hand.
+
+### The count
+
+All 14 lines came through the console seat from the stand-in. Nothing came through the desktop seat, and no agent
+pressed.
+
+- **6 changed something**: the account write, the inspect, the open, the claim, the second claim and the quit.
+- **1 was accepted and did not do its purpose**: the redirect on the ready task.
+- **0 were refused.**
+- **7 were reads**: status, a settings read, open settings, the preview, requirements, one `watch home`, and the last
+  `open home`. The one watch replaced the first run's 25 looks.
+- **Done by hand outside the console**: the repository's settings file, and the builders' transcripts read after the
+  quit, since the watch carries only a session's latest words.
+
+Of the minimum's seven steps (the account, the inspect, the registration, the open, the claim, the land and the
+quit), six were made, the registration by hand again; the land was not pressed, by the steward's rule. Beyond the
+minimum, by cause:
+
+| Cause | Lines beyond the minimum |
+|---|---|
+| The other maker's reading is outside the product; it failed `e99d8cd`, and the steward sent one fix round | the redirect (1) |
+| A redirect on a ready task records its note and staffs no builder | the second claim (1) |
+| The board written out as text before the home is removed | the last `open home` (1) |
+| Seeing the work | status, settings read, open settings, preview, requirements and the watch (6 reads) |
+
+Work and Delivery did the rest by themselves: three builders (389, 1605 and 3094), one fix round Delivery sent itself,
+nine reader launches of which four broke and were run again, and two arrivals at ready to land.
+
+## The build list placed
+
+Items 1 to 16 are the first run's; 17 to 20 are the finish's. Each is placed against the next steps, S4 to S11, with
+the step's words that would hold it or the goal it serves; a letter names a part of a step. "New" means no step holds it.
+
+| # | What the product could not do | Step | The step's words / the goal served |
+|---|---|---|---|
+| 1 | Register a repository from Settings or the console | S6 | "One door registers a repository and one creates it" |
+| 2 | Run declared programs with the user's profile | none | Fixed in the first run ([D41](../decisions/D41.md), `0ece9b1`) |
+| 3 | Start an agent with what its tools need | S5 | "the person's environment"; a start says "the host's own environment, plus these, minus those" |
+| 4 | Answer `claim` in time while a slow copy set-up runs | new | Goals 6 and 8 (a press that answers wrong; nothing stalls silently); would join S4b |
+| 5 | Say why a set-up failed, and stop retrying it | partly S4b, S8 | S4b: "a stop after two failed sessions without a new commit"; S8: "shown as stuck with its reason". Left: the stop counts sessions, not set-ups, and nothing keeps a failed program's whole output |
+| 6 | Show a task's history as evidence | new | Goal 6 (when the person looks, they can see what is going on); would join S7 or S6 |
+| 7 | Take one version for a steer | new | Goal 6; would join S4b beside "pause, stop and redirect" |
+| 8 | Converge a review round, or carry an abandoned task's work on | partly S6 | "After three failed tries a senior agent looks before anything is abandoned"; the rule for fixes: a round "that will not converge becomes one small design". Left: nobody makes the design, and nothing offers "continue this task" |
+| 9 | Keep a passing reading's text on the task | partly S5B, S6 | S5: "every review and design is headed with" its list; S6: "how it was verified and by which makers". Left: a pass writes no note |
+| 10 | Prove the checks itself | new, set aside by the steward | Goal 3; nearest S11b, "a reader that may run things in a copy that is thrown away". The declaration's check passing `--recheck` may need no product code (D3) |
+| 11 | Mark a same-maker reading | S5B | "says so when none has" |
+| 12 | Land on the person's press with `autoLand` false, and name the hold at the console | none | Done before the finish by `code/land-on-press` |
+| 13 | Hold an agent to its role's standing text | partly S9, S10b | S9: "What shapes an agent can be seen and struck"; S10b: "compiled into each maker's own permission format". Left: under D39 only a permission rule holds |
+| 14 | Let a reader run the tests, the build or Git | S11b | "a reader that may run things in a copy that is thrown away" |
+| 15 | Return its copies when the host quits | new | Goal 8; would join S4b ("the host is ended in the middle of a build") or S8. The plan leaves Copies untouched |
+| 16 | Read with another maker, where same-maker readings passed what the other maker failed | S5B and the dated list | "It avoids the author's maker first, then the earlier reader's"; runs once another maker has room ([dated list](../../ROADMAP.md#the-dated-list), item 1) |
+| 17 | Send a ready task back to a builder with a redirect | new | Goal 6 (one press does what it says); would join S4b beside "pause, stop and redirect" |
+| 18 | Launch a reader reliably: 4 of 9 reader sessions ended "broken launch" (exit -637202177, 6 to 27 s after start, nothing handed back), and Delivery ran each again; the cause was not looked into | new | Goals 2 and 8 (agents work without stalls; the machine's resources); would join S4, where such a rate is measured in sustained use |
+| 19 | Keep an agent from acting machine-wide: all three builders ran `dotnet build-server shutdown`, which stops every .NET build server on the machine | this repository's role text, then S10b | The builder role in [`repository-settings.json`](../repository-settings.json) says "Stop only the processes you started, by PID, and leave none running (dotnet build-server shutdown)", and its two halves contradict; that line is the steward's to change. If a role's denial should hold it: S10b, "compiled into each maker's own permission format" |
+| 20 | Show what a session did once the host is gone: the watch carries only a session's latest words, and the provider's transcripts were read by hand | partly S8 | "every running session shows signs of life"; goal 6 |
+
+Recurred in the finish: 1 (registered by hand again); 3 (worked around again in the account's text, with no press);
+9, widened (wide 2221's pass of `f7462da` left the task when its candidate was replaced, and was recovered only from
+the watch's events); 10 (the receipt was reused on `e99d8cd` and `f7462da`, and the checks ran only on `51a5cfd`, where
+no receipt was left); 11 (the wide readings read `fallback false` and the close ones `fallback true`, all six on the
+builder's maker); 13 (builder 1605 wrote no tests-first commit and used `sed`, builder 3094's tests-first commit never
+fails, and builder 389's summary counted six of the seven commits); 14 (every reader had Read, Grep and Glob only); 15
+(fourteen copies left); 16 (the other maker failed both candidates the six Claude readings passed). Not met: 4 (the
+claim answered in time), 5 (the set-up did not fail), 6, 7, and 8 (Delivery's one fix round converged within the
+tries). Done: 2 and 12.
+
 ## Left to run
 
-- The piece is not on main. It waits on branch `daoris/9055-9058` at `4cd76d0`, seven commits on `0ece9b1`.
-- The two same-maker readings in Daoris passed it. A reading by another maker (DeepSeek), taken outside the product
-  after the run, failed it, so the piece is not ready to land as it stands. Its must: the test
-  `A_fix_start_keeps_its_findings_whole_beyond_the_bound` passes without the change, since main already sends a fix's
-  notes whole. Its shoulds: `A_later_start_says_how_many_older_notes_it_leaves_out` asserts no number, though two
-  notes are left out; and note 49 and `Board.cs` say the next holder's start carries a release note, though that note
-  is bounded like any other and can be left out. Its nits on `Doors.json`, note 49's door table and a comment in
-  `Dispatch.cs` were left unchanged.
-- It did not land through Delivery because this repository's committed declaration has `autoLand` false, and a person's
-  `land` did not then override it. The run had assumed the stand-in's press would land it. Since 2026-12-19
-  (`code/land-on-press`, note 49) a person's `land` press lands a ready task with `autoLand` false, so in the next run
-  a press can land it once it is ready.
+- The piece is not on main. It waits on branch `daoris/304-307` at `51a5cfd`, twelve commits on `87168bc`. The first
+  run's branches `daoris/9055-9058` and `daoris/308-5190` are kept.
+- The product's own readings, all on the builder's maker, passed it twice, and the other maker's reading failed it
+  twice: `e99d8cd`, and after the one fix round `51a5cfd`, whose must is item 8 of the run above. The steward's rule
+  stopped the run after that round, so no `land` was pressed.
+- A person's `land` press now lands a ready task with `autoLand` false (note 49), so landing needs no change of the
+  declaration; what it waits on is a candidate the other maker's reading passes.
 - S3 stays open. [D4](../decisions/D4.md)'s third point, that this repository is built outside the product's delivery,
-  still holds. Nothing yet says that this repository's work goes through the product, since the first piece did not
-  land through it.
+  still holds. Nothing yet says that this repository's work goes through the product, since the piece has not landed
+  through it.

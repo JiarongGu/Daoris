@@ -19,7 +19,7 @@ read it before relying on the decision.
 |---|---|---|---|
 | D1 | superseded |  | Daoris is framed as a development company run by agents: the person owns it, Ask Daoris is its front desk, rep |
 | D2 | live | ROADMAP, rebuild/36-microkernel, rebuild/39-configuration, rebuild/44-limits, rebuild/45-codex-driver, rebuild/53-press-seat | No build reads a record an earlier build wrote; what a purge keeps is read or refused |
-| D3 | live | AGENTS, rebuild/33-map | A workspace's rules are kept by supervisors in a feedback loop, and this workspace's first is a ten-minute ver |
+| D3 | live | AGENTS, rebuild/33-map, rebuild/55-own-work | A workspace's rules are kept by supervisors in a feedback loop, and this workspace's first is a ten-minute ver |
 | D4 | live | AGENTS, ROADMAP, TASKS, rebuild/00-loop-kit, rebuild/54-layers, rebuild/55-own-work | The product is rebuilt unit by unit from each unit's purpose, outside its own delivery |
 | D5 | live | rebuild/39-configuration, rebuild/49-layer-5 | An actor is who the channel says it is: one entry, one identity, minted by the core |
 | D6 | live | AGENTS, TASKS, areas/doctrine, rebuild/00-loop-kit, rebuild/12-doctrine, rebuild/54-layers | The doctrine is one short brief block, a few entries and two commands, in C# |
