@@ -118,8 +118,8 @@ One searchable editor shows scope, effective value, origin, override, reset and 
 - **Roles** edits instructions, casts, fallback order, harness, environment, queues and compaction.
 - **Permissions** edits door cells, declarations, answer time and grants. History follows asks through
   verdicts and revocation. Show outside constraints and sources.
-- **Repositories and Plugins** have no pages: dropped (2026-12-19). A repository is registered by writing its settings
-  file by hand until an agent sets the project up as a plan another checks
+- **Repositories and Plugins** have no pages: dropped (2026-12-19). A repository is registered from Settings or the
+  console's settings press (its `repositoryFolder`); an agent that sets the project up as a plan another checks comes later
   ([ROADMAP S6](../../ROADMAP.md#s6-the-door-for-a-wish)). Repository-authored edits enter ordinary work.
 
 The [scoped editor](#scoped-settings-slice-2) reads the editable text and disk hash through

@@ -6,12 +6,12 @@ using Daoris.Kernel;
 
 namespace Daoris.Configuration;
 
+sealed class TakenFolderException(string message) : FormatException(message);
+
 /// <summary>Configuration's settings folder, read through its lease (note 39): every settings file in it and in each folder in it, a file named as no
 /// scope's left out. Check wider scopes first so a repository conflict stays with that repository.
 /// Refuse conflicts and keep the last good settings where they still fit. With no good snapshot a failed extension blocks
 /// that scope. Publish the whole read together and compare it with what was last told.</summary>
-sealed class TakenFolderException(string message) : FormatException(message);
-
 sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites writes, IAccountCatalog? accounts)
 {
     readonly HalClient hal = new(handle);
@@ -162,7 +162,7 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
         var root = file.RepositoryFolder?.TrimEnd('/');
         // One folder is one repository: two names for it would give a task two destinations and the map two repositories.
         if (file.Registration is { } mine && others.FirstOrDefault(o => o.Registration is { } other && other.Name != mine.Name
-            && other.Folder.TrimEnd('/') == root)?.Registration is { } taken)
+            && string.Equals(other.Folder.TrimEnd('/'), root, StringComparison.OrdinalIgnoreCase))?.Registration is { } taken)
             throw new TakenFolderException($"{file.Name} is refused: {mine.Folder} is already registered as {taken.Name}");
         async Task Include(string path, bool repository)
         {

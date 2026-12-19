@@ -283,7 +283,8 @@ public sealed partial class WorkService
             throw new Refusal($"{repository} is registered at {registration.Folder}, not {folder}. Leave the folder out or change the registration.");
         if (Given("branch") is { } branch && branch != registration.Line)
             throw new Refusal($"{repository} is registered with main line {registration.Line}, not {branch}. Leave the branch out or change the registration.");
-        return input.Deserialize<BoardItem>(Wire)! with { Folder = registration.Folder, Branch = registration.Line };
+        var item = input.Deserialize<BoardItem>(Wire)!;
+        return item with { Folder = registration.Folder, Branch = registration.Line, Workspace = item.Workspace ?? registration.Workspace };
     }
 
     Message Opening(string id, BoardItem item) => new(Opened, id)

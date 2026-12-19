@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 namespace Daoris.Configuration;
 
 /// <summary>The part of a scope file Settings can replace. Keep the original sources on disk,
-/// including the checkout that supplies daoris.json and resolves relative outsideRules.</summary>
+/// including what outsideRules and plugin rules resolve against; the checkout (repositoryFolder) is a setting the person writes.</summary>
 public static class SettingsEditor
 {
     static readonly JsonDocumentOptions strict = new() { AllowDuplicateProperties = false };

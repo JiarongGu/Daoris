@@ -67,6 +67,7 @@ export function NewSession({ page, store }: { page: Row; store: Store }) {
         <Field label={ui("workspace")} value={draft.workspace} edit={workspace => actions.edit("home", { workspace })} />
       </Box>
     </>}
+    {/* A task keeps folder and branch in the draft for the requirements preview only; open takes them from the registration. */}
     {!draft.task && <Box layout="split">
       <Box layout="grow"><Text tone="soft">{ui("folder")}</Text> <Text tone="strong">{draft.folder}</Text></Box>
       {folder.button}
