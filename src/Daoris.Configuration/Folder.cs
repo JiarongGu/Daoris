@@ -6,8 +6,6 @@ using Daoris.Kernel;
 
 namespace Daoris.Configuration;
 
-sealed class TakenFolderException(string message) : FormatException(message);
-
 /// <summary>Configuration's settings folder, read through its lease (note 39): every settings file in it and in each folder in it, a file named as no
 /// scope's left out. Check wider scopes first so a repository conflict stays with that repository.
 /// Refuse conflicts and keep the last good settings where they still fit. With no good snapshot a failed extension blocks
@@ -112,7 +110,8 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
             if (why is null) next[name] = (file!, hash, Encoding.UTF8.GetString(bytes));
             else
             {
-                if (was.File is { Refusal: null } good && good.Clash(others) is null)
+                // A taken folder keeps no last good reading: it would stand beside the name that took the folder.
+                if (!taken && was.File is { Refusal: null } good && good.Clash(others) is null)
                 {
                     try { good.CheckExtensions(others); next[name] = was; }
                     catch (FormatException conflict) { why = conflict.Message; }
@@ -267,3 +266,5 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
         return paths;
     }
 }
+
+sealed class TakenFolderException(string message) : FormatException(message);

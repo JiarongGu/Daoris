@@ -102,6 +102,20 @@ test("opening and staffing use separate keys and a refused claim leaves the open
   assert.equal(actions.operation("task/42", "claim")?.reply?.refusal?.text, "no account");
 });
 
+test("a task's form shows no folder row, and a stale destination in the draft is replaced by the registration's", async () => {
+  const home = row("place/home", "home", { children: ["map/garden"] });
+  const garden = row("map/garden", "map", { repository: { name: "garden", folder: "/work/garden", line: "trunk", workspace: "w" } });
+  const store = new Store(async request => ({ status, snapshot: { place: request.place, seq: 1, rows: [home, garden] } }),
+    f => f(), context, async () => ({ retryable: false }));
+  await store.open({ place: "home" });
+  store.actions.edit("home", { task: false, repository: "garden", folder: "/stale", branch: "old" });
+  store.actions.edit("home", { task: true, folder: "/stale", branch: "old" });
+  const markup = renderToStaticMarkup(createElement(Window, { store }));
+  assert.match(markup, new RegExp(ui("tasks.title")));
+  assert.doesNotMatch(markup, new RegExp(ui("folder") + "</"));
+  assert.doesNotMatch(markup, /\/stale/);
+});
+
 for (const manual of ["absent", "pending", "answered"]) test("late Open on returning Home with a manual claim " + manual, async () => {
   const opened = Promise.withResolvers<PressReply>(), claimed = Promise.withResolvers<PressReply>();
   const places: string[] = [], claims: string[] = [];

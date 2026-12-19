@@ -33,7 +33,7 @@ Rule for smaller nouns: a fact is past tense, a name never clashes with a BCL na
 
 ## Kept words, one line each
 
-- **line** is the task's destination branch, the source named when opening or splitting it.
+- **line** is the task's destination branch: the repository's registered main line when a task opens, or the source named when splitting it.
   It can also mean a line of text. Notes written before R3 (`docs/rebuild/`) say *line* for a session.
 - **part** was the old Sessions unit's word for a conversation. Work opens a **task** on a repository's board.
 - **seat**: a window word, and the headless host's console seat (`--seat console`); the kernel's is a handle.

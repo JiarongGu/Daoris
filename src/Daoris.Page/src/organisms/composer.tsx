@@ -41,6 +41,8 @@ export function NewSession({ page, store }: { page: Row; store: Store }) {
   const { actions } = store;
   const draft = actions.draft("home");
   const repos = [...store.read().rows.values()].flatMap(row => row.repository ? [row.repository] : []);
+  // The registration's folder and line, or none where the name is not one: the draft never keeps another destination for a task.
+  const destination = (name: string) => { const repo = repos.find(r => r.name === name); return { folder: repo?.folder, branch: repo?.line }; };
   const selected = repos.find(r => r.name === draft.repository && r.folder === draft.folder && r.line === draft.branch);
   const opening = actions.busy("home", "open");
   const { folder, preview: check, start } = startControls(name => command(actions, "home", page.version, name));
@@ -49,21 +51,16 @@ export function NewSession({ page, store }: { page: Row; store: Store }) {
     <Box layout="toolbar">
       <Button variant={!draft.task ? "primary" : "default"} onClick={() => actions.edit("home", { task: false })}>{ui("newSession")}</Button>
       <Button command="newTask" variant={draft.task ? "primary" : "default"}
-        onClick={() => actions.edit("home", { task: true, room: undefined })}>{ui("tasks.new")}</Button>
+        onClick={() => actions.edit("home", { task: true, room: undefined, ...destination(draft.repository?.trim() ?? "") })}>{ui("tasks.new")}</Button>
     </Box>
     {draft.task && <>
       <Field label={ui("tasks.title")} value={draft.title} edit={title => actions.edit("home", { title })} />
       {!!repos.length && <Choice label={ui("tasks.registered")} value={selected?.name ?? ""}
         options={["", ...repos.map(r => r.name)]} display={name => name || ui("tasks.custom")}
-        edit={repository => {
-          const repo = repos.find(r => r.name === repository);
-          actions.edit("home", { repository, workspace: repo?.workspace, folder: repo?.folder, branch: repo?.line });
-        }} />}
+        edit={repository => actions.edit("home", { repository, workspace: repos.find(r => r.name === repository)?.workspace, ...destination(repository) })} />}
       <Box layout="toolbar">
-        <Field label={ui("repository")} value={draft.repository} edit={repository => {
-          const repo = repos.find(r => r.name === repository);
-          actions.edit("home", { repository, folder: repo?.folder, branch: repo?.line });
-        }} />
+        <Field label={ui("repository")} value={draft.repository} edit={repository => actions.edit("home", {
+          repository, workspace: repos.find(r => r.name === repository)?.workspace ?? draft.workspace, ...destination(repository) })} />
         <Field label={ui("workspace")} value={draft.workspace} edit={workspace => actions.edit("home", { workspace })} />
       </Box>
     </>}
