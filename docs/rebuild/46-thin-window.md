@@ -61,14 +61,16 @@ account offers. In Permissions set `hand_back` to Ask for `builder`. Every role 
 `hand_back` and `status`, allowed unless a setting asks for or refuses them and replaced by a file's own
 declaration ([`BuiltIn.json`](../../src/Daoris.Configuration/BuiltIn.json),
 [`Profile.BuiltInDoors`](../../src/Daoris.Configuration/Profile.cs)), so declare no built-in door.
-[Hal](45-codex-driver.md#the-launch) adds `SystemRoot` on Windows, and an agent gets no other desktop
-environment than its account's `env`. The [signed-in run](48-first-use.md#signed-in-result) used only `hand_back`.
-Other tools an agent runs may need additional variables there. The programs Daoris's own services start
-(Copies' setup and Git, Delivery's checks and landing command, Map's Git, plugins and the terminal) get, over Hal's,
-the host's own `PATH` and the profile and program folders it was started with (`USERPROFILE`, `APPDATA`,
-`LOCALAPPDATA`, `ProgramData`, `ProgramFiles`, `ProgramFiles(x86)`, `HOME` where set; `ProgramEnvironment` in
-`Daoris.Hal.Protocol`, D41): without them `dotnet restore` fails, so this repository's `copies.setup` could
-not staff a task.
+[Hal](45-codex-driver.md#the-launch) offers `SystemRoot` on Windows (its `RequiredEnvironment`, which the
+service building a start adds), and an agent gets no other desktop environment than its account's `env`.
+The [signed-in run](48-first-use.md#signed-in-result) used only `hand_back`. Other tools an agent runs may
+need additional variables there. The programs the repository or the person declares (Copies' setup, Delivery's
+checks and landing command, plugins and the terminal) get, over Hal's, the host's own `PATH` and the profile
+and program folders it was started with (`USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `ProgramData`, `ProgramFiles`,
+`ProgramFiles(x86)`, `HOME` where set; `ProgramEnvironment` in `Daoris.Hal.Protocol`, D41): without them
+`dotnet restore` fails, so this repository's `copies.setup` could not staff a task. The terminal lays the
+account's `env` over them, so a `PATH` the account sets is the one it uses. The Git that Copies and Map run
+themselves gets the host's `PATH` alone, so no global Git configuration of the person's reaches it.
 The image behind the startup colour warning in that run is not a Daoris asset.
 
 After Accounts, Roles and that Permissions step, `settings/machine.json` holds this. Replace the three

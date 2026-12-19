@@ -8,8 +8,9 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 ## Unreleased
 
 - A repository's setup, checks, landing command, plugins and terminal commands now start with the desktop's profile
-  and program folders beside its `PATH`, so .NET tools such as `dotnet restore` run in them. An agent's own session
-  still starts from its account's `env` alone.
+  and program folders beside its `PATH`, so .NET tools such as `dotnet restore` run in them, and they find the person's
+  stored logins as in direct use. Daoris's own Git still gets the `PATH` alone, and an agent's own session still starts
+  from its account's `env` alone.
 - Each press is recorded with the seat it came through, the desktop or the console, and so are the answers, notes,
   redirections, corrections and messages it writes. Words from the console read as "Console" instead of "You".
   Record version 30 stores the seats. On a home holding real work, write the step-in count and the board out as text

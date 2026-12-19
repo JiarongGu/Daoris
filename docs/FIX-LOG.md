@@ -12,7 +12,8 @@ Defects before the rebuild (D4) are in the reference area's copy of this file (`
 Hal gives a program only `SystemRoot`, and the host handed its services only its `PATH`, so
 `dotnet restore` failed (NuGet: "Value cannot be null. (Parameter 'path1')") and a real run stopped
 at staffing on `copies.setup`. The host now hands its services its profile and program folders with
-`PATH` (`ProgramEnvironment`). Copies' and Delivery's tests check a setup and a check receive them.
+`PATH` (`ProgramEnvironment`) for declared programs; Daoris's own Git keeps the `PATH` alone (D41).
+Copies', Delivery's, Plugins' and the terminal's tests check who receives them.
 
 ## EOF left input controls on a blocked command
 

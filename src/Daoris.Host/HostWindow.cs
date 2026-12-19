@@ -80,6 +80,7 @@ public sealed class HostWindow
     internal RuntimeService? Sessions { private get; set; }
     internal Admission.AdmissionService? Admission { private get; set; }
     string? Home { get; init; }
+    ProgramEnvironment? Handed { get; init; }
     readonly TimeProvider clock;
     readonly TimeSpan lease;
     readonly Channel<WindowAsk> cards = Channel.CreateUnbounded<WindowAsk>();
@@ -102,10 +103,11 @@ public sealed class HostWindow
     }
 
     internal static async Task<HostWindow> JoinAsync(Handle window, ViewService views, TimeSpan lease, TimeProvider clock,
-        CancellationToken closing, SeatOperations operations, IStore store, CancellationToken until, ProviderAccounts? accounts = null, string? home = null)
+        CancellationToken closing, SeatOperations operations, IStore store, CancellationToken until, ProviderAccounts? accounts = null, string? home = null,
+        ProgramEnvironment? handed = null)
     {
         var asks = await WindowAsks.OpenAsync(window, operations.Seat, lease, clock, until).ConfigureAwait(false);
-        return new HostWindow(window, views, asks, closing, clock, lease, operations, store) { Accounts = accounts, Home = home };
+        return new HostWindow(window, views, asks, closing, clock, lease, operations, store) { Accounts = accounts, Home = home, Handed = handed };
     }
 
     /// <summary>Ends this listener on quit or restart. Pass this token when waiting for Changed or a card.</summary>
@@ -166,7 +168,7 @@ public sealed class HostWindow
             if (press.Verb == "run" && argv is null) return PressReply.Denied("terminal.quote");
             if (argv is []) return PressReply.Denied("views.needText");
             return await sessions.TerminalAsync(press.Row[9..], press.OperationId, press.Verb, argv,
-                press.Field("operation"), press.Field("text"), ProgramEnvironment.OfHost(), operations.Commands, views.Command, Closing)
+                press.Field("operation"), press.Field("text"), Handed, operations.Commands, views.Command, Closing)
                 .ConfigureAwait(false) ? new() : PressReply.Denied("views.stale");
         }
         if (press.Verb == "inspect" && press.Row.StartsWith("session/", StringComparison.Ordinal))

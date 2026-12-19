@@ -72,12 +72,13 @@ sealed class Programs(RecordWrites writes, ProgramEnvironment? handed, ChannelRe
         {
             var inherited = Required(await Hal.EnvironmentAsync(writes.Deadline, ct));
             environment = new(inherited.Where(e => !e.Key.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)), StringComparer.OrdinalIgnoreCase);
-            handed?.Over(environment);
+            if (handed?.Path is { } path) environment["PATH"] = path;
         }
         var env = new Dictionary<string, string>(environment, StringComparer.OrdinalIgnoreCase)
         {
             ["GIT_TERMINAL_PROMPT"] = "0", ["GIT_NO_LAZY_FETCH"] = "1",
         };
+        if (setup) handed?.Over(env);
         if (index is not null) env["GIT_INDEX_FILE"] = index;
         if (browsing) env["GIT_LITERAL_PATHSPECS"] = "1";
         var blob = !setup && arguments[0] == "cat-file";

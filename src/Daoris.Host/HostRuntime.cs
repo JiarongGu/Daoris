@@ -35,6 +35,8 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
 
     internal Func<string, IStore> OpenStore { get; init; } = path => new SqliteStore(path);
     internal Func<RecordWatch, RecordWatch>? Watch { get; init; }
+    // The repository's and the person's declared programs find the person's profile as the host does.
+    internal Daoris.Hal.Protocol.ProgramEnvironment Handed { get; init; } = Daoris.Hal.Protocol.ProgramEnvironment.OfHost();
     public long CopyBudgetBytes { get; init; } = 10L << 30;
 
     /// <summary>Publish a fresh stream for each replay. A restart is reported with its
@@ -74,8 +76,6 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
 
         var recovered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var copyLease = TimeSpan.FromMinutes(10);
-        // Services start the repository's own tools (setup, checks, landing, plugins, Git), which find the person's profile as the host does.
-        var handed = Daoris.Hal.Protocol.ProgramEnvironment.OfHost();
         ValueTask<Handle> Attach(long id, CancellationToken until)
         {
             until.ThrowIfCancellationRequested();
@@ -101,10 +101,10 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
                 .ConfigureAwait(false);
             readers.Add(AdmissionService.Member.Name, admission.RunAsync());
             var plugins = await PluginService.OpenAsync(members[PluginService.Member.Name], TimeSpan.FromMinutes(10), clock,
-                until, handed).ConfigureAwait(false);
+                until, Handed).ConfigureAwait(false);
             readers.Add(PluginService.Member.Name, plugins.RunAsync());
             stream = await HostWindow.JoinAsync(members[WindowAsks.Member.Name], views, leases.Runtime, clock, closing.Token,
-                operations, store, until, accounts, home.Path.Text).ConfigureAwait(false);
+                operations, store, until, accounts, home.Path.Text, Handed).ConfigureAwait(false);
             stream.Admission = admission;
             readers.Add(WindowAsks.Member.Name, stream.ReadAsync(recovered.Task, Watch?.Invoke(views.Watch)));
             return await claim.OpenAsync(folder => FilePath.Parse(folder).Text, home.FolderComparer, OpenBlobs).ConfigureAwait(false);
@@ -114,7 +114,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
         async Task<RuntimeService.ResultBlob> OpenBlobs(CancellationToken until)
         {
             var copies = await CopiesService.OpenAsync(members[CopiesService.Member.Name], home.Path.Text, CopyBudgetBytes,
-                copyLease, clock, until, handed).ConfigureAwait(false);
+                copyLease, clock, until, Handed).ConfigureAwait(false);
             readers.Add(CopiesService.Member.Name, copies.RunAsync());
             var blobs = new CopyClient(members[RuntimeService.Member.Name]);
             return (bytes, by, ct) => blobs.BlobAsync(home.Path.Text, bytes, by, ct);
@@ -127,10 +127,10 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
             running = sessions.RunAsync(stop.Token);
             readers.Add(RuntimeService.Member.Name, running);
             var map = await MapService.OpenAsync(members[MapService.Member.Name], copyLease, clock, quit,
-                handed).ConfigureAwait(false);
+                Handed).ConfigureAwait(false);
             readers.Add(MapService.Member.Name, map.RunAsync());
             var delivery = await DeliveryService.OpenAsync(members[DeliveryService.Member.Name], copyLease, clock, quit,
-                handed).ConfigureAwait(false);
+                Handed).ConfigureAwait(false);
             readers.Add(DeliveryService.Member.Name, delivery.RunAsync());
             var work = await WorkService.OpenAsync(members[WorkService.Member.Name], copyLease * 2, clock, quit).ConfigureAwait(false);
             readers.Add(WorkService.Member.Name, work.RunAsync());
