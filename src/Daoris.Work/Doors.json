@@ -32,7 +32,7 @@
     },
     "land": {
       "kind": "act.land@1", "is": "tool",
-      "description": "For the person. Submit the ready candidate to Delivery again under the current destination declaration. Delivery lands it once its checks pass, even with autoLand off.",
+      "description": "For the person. Submit the ready candidate to Delivery again under the current destination declaration. Once its checks pass Delivery tries to land it, even with autoLand off; the task shows the outcome or the hold.",
       "input": {
         "type": "object", "additionalProperties": false, "required": ["task"],
         "properties": { "task": { "type": "string", "minLength": 1 } }

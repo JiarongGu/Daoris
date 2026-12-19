@@ -73,8 +73,8 @@ public sealed partial class DeliveryService
         internal readonly Dictionary<string, int> Retries = [];
 
         // autoLand only lands without a press. Only a person's land press carries
-        // the commit it saw, so that press lands whatever autoLand says.
-        internal bool Holds(string? land, bool disabled) => land is null || disabled && Source.Expected is null;
+        // the commit it saw, so a pressed pin is never disabled and names no hold.
+        internal bool Disabled(Declaration rules) => rules.Disabled && Source.Expected is null;
 
         internal void Pin(Candidate candidate, long seq)
         {

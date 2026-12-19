@@ -103,9 +103,9 @@ gets its boundary: it covers the record of runs, nothing the person said or an a
 changes the record's shape the count and the board are written out as text. A reading avoids the author's maker first, then the earlier reader's, and records a fall-back when no other maker
 has room. A builder and a reader are written as roles in this repository's settings. Then one small real piece (every later session on a task is given the task's notes) is
 started at the console and built, checked, read and landed through Work and Delivery under this repository's own
-declaration. With automatic landing off, a person's `land` press returns the task to ready, so landing through
-Delivery needs automatic landing on for this repository (the person's choice) or a change to how Delivery treats a
-person's `land`; [note 55](docs/rebuild/55-own-work.md) is the evidence. From that day this repository's work goes
+declaration. With automatic landing off, a person's `land` press on a ready task lands it
+([note 49](docs/rebuild/49-layer-5.md#land-after-all-pass)), so a press at either seat lands the piece once it is ready;
+[note 55](docs/rebuild/55-own-work.md) records the run whose press returned the task to ready before that. From that day this repository's work goes
 through the product (D4). Its first run, note 55, did not land, so S3 is not done.
 
 - Goals: 6, 3, 4, 11.

@@ -77,9 +77,11 @@ maker, but it did not land, and a reading by another maker taken afterwards fail
     sentence that speaks of a fix at the first start, though a fix is never a first start. The task read ready to land
     about nine minutes after request 2 was opened.
 13. The stand-in pressed `land`. The press answered `tasks.done.land`, nothing ran, and the task read ready to land
-    again. This is by design ([note 49](49-layer-5.md#land-after-all-pass)): with `autoLand` false, Delivery returns to
-    ready with the hold `disabled` (`src/Daoris.Delivery/Land.cs`), and a person must change `autoLand` to true. The
-    desktop shows that hold on a task ready to land, but the console's row printed none and still offered `land`.
+    again. This was by design then ([note 49](49-layer-5.md#land-after-all-pass)): with `autoLand` false, Delivery returned to
+    ready with the hold `disabled` (`src/Daoris.Delivery/Land.cs`), and a person had to change `autoLand` to true. The
+    desktop showed that hold on a task ready to land, but the console's row printed none and still offered `land`.
+    Since 2026-12-19 (branch `code/land-on-press`) a person's press lands with `autoLand` false, and the console's row
+    names the hold.
 14. Quit. **The piece did not land.**
 
 ## Step-ins
@@ -141,7 +143,8 @@ What the product could not do:
     builder's maker. Note 52's difference 3 is half open.
 12. **Land on the stand-in's press while `autoLand` is false, or say why not at the console.** Delivery returns to
     ready with the hold `disabled`. The desktop shows it, but the console's row shows no hold and still offers `land`,
-    and the press answers done.
+    and the press answers done. Done on 2026-12-19 by `code/land-on-press`: Delivery lands on a person's press, and the
+    console's row names the hold.
 13. **Hold an agent to its role's standing text.** The builder of task 9055 edited note 49 with a `node -e` script,
     though its instructions say to use its file tools. Instructions are text, and nothing holds them, as D39 means.
 14. **Let a reader run anything.** Every reader said it could not run tests, the build or git in the read-only proof,
@@ -171,8 +174,9 @@ What the product could not do:
   is bounded like any other and can be left out. Its nits on `Doors.json`, note 49's door table and a comment in
   `Dispatch.cs` were left unchanged.
 - It did not land through Delivery because this repository's committed declaration has `autoLand` false, and a person's
-  `land` does not override it. Landing it through Delivery needs `autoLand` true there, which is the person's choice, or a
-  change to how Delivery treats a person's `land`. The run had assumed the stand-in's press would land it.
+  `land` did not then override it. The run had assumed the stand-in's press would land it. Since 2026-12-19
+  (`code/land-on-press`, note 49) a person's `land` press lands a ready task with `autoLand` false, so in the next run
+  a press can land it once it is ready.
 - S3 stays open. [D4](../decisions/D4.md)'s third point, that this repository is built outside the product's delivery,
   still holds. Nothing yet says that this repository's work goes through the product, since the first piece did not
   land through it.

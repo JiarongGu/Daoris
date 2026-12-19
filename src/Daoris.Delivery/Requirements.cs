@@ -68,14 +68,14 @@ public sealed partial class DeliveryService
                     await RecordAsync(job, Finished, "blocked", $"daoris.json at {pin.Head}: {e.Message}", ct);
                     return;
                 }
-                candidate = new(pin.Commit, pin.Tree, pin.Head, rules.Checks, rules.Tries, rules.Land, rules.Rules, Disabled: rules.Disabled);
+                candidate = new(pin.Commit, pin.Tree, pin.Head, rules.Checks, rules.Tries, rules.Land, rules.Rules, Disabled: job.Disabled(rules));
                 job.Pin(candidate, (await RecordAsync(job, Pinned, candidate)).Seq);
             }
             if (job.Landing?.State == "running")
                 await LandAsync(job, ask, [], ct);
             else if (await RequirementsAsync(job, ask, ct) is { } passed)
             {
-                if (job.Holds(candidate.Land, candidate.Disabled)) await ReadyAsync(job, ask, ct);
+                if (candidate.Hold is not null) await ReadyAsync(job, ask, ct);
                 else await LandAsync(job, ask, passed, ct);
             }
         }

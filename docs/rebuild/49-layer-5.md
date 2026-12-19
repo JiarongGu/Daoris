@@ -438,15 +438,17 @@ and the two [merge rules](../../src/Daoris.Copies/Land/Rules.cs). `autoLand` mea
 "land without a press": set it to false and a submission stops at ready with the hold
 `disabled`. A person's `land` press from either seat lands that candidate. Work resubmits
 it with the `expected` commit, which only a press carries, and Delivery takes that as the
-person's decision. Delivery reads the current declaration and checks the candidate again
-under the same reuse rules. The press "lands the candidate once it is ready" (the
-steward's words): it lands once every requirement passes on the tree about to land, after
-merged checks if the line moved, with no second press. Returning to ready instead would
-answer the press and do nothing. Work offers `land` only on a ready task, so no press
-arrives while checks run. A failed check goes to a fix as without a press, and a tip other
-than the one the person saw is refused. Omit `land` and even a press revalidates before
-returning to ready with the hold `missing`. Both seats show the
-hold on a ready task. Retain a disabled command on the pin for inspection. Returning the
+person's decision: the pressed pin is not disabled and names no hold. Delivery reads the
+current declaration and checks the candidate again under the same reuse rules. The press
+"lands the candidate once it is ready" (the steward's words): once every requirement
+passes on the tree about to land, after merged checks if the line moved, it goes on to
+land as below with no second press. Returning to ready instead would answer the press and
+do nothing. Work offers `land` only on a ready task, so no press arrives while checks run.
+A failed check goes to a fix as without a press, and the fix's own submission carries no
+`expected` commit, so it stops at ready for a new press. A tip other than the one the
+person saw is refused. Omit `land` and even a press revalidates before returning to ready
+with the hold `missing`. Both seats show the hold on a ready task. Retain a disabled
+command on the pin for inspection. Returning the
 checkout ends readiness.
 
 ```json
