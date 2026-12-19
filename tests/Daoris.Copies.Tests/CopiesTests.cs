@@ -402,6 +402,8 @@ public sealed class CopiesTests : IAsyncLifetime
     [InlineData(false)]
     public async Task A_nested_repository_survives_even_when_status_ignores_the_submodule(bool changed)
     {
+        await Close();
+        await Open(work: true);
         var copy = await Take();
         dirty = changed;
         var nested = FilePath.Parse(copy.Path) / "nested/.git";
@@ -667,10 +669,29 @@ public sealed class CopiesTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_consumer_copy_with_ignored_output_is_removed_at_the_next_open_after_a_restart()
+    public async Task A_consumer_copy_with_ignored_output_and_carried_files_is_removed_when_its_consumer_ends()
     {
+        await Write("/work/settings", "carried");
+        ignored = "settings\0";
+        var child = (await caller.SendAdmittedAsync(new(Kinds.ConsumerOpen, "holder") { Body = "{}" })).Made!.Value;
+        await using var holder = kernel.Attach(child);
+        var proof = await new CopyClient(holder).ProofAsync(Ask, Earlier, "proof", By, Until);
+        ignored = "settings\0bin/\0";
+        files.CreateFolder(FilePath.Parse(proof.Path + "/bin"));
+        await Write(proof.Path + "/bin/out", "build output");
+        await Write(proof.Path + "/settings", "changed");
+        await caller.SendAdmittedAsync(new(Kinds.ConsumerEnd, "holder") { Body = JsonSerializer.Serialize(new { consumer = child }) });
+        await client.UsageAsync(By, Until);
+        Assert.Null(await files.StatAsync(FilePath.Parse(proof.Path)));
+    }
+
+    [Fact]
+    public async Task A_consumer_copy_with_ignored_output_and_carried_files_is_removed_at_the_next_open_after_a_restart()
+    {
+        await Write("/work/settings", "carried");
+        ignored = "settings\0";
         var copy = await Take();
-        ignored = "bin/\0";
+        ignored = "settings\0bin/\0";
         files.CreateFolder(FilePath.Parse(copy.Path + "/bin"));
         await Write(copy.Path + "/bin/out", "build output");
         await Close();
@@ -708,6 +729,40 @@ public sealed class CopiesTests : IAsyncLifetime
         };
         var copy = await Take();
         await Write(copy.Path + "/settings", "changed since");
+        var result = await Give(copy);
+        Assert.Null(result.Pending);
+        Assert.Null(await files.StatAsync(FilePath.Parse(copy.Path)));
+    }
+
+    [Fact]
+    public async Task A_file_the_writer_adds_to_a_folder_the_set_up_made_stays_at_risk()
+    {
+        await Close();
+        await Open(work: true);
+        ignored = "bin/\0";
+        duringSetup = async path =>
+        {
+            files.CreateFolder(path / "bin");
+            await Write((path / "bin/out").Text, "set-up output");
+        };
+        var copy = await Take();
+        await Write(copy.Path + "/bin/mine", "writer's work");
+        var result = await Give(copy);
+        Assert.Contains("Ignored files outside the save", result.Pending);
+        Assert.Equal(["bin/mine"], result.AtRisk);
+    }
+
+    [Fact]
+    public async Task Set_up_output_beside_a_carried_file_in_an_ignored_folder_does_not_keep_a_task_copy()
+    {
+        await Close();
+        await Open(work: true);
+        declared = "cfg/settings";
+        files.CreateFolder(FilePath.Parse("/work/cfg"));
+        await Write("/work/cfg/settings", "carried");
+        ignored = "cfg/\0";
+        duringSetup = path => Write((path / "cfg/generated").Text, "set-up output");
+        var copy = await Take();
         var result = await Give(copy);
         Assert.Null(result.Pending);
         Assert.Null(await files.StatAsync(FilePath.Parse(copy.Path)));
