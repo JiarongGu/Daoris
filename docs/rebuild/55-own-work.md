@@ -302,12 +302,15 @@ tries). Done: 2, 12 and 19.
 
 ## Left to run
 
-- The piece is not on main. It waits on branch `daoris/304-307` at `51a5cfd`, twelve commits on `87168bc`. The first
-  run's branches `daoris/9055-9058` and `daoris/308-5190` are kept.
+- At the run's end the piece was not on main. It waited on branch `daoris/304-307` at `51a5cfd`, twelve commits on
+  `87168bc`. The first run's branches `daoris/9055-9058` and `daoris/308-5190` were kept. A later session took that
+  branch over and fixed item 8's findings (note 49 says what a later start carries).
 - The product's own readings, all on the builder's maker, passed it twice, and the other maker's reading failed it
   twice: `e99d8cd`, and after the one fix round `51a5cfd`, whose must is item 8 of the run above. The steward's rule
   stopped the run after that round, so no `land` was pressed.
-- A person's `land` press now lands a ready task with `autoLand` false (note 49), so landing needs no change of `autoLand`, and the declared land command is `node tools/land.ts --push`, so a press also pushes main; what it waits on is a candidate the other maker's reading passes.
+- At the run's end a person's `land` press landed a ready task with `autoLand` false (note 49), so landing needed no
+  change of `autoLand`, and the declared land command was `node tools/land.ts --push`, so a press also pushed main;
+  what it waited on was a candidate the other maker's reading passes.
 - S3 stays open. [D4](../decisions/D4.md)'s third point, that this repository is built outside the product's delivery,
   still holds. Nothing yet says that this repository's work goes through the product, since the piece has not landed
   through it.

@@ -71,8 +71,8 @@ even if Work replays the writer's end before taking the note.
   saying nothing was submitted and any commits stay in the checkout. The note's action `ready`
   keeps it on the board and out of the brief that splits and dependency analysis read. The next
   holder's start carries it like any other note with words, within the bound: if the newer notes
-  leave no room for it whole, it is left out and counted. A release note newest and alone over the
-  bound is cut with a mark. It is not always carried, as a redirection is, because a reason that
+  leave no room for it whole, it is left out and counted. It is a short fixed text, so it is never
+  the note that is cut. It is not always carried, as a redirection is, because a reason that
   old is history, not a direction. Wait for the last helper before
   submitting the branch. Keep the copy through fixes. Only a proven landing or abandonment
   makes a used writer copy `returning`. A retrospective returns its detached copy on handoff
@@ -114,10 +114,14 @@ dependency analysis, at every start and at submission, read it alone, from the t
 when they run, so on a retry after backoff it includes directions that arrived since the call was recorded. A redirection, and in a fix a
 note or a finding, that names a mapped surface therefore widens the affected repositories; the notes
 a later start adds beyond the start brief never do. The first start sends the start brief alone. Every start after it, once a session has held the task, sends the start
-brief whole, so no redirection and no finding is dropped or cut. After it come the task's other notes
+brief whole, so no redirection and no fix finding is dropped or cut. Delivery's findings outside a fix
+(a `blocked` or `stale` note) are not in the start brief, since the next staffing resets the task's
+delivery state, so they are carried like any other note, within the bound. They are not always carried
+because a finding of an earlier check is history once a later one has run. After the start brief come the task's other notes
 that have words (not redirections, not those the start brief carries, not Work's own staffing and
 retry notes), each with its author, oldest first, the newest kept within 8000 characters. One line
-says how many older notes were left out, and one note over the bound is cut with a mark.
+says how many older notes were left out. Only the newest note, when it alone is over the bound, is
+cut with a mark; an older over-long note behind a kept newer one is left out and counted.
 Each start appends dependency coverage and affected repositories selected for that brief.
 The first successful preparation pins the instructions and brief separately, ahead of
 any early messages. Moves and resumes
