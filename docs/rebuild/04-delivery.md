@@ -87,7 +87,7 @@ The repository's `daoris.json` declares them; a variant is configuration, never 
 `generated` lists globs of generated paths, git's rules: a pattern with no `/` (a trailing one aside) names a path at any depth, one with a `/` in front or
 in the middle is anchored at the root, a trailing `/` names a folder and matches what is inside it, `*` stops at `/`, `**` does not and `**/` may be empty
 (`**/x` names a top-level `x` too); case is ignored on Windows. They are compiled once when the declaration is read, and an invalid pattern (empty, a
-backslash, a negation, a character class) is refused there with its words. At a merge they take the line's copy: they never conflict, neither the landing
+backslash, a negation, a character class) is refused there with its words. At a merge they take the line's copy when both the line and the task changed them since their merge base (a path only one side changed keeps that side's, note 49): they never conflict, neither the landing
 proof nor the proof of the merge result sees them differ, and a generated file the candidate adds that the line lacks is dropped.
 
 - **Checks**: one list, two forms. Exactly one of `run` and `role` is set on each, or the declaration is refused (`DeclarationRefused`). A file in the old form (`gates`,

@@ -504,7 +504,12 @@ checkout ends readiness.
 }
 ```
 
-- Generated paths take the line's exact entry, including absence. Match a basename
+- A generated path takes the line's exact entry, including absence, only when both the
+  line and the task changed it since their merge base. A path only the task changed
+  keeps the task's entry and one only the line changed keeps the line's, which is Git's
+  own clean result. When both changed it, the checks on the prepared tree say whether
+  the line's entry is stale; a red check goes back to the builder, whose rebase
+  regenerates it. Match a basename
   at any depth or a slash-separated path from the root. A final slash names a folder.
   Use `*` and `?` within a segment and `**` across segments.
 - A record file names the id column of one Markdown pipe table. Here multiple units

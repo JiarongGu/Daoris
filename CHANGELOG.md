@@ -7,6 +7,11 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- Delivery's preparation no longer replaces a generated path the task alone changed with the line's entry. Before, a
+  task that regenerated `docs/decisions/README.md` (or `src/Daoris.Page/src/gen/**`, or `.claude/skills/**`) had it
+  reverted on the person's land press, the recheck went red and the task could not land. A generated path takes the
+  line's entry, absence included, only when both the line and the task changed it since their merge base; a path
+  only one side changed keeps that side's entry.
 - A writer's copy no longer fails when its branch name is already taken. A fresh home restarts its task and claim
   numbers, so a copy's `daoris/{task}-{claim}` could name a branch an earlier home kept, and every set-up of that
   task failed while Work retried. The copy now takes `daoris/{task}-{claim}.2`, `.3` and so on, the first name no

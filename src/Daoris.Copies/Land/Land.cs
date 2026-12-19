@@ -78,6 +78,14 @@ public sealed partial class CopiesService
         return (fields[0], fields[1..]);
     }
 
+    // Generated text is not merged line by line, but a path only one side changed needs no rule: Git's result is that side's entry.
+    async Task<bool> BothChangedAsync(string repo, string basis, string head, string commit, string path, CancellationToken ct)
+    {
+        Task<string> Entry(string revision) => programs.Git(repo, ct, "--literal-pathspecs", "ls-tree", "-z", revision, "--", path);
+        var before = await Entry(basis);
+        return before != await Entry(head) && before != await Entry(commit);
+    }
+
     async Task<LandResult> PrepareAsync(Occupant state, string commit, string head, MergeRules rules, CancellationToken ct)
     {
         var copy = state.Copy;
@@ -100,10 +108,12 @@ public sealed partial class CopiesService
         var config = changes.Where(p => p.Equals("daoris.json", StringComparison.OrdinalIgnoreCase) ||
             p.Equals("daoris.lock", StringComparison.OrdinalIgnoreCase)).ToArray();
         if (config.Length > 0) return new("person", head, commit, "", config, "Configuration needs the person.");
-        var overrides = changes.Where(p => rules.IsGenerated(p) || rules.Records.ContainsKey(p)).ToArray();
+        var overrides = new List<string>();
+        foreach (var p in changes)
+            if (rules.Records.ContainsKey(p) || rules.IsGenerated(p) && await BothChangedAsync(repo, basis, head, commit, p, ct)) overrides.Add(p);
         var unresolved = conflicts.Except(overrides).ToList();
-        if (overrides.Length > 0 && unresolved.Count == 0)
-            tree = await ResolveAsync(copy, rules, overrides, unresolved, basis, head, commit, tree, ct);
+        if (overrides.Count > 0 && unresolved.Count == 0)
+            tree = await ResolveAsync(copy, rules, [.. overrides], unresolved, basis, head, commit, tree, ct);
         if (unresolved.Count > 0) return new("unknown", head, commit, "", [.. unresolved], "Merge conflict.");
         if (tree == await Tree(repo, head, ct))
             return new("notLanded", head, commit, tree, [], "Nothing to land.");

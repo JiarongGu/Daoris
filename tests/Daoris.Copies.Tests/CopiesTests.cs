@@ -721,7 +721,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [InlineData("a", "l", "t", true, true)]     // both changed it: the line's entry
     [InlineData("a", "", "t", true, true)]      // the line deleted it, the task changed it: absence
     [InlineData("a", "l", "", true, true)]      // the task deleted it, the line changed it: the line's entry
-    [InlineData("a", "", "", true, false)]      // both deleted it: nothing differs
+    [InlineData("a", "", "", true, true)]       // both deleted it: both changed it, the line's absence
     public async Task A_generated_path_takes_the_lines_entry_only_when_both_sides_changed_it(
         string before, string line, string task, bool moved, bool takesLine)
     {
@@ -730,7 +730,7 @@ public sealed class CopiesTests : IAsyncLifetime
         var copy = await Take();
         changed = Generated;
         merged = moved ? "moved" : null;
-        var mergeBase = moved ? new string('b', 40) : Tip;
+        var mergeBase = Tip;
         basis = mergeBase;
         entries = new() { [mergeBase] = before, [moved ? Earlier : Tip] = line, [Change] = task };
         var result = await new CopyClient(delivery).PrepareAsync(copy.Id, Change, moved ? Earlier : Tip, new([Generated], []), "prepare", By, Until);
