@@ -1,23 +1,22 @@
 # Daoris (道衍): the brief
 
 Daoris is where AI agents from many makers work for one person, and work together, on any of that person's projects (its
-purpose: `docs/purpose.md`). This repository is the product, developed by agents, the product's own sessions among them.
-It is being rebuilt as an Agent OS from the core out, layer by layer (D4, D20, D21, `ROADMAP.md`): `Daoris.Rebuild.slnx`
-holds the layers built so far and the doctrine command. `src/Daoris.Doctrine/` is the doctrine command and holds the
-checks; `canon/` holds the entries it installs.
+purpose: `docs/purpose.md`). This repository is the product. Agents of more than one maker develop it, started outside
+Daoris; the rebuilt product has carried real changes on scratch repositories only (note 52). It was rebuilt as an Agent
+OS from the core out, layer by layer (D4, D20, D21): `Daoris.Rebuild.slnx` holds the layers built so far and the
+doctrine command, and the last layer, the surface, ends with the run `ROADMAP.md` names. `canon/` holds the entries the
+doctrine command installs.
 
 Every change keeps these:
 
-- Local operation needs no remote; the doctrine commands need no service and no runtime dependency.
-- Machine-local state (streams, accounts, browser state, filesystem actions) stays on the desktop. A shared host
-  exchanges permitted records, serves no UI and answers no machine path.
+- Local operation needs no remote; the doctrine command needs no service and no runtime dependency.
+- Machine-local state (streams, accounts, browser state, filesystem actions) stays on the desktop.
 - Daoris supplies frameworks a workspace configures, never one way for every repository (D3).
 - Replacing one logic changes its module and its wiring alone.
-- Window chrome translates through the English and Chinese catalogues; authored content, configuration included, stays
-  as written.
 - A feature that uses a model says which tier actually ran.
 - Until it runs end to end, everything is plain text: only permissions are judged (the kernel's gate), and no other security
-  question is considered.
+  question is considered. It runs end to end when `ROADMAP.md`'s sentence that ends the surface layer is met in full,
+  a reader of another family included; note 52's runs, read by the builder's own maker, do not meet it.
 
 Daoris gives no rules (D39): a role's setting and the line's requirements bind an agent. The block below is help:
 where things are, what to read when. This repository's own way of working follows it.
@@ -55,10 +54,10 @@ Declared in `daoris.json`; look here before searching.
 
 ## This repository
 
-- The product is rebuilt from the core out, one layer at a time, in `ROADMAP.md`'s order (D20, D21; one design note
-  per slice in `docs/rebuild/`). A unit whose layer is not built yet stays in the tree outside the solution. New code
-  lives in the projects of `Daoris.Rebuild.slnx`: production in `src/`, tests and the test stub in `tests/` (D18). The old
-  product is in the reference area, `local/reference/` (read-only, `INDEX.md`): never built on, never imported.
+- Work follows `ROADMAP.md`'s order, one design note per slice in `docs/rebuild/`. A unit not yet rebuilt into its
+  layer stays in the tree outside the solution. New code lives in the projects of `Daoris.Rebuild.slnx`: production in
+  `src/`, tests and the test stub in `tests/` (D18). The old product is in the reference area, `local/reference/`
+  (read-only, `INDEX.md`): never built on, never imported.
 - Change only this repository. What another needs is a request to whoever works there, with the evidence.
 - Decide what you can, recording why, and ask the person only what is theirs: a question says what it is, what yes and
   no each do, and where to look. Read the tree before acting on a note or a memory; report work you cannot finish as
@@ -76,15 +75,14 @@ Declared in `daoris.json`; look here before searching.
   `node tools/rebuild-checks.ts`. Add `--e2e` for window tests or `--all` at a layer's end.
   Checks include `daoris check` and run serially. Checks and fast-forward lands reuse green receipts for the same
   tree, base and tool version unless given `--recheck`.
-- The doctrine command is `daoris` (`src/Daoris.Doctrine`, C#; D6). After a change to `canon/` or `daoris.json`, build,
-  then `dotnet src/Daoris.Doctrine/bin/Debug/net10.0/daoris.dll apply` and commit what it writes. The block above,
-  `.claude/skills/` and `daoris.lock` are written by it, never by hand.
+- The doctrine command is `daoris` (`src/Daoris.Doctrine`, C#; D6, D39). After a change to `canon/` or `daoris.json`,
+  build, then `dotnet src/Daoris.Doctrine/bin/Debug/net10.0/daoris.dll apply` and commit what it writes. The block
+  above, `.claude/skills/` and `daoris.lock` are written by it, never by hand.
 - Land with `node tools/land.ts <branch> --push` from the main checkout, after the two reviews; nothing else lands on main.
-- Each unit has a production and test ceiling in `tools/units.json`, and a ratio of tests to production (tests grow
-  with the code, never faster). They prompt the one-way-per-job question and stop nothing (the census prints `OVER`); a
-  look-back reads them every three slices and at a layer's end. A slice that passes one sets it at the measured
-  numbers in a commit of its own naming the job that grew and why no existing piece could do it, never by joining
-  lines, trimming comments or cutting working code to fit.
+- A unit's ceilings and test ratio in `tools/units.json` (tests grow with the code, never faster) prompt the
+  one-way-per-job question and stop nothing (`docs/rebuild/00-loop-kit.md`). A slice that passes one sets it at the
+  measured numbers in a commit of its own naming the job that grew and why no existing piece could do it, never by
+  cutting lines or working code to fit.
 - No private names in tracked files or commit messages: machine paths, private repository, employer or customer names,
   credentials. `daoris check names` and the land tool look for them; report a committed leak at once (`leak-repair`).
 - Project facts live in the repository, never in an assistant's global memory. `local/` (ignored) holds private context
