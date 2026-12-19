@@ -6,7 +6,7 @@ holds what a maker suits and how its program behaves, in the steward's words, an
 account's facts. Change it when a slice's measurements or a new model version say so, and date the change. The roles
 before the rebuild, with their evidence, are in the reference area's copy of this file.
 
-Reviewed **2026-12-19**. Daoris drives the Claude and Codex programs (`Daoris.Driver.Claude`, `Daoris.Driver.Codex`).
+Reviewed **2026-12-19**. The rebuilt host (`Daoris.Rebuild.slnx`) drives the Claude and Codex programs (`Daoris.Driver.Claude`, `Daoris.Driver.Codex`).
 
 | Role | Model | What it does |
 |---|---|---|
@@ -14,9 +14,9 @@ Reviewed **2026-12-19**. Daoris drives the Claude and Codex programs (`Daoris.Dr
 | Builder | Claude Sonnet 5.5, in a worktree | Builds one slice from its note, tests first, hands back with its proof |
 | Second reviewer | Claude Sonnet 5.5, by lens | A wide read (design, effects beyond the change) or a close one (details, edge cases, tests) |
 | Global view | Claude Fable 5.2 | The roadmap's draft, whole-product passes, a foundation's design from its purpose; never a slice review |
-| Another family | Codex | A second maker in a brainstorm, a design, a second opinion or a reading, where its room allows; the model is the role's setting |
+| Another family | the model the role's setting names, on Codex | A second maker in a brainstorm, a design, a second opinion or a reading, where its room allows; the model is the role's setting |
 
-A maker's room is limited, so the cast falls back to another model of the same family when it must, and says so in the
-review's header (D35). A foundational design is written by two makers of different families from the purpose alone, then
+When no second family is ready, a reading runs in another session of the same family and reports it (D35,
+`Review.Fallback`). A foundational design is written by two makers of different families from the purpose alone, then
 compared with the code (`.claude/skills/fresh-design-pass/SKILL.md`). A slice lands after two reviews, a wide and a close
 one, by different makers where two are ready.
