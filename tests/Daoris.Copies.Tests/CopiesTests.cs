@@ -679,7 +679,7 @@ public sealed class CopiesTests : IAsyncLifetime
     Task Write(string path, string text) => files.WriteWholeAsync(FilePath.Parse(path), Encoding.UTF8.GetBytes(text)).AsTask();
 
     static readonly string Change = new('c', 40), Content = new('d', 40);
-    string? changed, merged;
+    string? changed, merged, conflicting;
 
     [Fact]
     public async Task Stopping_preparation_ends_the_git_process_that_owns_the_merge()
@@ -718,6 +718,8 @@ public sealed class CopiesTests : IAsyncLifetime
     [InlineData("a", "a", "", false, false)]    // only the task deleted it
     [InlineData("a", "a", "t", true, false)]    // the line moved elsewhere, not here: the task's entry
     [InlineData("a", "a", "", true, false)]     // the line moved elsewhere, the task deleted it: absence
+    [InlineData("", "", "t", false, false)]     // only the task added it: the task's entry
+    [InlineData("", "", "t", true, false)]      // the line moved elsewhere, the task added it: the task's entry
     // Only the line changed it: the line's entry. Real Git lists such a path only when it carries an edit across a rename,
     // which is why the fake has to force it into the diff. When the line has not moved, its head and the merge base are one key.
     [InlineData("a", "l", "a", true, true)]
@@ -743,6 +745,26 @@ public sealed class CopiesTests : IAsyncLifetime
         if (takesLine) Assert.Equal(line == "", updated.Any(r => r.Arguments.Contains("--force-remove")));
         if (!moved) Assert.DoesNotContain(runs, r => r.Arguments.Contains("commit-tree"));
         Assert.True(result.State == "ready", result.State + ": " + result.Reason);
+    }
+
+    // Git can list a generated path as a conflict while the line's entry is still the merge base's (a rename's destination):
+    // it is resolved to the line's entry, as every generated conflict was, not left as a merge conflict.
+    [Theory]
+    [InlineData("", "")]
+    [InlineData("a", "a")]
+    public async Task A_conflicted_generated_path_the_line_left_as_it_was_is_resolved_to_the_lines_entry(string before, string line)
+    {
+        await Close();
+        await Open(work: true);
+        var copy = await Take();
+        changed = Generated;
+        merged = "moved";
+        conflicting = Generated;
+        basis = Tip;
+        entries = new() { [Tip] = before, [Earlier] = line, [Change] = "t" };
+        var result = await new CopyClient(delivery).PrepareAsync(copy.Id, Change, Earlier, new([Generated], []), "prepare", By, Until);
+        Assert.True(result.State == "ready", result.State + ": " + result.Reason);
+        Assert.Contains(runs, r => r.Arguments.Contains("update-index"));
     }
 
     [Fact]
@@ -845,8 +867,8 @@ public sealed class CopiesTests : IAsyncLifetime
             case ["diff", ..] when changed is not null: output = changed.Length == 0 ? "" : changed + "\0"; break;
             case ["merge-tree", ..]:
                 if (holdMerge is not null) await holdMerge(killed);
-                code = merged == "unknown" ? 1 : 0;
-                output = (merged == "landed" || changed == "" ? Tip : Content) + "\0" + (code == 1 ? "src/a b\0" : "");
+                code = merged == "unknown" || conflicting is not null ? 1 : 0;
+                output = (merged == "landed" || changed == "" ? Tip : Content) + "\0" + (code == 1 ? (conflicting ?? "src/a b") + "\0" : "");
                 break;
             case ["worktree", "add", .., var place, _]:
                 var slot = FilePath.Parse(place);
