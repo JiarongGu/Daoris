@@ -75,7 +75,7 @@ public sealed partial class DeliveryService
                 await LandAsync(job, ask, [], ct);
             else if (await RequirementsAsync(job, ask, ct) is { } passed)
             {
-                if (candidate.Hold is not null) await ReadyAsync(job, ask, ct);
+                if (job.Holds(candidate.Land, candidate.Disabled)) await ReadyAsync(job, ask, ct);
                 else await LandAsync(job, ask, passed, ct);
             }
         }

@@ -43,7 +43,7 @@ or the task against the session's stamped `place`. The window can reach every bo
 | `act.retrospective@1` | `repository`, `title`, `role` and either a settled `task` or an interval and checkout [as below](#running-a-retrospective) | A read-only task already in `staffing`. Its `retrospective` field is the source query. |
 | `act.board@1` | `repository` | That repository's trees as one list. Each task gives its `parent`, `children`, predecessor `after`, outstanding `waitingFor`, status, holder, notes, candidate `commit`, `requirements`, `landings` and `delivery` outcome. |
 | `act.claim@1` | `task` id | Starts the task's role in its copy. The new session holds the task. Claim a task in `readyToLand` or `person` again to revise or resubmit it. |
-| `act.land@1` | `task` id | A person may resubmit the checked tip of a held `readyToLand` copy to Delivery. Work checks the revision displayed by the window and starts a fresh claim. |
+| `act.land@1` | `task` id | A person may resubmit the checked tip of a held `readyToLand` copy to Delivery, which lands it once ready even with `autoLand` false. Work checks the revision displayed by the window and starts a fresh claim. |
 | `act.status@1` | `task` and optional `status` | Read the task, or report `working` or `abandoned`. Sessions report on their own live claim. Abandonment is final for the holder. The person can also abandon a ready or waiting task without a holder. |
 | `act.note@1` | `task` and `text` | Append the words verbatim. Configuration's [service identities](../../src/Daoris.Configuration/Services.cs) identify the author from the kernel's sender stamp. |
 | `act.split@1` | `task`, nonempty `children` array of objects with `title`, `brief`, `role` and optional `tasks` to wait for, optional `ordered` boolean | Create the children together and return them in input order. Claim each separately. |
@@ -350,7 +350,7 @@ subsequent facts on the same task and claim.
    Work starts a fresh session of the same role in the existing checkout. The verdict
    authorizes the start across restart. Call `hand_back` again to submit the fix.
    At the attempt limit Work abandons the task with the findings from each attempt in its
-   notes. On success enter Land if enabled. Otherwise the unheld task stays
+   notes. On success enter Land if a person pressed `land` or `autoLand` allows it. Otherwise the unheld task stays
    `readyToLand` with its checkout and branch.
 
 Delivery and Plugins share [Admission's program runner](../../src/Daoris.Admission/ProgramRunner.cs) with Runtime
@@ -434,12 +434,20 @@ same attempt and checkout rules as a failed program.
 ### Land after all pass
 
 The committed `delivery` section of the destination's `daoris.json` selects the command
-and the two [merge rules](../../src/Daoris.Copies/Land/Rules.cs). Omit `land` or set
-`autoLand` to false to stop at ready. Here a person must change `autoLand` to true.
-The window can then request landing through Work. Delivery reads the current declaration
-and checks the candidate again under the same reuse rules. If the command is still missing
-or disabled, revalidate before returning to ready with the reason. Retain a disabled
-command on the pin for inspection. Returning the checkout ends readiness.
+and the two [merge rules](../../src/Daoris.Copies/Land/Rules.cs). `autoLand` means only
+"land without a press": set it to false and a submission stops at ready with the hold
+`disabled`. A person's `land` press from either seat lands that candidate. Work resubmits
+it with the `expected` commit, which only a press carries, and Delivery takes that as the
+person's decision. Delivery reads the current declaration and checks the candidate again
+under the same reuse rules. The press "lands the candidate once it is ready" (the
+steward's words): it lands once every requirement passes on the tree about to land, after
+merged checks if the line moved, with no second press. Returning to ready instead would
+answer the press and do nothing. Work offers `land` only on a ready task, so no press
+arrives while checks run. A failed check goes to a fix as without a press, and a tip other
+than the one the person saw is refused. Omit `land` and even a press revalidates before
+returning to ready with the hold `missing`. Both seats show the
+hold on a ready task. Retain a disabled command on the pin for inspection. Returning the
+checkout ends readiness.
 
 ```json
 {
@@ -479,7 +487,7 @@ Home shows `person` with the paths. The checkout stays held and no command runs.
 Apply the overrides to the resulting paths and compare the final tree again.
 If it equals the line there is nothing to land. Keep the copy and branch.
 If the line moves after checks, read the requirements at its new head. Prepare a merge
-only if landing is still enabled. Delivery marks the pin merged when preparation created
+only if the new head still names a land command and either `autoLand` or a press allows it. Delivery marks the pin merged when preparation created
 a new commit. Run every `run` requirement again on the resulting tree. A reading carries
 over a clean replay when its patch id, requirement and reader revision match and its
 session and family still qualify. Preserve the original commit, tree, input hash and

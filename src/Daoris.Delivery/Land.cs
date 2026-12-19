@@ -136,7 +136,7 @@ public sealed partial class DeliveryService
                     tries = declaration.Tries;
                     command = declaration.Land;
                     disabled = declaration.Disabled;
-                    prepared = disabled || command is null ? new("ready", line, latest.Commit, latest.Tree, []) : await Prepare();
+                    prepared = job.Holds(command, disabled) ? new("ready", line, latest.Commit, latest.Tree, []) : await Prepare();
                     if (prepared.State == "moved") continue;
                 }
                 if (prepared.State != "ready")
@@ -154,7 +154,7 @@ public sealed partial class DeliveryService
                     if (await RequirementsAsync(job, ask, ct) is not { } verified) return;
                     passed = verified;
                 }
-                if (disabled || command is null)
+                if (job.Holds(command, disabled))
                 {
                     await ReadyAsync(job, ask, ct);
                     return;

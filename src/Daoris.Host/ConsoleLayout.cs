@@ -22,6 +22,7 @@ sealed class ConsoleLayout(Catalogue catalogue)
         {
             yield return Join(row.Id, $"@{row.Task?.Revision ?? row.Navigation?.Position ?? row.Version}", catalogue.Say(row.Words), row.Text, row.Latest,
                 row.State is { } state ? catalogue.Say(state) : null, row.Detail is { } why ? catalogue.Say(why) : null,
+                row.Task?.Hold is { } hold ? catalogue.Say(hold) : null,
                 row.Terminal?.Operation, row.Acts.Count == 0 ? null : $"[{string.Join(' ', row.Acts)}]");
             if (row.Navigation is { Marked: { } mark } nav)
                 yield return $$"""  press {{row.Id}} seen @{{nav.Position}} {"mark":{{mark}}}""";

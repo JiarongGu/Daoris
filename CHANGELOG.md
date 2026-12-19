@@ -7,6 +7,10 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- A person's `land` press lands a ready task even when the destination's `daoris.json` sets `autoLand` to false:
+  `autoLand` now means only "land without a press". The press checks the candidate again and lands it once its checks
+  pass. Before, it answered and returned the task to ready. The console now names a ready task's hold on its row, as
+  the desktop does, and the press's answer says the task will show the outcome or the hold.
 - A repository's setup, checks, landing command, plugins and terminal commands now start with the desktop's profile
   and program folders beside its `PATH`, so .NET tools such as `dotnet restore` run in them, and they find the person's
   stored logins as in direct use. Daoris's own Git still gets the `PATH` alone, and an agent's own session still starts
