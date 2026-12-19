@@ -11,6 +11,8 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
   numbers, so a copy's `daoris/{task}-{claim}` could name a branch an earlier home kept, and every set-up of that
   task failed while Work retried. The copy now takes `daoris/{task}-{claim}.2`, `.3` and so on, the first name no
   branch holds, alone or with branches under it, and leaves the existing branches as they were.
+- This repository's declared `checks` program is `node tools/rebuild-checks.ts --recheck`, so Delivery's proof runs the
+  checks in its own copy. Before, it reused the receipt of the builder's own run of the same tree and passed in no time.
 - A later session on a task now starts with the task's notes, not the brief alone: the brief, its redirections and, in
   a fix, every note without an action whole (Delivery's findings and a person's plain notes alike), in the order
   written, then the other notes with words, oldest first, the newest within 8000 characters. A line

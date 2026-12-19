@@ -527,6 +527,10 @@ patch digest. A changed patch id or conflict resolution needs fresh readings.
 Land only when every required reading has passed and every `run` has passed on the exact
 tree about to land. Run only the declared land command, with its own arguments first. Give it the expected candidate, tree id and
 destination head. Delivery adds no push: a repository whose landing pushes declares it in the command (this one: `node tools/land.ts --push`). Refuse any drift and prove the new result before trying again.
+This repository's `checks` program is `node tools/rebuild-checks.ts --recheck`. The tool keeps one green receipt per tree in
+the shared `.git`, and without the flag the proof reused the builder's own run of the same tree. With it the proof runs the
+checks in its copy, and its green run replaces that receipt, so the land command's fast-forward reuses the proof's run.
+A proof run that leaves its copy dirty writes no receipt, and the builder's stays for the land to reuse.
 If `--push` fails after main moved, the tool exits nonzero with "landed locally, push failed"; Delivery then asks Copies whether main holds the
 candidate, finds it does, and records the landing as `landed` with that diagnostic. It does not retry the push, so a person pushes by hand.
 
