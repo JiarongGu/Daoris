@@ -269,7 +269,9 @@ entry for the tree named in `run.opened`.
 `Codec.Read` takes the protocol state and one stdout line. The state holds the session UUID,
 turn number, input UUID, offered doors and pending controls. A successful read publishes
 the new state and reports together, with any initialization, control error or incoming request.
-Unknown lines and control subtypes produce `Malformed` with the raw line. The codec never
+Unknown lines and control subtypes produce `Malformed` with the raw line, and change nothing,
+whatever session they name (a line of a kind the codec does not know is never a broken launch).
+The codec never
 infers an act from a malformed line. A mirror error leaves the run open. Recognise the
 system subtypes `commands_changed`, `thinking_tokens` and `vcs_state_changed` by their exact
 names, as Claude Code 2.1.352 sent them in the 12-19 real run, and ignore them: they carry no

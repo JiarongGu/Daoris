@@ -113,8 +113,7 @@ public sealed partial class Codec
             "webSearch" => new Native(type, ActClass.Fetch, item.Text("query")),
             "imageView" => new Native(type, ActClass.Read, item.Name("path")),
             "collabAgentToolCall" or "subAgentActivity" => new Native(type, ActClass.Helper, item.GetRawText()),
-            "imageGeneration" or "sleep" or "enteredReviewMode" or "exitedReviewMode" => new Native(type, ActClass.Other, item.GetRawText()),
-            _ => throw new JsonException()
+            _ => new Native(type, ActClass.Other, item.GetRawText())
         };
         if (Current.Items.TryGetValue(id, out var prior))
         {

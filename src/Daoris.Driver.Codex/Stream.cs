@@ -6,8 +6,22 @@ namespace Daoris.Driver.Codex;
 
 public sealed partial class Codec
 {
+    static readonly HashSet<string> Methods =
+    [
+        "turn/started", "turn/completed", "thread/tokenUsage/updated", "turn/moderationMetadata", "model/rerouted", "thread/started",
+        "mcpServer/startupStatus/updated", "hook/started", "hook/completed", "thread/settings/updated", "account/rateLimits/updated",
+        "serverRequest/resolved", "thread/status/changed", "thread/name/updated", "thread/readState/changed", "thread/section/changed",
+        "configWarning", "windowsSandbox/setupCompleted", "remoteControl/status/changed", "account/login/completed", "account/updated",
+        "skills/changed", "warning", "deprecationNotice", "app/list/updated", "item/started", "item/completed", "item/agentMessage/delta",
+        "item/commandExecution/outputDelta", "item/fileChange/patchUpdated", "thread/compacted", "error", "turn/plan/updated",
+        "turn/diff/updated", "item/reasoning/summaryTextDelta", "item/reasoning/summaryPartAdded", "item/reasoning/textDelta",
+        "item/plan/delta", "item/fileChange/outputDelta", "item/commandExecution/terminalInteraction",
+    ];
+
     void Receive(string method, JsonElement p, string line)
     {
+        // A notice of a kind this codec does not know is recorded and changes nothing, whichever thread or turn it names.
+        if (request is null && !Methods.Contains(method)) throw new JsonException();
         if (p.Optional("threadId") is { } thread && thread != state.Thread) throw new Broken("foreign thread");
         var turnId = method is "turn/started" or "turn/completed" ? p.GetProperty("turn").Name("id") : p.Optional("turnId");
         // A bad snapshot invalidates the baseline. Later replay still belongs to history.

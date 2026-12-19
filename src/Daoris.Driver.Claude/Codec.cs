@@ -55,6 +55,9 @@ public sealed partial class Codec
     {
         var frame = JsonElement.Parse(line);
         var type = frame.Name("type");
+        // A kind this codec does not know is recorded and changes nothing, whatever session it names.
+        if (type is not ("control_request" or "system" or "stream_event" or "assistant" or "user" or "result" or "rate_limit_event"
+            or "command_lifecycle" or "control_cancel_request" or "control_response" or "conversation_reset")) throw new JsonException();
         if (type == "control_request") Request(frame);
         var parent = frame.Optional("parent_tool_use_id");
         if (frame.Optional("session_id") is { } session && session != state.SessionId) throw new BrokenLaunch();

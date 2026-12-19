@@ -244,10 +244,12 @@ no meaning for an action, turn outcome or model report. An absent field or an
 unknown method still produces `Malformed`.
 
 An `error` with `willRetry: true` ends nothing. Never replay the item summaries embedded in
-`turn/completed` as new observations. Unknown methods, unknown items and contradictory item
+`turn/completed` as new observations. A notification whose method the codec does not know
+gives `Malformed` and changes nothing, whatever thread or turn it names (note 56, K). An item
+of a kind the codec does not know is an act of class `other`, as `sleep` is. Contradictory item
 ids give `Malformed`. Drop late notifications for ended turns and answer their requests with
-an error. A foreign thread, unsolicited turn or conflicting turn id gives `Malformed` and
-ends the run, even when two reroutes disagree before the start reply.
+an error. A foreign thread, unsolicited turn or conflicting turn id on a known method gives
+`Malformed` and ends the run, even when two reroutes disagree before the start reply.
 
 ### Steering
 
