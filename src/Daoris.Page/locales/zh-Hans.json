@@ -324,7 +324,7 @@
   "views.review.fix": "需要修改",
   "views.review.reader": "评审者",
   "views.review.family": "模型系列",
-  "views.review.fallback": "除作者与前一位评审者的模型系列外，没有其他系列可用，已由另一会话评审此范围。",
+  "views.review.fallback": "除作者与前一位评审者的模型系列外，没有其他模型系列可用，已由另一会话评审此范围。",
   "views.review.findings": "评审意见",
   "candidate": "候选提交",
   "notes": "备注",
