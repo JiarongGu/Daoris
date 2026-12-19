@@ -23,11 +23,11 @@ static class CheckoutFiles
     }
 
     static async IAsyncEnumerable<(string, FileEntry)> Walk(ILease files,
-        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct, string start = "")
     {
-        if (await files.StatAsync("") is not { Link: false }) yield break;
+        if (await files.StatAsync(start) is not { Link: false }) yield break;
         var folders = new Stack<string>();
-        folders.Push("");
+        folders.Push(start);
         while (folders.TryPop(out var folder))
         {
             ct.ThrowIfCancellationRequested();
@@ -75,10 +75,33 @@ static class CheckoutFiles
         return [.. carried];
     }
 
-    // Carried files by exact path; ignored entries after set-up, but not a folder that also holds a carried file, whose other files may be the writer's.
-    public static async Task<string[]> BroughtAsync(Programs programs, CopyLease copy, string[] carried, CancellationToken ct) =>
-        [.. carried, .. (await IgnoredAsync(programs, copy, ct))
-            .Where(b => !(b.EndsWith('/') && carried.Any(c => c.StartsWith(b, StringComparison.Ordinal))))];
+    // The carried files and the ignored files the set-up left, each by exact path so a writer's later file beside one stays
+    // at risk. A folder too large to list stays one entry; it is output, not a place a writer keeps work.
+    public static async Task<string[]> BroughtAsync(Programs programs, CopyLease copy, string[] carried, CancellationToken ct)
+    {
+        var brought = new SortedSet<string>(carried, StringComparer.Ordinal);
+        using var work = await programs.OpenAsync(copy.Path, ct);
+        var room = 5000;
+        foreach (var entry in await IgnoredAsync(programs, copy, ct))
+        {
+            var listed = entry.EndsWith('/') ? await ListAsync(work, entry[..^1], room, ct) : [entry];
+            if (listed is null) brought.Add(entry);
+            else { room -= listed.Count; brought.UnionWith(listed); }
+        }
+        return [.. brought];
+    }
+
+    static async Task<List<string>?> ListAsync(ILease files, string folder, int room, CancellationToken ct)
+    {
+        var listed = new List<string>();
+        await foreach (var (path, entry) in Walk(files, ct, folder))
+        {
+            if (entry.Folder) continue;
+            if (listed.Count == room) return null;
+            listed.Add(path);
+        }
+        return listed;
+    }
 
     static async Task<bool> Plain(ILease files, string path)
     {
