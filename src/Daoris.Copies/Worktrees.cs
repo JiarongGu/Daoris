@@ -147,14 +147,16 @@ sealed class Worktrees(Programs programs, RecordWrites writes)
         }
     }
 
-    public async Task<Save> SaveAsync(CopyLease copy, CancellationToken ct, Save? before = null)
+    // A consumer's copy is returned whole: nothing ignored in it is anyone's work. A task's copy keeps its writer's
+    // ignored files, not the ones Copies carried in or the set-up made (brought).
+    public async Task<Save> SaveAsync(CopyLease copy, bool owned, string[] brought, CancellationToken ct, Save? before = null)
     {
         var path = copy.Path;
         using var admin = await programs.OpenAsync(Admin(copy), ct);
         await CheckModulesAsync(copy, admin);
         await ClearIndexesAsync(copy, admin, ct);
         using var work = await programs.OpenAsync(path, ct);
-        await CheckoutFiles.CheckNestedAsync(work, ct);
+        if (owned) await CheckoutFiles.CheckNestedAsync(work, ct);
         await CheckIndexAsync(path, ct);
         var head = await programs.Git(path, ct, "rev-parse", "HEAD");
         string? staged = null, tree = null;
@@ -183,7 +185,7 @@ sealed class Worktrees(Programs programs, RecordWrites writes)
             reference = $"refs/daoris/saves/{copy.Id}/{Guid.NewGuid():N}";
             await programs.Git(path, ct, "update-ref", "--no-deref", reference, saved, Absent(copy));
         }
-        var risk = await CheckoutFiles.AtRiskAsync(programs, copy, ct);
+        var risk = owned ? await CheckoutFiles.AtRiskAsync(programs, copy, brought, ct) : [];
         if (reference is not null && await programs.Git(path, ct, "rev-parse", "--verify", $"{reference}^{{commit}}") != saved)
             throw new IOException($"Could not verify the save at {reference}");
         return new(head, staged, tree, saved, new(copy.Id, reference, risk,

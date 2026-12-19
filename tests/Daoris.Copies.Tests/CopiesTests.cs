@@ -378,6 +378,8 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task A_lock_names_its_path_and_another_occupant_cannot_inherit_the_pending_removal()
     {
+        await Close();
+        await Open(work: true);
         var copy = await Take();
         var indexLock = admin / "index.lock";
         await Write(indexLock.Text, "held");
@@ -431,6 +433,8 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task A_return_has_already_answered_when_the_save_begins()
     {
+        await Close();
+        await Open(work: true);
         var copy = await Take();
         bool? answered = null;
         beforeMove = () =>
@@ -492,6 +496,8 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task An_ignored_folder_is_compared_file_by_file_without_counting_generated_output()
     {
+        await Close();
+        await Open(work: true);
         var copy = await Take();
         var path = FilePath.Parse(copy.Path);
         files.CreateFolder(path / "config/node_modules");
@@ -600,6 +606,8 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task Each_save_clears_abandoned_private_indexes_and_its_own_even_on_failure()
     {
+        await Close();
+        await Open(work: true);
         var copy = await Take();
         dirty = true;
         ignored = "local-only\0";

@@ -94,15 +94,22 @@ static class CheckoutFiles
             || parts[^1].EndsWith(".pyo", StringComparison.Ordinal) || parts[^1].EndsWith(".tsbuildinfo", StringComparison.Ordinal);
     }
 
-    public static async Task<string[]> AtRiskAsync(Programs programs, CopyLease copy, CancellationToken ct)
+    public static async Task<string[]> IgnoredAsync(Programs programs, CopyLease copy, CancellationToken ct) =>
+        (await programs.Git(copy.Path, ct, "ls-files", "-z", "--others", "--ignored", "--exclude-standard",
+            "--directory", "--no-empty-directory")).Split('\0', StringSplitOptions.RemoveEmptyEntries);
+
+    // What Copies itself carried in or the declared set-up made is not the writer's work.
+    static bool Brought(string[] brought, string path) =>
+        brought.Any(b => b == path || b.EndsWith('/') && path.StartsWith(b, StringComparison.Ordinal));
+
+    public static async Task<string[]> AtRiskAsync(Programs programs, CopyLease copy, string[] brought, CancellationToken ct)
     {
-        var paths = await programs.Git(copy.Path, ct, "ls-files", "-z", "--others", "--ignored", "--exclude-standard",
-            "--directory", "--no-empty-directory");
+        var paths = (await IgnoredAsync(programs, copy, ct)).Where(p => !Brought(brought, p)).ToArray();
         if (paths.Length == 0) return [];
         using var source = await programs.OpenAsync(copy.Repository, ct);
         using var work = await programs.OpenAsync(copy.Path, ct);
         var risks = new SortedSet<string>(StringComparer.Ordinal);
-        var pending = new Stack<string>(paths.Split('\0', StringSplitOptions.RemoveEmptyEntries));
+        var pending = new Stack<string>(paths);
         long remaining = 32 << 20;
         while (pending.TryPop(out var path))
         {
@@ -115,7 +122,8 @@ static class CheckoutFiles
                 if (file is { Folder: true })
                 {
                     foreach (var (child, entry) in await work.ListAsync(path))
-                        if (!entry.Link) pending.Push(entry.Folder ? child + "/" : child);
+                        if (!entry.Link && !Brought(brought, entry.Folder ? child + "/" : child))
+                            pending.Push(entry.Folder ? child + "/" : child);
                     continue;
                 }
                 if (file is { Length: <= 4 << 20 } && await Plain(source, path) &&

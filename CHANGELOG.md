@@ -22,6 +22,11 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
   reverted on the person's land press, the recheck went red and the task could not land. A generated path takes the
   line's entry, absence included, only when the line changed it since the merge base; a path only the task changed
   or added keeps the task's entry, even where Git reports a conflict on it.
+- Copies now returns a check or reading copy. Before, the save refused any checkout holding ignored files, so every
+  consumer copy (its build output, and the files Copies carried in) stayed with its cleanup pending; in S4's first run
+  21 copies held 11.9 GB against the 10 GB budget and every new copy was refused, and a host restart freed nothing. A
+  consumer's copy is now returned whole. A task's copy still stays pending for an ignored file its writer made, but
+  not for the files Copies carried in or the set-up made. Record state gains `Brought` on a copy's hand-out.
 - A writer's copy no longer fails when its branch name is already taken. A fresh home restarts its task and claim
   numbers, so a copy's `daoris/{task}-{claim}` could name a branch an earlier home kept, and every set-up of that
   task failed while Work retried. The copy now takes `daoris/{task}-{claim}.2`, `.3` and so on, the first name no

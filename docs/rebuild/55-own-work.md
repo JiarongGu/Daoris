@@ -161,7 +161,11 @@ What the product could not do:
 14. **Let a reader run anything.** Every reader said it could not run tests, the build or git in the read-only proof,
     and relied on the checks' line. As in note 52, no reader ran the tests, the build or git in the proof.
 15. **Return its copies when the host quits.** The copies stayed behind after the hosts quit and were removed by
-    hand.
+    hand. S4's first run showed the cause: Delivery's check and reading copies were never returned, because the save
+    refused a checkout holding ignored files (build output, and the files Copies carried in) and each cleanup ended
+    with "Ignored files outside the save" pending. After about an hour 21 copies held 11.9 GB against the 10 GB budget,
+    and every new copy was refused. Fixed in Copies: a consumer's copy is returned whole, ignored files included,
+    and a task's copy no longer counts what Copies carried in or the set-up made.
 16. **Read with another maker.** Both readings that passed `4cd76d0` were on the builder's own maker, and the reading
     by another maker, taken outside the product, failed it. Nothing in the product could have taken that reading,
     since no other family was configured. Code built on 2026-12-20 by `code/reading-makers`: a reading avoids the
@@ -432,7 +436,7 @@ Items 1 to 16 are the first run's; 17 to 20 are the finish's; 21 and 22 are the 
 | 12 | Land on the person's press with `autoLand` false, and name the hold at the console | none | Done before the finish by `code/land-on-press`, and met in the third round: the stand-in's press landed the piece with `autoLand` false, and the declared `--push` pushed main |
 | 13 | Hold an agent to its role's standing text | partly S9, S10 | S9: "Every standing text has a name and can be traced to the sessions that loaded it"; S10: "the person's one list of rules (D11's ruler, changed) is compiled into each maker's own permission format at launch". Left: under D39 only a permission rule holds |
 | 14 | Let a reader run the tests, the build or Git | S11b | "a reader may run the result in a copy that is thrown away" |
-| 15 | Return its copies when the host quits | S4, watched in the runs ([note 56](56-sustained-use.md#b-the-pieces-in-order)) | Goal 8: not built as a piece; fixed if it recurs in S4's runs, one of which ends the host "in the middle of a build" |
+| 15 | Return its copies when the host quits | S4, watched in the runs ([note 56](56-sustained-use.md#b-the-pieces-in-order)) | Goal 8: not built as a piece; it recurred in S4's first run. Cause found there: the save refused every consumer copy for its ignored files. Fixed in Copies; a run that quits the host mid-build, one of S4's runs, still has to show it |
 | 16 | Read with another maker, where same-maker readings passed what the other maker failed | S3 and the dated list | Code built on 2026-12-20 by `code/reading-makers` (`1426b48`) and proved in tests with two makers in the stub: S3's "A reading avoids the author's maker first, then the earlier reader's". Its proof waits on another maker's account inside Daoris ([the dated list](../../ROADMAP.md#the-dated-list), item 1; what it must show is under [Left to run](#left-to-run)) |
 | 17 | Send a ready task back to a builder with a redirect | none | Done after the finish by `code/redirect-ready`: a redirect on a task its last writer left ready (released or stopped), ready to land or with the person, unless paused or settling, staffs one whose start carries the words (note 49). Met in the third round: the redirect on ready-to-land task 3287 staffed builder 5118 at once, with no claim, and `land` was not offered meanwhile |
 | 18 | Launch a reader reliably: 4 of 10 reader sessions ended "broken launch" (exit -637202177, 6 to 27 s after start, nothing handed back), and Delivery ran each again; the cause was not looked into | S4, watched in the runs ([note 56](56-sustained-use.md#b-the-pieces-in-order)) | Goals 2 and 8: agents work without stalls, within the machine's resources; each broken launch's last lines and exit code are recorded in S4's runs, and the cause is looked into the first time |

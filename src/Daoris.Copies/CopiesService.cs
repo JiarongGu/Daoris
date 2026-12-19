@@ -12,7 +12,8 @@ public sealed partial class CopiesService
     sealed record Release(string Id);
     sealed record Compare(string Head);
     sealed record Occupant(CopyLease Copy, string? Identity = null, CopyReturn? Return = null, TimeSpan? Creation = null,
-        long? Holder = null, bool TaskOwned = false, LandResult? Prepared = null, string? Proven = null);
+        long? Holder = null, bool TaskOwned = false, LandResult? Prepared = null, string? Proven = null,
+        string[]? Brought = null);
 
     readonly Dictionary<string, (string Kind, Occupant State)> occupants = [];
     readonly RecordWrites writes;
@@ -220,6 +221,7 @@ public sealed partial class CopiesService
             state = state with { Identity = identity };
             await RecordAsync(Reserved, state);
             await trees.PrepareAsync(copy, identity, ct);
+            state = state with { Brought = await CheckoutFiles.IgnoredAsync(programs, copy, ct) };
             await CheckBudgetAsync(ct);
             ct.ThrowIfCancellationRequested();
             var task = message.Kind == Take && read.Sender is { Parent: null } sender && sender.Attrs["service"] is Value.Text("work");
@@ -261,7 +263,7 @@ public sealed partial class CopiesService
             {
                 var identity = await trees.VerifyAsync(copy, state.Identity, ct);
                 state = state with { Identity = identity };
-                before = await trees.SaveAsync(copy, ct);
+                before = await trees.SaveAsync(copy, state.TaskOwned, state.Brought ?? [], ct);
                 if (!await KeepAsync(before)) return;
                 await trees.MoveAsync(copy, identity, ct);
             }
@@ -272,7 +274,7 @@ public sealed partial class CopiesService
                 {
                     // A writer can finish during the move. Only the final save of the moved checkout authorizes deletion.
                     await trees.VerifyAsync(copy, identity, ct, aside: true);
-                    var after = await trees.SaveAsync(copy with { Path = trash }, ct, before);
+                    var after = await trees.SaveAsync(copy with { Path = trash }, state.TaskOwned, state.Brought ?? [], ct, before);
                     if (!await KeepAsync(after)) return;
                     await trees.VerifyAsync(copy, identity, ct, aside: true);
                     await RecordAsync(Deleting, state);

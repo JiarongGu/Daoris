@@ -295,8 +295,11 @@ the save even after the submodule is deinitialized.
 
 Follow [Orca](../entries/orca-index.md) on ignored files, identity and removal. Expand
 ignored directories apart from regenerable output. Skip links and byte-identical files
-in the main checkout. Keep the copy pending for ignored files at risk, including uncertain
-comparisons. Record the report and save before moving the checkout aside. Recheck directory
+in the main checkout. Keep a task-owned copy pending for ignored files at risk, including uncertain
+comparisons, except the files Copies carried in and the ignored paths the declared set-up left (recorded as the
+copy's `Brought` when it is handed out). A consumer's copy (a check, a reading, a proof) is returned whole with
+its ignored files and its nested repositories: nothing in it is anyone's work.
+Record the report and save before moving the checkout aside. Recheck directory
 identity, registration in both directions and the lock reason. After the move, including
 any Windows hold, scan again and save any change. Verify the checkout and record
 `copies.deleting@1` with the save and directory identity before the first deletion pass.
