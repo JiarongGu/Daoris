@@ -119,6 +119,8 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
         Task<Views.PressReply> Add() => Press(window, "map/app", "add", edge, "edge");
         var added = await Add();
         Assert.Equal("map.done.add", added.Outcome?.Key);
+        var corrected = JsonElement.Parse((await Written(Daoris.Map.MapService.Corrected)).Message.Body);
+        Assert.Equal((Person, "desktop"), (corrected.GetProperty("by").GetString(), corrected.GetProperty("seat").GetString()));
         Assert.Equal(added.Sequence, (await Add()).Sequence);
         var row = await Observe(window, rows => rows.FirstOrDefault(r => r.Dependency?.Edge.Surface.Key == edge.key));
         Assert.Equal(edge.reason, Assert.Single(row.Dependency!.History).Reason);

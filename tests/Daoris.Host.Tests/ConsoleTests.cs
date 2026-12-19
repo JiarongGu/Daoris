@@ -369,17 +369,20 @@ public sealed partial class LifetimeTests
         Assert.Equal("desktop", Attr(await Written(Say), "seat"));
         await Quit();
         var client = Connect();
-        await client.Press(row, "send", new { text = "at the console", seat = "desktop" }, key: "steward");
+        var steward = new { text = "at the console", seat = "desktop" };
+        var sent = await client.Press(row, "send", steward, key: "steward");
         Assert.Equal("console", Attr(await Written(Say), "seat"));
         await Disconnect(client);
         window = await Open();
+        // A retry from the window rejoins the console's send, which keeps the seat it came through.
+        Assert.Equal(sent.GetProperty("sequence").GetInt64(), (await Press(window, row, "send", steward, "steward")).Sequence);
         Task<Row> Entry(string key) => Observe(window, rows => rows.SingleOrDefault(r => r.Evidence.Entry?.OperationId == key), row);
         Assert.Equal("views.entry.message", (await Entry("desk")).Words.Key);
         Assert.Equal("views.entry.console", (await Entry("steward")).Words.Key);
     }
 
     [Fact]
-    public async Task The_console_s_answers_and_notes_carry_its_seat_beside_the_person_stamp()
+    public async Task The_console_s_answers_notes_and_redirections_carry_its_seat_beside_the_person_stamp()
     {
         var (client, id, _) = await WatchTerminal();
         var card = await client.Run(id, "tool \"print ready\"");
@@ -387,10 +390,16 @@ public sealed partial class LifetimeTests
         var answer = await Written(ConfigurationService.Answer);
         Assert.Equal((Person, "console"), (Attr(answer, "author"), Attr(answer, "seat")));
         await client.Event<WindowChange>("change", c => c.Change.Upsert.Any(r => r.Receipt?.Author?.Key == "views.entry.console"));
+        await client.Ask(new("open", "home"));
         var task = "task/" + (await client.Press("home", "open", Draft)).GetProperty("taskId").GetString();
         await client.Press(task, "note", new { text = "the steward's words" });
         var note = JsonElement.Parse((await Written("task.noted@1")).Message.Body);
         Assert.Equal((Person, "console"), (note.GetProperty("author").GetString(), note.GetProperty("seat").GetString()));
+        var noted = await client.Event<WindowChange>("change", c => c.Change.Upsert.Any(r => r.Id == task && r.Task?.NoteCount == 1));
+        var revision = noted.Change.Upsert.Single(r => r.Id == task).Task!.Revision;
+        await client.Press(task, "redirect", new { subtree = false, text = "turn" }, revision);
+        var redirect = JsonElement.Parse((await Written("task.noted@1")).Message.Body);
+        Assert.Equal(("redirect", "console"), (redirect.GetProperty("action").GetString(), redirect.GetProperty("seat").GetString()));
         await Disconnect(client);
     }
 
