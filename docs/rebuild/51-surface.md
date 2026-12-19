@@ -42,14 +42,15 @@ offered commands.
 
 **Home.** Outstanding decisions come first, earliest deadline first. Follow with a compact task tree across
 every repository, Dependencies and the two status bar views, **Machine** and **Costs and limits**.
-Filter by repository, state, role or holder. A first-use
-checklist leads through provider, account, repository, role and first brief. Keep New session at hand.
+Filter by repository, state, role or holder. Keep New session at hand. A first-use checklist is dropped
+(2026-12-19): the goals ask agents, not the person, to set a project up ([ROADMAP S6](../../ROADMAP.md#s6-the-door-for-a-wish)).
 
 **Start.** Choose a folder or registered repository, workspace or room, role, provider, model, effort
 and automatic or pinned account. Preview through `config.explain@1` and driver cards. Automatic selection
 is provisional until Runtime reserves the account. Session calls `session.start@1`. Open task calls Work's
-`act.open@1`. Open and staff follows with `act.claim@1`. Keep an opened task available if staffing fails. A configured front
-desk uses the same composer.
+`act.open@1`. Open and staff follows with `act.claim@1`. Keep an opened task available if staffing fails. The front desk is
+wanted and not built (2026-12-19): a standing role at the door ([ROADMAP S6](../../ROADMAP.md#s6-the-door-for-a-wish)) that
+will use the same composer.
 
 **Conversation.** Stream text, reported thoughts, compact tool sentences and expandable evidence.
 Link helpers, questions, answers, task updates and delivery attempts in place. Distinguish requested,
@@ -117,8 +118,9 @@ One searchable editor shows scope, effective value, origin, override, reset and 
 - **Roles** edits instructions, casts, fallback order, harness, environment, queues and compaction.
 - **Permissions** edits door cells, declarations, answer time and grants. History follows asks through
   verdicts and revocation. Show outside constraints and sources.
-- **Repositories and Plugins** bind folders, workspaces and lines, configure installations, inspect
-  schemas and explain effective tool access. Repository-authored edits enter ordinary work.
+- **Repositories and Plugins** have no pages: dropped (2026-12-19). A repository is registered by writing its settings
+  file by hand until an agent sets the project up as a plan another checks
+  ([ROADMAP S6](../../ROADMAP.md#s6-the-door-for-a-wish)). Repository-authored edits enter ordinary work.
 
 The [scoped editor](#scoped-settings-slice-2) reads the editable text and disk hash through
 `config.read@1` and uses `config.write@1` with `replaces`. It keeps conflicting drafts and
@@ -544,8 +546,8 @@ the real run in slice 10. No suite starts it.
 ## 6. What the window is
 
 The window shows, translates and sends presses; it judges nothing. Its places are Home (what waits on you, the machine
-and the composer) and Settings (General, Accounts, Roles, and Permissions with its History); the Repositories and
-Plugins pages of [Settings](#settings) are not built. The sessions stand in the side list and each opens its own page.
+and the composer) and Settings (General, Accounts, Roles, and Permissions with its History); Repositories and Plugins
+have no pages ([Settings](#settings)). The sessions stand in the side list and each opens its own page.
 
 A views service folds the layers' facts into rows. Each carries its id, kind and version, its words as catalogue keys
 with arguments (authored text as written), its judged state with what it waits on, since when and its deadline, the
