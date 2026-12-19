@@ -628,6 +628,48 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Equal("new direction", (await Command(Say, "writer")).Body);
     }
 
+    async Task<string> Restart(string task)
+    {
+        var claim = Ask("claim", new { task });
+        var start = (await Take(runtime, Start)).Message.Message;
+        Assert.NotNull(claim);
+        return start.Body.Split("\n\nDependency coverage: ")[0];
+    }
+
+    [Fact]
+    public async Task The_first_start_carries_no_notes_but_a_later_start_carries_each_with_its_author_oldest_first()
+    {
+        var task = await Open();
+        await Ask("note", new { task, text = "before the first start" });
+        var holder = await Staff(task, "one");
+        await Ask("note", new { task, text = "while it worked" });
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(holder, null, "failed").ToMessage());
+        await Unheld(task, "ready");
+        await Ask("note", new { task, text = "for the next holder" });
+        var brief = await Restart(task);
+        Assert.StartsWith(Brief, brief);
+        var seen = new[] { "[person]\nbefore the first start", "[person]\nwhile it worked", "[service:work]\n", "[person]\nfor the next holder" }
+            .Select(n => brief.IndexOf(n, StringComparison.Ordinal)).ToArray();
+        Assert.All(seen, i => Assert.True(i > Brief.Length));
+        Assert.Equal(seen.Order(), seen);
+    }
+
+    [Fact]
+    public async Task Notes_on_a_later_start_are_bounded_keeping_the_newest_and_the_brief()
+    {
+        var task = await Open();
+        var holder = await Staff(task, "one");
+        await Ask("note", new { task, text = new string('o', 60_000) });
+        await Ask("note", new { task, text = "newest" });
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(holder, null, "failed").ToMessage());
+        await Unheld(task, "ready");
+        var brief = await Restart(task);
+        Assert.StartsWith(Brief, brief);
+        Assert.Contains("[person]\nnewest", brief);
+        Assert.DoesNotContain(new string('o', 20_000), brief);
+        Assert.True(brief.Length < 20_000, brief.Length.ToString());
+    }
+
     [Fact]
     public async Task A_held_start_cannot_block_another_redirect_or_a_stop_of_the_whole_tree()
     {
