@@ -131,7 +131,7 @@ const decisions = () => tree({}, {
   "docs/decisions/D3.md": decided("**Wanted, not built (2026-12-19).** Its unit is not rebuilt.\n\n"),
   "docs/decisions/D4.md": decided("**Not built (2026-12-19).** Its point 2 is not rebuilt.\n\n"),
   "docs/rebuild/01-current.md": "# One\n\nHolds D1, D3 and D4.\n",
-  "docs/rebuild/02-old.md": "# Two\n\n> **History (2026-12-19).** Its code is not in the solution.\n\nHolds D2.\n",
+  "docs/rebuild/02-old.md": "# Two\n\nA pass, read at a commit.\n\n> **History (2026-12-19).** Its code is not in the solution.\n\nHolds D2.\n",
 });
 const stateOf = (text: string, id: number) => text.split("\n").find((l) => l.startsWith(`| D${id} |`))?.split(" | ")[1];
 
