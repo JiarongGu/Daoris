@@ -40,7 +40,7 @@ review of a design before it was built.
 |`rebuild/m1-pass.md`|The review at milestone M1
 |`rebuild/49-layer-5.md`|Programs, plugins and the work flow from the board to a proven landing (D34, D35)
 |`rebuild/51-surface.md`|Layer 6, seeing and stepping into the agents' work from a session. The full window, console, component specification and slices (D37)
-|`rebuild/52-real-run.md`|The real runs through the console: one change from words to a landing, run twice, their step-ins and the defects they found
+|`rebuild/52-real-run.md`|The real runs through the console: two changes from words to a landing, their step-ins and the defects they found
 
 ## The library
 

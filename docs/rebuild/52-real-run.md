@@ -1,13 +1,13 @@
-# 52. The real run: one change from words to a landing, through the console
+# 52. The real runs: two changes from words to a landing, through the console
 
-This is the plan's step S1b: one change on a fresh scratch repository went from a request in
-plain words to a landing with a passing review, run by Daoris. A stand-in for the person drove
-the [console seat](51-surface.md#3-console) and counted every command it gave. It follows the
-window run of [note 48](48-first-use.md) and the first real run that left differences 1, 2, 9, 10
-and 11 to fix. This run used build `3410e2f`, which carries those fixes. The fixes for this
-run's own differences 1 and 2 came after it, in the change that added this note. A
-[second run](#the-second-run) on build `7e8e767`, which carries them, landed with the six
-step-ins and nothing more.
+This is the plan's step S1b, run twice. Each time one change on a fresh scratch repository went
+from a request in plain words to a landing with a passing review, run by Daoris. A stand-in for
+the person drove the [console seat](51-surface.md#3-console) and counted every command it gave.
+The runs follow the window run of [note 48](48-first-use.md) and the first real run that left
+differences 1, 2, 9, 10 and 11 to fix. The first run here used build `3410e2f`, which carries
+those fixes. The fixes for its own differences 1 and 2 came after it, in the change that added
+this note. The [second run](#the-second-run), on build `7e8e767`, which carries them, landed
+with the six step-ins and nothing more.
 
 ## Set-up
 
@@ -71,7 +71,7 @@ These 19 changed something:
 | 43 | `quit` | Close the seat. The host drained and exited 0, and no process of the run was left. |
 
 Had both defects below been absent, the run would have needed six changes: the account, the
-roles (no doors written), the open, the claim and the quit, plus the check.
+check, the roles (no doors written), the open, the claim and the quit.
 
 ## Matched the notes
 
@@ -109,8 +109,9 @@ roles (no doors written), the open, the claim and the quit, plus the check.
      block refuses it or asks for it, and a file's declaration replaces it. A built-in has no
      origin, as no other default has, and the window shows it with no file. Work's door table
      takes `status` from there, so the declaration has one home. An outside file cannot add a
-     door by either name. A writer that ends without `hand_back` now leaves a note, so a stopped
-     doorless writer would no longer go back to Ready without a word.
+     door by either name. A writer that ends without `hand_back` now leaves a note, unless the
+     person stopped the task, so a doorless writer whose session was stopped, as session 180's
+     was, would no longer go back to Ready without a word.
    - Rejected: a refusal at staffing or a warning in the preview. Either still makes the person
      write the doors by hand, the step this run counted. Also rejected: Work adding its doors to
      the start it sends, since it would bypass the role's setting, the gate's profile and the
@@ -149,19 +150,19 @@ roles (no doors written), the open, the claim and the quit, plus the check.
 4. **The reader's turn has no token reading.** Its usage row has no input or output, while each
    builder turn reports both. This is the first run's difference 12 again, for a turn that ends at
    hand-back.
-5. The reader passed without using a tool. It judged the patch and the unit outcome in its brief,
-   which is what the brief asks for, but it never opened the proof.
+5. The reader passed without a tool use besides `hand_back`. It judged the patch and the unit
+   outcome in its brief, which is what the brief asks for, but it never opened the proof.
 
 ## The second run
 
 The run was repeated on build `7e8e767` (main), which carries the fixes for differences 1 and 2.
 It used a different change. The stand-in again wrote no doors and did not tell the builder how
-to submit. **It landed with the six step-ins: the account, the roles, the open, the claim, the
-check and the quit.**
+to submit. **It landed with the six step-ins: the account, the check, the roles, the open, the
+claim and the quit.**
 
 ### Set-up
 
-- As the first run: the Host's Debug output, built after `7e8e767`, was copied to
+- As the first run: the Host's Debug output, built from `7e8e767`, was copied to
   `_fixtures/real-run-54/app`. It used a fresh home there, `DOTNET_ENVIRONMENT=Production`, the
   console seat and the same relay and send helpers.
 - The same account `ultra` with the same home and tool path. Builder and reader were cast
@@ -210,7 +211,7 @@ revision), `open settings` (to read the inspect's result), `requirements`, the b
 
 - The console, the settings writes, the preview's origins, `requirements` (head `68464ff` with
   `unit` and `review`) and the landing behaved as in the first run and as notes 49 and 51 say.
-- No repository registration was needed. Every builder brief ended with the submission text,
+- No repository registration was needed. The builder's brief ended with the submission text,
   now "commit in this checkout, then call hand_back with a short summary".
 - Differences 3, 4 and 5 held unchanged. The same-maker review again read `fallback false` and
   `singleFamily false`. The reader's usage row again had no input, output or cost. The reader again
