@@ -95,7 +95,7 @@ Read by identifier, for a reason, never to orient.
 
 | Document | Job
 |---|---|
-|`decisions/README.md`|Every decision's state (live, superseded, history) and which current document cites it; generated
+|`decisions/README.md`|Every decision's state (live, superseded, wanted, history) and which current document cites it; generated
 |`DECISIONS.md`|How decisions are written and cited
 |`task-archive.md`|Finished rows, one line each
 |`FIX-LOG.md`|Defects: cause and repair
