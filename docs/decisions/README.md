@@ -20,7 +20,7 @@ read it before relying on the decision.
 | D1 | superseded |  | Daoris is framed as a development company run by agents: the person owns it, Ask Daoris is its front desk, rep |
 | D2 | live | ROADMAP, rebuild/36-microkernel, rebuild/39-configuration, rebuild/44-limits, rebuild/45-codex-driver, rebuild/53-press-seat | No build reads a record an earlier build wrote; what a purge keeps is read or refused |
 | D3 | live | AGENTS, rebuild/33-map | A workspace's rules are kept by supervisors in a feedback loop, and this workspace's first is a ten-minute ver |
-| D4 | live | AGENTS, ROADMAP, TASKS, rebuild/00-loop-kit, rebuild/54-layers | The product is rebuilt unit by unit from each unit's purpose, outside its own delivery |
+| D4 | live | AGENTS, ROADMAP, TASKS, rebuild/00-loop-kit, rebuild/54-layers, rebuild/55-own-work | The product is rebuilt unit by unit from each unit's purpose, outside its own delivery |
 | D5 | live | rebuild/39-configuration, rebuild/49-layer-5 | An actor is who the channel says it is: one entry, one identity, minted by the core |
 | D6 | live | AGENTS, TASKS, areas/doctrine, rebuild/00-loop-kit, rebuild/12-doctrine, rebuild/54-layers | The doctrine is one short brief block, a few entries and two commands, in C# |
 | D7 | live | TASKS, rebuild/46-thin-window | The desktop is a Shenora app: the Host runs inside it, the page is React in atomic components |
@@ -55,6 +55,6 @@ read it before relying on the decision.
 | D36 | live | rebuild/50-admission, rebuild/54-layers | Hold each grant's unmeasured cost and let an old session block later sessions |
 | D37 | live | rebuild/51-surface, rebuild/54-layers | See and step into the agents' work from a session |
 | D38 | live | ROADMAP, areas/glossary | Daoris is framed by the purpose the person confirmed, held in one place |
-| D39 | live | AGENTS, TASKS, areas/doctrine, rebuild/12-doctrine | Daoris gives roles, not rules: what binds an agent is its role's setting |
+| D39 | live | AGENTS, TASKS, areas/doctrine, rebuild/12-doctrine, rebuild/55-own-work | Daoris gives roles, not rules: what binds an agent is its role's setting |
 | D40 | live | rebuild/39-configuration, rebuild/53-press-seat, rebuild/54-layers | A press records its seat beside the author, set by the channel |
-| D41 | live | rebuild/46-thin-window, rebuild/49-layer-5 | Declared programs get the host's PATH and profile folders, named; Daoris's own Git its PATH alone |
+| D41 | live | rebuild/46-thin-window, rebuild/49-layer-5, rebuild/55-own-work | Declared programs get the host's PATH and profile folders, named; Daoris's own Git its PATH alone |
