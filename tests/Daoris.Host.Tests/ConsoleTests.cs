@@ -127,6 +127,24 @@ public sealed partial class LifetimeTests
     }
 
     [Fact]
+    public void Console_names_a_ready_task_s_hold_on_its_row_as_the_desktop_does()
+    {
+        var task = new BoardTask("lib", "builder", "brief", [], null, null, null, null, null)
+        {
+            Revision = 3, Branch = "next", Folder = "/work", Affected = ["lib"], Coverage = new("map.analysed"),
+            Hold = new("views.land.missing"),
+        };
+        var row = new Row("task/1", "task", 3, new("views.entry.brief"), default, default, new(1))
+            { Task = task, State = new("views.task.readyToLand"), Acts = ["land"] };
+        foreach (var language in new[] { "en", "zh-Hans" })
+        {
+            var catalogue = new Catalogue(language);
+            var printed = new ConsoleLayout(catalogue).Print("change", new WindowChange(1, new(1, [row], [])), null);
+            Assert.Contains(catalogue["views.land.missing"], printed);
+        }
+    }
+
+    [Fact]
     public async Task Console_prints_the_seen_command_with_the_navigation_position_and_manual_mark()
     {
         var (window, _, row) = await InteractiveSession();

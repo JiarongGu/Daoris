@@ -160,6 +160,42 @@ public sealed class DeliveryTests : IAsyncLifetime
         Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), m => m.Kind is CopiesService.Prepare or HalProtocol.Start);
     }
 
+    // A landing request carries the commit the person saw; only a press sends one.
+    Task Press(long claim, string seen = "abc")
+    {
+        var request = Request(claim, "1");
+        return work.CallAsync(request with { Body = request.Body.Replace("{", $"{{\"expected\":\"{seen}\",") }, cancel: Until);
+    }
+
+    [Theory]
+    [InlineData(true, """{"delivery":{"autoLand":false,"land":"ship"}}""")]
+    [InlineData(false, """{"delivery":{"land":"ship"}}""")]
+    public async Task A_press_lands_with_automatic_landing_off_and_none_is_needed_with_it_on(bool pressed, string declaration)
+    {
+        files.CreateFolder(FilePath.Parse("/work"));
+        programs.Register("ship", (_, _) => Task.FromResult(0));
+        if (pressed) await Press(11);
+        else await Submit(11);
+        await Pin(declaration);
+        await Prepared();
+        await Pin(declaration);
+        var prove = await Take(CopiesService.Landed);
+        Assert.Single(store.Broadcasts(0, long.MaxValue), m => m.Kind == HalProtocol.Start);
+        await Answer(prove, new LandResult("landed", "abc", "abc", "tree", []));
+        Assert.Equal("landed", (await Fact()).Body);
+    }
+
+    [Fact]
+    public async Task A_press_cannot_land_without_a_landing_command_and_returns_to_ready_with_the_hold()
+    {
+        await Press(11);
+        await work.DeclareAndJoinAsync("pin", [DeliveryService.Pinned], true, Until);
+        await Pin("""{"delivery":{"autoLand":false}}""");
+        Assert.Equal("missing", JsonElement.Parse((await work.ReadAsync(Until))!.Message.Message.Body).GetProperty("hold").GetString());
+        await Ready();
+        Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), m => m.Kind is CopiesService.Prepare or HalProtocol.Start);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -208,14 +244,24 @@ public sealed class DeliveryTests : IAsyncLifetime
         Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), m => m.Kind == HalProtocol.Start);
     }
 
-    [Fact]
-    public async Task Disabling_landing_on_a_moved_destination_rechecks_without_a_merge()
+    // A press holds through the moved line: it lands once the merged tree is ready.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Disabling_landing_on_a_moved_destination_rechecks_without_a_merge_unless_a_person_pressed(bool pressed)
     {
-        await Submit(11);
+        if (pressed) await Press(11);
+        else await Submit(11);
         await Pin(Auto);
         await Prepared("moved", "new");
         await Answer(await Take(CopiesService.Candidate), new CandidateSource("abc", "tree", "new",
             """{"delivery":{"autoLand":false,"land":"other"}}"""));
+        if (pressed)
+        {
+            await Prepared(head: "new", commit: "merged", tree: "merged-tree");
+            Assert.Equal(2, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == CopiesService.Prepare));
+            return;
+        }
         await work.DeclareAndJoinAsync("pins", [DeliveryService.Pinned], true, Until);
         await work.ReadAsync(Until);
         var pin = JsonElement.Parse((await work.ReadAsync(Until))!.Message.Message.Body);
