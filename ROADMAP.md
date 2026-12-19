@@ -107,7 +107,8 @@ repository's work goes through the product (D4).
 - Goals: 6, 3, 4, 11.
 - Proved by: the piece is on main, landed by Delivery, with both readings on record, each read first by another maker
   when one has room and marked as a fall-back when none has; a list of every step the product could not do, which is
-  the next build list; the count of step-ins for the piece, by seat and by cause.
+  the next build list; the count of step-ins for the piece, by seat and by cause (a terminal command's own act names no
+  seat; the answer to its card does, [note 53](docs/rebuild/53-press-seat.md)).
 
 ### S4. Sustained use
 

@@ -20,8 +20,9 @@ public sealed record Words(string Key, IReadOnlyDictionary<string, string>? Args
 {
     internal static readonly Words ExitWait = new("state.waiting-for-exit");
     internal static readonly Words Queued = new("status.queued"), Offered = new("status.offered");
-    /// <summary>Root's words read as "You" at the desktop. At the console they name the seat: an agent
-    /// may press there too, and a seat says nothing of who pressed (note 53).</summary>
+    /// <summary>The label follows the seat the entry recorded, not the viewing seat: root's words from the
+    /// desktop read as "You", from the console as "Console". An agent may press there too, and a seat says
+    /// nothing of who pressed (note 53).</summary>
     internal static Words Author(string kind, string? from, string? seat = null)
     {
         if (kind == Entry.Message && from == RuntimeProtocol.Person && seat == "console") return new("views.entry.console");

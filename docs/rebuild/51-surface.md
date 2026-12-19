@@ -523,8 +523,8 @@ and capacity waits. Accepting EOF immediately removes the input and EOF controls
 remains available while previously accepted lines drain into the program.
 Stop the Hal group before returning a session's copy or closing the host.
 Keep accepted command keys for the seat's lifetime because a lost reply can be retried after
-a different command or a new stream. Record version 29 adds the provider amount and currency
-to usage and permits missing token counts. Older builds over a purged store are unsupported.
+a different command or a new stream. Record version 29 added the provider amount and currency
+to usage and permitted missing token counts ([note 36](36-microkernel.md#store-compatibility)). Older builds over a purged store are unsupported.
 
 The [gallery](../../src/Daoris.Page/src/gallery/frames.ts) includes `inspect-terminal`,
 `machine` and `usage` in all five frames. Its [checks](../../src/Daoris.Page/src/gallery/interactions.ts)
