@@ -10,7 +10,7 @@ relative to this file.
 |---|---|
 |`../AGENTS.md`|The brief every session started in the checkout reads: the doctrine's help and this repository's own way of working
 |`purpose.md`|What Daoris is for: the purpose and the eleven goals the person confirmed (D38)
-|`../ROADMAP.md`|The rebuild: the one order of the work (the layers), how a layer is built, risks
+|`../ROADMAP.md`|The order of the work by the purpose's goals (steps S1 to S11, each proved by a run), the freeze, measures, risks, and the record of what the layers built
 |`../TASKS.md`|Open work: the units' board and the open rows
 |`../README.md`|Landing page
 |`areas/doctrine.md`|The doctrine command: `daoris apply` and `daoris check`

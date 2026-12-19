@@ -23,7 +23,8 @@ names the contracts and their later amendments.
   in plain words to a landing with a passing review, run by Daoris through the console on Claude alone; the second
   needed six step-ins: the account, the check, the roles, the open, the claim and the quit
   ([note 52](docs/rebuild/52-real-run.md)). Both reviews were by the builder's own maker, which the record does not
-  mark, and no reader from another maker has yet passed in a real run.
+  mark. A reader of another maker passed only headless, in M1.5 on a scratch copy; none has yet passed through the
+  console or the window.
 - The purpose was confirmed on 2026-12-19 (D38). Against it, what is built is the base the goals stand on: the record,
   the gate, admission, copies, proof and landing, the map, plug-ins and the window as a view. The purpose's own loop is
   the half that is missing: a wish that agents take and break down, a question to the person other than a permission
@@ -33,7 +34,7 @@ names the contracts and their later amendments.
 |---|---|---|
 | 1. A team | Work shares tasks out, staffs read-only reviews, splits tasks, wakes waiters and steers subtrees. Nothing staffs work by itself, and a split child lands on its parent's branch, which this repository's land tool refuses, so no split has finished here | [S4](#s4-sustained-use) |
 | 2. Agents start the work | Only the person opens and staffs work. The assistant that once took the person's words stays in the tree outside the solution | S4's board, then [S6](#s6-the-door-for-a-wish) |
-| 3. Agents assure the quality | Delivery proves each requirement, returns findings for a fix and lands by content proof. A reading avoids the earlier reader's maker, never the author's | [S5](#s5-what-a-role-starts-from-and-the-reviewers-ground) |
+| 3. Agents assure the quality | Delivery proves each requirement, returns findings for a fix and lands by content proof. A reading avoids the earlier reader's maker, never the author's, and records no fall-back when it shares the author's | [S3](#s3-daoris-carries-one-piece-of-its-own-work), then [S5](#s5-what-a-role-starts-from-and-the-reviewers-ground) |
 | 4. Makers complement | Two drivers pass one contract. A session moves between them at a limit, so far against scripted makers only | S1's other-maker half ([dated](#the-dated-list)), S5 |
 | 5. Agents are raised | Nothing is kept for an agent beyond the record and the documents. The retrospective exists and has not run on real work | S5's sources, then [S9](#s9-books-and-pulling-an-agent-back) |
 | 6. The least input | The only question to the person is a permission card, and its "always" is the only answer kept. Step-ins are counted by hand | [S3](#s3-daoris-carries-one-piece-of-its-own-work), then [S7](#s7-the-persons-side) |
@@ -54,11 +55,13 @@ has passed, and from S3 each step's own work goes through Daoris. S2 runs beside
   window's controls and the console. They change only for a failure met in real use or for a change this order names,
   and no review round is asked to find interleavings in them. This replaces the stop rule (redraw a layer's note when
   its contract changes a third time after a layer outside was built on it), which never fired while the kernel took
-  181 commits from 2026-12-11 to 2026-12-17 as each outer layer reached back into it.
+  181 commits from 2026-12-11 to 2026-12-17 as each outer layer reached back into it. The stop rule's other trigger
+  stays: when main stays red four hours, work stops until it is green.
 - **The rule for fixes.** Before real use a finding is fixed only if it can lose work, run two agents in one place, or
   break a limit the person set. A round of fixes is capped before it starts; one that will not converge becomes one
   small design.
-- **"Until it runs end to end" has an end.** It ends when the sentence that closed layer 6 is met in full: on a real
+- **"Until it runs end to end" has an end.** It ends when the sentence that ends the surface layer (layer 6) is met in
+  full: on a real
   repository, a person at the window signs an account in, asks in their own words, a real agent builds, the checks and
   a reader of another maker pass, it lands, and that person saw and answered everything through the window. The new
   install then starts clean: a fresh home, workspaces set up again, accounts signed in again (D4). S1 with its
@@ -66,18 +69,22 @@ has passed, and from S3 each step's own work goes through Daoris. S2 runs beside
 - **A view asked for as someone's own** (a design, a review, a judgement) starts from a purpose-only brief in a room of
   its own and opens with who made it and what it was given. Two designs are laid side by side by a third agent, not by
   the agent that briefed them. Evidence against a designer's choice goes to a fresh room, not back to the same
-  session. A view from the author's own maker says so.
+  session. A view from the author's own maker says so; until the product marks a same-maker reading (S3), the work
+  marks it by hand.
 
 ### S1. The loop passes once for real
 
-One change goes from words to a landing with a passing review, run by Daoris, and the run is recorded. Done on Claude
-alone on 2026-12-19 ([note 52](docs/rebuild/52-real-run.md)): the builder submitted without its brief telling it how,
-no row read "Unreadable provider response", and the second run landed with six step-ins. Its other-maker half is on
-the [dated list](#the-dated-list).
+One change goes from words to a landing with a passing review, run by Daoris, and the run is recorded. Its first half
+ran on Claude alone on 2026-12-19, through the console with a stand-in for the person
+([note 52](docs/rebuild/52-real-run.md)): the builder submitted from its brief's own start text, with no word from the
+stand-in on how; no row read "Unreadable provider response"; and the second run landed with six step-ins. Two parts
+are open: the reading by another maker, on the [dated list](#the-dated-list), and the run at the window by the person,
+which the sentence that ends the surface layer asks for.
 
 - Goals: 3, 4, 6.
-- Proved by: one change from words to a landing with a passing review by another maker's reader, at the window,
-  recorded as a tracked note beside notes 48 and 52.
+- Proved by: that sentence met in full: one change from the person's words at the window to a landing with a passing
+  review by another maker's reader, the person seeing and answering everything there, recorded as a tracked note
+  beside notes 48 and 52.
 
 ### S2. The documents tell the truth
 
@@ -88,25 +95,27 @@ as history; an old note that describes code no longer in the solution is marked 
 reference area when the step that needs its content has taken it.
 
 - Goals: 11, 9.
-- Proved by: a second agent reads the result against the list of lines to change and finds none standing; the index
+- Proved by: a reading, in which a second agent reads the result against the list of lines to change and finds none
+  standing; the index
   calls no decision live on the strength of a note for a deleted unit; an agent that follows the router to the kernel
   reaches note 36; this roadmap names a next step for goals 1, 2, 5, 6 and 9.
 
 ### S3. Daoris carries one piece of its own work
 
-First, four small things. Each press records the seat it came through (the desktop or the console), set by the
+First, five small things. Each press records the seat it came through (the desktop or the console), set by the
 channel and claimable by no command; the count cannot be mended backwards, so this comes first. The console's limits
 are written beside D8 and note 51: it is root, it takes turns with the window, and a change of seat stops all work. D2
 gets its boundary: it covers the record of runs, nothing the person said or an answer taught, and before a build that
-changes the record's shape the count and the board are written out as text. A builder and a reader are written as roles
-in this repository's settings. Then one small real piece (every later session on a task is given the task's notes) is
+changes the record's shape the count and the board are written out as text. A reading avoids the author's maker first, then the earlier reader's, and records a fall-back when no other maker
+has room. A builder and a reader are written as roles in this repository's settings. Then one small real piece (every later session on a task is given the task's notes) is
 started at the console and built, checked, read and landed through Work and Delivery under this repository's own
 declaration; with automatic landing off here, the press that lands it is counted with its cause. From that day this
 repository's work goes through the product (D4).
 
-- Goals: 6, 3, 11.
-- Proved by: the piece is on main, landed by Delivery, with both readings on record; a list of every step the product
-  could not do, which is the next build list; the count of step-ins for the piece, by seat and by cause.
+- Goals: 6, 3, 4, 11.
+- Proved by: the piece is on main, landed by Delivery, with both readings on record, each read first by another maker
+  when one has room and marked as a fall-back when none has; a list of every step the product could not do, which is
+  the next build list; the count of step-ins for the piece, by seat and by cause.
 
 ### S4. Sustained use
 
@@ -115,14 +124,17 @@ turn, and a tool the table does not know is classed "other". The board goes on b
 ready and stops after two failed sessions without a new commit, a restart lets Work's sessions go on from their
 entries, whoever holds a task may pause, stop and redirect what it split, and `open` takes a repository, a brief and
 a role. A split comes back to its parent and lands here. Starter roles ship (a lead, a builder, a reviewer, each with
-instructions and a cast from the signed-in accounts; the person's own settings win). The count of step-ins becomes a
-reading in Records.
+instructions and a cast from the signed-in accounts; the person's own settings win). The cheap part of the watch comes
+here, because this is where work first runs with nobody watching: a session that ended its turn owing a hand-back gets
+one word, then its holder is asked; a task waiting on nothing shows as stuck with its reason. The count of step-ins
+becomes a reading in Records.
 
 - Goals: 1, 2, 6, 8.
 - Proved by: a lead splits a task, Work staffs the children with nobody claiming, both land on the parent and the
   parent lands; the host is ended in the middle of a build and the task finishes untouched; a replay of the recorded
-  lines plus one made-up message kind breaks no turn; a fresh home with two accounts signed in runs a first task with
-  nothing typed but the request.
+  lines plus one made-up message kind breaks no turn; a builder ended in mid-turn with nothing handed back is nudged,
+  then handed up, with nobody watching; a task waiting on nothing shows as stuck with its reason in one line; a fresh
+  home with two accounts signed in runs a first task with nothing typed but the request.
 
 ### S5. What a role starts from, and the reviewer's ground
 
@@ -131,13 +143,12 @@ project's instruction file, the person's environment (the host's own plus and mi
 names and never the values), the person's tool servers, the maker's own settings and hooks, and later the books. A
 builder defaults to what direct use would load; a reviewer and a second designer default to the project's ground and
 not the author's path; every review and design is headed with its list. On Codex a free role runs in the person's own
-mode, rules and sandbox. A reading avoids the author's maker first, then the earlier reader's, and the reviewer's brief
-opens with the declaration's paths and the request as the builder last had it.
+mode, rules and sandbox. The reviewer's brief opens with the declaration's paths and the request as the builder last had
+it.
 
 - Goals: 4, 7, 3, 5.
 - Proved by: a capture in a dedicated home shows what each maker's program loaded under each setting; one review
-  prints its header; a builder runs one task with and without the project's instructions and the difference is read;
-  a change built on Claude is read first by another maker when one has room, and says so when none has.
+  prints its header; a builder runs one task with and without the project's instructions and the difference is read.
 
 ### S6. The door for a wish
 
@@ -152,7 +163,8 @@ that exist and on the assistant left outside the solution, whose parts are read 
 
 - Goals: 2, 1, 3, 6, 10.
 - Proved by: a small wish goes from words to a verified result with at most one question, on a repository the front
-  desk has never seen, and the person receives a note, not a branch.
+  desk has never seen, and the person receives a note, not a branch. The one question, if any, reaches the person as
+  the permission ask that exists; S7 builds the door for every other question.
 
 ### S7. The person's side
 
@@ -171,15 +183,14 @@ outside the window; one press stops everything; closing the window stops no work
 
 ### S8. The watch
 
-Plain rules on a timer, in one place: every unfinished task is held, waits on a named thing with a time, or shows as
-stuck; every running session shows signs of life; a session that ended its turn owing a hand-back gets one word, then
-its holder is asked, then the person; a review past its deadline is seen. Each adapter is tried with a small real task
+Plain rules on a timer, in one place, grown from S4's two: every unfinished task is held or waits on a named thing
+with a time; every running session shows signs of life; a hand-back still owed after its holder was asked reaches the
+person; a review past its deadline is seen. Each adapter is tried with a small real task
 when Daoris starts and whenever a maker's program changes version.
 
 - Goals: 8, 6.
-- Proved by: a builder ended in mid-turn with nothing handed back is nudged, then handed up, with nobody watching; a
-  task waiting on nothing shows as stuck with its reason in one line; a new release of a maker's program is met by the
-  adapter's check before a builder meets it.
+- Proved by: a session silent past its time is seen with nobody watching; a review past its deadline is seen; a new
+  release of a maker's program is met by the adapter's check before a builder meets it.
 
 ### S9. Books, and pulling an agent back
 
@@ -228,22 +239,26 @@ Each part starts at its trigger, and the use that triggered it is the run that p
 
 On or after 2026-12-24, when a second maker has room:
 
-1. S1's other-maker half: the loop with a reader from another maker. No such reader has yet passed in a real run, so
-   expect one more fault of the kind the first runs fixed.
+1. S1's other-maker half: the loop with a reader from another maker. None has yet passed through the console or the
+   window, so expect one more fault of the kind the first runs fixed.
 2. One real half-done task moved from one maker to the other and finished there, each way. The move has only run
    against scripted makers.
-3. Another maker audits an agent's kept rules for any wider than the person's words (S9).
-4. The same reader takes the settlements behind this order that rest on a view and not on code.
+3. Another maker audits the agents' kept rules and memory, as they stand on that day, for any rule wider than the
+   person's words. S9's books come later and are audited again then.
+4. The same reader rereads the choices behind this order that were settled by judgement, with no code or run to
+   settle them.
 
 ## Measures
 
 - **Step-ins per wish**, the purpose's own measure (goal 6): every time the person, or a stand-in for them, had to act,
-  by seat and by cause. Kept by hand from S3, a reading in Records from S4.
+  by seat and by cause. From S3 the seat is recorded on each press and the cause is kept by hand; from S4 both are a
+  reading in Records.
 - **For each step, the run that proved it**, recorded as a tracked note.
 - **Commits to the frozen parts**, each with the failure met in real use that caused it.
 - **Lines and findings:** production and test lines against the ceilings, the old lines deleted, review findings and
   defects found later. The ceilings and the test ratio stop nothing: every three landed slices and at a step's end, a
-  look-back reads what passed them and whether the note still holds. A red main comes first.
+  look-back reads what passed them and whether the note still holds. A red main comes first, and four hours of it
+  stop the work (the freeze).
 
 ## How a piece is built
 
@@ -257,8 +272,8 @@ On or after 2026-12-24, when a second maker has room:
   and the questions only the person can answer, answered before code.
 - **The rewrite in place,** one project at a time, tests first ([how](docs/rebuild/00-loop-kit.md#tests-for-new-code));
   the old code it replaces leaves in the same change.
-- **Each slice:** `node tools/rebuild-checks.ts`, two reviews (close, and wide from another maker; one from the
-  author's own maker says so), then `tools/land.ts`.
+- **Each slice:** `node tools/rebuild-checks.ts`, two reviews (close, and wide from another maker; a review from the
+  author's own maker says so, by hand until the product marks it in S3), then `tools/land.ts`.
 - **A step's end:** its proving run, `node tools/rebuild-checks.ts --all`, and a whole review of what the step changed.
 
 Each unit's production and test ceilings and its test ratio are in `tools/units.json`; `AGENTS.md` says how they move.
@@ -339,9 +354,10 @@ the window is and what it shows is in [note 51](docs/rebuild/51-surface.md#6-wha
 The order is redrawn at each step's end, when a proving run shows a step in the wrong place, and when the freeze is
 broken for a reason no step names. A model with no stake in the current order drafts it from
 [the product's purpose](docs/purpose.md), the measured numbers and the records of the runs; its room is recorded, and
-the draft opens with who made it and what it was given. A draft order is read by another maker before it lands: this
-one was drafted from two makers' orders and is read by a DeepSeek model. The steward adopts what holds, and the person
-sees the result. The former phases, the retirement waves of 2026-11-30, the unit waves of D4 and the layer order of D21
+the draft opens with who made it and what it was given. A draft order is read by another maker before it lands. This
+one was drafted from two makers' orders; on 2026-12-19 a Claude reader and a DeepSeek reader read it, and the order
+changed for what they found: the cheap part of the watch moved into S4, the same-maker mark into S3, and S6's one
+question goes through the permission ask. The steward adopts what holds, and the person sees the result. The former phases, the retirement waves of 2026-11-30, the unit waves of D4 and the layer order of D21
 are in git.
 
 ## Growth criteria

@@ -1,7 +1,7 @@
 # Daoris (道衍) — open work
 
 The product is being rebuilt layer by layer from the microkernel out (D4, D20, D21). `ROADMAP.md` gives the one order
-of the work and how a layer is built; `docs/rebuild/` holds one design note per slice. This board holds each unit's state;
+of the work, by the purpose's goals, and how a piece is built; `docs/rebuild/` holds one design note per slice. This board holds each unit's state;
 a slice that lands closes with a line in `docs/task-archive.md`.
 
 The 318 rows open before the rebuild, and the rows parked in `docs/backlog-parked.md`, were retired together at

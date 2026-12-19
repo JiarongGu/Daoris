@@ -3,9 +3,10 @@
 Daoris is where AI agents from many makers work for one person, and work together, on any of that person's projects (its
 purpose: `docs/purpose.md`). This repository is the product. Agents of more than one maker develop it, started outside
 Daoris. Daoris has carried real changes only on scratch repositories: headless in M1.5 (note 10, a copy of this
-repository, built by Claude and read by Codex, with no window and no person) and through the console (note 52). It is
-being rebuilt as an Agent OS from the core out, layer by layer (D4, D20, D21): `Daoris.Rebuild.slnx` holds the layers
-built so far and the doctrine command, and the last layer, the surface, ends with the run `ROADMAP.md` names.
+repository, built by Claude and read by Codex, with no window and no person) and through the console (note 52). It was
+rebuilt as an Agent OS from the core out, layer by layer (D4, D20, D21), and the rest of its work goes by the purpose's
+goals in `ROADMAP.md`'s order: `Daoris.Rebuild.slnx` holds the layers built and the doctrine command, and the last
+layer, the surface, ends with the run `ROADMAP.md` names.
 `src/Daoris.Doctrine/` is the doctrine command and holds its checks; `canon/` holds the entries it installs.
 
 Every change keeps these:
@@ -73,7 +74,7 @@ Declared in `daoris.json`; look here before searching.
   `npm ci` in `src/Daoris.Page` for the Windows desktop build (note 46).
 - Build changed projects with `dotnet build`. Use `node tools/rebuild-checks.ts --plan` to see which suites depend on
   the changes and run those as you work (`dotnet test` or `node --test`). Before finishing, run
-  `node tools/rebuild-checks.ts`. Add `--e2e` for window tests or `--all` at a layer's end.
+  `node tools/rebuild-checks.ts`. Add `--e2e` for window tests or `--all` at a step's end.
   Checks include `daoris check` and run serially. Checks and fast-forward lands reuse green receipts for the same
   tree, base and tool version unless given `--recheck`.
 - The doctrine command is `daoris` (`src/Daoris.Doctrine`, C#; D6, D39). It writes no rules: it installs the help

@@ -1,6 +1,6 @@
 # 52. The real runs: two changes from words to a landing, through the console
 
-This is the plan's step S1b, run twice. Each time one change on a fresh scratch repository went
+This is the first half of `ROADMAP.md`'s step S1, run twice. Each time one change on a fresh scratch repository went
 from a request in plain words to a landing with a passing review, run by Daoris. A stand-in for
 the person drove the [console seat](51-surface.md#3-console) and counted every command it gave.
 The runs follow the window run of [note 48](48-first-use.md) and the first real run that left
