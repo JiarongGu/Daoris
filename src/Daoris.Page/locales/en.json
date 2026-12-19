@@ -324,7 +324,7 @@
   "views.review.fix": "Fix required",
   "views.review.reader": "Reviewer",
   "views.review.family": "Model family",
-  "views.review.fallback": "No other model family was ready beside the author's and the earlier reader's. A separate session reviewed this scope.",
+  "views.review.fallback": "No other model family was ready beside those this reading was to avoid, or one of those was unknown. A separate session reviewed this scope.",
   "views.review.findings": "Findings",
   "candidate": "Candidate",
   "notes": "Notes",

@@ -26,7 +26,7 @@
       "name": "reader",
       "role": "reader",
       "readings": ["wide", "close"],
-      "_why": "Require independent wide and close readings in separate sessions, using different model families where two are ready."
+      "_why": "Require independent wide and close readings in separate sessions, each on a model family other than the author's where one is ready, and on two such families where two are."
     }
   ],
   "delivery": {

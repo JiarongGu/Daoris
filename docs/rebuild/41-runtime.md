@@ -377,7 +377,9 @@ read-only Work start. Resolve the role's cast and next choices through configura
 excluding unavailable accounts and drivers that cannot run read-only or restricted.
 The start's `avoid` names sessions in order; a session's maker is the family of the
 model it last ran. Take the first ready cast on none of their makers; failing that, the
-cast whose maker comes latest in that order, and record a fall-back. Retry a proof vacancy under Work's deadline. Offer only `hand_back` to the
+cast whose maker comes latest in that order, the first in cast order among equals, and
+record a fall-back. A session whose maker is unknown makes any reading a fall-back, since
+it cannot be shown avoided. Retry a proof vacancy under Work's deadline. Offer only `hand_back` to the
 proof reader. A [retrospective](49-layer-5.md#running-a-retrospective) also requires
 the role's `record` and `status` doors. Work lists these in `readerDoors` on the leased
 read-only start. A missing door or unavailable cast fails that attempt.

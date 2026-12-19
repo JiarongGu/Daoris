@@ -143,8 +143,8 @@ check, the roles (no doors written), the open, the claim and the quit.
      closing, and it keeps a two-call order that three builders in this run did not follow.
      `hand_back` stays because it is the runtime's one way for any session, reader or helper, to
      end with a result.
-3. **Daoris does not mark a same-maker review.** The reading reads `fallback false` and
-   `singleFamily false`, with family Claude for both builder and reader. Note 49 then avoided only
+3. **Daoris did not mark a same-maker review.** The reading read `fallback false` and
+   `singleFamily false` (the reader's flag, now `fallback`), with family Claude for both builder and reader. Note 49 then avoided only
    the previous *reader's* family, so a first reading on the builder's own maker carried no reason
    in the record. This note marks it as a fall-back by hand. Note 49 now avoids the author's maker
    first and marks a reading on it as a fall-back.
@@ -214,7 +214,7 @@ revision), `open settings` (to read the inspect's result), `requirements`, the b
   `unit` and `review`) and the landing behaved as in the first run and as notes 49 and 51 say.
 - No repository registration was needed. The builder's brief ended with the submission text,
   now "commit in this checkout, then call hand_back with a short summary".
-- Differences 3, 4 and 5 held unchanged. The same-maker review again read `fallback false` and
+- Differences 3, 4 and 5 held unchanged. In that run the same-maker review again read `fallback false` and
   `singleFamily false`. The reader's usage row again had no input, output or cost. The reader again
   passed without a tool use besides `hand_back`, judging the patch and the unit outcome in its brief.
 

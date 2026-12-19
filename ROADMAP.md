@@ -68,8 +68,8 @@ has passed, and from S3 each step's own work goes through Daoris. S2 runs beside
 - **A view asked for as someone's own** (a design, a review, a judgement) starts from a purpose-only brief in a room of
   its own and opens with who made it and what it was given. Two designs are laid side by side by a third agent, not by
   the agent that briefed them. Evidence against a designer's choice goes to a fresh room, not back to the same
-  session. A view from the author's own maker says so; until the product marks a same-maker reading (S3), the work
-  marks it by hand.
+  session. A view from the author's own maker says so; the product marks its own readings on that maker as
+  fall-backs, and a view taken outside the product is marked by hand.
 
 ### S1. The loop passes once for real
 
@@ -279,7 +279,7 @@ On or after 2026-12-24, when a second maker has room:
 - **The rewrite in place,** one project at a time, tests first ([how](docs/rebuild/00-loop-kit.md#tests-for-new-code));
   the old code it replaces leaves in the same change.
 - **Each slice:** `node tools/rebuild-checks.ts`, two reviews (close, and wide from another maker; a review from the
-  author's own maker says so, by hand until the product marks it in S3), then `tools/land.ts`.
+  author's own maker says so: the product's readings mark it as a fall-back, a review outside it by hand), then `tools/land.ts`.
 - **A step's end:** its proving run, `node tools/rebuild-checks.ts --all`, and a whole review of what the step changed.
 
 Each unit's production and test ceilings and its test ratio are in `tools/units.json`; `AGENTS.md` says how they move.

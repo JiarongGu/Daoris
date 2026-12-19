@@ -17,6 +17,7 @@ Reviewed **2026-12-19**. The rebuilt host (`Daoris.Rebuild.slnx`) drives the Cla
 | Another family | the model the role's setting names, on Codex | A second maker in a brainstorm, a design, a second opinion or a reading, where its room allows; the model is the role's setting |
 
 A reading avoids the author's family first, then the earlier reader's; when no ready family avoids both, it runs in
-another session and reports a fall-back (D35, note 49, `Review.Fallback`). A foundational design is written by two makers of different families from the purpose alone, then
-compared with the code (`.claude/skills/fresh-design-pass/SKILL.md`). A slice lands after two reviews, a wide and a close
-one, by different makers where two are ready.
+another session and reports a fall-back (D35, note 49, `Review.Fallback`). A foundational design is written by two
+makers of different families from the purpose alone, then compared with the code
+(`.claude/skills/fresh-design-pass/SKILL.md`). A slice lands after two reviews, a wide and a close one, each by a maker
+other than the author's where one is ready, and by two such makers where two are.

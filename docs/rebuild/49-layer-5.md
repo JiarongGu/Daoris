@@ -441,7 +441,10 @@ before one on it, in another session, and the reading records a fall-back. A rea
 the previous reader's maker is a fall-back too: the close reading asked for a maker that
 read neither the change nor the wide reading, and two readings by one maker are less
 than that, so the record says so while the reading still counts. With one maker every
-reading is a fall-back.
+reading is a fall-back. A session whose maker Runtime cannot name (it never ran a model,
+or its driver is gone) cannot be shown avoided, so a reading beside it is a fall-back
+too, whatever maker it lands on: an unmarked reading on the author's maker is the one
+outcome the mark exists to prevent.
 Work's watch matches the start to the proof lease even when the session closes before
 the start reply. A worker retries calls using the attempt recorded in `task.readRetry@1`.
 Until hand-back, Stop withdraws the start or stops the reader. A successful hand-back
@@ -459,7 +462,10 @@ session, provider, model, effort, family, fallback, preparation revision and SHA
 of the patch on `delivery.check@1`. Before reuse inspect a clean proof and match its
 patch digest and the configuration revision now in force against the reading. Require
 the same task, commit, tree, role, scope, bound, brief, declaration of checks and family
-constraint. The brief includes the destination head and the check
+constraint. The constraint is the `avoid` list, author first, inside the input hash, so a
+reading taken for one author never carries to another's submission after a fix; a
+replay stays inside one submission, so its author is the same, and its carried reading
+must still be off the previous reader's maker or marked a fall-back. The brief includes the destination head and the check
 outcomes available at dispatch. A wide verdict satisfies only the wide reading.
 
 Ask again on a fresh proof up to three times for an incomplete or invalid verdict.
