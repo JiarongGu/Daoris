@@ -90,15 +90,15 @@ public sealed class DeliveryTests : IAsyncLifetime
         bound.Dispose();
     }
 
-    Message Request(long claim, string task) => new("delivery.prove@1", task)
+    Message Request(long claim, string task, string session = "builder") => new("delivery.prove@1", task)
     {
         Request = true, Key = $"submit/{claim}", Re = claim, Deadline = clock.Now + Lease,
-        Body = JsonSerializer.Serialize(new { repository = "lib", folder = "/work", branch = $"daoris/{task}", line = "release", session = "builder", lease = "held-" + task }),
+        Body = JsonSerializer.Serialize(new { repository = "lib", folder = "/work", branch = $"daoris/{task}", line = "release", session, lease = "held-" + task }),
     };
 
-    async Task Submit(long claim, string task = "1", bool refused = false)
+    async Task Submit(long claim, string task = "1", bool refused = false, string session = "builder")
     {
-        var answer = await work.CallAsync(Request(claim, task), cancel: Until);
+        var answer = await work.CallAsync(Request(claim, task, session), cancel: Until);
         Assert.Equal(refused ? "delivery.refused@1" : "delivery.accepted@1", answer.Reply?.Message.Kind);
     }
 
@@ -733,11 +733,14 @@ public sealed class DeliveryTests : IAsyncLifetime
 
     [Theory]
     [InlineData("patch", "initial", "initial", true)]
+    [InlineData("patch", "initial", "initial", false, "fixer")]
     [InlineData("changed diff", "initial", "initial", false)]
     [InlineData("patch", "changed", "initial", false)]
     [InlineData("patch", "initial", "changed", false)]
     [InlineData("patch", "changed", "changed", true)]
-    public async Task Reuse_checks_the_inspected_patch_and_the_revision_that_ran(string patch, string ran, string current, bool reuse)
+    // A reading taken for one author never carries to another's submission: the makers it avoided were not theirs.
+    public async Task Reuse_checks_the_inspected_patch_the_revision_that_ran_and_the_author(string patch, string ran, string current, bool reuse,
+        string author = "builder")
     {
         await work.DeclareAndJoinAsync("readings", [DeliveryService.Reading], false, Until);
         await work.SendAdmittedAsync(new("config.loaded@1", "settings") { Body = """{"revision":"initial"}""" });
@@ -747,7 +750,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         await Report(11, await Reading(), "first", revision: ran);
         await Ready();
         await copies.DeclareAndJoinAsync("reuse", [DeliveryService.Finished], false, Until);
-        await Submit(12);
+        await Submit(12, session: author);
         if (current != "initial")
             await work.SendAdmittedAsync(new("config.changed@1", "settings") { Body = JsonSerializer.Serialize(new { revision = current }) });
         await Pin(Review);
@@ -757,7 +760,11 @@ public sealed class DeliveryTests : IAsyncLifetime
             await Answer(await Take(CopiesService.Inspect), new Inspection(true, patch, null));
             Assert.Equal(path, await Return());
         }
-        else await Report(12, await Reading(patch), "second", patch: patch, revision: current);
+        else
+        {
+            await Report(12, await Reading(patch), "second", patch: patch, revision: current);
+            Assert.Equal([author], Avoided());
+        }
         var result = (await Fact("passed")).Body;
         var evidence = JsonSerializer.Deserialize<Requirement>(result, Wire)!;
         Assert.Equal(reuse ? "first" : "second", evidence.Review!.Session);
