@@ -695,6 +695,47 @@ public sealed class BoardTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_old_redirection_survives_a_later_start_after_more_than_the_bound_of_newer_notes()
+    {
+        var task = await Open();
+        await Ask("redirect", new { task, text = "old direction" });
+        await Failed(task, new string('o', 30_000));
+        await Ask("note", new { task, text = "newest" });
+        var head = await Later(task);
+        Assert.StartsWith(Brief + Of("old direction"), head);
+        Assert.EndsWith(Of("newest"), head);
+        Assert.Equal(1, head.Split("old direction").Length - 1);
+    }
+
+    [Fact]
+    public async Task A_later_start_says_how_many_older_notes_it_leaves_out()
+    {
+        var task = await Open();
+        await Failed(task, Enumerable.Range(0, 3).Select(i => new string((char)('a' + i), 5000)).ToArray());
+        var head = await Later(task);
+        Assert.Contains("1 earlier note left out", head);
+        Assert.DoesNotContain(new string('a', 100), head);
+        Assert.Contains(new string('c', 5000), head);
+    }
+
+    [Fact]
+    public async Task A_fix_start_keeps_its_findings_whole_beyond_the_bound()
+    {
+        var task = await Open();
+        var id = await Staff(task, "build");
+        await Ask("note", new { task, text = new string('n', 9000) });
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(id).ToMessage());
+        var proof = await Accept(task);
+        await Detach();
+        var findings = new string('f', 12_000) + " end";
+        await delivery.SendAdmittedAsync(new("delivery.finished@1", task) { Re = proof.Re, Body = "fix", Text = findings });
+        await StartWork(bus.Attach(work.Consumer));
+        var fix = await Take(runtime, Start);
+        Assert.Contains(Of(findings).Replace("[person]", "[service:delivery]"), fix.Message.Message.Body);
+        Assert.Contains(Of(new string('n', 9000)), fix.Message.Message.Body);
+    }
+
+    [Fact]
     public async Task A_split_child_takes_the_parent_brief_without_the_parents_notes()
     {
         var task = await Open();
