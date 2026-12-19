@@ -276,7 +276,8 @@ return when that consumer ends, including at kernel restart. Reopening Copies al
 preserves live leases.
 
 Accept every return. Record and answer the release immediately. **Delete only what a
-verified save covers.** Pending means Work and Delivery can release their claims and
+verified save covers**, except the ignored files of a consumer's copy, which no one
+owns. Pending means Work and Delivery can release their claims and
 continue. Copies keeps the remaining files against its budget, records the reason and
 retries on another return or restart. Cleanup has its own deadline, including after a
 cancelled take. After a [proven landing](#land-after-all-pass), keep the proven tip in the occupant's

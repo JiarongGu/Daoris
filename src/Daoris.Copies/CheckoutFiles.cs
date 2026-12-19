@@ -76,7 +76,7 @@ static class CheckoutFiles
     }
 
     // The carried files and the ignored files the set-up left, each by exact path so a writer's later file beside one stays
-    // at risk. A folder too large to list stays one entry; it is output, not a place a writer keeps work.
+    // at risk. A folder past the shared listing budget stays one entry; it is output, not a place a writer keeps work.
     public static async Task<string[]> BroughtAsync(Programs programs, CopyLease copy, string[] carried, CancellationToken ct)
     {
         var brought = new SortedSet<string>(carried, StringComparer.Ordinal);
@@ -84,14 +84,14 @@ static class CheckoutFiles
         var room = 5000;
         foreach (var entry in await IgnoredAsync(programs, copy, ct))
         {
-            var listed = entry.EndsWith('/') ? await ListAsync(work, entry[..^1], room, ct) : [entry];
+            var listed = entry.EndsWith('/') ? await FilesUnder(work, entry[..^1], room, ct) : [entry];
             if (listed is null) brought.Add(entry);
             else { room -= listed.Count; brought.UnionWith(listed); }
         }
         return [.. brought];
     }
 
-    static async Task<List<string>?> ListAsync(ILease files, string folder, int room, CancellationToken ct)
+    static async Task<List<string>?> FilesUnder(ILease files, string folder, int room, CancellationToken ct)
     {
         var listed = new List<string>();
         await foreach (var (path, entry) in Walk(files, ct, folder))

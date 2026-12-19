@@ -26,11 +26,12 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
   consumer copy (its build output, and the files Copies carried in) stayed with its cleanup pending; in S4's first run
 - Copies now returns a check or reading copy. Before, the save refused a checkout holding ignored files at risk, and every
   consumer copy's set-up build output counted, so its cleanup stayed pending; in S4's first run
+- Copies now returns a check or reading copy. Before, the save kept a checkout pending for the ignored files at risk,
+  and every consumer copy held the declared set-up's build output, so its cleanup stayed pending; in S4's first run
   21 copies held 11.9 GB against the 10 GB budget and every new copy was refused, and a host restart freed nothing. A
   consumer's copy is now returned whole. A task's copy still stays pending for an ignored file its writer made, but
-  not for the files Copies carried in or the set-up made. Record state gains `Brought` on a copy's hand-out. Limit: a
-  task's copy handed out by an earlier build has no record of what was brought, so its carried and set-up files still
-  count until it is returned by hand or its home is purged.
+  not for the ignored files the set-up made or the files Copies carried in. The record is version 32: a task's copy
+  records what was brought on its hand-out. A home from an earlier build is purged, as always (D2).
 - A writer's copy no longer fails when its branch name is already taken. A fresh home restarts its task and claim
   numbers, so a copy's `daoris/{task}-{claim}` could name a branch an earlier home kept, and every set-up of that
   task failed while Work retried. The copy now takes `daoris/{task}-{claim}.2`, `.3` and so on, the first name no

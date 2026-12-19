@@ -221,10 +221,11 @@ public sealed partial class CopiesService
             state = state with { Identity = identity };
             await RecordAsync(Reserved, state);
             var carried = await trees.PrepareAsync(copy, identity, ct);
-            state = state with { Brought = await CheckoutFiles.BroughtAsync(programs, copy, carried, ct) };
+            var task = message.Kind == Take && read.Sender is { Parent: null } sender && sender.Attrs["service"] is Value.Text("work");
+            // Only a task's copy keeps its writer's ignored files, so only it needs the record of what was brought.
+            if (task) state = state with { Brought = await CheckoutFiles.BroughtAsync(programs, copy, carried, ct) };
             await CheckBudgetAsync(ct);
             ct.ThrowIfCancellationRequested();
-            var task = message.Kind == Take && read.Sender is { Parent: null } sender && sender.Attrs["service"] is Value.Text("work");
             await RecordAsync(Held, state with
             {
                 Creation = writes.Clock.GetElapsedTime(began), TaskOwned = task, Holder = task ? null : read.Message.From,
@@ -288,7 +289,7 @@ public sealed partial class CopiesService
             await trees.UnregisterAsync(copy, ct);
             if (state.Creation is null) await trees.UndoReservationAsync(copy, ct);
             else if (state.Proven is { } tip) await trees.RetireAsync(copy, tip, ct);
-            await RecordAsync(Removed, state with { Return = result with { Pending = null } });
+            await RecordAsync(Removed, state with { Return = result with { Pending = null }, Brought = null });
         }
         catch (Exception failure)
         {

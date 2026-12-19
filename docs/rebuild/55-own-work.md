@@ -165,9 +165,9 @@ What the product could not do:
     refused a checkout holding ignored files at risk (the declared set-up's build output, which no comparison with the
     main checkout clears) and each cleanup ended with "Ignored files outside the save" pending. After about an hour 21 copies held 11.9 GB against the 10 GB budget,
     and every new copy was refused. Fixed in Copies: a consumer's copy is returned whole, ignored files included,
-    and a task's copy no longer counts what Copies carried in or the set-up made. Limit: a task's copy handed out by an
-    earlier build has no record of what was brought (`Brought` is read as empty, D2), so its carried and set-up files
-    still count until it is returned by hand or its home is purged.
+    and a task's copy no longer counts the ignored files the set-up made or what Copies carried in (record version 32; a
+    home from an earlier build is purged, D2). Remaining case: a writer who builds in a task's copy adds files beside
+    the set-up's, so that copy's return stays pending, as it should for output no one has judged.
 16. **Read with another maker.** Both readings that passed `4cd76d0` were on the builder's own maker, and the reading
     by another maker, taken outside the product, failed it. Nothing in the product could have taken that reading,
     since no other family was configured. Code built on 2026-12-20 by `code/reading-makers`: a reading avoids the
