@@ -105,6 +105,14 @@ public sealed class LandingTest
                     Assert.Equal("person", plan.State);
                     Assert.Equal([scenario], plan.Paths);
                 }
+                else if (scenario == "reorder")
+                {
+                    // The task's reorder of the record yields to the line's order; its edit of a generated path the line left is kept.
+                    Assert.Equal("ready", plan.State);
+                    Assert.Equal("task", await Git(repo, "show", $"{plan.Commit}:report.g"));
+                    Assert.Equal(await Git(repo, "show", $"{line}:board"), await Git(repo, "show", $"{plan.Commit}:board"));
+                    return;
+                }
                 else Assert.Equal("notLanded", plan.State);
                 Assert.Equal(tip, await Git(task, "rev-parse", "HEAD"));
                 Assert.Equal(line, await Git(repo, "rev-parse", "main"));
