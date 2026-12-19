@@ -8,7 +8,7 @@ them and how the rebuild began are [note 54](docs/rebuild/54-layers.md). [TASKS.
 dependencies; [the archive](docs/task-archive.md) holds completion receipts. A design states a contract, not a promise
 that every step is built. [The document router](docs/README.md) names the contracts and their later amendments.
 
-## Where it stands (2026-12-19)
+## Where it stands (2026-12-20)
 
 - Layers 0 to 5 are built, and layer 6 through its ninth slice ([note 54](docs/rebuild/54-layers.md)). The
   desktop is built from main, and its console seat runs the same home headless. The window passed
@@ -21,7 +21,9 @@ that every step is built. [The document router](docs/README.md) names the contra
 - The same day, S3's first piece of this repository's own work passed both same-maker readings through the console but
   did not land, and a reading by another maker failed it ([note 55](docs/rebuild/55-own-work.md)). That evening, on a
   build whose `land` press lands, the piece reached ready to land twice, and another maker's reading failed it both
-  times. The steward's rule stopped the run after one fix round, with no press, and the piece waits on its branch.
+  times. The steward's rule stopped the run after one fix round, with no press. On 2026-12-20 a third round landed it:
+  after one fix round sent by a redirect, Delivery landed the piece on the stand-in's press and pushed main. Its
+  readings were both on the builder's maker, so S3 is not done.
 - The purpose was confirmed on 2026-12-19 (D38). Against it, what is built is the base the goals stand on: the record,
   the gate, admission, copies, proof and landing, the map, plug-ins and the window as a view. The purpose's own loop is
   the half that is missing: a wish that agents take and break down, a question to the person other than a permission
@@ -108,9 +110,11 @@ started at the console and built, checked, read and landed through Work and Deli
 declaration. With automatic landing off, a person's `land` press on a ready task lands it
 ([note 49](docs/rebuild/49-layer-5.md#land-after-all-pass)), so a press at either seat lands the piece once it is ready;
 [note 55](docs/rebuild/55-own-work.md) records the first run, whose press returned the task to ready before that. From that day this repository's work goes
-through the product (D4). Neither of its runs in note 55 landed, so S3 is not done: in the second, Daoris's own
-readings passed the piece twice and another maker's reading, taken outside the product, failed it twice, and the
-steward's rule stopped the run after one fix round. The piece waits on its branch for a candidate that reading passes.
+through the product (D4). The piece is on main through the product: in note 55's third round Delivery landed it on a
+person's press and pushed main, after another maker's reading, taken outside the product, failed its first candidate
+and a redirect sent one fix round. S3 is not done: both of Daoris's own readings were on the builder's maker, and the mark of a
+fall-back and a reading that avoids the author's maker (note 55's build list, items 11 and 16) wait on a second
+maker inside Daoris.
 
 - Goals: 6, 3, 4, 11.
 - Proved by: the piece is on main, landed by Delivery, with both readings on record, each read first by another maker
