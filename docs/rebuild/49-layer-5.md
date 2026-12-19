@@ -180,19 +180,8 @@ ready for another claim without starting a fix.
 
 ### Admission and accounts
 
-[Admission](50-admission.md) has one door for sessions and programs. It reads available
-memory and idle processors through Hal, allowing for work still growing. It learns peak
-bytes and processor time per wall second from successful runs. For each measure it takes
-the largest of that key's last three samples plus a tenth. Among requests that fit, prefer
-the repository holding least, then the session holding least, then the oldest request (D16).
-Once a session has waited its span, later sessions wait behind it (D36). Programs remain
-eligible. The first of a family goes even under pressure.
-
-Automatic starts, resumes and moves count active sessions and pending destinations once
-each and take the least busy eligible account in configured tie order. Sessions waiting on
-the same [provider and account](44-limits.md#hold-and-wake-once) share one probe turn.
-Only a turn on that provider and account can answer. A confirmed uninterrupted yield
-wakes each waiter when idle. Another limit gives them one next probe time.
+Moved (2026-12-19): which session or program runs on the measured machine is [note 50](50-admission.md), and which
+account a session takes and how sessions at a limit share one probe is [note 44](44-limits.md#which-account-runs).
 
 ## Copies
 

@@ -32,7 +32,7 @@ read it before relying on the decision.
 | D13 | live | rebuild/36-microkernel | Permissions, not kinds: root holds every act, anyone else holds one only where a rule grants it, and `grant` h |
 | D14 | wanted |  | The assistant is a role like any other: `configure` is asked the first time, one bound holds every rule write, |
 | D15 | history |  | A permission lasts once, this session, a time or always: lifetimes are attributes of an allow, read at the act |
-| D16 | live | ROADMAP, rebuild/49-layer-5, rebuild/50-admission | One in-memory scheduler admits work from the machine's measured headroom, against what that work cost the last |
+| D16 | live | ROADMAP, rebuild/50-admission | One in-memory scheduler admits work from the machine's measured headroom, against what that work cost the last |
 | D17 | live | rebuild/45-codex-driver | Codex is driven natively over `codex app-server`; the ACP adapter is kept only for what has no native door yet |
 | D18 | live | AGENTS, rebuild/00-loop-kit | Tests live in `tests/`, apart from the production they test |
 | D19 | live | areas/glossary | OS names where the concept truly matches; stored names never renamed |
@@ -52,7 +52,7 @@ read it before relying on the decision.
 | D33 | live | rebuild/41-runtime, rebuild/47-run-settlement | Hal's answer to a group end settles a launch |
 | D34 | live | ROADMAP, rebuild/49-layer-5 | Work claims a copy and Delivery proves a candidate against the line's requirements |
 | D35 | live | ROADMAP, rebuild/49-layer-5 | A reading reports the family of the model that ran |
-| D36 | live | ROADMAP, rebuild/49-layer-5, rebuild/50-admission | Hold each grant's unmeasured cost and let an old session block later sessions |
+| D36 | live | ROADMAP, rebuild/50-admission | Hold each grant's unmeasured cost and let an old session block later sessions |
 | D37 | live | ROADMAP, rebuild/51-surface | See and step into the agents' work from a session |
 | D38 | live | ROADMAP, areas/glossary | Daoris is framed by the purpose the person confirmed, held in one place |
 | D39 | live | AGENTS, TASKS, areas/doctrine, rebuild/12-doctrine | Daoris gives roles, not rules: what binds an agent is its role's setting |
