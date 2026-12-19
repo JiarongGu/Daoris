@@ -706,6 +706,40 @@ public sealed class CopiesTests : IAsyncLifetime
     }
 
     Func<CancellationToken, Task>? holdMerge;
+    string? basis;
+    Dictionary<string, string>? entries;
+
+    const string Generated = "docs/decisions/README.md";
+
+    // An entry is the blob a revision holds at the generated path; "" is absence.
+    // The line has moved when its entry differs from the merge base's.
+    [Theory]
+    [InlineData("a", "a", "t", false, false)]   // only the task changed it: the task's entry
+    [InlineData("a", "a", "", false, false)]    // only the task deleted it
+    [InlineData("a", "l", "a", true, false)]    // only the line changed it: Git's clean result
+    [InlineData("a", "", "a", true, false)]     // only the line deleted it
+    [InlineData("a", "l", "t", true, true)]     // both changed it: the line's entry
+    [InlineData("a", "", "t", true, true)]      // the line deleted it, the task changed it: absence
+    [InlineData("a", "l", "", true, true)]      // the task deleted it, the line changed it: the line's entry
+    [InlineData("a", "", "", true, false)]      // both deleted it: nothing differs
+    public async Task A_generated_path_takes_the_lines_entry_only_when_both_sides_changed_it(
+        string before, string line, string task, bool moved, bool takesLine)
+    {
+        await Close();
+        await Open(work: true);
+        var copy = await Take();
+        changed = Generated;
+        merged = moved ? "moved" : null;
+        var mergeBase = moved ? new string('b', 40) : Tip;
+        basis = mergeBase;
+        entries = new() { [mergeBase] = before, [moved ? Earlier : Tip] = line, [Change] = task };
+        var result = await new CopyClient(delivery).PrepareAsync(copy.Id, Change, moved ? Earlier : Tip, new([Generated], []), "prepare", By, Until);
+        var updated = runs.Where(r => r.Arguments.Contains("update-index")).ToList();
+        Assert.Equal(takesLine, updated.Count > 0);
+        if (takesLine) Assert.Equal(line == "", updated.Any(r => r.Arguments.Contains("--force-remove")));
+        if (!moved) Assert.DoesNotContain(runs, r => r.Arguments.Contains("commit-tree"));
+        Assert.True(result.State == "ready", result.State + ": " + result.Reason);
+    }
 
     [Fact]
     public async Task A_changed_task_tip_reports_movement_before_preparation()
@@ -792,14 +826,18 @@ public sealed class CopiesTests : IAsyncLifetime
         switch (args)
         {
             case ["hash-object", ..]: return await processes.HashObject(io, killed);
-            case ["rev-parse", ..] when changed is not null && !args[^1].StartsWith("refs/daoris/", StringComparison.Ordinal):
+            case ["rev-parse", ..] when changed is not null && !args.Contains("--abbrev-ref") && !args[^1].StartsWith("refs/daoris/", StringComparison.Ordinal):
                 var value = args[^1];
                 output = value.Contains("daoris/T1") || value == "HEAD" ? Change :
                     value.Contains("refs/heads/main") ? merged is null ? Tip : Earlier :
                     value.StartsWith(Change, StringComparison.Ordinal) && changed != "" ? Content : Tip;
                 break;
             case ["merge-base", "--is-ancestor", ..] when changed is not null: return 1;
-            case ["merge-base", ..] when changed is not null: output = Tip; break;
+            case ["merge-base", ..] when changed is not null: output = basis ?? Tip; break;
+            case [.., "ls-tree", _, var rev, "--", var entryPath] when entries is not null:
+                output = entries.GetValueOrDefault(rev, "") is { Length: > 0 } sha ? $"100644 blob {sha}\t{entryPath}" : "";
+                break;
+            case [.., "update-index", _, _, _] or [.., "update-index", _, _] or ["update-index", ..]: break;
             case ["diff", ..] when changed is not null: output = changed.Length == 0 ? "" : changed + "\0"; break;
             case ["merge-tree", ..]:
                 if (holdMerge is not null) await holdMerge(killed);
@@ -869,8 +907,11 @@ public sealed class CopiesTests : IAsyncLifetime
                 if (saves.GetValueOrDefault(reference, new string('0', Tip.Length)) != expected) return 1;
                 saves[reference] = target;
                 break;
+            case ["update-ref", "--no-deref", "--stdin", "-z"]: await io.Input.CopyToAsync(Stream.Null, killed); break;
             case ["update-ref", ..]: return 1;
-            case ["read-tree", ..]: await Write(io.Environment["GIT_INDEX_FILE"], "private"); break;
+            case ["read-tree", ..]:
+                if (io.Environment.TryGetValue("GIT_INDEX_FILE", out var index)) await Write(index, "private");
+                break;
             case ["write-tree", ..] or ["commit-tree", ..]: output = Earlier; break;
             case ["merge-base", ..] or ["worktree", "list" or "unlock", ..] or
                  ["ls-files", ..] or ["add", ..] or ["check-ref-format", ..]: break;
