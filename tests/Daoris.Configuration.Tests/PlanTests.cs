@@ -11,7 +11,7 @@ public sealed class PlanTests
     static readonly Place Place = new("w", Repository: "r");
 
     /// <summary>The machine's settings by a word: `allow` or `false`, the builder's cell of the door `d`, and `env`, as `allow` with another variable, each
-    /// with the queue `q` the builder serves; `none`, restricted with no door, so no rule.</summary>
+    /// with the queue `q` the builder serves; `none`, restricted with only the built-in doors.</summary>
     static SettingsFile[] Settings(string word) => [SettingsFile.Read(Host.Wiring.Core, word == "none" ? """{ "version": 1, "defaults": { "harness": "restricted" } }""" : $$"""
         { "version": 1, "doors": { "d": { "kind": "act.d@1", "is": "tool" } }, "queues": { "q": "work.q@1" },
           "roles": { "builder": { "doors": { "d": {{(word == "false" ? "false" : "\"allow\"")}} }, "env": { "A": "{{(word == "env" ? 2 : 1)}}" }, "queues": { "q": true } } } }
@@ -34,7 +34,7 @@ public sealed class PlanTests
     [InlineData("prepare a, prepare b, end a, end b", "register:allow open join:q keep undo:allow | open join:q keep | end forget | end forget retire:allow")]
     [InlineData("prepare a, prepare a, late a", "register:allow open join:q keep undo:allow | keep | end forget retire:allow")]
     [InlineData("prepare a, accept a, late a, end b", "register:allow open join:q keep undo:allow | - | -")]
-    [InlineData("settings none, prepare a, settings allow, end a", "open keep | register:allow switch keep | end forget retire:allow")]
+    [InlineData("settings none, prepare a, settings allow, end a", "register:none open keep undo:none | register:allow switch keep retire:none | end forget retire:allow")]
     [InlineData("prepare a, settings env", "register:allow open join:q keep undo:allow | switch keep")]
     [InlineData("prepare a, prepare b, settings false, settings false",
         "register:allow open join:q keep undo:allow | open join:q keep | register:false switch keep | switch keep retire:allow | - | -")]
@@ -110,7 +110,7 @@ public sealed class PlanTests
             return Plans.Preview(Given.Of(null, profile, "r"), profile, role, Place, Host.Wiring.Core).Asking!;
         }
 
-        Assert.Equal(["send"], Questions("builder"));
+        Assert.Equal(["hand_back", "send"], Questions("builder"));
         Assert.Empty(Questions("limited"));
     }
 

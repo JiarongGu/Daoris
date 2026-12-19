@@ -428,7 +428,7 @@ public sealed class AskTests
 
         Assert.Equal(Kinds.Released, (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Message.Kind);
         Assert.Equal(Verdict.Admitted, (await agent.SendAsync(act)).Verdict);
-        Assert.Equal(["k"], given.Doors.Keys);
+        Assert.Equal(["hand_back", "k", "status"], given.Doors.Keys);
         Assert.Equal(given.Doors.Keys, Given.FromBody((await rig.Served(Prepare, session)).Body).Doors.Keys);
         var explained = Given.FromBody((await rig.Served(Explain, "role=builder workspace=w")).Body);
         Assert.Equal(new Door(act.Kind, DoorIs.Own, Cell.Allow), explained.Doors["run"]);

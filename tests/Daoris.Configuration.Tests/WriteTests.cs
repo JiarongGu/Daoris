@@ -186,7 +186,7 @@ public sealed class WriteTests
         var profile = Profile.Resolve([.. files.Select(f => SettingsFile.Read(Host.Wiring.Core, f.Text, Scope.Of(f.Name)!.Value.Scope))], new Place("w", Repository: "r"), "builder");
         prepared.Remove("consumer");
         prepared["asking"] = new JsonArray();
-        prepared["effective"] = new JsonObject { ["d"] = "allow" };
+        prepared["effective"] = new JsonObject { ["d"] = "allow", ["hand_back"] = "allow", ["status"] = "allow" };
         (prepared["origins"], prepared["files"]) = (JsonSerializer.SerializeToNode(profile.Origins, JsonSerializerOptions.Web), loaded["files"]!.DeepClone());
         Assert.Equal(Explained, reply.Kind);
         Assert.True(JsonNode.DeepEquals(prepared, JsonNode.Parse(reply.Body)), reply.Body);

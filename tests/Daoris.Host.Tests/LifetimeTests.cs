@@ -439,7 +439,7 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
         async Task<JsonElement> Preview(string role) =>
             JsonSerializer.SerializeToElement((await Press(window, "home", "preview", new { role })).Preview, Views.Messages.Json);
         var wire = await Preview("preview");
-        Assert.Equal(["edit", "resume", "send"], wire.GetProperty("doors").EnumerateArray().Select(d => d.GetString()));
+        Assert.Equal(["edit", "hand_back", "resume", "send", "status"], wire.GetProperty("doors").EnumerateArray().Select(d => d.GetString()));
         Assert.Equal(["send"], wire.GetProperty("asking").EnumerateArray().Select(d => d.GetString()));
         Assert.Equal(45, wire.GetProperty("askSeconds").GetInt32());
         Assert.Equal(["status.account", "status.agent", "status.wait"],

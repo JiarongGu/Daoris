@@ -24,7 +24,9 @@ public sealed record RolePermissions(string Role, string Companion, IReadOnlyLis
         var doors = profile.Doors.Select(p =>
         {
             var kind = p.Value.Is == DoorIs.Own ? p.Value.Kind : RuntimeProtocol.Act(p.Key);
-            return new PermissionDoor(p.Key, p.Value.Permission, profile.Origins[$"declared.doors.{p.Key}"], p.Value.Cell,
+            // A built-in declaration has no file, as the settings rows show every built-in.
+            var source = profile.Origins.GetValueOrDefault($"declared.doors.{p.Key}") ?? new("", $"doors.{p.Key}");
+            return new PermissionDoor(p.Key, p.Value.Permission, source, p.Value.Cell,
                 constraints.Contains(p.Key), p.Value.Is == DoorIs.Own && Glob.Wild(kind) ? null : judge(kind),
                 p.Value.Description, p.Value.Input?.GetRawText());
         });

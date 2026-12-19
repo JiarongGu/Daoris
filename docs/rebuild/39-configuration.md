@@ -135,6 +135,9 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   queue's `false` leaves it out of the profile, unserved, and a narrower `true` serves it again. Each resolved key
   keeps its origin (the file and the key's path in it, as `roles.<role>.doors.<door>`), so a loosening is never
   silent. Defaults give the full harness, allow declared doors, serve no queue and set no environment.
+  Before any file every role holds the built-in doors `hand_back` and Work's `status`
+  ([BuiltIn.json](../../src/Daoris.Configuration/BuiltIn.json)), each allowed and with no origin,
+  as no other default has one. A block's cell refuses or asks for one, and a file's declaration replaces it.
   An outside rule contributes an independent constraint after all settings and grants.
   Only ordinary settings can replace a wider door declaration. Its origin stays under
   `declared.doors.<door>`. Every declaration of a

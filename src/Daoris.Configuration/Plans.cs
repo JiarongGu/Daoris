@@ -137,7 +137,7 @@ static class Plans
             if (rule > names.Length) return new("*", null, profile.Origins.GetValueOrDefault("harness"));
             var name = names[rule - 1];
             return new(profile.Doors[name].Kind, name, profile.Origins.GetValueOrDefault($"doors.{name}")
-                ?? profile.Origins[$"declared.doors.{name}"]);
+                ?? profile.Origins.GetValueOrDefault($"declared.doors.{name}"));
         }
         return kind =>
         {

@@ -219,7 +219,8 @@ sealed class Rig : IAsyncDisposable
     }
 
     /// <summary>The machine's settings: the scripted provider cast, and each of its classes declared own on its kind, its cell as
-    /// given (`allow`, `ask`, or `false`, refused); restricted, the harness is.</summary>
+    /// given (`allow`, `ask`, or `false`, refused); restricted, the harness is. Work's built-in `status` is refused, so a run offers
+    /// `hand_back` alone, as the recorded provider tapes do.</summary>
     public static string Machine(bool restricted = false, params (ActClass Class, string Cell)[] doors) => new JsonObject
     {
         ["version"] = 1,
@@ -231,7 +232,10 @@ sealed class Rig : IAsyncDisposable
         {
             ["harness"] = restricted ? "restricted" : "full",
             ["cast"] = new JsonObject { ["provider"] = Provider },
-            ["doors"] = new JsonObject(doors.Select(d => KeyValuePair.Create($"{d.Class}", d.Cell == "false" ? JsonValue.Create(false) : (JsonNode?)JsonValue.Create(d.Cell)))),
+            ["doors"] = new JsonObject(doors.Select(d => KeyValuePair.Create($"{d.Class}", d.Cell == "false" ? JsonValue.Create(false) : (JsonNode?)JsonValue.Create(d.Cell))))
+            {
+                ["status"] = false,
+            },
         },
     }.ToJsonString();
 

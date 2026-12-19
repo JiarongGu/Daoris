@@ -23,7 +23,8 @@ public sealed partial class WorkService
     static IReadOnlyDictionary<string, Door> ReadDoors()
     {
         using var reader = new StreamReader(typeof(WorkService).Assembly.GetManifestResourceStream("Daoris.Work.Doors.json")!);
-        return SettingsFile.Read(new(Member), reader.ReadToEnd(), Scope.Machine).Doors;
+        // Every role is given status by default, so its declaration is Configuration's built-in.
+        return SettingsFile.Read(new(Member), reader.ReadToEnd(), Scope.Machine).Doors.Add("status", Profile.BuiltInDoors["status"]);
     }
 
     public static async Task<WorkService> OpenAsync(Handle handle, TimeSpan lease, TimeProvider clock, CancellationToken until)
@@ -227,14 +228,9 @@ public sealed partial class WorkService
                     break;
                 case "status":
                     if (task.Status == "abandoned") throw new Refusal("Abandonment is final.");
-                    if (Field("status") == "done" && task.Children.Any(child => !board[child].Settled))
-                        throw new Refusal("The children have not all settled.");
                     if (!task.WaitingFor.IsEmpty && Field("status") != "abandoned") throw new Refusal("The task is still waiting.");
                     if (task.Holder is null || session is not null && own?.Root != task.Holder)
                         throw new Refusal("Report progress on a live claim of your own.");
-                    if (Field("status") == "done" && task.Retrospective is not null &&
-                        !(writers[task.Id].Review?.ReadAt < read.Pos))
-                        throw new Refusal("Read the retrospective's source through record before submitting.");
                     change = new(Changed, id) { Body = Field("status") };
                     break;
                 case "claim" when task.Settling:

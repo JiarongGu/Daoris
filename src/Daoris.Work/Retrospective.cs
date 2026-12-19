@@ -33,7 +33,7 @@ public sealed partial class WorkService
             Run a read-only retrospective. First call record with {source.ToBody()} and read the evidence.
             While a cursor is present, repeat the same query with that cursor until you have read every page.
             Propose a change only to this repository's documents, rules or backlog. Cite the relevant tasks and facts.
-            Call status with status done, then hand_back the proposal text for a separate writer to implement.
+            Then hand_back the proposal text for a separate writer to implement.
             If there is no change, report abandoned and hand_back your reason.
             """;
         var item = new BoardItem(source.Repository, folder, branch, Field("title")!, brief, Field("role")!, workspace,

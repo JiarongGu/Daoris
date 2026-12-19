@@ -24,8 +24,11 @@ requirements and recent attributed notes. Page through [history](#reading-the-re
 admission order. Expand a check for its output or a
 reading for its verdict, findings, reader session and model.
 
-Use the declarations in [Doors.json](../../src/Daoris.Work/Doors.json) in the
-[settings](39-configuration.md#the-settings) of a role that should see these tools.
+Every role is given `status` and `hand_back` before any settings file, as Configuration's
+[built-in doors](../../src/Daoris.Configuration/BuiltIn.json), so a writer can submit on a fresh
+home. A setting can refuse either (`"status": false`) or redeclare it
+([note 39](39-configuration.md#the-settings)). Use the other declarations in
+[Doors.json](../../src/Daoris.Work/Doors.json) in the settings of a role that should see them.
 Choose the doors and permission cells there. Each description and input schema goes to
 the agent. Work checks the same schema on the bus. Broadcast the request with a deadline,
 a fresh key per operation and the JSON object as the body. Retry with the same key.
@@ -41,7 +44,7 @@ or the task against the session's stamped `place`. The window can reach every bo
 | `act.board@1` | `repository` | That repository's trees as one list. Each task gives its `parent`, `children`, predecessor `after`, outstanding `waitingFor`, status, holder, notes, candidate `commit`, `requirements`, `landings` and `delivery` outcome. |
 | `act.claim@1` | `task` id | Starts the task's role in its copy. The new session holds the task. Claim a task in `readyToLand` or `person` again to revise or resubmit it. |
 | `act.land@1` | `task` id | A person may resubmit the checked tip of a held `readyToLand` copy to Delivery. Work checks the revision displayed by the window and starts a fresh claim. |
-| `act.status@1` | `task` and optional `status` | Read the task, or report `working`, `done` or `abandoned`. Sessions report on their own live claim. Abandonment is final for the holder. Completion requires every child to have settled. The person can also abandon a ready or waiting task without a holder. |
+| `act.status@1` | `task` and optional `status` | Read the task, or report `working` or `abandoned`. Sessions report on their own live claim. Abandonment is final for the holder. The person can also abandon a ready or waiting task without a holder. |
 | `act.note@1` | `task` and `text` | Append the words verbatim. Configuration's [service identities](../../src/Daoris.Configuration/Services.cs) identify the author from the kernel's sender stamp. |
 | `act.split@1` | `task`, nonempty `children` array of objects with `title`, `brief`, `role` and optional `tasks` to wait for, optional `ordered` boolean | Create the children together and return them in input order. Claim each separately. |
 | `act.wait@1` | `task` and optional nonempty array `tasks` of ids | Wait for the named tasks on the same board or, by default, all current direct children. Return the task immediately. |
@@ -59,13 +62,14 @@ even if Work replays the writer's end before taking the note.
   reuse it across stops, failures and restarts. Cancelling the first claim before a start succeeds returns its unused copy.
 - **Claim per session.** An accepted start holds the task until that session closes or
   stops. Helpers can delay the next writer or the return, never the release of the claim.
-- **Return per task.** Writers commit on the task branch before reporting `done`. A successful close
-  after that report leaves the task `checking` without a holder. A root writer closes successfully
-  only by calling `hand_back`, so its start text ends with that instruction and the `status`
-  door's description says it too. A writer whose session ends any other way after reporting
-  `done` releases the task with a `service:work` note saying nothing was submitted and its
-  commits stay in the checkout. The note's action `ready` keeps it on the board and out of
-  later fix briefs. Wait for the last helper before
+- **Return per task.** Writers commit on the task branch, then call `hand_back`. A root writer
+  closes successfully only by calling `hand_back`, and that close is its submission: it leaves the
+  task `checking` without a holder. Its start text ends with that instruction and the `status`
+  door's description says it too. A `hand_back` before every child settles or while the task
+  waits submits nothing and releases the task with a `service:work` note saying why. A writer
+  whose session ends any other way, unless the person stopped the task, releases it with a note
+  saying nothing was submitted and any commits stay in the checkout. The note's action `ready`
+  keeps it on the board and out of later fix briefs. Wait for the last helper before
   submitting the branch. Keep the copy through fixes. Only a proven landing or abandonment
   makes a used writer copy `returning`. A retrospective returns its detached copy on handoff
   or abandonment. Copies' first acceptance suffices even with cleanup pending.
@@ -136,7 +140,7 @@ A task settles when it is unheld and finally `done` or `abandoned`. A report, a
 failed attempt or a copy still returning cannot wake its dependents. A wait on
 already settled work returns immediately. A partial wait names only unfinished tasks.
 Yield whenever the reply says `waiting`.
-The task cannot be claimed or marked done while waiting. Each settlement removes
+The task cannot be claimed while waiting, and a `hand_back` then submits nothing. Each settlement removes
 its id from outstanding waits. The last one commits `task.woken@1` with the settlement
 and records an offer for a live holder unless that holder is stopping. An unheld
 waiter becomes ready, a held one returns to working. Retrying the offer or replaying
@@ -354,7 +358,7 @@ subsequent facts on the same task and claim.
    Delivery names those checks in the `checks` attribute. Work links them to the rejected
    candidate, the fixing session and the first candidate that session submits.
    Work starts a fresh session of the same role in the existing checkout. The verdict
-   authorizes the start across restart. Report `done` and call `hand_back` again to submit the fix.
+   authorizes the start across restart. Call `hand_back` again to submit the fix.
    At the attempt limit Work abandons the task with the findings from each attempt in its
    notes. On success enter Land if enabled. Otherwise the unheld task stays
    `readyToLand` with its checkout and branch.
@@ -591,10 +595,11 @@ follow the usual staffing rules. Copies detaches the checkout at the branch tip.
 Work starts the driver read-only. Only the role's `record`, `status` and `hand_back` doors
 are offered. The session and its helpers can use Work only to report on their own task.
 The brief carries the exact query. Work follows the holder's successful `record` acts
-through the final page before accepting `done`, including on replay. A new holder reads again.
+through the final page before its hand-back counts, including on replay. A new holder reads again.
 
-Report `abandoned` if there is no change. Otherwise report `done` and hand back the proposal
-as text. On a successful close with a nonblank proposal, Work commits the reader's return
+Report `abandoned` if there is no change. Otherwise hand back the proposal as text. A hand-back
+before the final page or without a proposal hands nothing off and releases the task with a note
+saying why. On a successful close with a nonblank proposal after the reading, Work commits the reader's return
 and opens and staffs a separate writer task together. That task uses the same role in a
 fresh session and checkout. Its brief names the retrospective and asks the writer to implement
 the proposal in documents, rules or the backlog. Only the writer submits a commit to

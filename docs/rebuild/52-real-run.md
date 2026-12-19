@@ -89,24 +89,56 @@ roles with their doors, the open, the claim and the quit, plus the check.
 
 ## Differed (defects to fix)
 
-1. **A fresh home offers a writer no `status` or `hand_back`, and nothing says so.** Doors come only
-   from settings declarations ([note 39](39-configuration.md#the-settings)). The start text still
-   tells every writer to call both (`WorkService.Submission`). The builder preview showed
-   `doors: []` without a warning, and staffing went ahead. Session 180 searched for `hand_back`,
-   found nothing and said so in its reply. When it was stopped, the task went back to Ready without
-   a note, because it never reported done. The first run's set-up must have declared these doors in
-   the window without counting that as a step. A writer role's start should refuse, or the preview
-   should warn, when `status` or `hand_back` is not offered. Otherwise Work's own doors should come
-   with the role.
-2. **A writer that calls `hand_back` without reporting done is released silently.**
-   `SettleAsync` (`src/Daoris.Work/Sessions.cs`) records `Released` with no text when the
-   holder's close succeeded but the task is not `done`. The proof branch's `Unsubmitted` note covers
-   only the opposite order: done, then no `hand_back`. Sessions 292, 403 and 682 all called
-   `hand_back` with a done summary and never called `status`, though both doors were offered.
-   Session 682 did the change from a fresh copy. Each ended Done in the session list while its task
-   went back to Ready. The start text alone does not get a submission from Claude Sonnet. A
-   writer's successful `hand_back` on its own claim could count as done. Otherwise `hand_back`
-   before done could be refused with a reason the agent reads.
+1. **A fresh home offered a writer no `status` or `hand_back`, and nothing said so.** Fixed since
+   the run.
+   - Seen: the builder preview showed `doors: []` without a warning, and staffing went ahead,
+     though the start text (`WorkService.Submission`) told every writer to call both. Session 180
+     searched for `hand_back`, found nothing and said so in its reply. When it was stopped, the
+     task went back to Ready without a note. The first run's set-up must have declared these doors
+     in the window without counting that as a step.
+   - Cause: a profile's doors came only from settings declarations. `Profile.Resolve` started from
+     the full harness, the limit steps and the answer time, but from no door at all.
+   - Fix: what a role may do by default is the role's setting, so the default sits beside the
+     roles' other built-in defaults. Every role now starts with two built-in doors before any file,
+     `hand_back` and Work's `status`, declared once in
+     [`BuiltIn.json`](../../src/Daoris.Configuration/BuiltIn.json) and seeded by
+     `Profile.Resolve` ([note 39](39-configuration.md#the-settings)). Each is allowed until a
+     block refuses it or asks for it, and a file's declaration replaces it. A built-in has no
+     origin, as no other default has, and the window shows it with no file. Work's door table
+     takes `status` from there, so the declaration has one home. An outside file cannot add a
+     door by either name. A writer that ends without `hand_back` now leaves a note, so a stopped
+     doorless writer would no longer go back to Ready without a word.
+   - Rejected: a refusal at staffing or a warning in the preview. Either still makes the person
+     write the doors by hand, the step this run counted. Also rejected: Work adding its doors to
+     the start it sends, since it would bypass the role's setting, the gate's profile and the
+     preview, and could not be refused. And rejected: having the host hand Work's declaration to
+     Configuration at start. The built-in profile is static (`Given.BuiltIn` and the settings rows'
+     built-in values read it with no home), so a default supplied by composition would not live
+     where the other defaults do.
+2. **A writer that called `hand_back` without reporting done was released silently.** Fixed since the
+   run.
+   - Seen: sessions 292, 403 and 682 all called `hand_back` with a done summary and never called
+     `status`, though both doors were offered. Session 682 did the change from a fresh copy. Each
+     ended Done in the session list while its task went back to Ready. The start text alone did not
+     get a submission from Claude Sonnet.
+   - Cause: `SettleAsync` (`src/Daoris.Work/Sessions.cs`) submitted only when the task already
+     read `done` and fell through to `Released` with no text otherwise. The `Unsubmitted` note
+     covered only the opposite order: done, then no `hand_back`.
+   - Fix: two doors did one job, saying the work is finished, so one goes. A root writer closes
+     successfully only by calling `hand_back`, so that close is now its submission. `status` no
+     longer takes `done`: it reads a task and reports `working` or `abandoned`. The checks
+     `done` made move to settlement. A `hand_back` before every child settles or while the task
+     waits submits nothing and releases the task with a note saying why. A retrospective that hands
+     back before reading its source, or without a proposal, hands nothing off and says so. A writer
+     that ends without `hand_back`, unless the person stopped the task, releases it with the
+     `Unsubmitted` note. The start text now says to commit, then call `hand_back` with a short
+     summary.
+   - Rejected: keeping `status done` and counting a `hand_back` alone as done as well. That leaves
+     two ways for one job. Also rejected: refusing `hand_back` before done with a reason the
+     agent reads. The runtime serves `hand_back` and would have to ask Work, a layer above it, before
+     closing, and it keeps a two-call order that three builders in this run did not follow.
+     `hand_back` stays because it is the runtime's one way for any session, reader or helper, to
+     end with a result.
 3. **Daoris does not mark a same-maker review.** The reading reads `fallback false` and
    `singleFamily false`, with family Claude for both builder and reader. Note 49 avoids only the
    previous *reader's* family, so a first reading on the builder's own maker carries no reason in
@@ -119,6 +151,6 @@ roles with their doors, the open, the claim and the quit, plus the check.
 
 ## Left to run
 
-- Fix differences 1 and 2, then repeat this run without the redirect. Count the step-ins again
-  against the six above.
+- Repeat this run on a build with the fixes for differences 1 and 2, without the redirect. Count
+  the step-ins again against the six above.
 - Run the other-family review when a Codex account is ready.

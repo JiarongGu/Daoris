@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "doors": {
+    "hand_back": { "kind": "act.hand_back@1", "is": "tool" },
+    "status": {
+      "kind": "act.status@1", "is": "tool",
+      "description": "Read a task and its checks. Omit task for your own claim. Report progress as working. A writer commits, then calls hand_back with a short summary: hand_back ends its session and submits the branch for checks, and nothing is submitted before it. Hand back once waits clear and every child settles. A read-only retrospective reads its source, then hands back proposal text. Abandonment is final. Abandon an idle task to return its copy.",
+      "input": {
+        "type": "object", "additionalProperties": false,
+        "properties": {
+          "task": { "type": "string", "minLength": 1 },
+          "status": { "type": "string", "enum": ["working", "abandoned"] }
+        }
+      }
+    }
+  }
+}

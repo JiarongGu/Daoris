@@ -251,6 +251,7 @@ public sealed class SessionTests
               "queues": { "q": "work.q@1" }, "consumer": {{consumer.Id}}, "profileHash": "{{profile.ProfileHash}}", "askSeconds": {{profile.AskSeconds}},
               "givenHash": "{{profile.GivenHash}}", "revision": "{{JsonNode.Parse(rig.Record().Single(m => m.Message.Kind == ConfigurationService.Loaded).Message.Body)!["revision"]!.GetValue<string>()}}" }
             """);
+        foreach (var (name, door) in JsonNode.Parse(Given.BuiltIn.ToBody())!["doors"]!.AsObject()) expected!["doors"]![name] = door!.DeepClone();
         Assert.Equal(Prepared, reply.Kind);
         Assert.True(JsonNode.DeepEquals(expected, JsonNode.Parse(reply.Body)), reply.Body);
         Assert.Equal(Attrs.None.With("kind", "agent").With("role", "builder").With("place", Value.List(["workspaces/w", "rooms/m"])).With("session", "s")

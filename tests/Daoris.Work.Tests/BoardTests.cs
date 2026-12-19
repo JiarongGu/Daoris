@@ -295,7 +295,6 @@ public sealed class BoardTests : IAsyncLifetime
         var end = clock.Now;
         await Ask("note", new { task, text = "after" });
         var holder = await Staff(task, "used");
-        await Ask("status", new { task, status = "done" });
         await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
         await Pass(task);
         await Returned("used");
@@ -337,7 +336,6 @@ public sealed class BoardTests : IAsyncLifetime
         var part = (await Ask("split", new { task, children = Parts }))[1];
         var child = Id(part);
         var holder = await Staff(child, "used", brief: part.GetProperty("brief").GetString()!);
-        await Ask("status", new { task = child, status = "done" });
         await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
         var proof = await Accept(child);
         var check = new { name = "unit", run = "verify", minutes = 1 };
@@ -488,7 +486,6 @@ public sealed class BoardTests : IAsyncLifetime
         var holder = await Staff(task, "parent");
         var parts = await Ask("split", new { task, children = Parts });
         await Ask("status", new { task = Id(parts[0]), status = "abandoned" });
-        await Ask("status", new { task, status = "done" }, refused: true);
         var waiting = await Ask("wait", new { task });
         var last = Id(parts[1]);
         Assert.Equal(last, Assert.Single(waiting.GetProperty("waitingFor").EnumerateArray()).GetString());
@@ -501,7 +498,6 @@ public sealed class BoardTests : IAsyncLifetime
         var immediate = await Ask("wait", new { task });
         Assert.Equal("working", immediate.GetProperty("status").GetString());
         Assert.Empty(immediate.GetProperty("waitingFor").EnumerateArray());
-        await Ask("status", new { task, status = "done" });
         Assert.Single(store.Broadcasts(0, long.MaxValue), m => m.Kind == "task.woken@1");
         Assert.Single(store.Broadcasts(0, long.MaxValue), m => m.Kind == Say);
     }
@@ -515,8 +511,7 @@ public sealed class BoardTests : IAsyncLifetime
         await Ask("split", new { task, children = Parts });
         await Ask("wait", new { }, from: writer);
         await Ask("status", new { status = "abandoned" }, from: writer);
-        foreach (var status in new[] { "working", "done" })
-            await Ask("status", new { status }, from: writer, refused: true);
+        await Ask("status", new { status = "working" }, from: writer, refused: true);
         await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
         await Returned("root");
         await Unheld(task, "abandoned");
@@ -658,9 +653,8 @@ public sealed class BoardTests : IAsyncLifetime
         await Ask("wait", new { task = first, tasks = new[] { second } }, refused: true);
         var waiting = await Ask("wait", new { }, from: writer);
         Assert.Equal([first, second], waiting.GetProperty("waitingFor").EnumerateArray().Select(t => t.GetString()));
-        await Ask("status", new { status = "done" }, from: writer, refused: true);
+        await Ask("status", new { status = "working" }, from: writer, refused: true);
         var child = await Staff(first, "a", branch: line, brief: brief, role: "counter");
-        await Ask("status", new { task = first, status = "done" });
         await Ask("claim", new { task = second }, refused: true);
         await runtime.SendAdmittedAsync(new SessionFact.Closed(child).ToMessage());
         await Pass(first);
@@ -811,6 +805,7 @@ public sealed class BoardTests : IAsyncLifetime
         await using var helper = await Agent("child");
         await runtime.SendAdmittedAsync(new SessionFact.Closed("writer").ToMessage());
         await Unheld(Id(opened), "ready");
+        Assert.Contains("record", (await Ask("status", new { task = Id(opened) })).GetProperty("notes")[0].GetProperty("text").GetString());
         await Ask("note", new { task, text = "changed" }, from: helper, refused: true);
         await runtime.SendAdmittedAsync(new SessionFact.Closed("child").ToMessage());
     }
@@ -901,19 +896,45 @@ public sealed class BoardTests : IAsyncLifetime
         await runtime.SendAdmittedAsync(new SessionFact.Became(id, SessionState.Stopped).ToMessage());
         await Unheld(task, "ready");
         var replacement = await Staff(task, "one", reuse: true);
-        await Ask("status", new { task, status = "done" }, from: first, refused: true);
+        await Ask("status", new { task, status = "working" }, from: first, refused: true);
         await using var second = await Agent(replacement);
-        var done = await Ask("status", new { status = "done" }, from: second);
-        Assert.Equal($"session:{id}", done.GetProperty("notes")[0].GetProperty("author").GetString());
+        var working = await Ask("status", new { status = "working" }, from: second);
+        var notes = working.GetProperty("notes");
+        Assert.Equal(("service:work", $"session:{id}"), (notes[0].GetProperty("author").GetString(), notes[1].GetProperty("author").GetString()));
     }
 
     [Fact]
-    public async Task A_writer_that_reported_done_but_ended_without_hand_back_leaves_the_reason_on_the_task()
+    public async Task A_writers_hand_back_alone_submits_its_branch()
     {
         var task = await Open();
         var id = await Staff(task, "one");
         await using var writer = await Agent(id);
-        await Ask("status", new { status = "done" }, from: writer);
+        await Ask("status", new { status = "done" }, from: writer, refused: true);
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(id, "Added average.").ToMessage());
+        await Unheld(task, "checking");
+        await Pass(task);
+        await Returned("one");
+        await Unheld(task, "done");
+    }
+
+    [Fact]
+    public async Task A_hand_back_before_the_children_settle_submits_nothing_and_says_why()
+    {
+        var task = await Open();
+        var id = await Staff(task, "one");
+        await Ask("split", new { task, children = Parts });
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(id, "Split the work.").ToMessage());
+        await Unheld(task, "ready");
+        var note = (await Ask("status", new { task })).GetProperty("notes")[0];
+        Assert.Equal("service:work", note.GetProperty("author").GetString());
+        Assert.Contains("child", note.GetProperty("text").GetString());
+    }
+
+    [Fact]
+    public async Task A_writer_that_ended_without_hand_back_leaves_the_reason_on_the_task()
+    {
+        var task = await Open();
+        var id = await Staff(task, "one");
         await runtime.SendAdmittedAsync(new SessionFact.Became(id, SessionState.Stopped).ToMessage());
         await Unheld(task, "ready");
         var note = (await Ask("status", new { task })).GetProperty("notes")[0];
@@ -928,7 +949,6 @@ public sealed class BoardTests : IAsyncLifetime
         var task = await Open();
         var id = await Staff(task, "one");
         await using var writer = await Agent(id);
-        await Ask("status", new { status = "done" }, from: writer);
         await Detach();
         var input = new { text = Brief };
         await writer.SendAdmittedAsync(new(Act("note"), "caller")
@@ -958,7 +978,7 @@ public sealed class BoardTests : IAsyncLifetime
         var claim = Ask("claim", new { task = taskToStop }, refused: true);
         var waiting = await Take(copies, CopiesService.Take);
         await runtime.SendAdmittedAsync(new SessionFact.Became(stopped, SessionState.Stopped).ToMessage());
-        await runtime.SendAdmittedAsync(new SessionFact.Closed(closed).ToMessage());
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(closed, null, "failed").ToMessage());
         foreach (var task in new[] { first, second })
             Assert.Equal(task, (await Take(window, "task.released@1")).Message.Message.Subject);
         await Answer(copies, waiting, new("copies.refused@1", "busy") { Text = "budget" });
@@ -974,7 +994,6 @@ public sealed class BoardTests : IAsyncLifetime
         var task = await Open();
         var lease = fault ? "one" : "paused";
         var id = await Staff(task, lease);
-        await Ask("status", new { task, status = "done" });
         await runtime.SendAdmittedAsync(new SessionFact.Closed(id).ToMessage());
         await Pass(task);
         var back = await Take(copies, CopiesService.Return);
@@ -996,7 +1015,6 @@ public sealed class BoardTests : IAsyncLifetime
     {
         var task = await Open();
         var holder = await Staff(task, "one");
-        await Ask("status", new { task, status = "done" });
         await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
         await Pass(task);
         var back = await Take(copies, CopiesService.Return);
@@ -1013,7 +1031,6 @@ public sealed class BoardTests : IAsyncLifetime
     {
         var task = await Open();
         var id = await Staff(task, "one");
-        await Ask("status", new { task, status = "done" });
         await runtime.SendAdmittedAsync(new SessionFact.Closed(id).ToMessage());
         await Pass(task);
         var waiting = await Take(copies, CopiesService.Return);
@@ -1113,7 +1130,7 @@ public sealed class BoardTests : IAsyncLifetime
         await Answer(runtime, start, new(Started, "writer") { Attrs = Attrs.None.With("session", "writer") });
         await StartWork(bus.Attach(work.Consumer));
         Assert.Equal("writer", (await Ask("status", new { task })).GetProperty("holder").GetString());
-        await runtime.SendAdmittedAsync(new SessionFact.Closed("writer").ToMessage());
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("writer", null, "failed").ToMessage());
         await Unheld(task, "ready");
         await Close();
         await InitializeAsync();
@@ -1229,7 +1246,6 @@ public sealed class BoardTests : IAsyncLifetime
         var brief = store.Get(start.Seq)!.Message.Body;
         Assert.Contains(expected, brief);
         Assert.Equal(includesClient, brief.Contains("client"));
-        await Ask("status", new { task, status = "done" });
         await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
         var submission = JsonElement.Parse((await Accept(task)).Body);
         foreach (var value in new[] { await Ask("status", new { task }), submission })
@@ -1246,7 +1262,6 @@ public sealed class BoardTests : IAsyncLifetime
         var task = await Open();
         await Ask("land", new { task }, refused: true);
         var holder = await Staff(task, "used");
-        await Ask("status", new { task, status = "done" });
         await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
         var first = await Accept(task);
         await delivery.SendAdmittedAsync(new("delivery.candidate@1", task) { Re = first.Re,
@@ -1280,7 +1295,6 @@ public sealed class BoardTests : IAsyncLifetime
     {
         var task = await Open();
         var holder = await Staff(task, "used");
-        await Ask("status", new { task, status = "done" });
         await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
         var proof = await Accept(task);
         await delivery.SendAdmittedAsync(new("delivery.finished@1", task) { Re = proof.Re, Body = outcome });
@@ -1295,7 +1309,6 @@ public sealed class BoardTests : IAsyncLifetime
         var task = await Open();
         var id = await Staff(task, "build");
         await Ask("note", new { task, text = "Remember this" });
-        await Ask("status", new { task, status = "done" });
         await runtime.SendAdmittedAsync(new SessionFact.Closed(id).ToMessage());
         var first = await Take(delivery, "delivery.prove@1");
         await Answer(delivery, first, new("delivery.refused@1", task));
@@ -1318,7 +1331,7 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Equal(Value.Of("maker"), start.Attrs["role"]);
         foreach (var words in new[] { Brief, "Remember this", "tests failed on line 4" }) Assert.Contains(words, start.Body);
         await Answer(runtime, fix, new(Started, "repair"));
-        await Ask("status", new { task, status = "done" });
+        Assert.Equal("repair", (await Ask("status", new { task })).GetProperty("holder").GetString());
         await runtime.SendAdmittedAsync(new SessionFact.Closed("repair").ToMessage());
         await Pass(task);
         await Returned("build");
@@ -1335,7 +1348,6 @@ public sealed class BoardTests : IAsyncLifetime
     {
         var task = await Open();
         var holder = await Staff(task, "used");
-        await Ask("status", new { task, status = "done" });
         if (detached) await Detach();
         using var unit = window.BeginUnit();
         unit.Send(new SessionFact.Closed(holder).ToMessage(), runtime);
@@ -1352,7 +1364,6 @@ public sealed class BoardTests : IAsyncLifetime
     {
         var task = await Open();
         var holder = await Staff(task, "used");
-        await Ask("status", new { task, status = "done" });
         await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
         var proof = await Accept(task);
         await delivery.SendAdmittedAsync(new("delivery.landing@1", task) { Re = proof.Re,
@@ -1373,7 +1384,6 @@ public sealed class BoardTests : IAsyncLifetime
     {
         var task = await Open();
         var holder = await Staff(task, "used");
-        await Ask("status", new { task, status = "done" });
         await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
         var proof = await Take(delivery, "delivery.prove@1");
         await delivery.SendAdmittedAsync(new("delivery.candidate@1", task) { Re = proof.Message.Message.Re,
@@ -1403,22 +1413,20 @@ public sealed class BoardTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, true)]
-    [InlineData(false, true)]
-    public async Task The_claim_ends_with_the_root_but_only_a_successful_finish_returns_the_copy_after_helpers(bool fail, bool finish)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_claim_ends_with_the_root_but_only_a_successful_finish_returns_the_copy_after_helpers(bool fail)
     {
         var task = await Open();
         var id = await Staff(task, "one", competing: true);
         await runtime.SendAdmittedAsync(new SessionFact.Requested("child", "maker", new(), "/agent-home/copies/one", "help", null,
             new(id, new(1, 1, "helper"))).ToMessage());
-        if (finish) await Ask("status", new { task, status = "done" });
         Assert.Equal(id, (await Ask("status", new { task })).GetProperty("holder").GetString());
         await runtime.SendAdmittedAsync(new SessionFact.Closed(id, "report", fail ? "failed" : null).ToMessage());
-        await Unheld(task, finish && !fail ? "checking" : "ready");
+        await Unheld(task, fail ? "ready" : "checking");
         await Ask("claim", new { task }, refused: true);
         await runtime.SendAdmittedAsync(new SessionFact.Closed("child").ToMessage());
-        if (finish && !fail)
+        if (!fail)
         {
             await Pass(task);
             await Returned("one");
@@ -1465,7 +1473,7 @@ public sealed class BoardTests : IAsyncLifetime
     {
         var task = await Open();
         var id = await Staff(task, "one");
-        await runtime.SendAdmittedAsync(new SessionFact.Closed(id).ToMessage());
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(id, null, "failed").ToMessage());
         await Unheld(task, "ready");
         var retry = Ask("claim", new { task }, refused: true);
         await Answer(runtime, await StartIn("one"), new(Refused, task) { Text = "busy" });

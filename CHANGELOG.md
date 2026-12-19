@@ -7,6 +7,11 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- Every role now has `hand_back` and Work's `status` from the start, so a writer on a fresh home
+  can submit without doors written into the settings. Write `false` for either in a role's `doors`
+  to refuse it. A writer's `hand_back` now submits its committed branch by itself, and `status`
+  no longer takes `done`. A writer that ends without submitting, or hands back before its children
+  settle, leaves a note on the task saying why.
 - Run Daoris without a window with `daoris-host serve --seat console`. Follow live changes,
   answer permission requests and use the window's controls through [commands or JSON lines](docs/rebuild/51-surface.md#3-console).
   Quit before switching seats on the same home.

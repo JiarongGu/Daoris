@@ -126,7 +126,6 @@ public sealed class ReadingTests : IAsyncLifetime
         var folder = await LeaseCopy(CopiesService.Take, "base");
         var maker = (await claim).GetProperty("holder").GetString()!;
         await rig.Ran(maker, 1).WaitAsync(until);
-        await Ask("status", new { task, status = "done" });
         built.SetResult();
         await Pin(declaration);
         return (folder, maker);
@@ -211,7 +210,6 @@ public sealed class ReadingTests : IAsyncLifetime
         Assert.Contains(first.Starts.Single().Session, start.Brief);
         await rig.Ran(start.Session, 1).WaitAsync(until);
         await rig.Until(m => m.Message.Kind == "task.claimed@1" && m.Message.Body == start.Session).WaitAsync(until);
-        await Ask("status", new { task, status = "done" });
         fixedWork.SetResult();
         await Pin(One, "def");
         first.HandBackText = () => Pass;
@@ -253,9 +251,9 @@ public sealed class ReadingTests : IAsyncLifetime
         var query = new { repository, task = source };
         const string change = "Add the lock ordering rule to the handbook.";
         builder.HandBackText = () => change;
-        builder.Tools = [("record", query), ("status", new { status = "done" }),
-            ("record", new { repository, kind = "notes" }), ("status", new { status = "done" }),
-            ("status", new { task = source }), ("record", query), ("status", new { status = "done" })];
+        builder.Tools = [("record", query), ("status", new { status = "working" }),
+            ("record", new { repository, kind = "notes" }), ("status", new { status = "working" }),
+            ("status", new { task = source }), ("record", query), ("status", new { status = "working" })];
         var proposal = await Ask("retrospective", new { repository, task = source, title = "Document locks", role = "editor" });
         var review = proposal.GetProperty("id").GetString()!;
         Assert.NotEqual(source, review);
@@ -269,7 +267,7 @@ public sealed class ReadingTests : IAsyncLifetime
         Assert.Equal(Harness.Restricted, reader.Harness);
         Assert.True(reader.Doors.Keys.ToHashSet().SetEquals(["hand_back", "record", "status"]));
         Assert.Equal(reading, reader.Folder);
-        builder.Tools = [("status", new { status = "done" })];
+        builder.Tools = [];
         await rig.Answer(denied, "refuse");
         var unrelated = await rig.Asked(denied.Message.Seq).WaitAsync(until);
         await rig.Answer(unrelated, "once");
@@ -277,7 +275,7 @@ public sealed class ReadingTests : IAsyncLifetime
         await Return(reading);
         var acts = rig.Record().Where(Rig.Written(ActOutcome, reader.Session))
             .Select(m => (SessionFact.ActEnded)SessionFact.Read(m.Message)).ToArray();
-        Assert.Equal([ActEnd.Refused, ActEnd.Refused, ActEnd.Done, ActEnd.Refused, ActEnd.Refused,
+        Assert.Equal([ActEnd.Refused, ActEnd.Done, ActEnd.Done, ActEnd.Done, ActEnd.Refused,
             ActEnd.Done, ActEnd.Done, ActEnd.Done], acts.Select(a => a.End));
         var note = Assert.Single(JsonElement.Parse(acts[5].Result.Text).GetProperty("entries").EnumerateArray(),
             row => row.TryGetProperty("note", out _));

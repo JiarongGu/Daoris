@@ -8,6 +8,7 @@ namespace Daoris.Configuration.Tests;
 public sealed class SettingsTests
 {
     const string Declares = """ "doors": { "d": { "kind": "act.d@1", "is": "tool" } } """;
+    const string BuiltIns = "hand_back=act.hand_back@1 Tool Allow; status=act.status@1 Tool Allow";
 
     static string Text(params string[] parts) => "{ \"version\": 1" + string.Concat(parts.Select(p => ", " + p)) + " }";
 
@@ -64,9 +65,9 @@ public sealed class SettingsTests
     }
 
     [Theory]
-    [InlineData(""" "doors": { "d": { "kind": "act.d*", "is": "mcp" } } """, "d=act.d* Mcp Allow", "declared.doors.d=settings/repositories/r.json doors.d")]
-    [InlineData(""" "defaults": { "doors": { "x": "ask" } } """, "d=act.d@1 Tool Allow", "declared.doors.d=settings/machine.json doors.d")]
-    [InlineData(""" "doors": { "e": { "kind": "act.e@1", "is": "mcp" } } """, "d=act.d@1 Tool Allow; e=act.e@1 Mcp Allow",
+    [InlineData(""" "doors": { "d": { "kind": "act.d*", "is": "mcp" } } """, "d=act.d* Mcp Allow; " + BuiltIns, "declared.doors.d=settings/repositories/r.json doors.d")]
+    [InlineData(""" "defaults": { "doors": { "x": "ask" } } """, "d=act.d@1 Tool Allow; " + BuiltIns, "declared.doors.d=settings/machine.json doors.d")]
+    [InlineData(""" "doors": { "e": { "kind": "act.e@1", "is": "mcp" } } """, "d=act.d@1 Tool Allow; e=act.e@1 Mcp Allow; " + BuiltIns,
         "declared.doors.d=settings/machine.json doors.d; declared.doors.e=settings/repositories/r.json doors.e")]
     public void The_doors_are_the_declared_ones_each_as_its_narrowest_declaration_says_with_that_declarations_origin(string repository, string doors, string origins)
     {
@@ -75,6 +76,29 @@ public sealed class SettingsTests
 
         Assert.Equal(doors, string.Join("; ", profile.Doors.Select(d => $"{d.Key}={d.Value.Kind} {d.Value.Is} {d.Value.Cell}")));
         Assert.Equal(origins, string.Join("; ", profile.Origins.Select(o => $"{o.Key}={o.Value.File} {o.Value.Path}")));
+    }
+
+    [Fact]
+    public void Every_role_starts_with_hand_back_and_status_which_a_setting_can_refuse_or_redeclare()
+    {
+        static Profile Of(string role, params string[] parts) =>
+            Profile.Resolve(parts.Length == 0 ? [] : [SettingsFile.Read(Host.Wiring.Core, Text(parts), Scope.Machine)], new(), role);
+        static string Doors(Profile p) => string.Join("; ", p.Doors.Select(d => $"{d.Key}={d.Value.Kind} {d.Value.Is} {d.Value.Cell}"));
+
+        var fresh = Of("builder");
+        Assert.Equal(BuiltIns, Doors(fresh));
+        Assert.Empty(fresh.Origins);
+        Assert.NotNull(fresh.Doors["status"].Input);
+        Assert.False(string.IsNullOrWhiteSpace(fresh.Doors["status"].Description));
+
+        const string refused = """ "roles": { "builder": { "doors": { "status": false } } } """;
+        Assert.Equal(Cell.Refused, Of("builder", refused).Doors["status"].Cell);
+        Assert.Equal("settings/machine.json roles.builder.doors.status", $"{Of("builder", refused).Origins["doors.status"].File} {Of("builder", refused).Origins["doors.status"].Path}");
+        Assert.Equal(Cell.Allow, Of("reader", refused).Doors["status"].Cell);
+
+        var described = Of("reader", """ "doors": { "hand_back": { "kind": "act.hand_back@1", "is": "tool", "description": "Return the verdict." } } """);
+        Assert.Equal("Return the verdict.", described.Doors["hand_back"].Description);
+        Assert.Equal("doors.hand_back", described.Origins["declared.doors.hand_back"].Path);
     }
 
     [Theory]
@@ -206,7 +230,7 @@ public sealed class SettingsTests
         var text = Text(""" "doors":{"d":{"kind":"act.*","is":"tool","input":{"properties":{"x":{"enum":[1]}}}}} """);
         var profile = Profile.Resolve([SettingsFile.Read(Host.Wiring.Core, text, Scope.Machine)], new(), "builder");
         var given = Given.FromBody(Given.Of(1, profile, "revision").ToBody());
-        var door = Assert.Single(given.OfferedDoors()).Value;
+        var door = given.OfferedDoors().Single(d => d.Key == "d").Value;
         Assert.Equal("object", door.Input!.Value.GetProperty("type").GetString());
         door.ValidateInput(JsonElement.Parse("""{"x":1}"""));
         Assert.Throws<JsonException>(() => door.ValidateInput(JsonElement.Parse("""{"x":0}""")));

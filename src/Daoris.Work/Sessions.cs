@@ -90,19 +90,15 @@ public sealed partial class WorkService
         if (writers.TryGetValue(id, out var family))
         {
             if (family.End is null) return;
+            // The holder's successful close is its hand_back, and that alone submits.
             if (task.Holder == family.Root)
             {
-                if (task.Retrospective is not null && task.Status == "done" && !task.Stopping &&
-                    family.Review is { ReadAt: not null, Proposal: { } proposal } && !string.IsNullOrWhiteSpace(proposal))
-                    await HandOffAsync(task, proposal);
-                else await RecordAsync(task.Status switch
-                {
-                    "abandoned" => new(Returning, id) { Body = task.Status },
-                    "done" when task.Retrospective is null && family.Successful && !task.Stopping =>
-                        CheckingTask(WithDependencies(task), family.Root),
-                    "done" when task.Retrospective is null && !task.Stopping => new(Released, id) { Text = Unsubmitted },
-                    _ => new(Released, id),
-                });
+                if (task.Status == "abandoned") await RecordAsync(new(Returning, id) { Body = task.Status });
+                else if (task.Stopping) await RecordAsync(new(Released, id));
+                else if (!family.Successful) await RecordAsync(new(Released, id) { Text = Unsubmitted });
+                else if (Unready(task, family) is { } why) await RecordAsync(new(Released, id) { Text = why });
+                else if (task.Retrospective is null) await RecordAsync(CheckingTask(WithDependencies(task), family.Root));
+                else await HandOffAsync(task, family.Review!.Proposal!);
                 task = board.Find(id)!;
             }
             if (task.Settling) return;
@@ -125,8 +121,23 @@ public sealed partial class WorkService
         else if (family?.Deferred is { } attempt) await DispatchAsync(id, attempt);
     }
 
-    const string Unsubmitted = "The writer reported done, but its session ended without calling hand_back, so nothing was submitted. "
-        + "Its commits stay in the task's checkout. Staff the task again to submit them.";
+    const string Unsubmitted = "The writer's session ended without calling hand_back, so nothing was submitted. "
+        + "Any commits stay in the task's checkout. Staff the task again to submit them.";
+
+    // What a hand_back cannot submit yet. Each reason stays on the task.
+    string? Unready(BoardItem task, Family family) =>
+        task.Children.Any(child => !board[child].Settled)
+            ? "The writer called hand_back before every child settled, so nothing was submitted. "
+              + "Its commits stay in the task's checkout. Staff the task again once the children settle."
+        : !task.WaitingFor.IsEmpty
+            ? "The writer called hand_back while the task was still waiting, so nothing was submitted. "
+              + "Its commits stay in the task's checkout. Staff the task again once the wait clears."
+        : task.Retrospective is null ? null
+        : family.Review is not { ReadAt: not null }
+            ? "The retrospective called hand_back before reading its source through record, so nothing was handed off. Staff it again."
+        : string.IsNullOrWhiteSpace(family.Review.Proposal)
+            ? "The retrospective called hand_back without a proposal, so nothing was handed off. Report abandoned when there is no change."
+        : null;
 
     static Message CheckingTask(BoardItem task, string builder) => new(Checking, task.Id)
     {

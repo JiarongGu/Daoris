@@ -17,7 +17,7 @@ public sealed partial class WorkService
 
     readonly Dictionary<string, Claim> claims = [];
 
-    public const string Submission = "To submit, commit in this checkout, report done with status, then call hand_back. "
+    public const string Submission = "To submit, commit in this checkout, then call hand_back with a short summary. "
         + "hand_back ends this session and submits the branch for checks. Nothing is submitted until you call it.";
 
     void BeginClaim(string id, Read read)

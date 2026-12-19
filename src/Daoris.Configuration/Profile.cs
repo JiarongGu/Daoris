@@ -102,6 +102,17 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
     ImmutableArray<LimitStep> OnLimit, ImmutableArray<Cast> Next, bool Pinned)
 {
     internal static readonly ImmutableArray<LimitStep> DefaultOnLimit = [LimitStep.Account, LimitStep.Agent, LimitStep.Wait];
+
+    /// <summary>The doors every role is given before any file: `hand_back` and Work's `status`, declared in `BuiltIn.json`, each allowed until a setting
+    /// refuses it with `false` or a file redeclares it. A built-in declaration has no origin, as no other default has.</summary>
+    public static ImmutableSortedDictionary<string, Door> BuiltInDoors { get; } = ReadBuiltIn();
+
+    static ImmutableSortedDictionary<string, Door> ReadBuiltIn()
+    {
+        using var reader = new StreamReader(typeof(Profile).Assembly.GetManifestResourceStream("Daoris.Configuration.BuiltIn.json")!);
+        return SettingsFile.Read(new Services(), reader.ReadToEnd(), Scope.Machine).Doors;
+    }
+
     internal string? Refusal { get; init; }
     internal Account? Selected { get; init; }
     internal string? AccountId { get; init; }
@@ -121,7 +132,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
 
     /// <summary>A role's profile at a place: machine, workspace, repository or room, each scope's file then its grants; within each, the defaults
     /// then the role's block; later wins by key. A variable's `false` in `env` removes it and a later text restores it; a door's `false` stays,
-    /// refused; a queue's `false` leaves it unserved. Before all, the full harness, every declared door `"allow"`, no queue served and nothing in
+    /// refused; a queue's `false` leaves it unserved. Before all, the full harness, the built-in doors, every declared door `"allow"`, no queue served and nothing in
     /// `env`. Only ordinary declarations can replace a wider door. Independent outside constraints survive even grants.
     /// A queue's declaration says the one kind every file gives it (`SettingsFile.Clash`). A
     /// cell of a door, or a queue served, that no file here declares is not in the profile.</summary>
@@ -143,7 +154,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
         Session? live, AccountLoad[]? load, SettingHistory? history = null)
     {
         var chain = place.Chain(files);
-        var (harness, cast, declared, cells, env, origins) = (Harness.Full, requested ?? new Cast(), new Dictionary<string, Door>(), new Dictionary<string, Cell>(),
+        var (harness, cast, declared, cells, env, origins) = (Harness.Full, requested ?? new Cast(), new Dictionary<string, Door>(BuiltInDoors), new Dictionary<string, Cell>(),
             new Dictionary<string, string>(), new Dictionary<string, Origin>());
         var (queued, served) = (new Dictionary<string, string>(), new HashSet<string>());
         var earlier = new Dictionary<string, Declaration>();
