@@ -8,7 +8,7 @@ from a purpose brief by two designers of different families, the stronger asked 
 ## Actors
 An actor is whoever acts through Daoris. The window or the [explicit console](51-surface.md#3-console)
 judges a press once at entry as root, with every act. Both use the charter's `window` consumer. An agent acts through its
-driver as a consumer and may do what the rules compiled from the settings allow. Configuration opens a top-level
+driver as a consumer (D5) and may do what the rules compiled from the settings allow. Configuration opens a top-level
 session's consumer with attributes (`kind`, `role`, `place`, `session`, `provider`, `account`, `profile`).
 Each session opens its own helpers under that level. An agent a person lets operate the machine
 itself holds what root gave it: root granting another root, nothing for Daoris to judge. The kernel and Hal have no

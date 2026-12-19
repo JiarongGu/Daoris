@@ -49,7 +49,7 @@ References point inward only. Every act crosses the kernel's gate. Policy lives 
   the core sets `Maker` on the open request. The stored sender and the gate's rules stay as they were.
 - **The gate** (`Gate.cs`) judges each level of the chain by its rules:
   - a deny anywhere wins;
-  - a level is allowed by a charter allow, or by a stored allow whose setter itself holds the act;
+  - a level is allowed by a charter allow, or by a stored allow whose setter itself holds the act (D13);
   - every ask left standing, and every level nothing allows, is asked in one ask, `gate.ask` (an answer discharges an
     ask at the level it was given for).
   A rule matches a kind and its tests. A test reads the sender's chain (`consumer.id`, `consumer.<attr>` at each level)

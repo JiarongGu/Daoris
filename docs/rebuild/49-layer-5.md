@@ -415,7 +415,7 @@ The running check and `delivery.reading@1` on the task and claim authorize
 [Work](../../src/Daoris.Work/Readings.cs) to start the role with the proof lease.
 The making session can never supply the verdict (D12). Staff sibling scopes in order.
 Ask [Runtime](41-runtime.md#the-driver-interface) to avoid the previous reader's actual
-family. If only one family is ready, use another session and record that reason.
+family (D5). If only one family is ready, use another session and record that reason.
 Work's watch matches the start to the proof lease even when the session closes before
 the start reply. A worker retries calls using the attempt recorded in `task.readRetry@1`.
 Until hand-back, Stop withdraws the start or stops the reader. A successful hand-back
