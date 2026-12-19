@@ -8,7 +8,7 @@ relative to this file.
 
 | Document | Purpose
 |---|---|
-|`../AGENTS.md`|The brief every session reads: the doctrine's help and this repository's own way of working
+|`../AGENTS.md`|The brief every session started in the checkout reads: the doctrine's help and this repository's own way of working
 |`purpose.md`|What Daoris is for: the purpose and the eleven goals the person confirmed (D38)
 |`../ROADMAP.md`|The rebuild: the one order of the work (the layers), how a layer is built, risks
 |`../TASKS.md`|Open work: the units' board and the open rows

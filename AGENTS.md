@@ -60,6 +60,9 @@ Declared in `daoris.json`; look here before searching.
   lives in the projects of `Daoris.Rebuild.slnx`: production in `src/`, tests and the test stub in `tests/` (D18). The old
   product is in the reference area, `local/reference/` (read-only, `INDEX.md`): never built on, never imported.
 - Change only this repository. What another needs is a request to whoever works there, with the evidence.
+- Decide what you can, recording why, and ask the person only what is theirs: a question says what it is, what yes and
+  no each do, and where to look. Read the tree before acting on a note or a memory; report work you cannot finish as
+  given up, with what you tried; your done ends your turn, not the work: a failed check or review comes back to you.
 - One way per job. Before adding code, find what already does a similar job and use it; if it cannot serve, say why in
   the change, and let the why place the new code: that piece grows, or the structure gains one level, never more than
   the job needs. Split by reasons to change, not by size: a piece that changes for two reasons is two pieces, and a
@@ -85,6 +88,6 @@ Declared in `daoris.json`; look here before searching.
 - No private names in tracked files or commit messages: machine paths, private repository, employer or customer names,
   credentials. `daoris check names` and the land tool look for them; report a committed leak at once (`leak-repair`).
 - Project facts live in the repository, never in an assistant's global memory. `local/` (ignored) holds private context
-  and session scratch, and the private-name list `daoris check` reads; `_fixtures/` is the tests' and tools' scratch.
+  and session scratch, and the private-name list `daoris check` reads; `_fixtures/` is the tests' and tools' scratch, never OS temp.
 
 Also read: `.codex/config.toml` when you configure Codex or its review fails.

@@ -4,7 +4,7 @@ local/
 
 node_modules/
 
-# Scratch: fixtures, probes, dumps. Never OS temp (see the doctrine's no-tmp rule).
+# Scratch: fixtures, probes, dumps. Never OS temp (`AGENTS.md`, "This repository").
 _fixtures/
 
 # Agents' git worktrees — each is a checkout of its own branch, merged back by commit, never tracked.

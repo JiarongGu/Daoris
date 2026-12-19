@@ -204,7 +204,7 @@ public static class Checks
         }
     }
 
-    // ---- budget: every session reads the whole brief, authored text included ----
+    // ---- budget: a session started in the checkout reads the whole brief, authored text included ----
 
     static (Verdict, string) Budget(string root)
     {

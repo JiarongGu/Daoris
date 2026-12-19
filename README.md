@@ -32,7 +32,7 @@ otherwise the repository's own text. Details: [the doctrine area](docs/areas/doc
 ## This repository
 
 Node 26 and the .NET 10 SDK. `node tools/worktree-setup.mjs` sets up a tree; `dotnet build Daoris.Rebuild.slnx` builds it;
-`node tools/rebuild-checks.ts` is the check set for a landing. [The brief](AGENTS.md) is what every session reads, and
+`node tools/rebuild-checks.ts` is the check set for a landing. [The brief](AGENTS.md) is what a session started in the checkout reads, and
 [the docs router](docs/README.md) says where the rest is.
 
 MIT licensed.
