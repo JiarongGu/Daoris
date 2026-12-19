@@ -1,6 +1,9 @@
 # Wave 0: the loop kit
 
-The rebuild (D4, `ROADMAP.md`) lands outside the product's own delivery. This note is the first slice of unit 11: the
+The rebuild (D4, `ROADMAP.md`) landed outside the product's own delivery until 2026-12-20; from that day this
+repository's work goes through the product, and `tools/land.ts` is the land command its declaration names, which Delivery
+runs on a person's press, with `--push`. The steward's own `node tools/land.ts <branch> --push` remains for work not yet
+run through the product. This note is the first slice of unit 11: the
 few tools the steward and its builders land with. Everything here is run by Node 26 as written (`node tools/x.ts`; the
 worktree helpers are `.mjs`), with no package beyond Node's own modules.
 
