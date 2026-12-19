@@ -452,3 +452,8 @@ test("Delivery's declared command puts --push before the branch and the expected
   assert.ok("usage" in parseArgs(["--push", "--push", ...call.slice(1)]));
   assert.ok("usage" in parseArgs(call.slice(0, 4)));
 });
+
+test("the build and test steps leave no build server running", () => {
+  const main = solution();
+  for (const name of ["build", "test"]) assert.ok(steps(main).find((s) => s.name === name)!.cmd.includes("--disable-build-servers"), name);
+});
