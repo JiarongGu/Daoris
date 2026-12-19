@@ -90,6 +90,11 @@ sealed class Captured(Recording tape)
                 stale = JsonNode.Parse(Assert.Single(interrupt.Lines));
                 state = interrupt.State;
             }
+            // One made-up kind of message before every recorded line is recorded and breaks nothing.
+            const string future = """{"method":"future/kind","params":{"threadId":"elsewhere","detail":{}}}""";
+            var made = Codec.Read(state, future);
+            Assert.Equal(new Malformed(future), Assert.Single(made.Reports));
+            Assert.Equal(state, made.State);
             var read = Codec.Read(state, frame.ToJsonString());
             Assert.True(!read.Reports.Any(r => r is Malformed or RunEnded), line.Source);
             if (method == null && stale != null && JsonNode.DeepEquals(frame["id"], stale["id"]))

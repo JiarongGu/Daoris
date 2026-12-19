@@ -341,6 +341,25 @@ public sealed class StreamTests : Rows
         Assert.Equal(open, idle.State);
     }
 
+    [Theory]
+    [InlineData("futureApproval", false)]
+    [InlineData("item/future/requestApproval", true)]
+    [InlineData("future/call", true)]
+    public void An_unknown_method_changes_nothing_in_a_reader_or_with_a_foreign_thread(string method, bool request)
+    {
+        var launch = Launch.For(Start with { ReadOnly = true }, Launching.Environment);
+        var ready = Reply(Thread(Checked(launch: launch), policy: "never"), new { data = Array.Empty<object>() });
+        foreach (var state in new[] { ready.State, Begin(ready.State).State, Begin().State })
+        {
+            var raw = request
+                ? """{"id":"r1","method":"{m}","params":{"threadId":"foreign","turnId":"turn"}}""".Replace("{m}", method)
+                : """{"method":"{m}","params":{"threadId":"foreign","turnId":"turn"}}""".Replace("{m}", method);
+            var read = Codec.Read(state, raw);
+            Assert.Equal(new Report.Malformed(raw), Assert.Single(read.Reports));
+            Assert.Equal(state, read.State);
+        }
+    }
+
     [Fact]
     public void A_contradictory_item_id_cannot_publish_text_or_settle_another_kind_of_item()
     {

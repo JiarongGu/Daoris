@@ -622,6 +622,27 @@ public sealed class RunTests : IRunSink
     }
 
     [Fact]
+    public async Task A_made_up_kind_among_the_recorded_lines_is_recorded_and_the_capture_still_plays_through()
+    {
+        const string future = """{"type":"future_kind","session_id":"elsewhere","detail":{}}""";
+        var lines = FirstLimit.Lines.ToList();
+        lines.Insert(lines.FindIndex(l => l.Side == Side.Out && l.Wire.Contains("\"type\":\"assistant\"")), Out(future));
+        var machine = new Replay(FirstLimit with { Lines = [.. lines] });
+        var run = await Open(machine, WithDoor);
+        var prompt = FirstInput.GetProperty("message").GetProperty("content").GetString()!;
+        await run.Turn(1, new(1, Entry.Message, prompt, From: RuntimeProtocol.Person), ct).WaitAsync(ct);
+        Assert.Equal(future, (await Next<Malformed>()).Raw);
+        Assert.Null((await Next<Report.Ran>()).Model);
+        await Next<Quota>();
+        await Next<LimitHit>();
+        await Next<Usage>();
+        Assert.Equal("limited", (await Next<TurnEnded>()).Reason);
+        Assert.Equal(int.Parse(LimitExit.Wire), (await Next<RunEnded>()).Exit);
+        await run.DisposeAsync().AsTask().WaitAsync(ct);
+        Finished(machine);
+    }
+
+    [Fact]
     public async Task The_server_answers_controls_while_opening_and_preserves_both_ids_for_a_door()
     {
         var machine = new Replay(Tape([Initialize, .. McpInitialize,
