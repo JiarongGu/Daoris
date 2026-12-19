@@ -698,6 +698,21 @@ public sealed class BoardTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_cut_never_splits_a_surrogate_pair()
+    {
+        var task = await Open();
+        await Failed(task);
+        // The author line is 11 characters and the mark 24, so the cut falls at 7976 and the pair starts at 7975.
+        await Ask("note", new { task, text = new string('o', 7964) + "\U0001F600" + new string('o', 60_000) });
+        var head = await Later(task);
+        var notes = head[head.IndexOf("\n\n[person]\noooo", StringComparison.Ordinal)..];
+        Assert.EndsWith("o\n[cut: the note goes on]", notes);
+        Assert.DoesNotContain("\U0001F600", notes);
+        Assert.DoesNotContain(notes, c => char.IsSurrogate(c));
+        Assert.True(notes.Length <= 8000, notes.Length.ToString());
+    }
+
+    [Fact]
     public async Task An_old_redirection_survives_a_later_start_after_more_than_the_bound_of_newer_notes()
     {
         var task = await Open();
