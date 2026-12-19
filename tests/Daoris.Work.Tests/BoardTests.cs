@@ -723,6 +723,30 @@ public sealed class BoardTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_note_naming_another_repository_does_not_widen_the_affected_repositories_a_later_start_names()
+    {
+        var repository = new Repository("lib", "/work", "line", null);
+        var repositories = new[] { repository, new Repository("client", "/work/client", "main", null) };
+        await config.SendAdmittedAsync(new(ConfigurationService.Loaded, "settings")
+            { Body = JsonSerializer.Serialize(new { repositories }, Wire) });
+        var task = await Open();
+        var snapshot = new { repository, coverage = new { repo = "lib", commit = "tip", failure = (string?)null },
+            declaration = new { kinds = Array.Empty<string>() }, files = Array.Empty<object>() };
+        await map.SendAdmittedAsync(new("map.scanned@1", "map") { Body = JsonSerializer.Serialize(new[] { snapshot }, Wire) });
+        await map.SendAdmittedAsync(new("map.corrected@1", "client") { Body = JsonSerializer.Serialize(new
+        {
+            act = "add", edge = new { consumer = "client", provider = "lib", surface = new { kind = "schema", key = "secretword" } },
+            reason = "shared contract", by = "person",
+        }) });
+        await Failed(task, "this also changes secretword");
+        await Staff(task, "one", reuse: true, later: true);
+        var start = store.Broadcasts(0, long.MaxValue).Last(r => r.Kind == Start);
+        var body = store.Get(start.Seq)!.Message.Body;
+        Assert.Contains("this also changes secretword", body);
+        Assert.Contains("Affected repositories: lib\n", body);
+    }
+
+    [Fact]
     public async Task A_held_start_cannot_block_another_redirect_or_a_stop_of_the_whole_tree()
     {
         var task = await Open();
