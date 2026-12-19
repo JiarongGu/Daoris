@@ -107,7 +107,7 @@ has room. A builder and a reader are written as roles in this repository's setti
 started at the console and built, checked, read and landed through Work and Delivery under this repository's own
 declaration. With automatic landing off, a person's `land` press on a ready task lands it
 ([note 49](docs/rebuild/49-layer-5.md#land-after-all-pass)), so a press at either seat lands the piece once it is ready;
-[note 55](docs/rebuild/55-own-work.md) records the run whose press returned the task to ready before that. From that day this repository's work goes
+[note 55](docs/rebuild/55-own-work.md) records the first run, whose press returned the task to ready before that. From that day this repository's work goes
 through the product (D4). Neither of its runs in note 55 landed, so S3 is not done: in the second, Daoris's own
 readings passed the piece twice and another maker's reading, taken outside the product, failed it twice, and the
 steward's rule stopped the run after one fix round. The piece waits on its branch for a candidate that reading passes.

@@ -145,9 +145,9 @@ What the product could not do:
     it, so a builder's own run counts as the proof's.
 11. **Mark a same-maker reading.** The wide reading reads `fallback false` and the close one `fallback true`, both on the
     builder's maker. Note 52's difference 3 is half open.
-12. **Land on the stand-in's press while `autoLand` is false, or say why not at the console.** Delivery returns to
-    ready with the hold `disabled`. The desktop shows it, but the console's row shows no hold and still offers `land`,
-    and the press answers done. Done on 2026-12-19 by `code/land-on-press`: Delivery lands on a person's press, and the
+12. **Land on the stand-in's press while `autoLand` is false, or say why not at the console.** Delivery returned to
+    ready with the hold `disabled`. The desktop showed it, but the console's row showed no hold and still offered
+    `land`, and the press answered done. Done on 2026-12-19 by `code/land-on-press`: Delivery lands on a person's press, and the
     console's row names the hold.
 13. **Hold an agent to its role's standing text.** The builder of task 9055 edited note 49 with a `node -e` script,
     though its instructions say to use its file tools. Instructions are text, and nothing holds them, as D39 means.
@@ -237,7 +237,8 @@ every session answered as `claude-sonnet-5-5`. Times are UTC.
 All 14 lines came through the console seat from the stand-in. Nothing came through the desktop seat, and no agent
 pressed.
 
-- **6 changed something**: the account write, the inspect, the open, the claim, the second claim and the quit.
+- **6 changed something or checked it**: the account write, the account inspect (a check, not a change), the open,
+  the claim, the second claim and the quit.
 - **1 was accepted and did not do its purpose**: the redirect on the ready task.
 - **0 were refused.**
 - **7 were reads**: status, a settings read, open settings, the preview, requirements, one `watch home`, and the last
@@ -257,43 +258,44 @@ minimum, by cause:
 | Seeing the work | status, settings read, open settings, preview, requirements and the watch (6 reads) |
 
 Work and Delivery did the rest by themselves: three builders (389, 1605 and 3094), one fix round Delivery sent itself,
-nine reader launches of which four broke and were run again, and two arrivals at ready to land.
+ten reader launches of which four broke and were run again, and two arrivals at ready to land.
 
 ## The build list placed
 
-Items 1 to 16 are the first run's; 17 to 20 are the finish's. Each is placed against the next steps, S4 to S11, with
-the step's words that would hold it or the goal it serves; a letter names a part of a step. "New" means no step holds it.
+Items 1 to 16 are the first run's; 17 to 20 are the finish's. Each is placed against
+[`ROADMAP.md`](../../ROADMAP.md)'s steps, with the roadmap's own words for the step that would hold it, quoted, or
+the goal it serves, in other words. "New" means no step holds it.
 
 | # | What the product could not do | Step | The step's words / the goal served |
 |---|---|---|---|
-| 1 | Register a repository from Settings or the console | S6 | "One door registers a repository and one creates it" |
+| 1 | Register a repository from Settings or the console | S6 | "A standing role at the door takes the person's words, finds or registers the repository" |
 | 2 | Run declared programs with the user's profile | none | Fixed in the first run ([D41](../decisions/D41.md), `0ece9b1`) |
-| 3 | Start an agent with what its tools need | S5 | "the person's environment"; a start says "the host's own environment, plus these, minus those" |
-| 4 | Answer `claim` in time while a slow copy set-up runs | new | Goals 6 and 8 (a press that answers wrong; nothing stalls silently); would join S4b |
-| 5 | Say why a set-up failed, and stop retrying it | partly S4b, S8 | S4b: "a stop after two failed sessions without a new commit"; S8: "shown as stuck with its reason". Left: the stop counts sessions, not set-ups, and nothing keeps a failed program's whole output |
-| 6 | Show a task's history as evidence | new | Goal 6 (when the person looks, they can see what is going on); would join S7 or S6 |
-| 7 | Take one version for a steer | new | Goal 6; would join S4b beside "pause, stop and redirect" |
-| 8 | Converge a review round, or carry an abandoned task's work on | partly S6 | "After three failed tries a senior agent looks before anything is abandoned"; the rule for fixes: a round "that will not converge becomes one small design". Left: nobody makes the design, and nothing offers "continue this task" |
-| 9 | Keep a passing reading's text on the task | partly S5B, S6 | S5: "every review and design is headed with" its list; S6: "how it was verified and by which makers". Left: a pass writes no note |
-| 10 | Prove the checks itself | new, set aside by the steward | Goal 3; nearest S11b, "a reader that may run things in a copy that is thrown away". The declaration's check passing `--recheck` may need no product code (D3) |
-| 11 | Mark a same-maker reading | S5B | "says so when none has" |
+| 3 | Start an agent with what its tools need | S5 | "the person's environment (the host's own plus and minus names, with the record keeping the names and never the values)" |
+| 4 | Answer `claim` in time while a slow copy set-up runs | new | Goals 6 and 8: a press should answer for what it did, and nothing should stall unseen; would join S4 |
+| 5 | Say why a set-up failed, and stop retrying it | partly S4, S8 | S4: "Work staffs what becomes ready and stops after two failed sessions without a new commit", and "a task waiting on nothing shows as stuck with its reason"; S8: "every unfinished task is held or waits on a named thing with a time". Left: the stop counts sessions, not set-ups, and nothing keeps a failed program's whole output |
+| 6 | Show a task's history as evidence | new | Goal 6: when the person looks, they can see what is going on; would join S7 or S6 |
+| 7 | Take one version for a steer | new | Goal 6; would join S4 beside "whoever holds a task may pause, stop and redirect what it split" |
+| 8 | Converge a review round, or carry an abandoned task's work on | partly S6 | S6: "After three failed tries a senior agent looks before anything is abandoned"; the rule for fixes: "one that will not converge becomes one small design". Left: nobody makes the design, and nothing offers to continue a task |
+| 9 | Keep a passing reading's text on the task | partly S5, S6 | S5: "every review and design is headed with its list"; S6: "how it was verified and by which makers". Left: a pass writes no note |
+| 10 | Prove the checks itself | new, set aside by the steward | Goal 3; nearest S11b: "a reader may run the result in a copy that is thrown away". The declaration's check passing `--recheck` may need no product code (D3) |
+| 11 | Mark a same-maker reading | S3 | "records a fall-back when no other maker has room" |
 | 12 | Land on the person's press with `autoLand` false, and name the hold at the console | none | Done before the finish by `code/land-on-press` |
-| 13 | Hold an agent to its role's standing text | partly S9, S10b | S9: "What shapes an agent can be seen and struck"; S10b: "compiled into each maker's own permission format". Left: under D39 only a permission rule holds |
-| 14 | Let a reader run the tests, the build or Git | S11b | "a reader that may run things in a copy that is thrown away" |
-| 15 | Return its copies when the host quits | new | Goal 8; would join S4b ("the host is ended in the middle of a build") or S8. The plan leaves Copies untouched |
-| 16 | Read with another maker, where same-maker readings passed what the other maker failed | S5B and the dated list | "It avoids the author's maker first, then the earlier reader's"; runs once another maker has room ([dated list](../../ROADMAP.md#the-dated-list), item 1) |
-| 17 | Send a ready task back to a builder with a redirect | new | Goal 6 (one press does what it says); would join S4b beside "pause, stop and redirect" |
-| 18 | Launch a reader reliably: 4 of 9 reader sessions ended "broken launch" (exit -637202177, 6 to 27 s after start, nothing handed back), and Delivery ran each again; the cause was not looked into | new | Goals 2 and 8 (agents work without stalls; the machine's resources); would join S4, where such a rate is measured in sustained use |
-| 19 | Keep an agent from acting machine-wide: all three builders ran `dotnet build-server shutdown`, which stops every .NET build server on the machine | this repository's role text, then S10b | The builder role in [`repository-settings.json`](../repository-settings.json) says "Stop only the processes you started, by PID, and leave none running (dotnet build-server shutdown)", and its two halves contradict; that line is the steward's to change. If a role's denial should hold it: S10b, "compiled into each maker's own permission format" |
-| 20 | Show what a session did once the host is gone: the watch carries only a session's latest words, and the provider's transcripts were read by hand | partly S8 | "every running session shows signs of life"; goal 6 |
+| 13 | Hold an agent to its role's standing text | partly S9, S10 | S9: "Every standing text has a name and can be traced to the sessions that loaded it"; S10: "the person's one list of rules (D11's ruler, changed) is compiled into each maker's own permission format at launch". Left: under D39 only a permission rule holds |
+| 14 | Let a reader run the tests, the build or Git | S11b | "a reader may run the result in a copy that is thrown away" |
+| 15 | Return its copies when the host quits | new | Goal 8; would join S4, whose run ends the host "in the middle of a build", or S8 |
+| 16 | Read with another maker, where same-maker readings passed what the other maker failed | S3 and the dated list | S3: "A reading avoids the author's maker first, then the earlier reader's"; it runs once another maker has room ([the dated list](../../ROADMAP.md#the-dated-list), item 1) |
+| 17 | Send a ready task back to a builder with a redirect | new | Goal 6: one press does what it says; would join S4 beside "whoever holds a task may pause, stop and redirect what it split" |
+| 18 | Launch a reader reliably: 4 of 10 reader sessions ended "broken launch" (exit -637202177, 6 to 27 s after start, nothing handed back), and Delivery ran each again; the cause was not looked into | new | Goals 2 and 8: agents work without stalls, within the machine's resources; would join S4, where such a rate is measured in sustained use |
+| 19 | Keep an agent from acting machine-wide: all three builders ran `dotnet build-server shutdown`, which stops every .NET build server on the machine | this repository's role text, then S10 | The builder role in [`repository-settings.json`](../repository-settings.json) says "Stop only the processes you started, by PID, and leave none running (dotnet build-server shutdown)", and its two halves contradict; that line is the steward's to change. If a role's denial should hold it, S10: "compiled into each maker's own permission format at launch" |
+| 20 | Show what a session did once the host is gone: the watch carries only a session's latest words, and the provider's transcripts were read by hand | partly S8 | S8: "every running session shows signs of life"; goal 6 |
 
 Recurred in the finish: 1 (registered by hand again); 3 (worked around again in the account's text, with no press);
 9, widened (wide 2221's pass of `f7462da` left the task when its candidate was replaced, and was recovered only from
 the watch's events); 10 (the receipt was reused on `e99d8cd` and `f7462da`, and the checks ran only on `51a5cfd`, where
-no receipt was left); 11 (the wide readings read `fallback false` and the close ones `fallback true`, all six on the
-builder's maker); 13 (builder 1605 wrote no tests-first commit and used `sed`, builder 3094's tests-first commit never
+no receipt was left); 11 (the wide readings read `fallback false` and the close ones `fallback true`, all six verdicts on
+the builder's maker); 13 (builder 1605 wrote no tests-first commit and used `sed`, builder 3094's tests-first commit never
 fails, and builder 389's summary counted six of the seven commits); 14 (every reader had Read, Grep and Glob only); 15
-(fourteen copies left); 16 (the other maker failed both candidates the six Claude readings passed). Not met: 4 (the
+(fourteen copies left); 16 (the other maker failed both candidates that five Claude readings passed). Not met: 4 (the
 claim answered in time), 5 (the set-up did not fail), 6, 7, and 8 (Delivery's one fix round converged within the
 tries). Done: 2 and 12.
 

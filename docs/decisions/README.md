@@ -27,7 +27,7 @@ read it before relying on the decision.
 | D8 | live | ROADMAP, TASKS, rebuild/51-surface, rebuild/53-press-seat, rebuild/54-layers | The window and the explicitly enabled console both accept presses as root at entry |
 | D9 | live | TASKS, rebuild/49-layer-5, rebuild/54-layers | What a repository knows is its documents in git; the knowledge unit has no code of its own |
 | D10 | history |  | The window reads like Claude's desktop app inside VS Code's frame, ported from the earlier window's good parts |
-| D11 | wanted | ROADMAP, rebuild/54-layers | One ruler for commands: a permission ask lowers to argv, which one list of prefix rules answers (a pattern, a  |
+| D11 | wanted | ROADMAP, rebuild/54-layers, rebuild/55-own-work | One ruler for commands: a permission ask lowers to argv, which one list of prefix rules answers (a pattern, a  |
 | D12 | live | rebuild/49-layer-5 | Separation of duties written once: a session never checks or reviews its own work, and a Review on a landing i |
 | D13 | live | rebuild/36-microkernel | Permissions, not kinds: root holds every act, anyone else holds one only where a rule grants it, and `grant` h |
 | D14 | wanted |  | The assistant is a role like any other: `configure` is asked the first time, one bound holds every rule write, |
