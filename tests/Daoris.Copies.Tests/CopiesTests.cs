@@ -700,6 +700,21 @@ public sealed class CopiesTests : IAsyncLifetime
         Assert.Null((await Give(copy)).Pending);
     }
 
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task A_repository_inside_ignored_output_is_returned_with_a_consumer_copy_and_kept_with_a_task_copy(bool task, bool returned)
+    {
+        if (task) { await Close(); await Open(work: true); }
+        var copy = await Take();
+        ignored = "node_modules/\0";
+        var nested = FilePath.Parse(copy.Path) / "node_modules/pkg/.git";
+        files.CreateFolder(nested);
+        var result = await Give(copy);
+        Assert.Equal(returned, result.Pending is null);
+        Assert.Equal(returned, await files.StatAsync(nested) is null);
+    }
+
     [Fact]
     public async Task A_task_copy_keeps_a_file_its_writer_made_with_its_reason()
     {
