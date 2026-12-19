@@ -1357,6 +1357,41 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.NotEqual(first.Message.Message.Re, second.Message.Message.Re);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_redirect_restarts_a_task_released_by_a_stop_or_a_failed_writer(bool stop)
+    {
+        var task = await Open();
+        var holder = await Staff(task, "used");
+        if (stop)
+        {
+            await Ask("stop", new { task });
+            await Command(Stop, holder);
+            await runtime.SendAdmittedAsync(new SessionFact.Became(holder, SessionState.Stopped).ToMessage());
+        }
+        else await runtime.SendAdmittedAsync(new SessionFact.Closed(holder, null, "failed").ToMessage());
+        await Unheld(task, "ready");
+        await Ask("redirect", new { task, text = "more" });
+        await StartIn("used", Brief + "\n\n[person]\nmore");
+    }
+
+    [Fact]
+    public async Task A_redirect_keeps_its_words_for_the_next_claim_of_a_paused_or_never_held_task()
+    {
+        var task = await Open();
+        await Finished(task, "used", "readyToLand");
+        var idle = await Open();
+        await Ask("pause", new { task });
+        foreach (var id in new[] { task, idle }) await Ask("redirect", new { task = id, text = "more" });
+        await Unheld(idle, "ready");
+        await Unheld(task, "readyToLand");
+        await Ask("resume", new { task });
+        Assert.Single(store.Broadcasts(0, long.MaxValue), m => m.Kind == Start);
+        await Staff(task, "used", reuse: true, brief: Brief + "\n\n[person]\nmore");
+        await Staff(idle, "fresh", brief: Brief + "\n\n[person]\nmore");
+    }
+
     [Fact]
     public async Task A_failed_requirement_starts_one_fresh_builder_with_notes_and_evidence_in_the_same_checkout()
     {
