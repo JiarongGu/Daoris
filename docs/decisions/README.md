@@ -24,7 +24,7 @@ read it before relying on the decision.
 | D5 | live | rebuild/39-configuration, rebuild/49-layer-5 | An actor is who the channel says it is: one entry, one identity, minted by the core |
 | D6 | live | AGENTS, TASKS, areas/doctrine, rebuild/00-loop-kit, rebuild/12-doctrine, rebuild/54-layers | The doctrine is one short brief block, a few entries and two commands, in C# |
 | D7 | live | TASKS, rebuild/46-thin-window | The desktop is a Shenora app: the Host runs inside it, the page is React in atomic components |
-| D8 | live | ROADMAP, TASKS, rebuild/51-surface, rebuild/54-layers | The window and the explicitly enabled console both accept presses as root at entry |
+| D8 | live | ROADMAP, TASKS, rebuild/51-surface, rebuild/53-press-seat, rebuild/54-layers | The window and the explicitly enabled console both accept presses as root at entry |
 | D9 | live | TASKS, rebuild/49-layer-5, rebuild/54-layers | What a repository knows is its documents in git; the knowledge unit has no code of its own |
 | D10 | history |  | The window reads like Claude's desktop app inside VS Code's frame, ported from the earlier window's good parts |
 | D11 | wanted | ROADMAP, rebuild/54-layers | One ruler for commands: a permission ask lowers to argv, which one list of prefix rules answers (a pattern, a  |
@@ -56,4 +56,4 @@ read it before relying on the decision.
 | D37 | live | rebuild/51-surface, rebuild/54-layers | See and step into the agents' work from a session |
 | D38 | live | ROADMAP, areas/glossary | Daoris is framed by the purpose the person confirmed, held in one place |
 | D39 | live | AGENTS, TASKS, areas/doctrine, rebuild/12-doctrine | Daoris gives roles, not rules: what binds an agent is its role's setting |
-| D40 | live | ROADMAP, rebuild/39-configuration | A press records its seat beside the author, set by the channel |
+| D40 | live | rebuild/39-configuration, rebuild/53-press-seat, rebuild/54-layers | A press records its seat beside the author, set by the channel |
