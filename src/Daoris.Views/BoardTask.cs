@@ -12,7 +12,7 @@ public sealed record BoardBlocker(Words Words, string? Target, string? Text, Dat
 
 public sealed record BoardNote(Words Author, string Text, Words? Action)
 {
-    internal static BoardNote Of(Note n) => new(Words.Author(Entry.Message, n.Author), n.Text,
+    internal static BoardNote Of(Note n) => new(Words.Author(Entry.Message, n.Author, n.Seat), n.Text,
         n.Action is null ? null : new($"views.task.{n.Action}"));
 }
 
@@ -49,7 +49,7 @@ public sealed record BoardPage(IReadOnlyList<BoardEvent> Entries, string Start, 
     {
         var page = JsonSerializer.Deserialize<Page>(body, Messages.Json)!;
         return new([.. page.Entries.Select(e => new BoardEvent(e.Seq, e.At, new($"views.task.{e.State}"),
-            e.Author is null || e.Note is not null ? null : Words.Author(Entry.Message, e.Author), e.Session,
+            e.Author is null || e.Note is not null ? null : Words.Author(Entry.Message, e.Author, e.Seat), e.Session,
             e.Note is null ? null : BoardNote.Of(e.Note), e.Pin, e.Checks?.Select(BoardCheck.Of).ToArray(),
             e.Landing is null ? null : BoardLanding.Of(e.Landing), e.Delivery is null ? null : new($"views.record.{e.Delivery}"),
             e.WaitingFor is null ? null : [.. Board.Waits(e.WaitingFor).Select(BoardBlocker.Of)], e.Fix, e.Claim))],

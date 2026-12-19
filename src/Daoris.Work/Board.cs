@@ -9,7 +9,8 @@ using static Daoris.Work.WorkService;
 
 namespace Daoris.Work;
 
-public sealed record Note(string Author, string Text, string? Action = null)
+/// <summary>A seat names the channel of a root note (note 53), never another author.</summary>
+public sealed record Note(string Author, string Text, string? Action = null, string? Seat = null)
 {
     internal bool Stops => Action is "stop" or "pause";
 }

@@ -36,17 +36,18 @@ public sealed class WindowAsks
     readonly Handle window;
     readonly TimeProvider clock;
     readonly TimeSpan renewal;
+    readonly string seat;
     int started;
     volatile string? closeReason;
 
-    WindowAsks(Handle window, TimeSpan lease, TimeProvider clock) =>
-        (this.window, this.clock, renewal) = (window, clock, lease / 2);
+    WindowAsks(Handle window, PressSeat seat, TimeSpan lease, TimeProvider clock) =>
+        (this.window, this.seat, this.clock, renewal) = (window, Services.Name(seat), clock, lease / 2);
 
-    /// <summary>Join before opening the runtime. No person's wait holds up another take.</summary>
-    public static async Task<WindowAsks> OpenAsync(Handle window, TimeSpan lease, TimeProvider clock, CancellationToken until = default)
+    /// <summary>Join before opening the runtime. No person's wait holds up another take. The seat is the host's channel.</summary>
+    public static async Task<WindowAsks> OpenAsync(Handle window, PressSeat seat, TimeSpan lease, TimeProvider clock, CancellationToken until = default)
     {
         await window.DeclareAndJoinAsync(Group, [ConfigurationService.Ask], int.MaxValue, lease, until: until).ConfigureAwait(false);
-        return new(window, lease, clock);
+        return new(window, seat, lease, clock);
     }
 
     /// <summary>Read the card group alone unless the caller also serves other work.
@@ -119,7 +120,7 @@ public sealed class WindowAsks
         if (closeReason is { } reason) return new(seq, Verdict.Denied, reason);
         if (!WindowCard.Read(pending.Take.Message.Message).Offered().Contains((answer, scope)))
             return new(seq, Verdict.Denied, "the ask did not offer that answer");
-        var attrs = Attrs.None.With("answer", answer).With("author", Runtime.Protocol.RuntimeProtocol.Person);
+        var attrs = Attrs.None.With("answer", answer).With("author", Runtime.Protocol.RuntimeProtocol.Person).With(Services.SeatAttr, seat);
         if (scope is not null) attrs = attrs.With("scope", scope);
         var reply = new Message(ConfigurationService.Answer, Services.Window) { Attrs = attrs, Text = text };
         try

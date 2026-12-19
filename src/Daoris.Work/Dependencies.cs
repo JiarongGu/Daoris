@@ -63,7 +63,7 @@ public sealed partial class WorkService
     Task SteerAsync(Read read, BoardItem task, string action, JsonElement input)
     {
         var subtree = input.TryGetProperty("subtree", out var flag) && flag.GetBoolean();
-        var note = new Note(Person, action == "redirect" ? input.GetProperty("text").GetString()! : "", action);
+        var note = new Note(Person, action == "redirect" ? input.GetProperty("text").GetString()! : "", action, Configuration.Services.Seat(read));
         var body = JsonSerializer.Serialize(note, Wire);
         var targets = subtree ? board.Tree(task) : [task];
         var changes = targets.Where(t => t.Accepts(action)).Select(t => new Message(Noted, t.Id) { Body = body }).ToArray();

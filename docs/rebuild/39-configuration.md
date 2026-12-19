@@ -447,7 +447,8 @@ Its body records the held input and sequence, kind, subject, session, role when 
 of the doors reached, flags for `once`, `refuse` and delivery of refusal reasons, and the
 names of the scopes for `always`. The page supplies the labels. Each scope is offered only where the session's cell resolves to `allow` with the grant written there, since a cell set after it, in a
 narrower file, overrides it. An ask that names no session configuration prepared is offered no scope. The window
-acknowledges its take with `config.answer@1` and stamps `author=person` at that entry.
+acknowledges its take with `config.answer@1` and stamps `author=person` at that entry, with the
+[seat](53-press-seat.md) the answer came through ([D40](../decisions/D40.md)).
 Its `answer` is `once`, `refuse` or `always`. Only `always` carries
 `scope`, one of those offered. The optional text is the person's sentence. The window uses the same
 offered answer and scope pairs to draw buttons and judge a press. An absent choice leaves the take open.

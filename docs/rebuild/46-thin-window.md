@@ -135,7 +135,7 @@ timeout or refusal needs another open before changes can apply. Coalesce renders
 | Attempt and run | Effective hashes on [opening](41-runtime.md#following-one-session), cast, pin, launch and exit. A work run keeps its last turn's fill across close. It shows the opening estimate when no measurement matches the model, after compaction or when a turn ends without a fresh fill. A directly opened helper has no separate hashes. A move shows the combined settings. Parking clears the resident opening from the header. |
 | Turn | Requested cast and [observed provider, model, effort and usage](45-codex-driver.md#reading-the-stream). Missing observations read *Unreported*. |
 | Conversation | First appearance orders entries. Completed or partial text replaces the first fragment in place. A stopped summary drops its stream. Trimming [context](41-runtime.md#context) leaves the transcript intact. |
-| Delivery | Each entry keeps its [delivery receipt](#delivery-receipts) through compaction. Messages show the same author in the transcript, queue and context. Only an explicit `person` stamp reads as “You”. |
+| Delivery | Each entry keeps its [delivery receipt](#delivery-receipts) through compaction. Messages show the same author in the transcript, queue and context. Only an explicit `person` stamp reads as “You”, or as “Console” when it [came through the console](53-press-seat.md). |
 | Act | Intent and outcome by session, run, turn and act id. Show input, result, kept reference or *Effect unknown*. A helper start links parent act and child together. A seen act offers no approval. |
 | Limit | [Account readings, wait and move](44-limits.md#moving-and-measuring). Exit wait takes priority on the session and named run. Hide the next attempt until settlement and keep the limit in evidence. |
 
@@ -161,7 +161,8 @@ Both seats check new presses against the current offer in Views. The seat binds 
 to its row and verb across host replacements, including local controls and calls still in flight.
 Machine load samples and draft impact previews check for a conflicting id but leave no binding.
 Each poll or draft edit reads fresh data.
-For a committed id, Host compares the original request before asking the kernel for its
+Each message a press sends names the [seat](53-press-seat.md) the entry started, never one its payload names.
+For a committed id, Host compares the original request, with its own seat, before asking the kernel for its
 ending. A different act receives a refusal. A matching retry can retrieve the original
 ending even after the control disappears.
 The page keeps operations by id. A row displays feedback while the runtime judges the call.

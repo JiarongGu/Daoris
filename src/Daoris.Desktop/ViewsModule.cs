@@ -40,7 +40,7 @@ sealed class ViewsModule
     static JsonElement Wire<T>(T message) => JsonSerializer.SerializeToElement(message, Messages.Json);
 
     public Task Running { get; private set; } = Task.CompletedTask;
-    public void Start(HostRuntime host, CancellationToken quit) => Running = Task.Run(() => Feed.RunAsync(host, quit));
+    public void Start(HostRuntime host, CancellationToken quit) => Running = Task.Run(() => Feed.RunAsync(host, Daoris.Configuration.PressSeat.Desktop, quit));
 
     internal static string Describe(Exception failure) => new Catalogue().Describe(failure);
 

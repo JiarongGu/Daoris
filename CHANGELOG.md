@@ -7,6 +7,9 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- Each press is recorded with the seat it came through, the desktop or the console, and so are the answers, notes,
+  redirections, corrections and messages it writes. Words from the console read as "Console" instead of "You".
+  Record version 30 stores the seats and needs a fresh home or a purge before use.
 - `daoris apply` gives no rules (D39). The block it writes into a brief is where things are and what to read when,
   with no Rules heading, and `drop` in `daoris.json` is no longer read. A repository that wants a way of working writes
   it in its own brief, outside the block; this one keeps its own in `AGENTS.md`. Run `daoris apply` to take the rules

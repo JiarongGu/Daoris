@@ -3,11 +3,15 @@ using Daoris.Runtime.Protocol;
 
 namespace Daoris.Configuration;
 
+/// <summary>The seat a press came through (note 53). Root acts through either with the same authority.</summary>
+public enum PressSeat { Desktop, Console }
+
 /// <summary>Compile the host's ordered members into the kernel's charter and the queue reservations (note 39).</summary>
 public sealed class Services(params Service[] members)
 {
     // Identities used by the attribute, continuation and withdrawal rules below.
-    public const string Attr = "service", Config = ConfigurationService.Requests, Runtime = RuntimeProtocol.Requests, Window = "window";
+    public const string Attr = "service", Config = ConfigurationService.Requests, Runtime = RuntimeProtocol.Requests, Window = "window",
+        SeatAttr = "seat";
 
     /// <summary>The attributed input stamp shared by messages, notes and corrections.</summary>
     public static string From(Consumer sender)
@@ -17,6 +21,17 @@ public sealed class Services(params Service[] members)
         return sender.Attrs["session"] is Value.Text { V.Length: > 0 } session ? RuntimeProtocol.SessionPrefix + session.V
             : FormattableString.Invariant($"consumer:{sender.Id}");
     }
+
+    /// <summary>The seat a root window-service request came through (note 53), or null. The host names it from its
+    /// channel. Any other sender's attribute, or a value naming no seat, claims nothing.</summary>
+    public static string? Seat(Read read) => read.Sender is { Parent: null } sender && sender.Attrs[Attr] is Value.Text { V: Window }
+        && read.Message.Message.Attrs[SeatAttr] is Value.Text { V: "desktop" or "console" } seat ? seat.V : null;
+
+    /// <summary>The author stamp and, beside it, the seat, on a fact written for a request.</summary>
+    public static Attrs Authored(Attrs attrs, Read read) => Seat(read) is { } seat
+        ? attrs.With("author", From(read.Sender!)).With(SeatAttr, seat) : attrs.With("author", From(read.Sender!));
+
+    public static string Name(PressSeat seat) => seat == PressSeat.Console ? "console" : "desktop";
 
     readonly HashSet<string> direct = [.. members.SelectMany(m => m.Direct)];
     readonly string[] reserved = [

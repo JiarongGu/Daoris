@@ -20,8 +20,11 @@ public sealed record Words(string Key, IReadOnlyDictionary<string, string>? Args
 {
     internal static readonly Words ExitWait = new("state.waiting-for-exit");
     internal static readonly Words Queued = new("status.queued"), Offered = new("status.offered");
-    internal static Words Author(string kind, string? from)
+    /// <summary>Root's words read as "You" at the desktop. At the console they name the seat: an agent
+    /// may press there too, and a seat says nothing of who pressed (note 53).</summary>
+    internal static Words Author(string kind, string? from, string? seat = null)
     {
+        if (kind == Entry.Message && from == RuntimeProtocol.Person && seat == "console") return new("views.entry.console");
         if (kind != Entry.Message || from == RuntimeProtocol.Person) return new($"views.entry.{kind}");
         if (from?.Split(':', 2) is [var sender, { Length: > 0 } name] && sender is "service" or "session" or "consumer")
             return new($"views.entry.{sender}", new Dictionary<string, string> { ["name"] = name });

@@ -90,6 +90,7 @@ export interface ContextEntry {
   author?: string;
   n: number;
   reference?: number;
+  seat?: string;
   size: number;
   source: string;
   state?: Words;
@@ -840,6 +841,7 @@ export interface Entry {
   operationId?: string;
   pinned: boolean;
   reference?: number;
+  seat?: string;
   text: string;
   tokens?: number;
 }

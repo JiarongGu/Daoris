@@ -254,7 +254,7 @@ public sealed class AskTests
     public async Task A_replayed_ask_is_evidence_only_and_a_second_answer_is_refused()
     {
         await using var rig = await Running(window: false);
-        var reader = await WindowAsks.OpenAsync(rig.Window, FakeClock.Lease, rig.Clock);
+        var reader = await WindowAsks.OpenAsync(rig.Window, PressSeat.Desktop, FakeClock.Lease, rig.Clock);
         await rig.Runtime.DeclareAndJoinAsync("sent", [Ask], fromStart: false);
         await using var agent = await Session(rig);
         await agent.SendAsync(Act);
@@ -438,7 +438,7 @@ public sealed class AskTests
     public async Task Withdrawal_before_configuration_carries_always_releases_the_gate_take_without_a_grant()
     {
         await using var rig = await Running(window: false);
-        await WindowAsks.OpenAsync(rig.Window, FakeClock.Lease, rig.Clock);
+        await WindowAsks.OpenAsync(rig.Window, PressSeat.Desktop, FakeClock.Lease, rig.Clock);
         await using var agent = await Session(rig);
         var sent = await agent.SendAsync(Act);
         var card = (await rig.Window.ReadAsync().WaitAsync(Patience.Token))!;

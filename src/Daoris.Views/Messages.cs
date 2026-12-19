@@ -71,7 +71,8 @@ public sealed record ContextRequest(string Session);
 public sealed record ContextEntry(int N, string Source, string Text, long Size, int? Reference)
 {
     public string? Author { get; init; }
-    public Words Words => Words.Author(Source, Author);
+    public string? Seat { get; init; }
+    public Words Words => Words.Author(Source, Author, Seat);
     public Words? State { get; init; }
 }
 public sealed record ContextReply(IReadOnlyList<ContextEntry> Entries, IReadOnlyList<ContextEntry> Waiting,

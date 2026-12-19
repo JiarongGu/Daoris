@@ -58,8 +58,8 @@ public sealed record Ambiguity(Half Consume, IReadOnlyList<string> Candidates);
 
 public enum CorrectionAct { Add, Reject, Pin, Restore }
 
-/// <summary>A correction of an edge, kept as a fact with who and why; never an edit of what analysis found. Its `Act` and the values are stored, by name.</summary>
-public sealed record Correction(CorrectionAct Act, EdgeKey Edge, string Reason, string By);
+/// <summary>A correction of an edge, kept as a fact with who, the seat of a root correction (note 53) and why; never an edit of what analysis found. Its `Act` and the values are stored, by name.</summary>
+public sealed record Correction(CorrectionAct Act, EdgeKey Edge, string Reason, string By, string? Seat = null);
 
 /// <summary>A file a reader claimed and could not read (or a thing it saw and could not use), and why.</summary>
 public sealed record FileIssue(string Path, string Why);

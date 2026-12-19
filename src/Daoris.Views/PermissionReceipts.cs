@@ -88,7 +88,8 @@ sealed class PermissionReceipts
                 ? Permission.Scope(answer.V, (message.Attrs["scope"] as Value.Text)?.V) : null;
             receipt = new(card, new("views.pending"), message.Text, null, choice, null)
             {
-                Author = message.Attrs["author"] is Value.Text by ? Words.Author(Entry.Message, by.V) : null,
+                Author = message.Attrs["author"] is Value.Text by
+                    ? Words.Author(Entry.Message, by.V, (message.Attrs[Services.SeatAttr] as Value.Text)?.V) : null,
                 AnsweredAt = choice is null ? null : read.Message.At,
             };
             if (message.Body.Length > 0)

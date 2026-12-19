@@ -11,6 +11,7 @@ public sealed record TaskHistory(long Seq, DateTimeOffset At, string Repository,
     string Kind, string State, long? Claim, string? Author, string? Session, Note? Note, string? Commit,
     Requirement[]? Checks, LandingProof? Landing, string? Delivery) : RecordEntry(Seq, At, Repository, Task)
 {
+    public string? Seat { get; init; }
     public string? Brief { get; init; }
     public string? Role { get; init; }
     public string? Parent { get; init; }
@@ -62,6 +63,7 @@ public sealed record TaskHistory(long Seq, DateTimeOffset At, string Repository,
             task.Landings != before?.Landings ? task.Landings.FirstOrDefault() : null,
             task.Delivery != before?.Delivery ? task.Delivery : null)
         {
+            Seat = note is null ? (message.Attrs["seat"] as Value.Text)?.V : note.Seat,
             Brief = opened ? task.Brief : null, Role = opened ? task.Role : null, Parent = task.Parent,
             Retrospective = opened ? task.Retrospective : null,
             Pin = task.Pin, Fix = task.Fix != before?.Fix ? task.Fix : null,

@@ -281,7 +281,7 @@ public sealed partial class MapService
                 throw new JsonException("Use a workspace surface kind.");
             if (prior is null ? act != CorrectionAct.Add : !prior.Actions().Contains(Field("action")))
                 throw new JsonException("This correction is not available.");
-            var correction = new Correction(act, edge, Field("reason"), Services.From(read.Sender!));
+            var correction = new Correction(act, edge, Field("reason"), Services.From(read.Sender!), Services.Seat(read));
             var body = JsonSerializer.Serialize(correction, Wire);
             var fact = new Message(Corrected, name) { Body = body, Re = read.Message.Seq };
             var committed = await writes.RetryAsync(() =>

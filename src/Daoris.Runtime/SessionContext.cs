@@ -35,6 +35,7 @@ static class SessionContext
             Entry.ActResult => item.Entry.Call?.Door ?? "provider",
             _ => "runtime",
         },
+        item.Entry.Seat,
         item.Size,
         item.SizeSource,
         Source = item.Entry.Kind,

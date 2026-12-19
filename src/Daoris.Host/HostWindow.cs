@@ -13,20 +13,27 @@ using OpenRequest = Daoris.Views.OpenRequest;
 namespace Daoris.Host;
 
 /// <summary>Local operations and presses that have yet to commit share the seat's
-/// lifetime. A committed key can also be retried from a different seat.</summary>
-sealed class SeatOperations
+/// lifetime. A committed key can also be retried from a different seat. Each message a
+/// press sends names the seat the entry started (note 53), never one its payload names.</summary>
+sealed class SeatOperations(PressSeat seat)
 {
     readonly ConcurrentDictionary<string, (string Row, string Verb)> keys = new();
     public readonly FolderPicker Picker = new();
     public readonly CommandHistory Commands = new();
+    public PressSeat Seat => seat;
+
+    public Message Seated(Message message, Value? name = null) =>
+        message with { Attrs = message.Attrs.With(Services.SeatAttr, name ?? Value.Of(Services.Name(seat))) };
 
     public (Message? Edit, string? Refusal) Check(PressRequest press, IStore store, ViewService views)
     {
         // The kernel returns the first send for a key. Compare the envelope even
         // for edits sharing a route, then check the offer only for a new request.
+        // A retry from the other seat rejoins the first send, which keeps its own seat.
         var prior = store.Find(press.OperationId) is { } first ? store.Get(first.Seq)?.Message : null;
         var edit = views.Navigation(press, retry: prior is not null);
-        if (prior is not null && prior != (edit ?? Presses.Request(press, prior.Deadline ?? default).Request)
+        if (prior is not null && (edit ?? Presses.Request(press, prior.Deadline ?? default).Request) is var again
+            && (again is null || prior != (prior.Attrs[Services.SeatAttr] is { } was ? Seated(again, was) : again))
             || !Bind(press)) return (null, "views.operationConflict");
         return (edit, prior is null && edit is null && press.Verb != "answer" ? views.Unavailable(press) : null);
     }
@@ -97,7 +104,7 @@ public sealed class HostWindow
     internal static async Task<HostWindow> JoinAsync(Handle window, ViewService views, TimeSpan lease, TimeProvider clock,
         CancellationToken closing, SeatOperations operations, IStore store, CancellationToken until, ProviderAccounts? accounts = null, string? home = null)
     {
-        var asks = await WindowAsks.OpenAsync(window, lease, clock, until).ConfigureAwait(false);
+        var asks = await WindowAsks.OpenAsync(window, operations.Seat, lease, clock, until).ConfigureAwait(false);
         return new HostWindow(window, views, asks, closing, clock, lease, operations, store) { Accounts = accounts, Home = home };
     }
 
@@ -145,7 +152,7 @@ public sealed class HostWindow
         }
         if (edit is not null)
         {
-            var sent = await window.SendAsync(edit).ConfigureAwait(false);
+            var sent = await window.SendAsync(operations.Seated(edit)).ConfigureAwait(false);
             return sent.Verdict == Verdict.Admitted ? new(Sequence: sent.Seq) : PressReply.Denied("views.denied", sent.Reason);
         }
         if (press is { Row: "home", Verb: "load" } && Admission is not null)
@@ -188,13 +195,13 @@ public sealed class HostWindow
         }
         var (request, error) = Presses.Request(press, clock.GetUtcNow() + lease);
         if (error is not null) return error;
-        var answer = await CallAsync(request!).ConfigureAwait(false);
+        var answer = await CallAsync(operations.Seated(request!)).ConfigureAwait(false);
         var reply = answer.Reply is null && Closing.IsCancellationRequested ? Closed() : Presses.Reply(press, answer);
         if (reply.TaskId is { } task && press.Verb is "open" or "retrospective")
             await views.TaskAvailable(task).WaitAsync(lease, Closing).ConfigureAwait(false);
         if (reply.History is { } page)
         {
-            var saved = await window.SendAsync(HistoryBookmark.Visit(press, page)).ConfigureAwait(false);
+            var saved = await window.SendAsync(operations.Seated(HistoryBookmark.Visit(press, page))).ConfigureAwait(false);
             if (saved.Verdict != Verdict.Admitted) return PressReply.Denied("views.denied", saved.Reason, retryable: true);
         }
         return reply;

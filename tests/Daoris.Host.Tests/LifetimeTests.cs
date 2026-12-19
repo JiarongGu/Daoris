@@ -278,7 +278,7 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
     {
         quit.Dispose();
         quit = CancellationTokenSource.CreateLinkedTokenSource(bound.Token);
-        running = host.RunAsync(w => windows.Writer.TryWrite(w), faults.Add, quit.Token);
+        running = host.RunAsync(PressSeat.Desktop, w => windows.Writer.TryWrite(w), faults.Add, quit.Token);
         var window = await windows.Reader.ReadAsync(quit.Token);
         if (waitForReady) await window.Ready.WaitAsync(bound.Token);
         return window;
@@ -607,7 +607,7 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
     public async Task One_writer_quits_mid_turn_and_the_next_open_continues_it()
     {
         var window = await Open();
-        var held = await Assert.ThrowsAsync<IOException>(() => host.RunAsync(_ => { }, faults.Add, quit.Token).WaitAsync(bound.Token));
+        var held = await Assert.ThrowsAsync<IOException>(() => host.RunAsync(PressSeat.Desktop, _ => { }, faults.Add, quit.Token).WaitAsync(bound.Token));
         if (OperatingSystem.IsWindows()) Assert.Contains(Environment.ProcessId.ToString(), held.Message);
         var id = await StartSession(window);
         await Written(TurnRan);
@@ -632,7 +632,7 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
         {
             var members = Wiring.Core.Attach(kernel);
             var config = members[Services.Config];
-            await WindowAsks.OpenAsync(members[Services.Window], policy.Backoff, clock).WaitAsync(bound.Token);
+            await WindowAsks.OpenAsync(members[Services.Window], PressSeat.Desktop, policy.Backoff, clock).WaitAsync(bound.Token);
             var cardRequest = await Views.Tests.GateCard.Question(kernel, config, clock);
             recovering = (await config.SendAdmittedAsync(cardRequest with { Key = "waiting" }).WaitAsync(bound.Token)).Seq;
         }
@@ -663,7 +663,7 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
                 message.Kind != Kinds.GroupCreate || message.Subject != declaring) return;
             if (quitting) quit.Cancel(); else clock.Now += policy.Backoff;
         };
-        var start = host.RunAsync(_ => quit.Cancel(), faults.Add, quit.Token);
+        var start = host.RunAsync(PressSeat.Desktop, _ => quit.Cancel(), faults.Add, quit.Token);
         if (quitting) await start.WaitAsync(bound.Token);
         else await Assert.ThrowsAnyAsync<TimeoutException>(() => start.WaitAsync(bound.Token));
         while (writes.Reader.TryRead(out var row))
@@ -675,7 +675,7 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
     public async Task Quit_during_the_last_configuration_join_prevents_rule_registration()
     {
         committed = m => { if (m is { Kind: Kinds.GroupJoin, Subject: ConfigurationService.Asks }) quit.Cancel(); };
-        await host.RunAsync(_ => { }, faults.Add, quit.Token).WaitAsync(bound.Token);
+        await host.RunAsync(PressSeat.Desktop, _ => { }, faults.Add, quit.Token).WaitAsync(bound.Token);
         while (writes.Reader.TryRead(out var row)) Assert.NotEqual(Kinds.ConditionRegister, row.Message.Kind);
     }
 
@@ -804,7 +804,7 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
             if (status.Ready) ready.TrySetResult();
             if (status is { Stream: 1, Restart: not null }) draining.TrySetResult(feed.Open(new("home")));
         }, _ => { });
-        running = feed.RunAsync(host, quit.Token);
+        running = feed.RunAsync(host, PressSeat.Desktop, quit.Token);
         await ready.Task.WaitAsync(bound.Token);
         failures = 2;
         await StartSession(feed.Current!);

@@ -134,6 +134,7 @@ public sealed record Entry(int N, string Kind, string Text, string? Kept = null,
     internal bool FromPerson => From == Protocol.RuntimeProtocol.Person;
     internal Entry ForAgent() => From is null || FromPerson ? this : this with { Text = $"[from {From}]\n{Text}" };
     public string? OperationId { get; init; }
+    public string? Seat { get; init; }
     public int? Reference { get; init; }
     internal long? QuestionId { get; init; }
 

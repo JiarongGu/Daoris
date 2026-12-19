@@ -204,7 +204,8 @@ permission system: Daoris sets no wall outside it (2026-12-19). Policy lives in 
 
 ## Store compatibility
 The record's version is `Version` in [`Store.cs`](../../src/Daoris.Kernel/Store.cs), moved here from note 46 on 2026-12-19
-(it is the record's, not the window's). Record version 29 stores optional token counts and a provider's reported
+(it is the record's, not the window's). Record version 30 records the [seat](53-press-seat.md) of each press and of
+what it writes beside the `person` stamp. Version 29 stored optional token counts and a provider's reported
 amount and currency in turn usage. Version 28 stored the analysis flag and refresh failure separately
 on task openings, submissions and checking facts. Version 27 added `copies.blob@1` to the Copies request group
 and recorded the blob ID alongside each retained result. Browse replies keep references only.

@@ -360,6 +360,7 @@
   "views.entry.instructions": "指令",
   "views.entry.brief": "任务说明",
   "views.entry.message": "你",
+  "views.entry.console": "控制台",
   "views.entry.service": "服务 {name}",
   "views.entry.session": "会话 {name}",
   "views.entry.consumer": "使用者 {name}",

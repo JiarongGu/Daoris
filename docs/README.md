@@ -46,6 +46,7 @@ below lists every current note, by subject. The order of the work is `../ROADMAP
 |`rebuild/50-admission.md`|Measured admission (D16, D36)
 |`rebuild/51-surface.md`|Layer 6, seeing and stepping into the agents' work from a session: the full window, console, component specification and slices (D37)
 |`rebuild/52-real-run.md`|The real runs through the console: two changes from words to a landing, their step-ins and the defects they found
+|`rebuild/53-press-seat.md`|The seat a press came through, recorded beside its author (D40)
 |`rebuild/54-layers.md`|The layers, inside out (D21): what each took in and its state, the actors, and how the rebuild began
 
 ## The rebuild's old notes (history)

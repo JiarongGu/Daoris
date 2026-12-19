@@ -62,7 +62,7 @@ sealed class MapRows
     static Dependency Evidence(string group, Edge edge) =>
         new(Id(group, edge.Key), edge.Key, Label(edge.Rung), new(!edge.HasEvidence ? "map.noEvidence" : edge.Stale ? "map.stale" : "map.fresh"),
             [.. edge.Consumed.Select(Location.Of)], [.. edge.Provided.Select(Location.Of)],
-            [.. edge.History.Select(h => new Decision(Label(h.Act), Words.Author(Entry.Message, h.By), h.Reason))],
+            [.. edge.History.Select(h => new Decision(Label(h.Act), Words.Author(Entry.Message, h.By, h.Seat), h.Reason))],
             edge.LocationPage, edge.LocationPages);
 
     internal static Words Status(Covered coverage) => Status(coverage.Analysed, coverage.Failure);

@@ -73,7 +73,7 @@ sealed class Rig : IAsyncDisposable
             Body = JsonSerializer.Serialize(new { name = Watching, kinds = new[] { ConfigurationService.Changed, ConfigurationService.Rejected }, watches = true }),
         });
         await rig.Runtime.SendAdmittedAsync(new Message(Kinds.GroupJoin, Watching) { Body = JsonSerializer.Serialize(new { group = Watching, consumer = rig.Runtime.Consumer }) });
-        if (window) rig.ReadWindow(await WindowAsks.OpenAsync(rig.Window, lease ?? FakeClock.Lease, rig.Clock));
+        if (window) rig.ReadWindow(await WindowAsks.OpenAsync(rig.Window, PressSeat.Desktop, lease ?? FakeClock.Lease, rig.Clock));
         return rig;
     }
 
@@ -88,7 +88,7 @@ sealed class Rig : IAsyncDisposable
     {
         await Window.DisposeAsync();
         Window = Kernel.Attach(Window.Consumer);
-        ReadWindow(await WindowAsks.OpenAsync(Window, FakeClock.Lease, Clock));
+        ReadWindow(await WindowAsks.OpenAsync(Window, PressSeat.Desktop, FakeClock.Lease, Clock));
     }
 
     /// <summary>The next ask configuration puts to the window, as the window's group takes it.</summary>

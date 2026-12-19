@@ -360,6 +360,7 @@
   "views.entry.instructions": "Instructions",
   "views.entry.brief": "Brief",
   "views.entry.message": "You",
+  "views.entry.console": "Console",
   "views.entry.service": "Service {name}",
   "views.entry.session": "Session {name}",
   "views.entry.consumer": "Consumer {name}",

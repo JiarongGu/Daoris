@@ -40,7 +40,7 @@ public abstract class DesktopFixture : Host.Tests.WindowFixture, IDisposable
         var ready = new TaskCompletionSource<HostWindow>(TaskCreationOptions.RunContinuationsAsynchronously);
         using var quit = CancellationTokenSource.CreateLinkedTokenSource(bound.Token);
         starting?.Invoke(quit.Token);
-        var running = machine.Host(home).RunAsync(w => ready.SetResult(w), e => throw e, quit.Token);
+        var running = machine.Host(home).RunAsync(Daoris.Configuration.PressSeat.Desktop, w => ready.SetResult(w), e => throw e, quit.Token);
         try
         {
             window = await ready.Task.WaitAsync(bound.Token);

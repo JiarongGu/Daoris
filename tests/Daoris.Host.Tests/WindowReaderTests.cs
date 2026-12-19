@@ -42,7 +42,7 @@ public sealed class WindowReaderTests : IAsyncLifetime
         (window, config) = (members[Services.Window], members[Services.Config]);
     }
 
-    public async Task InitializeAsync() => reader = await WindowAsks.OpenAsync(window, FakeClock.Lease, clock).WaitAsync(Patience.Token);
+    public async Task InitializeAsync() => reader = await WindowAsks.OpenAsync(window, PressSeat.Desktop, FakeClock.Lease, clock).WaitAsync(Patience.Token);
 
     public async Task DisposeAsync()
     {

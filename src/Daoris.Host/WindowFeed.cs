@@ -29,7 +29,7 @@ public sealed class WindowFeed(Action<WindowStatus> publish, Action<WindowChange
         }
     }
 
-    public async Task RunAsync(HostRuntime host, CancellationToken quit)
+    public async Task RunAsync(HostRuntime host, PressSeat seat, CancellationToken quit)
     {
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(quit);
         Task listener = Task.CompletedTask;
@@ -47,7 +47,7 @@ public sealed class WindowFeed(Action<WindowStatus> publish, Action<WindowChange
             catch { stop.Cancel(); throw; }
         }
 
-        var lifetime = host.RunAsync(window => listener = Listen(window, listener), failure => Report(failure, quit), stop.Token);
+        var lifetime = host.RunAsync(seat, window => listener = Listen(window, listener), failure => Report(failure, quit), stop.Token);
         await DrainAsync(lifetime, () => listener).ConfigureAwait(false);
     }
 

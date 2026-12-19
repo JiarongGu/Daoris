@@ -231,7 +231,7 @@ public sealed class SnapshotTests
         await using var kernel = Microkernel.Open(store, clock, charter, FakeClock.Retry, FakeClock.Lease);
         await using var config = kernel.Attach(kernel.Members[1]);
         await using var window = kernel.Attach(kernel.Members[3]);
-        var reader = await WindowAsks.OpenAsync(window, FakeClock.Lease, clock);
+        var reader = await WindowAsks.OpenAsync(window, PressSeat.Desktop, FakeClock.Lease, clock);
         var question = await GateCard.Question(kernel, config, clock);
         var due = clock.Now + FakeClock.Lease / 4;
         var sent = await config.SendAsync(question with { Due = timer ? due : null });

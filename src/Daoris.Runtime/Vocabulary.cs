@@ -14,6 +14,8 @@ public abstract record Verb
     public sealed record Say(string Text, string From, string? OperationId = null) : Verb
     {
         public string From { get; } = Entry.RequireSender(From);
+        /// <summary>The seat a root say came through (note 53), beside its author.</summary>
+        public string? Seat { get; init; }
     }
     public sealed record Interrupt : Verb;
     public sealed record Stop : Verb;

@@ -216,7 +216,7 @@ public sealed partial class WorkService
                     change = CheckingTask(WithDependencies(task), task.LastSession!) with { Re = seq };
                     break;
                 case "note":
-                    change = new(Noted, id) { Body = JsonSerializer.Serialize(new Note(author, Field("text")), Wire) };
+                    change = new(Noted, id) { Body = JsonSerializer.Serialize(new Note(author, Field("text"), Seat: Services.Seat(read)), Wire) };
                     break;
                 case "status" when !input.TryGetProperty("status", out _):
                     await AnswerAsync(read, task);
@@ -277,7 +277,7 @@ public sealed partial class WorkService
     Task AnswerAsync(Read read, object result, params Message[] changes) =>
         CommitAsync([.. changes.Select(c => c with
         {
-            Re = read.Message.Seq, Attrs = c.Attrs.With("author", Services.From(read.Sender!)),
+            Re = read.Message.Seq, Attrs = Services.Authored(c.Attrs, read),
         })], read, new(Done, read.Message.Message.Subject) { Text = JsonSerializer.Serialize(result, Wire) });
 
     Task RecordAsync(Message change) => CommitAsync([change]);

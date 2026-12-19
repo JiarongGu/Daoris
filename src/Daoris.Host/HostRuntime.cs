@@ -38,11 +38,11 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
     public long CopyBudgetBytes { get; init; } = 10L << 30;
 
     /// <summary>Publish a fresh stream for each replay. A restart is reported with its
-    /// original cause. A failed open or failed drain ends the host instead of racing a retry.</summary>
-    public async Task RunAsync(Action<HostWindow> opened, Action<RuntimeService.RestartRequired> report, CancellationToken quit)
+    /// original cause. A failed open or failed drain ends the host instead of racing a retry. The entry names the seat.</summary>
+    public async Task RunAsync(PressSeat seat, Action<HostWindow> opened, Action<RuntimeService.RestartRequired> report, CancellationToken quit)
     {
         using var held = home.TakeLock();
-        var operations = new SeatOperations();
+        var operations = new SeatOperations(seat);
         while (!quit.IsCancellationRequested && await RunOnceAsync(operations, opened, report, quit).ConfigureAwait(false)) { }
     }
 

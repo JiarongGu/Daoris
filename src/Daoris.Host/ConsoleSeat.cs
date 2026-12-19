@@ -31,7 +31,7 @@ sealed class ConsoleSeat
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(quit);
         try
         {
-            var running = seat.feed.RunAsync(create(), stop.Token);
+            var running = seat.feed.RunAsync(create(), Daoris.Configuration.PressSeat.Console, stop.Token);
             try
             {
                 // A failed host (including a busy home) cannot wait for a terminal keystroke.
