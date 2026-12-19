@@ -23,7 +23,7 @@ public sealed class CopiesTests : IAsyncLifetime
     Handle caller = null!;
     Task services = null!;
     CopyClient client = null!;
-    string? fail, setup, switched, warning;
+    string? fail, setup, switched, warning, appears;
     IReadOnlyDictionary<string, string>? setupEnvironment;
     static readonly Dictionary<string, string> Handed = new() { ["PATH"] = "/tools", ["USERPROFILE"] = "/profile", ["LOCALAPPDATA"] = "/profile/local" };
     readonly Dictionary<string, string> branches = [];
@@ -567,19 +567,34 @@ public sealed class CopiesTests : IAsyncLifetime
         Assert.Contains(runs, r => r.Arguments.Contains("-d") && r.Arguments.Contains(Tip));
     }
 
-    [Fact]
-    public async Task A_take_beside_a_branch_an_earlier_home_left_makes_its_own_and_leaves_that_one_untouched()
+    [Theory]
+    [InlineData("daoris/T1.2", "refs/heads/daoris/T1")]
+    [InlineData("daoris/T1.3", "refs/heads/daoris/T1", "refs/heads/daoris/T1.2")]
+    [InlineData("daoris/T1.2", "refs/heads/daoris/T1/x")]
+    public async Task A_take_beside_branches_an_earlier_home_left_makes_the_first_free_name_and_leaves_them_untouched(
+        string expected, params string[] left)
     {
         // A fresh home restarts the record's numbers, so its task ids can name a branch an earlier home kept.
-        const string left = "refs/heads/daoris/T1";
-        branches.Add(left, "an earlier home");
+        foreach (var branch in left) branches.Add(branch, "an earlier home");
         var copy = await Take();
-        Assert.NotEqual("daoris/T1", copy.Branch);
+        Assert.Equal(expected, copy.Branch);
         Assert.Contains($"refs/heads/{copy.Branch}", branches.Keys);
         var add = Assert.Single(runs, r => r.Arguments.Contains("add") && r.Arguments.Contains("worktree"));
         Assert.Equal(copy.Branch, add.Arguments[^1]);
-        Assert.Equal("an earlier home", branches[left]);
+        Assert.All(left, branch => Assert.Equal("an earlier home", branches[branch]));
         Assert.DoesNotContain(runs, r => r.Arguments.Contains("-d"));
+    }
+
+    [Fact]
+    public async Task A_branch_made_between_the_check_and_the_create_refuses_the_take_and_the_next_take_passes_it()
+    {
+        const string raced = "refs/heads/daoris/T1";
+        appears = raced;
+        await Assert.ThrowsAsync<CopyRefusedException>(() => Take());
+        Assert.Equal("another writer", branches[raced]);
+        Assert.DoesNotContain(runs, r => r.Arguments.Contains("-d"));
+        Assert.Equal("daoris/T1.2", (await client.TakeAsync(Ask, "again", By, Until).WaitAsync(Until)).Branch);
+        Assert.Equal("another writer", branches[raced]);
     }
 
     [Fact]
@@ -839,7 +854,14 @@ public sealed class CopiesTests : IAsyncLifetime
                 break;
             case ["status", ..]: output = dirty ? "?? file\0" : ""; break;
             case ["show-ref", "--verify", "--quiet", ..]: return branches.ContainsKey(args[^1]) ? 0 : 1;
+            case ["for-each-ref", .., var pattern]:
+                output = string.Join('\n', branches.Keys.Where(k => k == pattern || k.StartsWith(pattern + "/", StringComparison.Ordinal)));
+                if (appears == pattern) (branches[pattern], appears) = ("another writer", null);
+                break;
             case ["update-ref", ..] when args.Contains("--create-reflog"):
+                // Git refuses a branch beside a ref inside its name or a ref its name holds.
+                if (branches.Keys.Any(k => k.StartsWith(args[^3] + "/", StringComparison.Ordinal) || args[^3].StartsWith(k + "/", StringComparison.Ordinal)))
+                    return 1;
                 return branches.TryAdd(args[^3], args[Array.IndexOf(args, "-m") + 1]) ? 0 : 1;
             case ["reflog", ..]: output = branches.GetValueOrDefault(args[^1]) ?? ""; break;
             case ["update-ref", ..] when args.Contains("-d"): branches.Remove(args[^2]); break;
