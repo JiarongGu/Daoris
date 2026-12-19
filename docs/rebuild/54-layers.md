@@ -16,9 +16,9 @@ holds the order and this note the record. The order of the work is [ROADMAP's](.
 ## What is built
 
 The layers were built from the inside out, one at a time (D21), with a thin surface on layers 0-4 after the Codex driver
-and before layer 5 (D32). What each layer does is in `docs/rebuild/36-microkernel.md`. A layer references only the
+and before layer 5 (D32). What each layer does is in [note 36](36-microkernel.md#the-layers-and-what-each-does). A layer references only the
 layers inside it, and that rule stands. As an order the layers are spent: the platform they waited on is built, and the
-work goes by [the order above](../../ROADMAP.md#the-order-by-goal). One unit stays in the tree outside the solution, the old Drivers;
+work goes by [ROADMAP's order by goal](../../ROADMAP.md#the-order-by-goal). One unit stays in the tree outside the solution, the old Drivers;
 the steps that need its parts read them out before it leaves (S6, S8, S11).
 
 | Layer | Took in from the tree | State |

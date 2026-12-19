@@ -1,6 +1,6 @@
 # 37: the platform layer, Hal (D22)
 
-Layer 1 of `ROADMAP.md`: everything Daoris does with the machine itself. It knows the operating system only: no agent,
+Layer 1 ([note 54](54-layers.md#what-is-built)): everything Daoris does with the machine itself. It knows the operating system only: no agent,
 rule, provider, version control or kernel. Designed in design 56 from a purpose brief by two designers of different
 families, then compared with the old Hal, Orca's process host and the platforms' own libraries.
 
