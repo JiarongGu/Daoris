@@ -112,9 +112,9 @@ declaration. With automatic landing off, a person's `land` press on a ready task
 [note 55](docs/rebuild/55-own-work.md) records the first run, whose press returned the task to ready before that. From that day this repository's work goes
 through the product (D4). The piece is on main through the product: in note 55's third round Delivery landed it on a
 person's press and pushed main, after another maker's reading, taken outside the product, failed its first candidate
-and a redirect sent one fix round. S3 is not done: both of Daoris's own readings were on the builder's maker, and the mark of a
-fall-back and a reading that avoids the author's maker (note 55's build list, items 11 and 16) wait on a second
-maker inside Daoris.
+and a redirect sent one fix round. S3 is not done: both of Daoris's own readings were on the builder's maker and
+marked inconsistently as a fall-back, a fault with one maker (note 55's build list, item 11), and a reading that
+avoids the author's maker first (item 16) waits on a second maker inside Daoris.
 
 - Goals: 6, 3, 4, 11.
 - Proved by: the piece is on main, landed by Delivery, with both readings on record, each read first by another maker
