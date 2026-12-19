@@ -716,13 +716,13 @@ public sealed class CopiesTests : IAsyncLifetime
     [Theory]
     [InlineData("a", "a", "t", false, false)]   // only the task changed it: the task's entry
     [InlineData("a", "a", "", false, false)]    // only the task deleted it
-    [InlineData("a", "l", "a", true, false)]    // only the line changed it: Git's clean result
-    [InlineData("a", "", "a", true, false)]     // only the line deleted it
+    [InlineData("a", "l", "a", true, true)]     // only the line changed it: the line's entry, as Git carries a rename past it
+    [InlineData("a", "", "a", true, true)]      // only the line deleted it
     [InlineData("a", "l", "t", true, true)]     // both changed it: the line's entry
     [InlineData("a", "", "t", true, true)]      // the line deleted it, the task changed it: absence
     [InlineData("a", "l", "", true, true)]      // the task deleted it, the line changed it: the line's entry
     [InlineData("a", "", "", true, true)]       // both deleted it: both changed it, the line's absence
-    public async Task A_generated_path_takes_the_lines_entry_only_when_both_sides_changed_it(
+    public async Task A_generated_path_takes_the_lines_entry_only_when_the_line_changed_it(
         string before, string line, string task, bool moved, bool takesLine)
     {
         await Close();
