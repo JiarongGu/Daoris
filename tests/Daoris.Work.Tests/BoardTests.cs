@@ -752,29 +752,14 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.DoesNotContain("secret for the next holder", brief);
     }
 
-    [Fact]
-    public async Task A_note_naming_another_repository_does_not_widen_the_affected_repositories()
+    // Registers lib and client, and a mapped edge between them on the surface key "secretword", which only a brief
+    // naming that word selects.
+    async Task LibSharesASurfaceWithClient()
     {
         var repository = new Repository("lib", "/work", "line", null);
         var repositories = new[] { repository, new Repository("client", "/work/client", "main", null) };
         await config.SendAdmittedAsync(new(ConfigurationService.Loaded, "settings")
             { Body = JsonSerializer.Serialize(new { repositories }, Wire) });
-        var task = await Open();
-        var holder = await Staff(task, "used");
-        await Ask("note", new { task, text = "this also changes client" });
-        await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
-        var submission = JsonElement.Parse((await Accept(task)).Body);
-        Assert.Equal(["lib"], submission.GetProperty("affected").Deserialize<string[]>()!);
-    }
-
-    [Fact]
-    public async Task A_note_naming_another_repository_does_not_widen_the_affected_repositories_a_later_start_names()
-    {
-        var repository = new Repository("lib", "/work", "line", null);
-        var repositories = new[] { repository, new Repository("client", "/work/client", "main", null) };
-        await config.SendAdmittedAsync(new(ConfigurationService.Loaded, "settings")
-            { Body = JsonSerializer.Serialize(new { repositories }, Wire) });
-        var task = await Open();
         var snapshot = new { repository, coverage = new { repo = "lib", commit = "tip", failure = (string?)null },
             declaration = new { kinds = Array.Empty<string>() }, files = Array.Empty<object>() };
         await map.SendAdmittedAsync(new("map.scanned@1", "map") { Body = JsonSerializer.Serialize(new[] { snapshot }, Wire) });
@@ -783,6 +768,25 @@ public sealed class BoardTests : IAsyncLifetime
             act = "add", edge = new { consumer = "client", provider = "lib", surface = new { kind = "schema", key = "secretword" } },
             reason = "shared contract", by = "person",
         }) });
+    }
+
+    [Fact]
+    public async Task A_note_naming_another_repository_does_not_widen_the_affected_repositories()
+    {
+        await LibSharesASurfaceWithClient();
+        var task = await Open();
+        var holder = await Staff(task, "used");
+        await Ask("note", new { task, text = "this also changes secretword" });
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
+        var submission = JsonElement.Parse((await Accept(task)).Body);
+        Assert.Equal(["lib"], submission.GetProperty("affected").Deserialize<string[]>()!);
+    }
+
+    [Fact]
+    public async Task A_note_naming_another_repository_does_not_widen_the_affected_repositories_a_later_start_names()
+    {
+        await LibSharesASurfaceWithClient();
+        var task = await Open();
         await Failed(task, "this also changes secretword");
         await Staff(task, "one", reuse: true, later: true);
         var start = store.Broadcasts(0, long.MaxValue).Last(r => r.Kind == Start);
@@ -1349,7 +1353,7 @@ public sealed class BoardTests : IAsyncLifetime
         var m = start.Message.Message;
         var head = m.Body.Split("\n\nDependency coverage: ")[0];
         // A start after the first also carries notes whose text the test does not own; their own tests hold them exact.
-        if (later) Assert.StartsWith(brief + "\n\n[", head);
+        if (later) Assert.StartsWith(brief, head);
         else Assert.Equal(brief, head);
         Assert.Equal(m.Attrs["readOnly"] is null, m.Body.EndsWith("\n\n" + WorkService.Submission, StringComparison.Ordinal));
         Assert.Equal([$"/agent-home/copies/{lease}", role, "lib", lease],

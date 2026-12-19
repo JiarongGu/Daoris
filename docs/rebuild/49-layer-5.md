@@ -70,8 +70,8 @@ even if Work replays the writer's end before taking the note.
   whose session ends any other way, unless the person stopped the task, releases it with a note
   saying nothing was submitted and any commits stay in the checkout. The note's action `ready`
   keeps it on the board and out of the brief that splits and dependency analysis read. The next
-  holder's start carries it like any other note with words, within the bound: past 8000 characters
-  of newer notes it is left out and only counted. It is not always carried, as a redirection is,
+  holder's start carries it like any other note with words, within the bound: when the newer
+  notes kept leave less room, within the 8000 characters, than its own rendered length, it is left out and only counted. It is not always carried, as a redirection is,
   because a reason that old is history, not a direction. Wait for the last helper before
   submitting the branch. Keep the copy through fixes. Only a proven landing or abandonment
   makes a used writer copy `returning`. A retrospective returns its detached copy on handoff
@@ -109,8 +109,9 @@ kernel ends unfinished leased sessions and refuses stale starts.
 Put standing repository and role instructions in the [settings block](39-configuration.md#the-settings).
 At the first start Work sends the task's brief followed by later directions in the order received.
 For a fix it also sends the notes, including Delivery's findings. That is the start brief; splits and
-dependency analysis, at every start and at submission, read it alone, so a note never widens the
-affected repositories. Every start after the first, once a session has held the task, sends the start
+dependency analysis, at every start and at submission, read it alone. A redirection, and in a fix a
+note or a finding, that names a mapped surface therefore widens the affected repositories; the notes
+a later start adds beyond the start brief never do. Every start after the first, once a session has held the task, sends the start
 brief whole, so no redirection and no finding is dropped or cut. After it come the task's other notes
 that have words (not redirections, not those the start brief carries, not Work's own staffing and
 retry notes), each with its author, oldest first, the newest kept within 8000 characters. One line
