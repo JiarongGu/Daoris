@@ -126,6 +126,26 @@ public sealed class DoctrineTests
     }
 
     [Fact]
+    public void A_canon_with_no_rules_applies_to_a_block_with_no_rules_heading_that_opens_with_where_things_are()
+    {
+        using var scratch = new Scratch();
+        scratch.Write("canon/rules.md", "");
+        scratch.Write("canon/entries/alpha.md", "---\nname: alpha\nwhen: you split a task\n---\nSteps.\n");
+        var canon = Canon.FromFolder(scratch.At("canon"));
+        scratch.Write("daoris.json", """{ "paths": { "router": "docs/README.md" } }""");
+
+        Assert.Equal(0, Run(scratch, canon, "apply").Code);
+
+        var brief = scratch.Read("AGENTS.md");
+        Assert.DoesNotContain("## Rules", brief);
+        var block = brief[(brief.IndexOf("<!-- daoris:begin -->", StringComparison.Ordinal) + "<!-- daoris:begin -->".Length)..];
+        var heading = block.Split('\n').First(l => l.StartsWith("## ", StringComparison.Ordinal));
+        Assert.Equal("## Where things are", heading);
+        Assert.Contains("- When you split a task: `.claude/skills/alpha/SKILL.md`", brief);
+        Assert.Equal(0, Run(scratch, canon, "check", "managed").Code);
+    }
+
+    [Fact]
     public void Apply_with_plan_names_each_file_and_the_digest_of_what_apply_then_writes_and_writes_nothing()
     {
         using var scratch = new Scratch();

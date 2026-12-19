@@ -31,7 +31,7 @@ ones). `daoris.gates.json` and the old `daoris.json` keys (`source`, `packs`, `c
 
 ## The commands
 
-- `daoris apply`: renders the block (rules minus `drop`, then "Where things are" from `paths`, then "Read when", one line per
+- `daoris apply`: renders the block (rules minus `drop` under a Rules heading, written only when there are rules, then "Where things are" from `paths`, then "Read when", one line per
   entry: stock and local) between `<!-- daoris:begin -->` and `<!-- daoris:end -->` in the brief, creating the markers on a
   first run and keeping every byte outside them; writes each entry to `.claude/skills/<name>/SKILL.md` (front matter
   `name`, `description` = its `when`); writes `daoris.lock` last (the canon version, a SHA-256 of the block and of each managed
