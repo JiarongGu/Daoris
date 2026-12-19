@@ -137,5 +137,6 @@ on the bus. The English and Chinese catalogues word the chrome.
 
 ## Later slices
 
-The list is the first repository map surface. Graph drawing comes later, along with cross-repository ordering (slice 2),
-file-grain import reads and the context pack (3), impact at review (4), command probes and observed edges.
+The list is the repository map's surface. Cross-repository ordering (slice 2), file-grain import reads and the context
+pack (3), impact at review (4), command probes and observed edges come later. A drawn graph is dropped (2026-12-19): agents
+read dependencies through the door, and the list on Home shows them to the person.

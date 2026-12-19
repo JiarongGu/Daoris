@@ -755,8 +755,8 @@ cannot undo a decision. Copies' [commit reader](../../src/Daoris.Copies/GitReade
 Hal with bounded output. Git handles packs and deltas. No repository code runs during analysis.
 The kernel record replaces private snapshots and logs. The gate and runtime supply permissions
 and attribution. The old feed, actor ports, English report and separate catalogue leave with those
-stores. Views, generated types and Page supply one window path. Drawing a graph and ordering work
-across repositories remain later.
+stores. Views, generated types and Page supply one window path. Ordering work across
+repositories remains later; a drawn graph is dropped ([note 33](33-map.md#later-slices), 2026-12-19).
 
 ## Slices in order
 
