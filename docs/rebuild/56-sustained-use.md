@@ -3,7 +3,8 @@
 This note is the contract of `ROADMAP.md`'s step [S4](../../ROADMAP.md#s4-sustained-use). S4 is built in ten pieces.
 Each is a root task opened and claimed at the console, through Daoris, until pieces 3 and 7 land (then the board
 staffs and steers by itself). This note is piece 1. The other nine are built from it, so each decision below
-carries its reason and the alternative it rejected. No file in `docs/decisions` records them.
+carries its reason and the alternative it rejected. No file in `docs/decisions` records them, except that
+[D39](../decisions/D39.md) already holds decision G's rule that what is ready-made is role templates.
 
 S4 serves goals 1, 2, 6 and 8 of [the purpose](../purpose.md). It takes what [note 55](55-own-work.md) could not do
 (its [build list](55-own-work.md#the-build-list-placed)) and makes the board go on without a person claiming each
@@ -16,8 +17,8 @@ at the review limit is blocked, never abandoned. The cheap goal check, which not
 8).
 
 - **One maker.** S4's proof runs on one maker until a second maker's account is inside Daoris. Its readings are marked
-  fall-back (item 11), and this note and `ROADMAP.md` say so. ROADMAP's proof clause "a fresh home with two
-  accounts signed in" means two accounts of one maker until then. Another maker's reading is the dated list's, not S4's.
+  fall-back (item 11), and this note and `ROADMAP.md` say so. ROADMAP's proof clause "two accounts of one maker
+  signed in" says it: the accounts are one maker's until then. Another maker's reading is the dated list's, not S4's.
 - **An unknown tool.** A tool the table does not know is classed "other". Under a role with an "ask" cell it still
   skips the gate: only a door is always decided, and any other class takes the card's catch, unseen by default
   ([`Driver.cs`](../../src/Daoris.Runtime/Driver.cs):76). S4 does not close this. S10 does, when it compiles the
@@ -27,9 +28,9 @@ at the review limit is blocked, never abandoned. The cheap goal check, which not
 Why this scope: items 1, 4, 5, 8 and 22 are places where a run in notes 52 and 55 waited for a person, and the
 board did not say why. Item 7 refused a pause twice in the first run. Items 15 and 18 stopped nothing (copies were
 removed by hand after a quit, and Delivery ran each broken launch again), but their rates are what sustained use
-measures, so S4 watches them. The items left out have these homes: 2, 10, 12, 17 and 19 are done, 11 and 21 are done
-and proved in S4's first run, 16 is done in code and its proof is the dated list's, 3 is S5's, 6 is S6's or S7's, 9 is
-S5's or S6's, 13 is S9's or S10's, 14 is S11b's, and 20 is S8's.
+measures, so S4 watches them. The items left out have these homes: 2, 10, 12 and 17 are done, 19 is done in this
+repository's role text and S10's for the rest, 11 and 21 are done and proved in S4's first run, 16 is done in code and its proof is the dated list's, 3 is S5's, 6
+is S6's or S7's, 9 is S5's or S6's, 13 is S9's or S10's, 14 is S11b's, and 20 is S8's.
 
 ## B. The pieces, in order
 
@@ -101,16 +102,16 @@ and names any copy or branch left behind. Today
 [`Programs.cs`](../../src/Daoris.Copies/Programs.cs):106-112 throws with standard error only, and note 55's first run
 lost `dotnet restore`'s error that way.
 
-**A stuck task has one reason and keeps a used copy** (item 22). A stop released the task to ready, and it offered
+**A stuck task has one reason and keeps its copy** (item 22). A stop released the task to ready, and it offered
 `claim` again with nothing to say why. A stuck task is not ready, and the board shows its reason in one line. "Used" means
 a copy a previous writer worked in, as `Staffing.cs` means it: it holds that writer's commits and files as it left
 them. It is kept because that work is in it, and the exits in decision I (a redirect, or a claim by the person) go on
-from it, not from a new copy. A task stuck by failed set-ups has no used copy; it keeps what the failed set-up left,
-and names it (see above). Rejected: removing the copy when the task is stuck, which loses the work the person is to
-judge.
+from it, not from a new copy. This is item 22's case too: a task stuck by failed set-ups has no used copy, and it
+keeps what the failed set-up left and names it (see above). Rejected: removing the copy when the task is stuck, which
+loses the work the person is to judge.
 
-**At the review limit Delivery answers blocked, not abandoned**
-([`Requirements.cs`](../../src/Daoris.Delivery/Requirements.cs):113-114), and the task is stuck (item 8). Abandoning is
+**At the review limit Delivery answers blocked, not abandoned.** Today it answers abandoned
+([`Requirements.cs`](../../src/Daoris.Delivery/Requirements.cs):113-114). The task is stuck (item 8). Abandoning is
 someone's choice: in note 55's first run three tries abandoned a task, the work stayed on a branch, and going on
 needed a new task. Rejected: abandoning at the limit, since it makes that choice for the person.
 
@@ -129,8 +130,9 @@ staffing, and the two can disagree for as long as a fact lies between them. One 
 ([`Staffing.cs`](../../src/Daoris.Work/Staffing.cs):63-66), so a slow set-up gave `pressTimeout` (note 55, first and
 third rounds).
 
-Two sentences become false when piece 3 lands, and piece 3 rewrites them: note 49's "Idle tasks and unfinished waits
-still need a claim when ready" ([49](49-layer-5.md):185-187) and `Doors.json`'s "Claim children separately"
+Three sentences become false when piece 3 lands, and piece 3 rewrites them: note 49's "Idle tasks and unfinished waits
+still need a claim when ready" ([49](49-layer-5.md):185-187), its `act.split@1` row's "Claim each separately."
+([49](49-layer-5.md):49), and `Doors.json`'s "Claim children separately"
 ([`Doors.json`](../../src/Daoris.Work/Doors.json):77). They stay as they are until then, since they are true now.
 
 ## E. A restart
@@ -149,7 +151,8 @@ A repository is registered from Settings or the console (item 1). Today Settings
 ([`SettingsEditor.cs`](../../src/Daoris.Configuration/SettingsEditor.cs):20 and :51), and note 55 wrote the file by
 hand in all three runs. `open` takes the folder and branch from the registration. The map already has
 `Registration(name)` ([`RepositoryMap.cs`](../../src/Daoris.Map/RepositoryMap.cs):59), and the record holds the name,
-folder and `mainLine` ([`Extensions.cs`](../../src/Daoris.Configuration/Extensions.cs):70-74).
+folder and line ([`Extensions.cs`](../../src/Daoris.Configuration/Extensions.cs):9; the settings key `mainLine` is
+parsed at :73).
 
 Why: the first thing a fresh home needs is a registered repository, and S4's proof types nothing but the request.
 `AGENTS.md`'s landing line changes with this piece, as [note 55](55-own-work.md#three-branches) says.

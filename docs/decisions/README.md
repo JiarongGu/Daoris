@@ -55,6 +55,6 @@ read it before relying on the decision.
 | D36 | live | rebuild/50-admission, rebuild/54-layers | Hold each grant's unmeasured cost and let an old session block later sessions |
 | D37 | live | rebuild/51-surface, rebuild/54-layers | See and step into the agents' work from a session |
 | D38 | live | ROADMAP, areas/glossary | Daoris is framed by the purpose the person confirmed, held in one place |
-| D39 | live | AGENTS, TASKS, areas/doctrine, rebuild/12-doctrine, rebuild/55-own-work | Daoris gives roles, not rules: what binds an agent is its role's setting |
+| D39 | live | AGENTS, TASKS, areas/doctrine, rebuild/12-doctrine, rebuild/55-own-work, rebuild/56-sustained-use | Daoris gives roles, not rules: what binds an agent is its role's setting |
 | D40 | live | rebuild/39-configuration, rebuild/53-press-seat, rebuild/54-layers | A press records its seat beside the author, set by the channel |
 | D41 | live | rebuild/46-thin-window, rebuild/49-layer-5, rebuild/55-own-work | Declared programs get the host's PATH and profile folders, named; Daoris's own Git its PATH alone |

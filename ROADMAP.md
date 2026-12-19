@@ -135,7 +135,7 @@ the goal check; unknown lines and tools; the count of step-ins as a reading in R
 and claimed at the console until pieces 3 and 7 land. One count bounds a task: three confirmed failures (a set-up
 refused, a start refused or expired, a writer that closes without an accepted submission) and it is stuck, with its
 reason in one line and the next try's due time on the board; an accepted submission, a split, a resolved wait or a
-redirect resets the count, and a close caused by a restart or Daoris's own uncertain failure does not count. A failed
+redirect resets the count; Daoris's own uncertain failure and a close caused by a restart do not count. A failed
 set-up says why, and at the review limit Delivery blocks and never abandons. Work staffs what becomes ready in the same
 commit as the change that made it due, and `claim` answers there. A restart fails a leased session, and Work staffs a
 new writer in the kept copy, given the task's notes; the conversation is not continued. A repository is registered from
