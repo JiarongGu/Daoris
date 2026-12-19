@@ -632,7 +632,7 @@ public sealed class RunTests : IRunSink
         var prompt = FirstInput.GetProperty("message").GetProperty("content").GetString()!;
         await run.Turn(1, new(1, Entry.Message, prompt, From: RuntimeProtocol.Person), ct).WaitAsync(ct);
         var seen = new List<Report>();
-        while (seen.LastOrDefault() is not RunEnded) seen.Add(await Next<Report>());
+        while (seen.LastOrDefault() is not RunEnded) seen.Add((Report)await reports.Reader.ReadAsync(ct));
         Assert.Equal(future, Assert.Single(seen.OfType<Malformed>()).Raw);
         Assert.Equal("limited", Assert.Single(seen.OfType<TurnEnded>()).Reason);
         Assert.Equal(int.Parse(LimitExit.Wire), ((RunEnded)seen[^1]).Exit);
