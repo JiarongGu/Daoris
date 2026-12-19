@@ -158,7 +158,7 @@ Lands one branch on `main` in the main checkout:
 Every git call has a deadline; output goes to `local/land/<branch>.log`. `--dry-run` stops after step 4.
 
 [Delivery](49-layer-5.md#land-after-all-pass) invokes expected-candidate mode with
-`node tools/land.ts <branch> --expected-candidate <commit> --expected-tree <tree> --expected-head <head> --line main`.
+`node tools/land.ts [declared arguments] <branch> --expected-candidate <commit> --expected-tree <tree> --expected-head <head> --line main`.
 Supply the full ids together in that order. This mode runs the same checks. A standalone
 invocation takes the same lock. Under Delivery the branch and `DAORIS_LAND_LOCK` must match
 its live hold. The tool leaves that hold to Delivery through proof and outcome recording.
@@ -168,7 +168,7 @@ Replace step 5 with `git update-ref --no-deref refs/heads/main <commit> <head>` 
 rewind to another ancestor loses the comparison. Only after success refresh the index
 and checkout with `git read-tree -u -m <head> <commit>`. Report a checkout that needs
 attention without resetting files or moving the ref again.
-There is no rebase, waiver or push in this mode. This repository keeps `delivery.autoLand` off.
+There is no rebase or waiver in this mode. A push follows only if the declared command carries `--push`, which the tool accepts before the branch and nowhere else; any other extra argument is refused. This repository declares `node tools/land.ts --push` and keeps `delivery.autoLand` off.
 
 ## Tests
 

@@ -139,23 +139,33 @@ export function land(branch: string, o: Options): { ok: boolean; message: string
   }
 }
 
-if (import.meta.main) {
-  const args = process.argv.slice(2);
+const expectedUsage = "usage: node tools/land.ts [--push] <branch> --expected-candidate <commit> --expected-tree <tree> --expected-head <head> --line main";
+const plainUsage = "usage: node tools/land.ts <branch> [--dry-run] [--push] [--recheck] [--waive-tests-first \"<why>\"]";
+
+/// The command line. Delivery's form is the declared command's own arguments (here only `--push`), then the branch and the four
+/// expected values; any other extra argument is refused.
+export function parseArgs(args: string[]): { usage: string } | { branch: string; expected?: Expected; push: boolean; dryRun: boolean; recheck: boolean; waive?: string } {
   const flags = ["--expected-candidate", "--expected-tree", "--expected-head", "--line"];
+  const push = args.includes("--push");
   let expected: Expected | undefined;
   if (args.some(a => a.startsWith("--expected") || a.startsWith("--line"))) {
-    if (args.length !== 9 || args[0].startsWith("-") || flags.some((f, i) => args[1 + i * 2] !== f || !args[2 + i * 2] || args[2 + i * 2].startsWith("-"))) {
-      console.log("usage: node tools/land.ts <branch> --expected-candidate <commit> --expected-tree <tree> --expected-head <head> --line main");
-      process.exit(2);
-    }
-    expected = { candidate: args[2], tree: args[4], head: args[6], line: args[8] };
+    const rest = args.filter(a => a !== "--push");
+    if (args.length - rest.length > 1 || rest.length !== 9 || rest[0].startsWith("-") || flags.some((f, i) => rest[1 + i * 2] !== f || !rest[2 + i * 2] || rest[2 + i * 2].startsWith("-")))
+      return { usage: expectedUsage };
+    expected = { candidate: rest[2], tree: rest[4], head: rest[6], line: rest[8] };
   }
   const w = args.indexOf("--waive-tests-first");
   const waive = w >= 0 ? args[w + 1] : undefined;
   const branch = args.find((a, i) => !a.startsWith("--") && !(w >= 0 && i === w + 1));
-  if (!branch) { console.log("usage: node tools/land.ts <branch> [--dry-run] [--push] [--recheck] [--waive-tests-first \"<why>\"]"); process.exit(2); }
+  if (!branch) return { usage: plainUsage };
+  return { branch, expected, push, dryRun: args.includes("--dry-run"), recheck: args.includes("--recheck"), waive };
+}
+
+if (import.meta.main) {
+  const p = parseArgs(process.argv.slice(2));
+  if ("usage" in p) { console.log(p.usage); process.exit(2); }
   const root = spawnSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8", timeout: 30_000 }).stdout.trim();
-  const r = land(branch, { main: root || process.cwd(), expected, dryRun: args.includes("--dry-run"), push: args.includes("--push"), recheck: args.includes("--recheck"), waiveTestsFirst: waive });
+  const r = land(p.branch, { main: root || process.cwd(), expected: p.expected, dryRun: p.dryRun, push: p.push, recheck: p.recheck, waiveTestsFirst: p.waive });
   console.log(r.message);
   process.exit(r.ok ? 0 : 1);
 }

@@ -7,6 +7,7 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- This repository's declared land command is `node tools/land.ts --push`, so a Delivery landing pushes main as the steward's own landing does; `tools/land.ts` accepts `--push` before the branch in Delivery's expected form and still refuses any other extra argument. Builders are told to build and test with `--disable-build-servers` and no longer to run `dotnet build-server shutdown`, which stopped every build server on the machine.
 - A person's `land` press lands a ready task even when the destination's `daoris.json` sets `autoLand` to false:
   `autoLand` now means only "land without a press". The press checks the candidate again and, once its checks pass,
   runs the landing command. Before, it answered and returned the task to ready. The console now names a ready task's hold on its row, as

@@ -306,8 +306,7 @@ tries). Done: 2 and 12.
 - The product's own readings, all on the builder's maker, passed it twice, and the other maker's reading failed it
   twice: `e99d8cd`, and after the one fix round `51a5cfd`, whose must is item 8 of the run above. The steward's rule
   stopped the run after that round, so no `land` was pressed.
-- A person's `land` press now lands a ready task with `autoLand` false (note 49), so landing needs no change of the
-  declaration; what it waits on is a candidate the other maker's reading passes.
+- A person's `land` press now lands a ready task with `autoLand` false (note 49), so landing needs no change of `autoLand`, and the declared land command is `node tools/land.ts --push`, so a press also pushes main; what it waits on is a candidate the other maker's reading passes.
 - S3 stays open. [D4](../decisions/D4.md)'s third point, that this repository is built outside the product's delivery,
   still holds. Nothing yet says that this repository's work goes through the product, since the piece has not landed
   through it.

@@ -31,7 +31,7 @@
   ],
   "delivery": {
     "autoLand": false,
-    "land": "node tools/land.ts",
+    "land": "node tools/land.ts --push",
     "generated": ["src/Daoris.Page/src/gen/**", ".claude/skills/**", "docs/decisions/README.md"],
     "records": { "TASKS.md": "Unit" }
   },

@@ -496,8 +496,8 @@ session and family still qualify. Preserve the original commit, tree, input hash
 patch digest. A changed patch id or conflict resolution needs fresh readings.
 
 Land only when every required reading has passed and every `run` has passed on the exact
-tree about to land. Run only the declared land command. Give it the expected candidate, tree id and
-destination head. Refuse any drift and prove the new result before trying again.
+tree about to land. Run only the declared land command, with its own arguments first. Give it the expected candidate, tree id and
+destination head. Delivery adds no push: a repository whose landing pushes declares it in the command (this one: `node tools/land.ts --push`). Refuse any drift and prove the new result before trying again.
 
 Copies prepares a merge with a private index for overrides. Where needed one
 `git update-ref --stdin` transaction verifies the destination and advances the clean
