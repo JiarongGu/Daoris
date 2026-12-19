@@ -61,11 +61,10 @@ has passed, and from S3 each step's own work goes through Daoris. S2 runs beside
   break a limit the person set. A round of fixes is capped before it starts; one that will not converge becomes one
   small design.
 - **"Until it runs end to end" has an end.** It ends when the sentence that ends the surface layer (layer 6) is met in
-  full: on a real
-  repository, a person at the window signs an account in, asks in their own words, a real agent builds, the checks and
+  full: on a real repository, a person at the window signs an account in, asks in their own words, a real agent builds, the checks and
   a reader of another maker pass, it lands, and that person saw and answered everything through the window. The new
-  install then starts clean: a fresh home, workspaces set up again, accounts signed in again (D4). S1 with its
-  other-maker half is that run. Nothing in S2 to S4 waits for it.
+  install then starts clean: a fresh home, workspaces set up again, accounts signed in again (D4). S1, with both its open
+  parts done, is that run. Nothing in S2 to S4 waits for it.
 - **A view asked for as someone's own** (a design, a review, a judgement) starts from a purpose-only brief in a room of
   its own and opens with who made it and what it was given. Two designs are laid side by side by a third agent, not by
   the agent that briefed them. Evidence against a designer's choice goes to a fresh room, not back to the same
