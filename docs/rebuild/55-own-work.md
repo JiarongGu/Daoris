@@ -473,14 +473,21 @@ Done in S3's close, with no run: 10, 11 and 21, and 16's code; 16's proof waits 
   [S3's close](#s3s-close-2026-12-20); the finish's `daoris/304-307` is kept for the steward to decide.
 - S3 stays open for item 16's proof alone. Its code is built by `code/reading-makers` and proved in tests with two
   makers in the stub; the proof is a run with a second maker's account inside Daoris, planned from 2026-12-24
-  ([the dated list](../../ROADMAP.md#the-dated-list), item 1). In that run the author's maker and one other maker are
-  ready: an account of the other is signed in and in the reader's cast, so a reader of that maker has room. Its record
-  must show the wide and the close readings both run on the other maker, the wide one not marked fall-back and the
-  close one marked fall-back, since it shares the wide reader's maker. And the piece must be read by that maker's
-  reader inside the product, as one of Daoris's own readings, not by a reading taken outside it as in the three runs.
+  ([the dated list](../../ROADMAP.md#the-dated-list), item 1). That run carries a new piece, which Delivery lands with
+  both readings meeting S3's proof: each read first by another maker when one has room, and marked as a fall-back
+  whenever it runs on a maker it would avoid. In that run the author's maker and one other maker are ready: an account
+  of the other is signed in and in the reader's cast, so a reader of that maker has room. The author's maker comes
+  first in the reader's cast order, so the choice is seen to pass over it (the first ready cast on no avoided maker
+  wins, [`RunPlan.cs`](../../src/Daoris.Runtime/RunPlan.cs)'s `PickAsync`). The builder's session must have run a
+  model, so its maker is known; a reading beside a session whose maker cannot be named is a fall-back, the wide one
+  too. Its record must show the wide and the close readings both run on the other maker, the wide one not marked
+  fall-back and the close one marked fall-back, since it shares the wide reader's maker. And the piece must be read by
+  that maker's reader inside the product, as one of Daoris's own readings, not by a reading taken outside it as in the
+  three runs.
 - S4's first run, on one maker, proves items 11 and 21 in real use. For item 11, both readings run on the builder's
-  maker and both are marked fall-back. For item 21, a copy whose name a branch an earlier home left already holds
-  takes the next name, so its branch stands beside the earlier home's, which is left as it was, and the set-up goes on.
+  maker and both are marked fall-back. For item 21, the run keeps or makes, before its first open, a branch with the
+  name its first copy will take (in a fresh home the earlier runs' presses give `daoris/304-307` again); that copy
+  takes `daoris/304-307.2` beside it, the branch is left as it was, and the set-up goes on.
   The record's version is 31 from `1426b48`, so a home made by an earlier build is purged before that run opens it.
 - [D4](../decisions/D4.md)'s third point, that this repository is built outside the product's delivery, ended with
   this landing on 2026-12-20, at `90f46dd`, as D4 records. S3 stays open for its proof's reading clauses, each reading

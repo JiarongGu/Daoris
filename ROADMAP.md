@@ -15,7 +15,7 @@ that every step is built. [The document router](docs/README.md) names the contra
   [first use](docs/rebuild/48-first-use.md) with a signed-in Codex account. On 2026-12-19 two changes went from a request
   in plain words to a landing with a passing review, run by Daoris through the console on Claude alone; the second
   needed six step-ins: the account, the check, the roles, the open, the claim and the quit
-  ([note 52](docs/rebuild/52-real-run.md)). Both reviews were by the builder's own maker, which the record does not
+  ([note 52](docs/rebuild/52-real-run.md)). Both reviews were by the builder's own maker, which the record did not then
   mark. A reader of another maker passed only headless, in M1.5 on a scratch copy; none has yet passed through the
   console or the window.
 - The same day, S3's first piece of this repository's own work passed both same-maker readings through the console but
@@ -23,8 +23,9 @@ that every step is built. [The document router](docs/README.md) names the contra
   build whose `land` press lands, the piece reached ready to land twice, and another maker's reading failed it both
   times. The steward's rule stopped the run after one fix round, with no press. On 2026-12-20 a third round landed it:
   after one fix round sent by a redirect, Delivery landed the piece on the stand-in's press and pushed main. Its
-  readings were both on the builder's maker. The same day a reading that avoids the author's maker first was built and
-  proved in tests, outside the product; S3 stays open until another maker inside Daoris proves it.
+  readings were both on the builder's maker. The same day the product gained a reading that avoids the author's maker
+  first (`1426b48`), proved in tests with two makers in the stub; S3 stays open until a run through Daoris, with
+  another maker's account signed in, proves it.
 - The purpose was confirmed on 2026-12-19 (D38). Against it, what is built is the base the goals stand on: the record,
   the gate, admission, copies, proof and landing, the map, plug-ins and the window as a view. The purpose's own loop is
   the half that is missing: a wish that agents take and break down, a question to the person other than a permission
@@ -34,7 +35,7 @@ that every step is built. [The document router](docs/README.md) names the contra
 |---|---|---|
 | 1. A team | Work shares tasks out, staffs read-only reviews, splits tasks, wakes waiters and steers subtrees. Nothing staffs work by itself, and a split child lands on its parent's branch, which this repository's land tool refuses, so no split has finished here | [S4](#s4-sustained-use) |
 | 2. Agents start the work | Only the person opens and staffs work. The assistant that once took the person's words stays in the tree outside the solution | S4's board, then [S6](#s6-the-door-for-a-wish) |
-| 3. Agents assure the quality | Delivery proves each requirement, returns findings for a fix and lands by content proof. A reading avoids the author's maker first, then the earlier reader's, and records a fall-back when it shares either; only the stub has had a second maker so far | [S3](#s3-daoris-carries-one-piece-of-its-own-work), then [S5](#s5-what-a-role-starts-from-and-the-reviewers-ground) |
+| 3. Agents assure the quality | Delivery proves each requirement, returns findings for a fix and lands by content proof. A reading avoids the author's maker first, then the earlier reader's, and records a fall-back when it shares either or an avoided maker cannot be named; only the stub has had a second maker so far | [S3](#s3-daoris-carries-one-piece-of-its-own-work), then [S5](#s5-what-a-role-starts-from-and-the-reviewers-ground) |
 | 4. Makers complement | Two drivers pass one contract. A session moves between them at a limit, so far against scripted makers only | S1's other-maker half ([dated](#the-dated-list)), S5 |
 | 5. Agents are raised | Nothing is kept for an agent beyond the record and the documents. The retrospective exists and has not run on real work | S5's sources, then [S9](#s9-books-and-pulling-an-agent-back) |
 | 6. The least input | The only question to the person is a permission card, and its "always" is the only answer kept. Step-ins are counted by hand | [S3](#s3-daoris-carries-one-piece-of-its-own-work), then [S7](#s7-the-persons-side) |
@@ -115,8 +116,9 @@ declaration. With automatic landing off, a person's `land` press on a ready task
 through the product (D4). The piece is on main through the product: in note 55's third round Delivery landed it on a
 person's press and pushed main, after another maker's reading, taken outside the product, failed its first candidate
 and a redirect sent one fix round. What stays open is the proof of the reading that avoids the author's maker first
-(note 55's build list, item 16): its code is built and proved in tests with two makers in the stub, and the run that
-proves it waits on a second maker's account inside Daoris ([the dated list](#the-dated-list), item 1).
+(note 55's build list, item 16): its code is built and proved in tests with two makers in the stub. The run that
+proves it carries a new piece that Delivery lands with both readings meeting the clause below, and waits on a second
+maker's account inside Daoris ([the dated list](#the-dated-list), item 1).
 
 - Goals: 6, 3, 4, 11.
 - Proved by: the piece is on main, landed by Delivery, with both readings on record, each read first by another maker
@@ -246,7 +248,8 @@ Each part starts at its trigger, and the use that triggered it is the run that p
 
 On or after 2026-12-24, when a second maker has room:
 
-1. S1's other-maker half: the loop with a reader from another maker. None has yet passed through the console or the
+1. S1's other-maker half: the loop with a reader from another maker, which also proves S3's reading that avoids the
+   author's maker first (note 55's build list, item 16). None has yet passed through the console or the
    window, so expect one more fault of the kind the first runs fixed.
 2. One real half-done task moved from one maker to the other and finished there, each way. The move has only run
    against scripted makers.
