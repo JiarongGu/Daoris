@@ -24,7 +24,9 @@ public sealed class ReadingTests : IAsyncLifetime
     const string Pass = """{"verdict":"pass","findings":"No issues"}""";
     const string Fix = """{"verdict":"fix","findings":"Handle {empty} 输入"}""";
     const string One = """{"checks":[{"name":"design","role":"critic"}]}""";
-    const string Two = """{"checks":[{"name":"design","role":"critic","readings":["wide","close"]}]}""";
+    /// <summary>The builder's model, which is its family on the scripted card.</summary>
+    const string Builder = "model-that-ran";
+    const string Two ="""{"checks":[{"name":"design","role":"critic","readings":["wide","close"]}]}""";
     readonly CancellationToken until = new CancellationTokenSource(TimeSpan.FromSeconds(25)).Token;
     readonly Scripted builder = new("builder"), other = new("other", model: "second");
     Scripted first = new("first", model: "observed");
@@ -161,11 +163,16 @@ public sealed class ReadingTests : IAsyncLifetime
         return await Ask("status", new { task });
     }
 
+    // The builder's model is its family. "first" is the role's first cast and "other" its next; each one's model is its family.
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Two_scopes_use_distinct_proofs_and_the_families_and_tiers_that_actually_ran(bool both)
+    [InlineData("observed", true, "observed", false, "second", false)]
+    [InlineData("observed", false, "observed", false, "observed", true)]
+    [InlineData(Builder, true, "second", false, "second", true)]
+    [InlineData(Builder, false, Builder, true, Builder, true)]
+    public async Task Readings_avoid_the_authors_maker_then_the_wide_readers_and_mark_each_fall_back(string firstFamily, bool both,
+        string wideFamily, bool wideFallback, string closeFamily, bool closeFallback)
     {
+        first = new("first", model: firstFamily);
         var maker = await Submit(Two, both);
         var wide = await ReadProof();
         var close = await ReadProof();
@@ -180,18 +187,19 @@ public sealed class ReadingTests : IAsyncLifetime
             Assert.Equal(["hand_back"], start.Doors.Keys);
             var review = checks[i].GetProperty("review");
             Assert.Equal(start.Session, review.GetProperty("session").GetString());
-            Assert.Equal(i == 0 || !both ? "observed" : "second", review.GetProperty("model").GetString());
+            Assert.Equal(i == 0 ? wideFamily : closeFamily, review.GetProperty("model").GetString());
             Assert.Equal("high", review.GetProperty("effort").GetString());
-            Assert.Equal(i == 0 || !both ? "observed" : "second", review.GetProperty("family").GetString());
+            Assert.Equal(i == 0 ? wideFamily : closeFamily, review.GetProperty("family").GetString());
             Assert.Equal("pass", review.GetProperty("verdict").GetString());
-            Assert.Equal(i == 1 && !both, review.GetProperty("fallback").GetBoolean());
+            Assert.Equal(i == 0 ? wideFallback : closeFallback, review.GetProperty("fallback").GetBoolean());
             Assert.False(string.IsNullOrWhiteSpace(review.GetProperty("patch").GetString()));
         }
         Assert.Equal(3, sessions.Count);
         Assert.NotEqual(wide, close);
-        Assert.Contains("wide", first.Turns.First().Input.Text);
-        Assert.Contains("diff contents", first.Turns.First().Input.Text);
-        Assert.Contains("close", (both ? other : first).Turns.Last().Input.Text);
+        var turns = first.Turns.Concat(other.Turns).Select(t => t.Input.Text).ToList();
+        Assert.Contains("wide", turns[0]);
+        Assert.Contains("diff contents", turns[0]);
+        Assert.Contains("close", turns[^1]);
     }
 
     [Fact]

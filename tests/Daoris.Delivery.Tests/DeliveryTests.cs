@@ -649,10 +649,14 @@ public sealed class DeliveryTests : IAsyncLifetime
         await Ready();
     }
 
+    JsonElement lastReading;
+
     async Task<ReadingRequest> Reading(string patch = "patch")
     {
         await Answer(await Take(CopiesService.Inspect), new Inspection(true, patch, null));
-        return JsonSerializer.Deserialize<ReadingRequest>((await work.ReadAsync(Until))!.Message.Message.Body, Wire)!;
+        var body = (await work.ReadAsync(Until))!.Message.Message.Body;
+        lastReading = JsonElement.Parse(body);
+        return JsonSerializer.Deserialize<ReadingRequest>(body, Wire)!;
     }
 
     async Task Report(long claim, ReadingRequest reading, string author, bool single = false,
@@ -683,21 +687,28 @@ public sealed class DeliveryTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Even_a_single_ready_family_owes_distinct_sessions_for_sibling_scopes()
+    public async Task Even_a_single_ready_family_owes_distinct_sessions_and_marks_each_reading_a_fall_back()
     {
         await work.DeclareAndJoinAsync("readings", [DeliveryService.Reading], false, Until);
         await Submit(11);
         await Pin("""{"checks":[{"name":"design","role":"lead","readings":["wide","close"]}]}""");
         await Proof();
-        await Report(11, await Reading(), "first");
-        await Fact("passed");
+        await Report(11, await Reading(), "first", single: true);
+        Assert.Equal(["builder"], Avoided());
+        Assert.True(JsonSerializer.Deserialize<Requirement>((await Fact("passed")).Body, Wire)!.Review!.Fallback);
         await Proof();
         await Report(11, await Reading(), "first", single: true);
+        Assert.Equal(["builder", "first"], Avoided());
         await Fact("notRun");
         await Proof();
         await Report(11, await Reading(), "second", single: true);
+        Assert.True(JsonSerializer.Deserialize<Requirement>((await Fact("passed")).Body, Wire)!.Review!.Fallback);
         await Ready();
     }
+
+    /// <summary>The sessions whose makers the last reading asked to avoid, in order.</summary>
+    string[] Avoided() => lastReading.TryGetProperty("avoid", out var avoid) && avoid.ValueKind == JsonValueKind.Array
+        ? [.. avoid.EnumerateArray().Select(s => s.GetString() ?? "")] : [];
 
     [Theory]
     [InlineData("wide", "close")]
