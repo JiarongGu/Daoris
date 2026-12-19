@@ -23,7 +23,8 @@ that every step is built. [The document router](docs/README.md) names the contra
   build whose `land` press lands, the piece reached ready to land twice, and another maker's reading failed it both
   times. The steward's rule stopped the run after one fix round, with no press. On 2026-12-20 a third round landed it:
   after one fix round sent by a redirect, Delivery landed the piece on the stand-in's press and pushed main. Its
-  readings were both on the builder's maker, so S3 is not done.
+  readings were both on the builder's maker. The same day a reading that avoids the author's maker first was built and
+  proved in tests, outside the product; S3 stays open until another maker inside Daoris proves it.
 - The purpose was confirmed on 2026-12-19 (D38). Against it, what is built is the base the goals stand on: the record,
   the gate, admission, copies, proof and landing, the map, plug-ins and the window as a view. The purpose's own loop is
   the half that is missing: a wish that agents take and break down, a question to the person other than a permission
@@ -113,9 +114,9 @@ declaration. With automatic landing off, a person's `land` press on a ready task
 [note 55](docs/rebuild/55-own-work.md) records the first run, whose press returned the task to ready before that. From that day this repository's work goes
 through the product (D4). The piece is on main through the product: in note 55's third round Delivery landed it on a
 person's press and pushed main, after another maker's reading, taken outside the product, failed its first candidate
-and a redirect sent one fix round. S3 is not done: both of Daoris's own readings were on the builder's maker and
-marked inconsistently as a fall-back, a fault with one maker (note 55's build list, item 11), and a reading that
-avoids the author's maker first (item 16) waits on a second maker inside Daoris.
+and a redirect sent one fix round. What stays open is the proof of the reading that avoids the author's maker first
+(note 55's build list, item 16): its code is built and proved in tests with two makers in the stub, and the run that
+proves it waits on a second maker's account inside Daoris ([the dated list](#the-dated-list), item 1).
 
 - Goals: 6, 3, 4, 11.
 - Proved by: the piece is on main, landed by Delivery, with both readings on record, each read first by another maker

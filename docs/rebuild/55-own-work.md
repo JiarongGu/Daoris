@@ -9,10 +9,11 @@ the builder's own maker, but it did not land, and a reading by another maker tak
 from "Set-up" to "Matched the notes" are that run's. [The finish](#the-finish-2026-12-19-evening), the same evening,
 brought the piece to ready to land twice; another maker's reading failed it both times, and the run stopped after
 one fix round with no `land` press. In [the third round](#the-third-round-2026-12-20), the next night, Delivery
-landed the piece on the stand-in's press after one fix round, and main was pushed.
+landed the piece on the stand-in's press after one fix round, and main was pushed. In
+[S3's close](#s3s-close-2026-12-20), the same day, the steward's answers went in as three branches, with no run.
 [The build list placed](#the-build-list-placed) puts what the product could not do in each run against the next
-steps. S3 is not done until a reading avoids the author's maker first, which waits on a second maker inside Daoris,
-and marks a fall-back consistently when it cannot.
+steps. S3 stays open for one proof alone: a reading that avoids the author's maker first, read by another maker
+inside Daoris, which waits on that maker's account.
 
 ## Set-up
 
@@ -355,6 +356,49 @@ Work and Delivery did the rest by themselves: two builders (3372 and 5118, the s
 claim), five reader launches of which one broke and was run again, two arrivals at ready to land, and the land and
 its push on the person's press.
 
+## S3's close (2026-12-20)
+
+### Three branches
+
+The steward answered the third round's report: build item 11; build item 16's code now and prove it in tests with
+two makers in the stub, its real proof waiting for a second maker's account inside Daoris
+([the dated list](../../ROADMAP.md#the-dated-list), from 2026-12-24); build item 21, then remove a kept `daoris/`
+branch only where `git cherry main <branch>` shows every commit on main; and the small things as one branch.
+`AGENTS.md`'s landing line stays: it is still true, since Delivery runs the same land tool, and it changes when the
+product registers a repository itself (item 1, S6). The answers went in as three branches. Each was built by a builder
+started outside Daoris, read by a Claude reader and a DeepSeek reader, given one fix pass and landed by the land tool
+with `--push`. The verdicts are the first readings'.
+
+- `code/copy-branch` (item 21): a writer's copy takes the first branch name no branch holds, `daoris/{task}-{claim}`,
+  else `.2`, `.3` and so on; a name is taken when that branch or any branch under it exists. Git still only creates,
+  so a branch made between the check and the creation fails that take with nothing touched, and the next take picks
+  the next name. Claude and DeepSeek: pass with fixes. Fixed: branches under the name, tests pinning `.2` and `.3`, and
+  the race test. Landed as `57cf017`.
+- `chore/s3-small`: this repository's declared `checks` pass `--recheck`, so Delivery's proof runs the checks itself
+  (item 10). Note 49 says when the land reuses the proof's receipt, when the builder's, and when it reruns.
+  `ROADMAP.md`'s rule for fixes says a confirmed false sentence or a fault met in real use is fixed. Canon's
+  `file-tools` entry says to wait for the approval a command asks for. Note 46 was already true (fixed on 2026-12-19
+  by `d3e9e72` and `f42e556`), and the S2a leftover findings named nothing in tracked files. Claude and DeepSeek: pass
+  with fixes. Fixed: note 49's receipt conditions, and a tools test that a detached proof's `--recheck` replaces the
+  builder's receipt and the land reuses it. Landed as `cd8179a`.
+- `code/reading-makers` (items 11 and 16): a reading avoids the author's maker first, then the earlier reader's. With
+  one maker both readings run there and both are marked fall-back. With the author's maker and one other ready, both
+  readings go to the other, and the close one, on the wide reader's maker, is marked fall-back. The record's version
+  is 31. **[PLACEHOLDER, to be filled: Claude's and DeepSeek's first verdicts, what the fix pass fixed, and the
+  landing commit.]**
+
+### Branches removed
+
+The first run's `daoris/308-5190` and `daoris/9055-9058` were removed: `git cherry main` marks every commit of each
+`-`. The finish's `daoris/304-307` is kept: `git cherry` marks `e99d8cd` and `51a5cfd` `+`, since their content
+reached main as the conflict-resolved cherry-picks `fa31c48` and `9115436`, which it does not match. Its removal is
+the steward's to decide.
+
+### No run
+
+No run went through Daoris this round. S4's first run, on one maker, proves items 11 and 21 in real use
+([Left to run](#left-to-run)).
+
 ## The build list placed
 
 Items 1 to 16 are the first run's; 17 to 20 are the finish's; 21 and 22 are the third round's. Each is placed against
@@ -372,18 +416,18 @@ the goal it serves, in other words. "New" means no step holds it.
 | 7 | Take one version for a steer | new | Goal 6; would join S4 beside "whoever holds a task may pause, stop and redirect what it split" |
 | 8 | Converge a review round, or carry an abandoned task's work on | partly S6 | S6: "After three failed tries a senior agent looks before anything is abandoned"; the rule for fixes: "one that will not converge becomes one small design". Left: nobody makes the design, and nothing offers to continue a task |
 | 9 | Keep a passing reading's text on the task | partly S5, S6 | S5: "every review and design is headed with its list"; S6: "how it was verified and by which makers". Left: a pass writes no note |
-| 10 | Prove the checks itself | new, set aside by the steward | Goal 3; nearest S11b: "a reader may run the result in a copy that is thrown away". The declaration's check passing `--recheck` may need no product code (D3) |
-| 11 | Mark a same-maker reading | S3 | "records a fall-back when no other maker has room" |
+| 10 | Prove the checks itself | none | Done on 2026-12-20 by `chore/s3-small` (`cd8179a`), with no product code (D3): this repository's declared `checks` pass `--recheck`, so Delivery's proof runs the checks in its own copy and no longer reuses the builder's receipt |
+| 11 | Mark a same-maker reading | S3, proved in S4 | Done on 2026-12-20 by `code/reading-makers` (**[PLACEHOLDER: landing commit]**): with one maker, both readings run on it and both are marked fall-back. S4's first run, on one maker, proves it in real use |
 | 12 | Land on the person's press with `autoLand` false, and name the hold at the console | none | Done before the finish by `code/land-on-press`, and met in the third round: the stand-in's press landed the piece with `autoLand` false, and the declared `--push` pushed main |
 | 13 | Hold an agent to its role's standing text | partly S9, S10 | S9: "Every standing text has a name and can be traced to the sessions that loaded it"; S10: "the person's one list of rules (D11's ruler, changed) is compiled into each maker's own permission format at launch". Left: under D39 only a permission rule holds |
 | 14 | Let a reader run the tests, the build or Git | S11b | "a reader may run the result in a copy that is thrown away" |
 | 15 | Return its copies when the host quits | new | Goal 8; would join S4, whose run ends the host "in the middle of a build", or S8 |
-| 16 | Read with another maker, where same-maker readings passed what the other maker failed | S3 and the dated list | S3: "A reading avoids the author's maker first, then the earlier reader's"; it runs once another maker has room ([the dated list](../../ROADMAP.md#the-dated-list), item 1) |
+| 16 | Read with another maker, where same-maker readings passed what the other maker failed | S3 and the dated list | Code built on 2026-12-20 by `code/reading-makers` (**[PLACEHOLDER: landing commit]**) and proved in tests with two makers in the stub: S3's "A reading avoids the author's maker first, then the earlier reader's". Its proof waits on another maker's account inside Daoris ([the dated list](../../ROADMAP.md#the-dated-list), item 1; what it must show is under [Left to run](#left-to-run)) |
 | 17 | Send a ready task back to a builder with a redirect | none | Done after the finish by `code/redirect-ready`: a redirect on a task its last writer left ready (released or stopped), ready to land or with the person, unless paused or settling, staffs one whose start carries the words (note 49). Met in the third round: the redirect on ready-to-land task 3287 staffed builder 5118 at once, with no claim, and `land` was not offered meanwhile |
 | 18 | Launch a reader reliably: 4 of 10 reader sessions ended "broken launch" (exit -637202177, 6 to 27 s after start, nothing handed back), and Delivery ran each again; the cause was not looked into | new | Goals 2 and 8: agents work without stalls, within the machine's resources; would join S4, where such a rate is measured in sustained use |
 | 19 | Keep an agent from acting machine-wide: all three builders ran `dotnet build-server shutdown`, which stops every .NET build server on the machine | this repository's role text, then S10 | Done on branch `chore/build-servers-land-push` (`5af0d5b`): the builder role in [`repository-settings.json`](../repository-settings.json) now says to build and test with `--disable-build-servers` so no server outlives the builder, and no longer names the shutdown; `rebuild-checks.ts` passes the option too. If a role's denial should hold it, S10: "compiled into each maker's own permission format at launch" |
 | 20 | Show what a session did once the host is gone: the watch carries only a session's latest words, and the provider's transcripts were read by hand | partly S8 | S8: "every running session shows signs of life"; goal 6 |
-| 21 | Keep a copy's branch name apart from the branches an earlier home left: a copy's branch is `daoris/{task}-{claim}`, a fresh home restarts the record's numbers, and the set-up only creates a branch, never picks another name, so every set-up of task 304 failed on the finish's kept branch | new | Goals 8 and 11: work holds together across homes; would join S4, whose run has "a fresh home with two accounts signed in runs a first task with nothing typed but the request" |
+| 21 | Keep a copy's branch name apart from the branches an earlier home left: a copy's branch is `daoris/{task}-{claim}`, a fresh home restarts the record's numbers, and the set-up only creates a branch, never picks another name, so every set-up of task 304 failed on the finish's kept branch | none, proved in S4 | Done on 2026-12-20 by `code/copy-branch` (`57cf017`): a copy takes the first branch name no branch holds, alone or with branches under it, `daoris/{task}-{claim}`, else `.2`, `.3` and so on, and leaves the existing branches as they were. S4's first run proves it in real use |
 | 22 | Settle a task a failed set-up left behind, short of abandoning it: the stopped task stays ready and offers `claim` | partly S4, S8 | S4: "a task waiting on nothing shows as stuck with its reason"; S8: "every unfinished task is held or waits on a named thing with a time". Left: a stop releases the task to ready by design (note 49), and nothing marks one whose copy cannot be made |
 
 Recurred in the finish: 1 (registered by hand again); 3 (worked around again in the account's text, with no press);
@@ -407,23 +451,25 @@ set-up retries moved the task's revision faster than a press could name it, not 
 from the revision. Met: 12 (the press landed
 and pushed) and 17 (the redirect staffed a builder). Not met: 8 (the one fix round converged).
 
+Done in S3's close, with no run: 10, 11 and 21, and 16's code; 16's proof waits on another maker inside Daoris.
+
 ## Left to run
 
 - The piece is on main at `90f46dd`, landed by Delivery on the stand-in's `land` press and pushed by the declared
   land command, with the product's two readings on record (wide 5576 and close 5996, both on the builder's maker) and
   the other maker's reading taken outside the product. It was the first of this repository's own work landed through
-  the product. The finish's branch `daoris/304-307` and the first run's `daoris/9055-9058` and `daoris/308-5190`
-  were kept; their work is on main.
-- S3 still waits on two items of the build list. Item 11 is a fault with one maker: every reading of this run was a
-  fall-back, yet the wide readings read `fallback false` and the close ones `fallback true`; marking both the same is
-  product work a one-maker run can prove. Item 16 waits on a second maker inside Daoris: a reading avoids the author's
-  maker first, then the earlier reader's ([`ROADMAP.md`](../../ROADMAP.md)'s S3 text), where today it avoids only the
-  earlier reader's family ([note 49](49-layer-5.md#role-requirements-slice-9-built)). The next run needs both built,
-  and an account of another maker signed in and in the reader's cast, so that a reader of that maker has room. It
-  proves them when each reading is read first by the other maker, and when, with that maker out of room, both
-  readings on the builder's maker read as a fall-back.
-- Until item 21 is built, that run also needs copies that cannot meet an earlier home's branches: the kept `daoris/`
-  branches removed first.
+  the product. Its work's branches from the first run, `daoris/308-5190` and `daoris/9055-9058`, were removed in
+  [S3's close](#s3s-close-2026-12-20); the finish's `daoris/304-307` is kept for the steward to decide.
+- S3 stays open for item 16's proof alone. Its code is built by `code/reading-makers` and proved in tests with two
+  makers in the stub; the proof is a run with a second maker's account inside Daoris, planned from 2026-12-24
+  ([the dated list](../../ROADMAP.md#the-dated-list), item 1). In that run the author's maker and one other maker are
+  ready: an account of the other is signed in and in the reader's cast, so a reader of that maker has room. Its record
+  must show the wide and the close readings both run on the other maker, the wide one not marked fall-back and the
+  close one marked fall-back, since it shares the wide reader's maker. And the piece must be read by that maker's
+  reader inside the product, as one of Daoris's own readings, not by a reading taken outside it as in the three runs.
+- S4's first run, on one maker, proves items 11 and 21 in real use. For item 11, both readings run on the builder's
+  maker and both are marked fall-back. For item 21, a copy whose name a branch an earlier home left already holds
+  takes the next name, so its branch stands beside the earlier home's, which is left as it was, and the set-up goes on.
 - [D4](../decisions/D4.md)'s third point, that this repository is built outside the product's delivery, ended with
-  this landing on 2026-12-20, at `90f46dd`, as D4 records. S3 stays open for its proof's reading clauses: each reading
-  read first by another maker when one has room, and marked as a fall-back when none has.
+  this landing on 2026-12-20, at `90f46dd`, as D4 records. S3 stays open for its proof's reading clauses, each reading
+  read first by another maker when one has room and marked as a fall-back when none has; item 16's run proves both.
