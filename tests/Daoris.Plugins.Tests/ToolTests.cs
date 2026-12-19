@@ -22,6 +22,7 @@ public sealed class ToolTests : IAsyncLifetime
             "rules":{"act.own.write@1":false}}}}
         """;
     readonly Scripted driver = new(Rig.Provider);
+    static readonly Dictionary<string, string> Handed = new() { ["PATH"] = "/tools", ["USERPROFILE"] = "/profile" };
     readonly CancellationToken until = Patience.Token;
     Rig rig = null!;
     PluginService plugins = null!;
@@ -35,7 +36,7 @@ public sealed class ToolTests : IAsyncLifetime
         rig.Files.CreateFolder(FilePath.Parse("/work"));
         await rig.Files.WriteWholeAsync(FilePath.Parse("/work/daoris.json"), Encoding.UTF8.GetBytes(Manifest));
         await Save(Settings);
-        plugins = await PluginService.OpenAsync(rig.Plugins, FakeClock.Lease, rig.Clock, until);
+        plugins = await PluginService.OpenAsync(rig.Plugins, FakeClock.Lease, rig.Clock, until, new(Handed));
     }
 
     const string Settings = """
@@ -95,7 +96,7 @@ public sealed class ToolTests : IAsyncLifetime
         {
             var frame = JsonElement.Parse(await new StreamReader(io.Input).ReadToEndAsync(ct));
             input.SetResult(frame);
-            if (io.Arguments.Single() != "two words" || io.WorkingFolder.Text != "/work") return 1;
+            if (io.Arguments.Single() != "two words" || io.WorkingFolder.Text != "/work" || Handed.Any(v => io.Environment[v.Key] != v.Value)) return 1;
             var request = frame.GetProperty("request");
             await io.Output.WriteAsync(JsonSerializer.SerializeToUtf8Bytes(new { request, result = "picked" }), ct);
             return 0;

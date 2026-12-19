@@ -221,10 +221,12 @@ public sealed class CopiesTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Setup_runs_with_the_profile_folders_the_host_handed_over()
+    public async Task Setup_runs_with_the_profile_folders_the_host_handed_over_and_git_with_its_path_alone()
     {
         await Take();
         Assert.All(Handed, variable => Assert.Equal(variable.Value, setupEnvironment![variable.Key]));
+        Assert.All(runs, git => Assert.Equal(["PATH"], git.Environment.Keys.Where(Handed.ContainsKey)));
+        Assert.All(runs, git => Assert.Equal("/tools", git.Environment["PATH"]));
     }
 
     [Fact]

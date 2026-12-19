@@ -32,7 +32,7 @@ public sealed partial class LifetimeTests
     {
         var (window, id) = await TerminalSession("ask");
         var row = "terminal/" + id;
-        var payload = new { text = "tool \"cwd;eprint diagnostic;readline;exit 7\" \"目录/枝 条🌱\"", folder = "/work/other" };
+        var payload = new { text = "tool \"cwd;env USERPROFILE;eprint diagnostic;readline;exit 7\" \"目录/枝 条🌱\"", folder = "/work/other" };
         Assert.Null((await Press(window, row, "run", payload, "one")).Refusal);
         var ask = await window.Asks.ReadAsync(bound.Token);
         var card = Permission.Live(ask);
@@ -48,6 +48,7 @@ public sealed partial class LifetimeTests
         Assert.Null((await Press(window, row, "input", new { operation = "one", text = "枝" })).Refusal);
         var ended = await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row && r.State?.Key == "terminal.exited"), "session/" + id);
         Assert.Contains("枝", ended.Text);
+        Assert.Contains("/profile", ended.Text);
         Assert.DoesNotContain("other", ended.Text);
         Assert.Equal("7", ended.State!.Args!["code"]);
         Assert.Null((await Press(window, row, "run", payload, "one")).Refusal);

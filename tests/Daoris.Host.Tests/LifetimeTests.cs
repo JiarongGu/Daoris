@@ -199,7 +199,7 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
 
     HostRuntime WithDriver(TimeSpan lease) =>
         new(home, files, programs, load, [driver], policy, new(lease, FakeClock.Lease, FakeClock.Lease), clock, FakeClock.Retry)
-            { OpenStore = path => new Record(this, path), Watch = watch => watch with { Row = read =>
+            { Handed = new(new Dictionary<string, string> { ["PATH"] = "/tools", ["USERPROFILE"] = "/profile" }), OpenStore = path => new Record(this, path), Watch = watch => watch with { Row = read =>
             {
                 if (read.Message.Message.Kind == Opened && replay is { Task.IsCompleted: false } held)
                 {
