@@ -2,10 +2,10 @@
 name: file-tools
 description: you are about to edit files through the shell, a script or a bulk replacement, or to run a destructive command
 ---
-# Use the file tools, and never route around an approval
+# Use the file tools, and wait for the approval a command asks for
 
-Read, search and edit with the dedicated tools, never a script or a console redirection. Never route a command around an
-approval.
+Read, search and edit with the dedicated tools, never a script or a console redirection. When a command asks for
+approval, wait for the answer instead of sending it through a channel that does not ask.
 
 ## Why
 
