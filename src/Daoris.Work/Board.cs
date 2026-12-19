@@ -186,7 +186,7 @@ public sealed partial class Board
             DeliveryService.Cancelled => change.Text == "unsent" ? Stopped(task) with { Status = "ready" } : task,
             Released when task.Stopping && task.Status == "checking" => Stopped(task) with { Status = "ready" },
             Released => task with { Holder = null, Status = task.WaitingFor.IsEmpty ? "ready" : "waiting",
-                // Its action keeps the reason on the board and out of later fix briefs.
+                // Its action keeps the reason out of the first-start, split and analysis brief; the next holder's start still carries it.
                 Notes = change.Text is null ? task.Notes : task.Notes.Insert(0, new("service:work", change.Text, "ready")) },
             Returning => task with { Holder = null, Status = "returning", ReturnTo = change.Body, WaitingFor = [],
                 Delivery = task.Delivery == "readyToLand" ? null : task.Delivery },
