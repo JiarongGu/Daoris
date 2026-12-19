@@ -131,7 +131,7 @@
     },
     "redirect": {
       "kind": "act.redirect@1", "is": "tool",
-      "description": "For the person. Send new directions to the task's sessions and keep them for later starts. Staff a writer again with them when its last writer left the task ready, ready to land or with the person, and it is neither paused nor waiting for helpers. Include descendants if subtree is true.",
+      "description": "For the person. Send new directions to the task's sessions and keep them whole for later starts, which also carry the task's other notes within a bound. Staff a writer again with them when its last writer left the task ready, ready to land or with the person, and it is neither paused nor waiting for helpers. Include descendants if subtree is true.",
       "input": {
         "type": "object", "additionalProperties": false, "required": ["task", "text"],
         "properties": {

@@ -21,7 +21,8 @@ public sealed partial class WorkService
 
     static string Checkout(BoardItem task) => FormattableString.Invariant($"{task.Id}-{task.Claim}");
 
-    // The brief of a task's first start, also read by splits and by dependency analysis. It stays the brief and its directions.
+    // The brief of a task's first start, also read by splits and by dependency analysis: the brief, its redirections, the fix
+    // line and, in a fix, the notes. It is the prefix of every later start, which adds the other notes after it.
     public static string StartBrief(BoardItem task) => task.Brief + (task.Delivery == "fix" ? FixLine : "")
         + string.Concat(task.Notes.Reverse().Where(n => n.Action == "redirect" ||
             task.Delivery == "fix" && n.Action is null)

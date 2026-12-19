@@ -51,7 +51,7 @@ or the task against the session's stamped `place`. The window can reach every bo
 | `act.pause@1` | `task` and optional `subtree` boolean | Stop the work and hold it against new claims and edits. |
 | `act.resume@1` | `task` and optional `subtree` boolean | Lift the pause and start fresh sessions for interrupted writers whose tasks are ready. |
 | `act.stop@1` | `task` and optional `subtree` boolean | Request a stop for each selected writer and cancel pending starts, checks and landings. Release any pause. Return the affected tasks. |
-| `act.redirect@1` | `task`, `text` and optional `subtree` boolean | Offer the person's words to the selected sessions and keep them for later starts. Start a writer again for each selected task its last writer left ready, ready to land or with the person, unless paused or settling. Return the affected tasks. |
+| `act.redirect@1` | `task`, `text` and optional `subtree` boolean | Offer the person's words to the selected sessions and keep them whole for later starts, which also carry the task's other notes within a bound. Start a writer again for each selected task its last writer left ready, ready to land or with the person, unless paused or settling. Return the affected tasks. |
 
 On `status`, `note`, `split` and `wait`, writers and helpers can omit `task` for their own claim.
 `status({})` therefore finds the task even when another one has the same brief.
@@ -69,8 +69,10 @@ even if Work replays the writer's end before taking the note.
   waits submits nothing and releases the task with a `service:work` note saying why. A writer
   whose session ends any other way, unless the person stopped the task, releases it with a note
   saying nothing was submitted and any commits stay in the checkout. The note's action `ready`
-  keeps it on the board and out of the brief that splits and dependency analysis read, but the next
-  holder's start carries it. Wait for the last helper before
+  keeps it on the board and out of the brief that splits and dependency analysis read. The next
+  holder's start carries it like any other note with words, within the bound: past 8000 characters
+  of newer notes it is left out and only counted. It is not always carried, as a redirection is,
+  because a reason that old is history, not a direction. Wait for the last helper before
   submitting the branch. Keep the copy through fixes. Only a proven landing or abandonment
   makes a used writer copy `returning`. A retrospective returns its detached copy on handoff
   or abandonment. Copies' first acceptance suffices even with cleanup pending.
