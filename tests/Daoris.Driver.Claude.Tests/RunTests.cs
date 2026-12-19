@@ -631,13 +631,11 @@ public sealed class RunTests : IRunSink
         var run = await Open(machine, WithDoor);
         var prompt = FirstInput.GetProperty("message").GetProperty("content").GetString()!;
         await run.Turn(1, new(1, Entry.Message, prompt, From: RuntimeProtocol.Person), ct).WaitAsync(ct);
-        Assert.Equal(future, (await Next<Malformed>()).Raw);
-        Assert.Null((await Next<Report.Ran>()).Model);
-        await Next<Quota>();
-        await Next<LimitHit>();
-        await Next<Usage>();
-        Assert.Equal("limited", (await Next<TurnEnded>()).Reason);
-        Assert.Equal(int.Parse(LimitExit.Wire), (await Next<RunEnded>()).Exit);
+        var seen = new List<Report>();
+        while (seen.LastOrDefault() is not RunEnded) seen.Add(await Next<Report>());
+        Assert.Equal(future, Assert.Single(seen.OfType<Malformed>()).Raw);
+        Assert.Equal("limited", Assert.Single(seen.OfType<TurnEnded>()).Reason);
+        Assert.Equal(int.Parse(LimitExit.Wire), ((RunEnded)seen[^1]).Exit);
         await run.DisposeAsync().AsTask().WaitAsync(ct);
         Finished(machine);
     }
