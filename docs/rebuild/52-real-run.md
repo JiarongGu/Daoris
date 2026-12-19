@@ -5,7 +5,9 @@ plain words to a landing with a passing review, run by Daoris. A stand-in for th
 the [console seat](51-surface.md#3-console) and counted every command it gave. It follows the
 window run of [note 48](48-first-use.md) and the first real run that left differences 1, 2, 9, 10
 and 11 to fix. This run used build `3410e2f`, which carries those fixes. The fixes for this
-run's own differences 1 and 2 came after it, in the change that added this note.
+run's own differences 1 and 2 came after it, in the change that added this note. A
+[second run](#the-second-run) on build `7e8e767`, which carries them, landed with the six
+step-ins and nothing more.
 
 ## Set-up
 
@@ -150,8 +152,80 @@ roles (no doors written), the open, the claim and the quit, plus the check.
 5. The reader passed without using a tool. It judged the patch and the unit outcome in its brief,
    which is what the brief asks for, but it never opened the proof.
 
+## The second run
+
+The run was repeated on build `7e8e767` (main), which carries the fixes for differences 1 and 2.
+It used a different change. The stand-in again wrote no doors and did not tell the builder how
+to submit. **It landed with the six step-ins: the account, the roles, the open, the claim, the
+check and the quit.**
+
+### Set-up
+
+- As the first run: the Host's Debug output, built after `7e8e767`, was copied to
+  `_fixtures/real-run-54/app`. It used a fresh home there, `DOTNET_ENVIRONMENT=Production`, the
+  console seat and the same relay and send helpers.
+- The same account `ultra` with the same home and tool path. Builder and reader were cast
+  `claude . sonnet . medium`, pinned to `ultra`, with no `doors` in any file.
+- A fresh `tally` holding `sum` and its test (head `68464ff`), `land.mjs` and a committed
+  `daoris.json` with `unit` (`node test.mjs`), `review` (role `reader`, one reading) and
+  `delivery.land` `node land.mjs` with `autoLand` true. `land.mjs` checks the candidate's tree,
+  the line's head, that the line is checked out and that the checkout is clean, then
+  fast-forwards it.
+- The request: "Please add a function to tally that gives the largest number in a list, and null
+  for an empty list. Cover it in the test."
+
+### Result
+
+- Task 121 was claimed once. Builder session 176 read the files, added `max(numbers)` and three
+  assertions, ran the test and committed `fcf9578`. It looked up `hand_back` with the tool search,
+  then called it with a summary of the finished change. It never called `status`. The run closed
+  with exit 0. It handed back a finished change, not a question and not a report of being stuck,
+  so this run did not show what Daoris does with either.
+- That `hand_back` submitted the branch. Unit passed on `fcf9578` (`tally: ok`). Reader session
+  567 (`claude-sonnet-5-5`) passed it in one reading, with one finding that did not block: spreading
+  a very large list into `Math.max` can throw a `RangeError`. `tally`'s main moved
+  `68464ff -> fcf9578` by `node land.mjs`, with proof by ancestry. The task reads Done with
+  outcome landed and no notes. The copy and the task branch were returned.
+- About 33 seconds passed from the claim to the moved line. The builder used one turn: 10 input
+  and 648 output tokens, 0.107 USD reported by the provider.
+- No row in either session read "Unreadable provider response". The reader read `handedBack true`,
+  `unclean false`, `exit 1`, as in the first run.
+
+### Step-ins
+
+The stand-in gave 15 commands. Nine were reads: `status`, two settings reads (for the hash and
+revision), `open settings` (to read the inspect's result), `requirements`, the builder preview,
+`open home` and `evidence` for both sessions. These six changed something:
+
+| # | Command | Why it was needed |
+|---|---|---|
+| 3 | `press settings write` (machine, `accounts.claude: [ultra]`) | Add the account. It saved on the first try. |
+| 4 | `press accounts inspect` | Check it. It read Signed in, Ready, the expiry and 13 models. |
+| 7 | `press settings write` (roles builder and reader) | Cast both roles. No doors were written. |
+| 10 | `press home open` (task 121) | Open the task with the request in plain words. |
+| 11 | `press task/121 claim` | Staff it (session 176). Nothing else was needed until the landing. |
+| 15 | `quit` | Close the seat. The host drained and exited 0, and no process of the run was left. |
+
+### Matched the first run
+
+- The console, the settings writes, the preview's origins, `requirements` (head `68464ff` with
+  `unit` and `review`) and the landing behaved as in the first run and as notes 49 and 51 say.
+- No repository registration was needed. Every builder brief ended with the submission text,
+  now "commit in this checkout, then call hand_back with a short summary".
+- Differences 3, 4 and 5 held unchanged. The same-maker review again read `fallback false` and
+  `singleFamily false`. The reader's usage row again had no input, output or cost. The reader again
+  passed without a tool use besides `hand_back`, judging the patch and the unit outcome in its brief.
+
+### Differed from the first run
+
+1. With no doors in any file, the builder preview showed `doors hand_back . status`, each
+   `allow` with no file as its source. Difference 1's fix held.
+2. One builder and one claim were enough. `hand_back` alone submitted, with no `status` call, no
+   redirect and no abandon. Difference 2's fix held.
+3. The builder named the function `max` where the request said "the largest number". The reader
+   accepted the name.
+
 ## Left to run
 
-- Repeat this run on a build with the fixes for differences 1 and 2, without the redirect. Count
-  the step-ins again against the six above.
 - Run the other-family review when a Codex account is ready.
+- Differences 3, 4 and 5 remain open.
