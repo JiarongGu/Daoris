@@ -210,9 +210,9 @@
         "tests/Daoris.Driver.Claude.Tests/"
       ],
       "ceiling": {
-        "production": 992,
-        "tests": 1632,
-        "ratio": 1.65
+        "production": 995,
+        "tests": 1653,
+        "ratio": 1.67
       }
     },
     {
@@ -228,9 +228,9 @@
         "tests/Daoris.Driver.Codex.Tests/"
       ],
       "ceiling": {
-        "production": 1206,
-        "tests": 1822,
-        "ratio": 1.52
+        "production": 1222,
+        "tests": 1872,
+        "ratio": 1.54
       }
     },
     {
@@ -266,8 +266,8 @@
       ],
       "ceiling": {
         "production": 1698,
-        "tests": 1083,
-        "ratio": 0.64
+        "tests": 1088,
+        "ratio": 0.65
       }
     },
     {
