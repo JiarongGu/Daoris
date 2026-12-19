@@ -13,10 +13,9 @@ branch and worktree, end to end). The unit is a feature a person can see working
    pre-mortem beside it, verify its findings, and put them in the brief.
 2. **Reserve the decision number** if the work needs one: the next above main and every open branch's.
 3. **Name the files a branch in flight holds.** Two features needing one file go one after the other.
-4. **Branch from main's tip.** The builder rebases on main at the start and again before it hands back, never merges,
-   and reruns its touched tests after that last rebase. A rebased branch keeps its history in order (the tests before
-   the change) and every commit as the builder wrote it; a merge adds a commit with a default message that lacks the
-   trailers the builder's commits carry.
+4. **Branch from main's tip.** Before it hands back, the builder rebases on main, never merges, and reruns its touched
+   tests after that last rebase. The branch stays linear and holds only the builder's own commits, so whatever the
+   repository checks on commits sees each one on its own; a merge brings in a commit no builder wrote.
 5. **Run a few builders at once**, as many as the machine holds. Never brief one to generate load or to time a long run.
 6. **Every wait and background run has a deadline**, a loop that ends on its outcome, never `tail -f | grep`. A builder
    stopped by hand never shut its own build servers down: stop what it left, and only that.
