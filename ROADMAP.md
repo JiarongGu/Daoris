@@ -42,7 +42,7 @@ that every step is built. [The document router](docs/README.md) names the contra
 | 7. Safety, and the rest | The gate judges every act by the person's cells and keeps its history. Each maker is launched held tighter than direct use: Claude Code without the person's setting sources, Codex refused when the person's home holds an allow rule | S5, then [S10](#s10-the-drivers-second-pass) |
 | 8. Steady for a long time | Admission by measured load, recovery from the record, a move at a provider's limit. A restart fails the leased sessions, which are the ones Work starts | S4, S7, [S8](#s8-the-watch) |
 | 9. Pulled back | A session can be stopped and redirected. Nothing shows what shaped an agent or lets a line of it be struck | [S2](#s2-the-documents-tell-the-truth)'s marks of whose each line is, then S9 |
-| 10. Any project | A declaration per repository, plug-ins, and the map across repositories. A repository is registered by a settings file written by hand | S6, [S11](#s11-as-real-use-asks)d |
+| 10. Any project | A declaration per repository, plug-ins, and the map across repositories. A repository is registered by a settings file written by hand | S4's registration, S6, [S11](#s11-as-real-use-asks)d |
 | 11. Holds together over months | Decisions, their index and the record. A build that changes the record's shape starts it fresh (D2) | S2, S3, S11g |
 
 ## The order by goal
@@ -58,10 +58,10 @@ has passed, and from S3 each step's own work goes through Daoris. S2 runs beside
   its contract changes a third time after a layer outside was built on it), which never fired while the kernel took
   181 commits from 2026-12-11 to 2026-12-17 as each outer layer reached back into it. The stop rule's other trigger
   stays: when main stays red four hours, work stops until it is green.
-- **The rule for fixes** (the steward's rule). Before real use a finding is fixed only if it can lose work, run two agents in one place, or
-  break a limit the person set. A round of fixes is capped before it starts; one that will not converge becomes one
-  small design. A sentence confirmed false, or a fault met in real use, is fixed all the same: the rule stops
-  speculative rounds, not corrections.
+- **The rule for fixes** (the steward's rule). Before real use a finding is fixed only if it can lose work, run two
+  agents in one place, or break a limit the person set. A round of fixes is capped before it starts; one that will not
+  converge becomes one small design. A sentence confirmed false, or a fault met in real use, is fixed all the same: the
+  rule stops speculative rounds, not corrections.
 - **"Until it runs end to end" has an end.** It ends when the sentence that ends the surface layer (layer 6) is met in
   full: on a real repository, a person at the window signs an account in, asks in their own words, a real agent builds, the checks and
   a reader of another maker pass, it lands, and that person saw and answered everything through the window. The new
@@ -156,8 +156,8 @@ under a role with an "ask" cell until S10 compiles the person's rules into each 
   untouched, by a new writer in the kept copy; a replay of the recorded lines plus one made-up message kind breaks no
   turn; a builder whose turn ended with nothing handed back gets one word, then its holder is asked, with nobody
   watching; a task waiting on nothing shows as stuck with its reason in one line; a fresh home with two accounts of one
-  maker signed in runs a first task with nothing typed but the request. The same run proves note 55's items 11 and 21
-  in real use.
+  maker signed in runs a first task with nothing typed but the request. Note 55's items 11 and 21 are proved in real
+  use by S4's first run, the one that carries the pieces.
 
 ### S5. What a role starts from, and the reviewer's ground
 

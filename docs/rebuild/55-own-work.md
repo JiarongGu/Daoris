@@ -369,7 +369,7 @@ two makers in the stub, its real proof waiting for a second maker's account insi
 ([the dated list](../../ROADMAP.md#the-dated-list), from 2026-12-24); build item 21, then remove a kept `daoris/`
 branch only where `git cherry main <branch>` shows every commit on main; and the small things as one branch.
 `AGENTS.md`'s landing line stays: it is still true, since Delivery runs the same land tool, and it changes when the
-product registers a repository itself (item 1, S6). The answers went in as three branches. Each was built by a builder
+product registers a repository itself (item 1, S4's piece 4). The answers went in as three branches. Each was built by a builder
 started outside Daoris, read by a Claude reader and a DeepSeek reader, given one fix pass and landed by the land tool
 with `--push`. The verdicts are the first readings'.
 
@@ -401,9 +401,9 @@ with `--push`. The verdicts are the first readings'.
 ### Branches removed
 
 The first run's `daoris/308-5190` and `daoris/9055-9058` were removed: `git cherry main` marks every commit of each
-`-`. The finish's `daoris/304-307` is kept: `git cherry` marks `e99d8cd` and `51a5cfd` `+`, since their content
-reached main as the conflict-resolved cherry-picks `fa31c48` and `9115436`, which it does not match. Its removal is
-the steward's to decide.
+`-`. The finish's `daoris/304-307` was kept then: `git cherry` marks `e99d8cd` and `51a5cfd` `+`, since their content
+reached main as the conflict-resolved cherry-picks `fa31c48` and `9115436`, which it does not match. Its removal was
+the steward's to decide; it was deleted on 2026-12-20 (see [Left to run](#left-to-run)).
 
 ### No run
 
@@ -418,28 +418,28 @@ the goal it serves, in other words. "New" means no step holds it.
 
 | # | What the product could not do | Step | The step's words / the goal served |
 |---|---|---|---|
-| 1 | Register a repository from Settings or the console | S6 | "A standing role at the door takes the person's words, finds or registers the repository" |
+| 1 | Register a repository from Settings or the console | S4 ([note 56](56-sustained-use.md#f-a-repository-registered-piece-4)), S6 | S4 (piece 4): a repository is registered from Settings or the console, and `open` takes its folder and branch from the registration; S6: "A standing role at the door takes the person's words, finds or registers the repository" |
 | 2 | Run declared programs with the user's profile | none | Fixed in the first run ([D41](../decisions/D41.md), `0ece9b1`) |
 | 3 | Start an agent with what its tools need | S5 | "the person's environment (the host's own plus and minus names, with the record keeping the names and never the values)" |
-| 4 | Answer `claim` in time while a slow copy set-up runs | new | Goals 6 and 8: a press should answer for what it did, and nothing should stall unseen; would join S4 |
+| 4 | Answer `claim` in time while a slow copy set-up runs | S4 ([note 56](56-sustained-use.md#d-work-staffs-what-becomes-ready-piece-3)) | S4 (piece 3): `claim` answers at the staffing commit, as `open` and `redirect` do. Goals 6 and 8: a press should answer for what it did, and nothing should stall unseen |
 | 5 | Say why a set-up failed, and stop retrying it | S4 ([note 56](56-sustained-use.md#c-the-bound-piece-2)), S8 | S4 (piece 2): one count per task of three confirmed failures, a set-up refused among them, after which the task is stuck, and a failed set-up keeps the last 40 lines of both streams, its step and its command; S8: "every unfinished task is held or waits on a named thing with a time". ROADMAP's earlier words, a stop after two failed sessions without a new commit, were replaced by it |
 | 6 | Show a task's history as evidence | new | Goal 6: when the person looks, they can see what is going on; would join S7 or S6 |
-| 7 | Take one version for a steer | new | Goal 6; would join S4 beside "whoever holds a task may pause, stop and redirect what it split" |
-| 8 | Converge a review round, or carry an abandoned task's work on | partly S6 | S6: "After three failed tries a senior agent looks before anything is abandoned"; the rule for fixes: "one that will not converge becomes one small design". Left: nobody makes the design, and nothing offers to continue a task |
+| 7 | Take one version for a steer | S4, watched in the runs ([note 56](56-sustained-use.md#b-the-pieces-in-order)) | Goal 6: not built as a piece; fixed if it recurs in S4's runs, beside "whoever holds a task may pause, stop and redirect what it split" |
+| 8 | Converge a review round, or carry an abandoned task's work on | S4 ([note 56](56-sustained-use.md#c-the-bound-piece-2)), partly S6 | S4 (piece 2): at the review limit Delivery answers blocked, never abandoned, and the task is stuck; S6: "After three failed tries a senior agent looks before anything is abandoned"; the rule for fixes: "one that will not converge becomes one small design". Left: nobody makes the design, and nothing offers to continue a task |
 | 9 | Keep a passing reading's text on the task | partly S5, S6 | S5: "every review and design is headed with its list"; S6: "how it was verified and by which makers". Left: a pass writes no note |
 | 10 | Prove the checks itself | none | Done on 2026-12-20 by `chore/s3-small` (`cd8179a`), with no product code (D3): this repository's declared `checks` pass `--recheck`, so Delivery's proof runs the checks in its own copy and no longer reuses the builder's receipt |
 | 11 | Mark a same-maker reading | S3, proved in S4 | Done on 2026-12-20 by `code/reading-makers` (`1426b48`): with one maker, both readings run on it and both are marked fall-back. S4's first run, on one maker, proves it in real use |
 | 12 | Land on the person's press with `autoLand` false, and name the hold at the console | none | Done before the finish by `code/land-on-press`, and met in the third round: the stand-in's press landed the piece with `autoLand` false, and the declared `--push` pushed main |
 | 13 | Hold an agent to its role's standing text | partly S9, S10 | S9: "Every standing text has a name and can be traced to the sessions that loaded it"; S10: "the person's one list of rules (D11's ruler, changed) is compiled into each maker's own permission format at launch". Left: under D39 only a permission rule holds |
 | 14 | Let a reader run the tests, the build or Git | S11b | "a reader may run the result in a copy that is thrown away" |
-| 15 | Return its copies when the host quits | new | Goal 8; would join S4, whose run ends the host "in the middle of a build", or S8 |
+| 15 | Return its copies when the host quits | S4, watched in the runs ([note 56](56-sustained-use.md#b-the-pieces-in-order)) | Goal 8: not built as a piece; fixed if it recurs in S4's runs, one of which ends the host "in the middle of a build" |
 | 16 | Read with another maker, where same-maker readings passed what the other maker failed | S3 and the dated list | Code built on 2026-12-20 by `code/reading-makers` (`1426b48`) and proved in tests with two makers in the stub: S3's "A reading avoids the author's maker first, then the earlier reader's". Its proof waits on another maker's account inside Daoris ([the dated list](../../ROADMAP.md#the-dated-list), item 1; what it must show is under [Left to run](#left-to-run)) |
 | 17 | Send a ready task back to a builder with a redirect | none | Done after the finish by `code/redirect-ready`: a redirect on a task its last writer left ready (released or stopped), ready to land or with the person, unless paused or settling, staffs one whose start carries the words (note 49). Met in the third round: the redirect on ready-to-land task 3287 staffed builder 5118 at once, with no claim, and `land` was not offered meanwhile |
-| 18 | Launch a reader reliably: 4 of 10 reader sessions ended "broken launch" (exit -637202177, 6 to 27 s after start, nothing handed back), and Delivery ran each again; the cause was not looked into | new | Goals 2 and 8: agents work without stalls, within the machine's resources; would join S4, where such a rate is measured in sustained use |
+| 18 | Launch a reader reliably: 4 of 10 reader sessions ended "broken launch" (exit -637202177, 6 to 27 s after start, nothing handed back), and Delivery ran each again; the cause was not looked into | S4, watched in the runs ([note 56](56-sustained-use.md#b-the-pieces-in-order)) | Goals 2 and 8: agents work without stalls, within the machine's resources; each broken launch's last lines and exit code are recorded in S4's runs, and the cause is looked into the first time |
 | 19 | Keep an agent from acting machine-wide: all three builders ran `dotnet build-server shutdown`, which stops every .NET build server on the machine | this repository's role text, then S10 | Done on branch `chore/build-servers-land-push` (`5af0d5b`): the builder role in [`repository-settings.json`](../repository-settings.json) now says to build and test with `--disable-build-servers` so no server outlives the builder, and no longer names the shutdown; `rebuild-checks.ts` passes the option too. If a role's denial should hold it, S10: "compiled into each maker's own permission format at launch" |
 | 20 | Show what a session did once the host is gone: the watch carries only a session's latest words, and the provider's transcripts were read by hand | partly S8 | S8: "every running session shows signs of life"; goal 6 |
 | 21 | Keep a copy's branch name apart from the branches an earlier home left: a copy's branch is `daoris/{task}-{claim}`, a fresh home restarts the record's numbers, and the set-up only creates a branch, never picks another name, so every set-up of task 304 failed on the finish's kept branch | none, proved in S4 | Done on 2026-12-20 by `code/copy-branch` (`57cf017`): a copy takes the first branch name no branch holds, alone or with branches under it, `daoris/{task}-{claim}`, else `.2`, `.3` and so on, and leaves the existing branches as they were. S4's first run proves it in real use |
-| 22 | Settle a task a failed set-up left behind, short of abandoning it: the stopped task stays ready and offers `claim` | partly S4, S8 | S4: "a task waiting on nothing shows as stuck with its reason"; S8: "every unfinished task is held or waits on a named thing with a time". Left: a stop releases the task to ready by design (note 49), and nothing marks one whose copy cannot be made |
+| 22 | Settle a task a failed set-up left behind, short of abandoning it: the stopped task stays ready and offers `claim` | S4 ([note 56](56-sustained-use.md#c-the-bound-piece-2)), S8 | S4 (piece 2): a stuck task has one reason, shown in one line, and keeps a used copy; S8: "every unfinished task is held or waits on a named thing with a time". A stop still releases the task to ready by design (note 49) |
 
 Recurred in the finish: 1 (registered by hand again); 3 (worked around again in the account's text, with no press);
 9, widened (wide 2221's pass of `f7462da` left the task when its candidate was replaced, and was recovered only from
@@ -472,8 +472,8 @@ Done in S3's close, with no run: 10, 11 and 21, and 16's code; 16's proof waits 
   the product. Its work's branches from the first run, `daoris/308-5190` and `daoris/9055-9058`, were removed in
   [S3's close](#s3s-close-2026-12-20). The finish's `daoris/304-307` was kept there for the steward to decide, and
   was deleted on 2026-12-20 before S4's first piece, its work being on main at `90f46dd`; its facts at `4cd76d0` stay
-  above (the first run's item 12 and item 10). S4's first run makes a branch of that name again at main before its first
-  open, for item 21's proof (below).
+  above (step 12 of the first run, and item 10 of the differed list). S4's first run made a branch of that name again
+  at main, before its first open, for item 21's proof (below).
 - S3 stays open for item 16's proof alone. Its code is built by `code/reading-makers` and proved in tests with two
   makers in the stub; the proof is a run with a second maker's account inside Daoris, planned from 2026-12-24
   ([the dated list](../../ROADMAP.md#the-dated-list), item 1). That run carries a new piece, which Delivery lands with

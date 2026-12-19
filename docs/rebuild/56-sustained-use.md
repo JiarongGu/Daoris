@@ -16,7 +16,7 @@ at the review limit is blocked, never abandoned. The cheap goal check, which not
 8).
 
 - **One maker.** S4's proof runs on one maker until a second maker's account is inside Daoris. Its readings are marked
-  fall-back (item 11), and so are its notes and `ROADMAP.md`'s words. ROADMAP's proof clause "a fresh home with two
+  fall-back (item 11), and this note and `ROADMAP.md` say so. ROADMAP's proof clause "a fresh home with two
   accounts signed in" means two accounts of one maker until then. Another maker's reading is the dated list's, not S4's.
 - **An unknown tool.** A tool the table does not know is classed "other". Under a role with an "ask" cell it still
   skips the gate: only a door is always decided, and any other class takes the card's catch, unseen by default
@@ -24,10 +24,12 @@ at the review limit is blocked, never abandoned. The cheap goal check, which not
   person's rules into each maker's own permissions. Piece 9 records the gap and does not claim it away.
 - **The rule for fixes.** `ROADMAP.md`'s rule for fixes (what binds every step) is the steward's rule. It is marked so.
 
-Why this scope: each held item is a place where the run stopped for a person in notes 52 and 55 and where nobody
-saw the stop. The items left out do not stop a run: 2 and 12 are done, 3 is S5's, 6 is S7's or S6's, 9 is S5's or
-S6's, 10, 11, 16, 19 and 21 are done (16's proof is the dated list's), and 13, 14 and 20 are S9 or S10's, S11b's and
-S8's.
+Why this scope: items 1, 4, 5, 8 and 22 are places where a run in notes 52 and 55 waited for a person, and the
+board did not say why. Item 7 refused a pause twice in the first run. Items 15 and 18 stopped nothing (copies were
+removed by hand after a quit, and Delivery ran each broken launch again), but their rates are what sustained use
+measures, so S4 watches them. The items left out have these homes: 2, 10, 12, 17 and 19 are done, 11 and 21 are done
+and proved in S4's first run, 16 is done in code and its proof is the dated list's, 3 is S5's, 6 is S6's or S7's, 9 is
+S5's or S6's, 13 is S9's or S10's, 14 is S11b's, and 20 is S8's.
 
 ## B. The pieces, in order
 
@@ -55,10 +57,11 @@ change no run's course.
 
 Three items are watched in the runs, not built as pieces, and each piece's run counts them:
 
-- **Item 7, one version for a steer.** Fix it if it recurs. The one met in note 55 was a first pause refused because
-  set-up retries moved the revision, which the bound (C) removes at its source.
-- **Item 15, copies left at quit.** Fix it if it recurs. Fourteen and ten copies were left in the finish and third
-  round, and removed by hand.
+- **Item 7, one version for a steer.** The row's version differed from the task's revision, and two pauses were refused
+  in the first run. In the third round a first pause was refused because set-up retries moved the revision, which is
+  related, not the same; the bound (C) lessens it. It is fixed if it recurs in S4's runs.
+- **Item 15, copies left at quit.** Fourteen and ten copies were left in the finish and third round, and removed by
+  hand. It is fixed if it recurs in S4's runs.
 - **Item 18, broken reader launches.** Each one's last lines and its exit code are recorded. The cause is looked into
   the first time it is met in S4. Four of ten in the first run, one of five in the third.
 
@@ -78,14 +81,13 @@ Progress resets the count: an accepted submission, a split, a resolved wait, a r
 Not counted: Daoris's own uncertain failures (a lost answer, a timeout), and a close caused by a restart (E; the
 close carries that cause on `session.closed`). An uncertain failure says nothing of the task.
 
-*Why one count, not two.* Orca counts one. A failing set-up and a failing agent both mean the task gets nowhere, and
-two counts give two ways to retry for ever (twice three tries each). Rejected: a count of sessions without a new commit, as
-ROADMAP's S4 said ("stops after two failed sessions without a new commit"), since it counts no set-up at all, and
-note 55's third round retried one about 90 times.
+*Why one count, not two.* Orca counts one. A failing set-up and a failing agent both mean the task gets nowhere.
+Rejected: a count of sessions without a new commit, as ROADMAP's S4 said ("stops after two failed sessions without a
+new commit"), since it counts no set-up at all, and note 55's third round retried one about 90 times.
 
-*Why "accepted submission", not "new commit".* Note 52's step-in 21 was a writer that committed and then waited. A
-new commit would not have counted it as progress, and it was. An accepted submission is the fact the board already
-holds.
+*Why "accepted submission", not "new commit".* Note 52's step-in 21 was a writer that made a new commit, got nowhere
+and waited with no hand-back. "Without a new commit" would never call it failed. Only an accepted submission is
+progress, and it is the fact the board already holds.
 
 **The gap between tries grows.** The due time is a recorded fact, and recovery honours it. Today recovery sends every
 owed call at once ([`Recovery.cs`](../../src/Daoris.Work/Recovery.cs):33-34), the backoff is a fixed 100 ms
@@ -99,13 +101,16 @@ and names any copy or branch left behind. Today
 lost `dotnet restore`'s error that way.
 
 **A stuck task has one reason and keeps a used copy** (item 22). A stop released the task to ready, and it offered
-`claim` again with nothing to say why. A stuck task is not ready, and the board shows its reason in one line. Its exits
-are in decision I.
+`claim` again with nothing to say why. A stuck task is not ready, and the board shows its reason in one line. "Used" means
+the copy holds the task's work so far: its commits and its files as the last writer left them. The copy is kept
+because that work is in it, and the exits in decision I (a redirect, or a claim by the person) go on from it, not from
+a new copy. Rejected: removing the copy when the task is stuck, which loses the work the person is to judge. Its
+exits are in decision I.
 
 **At the review limit Delivery answers blocked, not abandoned**
 ([`Requirements.cs`](../../src/Daoris.Delivery/Requirements.cs):113-114), and the task is stuck (item 8). Abandoning is
-someone's choice: in note 55's first run three tries abandoned a task whose work was sound, and going on needed a new
-task. Rejected: abandoning at the limit, since the work stays on a branch with nobody to say it is there.
+someone's choice: in note 55's first run three tries abandoned a task, the work stayed on a branch, and going on
+needed a new task. Rejected: abandoning at the limit, since it makes that choice for the person.
 
 ## D. Work staffs what becomes ready (piece 3)
 
@@ -145,7 +150,7 @@ hand in all three runs. `open` takes the folder and branch from the registration
 folder and `mainLine` ([`Extensions.cs`](../../src/Daoris.Configuration/Extensions.cs):70-74).
 
 Why: the first thing a fresh home needs is a registered repository, and S4's proof types nothing but the request.
-`AGENTS.md`'s landing line changes with this piece, as note 55 says.
+`AGENTS.md`'s landing line changes with this piece, as [note 55](55-own-work.md#three-branches) says.
 
 ## G. Starter roles (piece 5)
 
@@ -153,8 +158,8 @@ Starter roles ship as templates: a lead, a builder and a reviewer, each with ins
 accounts. The person's own settings win. The lead may split and wait. Today a role gets only `hand_back` and `status`
 ([`BuiltIn.json`](../../src/Daoris.Configuration/BuiltIn.json):3-15), so no starter role could split.
 
-Why templates, not built-ins: a built-in is one way for every repository, which D3 forbids, and a template is a
-start the person changes. With one maker's accounts the cast is of that maker, and the readings are fall-back (A).
+Why templates, not built-ins: a built-in is one fixed way for every repository, and a template is a start the person
+changes. With one maker's accounts the cast is of that maker, and the readings are fall-back (A).
 
 ## H. A quiet writer (piece 6)
 
@@ -220,5 +225,7 @@ One real run, after the ten pieces, with nobody claiming. It is on one maker (A)
 - a replay of the recorded lines plus one made-up message kind breaks no turn;
 - a builder whose turn ended with nothing handed back gets one word, then its holder is asked, with nobody watching;
 - a task waiting on nothing shows as stuck with its reason in one line;
-- a fresh home with two accounts of one maker signed in runs a first task with nothing typed but the request;
-- the run also proves items 11 and 21 in real use, as note 55's Left to run says.
+- a fresh home with two accounts of one maker signed in runs a first task with nothing typed but the request.
+
+Items 11 and 21 are proved in real use by S4's first run, the one that carries these pieces, as note 55's Left to run
+says. That run made the branch `daoris/304-307` again at main before its first open.
