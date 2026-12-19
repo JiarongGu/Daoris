@@ -2,10 +2,11 @@
 
 Daoris is where AI agents from many makers work for one person, and work together, on any of that person's projects (its
 purpose: `docs/purpose.md`). This repository is the product. Agents of more than one maker develop it, started outside
-Daoris; the rebuilt product has carried real changes on scratch repositories only (note 52). It was rebuilt as an Agent
-OS from the core out, layer by layer (D4, D20, D21): `Daoris.Rebuild.slnx` holds the layers built so far and the
-doctrine command, and the last layer, the surface, ends with the run `ROADMAP.md` names. `canon/` holds the entries the
-doctrine command installs.
+Daoris. Daoris has carried real changes only on scratch repositories: headless in M1.5 (note 10, a copy of this
+repository, built by Claude and read by Codex, with no window and no person) and through the console (note 52). It is
+being rebuilt as an Agent OS from the core out, layer by layer (D4, D20, D21): `Daoris.Rebuild.slnx` holds the layers
+built so far and the doctrine command, and the last layer, the surface, ends with the run `ROADMAP.md` names.
+`src/Daoris.Doctrine/` is the doctrine command and holds its checks; `canon/` holds the entries it installs.
 
 Every change keeps these:
 
@@ -75,14 +76,16 @@ Declared in `daoris.json`; look here before searching.
   `node tools/rebuild-checks.ts`. Add `--e2e` for window tests or `--all` at a layer's end.
   Checks include `daoris check` and run serially. Checks and fast-forward lands reuse green receipts for the same
   tree, base and tool version unless given `--recheck`.
-- The doctrine command is `daoris` (`src/Daoris.Doctrine`, C#; D6, D39). After a change to `canon/` or `daoris.json`,
-  build, then `dotnet src/Daoris.Doctrine/bin/Debug/net10.0/daoris.dll apply` and commit what it writes. The block
-  above, `.claude/skills/` and `daoris.lock` are written by it, never by hand.
+- The doctrine command is `daoris` (`src/Daoris.Doctrine`, C#; D6, D39). It writes no rules: it installs the help
+  entries (`.claude/skills/` and the block's "Read when") and runs its checks as `daoris check`, which the check this
+  repository registers in `daoris.json` runs. After a change to `canon/` or `daoris.json`, build, then
+  `dotnet src/Daoris.Doctrine/bin/Debug/net10.0/daoris.dll apply` and commit what it writes. The block above,
+  `.claude/skills/` and `daoris.lock` are written by it, never by hand.
 - Land with `node tools/land.ts <branch> --push` from the main checkout, after the two reviews; nothing else lands on main.
 - A unit's ceilings and test ratio in `tools/units.json` (tests grow with the code, never faster) prompt the
   one-way-per-job question and stop nothing (`docs/rebuild/00-loop-kit.md`). A slice that passes one sets it at the
   measured numbers in a commit of its own naming the job that grew and why no existing piece could do it, never by
-  cutting lines or working code to fit.
+  joining lines, trimming comments or cutting working code to fit.
 - No private names in tracked files or commit messages: machine paths, private repository, employer or customer names,
   credentials. `daoris check names` and the land tool look for them; report a committed leak at once (`leak-repair`).
 - Project facts live in the repository, never in an assistant's global memory. `local/` (ignored) holds private context
