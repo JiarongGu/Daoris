@@ -716,13 +716,18 @@ public sealed class BoardTests : IAsyncLifetime
     public async Task An_old_redirection_survives_a_later_start_after_more_than_the_bound_of_newer_notes()
     {
         var task = await Open();
-        await Failed(task);
+        // The redirection comes while the writer holds the task: on a ready task it would restart a writer itself.
+        var holder = await Staff(task, "one");
         await Ask("redirect", new { task, text = "old direction" });
+        await Take(runtime, Say);
         await Ask("note", new { task, text = new string('o', 30_000) });
         await Ask("note", new { task, text = "newest" });
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(holder, null, "failed").ToMessage());
+        await Unheld(task, "ready");
         var head = await Later(task);
         Assert.StartsWith(Brief + Of("old direction"), head);
-        Assert.EndsWith(Of("newest"), head);
+        Assert.Contains(Of("newest"), head);
+        Assert.DoesNotContain(new string('o', 20_000), head);
         Assert.Equal(1, head.Split("old direction").Length - 1);
     }
 
@@ -1561,7 +1566,8 @@ public sealed class BoardTests : IAsyncLifetime
         else await runtime.SendAdmittedAsync(new SessionFact.Closed(holder, null, "failed").ToMessage());
         await Unheld(task, "ready");
         await Ask("redirect", new { task, text = "more" });
-        await StartIn("used", Brief + "\n\n[person]\nmore");
+        // A failed writer's release note rides the later start; a stop leaves none.
+        await StartIn("used", Brief + "\n\n[person]\nmore", later: !stop);
     }
 
     [Fact]
