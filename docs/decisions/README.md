@@ -18,41 +18,41 @@ read it before relying on the decision.
 | Decision | State | Cited by | Title |
 |---|---|---|---|
 | D1 | superseded |  | Daoris is framed as a development company run by agents: the person owns it, Ask Daoris is its front desk, rep |
-| D2 | live | ROADMAP, rebuild/39-configuration, rebuild/44-limits, rebuild/45-codex-driver, rebuild/46-thin-window | No build reads a record an earlier build wrote; what a purge keeps is read or refused |
+| D2 | live | ROADMAP, rebuild/36-microkernel, rebuild/39-configuration, rebuild/44-limits, rebuild/45-codex-driver | No build reads a record an earlier build wrote; what a purge keeps is read or refused |
 | D3 | live | AGENTS, rebuild/33-map | A workspace's rules are kept by supervisors in a feedback loop, and this workspace's first is a ten-minute ver |
-| D4 | live | AGENTS, ROADMAP, TASKS, rebuild/00-loop-kit | The product is rebuilt unit by unit from each unit's purpose, outside its own delivery |
+| D4 | live | AGENTS, ROADMAP, TASKS, rebuild/00-loop-kit, rebuild/54-layers | The product is rebuilt unit by unit from each unit's purpose, outside its own delivery |
 | D5 | live | rebuild/39-configuration, rebuild/49-layer-5 | An actor is who the channel says it is: one entry, one identity, minted by the core |
-| D6 | live | AGENTS, ROADMAP, TASKS, areas/doctrine, rebuild/00-loop-kit, rebuild/12-doctrine | The doctrine is one short brief block, a few entries and two commands, in C# |
+| D6 | live | AGENTS, TASKS, areas/doctrine, rebuild/00-loop-kit, rebuild/12-doctrine, rebuild/54-layers | The doctrine is one short brief block, a few entries and two commands, in C# |
 | D7 | live | TASKS, rebuild/46-thin-window | The desktop is a Shenora app: the Host runs inside it, the page is React in atomic components |
-| D8 | live | ROADMAP, TASKS, rebuild/51-surface | The window and the explicitly enabled console both accept presses as root at entry |
-| D9 | live | ROADMAP, TASKS, rebuild/49-layer-5 | What a repository knows is its documents in git; the knowledge unit has no code of its own |
+| D8 | live | ROADMAP, TASKS, rebuild/51-surface, rebuild/54-layers | The window and the explicitly enabled console both accept presses as root at entry |
+| D9 | live | TASKS, rebuild/49-layer-5, rebuild/54-layers | What a repository knows is its documents in git; the knowledge unit has no code of its own |
 | D10 | history |  | The window reads like Claude's desktop app inside VS Code's frame, ported from the earlier window's good parts |
-| D11 | wanted | ROADMAP | One ruler for commands: a permission ask lowers to argv, which one list of prefix rules answers (a pattern, a  |
+| D11 | wanted | ROADMAP, rebuild/54-layers | One ruler for commands: a permission ask lowers to argv, which one list of prefix rules answers (a pattern, a  |
 | D12 | live | rebuild/49-layer-5 | Separation of duties written once: a session never checks or reviews its own work, and a Review on a landing i |
 | D13 | live | rebuild/36-microkernel | Permissions, not kinds: root holds every act, anyone else holds one only where a rule grants it, and `grant` h |
 | D14 | wanted |  | The assistant is a role like any other: `configure` is asked the first time, one bound holds every rule write, |
 | D15 | history |  | A permission lasts once, this session, a time or always: lifetimes are attributes of an allow, read at the act |
-| D16 | live | ROADMAP, rebuild/50-admission | One in-memory scheduler admits work from the machine's measured headroom, against what that work cost the last |
+| D16 | live | rebuild/50-admission, rebuild/54-layers | One in-memory scheduler admits work from the machine's measured headroom, against what that work cost the last |
 | D17 | live | rebuild/45-codex-driver | Codex is driven natively over `codex app-server`; the ACP adapter is kept only for what has no native door yet |
 | D18 | live | AGENTS, rebuild/00-loop-kit | Tests live in `tests/`, apart from the production they test |
 | D19 | live | areas/glossary | OS names where the concept truly matches; stored names never renamed |
-| D20 | live | AGENTS, ROADMAP, TASKS, areas/glossary, rebuild/00-loop-kit, rebuild/36-microkernel, rebuild/38-hal-service, rebuild/40-bus | The Kernel is a microkernel: mechanism only, every principal judged alike |
-| D21 | live | AGENTS, ROADMAP, TASKS | After the microkernel, the product is built layer by layer, inside out |
-| D22 | live | ROADMAP, TASKS, areas/glossary, rebuild/37-platform, rebuild/38-hal-service | The platform layer: one contract in no system's words, an implementation per system |
-| D23 | live | ROADMAP, TASKS, rebuild/37-platform, rebuild/38-hal-service | The platform made right: its brief's needs, mechanism only, tests in proportion |
-| D24 | live | ROADMAP, TASKS, areas/glossary, rebuild/37-platform, rebuild/38-hal-service | The machine's seat: one holder, every agent act asked, bytes as attachments |
-| D25 | live | ROADMAP, TASKS, rebuild/39-configuration, rebuild/40-bus | Configuration: doors by scope, one rule set per profile, a fixed charter |
-| D26 | live | ROADMAP, TASKS, areas/glossary, rebuild/36-microkernel, rebuild/38-hal-service, rebuild/40-bus, rebuild/41-runtime, rebuild/43-once | The bus is read by consumers and groups |
-| D27 | live | ROADMAP, TASKS, areas/glossary, rebuild/41-runtime | The agent runtime is a fold over the record, and layer 3 comes before the rest of layer 2 |
-| D28 | live | ROADMAP, TASKS, rebuild/41-runtime, rebuild/42-claude-driver, rebuild/45-codex-driver | Claude Code over stream-json is the first real driver, Codex second |
-| D29 | live | ROADMAP, rebuild/36-microkernel, rebuild/40-bus, rebuild/41-runtime, rebuild/43-once | One committed handling per consumer group |
-| D30 | live | ROADMAP, TASKS, rebuild/39-configuration, rebuild/41-runtime, rebuild/44-limits | Continue the session at a provider limit in the person's order |
-| D31 | live | ROADMAP, rebuild/45-codex-driver | Hold Codex writes at the app-server's approval requests |
-| D32 | live | ROADMAP, TASKS, rebuild/45-codex-driver, rebuild/46-thin-window, rebuild/51-surface | A thin surface on layers 0-4 comes before layer 5 |
+| D20 | live | AGENTS, TASKS, areas/glossary, rebuild/00-loop-kit, rebuild/36-microkernel, rebuild/38-hal-service, rebuild/40-bus, rebuild/54-layers | The Kernel is a microkernel: mechanism only, every principal judged alike |
+| D21 | live | AGENTS, ROADMAP, TASKS, rebuild/54-layers | After the microkernel, the product is built layer by layer, inside out |
+| D22 | live | TASKS, areas/glossary, rebuild/37-platform, rebuild/38-hal-service, rebuild/54-layers | The platform layer: one contract in no system's words, an implementation per system |
+| D23 | live | TASKS, rebuild/37-platform, rebuild/38-hal-service, rebuild/54-layers | The platform made right: its brief's needs, mechanism only, tests in proportion |
+| D24 | live | TASKS, areas/glossary, rebuild/37-platform, rebuild/38-hal-service, rebuild/54-layers | The machine's seat: one holder, every agent act asked, bytes as attachments |
+| D25 | live | TASKS, rebuild/39-configuration, rebuild/40-bus, rebuild/54-layers | Configuration: doors by scope, one rule set per profile, a fixed charter |
+| D26 | live | TASKS, areas/glossary, rebuild/36-microkernel, rebuild/38-hal-service, rebuild/40-bus, rebuild/41-runtime, rebuild/43-once, rebuild/54-layers | The bus is read by consumers and groups |
+| D27 | live | TASKS, areas/glossary, rebuild/41-runtime, rebuild/54-layers | The agent runtime is a fold over the record, and layer 3 comes before the rest of layer 2 |
+| D28 | live | TASKS, rebuild/41-runtime, rebuild/42-claude-driver, rebuild/45-codex-driver, rebuild/54-layers | Claude Code over stream-json is the first real driver, Codex second |
+| D29 | live | rebuild/36-microkernel, rebuild/40-bus, rebuild/41-runtime, rebuild/43-once, rebuild/54-layers | One committed handling per consumer group |
+| D30 | live | TASKS, rebuild/39-configuration, rebuild/41-runtime, rebuild/44-limits, rebuild/54-layers | Continue the session at a provider limit in the person's order |
+| D31 | live | rebuild/45-codex-driver, rebuild/54-layers | Hold Codex writes at the app-server's approval requests |
+| D32 | live | TASKS, rebuild/45-codex-driver, rebuild/46-thin-window, rebuild/51-surface, rebuild/54-layers | A thin surface on layers 0-4 comes before layer 5 |
 | D33 | live | rebuild/41-runtime, rebuild/47-run-settlement | Hal's answer to a group end settles a launch |
-| D34 | live | ROADMAP, rebuild/49-layer-5 | Work claims a copy and Delivery proves a candidate against the line's requirements |
-| D35 | live | ROADMAP, rebuild/49-layer-5 | A reading reports the family of the model that ran |
-| D36 | live | ROADMAP, rebuild/50-admission | Hold each grant's unmeasured cost and let an old session block later sessions |
-| D37 | live | ROADMAP, rebuild/51-surface | See and step into the agents' work from a session |
+| D34 | live | rebuild/49-layer-5, rebuild/54-layers | Work claims a copy and Delivery proves a candidate against the line's requirements |
+| D35 | live | rebuild/49-layer-5, rebuild/54-layers | A reading reports the family of the model that ran |
+| D36 | live | rebuild/50-admission, rebuild/54-layers | Hold each grant's unmeasured cost and let an old session block later sessions |
+| D37 | live | rebuild/51-surface, rebuild/54-layers | See and step into the agents' work from a session |
 | D38 | live | ROADMAP, areas/glossary | Daoris is framed by the purpose the person confirmed, held in one place |
 | D39 | live | AGENTS, TASKS, areas/doctrine, rebuild/12-doctrine | Daoris gives roles, not rules: what binds an agent is its role's setting |

@@ -10,7 +10,7 @@ relative to this file.
 |---|---|
 |`../AGENTS.md`|The brief every session started in the checkout reads: the doctrine's help and this repository's own way of working
 |`purpose.md`|What Daoris is for: the purpose and the eleven goals the person confirmed (D38)
-|`../ROADMAP.md`|The order of the work by the purpose's goals (steps S1 to S11, each proved by a run), the freeze, measures, risks, and the record of what the layers built
+|`../ROADMAP.md`|The order of the work by the purpose's goals (steps S1 to S11, each proved by a run), the freeze, measures and risks
 |`../TASKS.md`|Open work: the units' board and the open rows
 |`../README.md`|Landing page
 |`repository-settings.json`|This repository's `builder` and `reader` roles in Daoris's settings (D39): their casts and standing text. To register the repository, save it as `settings/repositories/<name>.json` in Daoris's home and add `repositoryFolder` and, for a pinned account, `roles.<role>.cast.account` there, never in the tracked file (note 39)
@@ -46,6 +46,7 @@ below lists every current note, by subject. The order of the work is `../ROADMAP
 |`rebuild/50-admission.md`|Measured admission (D16, D36)
 |`rebuild/51-surface.md`|Layer 6, seeing and stepping into the agents' work from a session: the full window, console, component specification and slices (D37)
 |`rebuild/52-real-run.md`|The real runs through the console: two changes from words to a landing, their step-ins and the defects they found
+|`rebuild/54-layers.md`|The layers, inside out (D21): what each took in and its state, the actors, and how the rebuild began
 
 ## The rebuild's old notes (history)
 

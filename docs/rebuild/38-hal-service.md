@@ -4,7 +4,7 @@
 itself inside the tree Hal started it in, known through its driver (D24). The first of the three rules (Its shape) and the busy
 agent-hour of rows (The cost) describe a load that does not occur.
 
-Layer 2 of `ROADMAP.md` begins with the joint between the kernel and the platform: how every layer above reaches the
+Layer 2 ([note 54](54-layers.md#what-is-built)) begins with the joint between the kernel and the platform: how every layer above reaches the
 machine, through Hal as a service on the bus. Designed in design 58 from a purpose brief by two designers of
 different families, the stronger asked once more with the evidence it lacked (the platform's tree walk and the
 kernel's verbs).
