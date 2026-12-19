@@ -148,6 +148,13 @@ Only this invocation opens standard input for presses ([D8](../decisions/D8.md))
 The [entry](../../src/Daoris.Host/ConsoleSeat.cs) judges a press once as root with every act.
 The channel establishes the actor. No command names one.
 
+The console has three limits ([D8](../decisions/D8.md)). It is root: the launch alone is its authority, so an agent there
+acts in the person's place and outside the gate, which purpose goal 7 does not cover. It takes turns with the window: both
+seats contend for the one home lock, so the window must be closed while it runs and the person cannot look while an agent
+operates (goal 6). A change of seat stops all work, as the host is stopped and started in the other seat. It is the test
+door and, for now, the seat a stand-in uses to start work; the lasting way for an agent to open, staff and steer work is
+[Work's doors](../../src/Daoris.Work/Doors.json) through its own driver.
+
 Both seats use the same [Host](46-thin-window.md#opening-and-quitting), including the
 [per-home lock](../entries/orca-index.md#instance-and-profile-locks), drivers and recovery.
 One [feed](../../src/Daoris.Host/WindowFeed.cs) connects either seat to Views and the
