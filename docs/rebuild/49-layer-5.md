@@ -180,8 +180,9 @@ ready for another claim without starting a fix.
 
 ### Admission and accounts
 
-Moved (2026-12-19): which session or program runs on the measured machine is [note 50](50-admission.md), and which
-account a session takes and how sessions at a limit share one probe is [note 44](44-limits.md#which-account-runs).
+Moved (2026-12-19): which session or program runs on the measured machine is [note 50](50-admission.md), which
+account a session takes is [note 44](44-limits.md#which-account-runs), and how sessions at a limit share one probe is
+[its hold and wake](44-limits.md#hold-and-wake-once).
 
 ## Copies
 

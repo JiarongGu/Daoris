@@ -27,4 +27,6 @@ files, every `examples/*/.claude` and generated example file, and `.claude/knowl
 as they stand; then run `daoris apply` here and commit what it writes. Move what leaves to `local/reference/` first, byte-checked.
 Rewrite this repository's own text around the block in `AGENTS.md` ("This repository", "Read when") in the present tense,
 and keep `canon-authoring` and `compatible-builds` as this repository's local entries if they still say something true.
+`daoris.gates.json` and the old `daoris.json` keys (`source`, `packs`, `coreBudget`, `documents`) end; `gates`,
+`delivery` and `copies` move into `daoris.json` as they are (`gates` later became `checks`).
 `tools/units.json`: the `cli` unit becomes `doctrine` over `src/Daoris.Doctrine` with this ceiling.

@@ -3,7 +3,8 @@
 The executable `daoris`: two commands that install and check what a session started in a repository's checkout reads.
 It gives help a session cannot derive (where things are, what to read when) in the fewest words, and no rules (D39).
 This document is its contract (2026-12-19); the slice that built it, its cut-over and its reasons are
-`docs/rebuild/12-doctrine.md` and D6. Ceilings in `tools/units.json`; the canon's content is counted apart.
+`docs/rebuild/12-doctrine.md` and D6. Ceilings in `tools/units.json`; the canon's content is counted apart and stays under 900
+lines, which no check enforces, so read the total when an entry is added.
 
 ## The contract
 
@@ -23,8 +24,8 @@ This document is its contract (2026-12-19); the slice that built it, its cut-ove
   `stopped:` line per cause and exits 1. Each write is atomic, and a second run over its own output changes nothing.
 - **`daoris apply --plan`** writes nothing: a `write <digest> <path>` or `remove <path>` line each (relative, the lock
   last), or the `stopped:` lines and exit 1.
-- **`daoris check [managed|names|links|budget …] [--message <file>]`**, all four by default: one line per check,
-  `passed`, `failed` or `not run`, and exit 1 on a failure (2 on a usage error). `managed`: every managed part matches the
+- **`daoris check [managed|names|links|budget …] [--message <file>]`**, all four by default: a line per check,
+  `passed`, `failed` or `not run`, with any further findings indented beneath it, and exit 1 on a failure (2 on a usage error). `managed`: every managed part matches the
   lock and the canon's version. `names`: the private-name scan (its built-in shapes and the untracked list, over tracked
   files and, with `--message`, the pending commit message). `links`: each relative link in a tracked Markdown file
   resolves. `budget`: the brief's words against `brief.words`, not run where none is declared.

@@ -8,14 +8,17 @@ Daoris is built as an operating system for coding agents, from the inside out; w
 
 - A message is written to the record (SQLite, one writer, every commit synced; messages and decisions append-only) before
   anyone can read it or a caller has its answer.
-- The gate judges every level of the sender's chain, the sender and each parent: a deny anywhere wins, and every level no
-  rule allows is asked in one `gate.ask`, answered refuse, once or always.
-- A request ends exactly once: by an answer, its withdrawal, its maker's or subject's end, `unread`, its deadline or an
+- The gate judges every level of the sender's chain, the sender and each parent. A charter deny wins anywhere; a stored
+  deny wins at a level the charter does not allow. Every ask rule left standing and every level no rule allows are
+  asked in one `gate.ask`, answered refuse, once or always.
+- A request ends exactly once: by an answer, its withdrawal, its maker's or subject's end, `unread`, a refusal (when
+  its ask is refused, or it is judged again as its timer fires), its deadline while no one has taken it, or an
   interruption; a live maker is told which.
 - A taking group gives a message to one take at a time; a watch reads without taking ([note 43](43-once.md) for once per group).
 - After a restart every consumer is new; the last run's unkeyed requests, held messages and timers have ended. A keyed
-  request survives, and a started take of one is held for resume (in a group that starts at commit, or a direct take);
-  what no take started stays in, or returns to, its group's reading.
+  request survives. A started take is held for resume in a group that starts at commit, any message's, unless it is of
+  an unkeyed request; a direct take only of a keyed request. What no take started stays in, or returns to, its group's
+  reading.
 - Nothing is run again on a missing outcome: a started take that is lost is recorded interrupted (its request ends so)
   and is never handed out again.
 
@@ -38,8 +41,9 @@ is the reference for each promise.
 - **5, programs and plugins:** version control, workspaces, delivery and the map; the work flow; plugins.
 - **6, the surface:** the host, the window and the console.
 
-References point inward only. Every act Daoris carries out, and every act a maker's program asks about or reports, is
-judged by the kernel's gate and recorded. What a program does without telling is bounded only by the maker's own
+References point inward only. Every act Daoris carries out, and every act a maker's program asks about before it
+happens, is judged by the kernel's gate and recorded; an act a program only reports, which cannot be held, is recorded
+(`act.intent@1`) and not judged ([note 42](42-claude-driver.md)). What a program does without telling is bounded only by the maker's own
 permission system: Daoris sets no wall outside it (2026-12-19). Policy lives in the layer that owns it.
 
 ## The kernel
