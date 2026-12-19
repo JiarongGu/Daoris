@@ -24,11 +24,11 @@ sealed class Worktrees(Programs programs, RecordWrites writes)
     }
 
     // A fresh home restarts the record's numbers, so a name can meet a branch an earlier home kept.
-    // Take the first name no branch holds; MakeAsync still creates it only where none exists.
+    // Take the first name no branch holds, alone or as a folder; MakeAsync still creates it only where none exists.
     public async Task<string> UnusedAsync(string repo, string name, CancellationToken ct)
     {
         var branch = name;
-        for (var n = 2; await programs.Matches(repo, ct, "show-ref", "--verify", "--quiet", Branch(branch)); n++)
+        for (var n = 2; await programs.Git(repo, ct, "for-each-ref", "--count=1", "--format=%(refname)", Branch(branch)) != ""; n++)
             branch = $"{name}.{n}";
         return branch;
     }
