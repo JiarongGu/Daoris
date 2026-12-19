@@ -358,6 +358,42 @@ public sealed partial class LifetimeTests
         Assert.Equal(draft.text, Assert.Single(rows, r => r.Evidence.Entry?.OperationId == "again").Text);
     }
 
+    static string? Attr(Daoris.Kernel.Stored row, string name) => (row.Message.Attrs[name] as Daoris.Kernel.Value.Text)?.V;
+
+    // Note 53. The channel names the seat; a payload field of the same name is only a field.
+    [Fact]
+    public async Task Each_press_records_the_seat_it_came_through_and_no_payload_can_claim_another()
+    {
+        var (window, _, row) = await InteractiveSession();
+        await Press(window, row, "send", new { text = "at the window", seat = "console" }, "desk");
+        Assert.Equal("desktop", Attr(await Written(Say), "seat"));
+        await Quit();
+        var client = Connect();
+        await client.Press(row, "send", new { text = "at the console", seat = "desktop" }, key: "steward");
+        Assert.Equal("console", Attr(await Written(Say), "seat"));
+        await Disconnect(client);
+        window = await Open();
+        Task<Row> Entry(string key) => Observe(window, rows => rows.SingleOrDefault(r => r.Evidence.Entry?.OperationId == key), row);
+        Assert.Equal("views.entry.message", (await Entry("desk")).Words.Key);
+        Assert.Equal("views.entry.console", (await Entry("steward")).Words.Key);
+    }
+
+    [Fact]
+    public async Task The_console_s_answers_and_notes_carry_its_seat_beside_the_person_stamp()
+    {
+        var (client, id, _) = await WatchTerminal();
+        var card = await client.Run(id, "tool \"print ready\"");
+        await client.Answer(card, "once");
+        var answer = await Written(ConfigurationService.Answer);
+        Assert.Equal((Person, "console"), (Attr(answer, "author"), Attr(answer, "seat")));
+        await client.Event<WindowChange>("change", c => c.Change.Upsert.Any(r => r.Receipt?.Author?.Key == "views.entry.console"));
+        var task = "task/" + (await client.Press("home", "open", Draft)).GetProperty("taskId").GetString();
+        await client.Press(task, "note", new { text = "the steward's words" });
+        var note = JsonElement.Parse((await Written("task.noted@1")).Message.Body);
+        Assert.Equal((Person, "console"), (note.GetProperty("author").GetString(), note.GetProperty("seat").GetString()));
+        await Disconnect(client);
+    }
+
     [Fact]
     public async Task Console_quit_detaches_a_pending_stop_and_its_key_can_rejoin_after_replay()
     {

@@ -101,13 +101,14 @@ public sealed class BoardTests : IAsyncLifetime
         store.Dispose();
     }
 
-    async Task<JsonElement> Ask(string name, object args, string? key = null, Handle? from = null, bool refused = false)
+    async Task<JsonElement> Ask(string name, object args, string? key = null, Handle? from = null, bool refused = false, string? seat = null)
     {
         if (name != "record") Assert.Contains(name, WorkService.Doors.Keys);
+        var attrs = Attrs.None.With("from", "forged");
         var answer = await (from ?? window).CallAsync(new(Act(name), "caller")
         {
             Request = true, Key = key, Deadline = clock.Now + FakeClock.Lease, Body = JsonSerializer.Serialize(args),
-            Attrs = Attrs.None.With("from", "forged"),
+            Attrs = seat is null ? attrs : attrs.With("seat", seat),
         }).WaitAsync(until);
         var reply = Assert.IsType<Stored>(answer.Reply).Message;
         if (refused)
@@ -160,6 +161,20 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Equal("ready", board[0].GetProperty("status").GetString());
         Assert.Equal([("session:12", "later"), ("person", Brief)], board[0].GetProperty("notes").EnumerateArray()
             .Select(n => (n.GetProperty("author").GetString(), n.GetProperty("text").GetString())));
+    }
+
+    // Note 53. Only the window service's request names a seat, and only one of the two.
+    [Fact]
+    public async Task A_note_keeps_the_window_s_seat_and_no_other_sender_or_value_claims_one()
+    {
+        var task = await Open();
+        await Ask("note", new { task, text = "steward" }, seat: "console");
+        await Ask("note", new { task, text = "elsewhere" }, seat: "phone");
+        await using (var agent = await Agent("12"))
+            await Ask("note", new { task, text = "agent" }, from: agent, seat: "desktop");
+        var notes = (await Ask("status", new { task })).GetProperty("notes").EnumerateArray().Select(n =>
+            (n.GetProperty("text").GetString(), n.TryGetProperty("seat", out var seat) ? seat.GetString() : null));
+        Assert.Equal([("agent", null), ("elsewhere", null), ("steward", "console")], notes);
     }
 
     async Task<Handle> Agent(string id, string repository = "lib")
