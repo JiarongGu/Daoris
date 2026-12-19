@@ -207,9 +207,9 @@ public sealed partial class Board
     public BoardItem Fold(Message change, long version)
     {
         var next = After(change, version);
-        // A single Resume can fund several starts. Delivery keys its jobs by
-        // claim alone, so each writer needs its own staffing fact's sequence.
-        if (change is { Kind: Staffing, Text: "resume" }) next = next with { Claim = version };
+        // A single Resume or redirect can fund several starts. Delivery keys its jobs
+        // by claim alone, so each writer needs its own staffing fact's sequence.
+        if (change is { Kind: Staffing, Text: "resume" or "redirect" }) next = next with { Claim = version };
         var prior = Find(change.Subject);
         if (ReferenceEquals(next, prior)) return next;
         if (prior is null || prior.WaitingFor != next.WaitingFor || prior.Settled != next.Settled)

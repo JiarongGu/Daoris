@@ -51,7 +51,7 @@ or the task against the session's stamped `place`. The window can reach every bo
 | `act.pause@1` | `task` and optional `subtree` boolean | Stop the work and hold it against new claims and edits. |
 | `act.resume@1` | `task` and optional `subtree` boolean | Lift the pause and start fresh sessions for interrupted writers whose tasks are ready. |
 | `act.stop@1` | `task` and optional `subtree` boolean | Request a stop for each selected writer and cancel pending starts, checks and landings. Release any pause. Return the affected tasks. |
-| `act.redirect@1` | `task`, `text` and optional `subtree` boolean | Offer the person's words to the selected sessions and keep them for later starts. Return the affected tasks. |
+| `act.redirect@1` | `task`, `text` and optional `subtree` boolean | Offer the person's words to the selected sessions and keep them for later starts. Send each selected task a builder left unheld back to work. Return the affected tasks. |
 
 On `status`, `note`, `split` and `wait`, writers and helpers can omit `task` for their own claim.
 `status({})` therefore finds the task even when another one has the same brief.
@@ -168,7 +168,10 @@ still need a claim when ready. Stop releases the hold without restarting.
 
 For a redirect, Work sends the exact text to the holder and each live helper through
 `session.say@1`. The runtime credits `service:work` in the transcript and to the agent.
-The Work reply confirms the request. The runtime owns the [offer and queue](41-runtime.md#mid-turn-offers)
+A task a builder left unheld, ready to land, with the person or released, gets a fresh
+automatic start as Resume gives one, in the same commit as the note, with its own claim number. Its start
+brief carries the redirection, and `land` is not offered while it works. A task no builder has
+held keeps the words for its first claim. The Work reply confirms the request. The runtime owns the [offer and queue](41-runtime.md#mid-turn-offers)
 and the driver owns [live steering](45-codex-driver.md#steering). Keep
 [`ask` and `hand_back`](41-runtime.md#inputs-between-turns) unchanged. Agents
 have no `say` door. A stop during checks withdraws the submission and publishes

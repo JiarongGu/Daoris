@@ -11,6 +11,10 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
   steward's own landing does. `tools/land.ts` accepts one `--push`, anywhere, in the plain and the expected form, and
   still refuses any other extra argument. Builders are told to build and test with `--disable-build-servers` and no
   longer to run `dotnet build-server shutdown`, which stopped every build server on the machine.
+- A `redirect` on a task a writer left unheld, ready to land, with the person or released, now sends it back to work:
+  a fresh writer starts in its checkout with the words at the end of its brief, and `land` is not offered meanwhile.
+  Before, the redirect only recorded the words, and a second press, `claim`, was needed. A redirect on a working task
+  still goes to its writer and helpers, and a task no writer has held keeps the words for its first claim.
 - A person's `land` press lands a ready task even when the destination's `daoris.json` sets `autoLand` to false:
   `autoLand` now means only "land without a press". The press checks the candidate again and, once its checks pass,
   runs the landing command. Before, it answered and returned the task to ready. The console now names a ready task's hold on its row, as

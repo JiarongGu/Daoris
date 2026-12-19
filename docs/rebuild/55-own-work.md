@@ -212,7 +212,8 @@ every session answered as `claude-sonnet-5-5`. Times are UTC.
    loosely.
 5. The steward allowed one fix round. At 12:10:09 the stand-in sent `redirect` with those findings on the ready task.
    It answered done and the note was recorded, but **the task stayed ready to land with no holder and still offered
-   `land`**: on a ready task a redirect only records its note. At 12:10:31 `claim` sent it back. Builder 1605's start
+   `land`**: on a ready task a redirect then only recorded its note (since `code/redirect-ready` it sends the task
+   back to a builder, item 17). At 12:10:31 `claim` sent it back. Builder 1605's start
    carried request 3 whole, then the redirection. It handed back `f7462da` at 12:13:12, one commit holding tests and
    documents, with no tests-first commit.
 6. The checks reused the builder's receipt again. Wide (2221) gave pass. Close 2628 was a broken launch; Delivery ran it
@@ -253,7 +254,7 @@ minimum, by cause:
 | Cause | Lines beyond the minimum |
 |---|---|
 | The other maker's reading is outside the product; it failed `e99d8cd`, and the steward sent one fix round | the redirect (1) |
-| A redirect on a ready task records its note and staffs no builder | the second claim (1) |
+| A redirect on a ready task recorded its note and staffed no builder | the second claim (1) |
 | The board written out as text before the home is removed | the last `open home` (1) |
 | Seeing the work | status, settings read, open settings, preview, requirements and the watch (6 reads) |
 
@@ -284,7 +285,7 @@ the goal it serves, in other words. "New" means no step holds it.
 | 14 | Let a reader run the tests, the build or Git | S11b | "a reader may run the result in a copy that is thrown away" |
 | 15 | Return its copies when the host quits | new | Goal 8; would join S4, whose run ends the host "in the middle of a build", or S8 |
 | 16 | Read with another maker, where same-maker readings passed what the other maker failed | S3 and the dated list | S3: "A reading avoids the author's maker first, then the earlier reader's"; it runs once another maker has room ([the dated list](../../ROADMAP.md#the-dated-list), item 1) |
-| 17 | Send a ready task back to a builder with a redirect | new | Goal 6: one press does what it says; would join S4 beside "whoever holds a task may pause, stop and redirect what it split" |
+| 17 | Send a ready task back to a builder with a redirect | none | Done after the finish by `code/redirect-ready`: a redirect on a task a builder left unheld staffs one, whose start carries the words (note 49) |
 | 18 | Launch a reader reliably: 4 of 10 reader sessions ended "broken launch" (exit -637202177, 6 to 27 s after start, nothing handed back), and Delivery ran each again; the cause was not looked into | new | Goals 2 and 8: agents work without stalls, within the machine's resources; would join S4, where such a rate is measured in sustained use |
 | 19 | Keep an agent from acting machine-wide: all three builders ran `dotnet build-server shutdown`, which stops every .NET build server on the machine | this repository's role text, then S10 | Done on branch `chore/build-servers-land-push`: the builder role in [`repository-settings.json`](../repository-settings.json) now says to build and test with `--disable-build-servers` so no server outlives the builder, and no longer names the shutdown; `rebuild-checks.ts` passes the option too. If a role's denial should hold it, S10: "compiled into each maker's own permission format at launch" |
 | 20 | Show what a session did once the host is gone: the watch carries only a session's latest words, and the provider's transcripts were read by hand | partly S8 | S8: "every running session shows signs of life"; goal 6 |
