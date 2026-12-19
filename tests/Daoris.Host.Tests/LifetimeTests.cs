@@ -190,6 +190,10 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
               "defaults": { "cast": { "provider": "scripted" }, "doors": { "resume": "ask", "edit": "ask" } } }
             """));
         await files.CreateFolderAsync(FilePath.Parse("/work"));
+        await files.WriteWholeAsync(FilePath.Parse("/work/daoris.json"), "{}"u8.ToArray());
+        var lib = home.Path / Scope.Repository("lib").File(false);
+        await files.CreateFolderAsync(lib.Parent!.Value);
+        await files.WriteWholeAsync(lib, """{"version":1,"repositoryFolder":"/work","mainLine":"next"}"""u8.ToArray());
         programs = new(files) { Clock = clock };
         programs.Register("git", programs.HashObject);
         load = new(files, clock);
@@ -377,6 +381,28 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
         var rules = after.Permissions!.Doors.Where(d => d.Constraint).Select(d => d.Source.File);
         Assert.Contains(view.Selected.File, rules);
         Assert.Contains("/work/limits.json", rules);
+    }
+
+    [Fact]
+    public async Task A_repository_registered_from_Settings_is_in_force_at_once_and_opens_a_task_from_the_repository_alone()
+    {
+        await files.CreateFolderAsync(FilePath.Parse("/work/garden"));
+        await files.WriteWholeAsync(FilePath.Parse("/work/garden/daoris.json"), "{}"u8.ToArray());
+        var window = await Interactive();
+        const string scope = "repositories/garden";
+        var read = (await Press(window, "settings", "read", new { scope })).Settings!;
+        Task<Views.PressReply> Save(string text) => Press(window, "settings", "write",
+            new { scope, revision = read.Revision, replaces = read.Hash, source = read.Text, path = new[] { "repositoryFolder" }, text });
+        Assert.NotNull((await Press(window, "home", "open", new { repository = "garden", title = "Early", brief = "x", role = "builder" })).Refusal);
+        Assert.NotNull((await Save("\"/work/missing\"")).Refusal);
+        Assert.NotNull((await Save("\"/work\"")).Refusal);
+        var saved = await Save("\"/work/garden\"");
+        Assert.True(saved.InForce, saved.Refusal?.Text);
+        var opened = await Press(window, "home", "open", new { repository = "garden", title = "Plant", brief = "x", role = "builder" });
+        Assert.Null(opened.Refusal);
+        Assert.NotNull(opened.TaskId);
+        var refused = await Press(window, "home", "open", new { repository = "nowhere", title = "Plant", brief = "x", role = "builder" });
+        Assert.Contains("register", refused.Refusal?.Text, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

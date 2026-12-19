@@ -175,6 +175,43 @@ public sealed class OutsideTests
     }
 
     [Fact]
+    public async Task Settings_registers_a_repository_in_force_at_once_and_still_refuses_outside_rules_a_missing_folder_and_a_second_name()
+    {
+        var files = await Files("""{"rules":{}}""");
+        files.CreateFolder(FilePath.Parse("/work/next"));
+        await files.WriteWholeAsync(FilePath.Parse("/work/next/daoris.json"), "{}"u8.ToArray());
+        await using var rig = await Rig.Open(files);
+        Task<Message> Save(string name, string text, string? replaces = null) =>
+            rig.Served(Write, $"scope=repositories/{name} replaces={replaces ?? ""} editor=settings", text);
+        var registered = await Save("studio", """{"version":1,"repositoryFolder":"/work/next","mainLine":"trunk","workspace":"w"}""");
+        Assert.Equal(Written, registered.Kind);
+        Assert.True(JsonDocument.Parse(registered.Body).RootElement.GetProperty("inForce").GetBoolean());
+        var told = JsonDocument.Parse((await rig.Told()).Body).RootElement.GetProperty("repositories").EnumerateArray()
+            .Single(r => r.GetProperty("name").GetString() == "studio");
+        Assert.Equal(("/work/next", "trunk", "w"), (told.GetProperty("folder").GetString(), told.GetProperty("line").GetString(), told.GetProperty("workspace").GetString()));
+        var again = await Save("alias", """{"version":1,"repositoryFolder":"/work/next/"}""");
+        Assert.Equal(Refused, again.Kind);
+        Assert.Contains("studio", again.Text);
+        var missing = await Save("ghost", """{"version":1,"repositoryFolder":"/work/ghost"}""");
+        Assert.Equal(Refused, missing.Kind);
+        var outside = await Save("rules", """{"version":1,"repositoryFolder":"/work","outsideRules":["/work/daoris.json"]}""");
+        Assert.Equal(Refused, outside.Kind);
+        Assert.Contains("outsideRules", outside.Text);
+        var own = await Save("garden", """{"version":1,"repositoryFolder":"/work","mainLine":"trunk"}""", Rig.Sha(Config));
+        Assert.Equal(Written, own.Kind);
+    }
+
+    [Fact]
+    public void The_editor_no_longer_holds_back_repositoryFolder_but_still_holds_back_outside_rules()
+    {
+        var (text, excluded, _) = SettingsEditor.Read("settings/repositories/garden.json",
+            """{"version":1,"repositoryFolder":"/work","mainLine":"main","outsideRules":["/work/a.json"]}""");
+        Assert.Equal(["outsideRules"], excluded.Select(e => e.Path));
+        Assert.Contains("repositoryFolder", text);
+        Assert.Contains("mainLine", text);
+    }
+
+    [Fact]
     public async Task Independent_repositories_can_use_the_same_tool_name_without_blocking_machine_edits()
     {
         const string plugin = """

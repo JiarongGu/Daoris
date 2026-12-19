@@ -71,8 +71,13 @@ public sealed class BoardTests : IAsyncLifetime
         await delivery.DeclareAndJoinAsync("delivery", ["delivery.prove@1"], 1, FakeClock.Lease, until: until);
         await copies.DeclareAndJoinAsync("copies", CopiesService.Member.Served, 1, FakeClock.Lease, until: until);
         await runtime.DeclareAndJoinAsync("runtime", [Start, Say, Stop], int.MaxValue, FakeClock.Lease, until: until);
+        await Register("lib", "other", "elsewhere");
         await StartWork(members["work"]);
     }
+
+    // The person's registrations, as configuration tells them: each repository at /work, its main line "line".
+    async Task Register(params string[] names) => await config.SendAdmittedAsync(new(ConfigurationService.Loaded, "settings")
+        { Body = JsonSerializer.Serialize(new { repositories = names.Select(n => new Repository(n, "/work", "line", null)) }, Wire) });
 
     async Task StartWork(Handle handle)
     {
@@ -122,8 +127,52 @@ public sealed class BoardTests : IAsyncLifetime
     }
 
     async Task<string> Open(string title = "Repair", string repository = "lib", string? key = null) =>
-        (await Ask("open", new { repository, folder = "/work", branch = "line", title, brief = Brief, role = "maker" }, key))
+        (await Ask("open", new { repository, title, brief = Brief, role = "maker" }, key))
             .GetProperty("id").GetString()!;
+
+    [Fact]
+    public async Task Open_takes_the_folder_and_main_line_from_the_registration_and_refuses_what_differs_or_is_not_registered()
+    {
+        var task = await Open();
+        var opened = await Ask("status", new { task });
+        Assert.Equal(("/work", "line"), (opened.GetProperty("folder").GetString(), opened.GetProperty("branch").GetString()));
+        await Ask("open", new { repository = "lib", folder = "/work", branch = "line", title = "Same", brief = Brief, role = "maker" });
+        var wrongFolder = await Refusal(new { repository = "lib", folder = "/elsewhere", branch = "line" });
+        Assert.Contains("lib", wrongFolder);
+        Assert.Contains("/work", wrongFolder);
+        var wrongBranch = await Refusal(new { repository = "lib", branch = "next" });
+        Assert.Contains("lib", wrongBranch);
+        Assert.Contains("line", wrongBranch);
+        var unknown = await Refusal(new { repository = "garden" });
+        Assert.Contains("garden", unknown);
+        Assert.Contains("register", unknown, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(3, (await Ask("board", new { repository = "lib" })).GetArrayLength());
+    }
+
+    [Fact]
+    public async Task A_registration_the_person_changes_moves_the_next_open_and_takes_nothing_from_a_task_already_open()
+    {
+        var first = await Open();
+        await config.SendAdmittedAsync(new(ConfigurationService.Loaded, "settings")
+            { Body = JsonSerializer.Serialize(new { repositories = new[] { new Repository("lib", "/moved", "trunk", null) } }, Wire) });
+        var second = await Open("Later");
+        Assert.Equal("/work", (await Ask("status", new { task = first })).GetProperty("folder").GetString());
+        var later = await Ask("status", new { task = second });
+        Assert.Equal(("/moved", "trunk"), (later.GetProperty("folder").GetString(), later.GetProperty("branch").GetString()));
+    }
+
+    async Task<string> Refusal(object fields)
+    {
+        var args = JsonSerializer.SerializeToNode(fields)!.AsObject();
+        args["title"] = "Refused";
+        args["brief"] = Brief;
+        args["role"] = "maker";
+        var answer = await window.CallAsync(new(Act("open"), "caller")
+            { Request = true, Deadline = clock.Now + FakeClock.Lease, Body = args.ToJsonString() }).WaitAsync(until);
+        var reply = Assert.IsType<Stored>(answer.Reply).Message;
+        Assert.NotEqual(Done, reply.Kind);
+        return reply.Text!;
+    }
 
     [Fact]
     public async Task The_checked_doors_reject_missing_or_forged_fields_and_empty_words()
@@ -134,6 +183,7 @@ public sealed class BoardTests : IAsyncLifetime
             Assert.False(string.IsNullOrWhiteSpace(declaration.Description));
             if (name is not ("status" or "wait")) Assert.Throws<JsonException>(() => RunDoor.Of(name, declaration).ReadInput(JsonElement.Parse("{}")));
         }
+        RunDoor.Of("open", WorkService.Doors["open"]).ReadInput(JsonElement.Parse("""{"repository":"lib","title":"t","brief":"b","role":"r"}"""));
         await Ask("open", new { title = "alone" }, refused: true);
         await Ask("note", new { task = "absent", text = "unknown" }, refused: true);
         var task = await Open();

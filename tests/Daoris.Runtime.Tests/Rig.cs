@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
 using Daoris.Admission;
@@ -136,6 +137,13 @@ sealed class Rig : IAsyncDisposable
     /// <summary>The rig, as <see cref="Open(Policy?, IDriver[])"/>, its machine settings the text given.</summary>
     public static Task<Rig> Open(string machine, Policy? policy = null, params IDriver[] drivers) => Open(new Recorded(), machine, policy, drivers);
 
+    /// <summary>The rig, as <see cref="Open(string, Policy?, IDriver[])"/>, with each repository given registered in a settings file of its own, as a person's
+    /// registration is.</summary>
+    public static Task<Rig> Open(string machine, Repository[] registered, Policy? policy, params IDriver[] drivers) =>
+        new Rig(new Recorded(), new(), new MemoryFiles(), policy, drivers) { Registered = registered }.StartAsync(machine);
+
+    Repository[] Registered { get; init; } = [];
+
     public async Task<Rig> Restart(IDriver? driver = null, string? machine = null, TimeSpan? runtimeLease = null,
         Func<(long Consumer, CancellationToken Until), Task>? attached = null,
         bool quit = false, ReadHistory? history = null)
@@ -167,6 +175,13 @@ sealed class Rig : IAsyncDisposable
             var settings = FilePath.Parse(Home) / Scope.Machine.File(grants: false);
             await Files.CreateFolderAsync(settings.Parent!.Value);
             await Files.WriteWholeAsync(settings, Encoding.UTF8.GetBytes(machine));
+        }
+        foreach (var repository in Registered)
+        {
+            var file = FilePath.Parse(Home) / Scope.Repository(repository.Name).File(grants: false);
+            await Files.CreateFolderAsync(file.Parent!.Value);
+            await Files.WriteWholeAsync(file, Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new
+                { version = 1, repositoryFolder = repository.Folder, mainLine = repository.Line, workspace = repository.Workspace })));
         }
         using var claim = await ClaimRuntime(runtimeLease);
         if (drivers.Any(d => d.Accounts is not null)) accounts = claim.ConnectAccounts(_ => { }, stopping.Token);

@@ -498,6 +498,25 @@ public sealed partial class LifetimeTests
     }
 
     [Fact]
+    public async Task Console_registers_a_repository_through_the_settings_press_and_opens_a_task_from_its_name_alone()
+    {
+        await files.CreateFolderAsync(FilePath.Parse("/work/garden"));
+        await files.WriteWholeAsync(FilePath.Parse("/work/garden/daoris.json"), "{}"u8.ToArray());
+        host = WithDriver(FakeClock.Lease);
+        var client = Connect();
+        const string scope = "repositories/garden";
+        var read = (await client.Press("settings", "read", new { scope })).GetProperty("settings");
+        var edit = new { scope, revision = read.GetProperty("revision"), replaces = read.GetProperty("hash"),
+            text = """{"version":1,"repositoryFolder":"/work/garden","mainLine":"next"}""" };
+        Assert.True((await client.Press("settings", "write", edit)).GetProperty("inForce").GetBoolean());
+        var opened = await client.Press("home", "open", new { repository = "garden", title = "Plant", brief = "x", role = "builder" });
+        Assert.NotNull(opened.GetProperty("taskId").GetString());
+        var unknown = await client.Press("home", "open", new { repository = "nowhere", title = "Plant", brief = "x", role = "builder" });
+        Assert.Contains("register", unknown.ToString(), StringComparison.OrdinalIgnoreCase);
+        await Disconnect(client);
+    }
+
+    [Fact]
     public async Task Console_forwards_structured_settings_casts_and_task_revisions_without_interpreting_the_payload()
     {
         driver = new("scripted") { Accounts = new("HOME", (_, _, _, _) => Task.FromResult(report)) };

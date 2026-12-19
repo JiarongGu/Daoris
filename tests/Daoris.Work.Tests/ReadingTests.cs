@@ -109,7 +109,7 @@ public sealed class ReadingTests : IAsyncLifetime
     async Task StartServices(string settings, bool both)
     {
         first.HandBackText = other.HandBackText = () => Pass;
-        rig = await Rig.Open(settings, null, both ? [builder, first, other] : [builder, first]).WaitAsync(until);
+        rig = await Rig.Open(settings, [new Repository("lib", "/work", "main", null)], null, both ? [builder, first, other] : [builder, first]).WaitAsync(until);
         await rig.Window.DeclareAndJoinAsync("board", ["task.*", "delivery.*"], false, until);
         await Copies.DeclareAndJoinAsync("copies", CopiesService.Member.Served, 10, Lease, until: until);
         var work = await WorkService.OpenAsync(rig.Work, Lease, rig.Clock, until);
@@ -122,8 +122,8 @@ public sealed class ReadingTests : IAsyncLifetime
     {
         builder.BeforeTurn = built.Task;
         await StartServices(settings, both);
-        task = (await Ask("open", new { repository = "lib", workspace = "tools", folder = "/work",
-            branch = "main", title = "Repair", brief = "Keep the inputs", role = "maker" })).GetProperty("id").GetString()!;
+        task = (await Ask("open", new { repository = "lib", workspace = "tools",
+            title = "Repair", brief = "Keep the inputs", role = "maker" })).GetProperty("id").GetString()!;
         var claim = Ask("claim", new { task });
         var folder = await LeaseCopy(CopiesService.Take, "base");
         var maker = (await claim).GetProperty("holder").GetString()!;
@@ -252,7 +252,7 @@ public sealed class ReadingTests : IAsyncLifetime
         rig.Files.CreateFolder(FilePath.Parse("/work"));
         rig.Processes.Register("ship", (_, _) => Task.FromResult(0));
         const string repository = "lib";
-        var source = (await Ask("open", new { repository, folder = "/work", branch = "main",
+        var source = (await Ask("open", new { repository,
             role = "maker", title = "Repair", brief = "Replace a lock" })).GetProperty("id").GetString()!;
         await Ask("note", new { task = source, text = "Lesson {one}" });
         await Ask("status", new { task = source, status = "abandoned" });
