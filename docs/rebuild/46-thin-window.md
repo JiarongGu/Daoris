@@ -75,19 +75,19 @@ Quitting sends no Stop.
 
 Run `npm ci` in `src/Daoris.Page` before building `Daoris.Rebuild.slnx`. In Settings open Accounts,
 add a dedicated home and tool path, save and sign in. In Roles cast `builder` to a model that
-account offers. The window saves `settings/machine.json`. Every role
-already has `hand_back` and `status`, each allowed until a setting refuses it
-([`BuiltIn.json`](../../src/Daoris.Configuration/BuiltIn.json),
+account offers. In Permissions set `hand_back` to Ask for `builder`. Every role already has
+`hand_back` and `status`, allowed unless a setting asks for or refuses them and replaced by a file's own
+declaration ([`BuiltIn.json`](../../src/Daoris.Configuration/BuiltIn.json),
 [`Profile.BuiltInDoors`](../../src/Daoris.Configuration/Profile.cs)), so declare no built-in door.
-Use absolute paths with forward slashes. Give `CODEX_HOME` a dedicated signed-in account and put the
-directory containing native `codex.exe` on `PATH`. Separate tool directories with semicolons.
 [Hal](45-codex-driver.md#the-launch) adds `SystemRoot` on Windows and supplies no other desktop
 environment. The [signed-in run](48-first-use.md#signed-in-result) used only `hand_back`.
 Other tools may need additional variables.
 The image behind the startup colour warning in that run is not a Daoris asset.
 
-What the window saves for one account and the `builder` role looks like this. Replace the three
-placeholders to write the same by hand. The role asks before `hand_back`; the door itself is built in.
+After Accounts, Roles and that Permissions step, `settings/machine.json` holds this. Replace the three
+placeholders to write the same by hand. Use absolute paths with forward slashes. Give `CODEX_HOME` a dedicated
+signed-in account and put the directory containing native `codex.exe` on `PATH`. Separate tool directories
+with semicolons.
 
 ```json
 {
