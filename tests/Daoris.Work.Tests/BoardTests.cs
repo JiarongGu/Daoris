@@ -1309,13 +1309,52 @@ public sealed class BoardTests : IAsyncLifetime
     public async Task Waiting_for_a_person_keeps_the_task_checkout(string outcome)
     {
         var task = await Open();
-        var holder = await Staff(task, "used");
-        await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
-        var proof = await Accept(task);
-        await delivery.SendAdmittedAsync(new("delivery.finished@1", task) { Re = proof.Re, Body = outcome });
+        await Finished(task, "used", outcome);
         Assert.Equal(outcome, (await Ask("status", new { task })).GetProperty("status").GetString());
         await Staff(task, "used", reuse: true);
         Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), m => m.Kind == CopiesService.Return);
+    }
+
+    async Task Finished(string task, string lease, string outcome, string brief = Brief)
+    {
+        var holder = await Staff(task, lease, brief: brief);
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
+        var proof = await Accept(task);
+        await delivery.SendAdmittedAsync(new("delivery.candidate@1", task) { Re = proof.Re,
+            Body = """{"commit":"abc","tree":"checked","head":"base","checks":[]}""" });
+        await delivery.SendAdmittedAsync(new("delivery.finished@1", task) { Re = proof.Re, Body = outcome });
+    }
+
+    [Fact]
+    public async Task A_redirect_on_a_task_ready_to_land_sends_it_back_to_a_builder_whose_start_carries_the_words()
+    {
+        var task = await Open();
+        await Finished(task, "used", "readyToLand");
+        await Ask("redirect", new { task, text = "Fix the findings" });
+        Assert.Equal("staffing", (await Ask("status", new { task })).GetProperty("status").GetString());
+        await Ask("land", new { task }, refused: true);
+        var start = await StartIn("used", Brief + "\n\n[person]\nFix the findings");
+        await Answer(runtime, start, new(Started, "again"));
+        Assert.Equal("again", (await Ask("status", new { task })).GetProperty("holder").GetString());
+        await Ask("redirect", new { task, text = "And the nit" });
+        Assert.Equal("And the nit", (await Command(Say, "again")).Body);
+        Assert.Equal(2, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
+    }
+
+    [Fact]
+    public async Task A_subtree_redirect_restarts_only_previous_builders_with_distinct_claims()
+    {
+        var task = await Open();
+        var parts = await Ask("split", new { task, children = new[] { "a", "b" }.Select(brief => new { title = brief, role = "maker", brief }) });
+        string Part(int i) => parts[i].GetProperty("brief").GetString()!;
+        await Finished(Id(parts[0]), "one", "readyToLand", Part(0));
+        await Finished(Id(parts[1]), "two", "person", Part(1));
+        await Ask("redirect", new { task, text = "more", subtree = true });
+        Assert.Equal(["ready", "staffing", "staffing"], (await Ask("board", new { repository = "lib" }))
+            .EnumerateArray().Select(t => t.GetProperty("status").GetString()));
+        var first = await StartIn("one", Part(0) + "\n\n[person]\nmore");
+        var second = await StartIn("two", Part(1) + "\n\n[person]\nmore");
+        Assert.NotEqual(first.Message.Message.Re, second.Message.Message.Re);
     }
 
     [Fact]
