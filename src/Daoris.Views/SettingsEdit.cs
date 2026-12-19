@@ -21,7 +21,8 @@ public static class SettingsEdit
         if (path.Deserialize<string[]>() is not { Length: > 0 } keys || keys.Any(k => k is null)
             || press.Field("source") is not { } source) throw new JsonException();
         var strict = new JsonDocumentOptions { AllowDuplicateProperties = false };
-        var root = JsonNode.Parse(source, documentOptions: strict) as JsonObject ?? throw new JsonException();
+        // A scope with no file yet, a repository about to be registered, is edited from an empty version 1 file.
+        var root = JsonNode.Parse(source.Length == 0 ? """{"version":1}""" : source, documentOptions: strict) as JsonObject ?? throw new JsonException();
         var node = root;
         foreach (var key in keys[..^1])
         {

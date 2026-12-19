@@ -156,6 +156,10 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
     public async Task<SettingsFile> ExtendAsync(SettingsFile file, IEnumerable<SettingsFile> others, CancellationToken until)
     {
         var root = file.RepositoryFolder?.TrimEnd('/');
+        // One folder is one repository: two names for it would give a task two destinations and the map two repositories.
+        if (file.Registration is { } mine && others.FirstOrDefault(o => o.Registration is { } other && other.Name != mine.Name
+            && other.Folder.TrimEnd('/') == root)?.Registration is { } taken)
+            throw new FormatException($"{file.Name} is refused: {mine.Folder} is already registered as {taken.Name}");
         async Task Include(string path, bool repository)
         {
             var split = path.LastIndexOf('/');

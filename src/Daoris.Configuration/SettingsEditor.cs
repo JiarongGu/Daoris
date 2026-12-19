@@ -17,8 +17,8 @@ public static class SettingsEditor
 
     static IEnumerable<(JsonObject Parent, string? Plugin, string Key)> Sources(JsonObject root)
     {
-        foreach (var key in new[] { "repositoryFolder", "outsideRules" })
-            if (root.ContainsKey(key)) yield return (root, null, key);
+        // repositoryFolder is the person's to set (a registration); outsideRules stay read only, since they pull rules from outside Daoris's home.
+        if (root.ContainsKey("outsideRules")) yield return (root, null, "outsideRules");
         if (root["plugins"] is JsonObject plugins)
             foreach (var (id, value) in plugins)
                 if (value is JsonObject plugin && plugin.ContainsKey("rules")) yield return (plugin, id, "rules");

@@ -189,7 +189,7 @@ public sealed partial class WorkService
             return;
         }
         Message change;
-        if (name == "open") change = Opening(id, input.Deserialize<BoardItem>(Wire)!);
+        if (name == "open") change = Opening(id, Registered(input));
         else
         {
             id = input.TryGetProperty("task", out _) ? Field("task") : own?.Task ?? throw new Refusal("Name a task.");
@@ -269,6 +269,21 @@ public sealed partial class WorkService
         var report = map.Impact(item.Repository, item.Workspace, StartBrief(item));
         return item with { Affected = report?.Affected ?? [item.Repository],
             Coverage = report is null ? default : new(report.Coverage.Analysed, report.Coverage.Failure) };
+    }
+
+    // An opened task's folder and branch are its repository's registration: the folder and the main line. One given must be the same.
+    BoardItem Registered(JsonElement input)
+    {
+        var repository = input.GetProperty("repository").GetString()!;
+        if (!map.Repositories.Contains(repository))
+            throw new Refusal($"{repository} is not a registered repository. Register it in Settings (its repositoryFolder) first.");
+        var registration = map.Registration(repository);
+        string? Given(string key) => input.TryGetProperty(key, out var value) ? value.GetString() : null;
+        if (Given("folder") is { } folder && folder.TrimEnd('/') != registration.Folder.TrimEnd('/'))
+            throw new Refusal($"{repository} is registered at {registration.Folder}, not {folder}. Leave the folder out or change the registration.");
+        if (Given("branch") is { } branch && branch != registration.Line)
+            throw new Refusal($"{repository} is registered with main line {registration.Line}, not {branch}. Leave the branch out or change the registration.");
+        return input.Deserialize<BoardItem>(Wire)! with { Folder = registration.Folder, Branch = registration.Line };
     }
 
     Message Opening(string id, BoardItem item) => new(Opened, id)

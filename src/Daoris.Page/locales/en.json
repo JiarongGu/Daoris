@@ -238,7 +238,7 @@
   "tasks.title": "Task title",
   "tasks.branch": "Destination branch",
   "tasks.registered": "Registered repository",
-  "tasks.custom": "Choose a folder and enter a name",
+  "tasks.custom": "Enter the name of a repository registered in Settings",
   "tasks.openStaff": "Open and staff",
   "tasks.inherits": "Checks come from daoris.json on the destination branch. Delivery reads them again at submission.",
   "tasks.noChecks": "No checks declared on this branch.",

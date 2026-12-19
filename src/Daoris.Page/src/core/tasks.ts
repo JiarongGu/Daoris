@@ -14,8 +14,9 @@ export function taskActions(actions: Actions) {
 
   function open(version: number, staff: boolean) {
     const draft = actions.draft("home"), filter = actions.draft("board");
-    const { title, text: brief, role, repository, folder, branch, workspace } = draft;
-    const payload = { title, brief, role, repository, folder, branch, workspace: workspace || undefined };
+    // The folder and the branch are the repository's registration, which Work reads itself.
+    const { title, text: brief, role, repository, workspace } = draft;
+    const payload = { title, brief, role, repository, workspace: workspace || undefined };
     return actions.run("home", version, "open", payload, (reply, navigate) => {
       if (!reply.taskId) return;
       const row = "task/" + reply.taskId;

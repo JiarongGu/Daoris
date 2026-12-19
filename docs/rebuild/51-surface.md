@@ -220,7 +220,7 @@ have a 30-second reply bound.
 | Sessions | Use the row's offered acts, including `send`, `interrupt`, `stop` and `resume`. Press `pin`, `rename`, `mute` or `group` on that row. Use `press sessions groupBy text=role` for grouping. |
 | Settings and permissions | `press settings read scope=machine permissionRole=builder`. Send `write` with the scope, original `hash` as `replaces`, `revision` and new `text`. For a row edit include `source` and a `path` array. Read receipts with `evidence settings`. |
 | Accounts | `press accounts inspect` checks unread accounts. Give `login` or `refresh` a provider and account. Follow the prompt on the watch. For `cancel` include the displayed `operation`. Use `casting` with the scope and draft `value`. |
-| Tasks | `press home open repository=lib branch=next folder=C:/work/lib title=Repair role=builder brief="Fix the test"`, then `claim` on the returned task row. Use its acts for notes, splits, waits, steering and retrospectives. Pass the shown task revision as `@version` for steering, abandonment, history and landing. |
+| Tasks | `press home open repository=lib title=Repair role=builder brief="Fix the test"`, then `claim` on the returned task row. Use its acts for notes, splits, waits, steering and retrospectives. Pass the shown task revision as `@version` for steering, abandonment, history and landing. |
 | Checks and landings | `press home requirements repository=lib branch=next folder=C:/work/lib` previews checks. `evidence home` includes output and proof. Use `record` on the task with its repository and optional cursor. An offered `land` asks Work to resubmit through Delivery, which lands it once its checks pass even with `autoLand` false. A ready task's row names its hold. |
 | Dependencies | `press home impact repository=lib text="Change the parser"` previews a brief. Press the offered refresh and correction verbs on Map rows. |
 | Inspection and programs | Open the session before `inspect`. Give a relative `path` or `path=""` and a mode from `file`, `changes`, `committed`, `preview`, `plan`, `index` or `artifact`. For an artifact use its sequence as the path. `press terminal/7 run text="git status"` starts a command. Address `input`, `eof` and `cancel` with its `operation`. |
@@ -315,7 +315,7 @@ focus restoration and finding a value beneath an override.
 | Scope tabs | Person is the machine file. Workspace, Repository and Room offer known names and a field for a new scope. Choose a workspace for a repository or room, including one with only grants. A registered repository supplies its workspace by default. A refused switch keeps the previous selection for refresh. Left and Right wrap. Home and End jump to the ends. Tab enters the panel. Ignore composing keys. |
 | Setting row | Show the effective value and the files and paths behind it. Distinguish overrides, removals, ignored grants, unions and independent outside rules. A blue edge and Modified mark a key in the selected file, even when another source wins. Outside files are read only. Edit, Add here or Override starts a draft. Reset stages removal from this file. |
 | General | Use Choice for language, theme, column width and title bar notifications under Person. Apply the values in force to the whole window. Hiding notifications keeps unread marks and live asks visible. |
-| JSON and saves | Edit a scoped value as JSON or use Edit file to add keys and repair refused values. Show the source of each excluded outside reference, checkout and plugin rule. Change them in their source files. Fix unparseable JSON there too, since the editor cannot separate protected values. Keep line breaks in Field. Save and Discard restore focus to the originating row or file button. Keep the draft across navigation. Show permission cards above the editor. |
+| JSON and saves | Edit a scoped value as JSON or use Edit file to add keys and repair refused values. Show the source of each excluded outside reference and plugin rule. Change them in their source files. A repository scope's `repositoryFolder`, `mainLine` and `workspace` are ordinary keys: saving a new scope that names a folder registers the repository. Fix unparseable JSON there too, since the editor cannot separate protected values. Keep line breaks in Field. Save and Discard restore focus to the originating row or file button. Keep the draft across navigation. Show permission cards above the editor. |
 | Loading and recovery | Keep the last reading while loading. Show the service's reason on refusal. A reload refusal keeps the last good values. A conflicting save shows the editable disk text beside the draft. Only an explicit choice changes its base within the same revision. A changed revision requires a fresh draft. Distinguish saved on disk from saved and loaded. Keep failed session switches visible until resolved. Retry an uncertain save under its original operation id. |
 
 [Configuration](39-configuration.md#the-settings) supplies the scope choices, effective values and
@@ -399,9 +399,9 @@ opens the saved grant for revocation.
 
 ### Task controls (slice 5)
 
-From Home choose **New task**. Select a registered repository to fill in its workspace, folder
-and line, or choose a folder and name the repository and branch. Give the task a title, role and
-brief. Role suggestions come from the loaded settings. Preview the role in the task's scope.
+From Home choose **New task**. Select a registered repository, or name one; its folder and line
+are its registration's (register one in Settings first, or with the console's settings press), and
+the form asks for neither. Give the task a title, role and brief. Role suggestions come from the loaded settings. Preview the role in the task's scope.
 Preview requirements calls Work's `act.requirements@1`. Copies reads the committed destination
 and Delivery expands each declared reading. Changing the destination hides the old preview.
 If a request failed and can be retried, keep Retry and Discard beside the original repository,

@@ -3,10 +3,10 @@
   "doors": {
     "open": {
       "kind": "act.open@1", "is": "tool",
-      "description": "Open a ready task. Name the repository, its main checkout folder and local source branch, and the role to run.",
+      "description": "Open a ready task. Name the registered repository, a title, a brief and the role to run. The folder and the local source branch are the repository's registration (its folder and main line); one given must be the same.",
       "input": {
         "type": "object", "additionalProperties": false,
-        "required": ["repository", "folder", "branch", "title", "brief", "role"],
+        "required": ["repository", "title", "brief", "role"],
         "properties": {
           "workspace": { "type": "string", "minLength": 1 },
           "repository": { "type": "string", "minLength": 1 },

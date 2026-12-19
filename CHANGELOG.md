@@ -30,6 +30,12 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
   (regenerable output such as `node_modules` or `dist` is skipped; a writer's file in a set-up folder past
   Brought's 5000-file limit is not seen), but not for the ignored files the set-up made or the files Copies carried in. The record is version 32: a task's copy
   records what was brought on its hand-out. A home from an earlier build is purged, as always (D2).
+- A repository is registered from Settings or the console's settings press: a repository scope that names its
+  `repositoryFolder`, and optionally `mainLine` and `workspace`, is written and in force at once. The folder must hold
+  a `daoris.json`, and one folder is not registered under two names; `outsideRules` stay read only. `open` needs only
+  the repository, a title, a brief and a role: the folder and branch are the registration's folder and main line, a
+  folder or branch given that differs is refused naming the registration, and an unregistered repository is refused
+  with words that say to register it. The window's task form drops its branch field.
 - A writer's copy no longer fails when its branch name is already taken. A fresh home restarts its task and claim
   numbers, so a copy's `daoris/{task}-{claim}` could name a branch an earlier home kept, and every set-up of that
   task failed while Work retried. The copy now takes `daoris/{task}-{claim}.2`, `.3` and so on, the first name no

@@ -13,7 +13,7 @@ relative to this file.
 |`../ROADMAP.md`|The order of the work by the purpose's goals (steps S1 to S11, each proved by a run), the freeze, measures and risks
 |`../TASKS.md`|Open work: the units' board and the open rows
 |`../README.md`|Landing page
-|`repository-settings.json`|This repository's `builder` and `reader` roles in Daoris's settings (D39): their casts and standing text. To register the repository, save it as `settings/repositories/<name>.json` in Daoris's home and add `repositoryFolder` and, for a pinned account, `roles.<role>.cast.account` there, never in the tracked file (note 39)
+|`repository-settings.json`|This repository's `builder` and `reader` roles in Daoris's settings (D39): their casts and standing text. To register the repository, save a repository scope named for it from Settings (or the console's settings press) with its `repositoryFolder` and, optionally, `mainLine` and `workspace`; it is written to `settings/repositories/<name>.json` in Daoris's home and in force at once. Put a pinned account, `roles.<role>.cast.account`, in that scope too, never in the tracked file (note 39)
 |`areas/doctrine.md`|The doctrine command: `daoris apply` and `daoris check`
 |`areas/glossary.md`|One word, one thing: the code's decided names, the kept words and why (D19)
 |`../examples/README.md`|Two example repositories adopted by the same command in a test

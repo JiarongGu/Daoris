@@ -146,7 +146,7 @@ public sealed class BoardTests : IAsyncLifetime
         var unknown = await Refusal(new { repository = "garden" });
         Assert.Contains("garden", unknown);
         Assert.Contains("register", unknown, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(3, (await Ask("board", new { repository = "lib" })).GetArrayLength());
+        Assert.Equal(2, (await Ask("board", new { repository = "lib" })).GetArrayLength());
     }
 
     [Fact]

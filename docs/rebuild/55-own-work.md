@@ -127,7 +127,8 @@ the land was accepted and did nothing. Beyond the seven, nine presses were neede
 
 What the product could not do:
 
-1. **Register a repository from Settings or the console.** `repositoryFolder` is read only there, so it was done by hand.
+1. **Register a repository from Settings or the console.** `repositoryFolder` was read only there, so it was done by hand.
+   Done in S4's piece 4: Settings writes it, and `open` takes the folder and branch from the registration.
 2. **Run a repository's declared programs with the user's profile.** Copy set-up, checks and the land command got only
    `SystemRoot` and `PATH`. Fixed in this run ([D41](../decisions/D41.md)).
 3. **Start an agent with what its tools need.** A session gets only the account's `env`, and `dotnet` needs the profile

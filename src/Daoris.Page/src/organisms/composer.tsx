@@ -61,7 +61,6 @@ export function NewSession({ page, store }: { page: Row; store: Store }) {
         }} />}
       <Box layout="toolbar">
         <Field label={ui("repository")} value={draft.repository} edit={repository => actions.edit("home", { repository })} />
-        <Field label={ui("tasks.branch")} value={draft.branch} edit={branch => actions.edit("home", { branch })} />
         <Field label={ui("workspace")} value={draft.workspace} edit={workspace => actions.edit("home", { workspace })} />
       </Box>
     </>}

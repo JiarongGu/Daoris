@@ -178,10 +178,14 @@ sealed class Rig : IAsyncDisposable
         }
         foreach (var repository in Registered)
         {
+            // A registered folder is a repository: it holds the declaration Configuration reads from it.
+            await Files.CreateFolderAsync(FilePath.Parse(repository.Folder));
+            await Files.WriteWholeAsync(FilePath.Parse(repository.Folder) / "daoris.json", "{}"u8.ToArray());
             var file = FilePath.Parse(Home) / Scope.Repository(repository.Name).File(grants: false);
             await Files.CreateFolderAsync(file.Parent!.Value);
             await Files.WriteWholeAsync(file, Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new
-                { version = 1, repositoryFolder = repository.Folder, mainLine = repository.Line, workspace = repository.Workspace })));
+                { version = 1, repositoryFolder = repository.Folder, mainLine = repository.Line, workspace = repository.Workspace },
+                new JsonSerializerOptions { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull })));
         }
         using var claim = await ClaimRuntime(runtimeLease);
         if (drivers.Any(d => d.Accounts is not null)) accounts = claim.ConnectAccounts(_ => { }, stopping.Token);
