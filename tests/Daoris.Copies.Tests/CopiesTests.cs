@@ -716,7 +716,11 @@ public sealed class CopiesTests : IAsyncLifetime
     [Theory]
     [InlineData("a", "a", "t", false, false)]   // only the task changed it: the task's entry
     [InlineData("a", "a", "", false, false)]    // only the task deleted it
-    [InlineData("a", "l", "a", true, true)]     // only the line changed it: the line's entry, as Git carries a rename past it
+    [InlineData("a", "a", "t", true, false)]    // the line moved elsewhere, not here: the task's entry
+    [InlineData("a", "a", "", true, false)]     // the line moved elsewhere, the task deleted it: absence
+    // Only the line changed it: the line's entry. Real Git lists such a path only when it carries an edit across a rename,
+    // which is why the fake has to force it into the diff. When the line has not moved, its head and the merge base are one key.
+    [InlineData("a", "l", "a", true, true)]
     [InlineData("a", "", "a", true, true)]      // only the line deleted it
     [InlineData("a", "l", "t", true, true)]     // both changed it: the line's entry
     [InlineData("a", "", "t", true, true)]      // the line deleted it, the task changed it: absence

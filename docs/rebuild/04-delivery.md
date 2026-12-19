@@ -87,8 +87,8 @@ The repository's `daoris.json` declares them; a variant is configuration, never 
 `generated` lists globs of generated paths, git's rules: a pattern with no `/` (a trailing one aside) names a path at any depth, one with a `/` in front or
 in the middle is anchored at the root, a trailing `/` names a folder and matches what is inside it, `*` stops at `/`, `**` does not and `**/` may be empty
 (`**/x` names a top-level `x` too); case is ignored on Windows. They are compiled once when the declaration is read, and an invalid pattern (empty, a
-backslash, a negation, a character class) is refused there with its words. At a merge they take the line's copy when the line changed them since the merge base (a path only the task changed keeps the task's, note 49): they never conflict, neither the landing
-proof nor the proof of the merge result sees them differ, and a generated file the candidate adds that the line lacks is dropped.
+backslash, a negation, a character class) is refused there with its words. At a merge they take the line's entry, absence included, when the line
+changed them since the merge base (note 49): they never conflict, and a generated path only the task changed or added keeps the task's entry.
 
 - **Checks**: one list, two forms. Exactly one of `run` and `role` is set on each, or the declaration is refused (`DeclarationRefused`). A file in the old form (`gates`,
   `delivery.readers`) is refused with a sentence naming `daoris apply` and the set-up: a run there is blocked and lands nothing, and either of the two rewrites the file once. A `run` check runs as a process in the run's copy (through the kernel's process port, Hal's held processes), each admitted by the scheduler from what the machine reads (every command check asks; `heavy` is no longer read) and each with its deadline, which begins at the grant and is stretched, at most three times, where the check was granted short of idle processors. A verdict is keyed by the candidate's tree and the check's name, so a

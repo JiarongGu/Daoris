@@ -80,11 +80,11 @@ public sealed partial class CopiesService
 
     // Generated text is not merged line by line, so the line's entry stands wherever the line changed it. A path only the
     // task changed is the task's: the line has no entry of its own to put against it.
-    async Task<bool> LineChangedAsync(string repo, string basis, string head, string path, CancellationToken ct)
-    {
-        Task<string> Entry(string revision) => programs.Git(repo, ct, "--literal-pathspecs", "ls-tree", "-z", revision, "--", path);
-        return await Entry(basis) != await Entry(head);
-    }
+    Task<string> EntryAsync(string repo, string revision, string path, CancellationToken ct) =>
+        programs.Git(repo, ct, "--literal-pathspecs", "ls-tree", "-z", revision, "--", path);
+
+    async Task<bool> LineChangedAsync(string repo, string basis, string head, string path, CancellationToken ct) =>
+        await EntryAsync(repo, basis, path, ct) != await EntryAsync(repo, head, path, ct);
 
     async Task<LandResult> PrepareAsync(Occupant state, string commit, string head, MergeRules rules, CancellationToken ct)
     {
@@ -110,7 +110,7 @@ public sealed partial class CopiesService
         if (config.Length > 0) return new("person", head, commit, "", config, "Configuration needs the person.");
         var overrides = new List<string>();
         foreach (var p in changes)
-            if (rules.Records.ContainsKey(p) || rules.IsGenerated(p) && await LineChangedAsync(repo, basis, head, p, ct)) overrides.Add(p);
+            if (rules.Records.ContainsKey(p) || (rules.IsGenerated(p) && await LineChangedAsync(repo, basis, head, p, ct))) overrides.Add(p);
         var unresolved = conflicts.Except(overrides).ToList();
         if (overrides.Count > 0 && unresolved.Count == 0)
             tree = await ResolveAsync(copy, rules, [.. overrides], unresolved, basis, head, commit, tree, ct);
@@ -161,7 +161,7 @@ public sealed partial class CopiesService
             await Index("read-tree", tree);
             foreach (var path in paths)
             {
-                var entry = await programs.Git(repo, ct, "--literal-pathspecs", "ls-tree", "-z", head, "--", path);
+                var entry = await EntryAsync(repo, head, path, ct);
                 var parts = entry.Split([' ', '\t'], 4);
                 if (rules.Records.TryGetValue(path, out var column))
                 {
