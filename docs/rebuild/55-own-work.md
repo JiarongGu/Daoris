@@ -369,9 +369,9 @@ two makers in the stub, its real proof waiting for a second maker's account insi
 ([the dated list](../../ROADMAP.md#the-dated-list), from 2026-12-24); build item 21, then remove a kept `daoris/`
 branch only where `git cherry main <branch>` shows every commit on main; and the small things as one branch.
 `AGENTS.md`'s landing line stays: it is still true, since Delivery runs the same land tool, and it changes when the
-product registers a repository itself (item 1, S4's piece 4). The answers went in as three branches. Each was built by a builder
-started outside Daoris, read by a Claude reader and a DeepSeek reader, given one fix pass and landed by the land tool
-with `--push`. The verdicts are the first readings'.
+product registers a repository itself (item 1, S4's piece 4). The answers went in as three branches. Each was built by
+a builder started outside Daoris, read by a Claude reader and a DeepSeek reader, given one fix pass and landed by the
+land tool with `--push`. The verdicts are the first readings'.
 
 - `code/copy-branch` (item 21): a writer's copy takes the first branch name no branch holds, `daoris/{task}-{claim}`,
   else `.2`, `.3` and so on; a name is taken when that branch or any branch under it exists. Git still only creates,
@@ -424,7 +424,7 @@ the goal it serves, in other words. "New" means no step holds it.
 | 4 | Answer `claim` in time while a slow copy set-up runs | S4 ([note 56](56-sustained-use.md#d-work-staffs-what-becomes-ready-piece-3)) | S4 (piece 3): `claim` answers at the staffing commit, as `open` and `redirect` do. Goals 6 and 8: a press should answer for what it did, and nothing should stall unseen |
 | 5 | Say why a set-up failed, and stop retrying it | S4 ([note 56](56-sustained-use.md#c-the-bound-piece-2)), S8 | S4 (piece 2): one count per task of three confirmed failures, a set-up refused among them, after which the task is stuck, and a failed set-up keeps the last 40 lines of both streams, its step and its command; S8: "every unfinished task is held or waits on a named thing with a time". ROADMAP's earlier words, a stop after two failed sessions without a new commit, were replaced by it |
 | 6 | Show a task's history as evidence | new | Goal 6: when the person looks, they can see what is going on; would join S7 or S6 |
-| 7 | Take one version for a steer | S4, watched in the runs ([note 56](56-sustained-use.md#b-the-pieces-in-order)) | Goal 6: not built as a piece; fixed if it recurs in S4's runs, beside "whoever holds a task may pause, stop and redirect what it split" |
+| 7 | Take one version for a steer | S4, watched in the runs ([note 56](56-sustained-use.md#b-the-pieces-in-order)) | Goal 6: not built as a piece; fixed if it recurs in S4's runs, beside piece 7, where the holder of a task may pause, stop, redirect and abandon what it split |
 | 8 | Converge a review round, or carry an abandoned task's work on | S4 ([note 56](56-sustained-use.md#c-the-bound-piece-2)), partly S6 | S4 (piece 2): at the review limit Delivery answers blocked, never abandoned, and the task is stuck; S6: "After three failed tries a senior agent looks before anything is abandoned"; the rule for fixes: "one that will not converge becomes one small design". Left: nobody makes the design, and nothing offers to continue a task |
 | 9 | Keep a passing reading's text on the task | partly S5, S6 | S5: "every review and design is headed with its list"; S6: "how it was verified and by which makers". Left: a pass writes no note |
 | 10 | Prove the checks itself | none | Done on 2026-12-20 by `chore/s3-small` (`cd8179a`), with no product code (D3): this repository's declared `checks` pass `--recheck`, so Delivery's proof runs the checks in its own copy and no longer reuses the builder's receipt |

@@ -141,7 +141,7 @@ commit as the change that made it due, and `claim` answers there. A restart fail
 new writer in the kept copy, given the task's notes; the conversation is not continued. A repository is registered from
 Settings or the console, and `open` takes its folder and branch from the registration. Starter roles ship as templates
 (a lead, a builder, a reviewer, each with instructions and a cast from the signed-in accounts; the person's own settings
-win; the lead may split and wait). A quiet writer, a root writer whose turn ends while working with nothing owed, gets
+win; the lead may split and wait). A quiet writer, one whose turn ends while its task is working with nothing owed, gets
 one word, then its holder is asked, and is never stopped. A child lands on its parent's line by Daoris's own hand, and
 the holder of a task may pause, stop, redirect and abandon what it split. When a root task settles, a read-only reader
 on another maker where one has room reads the wish against the results, with no hold on any landing. What is not

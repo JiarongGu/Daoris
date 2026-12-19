@@ -21,7 +21,7 @@ at the review limit is blocked, never abandoned. The cheap goal check, which not
 - **An unknown tool.** A tool the table does not know is classed "other". Under a role with an "ask" cell it still
   skips the gate: only a door is always decided, and any other class takes the card's catch, unseen by default
   ([`Driver.cs`](../../src/Daoris.Runtime/Driver.cs):76). S4 does not close this. S10 does, when it compiles the
-  person's rules into each maker's own permissions. Piece 9 records the gap and does not claim it away.
+  person's rules into each maker's own permissions.
 - **The rule for fixes.** `ROADMAP.md`'s rule for fixes (what binds every step) is the steward's rule. It is marked so.
 
 Why this scope: items 1, 4, 5, 8 and 22 are places where a run in notes 52 and 55 waited for a person, and the
@@ -33,9 +33,10 @@ S5's or S6's, 13 is S9's or S10's, 14 is S11b's, and 20 is S8's.
 
 ## B. The pieces, in order
 
-Each piece is a root task, opened and claimed at the console. From piece 3 the board staffs what becomes ready, and
-from piece 7 a split lands on its parent, so the pieces after 3 and 7 need fewer presses. Until both land, each piece
-is opened and claimed by hand.
+Each piece is a root task, opened and claimed at the console. The person opens each one, because S4 is carried through
+Daoris as its own proof. Until piece 3 lands, each is also claimed by hand, since Work does not yet staff what becomes
+ready. Until piece 7 lands, a split child's landing on its parent is a press. Piece 3 and piece 7 remove those presses
+for the pieces after them; they do not remove the open.
 
 1. This note.
 2. The bound and the reasons (decision C).
@@ -63,7 +64,7 @@ Three items are watched in the runs, not built as pieces, and each piece's run c
 - **Item 15, copies left at quit.** Fourteen and ten copies were left in the finish and third round, and removed by
   hand. It is fixed if it recurs in S4's runs.
 - **Item 18, broken reader launches.** Each one's last lines and its exit code are recorded. The cause is looked into
-  the first time it is met in S4. Four of ten in the first run, one of five in the third.
+  the first time it is met in S4. Four of ten in the finish, one of five in the third round.
 
 ## C. The bound (piece 2)
 
@@ -102,10 +103,11 @@ lost `dotnet restore`'s error that way.
 
 **A stuck task has one reason and keeps a used copy** (item 22). A stop released the task to ready, and it offered
 `claim` again with nothing to say why. A stuck task is not ready, and the board shows its reason in one line. "Used" means
-the copy holds the task's work so far: its commits and its files as the last writer left them. The copy is kept
-because that work is in it, and the exits in decision I (a redirect, or a claim by the person) go on from it, not from
-a new copy. Rejected: removing the copy when the task is stuck, which loses the work the person is to judge. Its
-exits are in decision I.
+a copy a previous writer worked in, as `Staffing.cs` means it: it holds that writer's commits and files as it left
+them. It is kept because that work is in it, and the exits in decision I (a redirect, or a claim by the person) go on
+from it, not from a new copy. A task stuck by failed set-ups has no used copy; it keeps what the failed set-up left,
+and names it (see above). Rejected: removing the copy when the task is stuck, which loses the work the person is to
+judge.
 
 **At the review limit Delivery answers blocked, not abandoned**
 ([`Requirements.cs`](../../src/Daoris.Delivery/Requirements.cs):113-114), and the task is stuck (item 8). Abandoning is
@@ -163,9 +165,9 @@ changes. With one maker's accounts the cast is of that maker, and the readings a
 
 ## H. A quiet writer (piece 6)
 
-A root writer whose turn ends while its task is working, with no wait, no hand-back and no outstanding ask, gets one
-word. If its turn ends so again, its holder is asked: the parent task's holder, or the person for a root. It is not
-stopped.
+A writer, of a root task or of a split child, whose turn ends while its task is working, with no wait, no hand-back
+and no outstanding ask, gets one word. If its turn ends so again, its holder is asked: the parent task's holder for a
+split child, or the person for a root. It is not stopped.
 
 Reference: Orca's `worker-turn-stop-wording.ts` (:11-13, :40-43, :193-196) continues once, then escalates, and leaves
 an agent idle on purpose alone.
