@@ -457,3 +457,20 @@ test("the build and test steps leave no build server running", () => {
   const main = solution();
   for (const name of ["build", "test"]) assert.ok(steps(main).find((s) => s.name === name)!.cmd.includes("--disable-build-servers"), name);
 });
+
+test("the plain form with --push parses with push true, and a refused push after the land says so with main moved", () => {
+  const plain = parseArgs(["rw/x", "--push"]);
+  assert.ok(!("usage" in plain) && plain.push && plain.branch === "rw/x" && plain.expected === undefined);
+  const { main, tree } = scratch();
+  const remote = join(main, "..", "origin.git");
+  git(main, "init", "--bare", "-b", "main", remote);
+  git(main, "remote", "add", "origin", remote);
+  git(main, "push", "origin", "main");
+  commit(tree, "new", "candidate", "change" + trailer);
+  const proof = expected(main, tree);
+  writeFileSync(join(remote, "hooks", "pre-receive"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  const result = land("rw/x", { main, expected: proof, push: true, checks: ok });
+  assert.equal(result.ok, false);
+  assert.match(result.message, /landed locally, push failed/);
+  assert.equal(git(main, "rev-parse", "HEAD"), proof.candidate);
+});
