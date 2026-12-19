@@ -4,7 +4,8 @@ This is the plan's step S1b: one change on a fresh scratch repository went from 
 plain words to a landing with a passing review, run by Daoris. A stand-in for the person drove
 the [console seat](51-surface.md#3-console) and counted every command it gave. It follows the
 window run of [note 48](48-first-use.md) and the first real run that left differences 1, 2, 9, 10
-and 11 to fix. This run used build `3410e2f`, which carries those fixes.
+and 11 to fix. This run used build `3410e2f`, which carries those fixes. The fixes for this
+run's own differences 1 and 2 came after it, in the change that added this note.
 
 ## Set-up
 
@@ -68,7 +69,7 @@ These 19 changed something:
 | 43 | `quit` | Close the seat. The host drained and exited 0, and no process of the run was left. |
 
 Had both defects below been absent, the run would have needed six changes: the account, the
-roles with their doors, the open, the claim and the quit, plus the check.
+roles (no doors written), the open, the claim and the quit, plus the check.
 
 ## Matched the notes
 

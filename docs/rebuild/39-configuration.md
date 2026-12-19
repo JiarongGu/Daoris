@@ -142,7 +142,8 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   Only ordinary settings can replace a wider door declaration. Its origin stays under
   `declared.doors.<door>`. Every declaration of a
   queue says one kind, and its origin is the narrowest's, `declared.queues.<queue>`, kept whether the role serves it or
-  not, as a door's is; a cell of a door, or a queue served, that no file of the place declares is not in the profile.
+  not, as a door's is; a cell of a door, or a queue served, that no file of the place declares is not in the profile, except the
+  built-in doors, which are in it with no declaring file.
 - **Reading to edit.** The gate judges `config.read@1` with `scope` named as for a write and an optional
   `workspace` for a repository or room. Omit the scope for the initial machine read. Supply `scopeKind`
   and `name` to open a new scope. A repository defaults to its registered workspace. Configuration
