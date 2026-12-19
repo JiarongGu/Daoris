@@ -21,11 +21,11 @@ The [console guide](docs/rebuild/51-surface.md#3-console) covers commands, JSON 
 dependency:
 
 ```sh
-daoris apply    # write the rules block into the brief, the entries into .claude/skills/, and daoris.lock
+daoris apply    # write the help block into the brief, the entries into .claude/skills/, and daoris.lock
 daoris check    # managed parts match the lock; no private names; links resolve; the brief is within budget
 ```
 
-A repository declares itself in `daoris.json` (its paths, the rules it drops, the brief's budget, the private-name scan's
+A repository declares itself in `daoris.json` (its paths, the brief's budget, the private-name scan's
 inputs, its own entries). The block sits between `<!-- daoris:begin -->` and `<!-- daoris:end -->` in the brief, which is
 otherwise the repository's own text. Details: [the doctrine area](docs/areas/doctrine.md).
 

@@ -6,7 +6,6 @@ namespace Daoris.Doctrine;
 /// the tools that read them from the same file.</summary>
 sealed record Declaration(
     IReadOnlyList<(string Name, string Path)> Paths,
-    IReadOnlySet<int> Drop,
     string Brief,
     int? BriefWords,
     string NamesList,
@@ -55,10 +54,9 @@ sealed record Declaration(
         var json = System.IO.File.Exists(path) ? JsonNode.Parse(Text.Read(path), documentOptions: new() { CommentHandling = System.Text.Json.JsonCommentHandling.Skip }) : null;
         string? Str(JsonNode? n) => n is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
         var paths = (json?["paths"] as JsonObject)?.Select(p => (p.Key, Str(p.Value) ?? "")).Where(p => p.Item2.Length > 0).ToList() ?? [];
-        var drop = (json?["drop"] as JsonArray)?.Select(n => n is JsonValue v && v.TryGetValue<int>(out var i) ? i : -1).ToHashSet() ?? [];
         var words = json?["brief"]?["words"] is JsonValue w && w.TryGetValue<int>(out var count) ? count : (int?)null;
         var exclude = (json?["names"]?["exclude"] as JsonArray)?.Select(Str).OfType<string>().ToList() ?? [];
-        return new Declaration(paths, drop, Str(json?["brief"]?["path"]) ?? "AGENTS.md", words,
+        return new Declaration(paths, Str(json?["brief"]?["path"]) ?? "AGENTS.md", words,
             Str(json?["names"]?["list"]) ?? "local/sensitive-patterns.txt", exclude, Str(json?["entries"]));
     }
 }

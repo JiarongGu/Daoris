@@ -1,14 +1,16 @@
 ---
 name: canon-authoring
-when: you change `canon/` (the rules, or an entry the doctrine command installs into every repository)
+when: you change `canon/` (an entry the doctrine command installs into every repository that applies it)
 ---
 # Authoring the canon
 
-The canon installs into repositories you have never seen. A rule written while looking at one repository reads well there
-and becomes noise everywhere else; an ignored rule still costs context on every session.
+The canon installs into repositories you have never seen. It holds entries, help an agent reads when its moment comes,
+and no rules: Daoris gives none (D39). What binds an agent is its role's setting and the line's requirements in the
+repository's `daoris.json`; a repository's own way of working is its authored brief, outside the block.
 
-- **The rules** (`canon/rules.md`) are the always-read block: about ten, at most 350 words in the block. A rule binds only
-  if it is there. Add one only for what a session cannot derive and gets expensively wrong.
+- **`canon/rules.md` stays empty.** `apply` writes a Rules heading only while it holds rules. A sentence that would bind
+  every repository belongs in the brief of the repository that wants it, in a check that repository registers, or in a
+  role's setting.
 - **An entry** (`canon/entries/<name>.md`) says how to do one rare thing that goes wrong when improvised: at most 60 lines,
   front matter `name` and `when` (the moment it applies, phrased to follow "When"). Cut to the procedure and the reason.
 - **State the principle and the reason; leave the mechanism to the adopter.** Name no command, folder or product concept

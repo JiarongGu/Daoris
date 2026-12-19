@@ -18,7 +18,8 @@ The executable `daoris`: two commands that install and check what every session 
 
 - The block between the markers is generated; every byte outside it is the repository's. The first run creates the markers
   after the existing text. The managed parts are the block, `.claude/skills/<name>/SKILL.md` per stock entry, and each is
-  recorded in `daoris.lock` with a SHA-256 of its text (line endings normalised).
+  recorded in `daoris.lock` with a SHA-256 of its text (line endings normalised). The block is "Where things are" and
+  "Read when"; it has a Rules heading only while `canon/rules.md` holds rules, and it holds none (D39).
 - A managed part that differs from the lock and from what apply would write stops apply before any write. The edit moves
   into the authored text or a local entry (the `entries` folder in `daoris.json`, listed in the block, not copied); the
   managed part is deleted; apply restores it. An emptied block or a deleted file is not an edit.
@@ -31,7 +32,6 @@ The executable `daoris`: two commands that install and check what every session 
 | Adding | Place | Proof |
 |---|---|---|
 | A stock entry | `canon/entries/<name>.md` (at most 60 lines, front matter `name` and `when`) | the examples test adopts the canon |
-| A rule | `canon/rules.md`, numbered; keep the block's rules at most 350 words | the same |
 | A check | a method in `Checks.cs`, its name in `Checks.All` | a test in `DoctrineTests.cs` |
 
 Run `daoris apply` in this repository after a canon change and commit what it writes. Tests: `dotnet test

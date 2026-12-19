@@ -167,7 +167,7 @@ public sealed class DoctrineTests
     }
 
     [Fact]
-    public void Text_outside_the_markers_survives_byte_for_byte_and_a_dropped_rule_is_absent()
+    public void Text_outside_the_markers_survives_byte_for_byte()
     {
         using var scratch = new Scratch();
         var canon = CanonIn(scratch, "canon", ("alpha", "you split a task", "Steps."));
@@ -178,17 +178,14 @@ public sealed class DoctrineTests
         var applied = scratch.Read("AGENTS.md");
         Assert.StartsWith(head, applied);
         File.WriteAllBytes(scratch.At("AGENTS.md"), Encoding.UTF8.GetBytes(applied + tail));
-        scratch.Write("daoris.json", """{ "drop": [2] }""");
+        var newer = CanonIn(scratch, "canon2", ("alpha", "you split a task", "Steps."), ("beta", "you review", "More."));
 
-        Assert.Equal(0, Run(scratch, canon, "apply").Code);
+        Assert.Equal(0, Run(scratch, newer, "apply").Code);   // the block is written again between the same bytes
 
         var text = Encoding.UTF8.GetString(File.ReadAllBytes(scratch.At("AGENTS.md")));
         Assert.StartsWith(head + "\n<!-- daoris:begin -->", text);
         Assert.EndsWith("<!-- daoris:end -->\n" + tail, text);
-        Assert.Contains("First rule.", text);
-        Assert.Contains("Third rule.", text);
-        Assert.DoesNotContain("Second rule", text);
-        Assert.DoesNotContain("goes on here", text);
+        Assert.Contains("you review", text);
     }
 
     [Fact]

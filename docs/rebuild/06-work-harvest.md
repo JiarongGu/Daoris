@@ -46,8 +46,8 @@ Sources: `ref:` = reference area path:line; Dnnn = docs/decisions; FIX ids = doc
 37. Receipts show only what a door observed (held, sent, taken, read, answered, uncertain, not reached); a word attempted before a restart and never confirmed is `uncertain`, never resent unasked. (ref:co-working:63-65)
 
 ## D. What a question to the owner must carry
-38. Say what it is (in the asker's words), what yes does, what no does, where to look, how it is known, who asked on which model; one id wherever shown; a missing field reads "not said by its asker" and is counted. Never an id alone. (AGENTS rule 1; memory questions-carry-context)
-39. Only owner-class kinds wait on the owner: Question, Go-ahead, Release, Sign-in, Money, Confirm it was you, now to be read as policy rows. Work agents could not finish is reported as "gave up" with what was tried, never asked. Direction questions are the only owner-class case that makes a failed step a wait. (AGENTS rule 1)
+38. Say what it is (in the asker's words), what yes does, what no does, where to look, how it is known, who asked on which model; one id wherever shown; a missing field reads "not said by its asker" and is counted. Never an id alone. (the brief's rule 1 before D39; memory questions-carry-context)
+39. Only owner-class kinds wait on the owner: Question, Go-ahead, Release, Sign-in, Money, Confirm it was you, now to be read as policy rows. Work agents could not finish is reported as "gave up" with what was tried, never asked. Direction questions are the only owner-class case that makes a failed step a wait. (the brief's rule 1 before D39)
 40. One number for the owner's waits (not per scope); an agents' kind counts only while no appointed role in the workspace takes it.
 
 ## E. The shared host

@@ -8,7 +8,7 @@ isolation: worktree
 
 # branch-worker
 
-Build the brief's slice from its note in `docs/rebuild/`, by the rules in `AGENTS.md`.
+Build the brief's slice from its note in `docs/rebuild/`, by the way of working in `AGENTS.md`.
 
 ## The worktree
 

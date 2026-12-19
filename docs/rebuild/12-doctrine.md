@@ -1,7 +1,7 @@
 # Unit 10, rebuilt: the doctrine (D6)
 
-Purpose: give every session in a repository what it cannot derive (who decides what, where things are, how work lands) in
-the fewest words, and give the repository two commands that install and check it offline. It replaces `src/Daoris.Cli`
+Purpose: give every session in a repository help it cannot derive (where things are, what to read when) in the fewest
+words, and no rules (D39), and give the repository two commands that install and check it offline. It replaces `src/Daoris.Cli`
 (TypeScript), `src/Daoris.Devkit` (C# gates), `canon/` as it stands, the packs, `examples/*` stock output and `.claude/`'s
 copies. Ceiling 1,500 / 800 lines (from 6,500 / 3,500); the canon's content is counted apart and stays under 900 lines.
 
@@ -12,27 +12,24 @@ copies. Ceiling 1,500 / 800 lines (from 6,500 / 3,500); the canon's content is c
 
 ## The canon (`canon/`)
 
-- `rules.md`: the always-read rules, the text below, about 300 words.
+- `rules.md`: empty since D39 (Daoris gives no rules); `apply` writes a Rules heading only while it holds rules.
 - `entries/<name>.md`: at most 60 lines each, front matter `name` and `when` (the moment it applies). About eight, each made
   from the files named, cut to the procedure: `leak-repair` (knowledge/leak-repair), `subagents` (the dispatch skill and
   knowledge/subagent-worktrees), `set-up-documents` (its skill; one template file at most), `reaching-in`, `test-worth`,
   `fresh-design-pass`, `model-decoupling`, `file-tools`. Nothing about one product's internals, no general engineering advice.
 - `canon/CHANGELOG.md`, every pack and every other entry go to the reference area (`local/reference/canon/`, same paths).
 
-The rules are the block's first part, written from `canon/rules.md` (read them there; this note does not repeat them).
-
 ## The declaration (`daoris.json`)
 
-One file, authored: `paths` (name → path: router, decisions, backlog, archive, fixes, changelog, areas), `drop` (rule numbers a
-repository leaves out), `brief` (`{ "path": "AGENTS.md", "words": 1300 }`), `names` (the private-name scan: the untracked list's
+One file, authored: `paths` (name → path: router, decisions, backlog, archive, fixes, changelog, areas), `brief` (`{ "path": "AGENTS.md", "words": 1300 }`), `names` (the private-name scan: the untracked list's
 path, exclusions), `gates` and `delivery` and `copies` (moved from `daoris.gates.json` as they are; Delivery, Copies and the
 tools read them from here), and `entries` (a folder of the repository's own entries, listed in the block beside the stock
 ones). `daoris.gates.json` and the old `daoris.json` keys (`source`, `packs`, `coreBudget`, `documents`) end.
 
 ## The commands
 
-- `daoris apply`: renders the block (rules minus `drop` under a Rules heading, written only when there are rules, then "Where things are" from `paths`, then "Read when", one line per
-  entry: stock and local) between `<!-- daoris:begin -->` and `<!-- daoris:end -->` in the brief, creating the markers on a
+- `daoris apply`: renders the block (a Rules heading only while the canon holds rules, then "Where things are" from `paths`, then "Read
+  when", one line per entry: stock and local) between `<!-- daoris:begin -->` and `<!-- daoris:end -->` in the brief, creating the markers on a
   first run and keeping every byte outside them; writes each entry to `.claude/skills/<name>/SKILL.md` (front matter
   `name`, `description` = its `when`); writes `daoris.lock` last (the canon version, a SHA-256 of the block and of each managed
   file). A managed part whose digest differs from the lock stops it before any write, naming the part and saying how to keep
@@ -50,7 +47,7 @@ ones). `daoris.gates.json` and the old `daoris.json` keys (`source`, `packs`, `c
 ## Behaviours to prove (tests first)
 
 1. Apply into a bare repository writes the block, the entries and the lock; a second apply changes nothing.
-2. Text outside the markers survives apply byte for byte; a dropped rule is absent.
+2. Text outside the markers survives apply byte for byte; a canon with no rules writes a block with no Rules heading.
 3. An edited block or entry stops apply before any write and names it; after the edit moves out, apply restores it.
 4. A canon update retires an entry that still matches the lock and keeps one that was edited, saying so.
 5. `check names` fails on a planted machine path and on a term from the untracked list, and passes clean; a missing list fails.
