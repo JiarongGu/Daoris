@@ -712,6 +712,8 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
     [InlineData(5)]
     public async Task A_committed_stop_is_answered_while_the_window_is_still_replaying(int leaseFactor)
     {
+        // A registered repository costs a folder lease at every load, and this test counts the leases the stop recovery takes before the stop is claimed.
+        await files.DeleteAsync(home.Path / Scope.Repository("lib").File(false));
         var window = await Open();
         var id = await StartSession(window);
         await Written(TurnRan);
