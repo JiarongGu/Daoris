@@ -13,6 +13,7 @@ relative to this file.
 |`../ROADMAP.md`|The order of the work by the purpose's goals (steps S1 to S11, each proved by a run), the freeze, measures, risks, and the record of what the layers built
 |`../TASKS.md`|Open work: the units' board and the open rows
 |`../README.md`|Landing page
+|`repository-settings.json`|This repository's `builder` and `reader` roles in Daoris's settings (D39): their casts and standing text. To register the repository, save it as `settings/repositories/<name>.json` in Daoris's home and add `repositoryFolder`; an account pin goes in the machine file's `roles.<role>.cast.account` (note 39). `../.claude/agents/` briefs the agents a launcher starts
 |`areas/doctrine.md`|The doctrine command: `daoris apply` and `daoris check`
 |`areas/glossary.md`|One word, one thing: the code's decided names, the kept words and why (D19)
 |`../examples/README.md`|Two example repositories adopted by the same command in a test
