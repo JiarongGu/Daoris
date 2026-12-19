@@ -210,7 +210,7 @@ public sealed partial class CopiesService
         var began = writes.Clock.GetTimestamp();
         var commit = await trees.ResolveAsync(ask.Repository, ask.Branch, ask.Commit, ct);
         var id = Guid.NewGuid().ToString("N");
-        var branch = ask.Commit is null && !ask.Detached ? $"daoris/{ask.Task}" : null;
+        var branch = ask.Commit is null && !ask.Detached ? await trees.UnusedAsync(ask.Repository, $"daoris/{ask.Task}", ct) : null;
         var copy = new CopyLease(id, ask.Repository, ask.Task, $"{root}/{id}", branch, ask.Branch, commit);
         var state = new Occupant(copy);
         await RecordAsync(Reserved, state);

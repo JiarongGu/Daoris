@@ -7,6 +7,10 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- A writer's copy no longer fails when its branch name is already taken. A fresh home restarts its task and claim
+  numbers, so a copy's `daoris/{task}-{claim}` could name a branch an earlier home kept, and every set-up of that
+  task failed while Work retried. The copy now takes `daoris/{task}-{claim}.2`, `.3` and so on, the first name no
+  branch holds, and leaves the existing branch as it was.
 - A later session on a task now starts with the task's notes, not the brief alone: the brief, its redirections and, in
   a fix, every note without an action whole (Delivery's findings and a person's plain notes alike), in the order
   written, then the other notes with words, oldest first, the newest within 8000 characters. A line

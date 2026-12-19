@@ -218,7 +218,7 @@ The ten requests take JSON bodies and answer `copies.done@1` with the result or
 
 | Request | Input | Result |
 |---|---|---|
-| `copies.take@1` | Main checkout in Hal's path form, task id, local source branch and optional `detached` | A locked worktree at the resolved tip, detached for reading or on a new `daoris/<task id>` branch for writing |
+| `copies.take@1` | Main checkout in Hal's path form, task id, local source branch and optional `detached` | A locked worktree at the resolved tip, detached for reading or on a new `daoris/<task id>` branch for writing, or `daoris/<task id>.<n>` with the least free n from 2 when a branch already holds that name |
 | `copies.candidate@1` | Main checkout, task id, task `branch` and destination `line` | Candidate commit and tree, destination head and the declaration read at that exact head, null when absent |
 | `copies.proof@1` | Same fields plus the full commit id on the named branch | A separate locked worktree detached at that commit. Returning it leaves the source branch alone |
 | `copies.inspect@1` | Held proof id as subject and destination `head` in the body | Cleanliness, patch from the merge base and stable patch id, or the reason the proof could not be verified. Only the holder can inspect it. |
@@ -257,6 +257,9 @@ and again after setup. Over budget, report both numbers and release any new work
 A failed request leaves the queue. The held fact records creation time for the later decision
 on a preparation pool (D34).
 
+Name a writer's branch so it meets no branch already in the repository: a fresh home restarts
+the record's numbers, so task ids alone can repeat an earlier home's names. Git creates it only
+where none exists, so an existing branch is never moved.
 Record the reservation, source commit, branch and unique path before creation. Mark a new
 branch's reflog and the worktree lock with the occupant id. Record the directory identity
 before setup. Only a failed take can undo its own unused branch at the original tip.

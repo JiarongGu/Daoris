@@ -23,6 +23,16 @@ sealed class Worktrees(Programs programs, RecordWrites writes)
         return commit.ToLowerInvariant();
     }
 
+    // A fresh home restarts the record's numbers, so a name can meet a branch an earlier home kept.
+    // Take the first name no branch holds; MakeAsync still creates it only where none exists.
+    public async Task<string> UnusedAsync(string repo, string name, CancellationToken ct)
+    {
+        var branch = name;
+        for (var n = 2; await programs.Matches(repo, ct, "show-ref", "--verify", "--quiet", Branch(branch)); n++)
+            branch = $"{name}.{n}";
+        return branch;
+    }
+
     public async Task<string> MakeAsync(CopyLease copy, CancellationToken ct)
     {
         // A worktree add -b can fail after creating the branch. Give even that first step
