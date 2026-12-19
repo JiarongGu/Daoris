@@ -1,7 +1,7 @@
 # Documentation router
 
 Find a document here. The product is being rebuilt layer by layer (D4, D21): the current truth is the rebuild's plan and its
-design notes; everything written for the product before the rebuild is history, kept for the reasons it records. Paths are
+current design notes; everything written for the product before the rebuild is history, kept for the reasons it records. Paths are
 relative to this file.
 
 ## Start here
@@ -19,28 +19,75 @@ relative to this file.
 
 ## The rebuild's design notes (`rebuild/`)
 
-One note per slice, numbered as written (by unit and wave before D21); a unit's note is its contract until its area
-document is written in `areas/`. The order of the work is `../ROADMAP.md`'s alone; a route inside a note is history.
-A `-harvest` sheet lists the facts read out of the old product for that unit, with where each came from; a `-pass` note is a
-review of a design before it was built.
+One note per slice. A current note is the contract of its slice until its area document is written in `areas/`; the table
+below lists every current note, by subject. The order of the work is `../ROADMAP.md`'s alone. A note marked history
+(next section) describes code that is not in the solution: read it for its reasons, never as a contract.
 
 | Note | Subject
 |---|---|
+|`rebuild/36-microkernel.md`|**Start here for the kernel**: the microkernel, its mechanism and the layers that supply policy (D20)
 |`rebuild/00-loop-kit.md`|How a slice is built, checked and landed
-|`rebuild/02-agents.md`|Drivers (was Agents): the ACP transport, accounts, inquiry, the toolchain
-|`rebuild/03-copies.md`|Historical slots and merge proof. [Note 49](rebuild/49-layer-5.md#copies) covers the current Copies service
-|`rebuild/04-delivery.md`|Historical delivery loop. [Note 49](rebuild/49-layer-5.md#delivery) covers the current Delivery service
-|`rebuild/05-lines.md`|Sessions (was Lines): facts, decisions, moves, permissions
-|`rebuild/06-work.md`|Historical asks, quests and casting. [Note 49](rebuild/49-layer-5.md#work) covers the current Work service
-|`rebuild/07-boundaries.md`|Boundaries between the units and the kernel's ports
-|`rebuild/08-host.md`|The Host: one process over a home, its bus and its presses
-|`rebuild/09-rows.md`|Rows: what the window shows, judged by the units
-|`rebuild/10-real.md`|Real agents: the recorded shapes and the real set
-|`rebuild/11-actors.md`|Actors: who acted is known by the channel the core opened to it (D5)
-|`rebuild/m1-pass.md`|The review at milestone M1
-|`rebuild/49-layer-5.md`|Programs, plugins and the work flow from the board to a proven landing (D34, D35)
-|`rebuild/51-surface.md`|Layer 6, seeing and stepping into the agents' work from a session. The full window, console, component specification and slices (D37)
+|`rebuild/12-doctrine.md`|The doctrine command (D6; its area document is `areas/doctrine.md`)
+|`rebuild/33-map.md`|Map: which repository depends on which, with evidence
+|`rebuild/37-platform.md`|Hal, the platform layer (D22)
+|`rebuild/38-hal-service.md`|The Hal service on the bus (D24)
+|`rebuild/39-configuration.md`|Configuration: settings become attributes, rules and groups (D25)
+|`rebuild/40-bus.md`|The bus, read not delivered (D26)
+|`rebuild/41-runtime.md`|The agent runtime and the driver interface (D27)
+|`rebuild/42-claude-driver.md`|The Claude Code driver (D28)
+|`rebuild/43-once.md`|Once per consumer group (D29)
+|`rebuild/44-limits.md`|Continuing work at a provider limit (D30)
+|`rebuild/45-codex-driver.md`|The Codex driver over app-server (D17, D28)
+|`rebuild/46-thin-window.md`|The thin window: its messages, the Host, lock, record and lifetime (D32)
+|`rebuild/47-run-settlement.md`|Run settlement (D33)
+|`rebuild/48-first-use.md`|First use with a signed-in Codex account
+|`rebuild/49-layer-5.md`|Programs, plugins and the work flow from the board to a proven landing: Copies, Delivery, Work, Map (D34, D35)
+|`rebuild/50-admission.md`|Measured admission (D16, D36)
+|`rebuild/51-surface.md`|Layer 6, seeing and stepping into the agents' work from a session: the full window, console, component specification and slices (D37)
 |`rebuild/52-real-run.md`|The real runs through the console: two changes from words to a landing, their step-ins and the defects they found
+
+## The rebuild's old notes (history)
+
+Each note below opens with a line marked **History**: it describes code that is not in the solution, and says where the
+current truth is. A `-harvest` sheet lists the facts read out of the old product for that unit, with where each came from
+(a fact found only there stays there); a `-pass` note is a review of a design before it was built.
+
+| Note | Described
+|---|---|
+|`rebuild/02-agents.md`, `rebuild/02-agents-harvest.md`|Agents (drivers), the ACP transport and the makers' fact sheet
+|`rebuild/03-copies.md`, `rebuild/03-copies-harvest.md`|Copies
+|`rebuild/04-delivery.md`, `rebuild/04-delivery-pass.md`|Delivery, its design pass
+|`rebuild/04-delivery-harvest.md`|Delivery harvest
+|`rebuild/05-lines.md`, `rebuild/05-lines-harvest.md`|Lines (Sessions)
+|`rebuild/06-work.md`, `rebuild/06-work-harvest.md`|Work and authority
+|`rebuild/07-boundaries.md`|Two boundaries between units and the kernel
+|`rebuild/08-host.md`, `rebuild/08-host-harvest.md`|The old Host
+|`rebuild/09-rows.md`, `rebuild/09-window-pass.md`|The row contract and the window design pass
+|`rebuild/10-real.md`|Real agents, M1.5
+|`rebuild/11-actors.md`|Actors (D5)
+|`rebuild/13-window.md`, `rebuild/13-window-harvest.md`|The previous window
+|`rebuild/14-window-design.md`|The previous window's design
+|`rebuild/15-bus.md`|The old bus, plugins and agents' talk
+|`rebuild/16-setup.md`|The set-up editor
+|`rebuild/17-assistant.md`|The assistant
+|`rebuild/18-policy.md`|Access as one policy
+|`rebuild/19-rail.md`|The right panel
+|`rebuild/20-review.md`|Separation of work and review (D12)
+|`rebuild/21-gate.md`|The gate's words and ledger
+|`rebuild/22-seat.md`|One seat
+|`rebuild/23-part.md`|A request carried to another repository
+|`rebuild/24-asks.md`|One way for a line to ask
+|`rebuild/25-grants.md`|Grants (D13)
+|`rebuild/26-checks.md`|A check as a request
+|`rebuild/27-session.md`|The session as the task
+|`rebuild/28-words.md`|Words become sessions
+|`rebuild/29-lifetimes.md`|Permission lifetimes (D15)
+|`rebuild/30-scheduler.md`|The scheduler
+|`rebuild/31-parking.md`|Parking a waiting session
+|`rebuild/32-helpers.md`|Helpers
+|`rebuild/34-acts.md`|Acts as data
+|`rebuild/35-core-and-hal.md`|The core and Hal route of 12-08
+|`rebuild/m1-pass.md`|The review at milestone M1
 
 ## The library
 
