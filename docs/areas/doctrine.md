@@ -1,7 +1,33 @@
 # Doctrine (`src/Daoris.Doctrine`)
 
 The executable `daoris`: two commands that install and check what a session started in a repository's checkout reads.
-Design and reasons: `docs/rebuild/12-doctrine.md`, D6, D39. Ceilings in `tools/units.json`; the canon's content is counted apart.
+It gives help a session cannot derive (where things are, what to read when) in the fewest words, and no rules (D39).
+This document is its contract (2026-12-19); the slice that built it, its cut-over and its reasons are
+`docs/rebuild/12-doctrine.md` and D6. Ceilings in `tools/units.json`; the canon's content is counted apart.
+
+## The contract
+
+- **What it is.** A console executable (`daoris.dll` with its launcher), C#, framework-dependent on the .NET 10 runtime,
+  with no package it fetches and no service. The canon (`canon/entries/*.md`) is embedded in it as resources. Of the
+  solution's production projects only Capture references it, for the private-name scan (`Checks.PrivateNameScan`);
+  `tools/rebuild-checks.ts` runs the built `daoris check`.
+- **What it reads in `daoris.json`.** `paths` (name to path: router, areas, backlog, decisions, archive, fixes,
+  changelog, declaration), `brief` (`path`, default `AGENTS.md`, and `words`), `names` (`list`, default
+  `local/sensitive-patterns.txt`, and `exclude`) and `entries` (a folder of the repository's own entries). Before
+  anything else, apply rewrites the old form (`gates`, `delivery.readers`) as one `checks` list, and stops where both
+  stand.
+- **`daoris apply`** writes the block ("Where things are" from `paths`, then "Read when", one line per stock and local
+  entry) between `<!-- daoris:begin -->` and `<!-- daoris:end -->` in the brief, each stock entry to
+  `.claude/skills/<name>/SKILL.md` (front matter `name`, `description` its `when`), and `daoris.lock` last. It names
+  each file as it writes or removes it and ends `applied: …` or `unchanged: …`; a stop writes nothing, prints a
+  `stopped:` line per cause and exits 1. Each write is atomic, and a second run over its own output changes nothing.
+- **`daoris apply --plan`** writes nothing: a `write <digest> <path>` or `remove <path>` line each (relative, the lock
+  last), or the `stopped:` lines and exit 1.
+- **`daoris check [managed|names|links|budget …] [--message <file>]`**, all four by default: one line per check,
+  `passed`, `failed` or `not run`, and exit 1 on a failure (2 on a usage error). `managed`: every managed part matches the
+  lock and the canon's version. `names`: the private-name scan (its built-in shapes and the untracked list, over tracked
+  files and, with `--message`, the pending commit message). `links`: each relative link in a tracked Markdown file
+  resolves. `budget`: the brief's words against `brief.words`, not run where none is declared.
 
 ## Where to start
 

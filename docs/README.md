@@ -27,7 +27,7 @@ below lists every current note, by subject. The order of the work is `../ROADMAP
 |---|---|
 |`rebuild/36-microkernel.md`|**Start here for the kernel**: the microkernel, its mechanism and the layers that supply policy (D20)
 |`rebuild/00-loop-kit.md`|How a slice is built, checked and landed
-|`rebuild/12-doctrine.md`|The doctrine command (D6; its area document is `areas/doctrine.md`)
+|`rebuild/12-doctrine.md`|The doctrine command's slice: its purpose, proofs and cut-over (D6); its contract is `areas/doctrine.md`
 |`rebuild/33-map.md`|Map: which repository depends on which, with evidence
 |`rebuild/37-platform.md`|Hal, the platform layer (D22)
 |`rebuild/38-hal-service.md`|The Hal service on the bus (D24)

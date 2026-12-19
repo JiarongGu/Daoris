@@ -1,49 +1,13 @@
 # Unit 10, rebuilt: the doctrine (D6)
 
+> **Contract moved (2026-12-19).** What the command is, what it reads and what each command does is
+> [the doctrine's area document](../areas/doctrine.md). This note keeps the slice's purpose, the behaviours it proved and
+> its cut-over.
+
 Purpose: give every session in a repository help it cannot derive (where things are, what to read when) in the fewest
-words, and no rules (D39), and give the repository two commands that install and check it offline. It replaces `src/Daoris.Cli`
-(TypeScript), `src/Daoris.Devkit` (C# gates), `canon/` as it stands, the packs, `examples/*` stock output and `.claude/`'s
-copies. Ceiling 1,500 / 800 lines (from 6,500 / 3,500); the canon's content is counted apart and stays under 900 lines.
-
-## Projects
-
-`src/Daoris.Doctrine` (a console executable `daoris`, C#, built framework-dependent on the .NET 10 runtime; no package it fetches, no service) and
-`tests/Daoris.Doctrine.Tests`. The canon is embedded in the executable as resources from `canon/`. No project references its code; the host's build step builds it by an MSBuild call (not a project reference, so nothing of it lands in the root of the host or of the desktop, whose `Daoris.exe` its `daoris.exe` would be on a file system that ignores case) and carries that build (the `daoris` launcher, `daoris.dll`, `daoris.deps.json` and `daoris.runtimeconfig.json`) in `doctrine/` beside itself and whatever runs it, where a repository's set-up runs it (`16-setup.md`).
-
-## The canon (`canon/`)
-
-Entries, and no rules (D39).
-
-- `entries/<name>.md`: at most 60 lines each, front matter `name` and `when` (the moment it applies). About eight, each made
-  from the files named, cut to the procedure: `leak-repair` (knowledge/leak-repair), `subagents` (the dispatch skill and
-  knowledge/subagent-worktrees), `set-up-documents` (its skill; one template file at most), `reaching-in`, `test-worth`,
-  `fresh-design-pass`, `model-decoupling`, `file-tools`. Nothing about one product's internals, no general engineering advice.
-- `canon/CHANGELOG.md`, every pack and every other entry go to the reference area (`local/reference/canon/`, same paths).
-
-## The declaration (`daoris.json`)
-
-One file, authored: `paths` (name → path: router, decisions, backlog, archive, fixes, changelog, areas), `brief` (`{ "path": "AGENTS.md", "words": 1300 }`), `names` (the private-name scan: the untracked list's
-path, exclusions), `gates` and `delivery` and `copies` (moved from `daoris.gates.json` as they are; Delivery, Copies and the
-tools read them from here), and `entries` (a folder of the repository's own entries, listed in the block beside the stock
-ones). `daoris.gates.json` and the old `daoris.json` keys (`source`, `packs`, `coreBudget`, `documents`) end.
-
-## The commands
-
-- `daoris apply`: renders the block ("Where things are" from `paths`, then "Read
-  when", one line per entry: stock and local) between `<!-- daoris:begin -->` and `<!-- daoris:end -->` in the brief, creating the markers on a
-  first run and keeping every byte outside them; writes each entry to `.claude/skills/<name>/SKILL.md` (front matter
-  `name`, `description` = its `when`); writes `daoris.lock` last (the canon version, a SHA-256 of the block and of each managed
-  file). A managed part whose digest differs from the lock stops it before any write, naming the part and saying how to keep
-  the edit (move it into the authored text or a local entry, then delete the managed part and apply again). A retired stock
-  entry is removed only while it still matches the lock. Each write is atomic; a second run over its own output changes nothing.
-- `daoris apply --plan`: what apply would do, with nothing written: `write <digest> <path>` (the SHA-256 of the text it would write) and `remove <path>` a line each (relative, the lock last), or a `stopped:` line per edited part and exit 1. `daoris apply` names each file in the same line as it writes or removes it.
-- `daoris check [names|links|budget|managed]`, all by default: one line per check, passed / failed / not run, exit 1 on a
-  failure. `managed`: every managed part matches the lock and the canon's version. `names`: the private-name scan, ported from
-  the old gate (its built-in shapes, the untracked list, tracked files and the pending commit message; a missing list fails with
-  how to write it). `links`: each relative link in a tracked Markdown file resolves. `budget`: the brief's words against
-  `brief.words`.
-
-`tools/rebuild-checks.ts` runs `daoris check` (built from the solution) in place of the devkit's `verify`.
+words, and no rules (D39), and give the repository two commands that install and check it offline. It replaced `src/Daoris.Cli`
+(TypeScript), `src/Daoris.Devkit` (C# gates), `canon/` as it stood, the packs, `examples/*` stock output and `.claude/`'s
+copies, under a ceiling of 1,500 / 800 lines (from 6,500 / 3,500); today's ceilings are in `tools/units.json`.
 
 ## Behaviours to prove (tests first)
 
@@ -56,7 +20,7 @@ ones). `daoris.gates.json` and the old `daoris.json` keys (`source`, `packs`, `c
 7. The examples (`examples/engine`, `examples/game`: a declaration and an authored brief each, nothing generated) adopt in a
    test through the same command.
 
-## The cut-over
+## The cut-over (done)
 
 Delete `src/Daoris.Cli`, `src/Daoris.Devkit`, the root `package.json` workspace entry for the CLI, the packs, the old canon
 files, every `examples/*/.claude` and generated example file, and `.claude/knowledge`, `.claude/skills` and `.claude/INDEX.md`
