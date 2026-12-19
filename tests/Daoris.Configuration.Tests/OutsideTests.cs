@@ -202,6 +202,35 @@ public sealed class OutsideTests
     }
 
     [Fact]
+    public async Task A_folder_with_no_daoris_json_is_refused_as_no_repository()
+    {
+        var files = await Files("""{"rules":{}}""");
+        files.CreateFolder(FilePath.Parse("/work/bare"));
+        await using var rig = await Rig.Open(files);
+        var bare = await rig.Served(Write, "scope=repositories/bare replaces= editor=settings", """{"version":1,"repositoryFolder":"/work/bare"}""");
+        Assert.Equal(Refused, bare.Kind);
+        Assert.Contains("daoris.json", bare.Text);
+    }
+
+    [Fact]
+    public async Task Two_files_on_disk_naming_one_folder_leave_one_registration_in_the_list_told()
+    {
+        var files = await Rig.Holding(("settings/machine.json", Encoding.UTF8.GetBytes(Machine)),
+            (Repo, Encoding.UTF8.GetBytes(Config)), ("settings/repositories/alias.json", Encoding.UTF8.GetBytes(Config)));
+        files.CreateFolder(FilePath.Parse("/work"));
+        await files.WriteWholeAsync(FilePath.Parse("/work/daoris.json"), """{"rules":{}}"""u8.ToArray());
+        await using var rig = await Rig.Open(files);
+        files.CreateFolder(FilePath.Parse("/work/next"));
+        await files.WriteWholeAsync(FilePath.Parse("/work/next/daoris.json"), "{}"u8.ToArray());
+        Assert.Equal(Written, (await rig.Served(Write, "scope=repositories/extra replaces= editor=settings", """{"version":1,"repositoryFolder":"/work/next"}""")).Kind);
+        var told = await rig.Told();
+        while (!told.Body.Contains("extra")) told = await rig.Told();
+        var folders = JsonDocument.Parse(told.Body).RootElement.GetProperty("repositories").EnumerateArray()
+            .Count(r => r.GetProperty("folder").GetString() == "/work");
+        Assert.Equal(1, folders);
+    }
+
+    [Fact]
     public void The_editor_no_longer_holds_back_repositoryFolder_but_still_holds_back_outside_rules()
     {
         var (text, excluded, _) = SettingsEditor.Read("settings/repositories/garden.json",

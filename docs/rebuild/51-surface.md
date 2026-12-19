@@ -401,7 +401,8 @@ opens the saved grant for revocation.
 
 From Home choose **New task**. Select a registered repository, or name one; its folder and line
 are its registration's (register one in Settings first, or with the console's settings press), and
-the form asks for neither. Give the task a title, role and brief. Role suggestions come from the loaded settings. Preview the role in the task's scope.
+the form asks for neither. Give the task a title, role and brief. Role suggestions come from the
+loaded settings. Preview the role in the task's scope.
 Preview requirements calls Work's `act.requirements@1`. Copies reads the committed destination
 and Delivery expands each declared reading. Changing the destination hides the old preview.
 If a request failed and can be retried, keep Retry and Discard beside the original repository,

@@ -95,6 +95,8 @@ test("opening and staffing use separate keys and a refused claim leaves the open
   assert.deepEqual(calls.map(c => [c.row, c.verb]), [["home", "open"], ["task/42", "claim"]]);
   assert.notEqual(calls[0].operationId, calls[1].operationId);
   assert.equal(calls[0].payload.brief, draft.text);
+  assert.equal(calls[0].payload.folder, undefined);
+  assert.equal(calls[0].payload.branch, undefined);
   actions.reconcile(new Map([["task/42", row("task/42", "task", { version: 6 })]]));
   assert.deepEqual(actions.draft("board"), { text: "", key: "task/42" });
   assert.equal(actions.operation("task/42", "claim")?.reply?.refusal?.text, "no account");

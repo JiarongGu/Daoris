@@ -60,14 +60,17 @@ export function NewSession({ page, store }: { page: Row; store: Store }) {
           actions.edit("home", { repository, workspace: repo?.workspace, folder: repo?.folder, branch: repo?.line });
         }} />}
       <Box layout="toolbar">
-        <Field label={ui("repository")} value={draft.repository} edit={repository => actions.edit("home", { repository })} />
+        <Field label={ui("repository")} value={draft.repository} edit={repository => {
+          const repo = repos.find(r => r.name === repository);
+          actions.edit("home", { repository, folder: repo?.folder, branch: repo?.line });
+        }} />
         <Field label={ui("workspace")} value={draft.workspace} edit={workspace => actions.edit("home", { workspace })} />
       </Box>
     </>}
-    <Box layout="split">
+    {!draft.task && <Box layout="split">
       <Box layout="grow"><Text tone="soft">{ui("folder")}</Text> <Text tone="strong">{draft.folder}</Text></Box>
       {folder.button}
-    </Box>
+    </Box>}
     <Box region="role-picker">
       <RoleField store={store} value={draft.role} edit={role => actions.edit("home", { role })} submit={check.submit} />
       {check.button}

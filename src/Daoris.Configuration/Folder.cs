@@ -10,6 +10,8 @@ namespace Daoris.Configuration;
 /// scope's left out. Check wider scopes first so a repository conflict stays with that repository.
 /// Refuse conflicts and keep the last good settings where they still fit. With no good snapshot a failed extension blocks
 /// that scope. Publish the whole read together and compare it with what was last told.</summary>
+sealed class TakenFolderException(string message) : FormatException(message);
+
 sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites writes, IAccountCatalog? accounts)
 {
     readonly HalClient hal = new(handle);
@@ -92,6 +94,7 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
             var others = next.Values.Select(f => f.File).ToList();
             var (file, why) = ((SettingsFile?)null, (string?)null);
             var extensionFailure = false;
+            var taken = false;
             try
             {
                 file = unchanged && !was.File.Extended ? was.File : SettingsFile.Read(Services, bytes, scope, grants);
@@ -102,6 +105,7 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
             catch (FormatException e)
             {
                 why = e.Message;
+                taken = e is TakenFolderException;
                 // The conflict may come from another file's extension and this file's ordinary cells.
                 extensionFailure = file is not null || DeclaresExtensions(bytes);
             }
@@ -118,7 +122,7 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
                     // No good snapshot exists. Losing a declared restriction must
                     // not silently make full-harness sessions possible here.
                     // The registration survives a missing checkout. Map must be able to report that failure.
-                    var blocked = SettingsFile.Read(Services, """{"version":1}""", scope) with { Refusal = why, Registration = file?.Registration };
+                    var blocked = SettingsFile.Read(Services, """{"version":1}""", scope) with { Refusal = why, Registration = taken ? null : file?.Registration };
                     next[name] = (blocked, hash, Encoding.UTF8.GetString(bytes));
                 }
                 rejected[name] = why;
@@ -159,7 +163,7 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
         // One folder is one repository: two names for it would give a task two destinations and the map two repositories.
         if (file.Registration is { } mine && others.FirstOrDefault(o => o.Registration is { } other && other.Name != mine.Name
             && other.Folder.TrimEnd('/') == root)?.Registration is { } taken)
-            throw new FormatException($"{file.Name} is refused: {mine.Folder} is already registered as {taken.Name}");
+            throw new TakenFolderException($"{file.Name} is refused: {mine.Folder} is already registered as {taken.Name}");
         async Task Include(string path, bool repository)
         {
             var split = path.LastIndexOf('/');

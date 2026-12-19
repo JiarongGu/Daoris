@@ -81,8 +81,9 @@ check, the roles (no doors written), the open, the claim and the quit.
 - A settings write with `replaces` and `revision` saved and was in force at once. The preview showed
   the resolved cast with an origin for each value. It also showed the account's `CLAUDE_CONFIG_DIR`
   and `PATH`, and once declared, `doors hand_back . status`.
-- No repository registration was needed. `home requirements` and `home open` took the folder and
-  branch directly, and `requirements` read head `2ed7ce8` with `unit` and `review`. Difference 5 of
+- No repository registration was needed in that run, which read `open` as it was then: `home requirements`
+  and `home open` took the folder and branch directly (since note 56, `open` takes them from the
+  registration), and `requirements` read head `2ed7ce8` with `unit` and `review`. Difference 5 of
   the first run did not block the console.
 - Every builder brief ended with the proof branch's submission text. Work staffed each claim in the
   task's copy. Abandoning task 125 kept its branch, which had no landing proof, as note 49 says.

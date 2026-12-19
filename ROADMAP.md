@@ -42,7 +42,7 @@ that every step is built. [The document router](docs/README.md) names the contra
 | 7. Safety, and the rest | The gate judges every act by the person's cells and keeps its history. Each maker is launched held tighter than direct use: Claude Code without the person's setting sources, Codex refused when the person's home holds an allow rule | S5, then [S10](#s10-the-drivers-second-pass) |
 | 8. Steady for a long time | Admission by measured load, recovery from the record, a move at a provider's limit. A restart fails the leased sessions, which are the ones Work starts | S4, S7, [S8](#s8-the-watch) |
 | 9. Pulled back | A session can be stopped and redirected. Nothing shows what shaped an agent or lets a line of it be struck | [S2](#s2-the-documents-tell-the-truth)'s marks of whose each line is, then S9 |
-| 10. Any project | A declaration per repository, plug-ins, and the map across repositories. A repository is registered by a settings file written by hand | S4's registration, S6, [S11](#s11-as-real-use-asks)d |
+| 10. Any project | A declaration per repository, plug-ins, and the map across repositories. A repository is registered from Settings or the console's settings press | S6, [S11](#s11-as-real-use-asks)d |
 | 11. Holds together over months | Decisions, their index and the record. A build that changes the record's shape starts it fresh (D2) | S2, S3, S11g |
 
 ## The order by goal
