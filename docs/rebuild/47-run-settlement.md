@@ -67,7 +67,7 @@ Replay then leaves the unmatched openings for another restart. After success, re
 closes each lost run once, even one that never became resident. Before the first
 launch registration, either `Stopping` or `run.waiting` establishes that the next run number belongs
 to an opening. Recovery closes that number and clears the exit notice, including after withdrawal.
-See the [desktop store policy](46-thin-window.md#opening-and-quitting).
+See the [store policy](36-microkernel.md#store-compatibility).
 
 An opening cancelled before residency can leave no driver report. The life keeps
 the opening until settlement even in that case. When a life ends, its reader

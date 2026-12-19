@@ -26,7 +26,7 @@ below lists every current note, by subject. The order of the work is `../ROADMAP
 
 | Note | Subject
 |---|---|
-|`rebuild/36-microkernel.md`|**Start here for the kernel**: the microkernel, its mechanism and the layers that supply policy (D20)
+|`rebuild/36-microkernel.md`|**Start here for the kernel**: the microkernel, its mechanism, the record's versions and the layers that supply policy (D20)
 |`rebuild/00-loop-kit.md`|How a slice is built, checked and landed
 |`rebuild/12-doctrine.md`|The doctrine command's slice: its purpose, proofs and cut-over (D6); its contract is `areas/doctrine.md`
 |`rebuild/33-map.md`|Map: which repository depends on which, with evidence
@@ -39,7 +39,7 @@ below lists every current note, by subject. The order of the work is `../ROADMAP
 |`rebuild/43-once.md`|Once per consumer group (D29)
 |`rebuild/44-limits.md`|Continuing work at a provider limit (D30)
 |`rebuild/45-codex-driver.md`|The Codex driver over app-server (D17, D28)
-|`rebuild/46-thin-window.md`|The thin window: its messages, the Host, lock, record and lifetime (D32)
+|`rebuild/46-thin-window.md`|The thin window: its messages, the Host, its lock, opening the record and the lifetime (D32)
 |`rebuild/47-run-settlement.md`|Run settlement (D33)
 |`rebuild/48-first-use.md`|First use with a signed-in Codex account
 |`rebuild/49-layer-5.md`|Programs, plugins and the work flow from the board to a proven landing: Copies, Delivery, Work, Map (D34, D35)

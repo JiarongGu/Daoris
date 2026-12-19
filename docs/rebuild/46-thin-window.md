@@ -27,25 +27,7 @@ defaults to five minutes.
    a desktop or two consoles contend for the same home lock. Following
    [Orca's profile lock](../entries/orca-index.md#instance-and-profile-locks), hold `host.lock`
    before opening `record.db` and across the gap between stores.
-2. **Store compatibility.** Record version 29 stores optional token counts and a provider's reported
-   amount and currency in turn usage. Version 28 stored the analysis flag and refresh failure separately
-   on task openings, submissions and checking facts. Version 27 added `copies.blob@1` to the Copies request group
-   and recorded the blob ID alongside each retained result. Browse replies keep references only.
-   Version 26 added `copies.browse@1` to the Copies request group
-   and `turn.reported@1` to the session facts. Version 25 distinguishes a prepared merge from a replay and
-   records the target and reason for reusing evidence. It also stores page visits in
-   window navigation. Version 24 added `act.land@1` to Work's stored request group.
-   Delivery records the expected commit on resubmission, the checks behind fixes and the landing
-   proof method. Version 23 added requirements, pause and resume to Work's stored request group
-   and recorded the initial waits of split children. Version 22 added the grants retained by live sessions after
-   failed switches and the change that clears each failure. Version 21 records the asking role, the answer's author
-   and the approved declarations at load and on grant changes. Version 20 added the account fingerprint to runs and waits
-   and the driver's blocking verdict to quota reports. Version 19 added `config.read@1` to the stored
-   configuration subscription and `config.rejected@1` to the window watch. Group subscriptions are fixed for
-   the life of a record. Purge a home from an incompatible build before use. Opening refuses
-   an earlier format before creating tables. The native dialog or the console explains why
-   in the system language. Returning to an older build on the new store is unsupported
-   ([D2](../decisions/D2.md), [build policy](../entries/compatible-builds.md)).
+2. **Store compatibility.** The record's versions and the purge rule are [note 36's](36-microkernel.md#store-compatibility).
 3. Attach [the charter members](39-configuration.md#rules-and-the-charter) in order. The runtime
    claims and renews outstanding receipts before registering drivers. Its write deadline covers
    starting Hal, configuration, [Records](49-layer-5.md#reading-the-record), admission, [Plugins](49-layer-5.md#plugins-and-map) and the window. Each open observes the claim's cancellation

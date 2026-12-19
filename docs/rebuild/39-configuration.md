@@ -19,7 +19,7 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   `config` (note 40). Its handlers supply the exact prepare, release, read, write and explain kinds
   for both the subscription and the reserved queue names. A role can serve
   `config.session.review@1` without competing with configuration. See the
-  [store policy](46-thin-window.md#opening-and-quitting) for homes with the former wildcard group. For each
+  [store policy](36-microkernel.md#store-compatibility) for homes with the former wildcard group. For each
   attempt it prepares, configuration opens or reuses the consumer, sets its attributes, registers the rules its settings
   compile to and joins the consumer to the queues its role serves. The parent opens its helpers (note 41).
   Configuration resolves [helper and summary casts](44-limits.md#which-account-runs) from the attempt's

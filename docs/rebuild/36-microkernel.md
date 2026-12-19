@@ -202,6 +202,28 @@ permission system: Daoris sets no wall outside it (2026-12-19). Policy lives in 
   with it in order. The next successful write can wake empty reads and watches on handles without a
   failed take, including those in the failed batch.
 
+## Store compatibility
+The record's version is `Version` in [`Store.cs`](../../src/Daoris.Kernel/Store.cs), moved here from note 46 on 2026-12-19
+(it is the record's, not the window's). Record version 29 stores optional token counts and a provider's reported
+amount and currency in turn usage. Version 28 stored the analysis flag and refresh failure separately
+on task openings, submissions and checking facts. Version 27 added `copies.blob@1` to the Copies request group
+and recorded the blob ID alongside each retained result. Browse replies keep references only.
+Version 26 added `copies.browse@1` to the Copies request group
+and `turn.reported@1` to the session facts. Version 25 distinguishes a prepared merge from a replay and
+records the target and reason for reusing evidence. It also stores page visits in
+window navigation. Version 24 added `act.land@1` to Work's stored request group.
+Delivery records the expected commit on resubmission, the checks behind fixes and the landing
+proof method. Version 23 added requirements, pause and resume to Work's stored request group
+and recorded the initial waits of split children. Version 22 added the grants retained by live sessions after
+failed switches and the change that clears each failure. Version 21 records the asking role, the answer's author
+and the approved declarations at load and on grant changes. Version 20 added the account fingerprint to runs and waits
+and the driver's blocking verdict to quota reports. Version 19 added `config.read@1` to the stored
+configuration subscription and `config.rejected@1` to the window watch. Group subscriptions are fixed for
+the life of a record. Purge a home from an incompatible build before use. Opening refuses
+an earlier format before creating tables. The native dialog or the console explains why
+in the system language. Returning to an older build on the new store is unsupported
+([D2](../decisions/D2.md), [build policy](../entries/compatible-builds.md)).
+
 ## Tests
 The tests use the test stub's fake clock and exercise group and direct leases. They run in memory except for file tests of exclusive
 access, restart and a record cut between a unit's inserts. Tests exercise the core on a table (`Bench`) and the
