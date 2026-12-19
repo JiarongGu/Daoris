@@ -2,8 +2,9 @@
 
 Daoris is where AI agents from many makers work for one person, and work together, on any of that person's projects (its
 purpose: `docs/purpose.md`). This repository is the product. Agents of more than one maker develop it, started outside
-Daoris. Daoris has carried real changes only on scratch repositories: headless in M1.5 (note 10, a copy of this
-repository, built by Claude and read by Codex, with no window and no person) and through the console (note 52). It was
+Daoris. Daoris carried real changes first on scratch repositories: headless in M1.5 (note 10, a copy of this
+repository, built by Claude and read by Codex, with no window and no person) and through the console (note 52); on
+2026-12-20 it landed one on this repository (note 55). It was
 rebuilt as an Agent OS from the core out, layer by layer (D4, D20, D21), and the rest of its work goes by the purpose's
 goals in `ROADMAP.md`'s order: `Daoris.Rebuild.slnx` holds the layers built and the doctrine command, and the last
 layer, the surface, ends with the run `ROADMAP.md` names.
