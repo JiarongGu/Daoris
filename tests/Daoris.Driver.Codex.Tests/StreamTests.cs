@@ -298,8 +298,7 @@ public sealed class StreamTests : Rows
         Assert.Empty(Codec.Read(state, metadata).Reports);
         foreach (var raw in new[] { "{?", """{"method":"new","params":{}}""", """{"id":999,"result":{}}""",
             """{"method":"turn/moderationMetadata","params":{"threadId":"thread","turnId":"turn"}}""",
-            metadata.Replace("turn/moderationMetadata", "turn/unknown"),
-            """{"method":"item/started","params":{"threadId":"thread","turnId":"turn","startedAtMs":3,"item":{"type":"unknown","id":"i"}}}""" })
+            metadata.Replace("turn/moderationMetadata", "turn/unknown") })
         {
             var bad = Codec.Read(state, raw);
             Assert.Equal(new Malformed(raw), Assert.Single(bad.Reports));
@@ -308,6 +307,38 @@ public sealed class StreamTests : Rows
         var eof = Codec.Read(state, null);
         Assert.True(eof.EndOfStream);
         Assert.Empty(End(eof.State).Reports);
+    }
+
+    [Fact]
+    public void An_item_of_an_unknown_kind_is_an_act_of_class_other_and_the_turn_goes_on()
+    {
+        // The schema has no such kind, so the lines are written by hand.
+        const string item = """{"type":"futureKind","id":"f","detail":1}""";
+        var started = Codec.Read(Begin().State, """{"method":"item/started","params":{"threadId":"thread","turnId":"turn","startedAtMs":1,"item":""" + item + "}}");
+        var proposed = Assert.IsType<Report.ActProposed>(Assert.Single(started.Reports));
+        Assert.Equal(ActClass.Other, proposed.Class);
+        var done = Codec.Read(started.State, """{"method":"item/completed","params":{"threadId":"thread","turnId":"turn","completedAtMs":2,"item":""" + item + "}}");
+        Assert.IsType<Report.ActDone>(Assert.Single(done.Reports));
+        Assert.Equal(new Report.TurnEnded(7, "yielded"), Assert.Single(End(done.State).Reports));
+    }
+
+    [Theory]
+    [InlineData(false, "thread")]
+    [InlineData(true, "thread")]
+    [InlineData(false, "foreign")]
+    public void A_message_of_an_unknown_kind_is_recorded_and_changes_nothing(bool accepted, string thread)
+    {
+        var sent = Codec.Turn(Open().State, 7, new(1, Entry.Message, "go", From: RuntimeProtocol.Person), "client");
+        var state = accepted ? Begin().State : sent.State;
+        var raw = """{"method":"future/message","params":{"turnId":"turn","detail":{},"threadId":"{thread}"}}""".Replace("{thread}", thread);
+        var read = Codec.Read(state, raw);
+        Assert.Equal(new Report.Malformed(raw), Assert.Single(read.Reports));
+        Assert.Equal(state, read.State);
+        Assert.Empty(read.Lines);
+        var open = Open().State;
+        var idle = Codec.Read(open, raw);
+        Assert.Equal(new Report.Malformed(raw), Assert.Single(idle.Reports));
+        Assert.Equal(open, idle.State);
     }
 
     [Fact]

@@ -389,6 +389,8 @@ public class CodecTests
             ]);
         }
         yield return ("bad time", Turning, [Bad(Types + "2049", """{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":9223372036854775807}}""")]);
+        yield return ("unknown kind of another session", Turning, [Bad(Inferred + Ts + "sdksystemmessage", """{"type":"future","session_id":"another","detail":{}}""")]);
+        yield return ("unknown kind before a turn", Opening, [Bad(Inferred + Ts + "sdksystemmessage", """{"type":"future","session_id":"s"}""")]);
         yield return ("session", Turning, [Broken(Ts + "sdksystemmessage", """{"type":"result","session_id":"another","subtype":"success","is_error":false}""")]);
         yield return ("stamped failure", Turning, [
             new(Types + "1998-2018", """{"type":"result","subtype":"error_during_execution","is_error":true,"user_message_uuids":["start"],"errors":["failed","details"]}""",
