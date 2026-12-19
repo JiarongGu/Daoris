@@ -1,8 +1,8 @@
 # ![logo](docs/assets/daoris-logo.svg) Daoris (道衍)
 
 **Daoris is where AI agents from many makers work for one person, and work together, on any of that person's
-projects** ([what it is for](docs/purpose.md)). It is a desktop application, and the doctrine it gives every repository
-it serves: who decides what, where things are, how work lands, in the fewest words.
+projects** ([what it is for](docs/purpose.md)). It is a desktop application. It gives no rules: what binds an agent is
+its role's setting (D39), and what it adds to a repository is help: where things are and what to read when.
 
 > 道衍 (dàoyǎn), *propagation and unfolding*: doctrine flows into repositories, and their refinements evolve the canon.
 
