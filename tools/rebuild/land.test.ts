@@ -365,6 +365,24 @@ test("--recheck runs the checks despite a receipt", () => {
   assert.match(land("rw/x", { main, checks: red, recheck: true }).message, /checks are red/);
 });
 
+// Delivery's proof is a detached worktree of the same tree: its --recheck run, not the builder's, is what its land reuses.
+test("a green --recheck in a detached proof of the same tree replaces the builder's receipt, and the land reuses the proof's", () => {
+  const { main, tree } = scratch();
+  commit(tree, "b.txt", "b\n", "feat: b" + trailer);
+  runWithReceipt(tree, () => result(true));
+  assert.equal(findReceipt(tree, key(tree))?.branch, "rw/x");
+  const proof = join(tree, "..", "proof");
+  git(main, "worktree", "add", "--detach", proof, "rw/x");
+  let runs = 0;
+  assert.ok(runWithReceipt(proof, () => { runs++; return result(true); }, { recheck: true }).ok);
+  assert.equal(runs, 1);
+  const mine = findReceipt(tree, key(tree));
+  assert.equal(mine?.branch, "HEAD");
+  const r = land("rw/x", { main, expected: expected(main, tree), checks: red });
+  assert.equal(r.ok, true, r.message);
+  assert.ok(r.message.includes(`reused the receipt made ${mine!.madeAt} on HEAD`), r.message);
+});
+
 test("a receipt is refused after main moved: the tree it judged is not the one that lands", () => {
   const { main, tree } = scratch();
   commit(tree, "b.txt", "b\n", "feat: b" + trailer);
