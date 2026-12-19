@@ -4,6 +4,24 @@ Daoris is built as an operating system for coding agents, from the inside out; w
 [the purpose](../purpose.md). This note covers its centre,
 `src/Daoris.Kernel`, which is mechanism only, and the layers around it that supply the policy.
 
+## What the kernel promises the layers above (2026-12-19)
+
+- A message is written to the record (SQLite, one writer, every commit synced; messages and decisions append-only) before
+  anyone can read it or a caller has its answer.
+- The gate judges every level of the sender's chain, the sender and each parent: a deny anywhere wins, and every level no
+  rule allows is asked in one `gate.ask`, answered refuse, once or always.
+- A request ends exactly once: by an answer, its withdrawal, its maker's or subject's end, `unread`, its deadline or an
+  interruption; a live maker is told which.
+- A taking group gives a message to one take at a time; a watch reads without taking ([note 43](43-once.md) for once per group).
+- After a restart every consumer is new; the last run's unkeyed requests, held messages and timers have ended. A keyed
+  request survives, and a started take of one is held for resume (in a group that starts at commit, or a direct take);
+  what no take started stays in, or returns to, its group's reading.
+- Nothing is run again on a missing outcome: a started take that is lost is recorded interrupted (its request ends so)
+  and is never handed out again.
+
+The kernel knows no names and holds no policy: roles and settings reach it only as attributes and rules. The text below
+is the reference for each promise.
+
 ## The layers, and what each does
 - **0, the kernel:** consumers, messages, groups, the gate, requests and timers, reads and their takes, an act's start
   and its interruption, and its own record.
@@ -20,7 +38,9 @@ Daoris is built as an operating system for coding agents, from the inside out; w
 - **5, programs and plugins:** version control, workspaces, delivery and the map; the work flow; plugins.
 - **6, the surface:** the host, the window and the console.
 
-References point inward only. Every act crosses the kernel's gate. Policy lives in the layer that owns it.
+References point inward only. Every act Daoris carries out, and every act a maker's program asks about or reports, is
+judged by the kernel's gate and recorded. What a program does without telling is bounded only by the maker's own
+permission system: Daoris sets no wall outside it (2026-12-19). Policy lives in the layer that owns it.
 
 ## The kernel
 - **Consumers** (`Identity.cs`, D26) have an id the kernel issues from a durable counter, never chosen and never
