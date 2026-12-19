@@ -75,11 +75,10 @@ sealed class Scratch : IDisposable
 
 public sealed class DoctrineTests
 {
-    const string Rules = "1. First rule.\n2. Second rule\n   goes on here.\n3. Third rule.\n";
-
+    /// <summary>A canon is a folder of entries and nothing else: it holds no rules (D39).</summary>
     static Canon CanonIn(Scratch scratch, string folder, params (string Name, string When, string Body)[] entries)
     {
-        scratch.Write($"{folder}/rules.md", Rules);
+        Directory.CreateDirectory(scratch.At(folder));
         foreach (var (name, when, body) in entries)
             scratch.Write($"{folder}/entries/{name}.md", $"---\nname: {name}\nwhen: {when}\n---\n{body}\n");
         return Canon.FromFolder(scratch.At(folder));
@@ -104,6 +103,7 @@ public sealed class DoctrineTests
     {
         using var scratch = new Scratch();
         var canon = CanonIn(scratch, "canon", ("alpha", "you split a task", "Do the alpha steps."));
+        scratch.Write("daoris.json", """{ "paths": { "router": "docs/README.md" } }""");
 
         var first = Run(scratch, canon, "apply");
 
@@ -111,8 +111,10 @@ public sealed class DoctrineTests
         var brief = scratch.Read("AGENTS.md");
         Assert.Contains("<!-- daoris:begin -->", brief);
         Assert.Contains("<!-- daoris:end -->", brief);
-        Assert.Contains("First rule.", brief);
-        Assert.Contains("you split a task", brief);
+        var headings = brief.Split('\n').Where(l => l.StartsWith("## ", StringComparison.Ordinal));
+        Assert.Equal(["## Where things are", "## Read when"], headings);   // help only: where things are, what to read when
+        Assert.Contains("- router `docs/README.md`", brief);
+        Assert.Contains("- When you split a task: `.claude/skills/alpha/SKILL.md`", brief);
         var skill = scratch.Read(".claude/skills/alpha/SKILL.md");
         Assert.Contains("name: alpha", skill);
         Assert.Contains("description: you split a task", skill);
@@ -122,26 +124,6 @@ public sealed class DoctrineTests
         var before = scratch.Snapshot();
         Assert.Equal(0, Run(scratch, canon, "apply").Code);
         Assert.Equal(before, scratch.Snapshot());
-        Assert.Equal(0, Run(scratch, canon, "check", "managed").Code);
-    }
-
-    [Fact]
-    public void A_canon_with_no_rules_applies_to_a_block_with_no_rules_heading_that_opens_with_where_things_are()
-    {
-        using var scratch = new Scratch();
-        scratch.Write("canon/rules.md", "");
-        scratch.Write("canon/entries/alpha.md", "---\nname: alpha\nwhen: you split a task\n---\nSteps.\n");
-        var canon = Canon.FromFolder(scratch.At("canon"));
-        scratch.Write("daoris.json", """{ "paths": { "router": "docs/README.md" } }""");
-
-        Assert.Equal(0, Run(scratch, canon, "apply").Code);
-
-        var brief = scratch.Read("AGENTS.md");
-        Assert.DoesNotContain("## Rules", brief);
-        var block = brief[(brief.IndexOf("<!-- daoris:begin -->", StringComparison.Ordinal) + "<!-- daoris:begin -->".Length)..];
-        var heading = block.Split('\n').First(l => l.StartsWith("## ", StringComparison.Ordinal));
-        Assert.Equal("## Where things are", heading);
-        Assert.Contains("- When you split a task: `.claude/skills/alpha/SKILL.md`", brief);
         Assert.Equal(0, Run(scratch, canon, "check", "managed").Code);
     }
 
@@ -195,7 +177,7 @@ public sealed class DoctrineTests
         var canon = CanonIn(scratch, "canon", ("alpha", "you split a task", "Steps."));
         Run(scratch, canon, "apply");
         var original = scratch.Read("AGENTS.md");
-        scratch.Write("AGENTS.md", original.Replace("First rule.", "First rule, as I like it."));
+        scratch.Write("AGENTS.md", original.Replace("When you split a task", "When you split a task, as I like it"));
         scratch.Write(".claude/skills/alpha/SKILL.md", scratch.Read(".claude/skills/alpha/SKILL.md") + "my addition\n");
         var newer = CanonIn(scratch, "canon2", ("alpha", "you split a task", "Steps, revised."), ("beta", "you review", "More."));
         var before = scratch.Snapshot();
@@ -213,7 +195,7 @@ public sealed class DoctrineTests
         scratch.Write("AGENTS.md", Cut(original));   // the edit moved out: the managed part is deleted
         Assert.Equal(0, Run(scratch, newer, "apply").Code);
 
-        Assert.Contains("First rule.", scratch.Read("AGENTS.md"));
+        Assert.Contains("- When you review: `.claude/skills/beta/SKILL.md`", scratch.Read("AGENTS.md"));
         Assert.Contains("Steps, revised.", scratch.Read(".claude/skills/alpha/SKILL.md"));
         Assert.True(File.Exists(scratch.At(".claude/skills/beta/SKILL.md")));
         Assert.Equal(0, Run(scratch, newer, "check", "managed").Code);

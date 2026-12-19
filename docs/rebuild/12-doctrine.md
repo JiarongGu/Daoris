@@ -12,7 +12,8 @@ copies. Ceiling 1,500 / 800 lines (from 6,500 / 3,500); the canon's content is c
 
 ## The canon (`canon/`)
 
-- `rules.md`: empty since D39 (Daoris gives no rules); `apply` writes a Rules heading only while it holds rules.
+Entries, and no rules (D39).
+
 - `entries/<name>.md`: at most 60 lines each, front matter `name` and `when` (the moment it applies). About eight, each made
   from the files named, cut to the procedure: `leak-repair` (knowledge/leak-repair), `subagents` (the dispatch skill and
   knowledge/subagent-worktrees), `set-up-documents` (its skill; one template file at most), `reaching-in`, `test-worth`,
@@ -28,7 +29,7 @@ ones). `daoris.gates.json` and the old `daoris.json` keys (`source`, `packs`, `c
 
 ## The commands
 
-- `daoris apply`: renders the block (a Rules heading only while the canon holds rules, then "Where things are" from `paths`, then "Read
+- `daoris apply`: renders the block ("Where things are" from `paths`, then "Read
   when", one line per entry: stock and local) between `<!-- daoris:begin -->` and `<!-- daoris:end -->` in the brief, creating the markers on a
   first run and keeping every byte outside them; writes each entry to `.claude/skills/<name>/SKILL.md` (front matter
   `name`, `description` = its `when`); writes `daoris.lock` last (the canon version, a SHA-256 of the block and of each managed
@@ -46,8 +47,8 @@ ones). `daoris.gates.json` and the old `daoris.json` keys (`source`, `packs`, `c
 
 ## Behaviours to prove (tests first)
 
-1. Apply into a bare repository writes the block, the entries and the lock; a second apply changes nothing.
-2. Text outside the markers survives apply byte for byte; a canon with no rules writes a block with no Rules heading.
+1. Apply into a bare repository writes the block ("Where things are", "Read when"), the entries and the lock; a second apply changes nothing.
+2. Text outside the markers survives apply byte for byte.
 3. An edited block or entry stops apply before any write and names it; after the edit moves out, apply restores it.
 4. A canon update retires an entry that still matches the lock and keeps one that was edited, saying so.
 5. `check names` fails on a planted machine path and on a term from the untracked list, and passes clean; a missing list fails.

@@ -29,18 +29,16 @@ public sealed record Entry(string Name, string When, string Body)
     }
 }
 
-/// <summary>What the tool installs: the rules and the entries. Its version is a digest of both, so a changed canon is a new version.</summary>
+/// <summary>What the tool installs: the entries, and no rules (D39). Its version is a digest of them, so a changed canon is a new version.</summary>
 public sealed class Canon
 {
-    public string Rules { get; }
     public IReadOnlyList<Entry> Entries { get; }
     public string Version { get; }
 
-    Canon(string rules, IEnumerable<Entry> entries)
+    Canon(IEnumerable<Entry> entries)
     {
-        Rules = Text.Normal(rules);
         Entries = [.. entries.OrderBy(e => e.Name, StringComparer.Ordinal)];
-        Version = Text.Sha(Rules + string.Concat(Entries.Select(e => "\0" + e.Skill)))[..12].ToLowerInvariant();
+        Version = Text.Sha(string.Concat(Entries.Select(e => "\0" + e.Skill)))[..12].ToLowerInvariant();
     }
 
     public static Canon FromFolder(string folder)
@@ -48,7 +46,7 @@ public sealed class Canon
         var entries = Directory.Exists(Path.Combine(folder, "entries"))
             ? Directory.EnumerateFiles(Path.Combine(folder, "entries"), "*.md").Select(f => Entry.Parse(File.ReadAllText(f), Path.GetFileNameWithoutExtension(f)))
             : [];
-        return new Canon(File.ReadAllText(Path.Combine(folder, "rules.md")), entries);
+        return new Canon(entries);
     }
 
     public static Canon Embedded()
@@ -61,7 +59,7 @@ public sealed class Canon
         }
         var entries = assembly.GetManifestResourceNames().Where(n => n.StartsWith("entries/", StringComparison.Ordinal))
             .Select(n => Entry.Parse(Read(n), Path.GetFileNameWithoutExtension(n)));
-        return new Canon(Read("rules.md"), entries);
+        return new Canon(entries);
     }
 }
 
