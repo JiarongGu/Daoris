@@ -169,14 +169,17 @@ public sealed class DeliveryTests : IAsyncLifetime
 
     [Theory]
     [InlineData(true, """{"delivery":{"autoLand":false,"land":"ship"}}""")]
-    [InlineData(false, """{"delivery":{"land":"ship"}}""")]
+    [InlineData(false, """{"delivery":{"autoLand":true,"land":"ship"}}""")]
     public async Task A_press_lands_with_automatic_landing_off_and_none_is_needed_with_it_on(bool pressed, string declaration)
     {
         files.CreateFolder(FilePath.Parse("/work"));
         programs.Register("ship", (_, _) => Task.FromResult(0));
         if (pressed) await Press(11);
         else await Submit(11);
+        await work.DeclareAndJoinAsync("pin", [DeliveryService.Pinned], true, Until);
         await Pin(declaration);
+        // A pressed candidate waits on nothing, so its pin names no hold.
+        Assert.Equal(JsonValueKind.Null, JsonElement.Parse((await work.ReadAsync(Until))!.Message.Message.Body).GetProperty("hold").ValueKind);
         await Prepared();
         await Pin(declaration);
         var prove = await Take(CopiesService.Landed);
@@ -194,6 +197,20 @@ public sealed class DeliveryTests : IAsyncLifetime
         Assert.Equal("missing", JsonElement.Parse((await work.ReadAsync(Until))!.Message.Message.Body).GetProperty("hold").GetString());
         await Ready();
         Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), m => m.Kind is CopiesService.Prepare or HalProtocol.Start);
+    }
+
+    // A press does not override a failed check. A fix's own submission carries no expected
+    // commit (Work sets it only on a press), so that one stops at ready again.
+    [Fact]
+    public async Task A_check_that_fails_after_a_press_goes_to_a_fix_and_lands_nothing()
+    {
+        programs.Register("verify", (_, _) => Task.FromResult(1));
+        await Press(11);
+        await Pin(One.Replace("{\"checks\"", "{\"delivery\":{\"land\":\"ship\",\"autoLand\":false},\"checks\""));
+        await Proof();
+        await Return();
+        Assert.Equal("fix", (await Fact()).Body);
+        Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), m => m.Kind == CopiesService.Prepare);
     }
 
     [Theory]
@@ -250,16 +267,27 @@ public sealed class DeliveryTests : IAsyncLifetime
     [InlineData(true)]
     public async Task Disabling_landing_on_a_moved_destination_rechecks_without_a_merge_unless_a_person_pressed(bool pressed)
     {
+        var checkedIn = new List<string>();
+        var shipped = false;
+        programs.Register("verify", (io, _) => { checkedIn.Add(io.WorkingFolder.Text); return Task.FromResult(0); });
+        programs.Register("other", (_, _) => { shipped = true; return Task.FromResult(0); });
+        var moved = pressed ? One.Replace("{\"checks\"", "{\"delivery\":{\"land\":\"other\",\"autoLand\":false},\"checks\"")
+            : """{"delivery":{"autoLand":false,"land":"other"}}""";
         if (pressed) await Press(11);
         else await Submit(11);
         await Pin(Auto);
         await Prepared("moved", "new");
-        await Answer(await Take(CopiesService.Candidate), new CandidateSource("abc", "tree", "new",
-            """{"delivery":{"autoLand":false,"land":"other"}}"""));
+        await Answer(await Take(CopiesService.Candidate), new CandidateSource("abc", "tree", "new", moved));
         if (pressed)
         {
+            files.CreateFolder(FilePath.Parse("/work"));
             await Prepared(head: "new", commit: "merged", tree: "merged-tree");
-            Assert.Equal(2, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == CopiesService.Prepare));
+            var proof = await Proof("merged");
+            await Return();
+            await Answer(await Take(CopiesService.Candidate), new CandidateSource("merged", "merged-tree", "new", moved));
+            await Take(CopiesService.Landed);
+            Assert.Equal([proof], checkedIn);
+            Assert.True(shipped);
             return;
         }
         await work.DeclareAndJoinAsync("pins", [DeliveryService.Pinned], true, Until);
