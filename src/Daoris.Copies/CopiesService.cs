@@ -220,8 +220,8 @@ public sealed partial class CopiesService
             var identity = await trees.MakeAsync(copy, ct);
             state = state with { Identity = identity };
             await RecordAsync(Reserved, state);
-            await trees.PrepareAsync(copy, identity, ct);
-            state = state with { Brought = await CheckoutFiles.IgnoredAsync(programs, copy, ct) };
+            var carried = await trees.PrepareAsync(copy, identity, ct);
+            state = state with { Brought = await CheckoutFiles.BroughtAsync(programs, copy, carried, ct) };
             await CheckBudgetAsync(ct);
             ct.ThrowIfCancellationRequested();
             var task = message.Kind == Take && read.Sender is { Parent: null } sender && sender.Attrs["service"] is Value.Text("work");

@@ -47,10 +47,12 @@ static class CheckoutFiles
         (await programs.Git(repo, ct, "ls-tree", "--name-only", head, "--", "daoris.json")).Length == 0
             ? null : (await programs.Git(repo, ct, "show", $"{head}:daoris.json")).TrimStart('\uFEFF');
 
-    public static async Task PrepareAsync(Programs programs, CopyLease copy, CancellationToken ct)
+    // Returns the exact paths carried in.
+    public static async Task<string[]> PrepareAsync(Programs programs, CopyLease copy, CancellationToken ct)
     {
         var repo = copy.Repository;
-        if (await DeclarationAsync(programs, repo, "HEAD", ct) is not { } text) return;
+        var carried = new List<string>();
+        if (await DeclarationAsync(programs, repo, "HEAD", ct) is not { } text) return [];
         var settings = JsonSerializer.Deserialize<Declaration>(text, JsonSerializerOptions.Web)?.Copies;
         if (settings?.Carry is { Length: > 0 } carry)
         {
@@ -66,10 +68,17 @@ static class CheckoutFiles
                 if (await source.ReadAsync(path, ct) is not { } content) continue;
                 if (path.LastIndexOf('/') is var slash and > 0) await target.CreateFolderAsync(path[..slash]);
                 await target.WriteWholeAsync(path, content, ct);
+                carried.Add(path);
             }
         }
         if (settings?.Setup is { Length: > 0 } setup) await programs.Setup(copy.Path, setup, ct);
+        return [.. carried];
     }
+
+    // Carried files by exact path; ignored entries after set-up, but not a folder that also holds a carried file, whose other files may be the writer's.
+    public static async Task<string[]> BroughtAsync(Programs programs, CopyLease copy, string[] carried, CancellationToken ct) =>
+        [.. carried, .. (await IgnoredAsync(programs, copy, ct))
+            .Where(b => !(b.EndsWith('/') && carried.Any(c => c.StartsWith(b, StringComparison.Ordinal))))];
 
     static async Task<bool> Plain(ILease files, string path)
     {

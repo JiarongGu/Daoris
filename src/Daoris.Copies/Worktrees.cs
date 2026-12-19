@@ -46,10 +46,11 @@ sealed class Worktrees(Programs programs, RecordWrites writes)
         return await VerifyAsync(copy, null, ct);
     }
 
-    public async Task PrepareAsync(CopyLease copy, string identity, CancellationToken ct)
+    public async Task<string[]> PrepareAsync(CopyLease copy, string identity, CancellationToken ct)
     {
-        await CheckoutFiles.PrepareAsync(programs, copy, ct);
+        var carried = await CheckoutFiles.PrepareAsync(programs, copy, ct);
         await CheckAsync(copy, identity, ct);
+        return carried;
     }
 
     public async Task CheckAsync(CopyLease copy, string identity, CancellationToken ct, bool reading = false)
