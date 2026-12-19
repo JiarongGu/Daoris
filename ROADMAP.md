@@ -102,7 +102,8 @@ changes the record's shape the count and the board are written out as text. A re
 has room. A builder and a reader are written as roles in this repository's settings. Then one small real piece (every later session on a task is given the task's notes) is
 started at the console and built, checked, read and landed through Work and Delivery under this repository's own
 declaration; with automatic landing off here, the press that lands it is counted with its cause. From that day this
-repository's work goes through the product (D4).
+repository's work goes through the product (D4). Its first run, [note 55](docs/rebuild/55-own-work.md), passed both
+readings but did not land, so S3 is not done.
 
 - Goals: 6, 3, 4, 11.
 - Proved by: the piece is on main, landed by Delivery, with both readings on record, each read first by another maker

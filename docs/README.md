@@ -48,6 +48,7 @@ below lists every current note, by subject. The order of the work is `../ROADMAP
 |`rebuild/52-real-run.md`|The real runs through the console: two changes from words to a landing, their step-ins and the defects they found
 |`rebuild/53-press-seat.md`|The seat a press came through, recorded beside its author (D40)
 |`rebuild/54-layers.md`|The layers, inside out (D21): what each took in and its state, the actors, and how the rebuild began
+|`rebuild/55-own-work.md`|The first run of this repository's own work through the console (S3), which did not land: its step-ins and the next build list
 
 ## The rebuild's old notes (history)
 
