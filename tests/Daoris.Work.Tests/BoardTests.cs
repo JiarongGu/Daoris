@@ -667,6 +667,9 @@ public sealed class BoardTests : IAsyncLifetime
         var task = await Open();
         await Ask("note", new { task, text = "before the first start" });
         await Staff(task, "one");
+        var start = store.Broadcasts(0, long.MaxValue).Last(r => r.Kind == Start);
+        Assert.Equal(Brief, store.Get(start.Seq)!.Message.Body[..Brief.Length]);
+        Assert.DoesNotContain("before the first start", store.Get(start.Seq)!.Message.Body);
     }
 
     [Fact]
