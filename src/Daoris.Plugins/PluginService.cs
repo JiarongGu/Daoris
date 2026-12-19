@@ -13,19 +13,19 @@ public sealed partial class PluginService
 {
     readonly RecordWrites writes;
     readonly ProgramRunner programs;
-    readonly string? path;
+    readonly ProgramEnvironment? handed;
     readonly CancellationTokenSource closing = new();
     Handle Handle => writes.Handle;
 
-    PluginService(RecordWrites writes, string? path) =>
-        (this.writes, programs, this.path) = (writes, new(writes, closing, acknowledgeExitFirst: false), path);
+    PluginService(RecordWrites writes, ProgramEnvironment? handed) =>
+        (this.writes, programs, this.handed) = (writes, new(writes, closing, acknowledgeExitFirst: false), handed);
 
     public static async Task<PluginService> OpenAsync(Handle handle, TimeSpan lease, TimeProvider clock, CancellationToken until,
-        string? path = null)
+        ProgramEnvironment? handed = null)
     {
         var writes = new RecordWrites(handle, clock, lease, TimeSpan.FromMilliseconds(100));
         await writes.RetryAsync(() => handle.DeclareAndJoinAsync(Member.Name, Member.Served, int.MaxValue, lease, until: until), until);
-        return new(writes, path);
+        return new(writes, handed);
     }
 
     public Task RunAsync() => programs.SuperviseAsync(read =>

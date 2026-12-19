@@ -166,7 +166,7 @@ public sealed class HostWindow
             if (press.Verb == "run" && argv is null) return PressReply.Denied("terminal.quote");
             if (argv is []) return PressReply.Denied("views.needText");
             return await sessions.TerminalAsync(press.Row[9..], press.OperationId, press.Verb, argv,
-                press.Field("operation"), press.Field("text"), Environment.GetEnvironmentVariable("PATH"), operations.Commands, views.Command, Closing)
+                press.Field("operation"), press.Field("text"), ProgramEnvironment.OfHost(), operations.Commands, views.Command, Closing)
                 .ConfigureAwait(false) ? new() : PressReply.Denied("views.stale");
         }
         if (press.Verb == "inspect" && press.Row.StartsWith("session/", StringComparison.Ordinal))

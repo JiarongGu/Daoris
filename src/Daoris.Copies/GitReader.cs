@@ -12,9 +12,9 @@ public sealed class GitReader : IDisposable
     readonly Programs programs;
     readonly Worktrees trees;
 
-    public GitReader(RecordWrites writes, string? path)
+    public GitReader(RecordWrites writes, ProgramEnvironment? handed)
     {
-        programs = new(writes, path, exits.Reader);
+        programs = new(writes, handed, exits.Reader);
         trees = new(programs, writes);
     }
 

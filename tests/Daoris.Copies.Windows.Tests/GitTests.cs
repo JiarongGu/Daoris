@@ -66,7 +66,7 @@ public sealed class GitTests
             var hal = await HalService.OpenAsync(kernel.Attach(kernel.Members[0]), files, system, null, 2, span, clock, ct);
             var running = hal.RunAsync();
             var handle = kernel.Attach(kernel.Members[1]);
-            var copies = await CopiesService.OpenAsync(handle, root.Text, 1 << 20, span, clock, ct, fixture.Path);
+            var copies = await CopiesService.OpenAsync(handle, root.Text, 1 << 20, span, clock, ct, fixture.Handed);
             var serving = copies.RunAsync();
             try
             {
@@ -166,7 +166,7 @@ public sealed class GitTests
                     await handle.DisposeAsync();
                     await serving.WaitAsync(ct);
                     handle = kernel.Attach(kernel.Members[1]);
-                    copies = await CopiesService.OpenAsync(handle, root.Text, 1 << 20, span, clock, ct, fixture.Path);
+                    copies = await CopiesService.OpenAsync(handle, root.Text, 1 << 20, span, clock, ct, fixture.Handed);
                     serving = copies.RunAsync();
                     Assert.False(Directory.Exists(aside.Text));
                     var done = await client.ReturnAsync(held.Id, by, ct);

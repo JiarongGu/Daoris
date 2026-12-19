@@ -7,6 +7,13 @@ repository.
 
 Defects before the rebuild (D4) are in the reference area's copy of this file (`local/reference/docs/FIX-LOG.md`).
 
+## A service's programs could not run this repository's .NET tools
+
+Hal gives a program only `SystemRoot`, and the host handed its services only its `PATH`, so
+`dotnet restore` failed (NuGet: "Value cannot be null. (Parameter 'path1')") and a real run stopped
+at staffing on `copies.setup`. The host now hands its services its profile and program folders with
+`PATH` (`ProgramEnvironment`). Copies' and Delivery's tests check a setup and a check receive them.
+
 ## EOF left input controls on a blocked command
 
 Runtime refused new lines at EOF but waited for the writer to finish before telling Views.

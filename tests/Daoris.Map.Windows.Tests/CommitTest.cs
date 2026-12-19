@@ -57,7 +57,7 @@ public sealed class CommitTest
         {
             running.Add((await HalService.OpenAsync(members["hal"], new SystemFiles(clock), processes, null, 2, span, clock, ct)).RunAsync());
             running.Add((await ConfigurationService.OpenAsync(members["config"], services, root.Text, span, clock, ct)).RunAsync());
-            running.Add((await MapService.OpenAsync(members["map"], span, clock, ct, fixture.Path)).RunAsync());
+            running.Add((await MapService.OpenAsync(members["map"], span, clock, ct, fixture.Handed)).RunAsync());
             async Task<JsonElement> Ask(string name)
             {
                 var answer = await members["window"].CallAsync(new(Act(name), "window")

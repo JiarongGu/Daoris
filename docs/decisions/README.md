@@ -57,3 +57,4 @@ read it before relying on the decision.
 | D38 | live | ROADMAP, areas/glossary | Daoris is framed by the purpose the person confirmed, held in one place |
 | D39 | live | AGENTS, TASKS, areas/doctrine, rebuild/12-doctrine | Daoris gives roles, not rules: what binds an agent is its role's setting |
 | D40 | live | rebuild/39-configuration, rebuild/53-press-seat, rebuild/54-layers | A press records its seat beside the author, set by the channel |
+| D41 | live | rebuild/46-thin-window, rebuild/49-layer-5 | A service's programs get the host's PATH and profile folders, named |

@@ -7,7 +7,7 @@ namespace Daoris.Copies;
 
 /// <summary>One Git invocation or setup program at a time. After a return has answered, the
 /// next group take can arrive among direct notices while the cleanup program runs.</summary>
-sealed class Programs(RecordWrites writes, string? path, ChannelReader<Message>? exits = null)
+sealed class Programs(RecordWrites writes, ProgramEnvironment? handed, ChannelReader<Message>? exits = null)
 {
     public HalClient Hal { get; } = new(writes.Handle);
     Dictionary<string, string>? environment;
@@ -72,7 +72,7 @@ sealed class Programs(RecordWrites writes, string? path, ChannelReader<Message>?
         {
             var inherited = Required(await Hal.EnvironmentAsync(writes.Deadline, ct));
             environment = new(inherited.Where(e => !e.Key.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)), StringComparer.OrdinalIgnoreCase);
-            if (path is not null) environment["PATH"] = path;
+            handed?.Over(environment);
         }
         var env = new Dictionary<string, string>(environment, StringComparer.OrdinalIgnoreCase)
         {

@@ -20,7 +20,7 @@ public sealed partial class DeliveryService
         var inherited = await programs.EnvironmentAsync(ct, Retry);
         var env = new Dictionary<string, string>(inherited.Where(e => !e.Key.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)),
             StringComparer.OrdinalIgnoreCase);
-        if (path is not null) env["PATH"] = path;
+        handed?.Over(env);
         if (landLock is not null) env["DAORIS_LAND_LOCK"] = landLock;
         else env.Remove("DAORIS_LAND_LOCK");
         var demand = new Demand(Demand.ProgramKind, check.Name, job.Source.Repository, job.Source.Session, Span: TimeSpan.FromMinutes(check.Minutes));

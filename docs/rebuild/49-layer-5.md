@@ -700,7 +700,8 @@ result as text. An error, bad reply, oversized output or unsuccessful exit gives
 The frozen program's useful conventions survive here. Named tools give stable doors, an argument
 vector preserves spaces, and reading declarations before launch lets the gate decide first.
 Correlated UTF-8 JSON detects a wrong answer and the 1 MiB output limit bounds retention.
-Hal supplies the clean launch environment with the desktop PATH for finding programs. These
+Hal supplies the clean launch environment, and the host adds its own PATH for finding programs and
+its profile and program folders (note 46, D41). These
 conventions fit the existing doors, process streams and record. The old actor and permits,
 manifest approvals and versions, installation copies, persistent peer, routes, events, CLI,
 tokens, private logs, rows and catalogue leave with their tests. None supplies a second

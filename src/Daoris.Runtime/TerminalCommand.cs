@@ -1,6 +1,7 @@
 using System.Text;
 using System.Threading.Channels;
 using Daoris.Admission;
+using Daoris.Hal.Protocol;
 using Daoris.Kernel;
 
 namespace Daoris.Runtime;
@@ -42,7 +43,7 @@ public sealed partial class RuntimeService
 {
     // Check the key and command in inbox order. Only a new Run needs a consumer.
     public async Task<bool> TerminalAsync(string id, string key, string verb, string[]? argv, string? operation, string? text,
-        string? path, CommandHistory history, Action<CommandUpdate> show, CancellationToken closing)
+        ProgramEnvironment? handed, CommandHistory history, Action<CommandUpdate> show, CancellationToken closing)
     {
         using var deadline = new CancellationTokenSource(leases.Runtime, clock);
         using var until = CancellationTokenSource.CreateLinkedTokenSource(deadline.Token, closing, stop.Token);
@@ -57,7 +58,7 @@ public sealed partial class RuntimeService
                 await PrepareAsync(id, life, Machine.Prepare(session), forCommand: true).ConfigureAwait(false);
             session = Table()[id];
             if (until.IsCancellationRequested || life.Agent is null || !session.CanRunCommand || life.Prepared != session.Attempt) return false;
-            if (history.First(id, key)) life.Command = new(session, key, argv, path, life, programs, clock, show, closing);
+            if (history.First(id, key)) life.Command = new(session, key, argv, handed, life, programs, clock, show, closing);
             return true;
         }
         var lookup = new Life.Lookup<bool>(Press);
@@ -78,7 +79,7 @@ sealed class TerminalCommand
     CommandUpdate current;
     public Task Ended { get; }
 
-    public TerminalCommand(Session session, string key, string[] argv, string? path, Life life, ProgramRunner runner,
+    public TerminalCommand(Session session, string key, string[] argv, ProgramEnvironment? handed, Life life, ProgramRunner runner,
         TimeProvider clock, Action<CommandUpdate> publish, CancellationToken closing)
     {
         stop = CancellationTokenSource.CreateLinkedTokenSource(life.Token, closing);
@@ -86,7 +87,7 @@ sealed class TerminalCommand
         show = publish;
         current = new(session.Id, key, CommandPhase.Permission, Argv: argv);
         show(current);
-        Ended = ExecuteAsync(session, life.Agent!, life.Given!.Env, runner, path, clock);
+        Ended = ExecuteAsync(session, life.Agent!, life.Given!.Env, runner, handed, clock);
     }
 
     public void Cancel()
@@ -125,7 +126,7 @@ sealed class TerminalCommand
     }
 
     async Task ExecuteAsync(Session session, Handle agent, IReadOnlyDictionary<string, string> variables,
-        ProgramRunner runner, string? path, TimeProvider clock)
+        ProgramRunner runner, ProgramEnvironment? handed, TimeProvider clock)
     {
         var command = current;
         var argv = command.Argv!;
@@ -155,7 +156,7 @@ sealed class TerminalCommand
                     Publish(command with { Phase = CommandPhase.Starting });
                     var env = new Dictionary<string, string>(await runner.EnvironmentAsync(run.Until).ConfigureAwait(false),
                         StringComparer.OrdinalIgnoreCase);
-                    if (path is not null) env["PATH"] = path;
+                    handed?.Over(env);
                     foreach (var (name, value) in variables) env[name] = value;
                     var program = (await run.StartAsync(argv, session.Folder, env).ConfigureAwait(false)).OrThrow()!;
                     using var streams = program.Streams!;

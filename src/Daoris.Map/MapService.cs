@@ -26,7 +26,7 @@ public sealed partial class MapService
     readonly List<(string Name, Read Request)> waiting = [];
     Handle Handle => writes.Handle;
     readonly GitReader git;
-    MapService(RecordWrites writes, string? path) => (this.writes, git) = (writes, new(writes, path));
+    MapService(RecordWrites writes, ProgramEnvironment? handed) => (this.writes, git) = (writes, new(writes, handed));
 
     public static IReadOnlyDictionary<string, Door> Doors => field ??= Declarations();
     static IReadOnlyDictionary<string, Door> Declarations()
@@ -35,9 +35,9 @@ public sealed partial class MapService
         return SettingsFile.Read(new(Member), reader.ReadToEnd(), Scope.Machine).Doors;
     }
 
-    public static async Task<MapService> OpenAsync(Handle handle, TimeSpan lease, TimeProvider clock, CancellationToken until, string? path = null)
+    public static async Task<MapService> OpenAsync(Handle handle, TimeSpan lease, TimeProvider clock, CancellationToken until, ProgramEnvironment? handed = null)
     {
-        var service = new MapService(new(handle, clock, lease, TimeSpan.FromMilliseconds(100)), path);
+        var service = new MapService(new(handle, clock, lease, TimeSpan.FromMilliseconds(100)), handed);
         const string facts = "map.facts";
         var through = await service.writes.RetryAsync(() => handle.DeclareAndJoinAsync(facts,
             [.. Watched, RuntimeProtocol.Closed], fromStart: true, until), until);

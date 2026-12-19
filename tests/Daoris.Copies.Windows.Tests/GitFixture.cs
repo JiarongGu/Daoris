@@ -1,4 +1,5 @@
 using Daoris.Hal;
+using Daoris.Hal.Protocol;
 using Xunit;
 
 namespace Daoris.Testing;
@@ -7,7 +8,8 @@ internal sealed class GitFixture(IProcesses system, CancellationToken ct, params
 {
     readonly Dictionary<string, string> environment = new(system.RequiredEnvironment)
         { ["PATH"] = Environment.GetEnvironmentVariable("PATH")! };
-    internal string Path => environment["PATH"];
+    // Git runs here without the profile, so no person's global configuration reaches the tests.
+    internal ProgramEnvironment Handed => new(new Dictionary<string, string> { ["PATH"] = environment["PATH"] });
 
     internal async Task InitAsync(FilePath repo)
     {

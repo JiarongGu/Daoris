@@ -13,7 +13,7 @@ public sealed partial class PluginService
         var call = read.Message;
         var env = await programs.EnvironmentAsync(ct);
         var environment = new Dictionary<string, string>(env, StringComparer.OrdinalIgnoreCase);
-        if (path is not null) environment["PATH"] = path;
+        handed?.Over(environment);
         var span = TimeSpan.FromMinutes(5);
         var demand = new Demand(Demand.ProgramKind, $"plugin.{plugin.Id}.{plugin.Tool}", repository, call.Message.Subject, Span: span);
         return await programs.RunAsync(demand, "plugin", async run =>

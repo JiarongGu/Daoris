@@ -23,21 +23,21 @@ public sealed partial class CopiesService
     readonly long budget;
     static JsonSerializerOptions Wire => JsonSerializerOptions.Web;
 
-    CopiesService(RecordWrites writes, string home, long budget, string? path)
+    CopiesService(RecordWrites writes, string home, long budget, ProgramEnvironment? handed)
     {
         this.writes = writes;
         this.budget = budget;
         root = $"{home.TrimEnd('/')}/copies";
-        programs = new(writes, path);
+        programs = new(writes, handed);
         browser = new(programs);
         trees = new(programs, writes);
     }
 
     public static async Task<CopiesService> OpenAsync(Handle handle, string home, long budget, TimeSpan lease, TimeProvider clock,
-        CancellationToken until, string? path = null)
+        CancellationToken until, ProgramEnvironment? handed = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(budget);
-        var service = new CopiesService(new(handle, clock, lease, TimeSpan.FromMilliseconds(100)), home, budget, path);
+        var service = new CopiesService(new(handle, clock, lease, TimeSpan.FromMilliseconds(100)), home, budget, handed);
         const string watch = "copies.facts";
         var boot = handle.AtOpen(new(Member.Name)).Through;
         var through = await handle.DeclareAndJoinAsync(watch, Member.Publications, fromStart: true, until);

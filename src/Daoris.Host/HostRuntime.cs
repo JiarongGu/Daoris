@@ -74,6 +74,8 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
 
         var recovered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var copyLease = TimeSpan.FromMinutes(10);
+        // Services start the repository's own tools (setup, checks, landing, plugins, Git), which find the person's profile as the host does.
+        var handed = Daoris.Hal.Protocol.ProgramEnvironment.OfHost();
         ValueTask<Handle> Attach(long id, CancellationToken until)
         {
             until.ThrowIfCancellationRequested();
@@ -99,7 +101,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
                 .ConfigureAwait(false);
             readers.Add(AdmissionService.Member.Name, admission.RunAsync());
             var plugins = await PluginService.OpenAsync(members[PluginService.Member.Name], TimeSpan.FromMinutes(10), clock,
-                until, Environment.GetEnvironmentVariable("PATH")).ConfigureAwait(false);
+                until, handed).ConfigureAwait(false);
             readers.Add(PluginService.Member.Name, plugins.RunAsync());
             stream = await HostWindow.JoinAsync(members[WindowAsks.Member.Name], views, leases.Runtime, clock, closing.Token,
                 operations, store, until, accounts, home.Path.Text).ConfigureAwait(false);
@@ -112,7 +114,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
         async Task<RuntimeService.ResultBlob> OpenBlobs(CancellationToken until)
         {
             var copies = await CopiesService.OpenAsync(members[CopiesService.Member.Name], home.Path.Text, CopyBudgetBytes,
-                copyLease, clock, until, Environment.GetEnvironmentVariable("PATH")).ConfigureAwait(false);
+                copyLease, clock, until, handed).ConfigureAwait(false);
             readers.Add(CopiesService.Member.Name, copies.RunAsync());
             var blobs = new CopyClient(members[RuntimeService.Member.Name]);
             return (bytes, by, ct) => blobs.BlobAsync(home.Path.Text, bytes, by, ct);
@@ -125,10 +127,10 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
             running = sessions.RunAsync(stop.Token);
             readers.Add(RuntimeService.Member.Name, running);
             var map = await MapService.OpenAsync(members[MapService.Member.Name], copyLease, clock, quit,
-                Environment.GetEnvironmentVariable("PATH")).ConfigureAwait(false);
+                handed).ConfigureAwait(false);
             readers.Add(MapService.Member.Name, map.RunAsync());
             var delivery = await DeliveryService.OpenAsync(members[DeliveryService.Member.Name], copyLease, clock, quit,
-                Environment.GetEnvironmentVariable("PATH")).ConfigureAwait(false);
+                handed).ConfigureAwait(false);
             readers.Add(DeliveryService.Member.Name, delivery.RunAsync());
             var work = await WorkService.OpenAsync(members[WorkService.Member.Name], copyLease * 2, clock, quit).ConfigureAwait(false);
             readers.Add(WorkService.Member.Name, work.RunAsync());

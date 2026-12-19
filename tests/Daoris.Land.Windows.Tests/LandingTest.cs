@@ -76,7 +76,7 @@ public sealed class LandingTest
         var move = new AtMove(system, ct);
         var hal = (await HalService.OpenAsync(Member(0), files, move, null, 2, span, clock, ct)).RunAsync();
         var service = Member(1);
-        var copies = (await CopiesService.OpenAsync(service, root.Text, 1 << 20, span, clock, ct, fixture.Path)).RunAsync();
+        var copies = (await CopiesService.OpenAsync(service, root.Text, 1 << 20, span, clock, ct, fixture.Handed)).RunAsync();
         try
         {
             var work = new CopyClient(Member(2));

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Daoris.Admission;
 using Daoris.Configuration;
+using Daoris.Hal.Protocol;
 using Daoris.Hal.Service;
 using Daoris.Hal.Windows;
 using Daoris.Kernel;
@@ -40,7 +41,7 @@ public sealed class ProcessTest
         var serving = hal.RunAsync();
         var config = (await ConfigurationService.OpenAsync(handles["config"], services, home, lease, clock, ct)).RunAsync();
         var admission = (await AdmissionService.OpenAsync(handles["admission"], home, lease, clock, ct)).RunAsync();
-        var plugins = (await PluginService.OpenAsync(handles["plugins"], lease, clock, ct, Environment.GetEnvironmentVariable("PATH"))).RunAsync();
+        var plugins = (await PluginService.OpenAsync(handles["plugins"], lease, clock, ct, ProgramEnvironment.OfHost())).RunAsync();
         try
         {
             var open = await handles["window"].CallAsync(new(ConfigurationService.Prepare, "s")
