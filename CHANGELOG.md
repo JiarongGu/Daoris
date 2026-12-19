@@ -35,7 +35,7 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
   a `daoris.json`, and one folder is not registered under two names; `outsideRules` stay read only. `open` needs only
   the repository, a title, a brief and a role: the folder and branch are the registration's folder and main line, a
   folder or branch given that differs is refused naming the registration, and an unregistered repository is refused
-  with words that say to register it. The window's task form drops its branch field.
+  with words that say to register it. The window's task form drops its branch field and its folder row.
 - A writer's copy no longer fails when its branch name is already taken. A fresh home restarts its task and claim
   numbers, so a copy's `daoris/{task}-{claim}` could name a branch an earlier home kept, and every set-up of that
   task failed while Work retried. The copy now takes `daoris/{task}-{claim}.2`, `.3` and so on, the first name no

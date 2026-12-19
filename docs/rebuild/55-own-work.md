@@ -381,8 +381,8 @@ The steward answered the third round's report: build item 11; build item 16's co
 two makers in the stub, its real proof waiting for a second maker's account inside Daoris
 ([the dated list](../../ROADMAP.md#the-dated-list), from 2026-12-24); build item 21, then remove a kept `daoris/`
 branch only where `git cherry main <branch>` shows every commit on main; and the small things as one branch.
-`AGENTS.md`'s landing line stays: it is still true, since Delivery runs the same land tool, and it changes when the
-product registers a repository itself (item 1, S4's piece 4). The answers went in as three branches. Each was built by
+`AGENTS.md`'s landing line stays: it is still true, since Delivery runs the same land tool. Whether it changes now that
+the product registers a repository itself (item 1, S4's piece 4, done) is the steward's to say. The answers went in as three branches. Each was built by
 a builder started outside Daoris, read by a Claude reader and a DeepSeek reader, given one fix pass and landed by the
 land tool with `--push`. The verdicts are the first readings'.
 
@@ -431,7 +431,7 @@ Items 1 to 16 are the first run's; 17 to 20 are the finish's; 21 and 22 are the 
 
 | # | What the product could not do | Step | The step's words / the goal served |
 |---|---|---|---|
-| 1 | Register a repository from Settings or the console | S4 ([note 56](56-sustained-use.md#f-a-repository-registered-piece-4)), S6 | S4 (piece 4): a repository is registered from Settings or the console, and `open` takes its folder and branch from the registration; S6: "A standing role at the door takes the person's words, finds or registers the repository" |
+| 1 | Register a repository from Settings or the console | S4 ([note 56](56-sustained-use.md#f-a-repository-registered-piece-4-done)), S6 | Done in S4 (piece 4): a repository is registered from Settings or the console, and `open` takes its folder and branch from the registration; S6: "A standing role at the door takes the person's words, finds or registers the repository" |
 | 2 | Run declared programs with the user's profile | none | Fixed in the first run ([D41](../decisions/D41.md), `0ece9b1`) |
 | 3 | Start an agent with what its tools need | S5 | "the person's environment (the host's own plus and minus names, with the record keeping the names and never the values)" |
 | 4 | Answer `claim` in time while a slow copy set-up runs | S4 ([note 56](56-sustained-use.md#d-work-staffs-what-becomes-ready-piece-3)) | S4 (piece 3): `claim` answers at the staffing commit, as `open` and `redirect` do. Goals 6 and 8: a press should answer for what it did, and nothing should stall unseen |

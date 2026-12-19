@@ -179,7 +179,7 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   now. For Settings, [the editor](../../src/Daoris.Configuration/SettingsEditor.cs) leaves
   `outsideRules` and each plugin's `rules` out of the draft. After the hash
   check Configuration restores those fields from disk. It refuses attempts to insert them or
-  remove a plugin whose rules must be kept (they pull rules in from outside Daoris's home). `repositoryFolder` is the
+  remove a plugin whose rules must be kept (`outsideRules` pulls rules in from outside Daoris's home, and a plugin's `rules` are declared inside the settings file and kept as they are). `repositoryFolder` is the
   person's to set: a repository scope that names it registers the repository, in force at once. It is refused unless
   the folder holds a readable `daoris.json` (a missing folder is not a repository) and no other name is registered at
   that folder (a task would have two destinations). Other writers supply the whole file.

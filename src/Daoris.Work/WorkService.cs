@@ -279,7 +279,7 @@ public sealed partial class WorkService
             throw new Refusal($"{repository} is not a registered repository. Register it in Settings (its repositoryFolder) first.");
         var registration = map.Registration(repository);
         string? Given(string key) => input.TryGetProperty(key, out var value) ? value.GetString() : null;
-        if (Given("folder") is { } folder && folder.TrimEnd('/') != registration.Folder.TrimEnd('/'))
+        if (Given("folder") is { } folder && !string.Equals(folder.TrimEnd('/'), registration.Folder.TrimEnd('/'), StringComparison.OrdinalIgnoreCase))
             throw new Refusal($"{repository} is registered at {registration.Folder}, not {folder}. Leave the folder out or change the registration.");
         if (Given("branch") is { } branch && branch != registration.Line)
             throw new Refusal($"{repository} is registered with main line {registration.Line}, not {branch}. Leave the branch out or change the registration.");

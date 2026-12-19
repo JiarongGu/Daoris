@@ -158,15 +158,17 @@ this. The task finishes untouched, as the proof asks, by a new writer in the sam
 
 ## F. A repository registered (piece 4, done)
 
-A repository is registered from Settings or the console (item 1). Today Settings refuses `repositoryFolder`
-([`SettingsEditor.cs`](../../src/Daoris.Configuration/SettingsEditor.cs):20 and :51), and note 55 wrote the file by
-hand in all three runs. `open` takes the folder and branch from the registration. The map already has
+A repository is registered from Settings or the console (item 1). Settings used to refuse `repositoryFolder`, and
+note 55 wrote the file by hand in all three runs; now Settings writes it and puts it in force
+([`SettingsEditor.cs`](../../src/Daoris.Configuration/SettingsEditor.cs) refuses only `outsideRules` and each plugin's
+`rules`). `open` takes the folder and branch from the registration. The map already has
 `Registration(name)` ([`RepositoryMap.cs`](../../src/Daoris.Map/RepositoryMap.cs):59), and the record holds the name,
 folder and line ([`Extensions.cs`](../../src/Daoris.Configuration/Extensions.cs):9; the settings key `mainLine` is
 parsed at :73).
 
 Why: the first thing a fresh home needs is a registered repository, and S4's proof types nothing but the request.
-`AGENTS.md`'s landing line changes with this piece, as [note 55](55-own-work.md#three-branches) says.
+`AGENTS.md`'s landing line is the steward's to change, and whether it changes now is the steward's question; this
+piece does not touch it ([note 55](55-own-work.md#three-branches)).
 
 ## G. Starter roles (piece 5)
 
