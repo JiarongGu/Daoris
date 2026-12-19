@@ -454,7 +454,7 @@ checkout ends readiness.
 ```json
 {
   "delivery": {
-    "land": "node tools/land.ts",
+    "land": "node tools/land.ts --push",
     "autoLand": false,
     "generated": ["src/Daoris.Page/src/gen/**", ".claude/skills/**", "docs/decisions/README.md"],
     "records": { "TASKS.md": "Unit" }
@@ -498,6 +498,8 @@ patch digest. A changed patch id or conflict resolution needs fresh readings.
 Land only when every required reading has passed and every `run` has passed on the exact
 tree about to land. Run only the declared land command, with its own arguments first. Give it the expected candidate, tree id and
 destination head. Delivery adds no push: a repository whose landing pushes declares it in the command (this one: `node tools/land.ts --push`). Refuse any drift and prove the new result before trying again.
+If `--push` fails after main moved, the tool exits nonzero with "landed locally, push failed"; Delivery then asks Copies whether main holds the
+candidate, finds it does, and records the landing as `landed` with that diagnostic. It does not retry the push, so a person pushes by hand.
 
 Copies prepares a merge with a private index for overrides. Where needed one
 `git update-ref --stdin` transaction verifies the destination and advances the clean

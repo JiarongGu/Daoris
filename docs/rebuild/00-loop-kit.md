@@ -107,8 +107,8 @@ them alongside the usual selection, or `--all` to run every suite at a layer's e
 The steps below run in order, stopping at the first red. Each prints its wall time. Only the `test` step
 compares its time with the 300 s target. Steps with missing inputs are skipped.
 
-1. `build` runs `dotnet build Daoris.Rebuild.slnx -warnaserror`.
-2. `test` runs `dotnet test --no-build` on the solution or one solution filter for a partial selection. Projects
+1. `build` runs `dotnet build Daoris.Rebuild.slnx -warnaserror --disable-build-servers`, so no build server outlives the check.
+2. `test` runs `dotnet test --no-build --disable-build-servers` on the solution or one solution filter for a partial selection. Projects
    run side by side. An empty selection starts no test host. The time account names every skipped project and why.
    After a run, green or red, it reads only that run's trx files under `_fixtures/test-timing/`. It shows wall time
    against the target, each project's run (slowest first, including hosts that ended without results) and the ten
@@ -168,7 +168,7 @@ Replace step 5 with `git update-ref --no-deref refs/heads/main <commit> <head>` 
 rewind to another ancestor loses the comparison. Only after success refresh the index
 and checkout with `git read-tree -u -m <head> <commit>`. Report a checkout that needs
 attention without resetting files or moving the ref again.
-There is no rebase or waiver in this mode. A push follows only if the declared command carries `--push`, which the tool accepts before the branch and nowhere else; any other extra argument is refused. This repository declares `node tools/land.ts --push` and keeps `delivery.autoLand` off.
+There is no rebase or waiver in this mode. A push follows only if the declared command carries `--push`, which the tool accepts once, anywhere, in either form; any other extra argument is refused. This repository declares `node tools/land.ts --push` and keeps `delivery.autoLand` off.
 
 ## Tests
 

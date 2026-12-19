@@ -286,7 +286,7 @@ the goal it serves, in other words. "New" means no step holds it.
 | 16 | Read with another maker, where same-maker readings passed what the other maker failed | S3 and the dated list | S3: "A reading avoids the author's maker first, then the earlier reader's"; it runs once another maker has room ([the dated list](../../ROADMAP.md#the-dated-list), item 1) |
 | 17 | Send a ready task back to a builder with a redirect | new | Goal 6: one press does what it says; would join S4 beside "whoever holds a task may pause, stop and redirect what it split" |
 | 18 | Launch a reader reliably: 4 of 10 reader sessions ended "broken launch" (exit -637202177, 6 to 27 s after start, nothing handed back), and Delivery ran each again; the cause was not looked into | new | Goals 2 and 8: agents work without stalls, within the machine's resources; would join S4, where such a rate is measured in sustained use |
-| 19 | Keep an agent from acting machine-wide: all three builders ran `dotnet build-server shutdown`, which stops every .NET build server on the machine | this repository's role text, then S10 | The builder role in [`repository-settings.json`](../repository-settings.json) says "Stop only the processes you started, by PID, and leave none running (dotnet build-server shutdown)", and its two halves contradict; that line is the steward's to change. If a role's denial should hold it, S10: "compiled into each maker's own permission format at launch" |
+| 19 | Keep an agent from acting machine-wide: all three builders ran `dotnet build-server shutdown`, which stops every .NET build server on the machine | this repository's role text, then S10 | Done on branch `chore/build-servers-land-push`: the builder role in [`repository-settings.json`](../repository-settings.json) now says to build and test with `--disable-build-servers` so no server outlives the builder, and no longer names the shutdown; `rebuild-checks.ts` passes the option too. If a role's denial should hold it, S10: "compiled into each maker's own permission format at launch" |
 | 20 | Show what a session did once the host is gone: the watch carries only a session's latest words, and the provider's transcripts were read by hand | partly S8 | S8: "every running session shows signs of life"; goal 6 |
 
 Recurred in the finish: 1 (registered by hand again); 3 (worked around again in the account's text, with no press);
@@ -297,7 +297,7 @@ the builder's maker); 13 (builder 1605 wrote no tests-first commit and used `sed
 fails, and builder 389's summary counted six of the seven commits); 14 (every reader had Read, Grep and Glob only); 15
 (fourteen copies left); 16 (the other maker failed both candidates that five Claude readings passed). Not met: 4 (the
 claim answered in time), 5 (the set-up did not fail), 6, 7, and 8 (Delivery's one fix round converged within the
-tries). Done: 2 and 12.
+tries). Done: 2, 12 and 19.
 
 ## Left to run
 
