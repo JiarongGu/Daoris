@@ -75,14 +75,19 @@ Quitting sends no Stop.
 
 Run `npm ci` in `src/Daoris.Page` before building `Daoris.Rebuild.slnx`. In Settings open Accounts,
 add a dedicated home and tool path, save and sign in. In Roles cast `builder` to a model that
-account offers. To include a door from the start, in a fresh home create
-`settings/machine.json` with the example below. Replace the three placeholders. Use absolute paths
-with forward slashes. Give `CODEX_HOME` a dedicated signed-in account and put the directory containing
-native `codex.exe` on `PATH`. Separate tool directories with semicolons.
+account offers. The window saves `settings/machine.json`. Every role
+already has `hand_back` and `status`, each allowed until a setting refuses it
+([`BuiltIn.json`](../../src/Daoris.Configuration/BuiltIn.json),
+[`Profile.BuiltInDoors`](../../src/Daoris.Configuration/Profile.cs)), so declare no built-in door.
+Use absolute paths with forward slashes. Give `CODEX_HOME` a dedicated signed-in account and put the
+directory containing native `codex.exe` on `PATH`. Separate tool directories with semicolons.
 [Hal](45-codex-driver.md#the-launch) adds `SystemRoot` on Windows and supplies no other desktop
 environment. The [signed-in run](48-first-use.md#signed-in-result) used only `hand_back`.
 Other tools may need additional variables.
 The image behind the startup colour warning in that run is not a Daoris asset.
+
+What the window saves for one account and the `builder` role looks like this. Replace the three
+placeholders to write the same by hand. The role asks before `hand_back`; the door itself is built in.
 
 ```json
 {
@@ -90,7 +95,6 @@ The image behind the startup colour warning in that run is not a Daoris asset.
   "accounts": {
     "codex": [{ "name": "day", "env": { "CODEX_HOME": "<signed-in home>", "PATH": "<tool directories>" } }]
   },
-  "doors": { "hand_back": { "kind": "act.hand_back@1", "is": "tool" } },
   "roles": {
     "builder": {
       "cast": { "provider": "codex", "model": "<available model id>", "effort": "high" },
