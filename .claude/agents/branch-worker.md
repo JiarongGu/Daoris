@@ -31,11 +31,11 @@ Build the brief's slice from its note in `docs/rebuild/`, by the way of working 
 
 ## Checks
 
-- While working: `dotnet build <project> -nodeReuse:false`, then `dotnet test <project> --no-build --filter
+- While working: `dotnet build <project> --disable-build-servers`, then `dotnet test <project> --no-build --disable-build-servers --filter
   FullyQualifiedName~<Class>`; `node --test <file>` for a tool.
 - Before the hand-back: `node tools/rebuild-checks.ts`; read its summary and fix each red.
 - **Never run** `node tools/land.ts` or anything of the owner's install. A watch ends on its outcome; leave nothing
-  running (`dotnet build-server shutdown`); report a flake with its facts.
+  running, and stop only processes you started, by PID. Never run `dotnet build-server shutdown`: it stops every build server on the machine. Report a flake with its facts.
 
 ## The hand-back, under 250 words
 

@@ -142,9 +142,9 @@ export function steps(dir: string, options: Options = {}, files = changes(dir, o
     writeFileSync(filter, JSON.stringify({ solution }, null, 2));
   };
   return [
-    { name: "build", cmd: ["dotnet", "build", slnx, "-warnaserror"], ...solutionStep },
+    { name: "build", cmd: ["dotnet", "build", slnx, "-warnaserror", "--disable-build-servers"], ...solutionStep },
     {
-      name: "test", cmd: ["dotnet", "test", target, "--no-build", "--logger", "trx", "--results-directory", results], timeoutMs: 20 * 60_000,
+      name: "test", cmd: ["dotnet", "test", target, "--no-build", "--disable-build-servers", "--logger", "trx", "--results-directory", results], timeoutMs: 20 * 60_000,
       projects: picked.projects, run: projects.length > 0, reason: `${projects.length} of ${picked.projects.length} test projects selected`,
       before: () => { try { rmSync(timing(dir), { recursive: true, force: true }); } finally { writeFilter(); } },
       account: (ms) => timeAccount(trxIn(results), ms, picked.projects),

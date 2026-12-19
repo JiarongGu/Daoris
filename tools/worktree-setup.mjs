@@ -31,7 +31,7 @@ export function setupCommands(tree, { build = false } = {}) {
   const commands = [];
   if (!existsSync(modules)) commands.push({ label: 'install the page', command: 'npm ci --no-audit --no-fund --prefix src/Daoris.Page' });
   commands.push({ label: 'restore', command: 'dotnet restore Daoris.Rebuild.slnx' });
-  if (build) commands.push({ label: 'build', command: 'dotnet build Daoris.Rebuild.slnx -nodeReuse:false' });
+  if (build) commands.push({ label: 'build', command: 'dotnet build Daoris.Rebuild.slnx --disable-build-servers' });
   return commands;
 }
 
