@@ -743,16 +743,18 @@ public sealed class CopiesTests : IAsyncLifetime
         var updated = runs.Where(r => r.Arguments.Contains("update-index")).ToList();
         Assert.Equal(takesLine, updated.Count > 0);
         if (takesLine) Assert.Equal(line == "", updated.Any(r => r.Arguments.Contains("--force-remove")));
+        if (takesLine && line != "") Assert.Contains(updated, r => r.Arguments.Contains(line));
         if (!moved) Assert.DoesNotContain(runs, r => r.Arguments.Contains("commit-tree"));
         Assert.True(result.State == "ready", result.State + ": " + result.Reason);
     }
 
-    // Git can list a generated path as a conflict while the line's entry is still the merge base's (a rename's destination):
-    // it is resolved to the line's entry, as every generated conflict was, not left as a merge conflict.
+    // Git can list a generated path as a conflict while the line's entry is still the merge base's (a rename's destination,
+    // an add the line has no entry for): the line changed nothing there, so the task's entry stands, as it does without a conflict.
     [Theory]
-    [InlineData("", "")]
-    [InlineData("a", "a")]
-    public async Task A_conflicted_generated_path_the_line_left_as_it_was_is_resolved_to_the_lines_entry(string before, string line)
+    [InlineData("", "", "t")]
+    [InlineData("a", "a", "t")]
+    [InlineData("a", "a", "")]
+    public async Task A_conflicted_generated_path_the_line_left_as_it_was_keeps_the_tasks_entry(string before, string line, string task)
     {
         await Close();
         await Open(work: true);
@@ -761,10 +763,12 @@ public sealed class CopiesTests : IAsyncLifetime
         merged = "moved";
         conflicting = Generated;
         basis = Tip;
-        entries = new() { [Tip] = before, [Earlier] = line, [Change] = "t" };
+        entries = new() { [Tip] = before, [Earlier] = line, [Change] = task };
         var result = await new CopyClient(delivery).PrepareAsync(copy.Id, Change, Earlier, new([Generated], []), "prepare", By, Until);
         Assert.True(result.State == "ready", result.State + ": " + result.Reason);
-        Assert.Contains(runs, r => r.Arguments.Contains("update-index"));
+        var updated = runs.Single(r => r.Arguments.Contains("update-index"));
+        Assert.Equal(task == "", updated.Arguments.Contains("--force-remove"));
+        if (task != "") Assert.Contains(task, updated.Arguments);
     }
 
     [Fact]
@@ -863,7 +867,7 @@ public sealed class CopiesTests : IAsyncLifetime
             case [.., "ls-tree", _, var rev, "--", var entryPath] when entries is not null:
                 output = entries.GetValueOrDefault(rev, "") is { Length: > 0 } sha ? $"100644 blob {sha}\t{entryPath}" : "";
                 break;
-            case [.., "update-index", _, _, _] or [.., "update-index", _, _] or ["update-index", ..]: break;
+            case [.., "update-index", _] or [.., "update-index", _, _] or [.., "update-index", _, _, _] or ["update-index", ..]: break;
             case ["diff", ..] when changed is not null: output = changed.Length == 0 ? "" : changed + "\0"; break;
             case ["merge-tree", ..]:
                 if (holdMerge is not null) await holdMerge(killed);
