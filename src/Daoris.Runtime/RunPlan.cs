@@ -95,9 +95,15 @@ public sealed partial class RuntimeService
     /// <summary>The same immutable card for preview, run planning and limit moves.</summary>
     Card? Describe(Cast cast) => Provider(cast).Item2;
 
+    /// <summary>A session's maker: the family of the model it last ran (D35), as a reader's is reported, or none before it ran.</summary>
+    string? MakerOf(string id) => Table().GetValueOrDefault(id) is { LastWork: { } work } s && Describe(work.Cast) is { } card
+        && (s.WorkModel ?? work.Cast.Model ?? card.Resolve(null)?.Name) is { } model ? card.FamilyOf(model) : null;
+
     // A reading can use the role's next cast before a limit. Resolve each through
     // configuration under the same assignment lock as an ordinary automatic start.
-    async Task<(Given? Given, bool Single, string? Why)> ReaderAsync(Session session, CancellationToken ct)
+    // The first ready cast on no maker the start avoids wins. Without one, the cast whose
+    // maker comes latest in the start's order does, the first in cast order among equals: a fall-back.
+    async Task<(Given? Given, bool Fallback, string? Why)> ReaderAsync(Session session, CancellationToken ct)
     {
         var (profile, why) = await ExplainAsync(session, session.Asked, null, ct).ConfigureAwait(false);
         if (profile is null) return (null, false, why ?? "No reader profile.");
@@ -105,7 +111,8 @@ public sealed partial class RuntimeService
             return (null, false, "A reading needs hand_back.");
         var accounts = AccountsAt(session);
         var now = clock.GetUtcNow();
-        Given? fallback = null;
+        var avoid = session.Avoid.Select(MakerOf).OfType<string>().Distinct().ToList();
+        (Given Given, int Rank)? fallback = null;
         var primary = profile.Pinned ? profile.Cast : profile.Cast with { Account = null };
         foreach (var cast in profile.Next.Select(c => Casting.Bind(primary, c)).OfType<Cast>().Prepend(primary))
         {
@@ -116,10 +123,11 @@ public sealed partial class RuntimeService
             var (choice, _) = await ExplainAsync(session, cast, spent.OfType<string>(), ct).ConfigureAwait(false);
             if (choice is null || spent.Contains(choice.Cast.Account) || RunPlan.Unavailable(choice, card) is not null ||
                 CheckLaunch(choice) is not { MissingVariables.Length: 0 }) continue;
-            if (card.FamilyOf(model.Name) != session.AvoidFamily) return (choice, false, null);
-            fallback ??= choice;
+            var rank = avoid.IndexOf(card.FamilyOf(model.Name));
+            if (rank < 0) return (choice, false, null);
+            if (fallback is null || rank > fallback.Value.Rank) fallback = (choice, rank);
         }
-        return fallback is null ? (null, false, "No read-only cast is ready for " + session.Role) : (fallback, true, null);
+        return fallback is { } chosen ? (chosen.Given, true, null) : (null, false, "No read-only cast is ready for " + session.Role);
     }
 
     LaunchCheck? CheckLaunch(Given given)

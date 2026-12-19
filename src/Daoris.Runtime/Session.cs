@@ -47,7 +47,7 @@ public sealed record Session(string Id)
     internal bool ReadOnly { get; private init; }
     internal ReaderCompletion? Reader { get; private init; }
     internal ImmutableArray<string> ReaderDoors { get; private init; } = [];
-    internal string? AvoidFamily { get; private init; }
+    internal ImmutableArray<string> Avoid { get; private init; } = [];
     public Cast? Asked { get; init; }
     public LimitState Limits { get; init; } = new();
     public SessionState State { get; init; }
@@ -116,7 +116,7 @@ public sealed record Session(string Id)
     // across runs. A count must be at least as recent as the last completed turn.
     ImmutableDictionary<(string? Provider, string Model), (int Window, int Turn, SessionFact.Filled? Reading)> Windows { get; init; }
         = ImmutableDictionary<(string?, string), (int, int, SessionFact.Filled?)>.Empty;
-    string? WorkModel { get; init; }
+    internal string? WorkModel { get; private init; }
     public SessionFact.Filled? Measurement => WorkModel is { } model
         && Windows.GetValueOrDefault((LastWork?.Provider, model)) is { Reading: { } reading } measured
         && reading.Run == Run && measured.Turn >= (Turning ? Turn - 1 : Turn) ? reading : null;
@@ -157,7 +157,7 @@ public sealed record Session(string Id)
         (null, SessionFact.Requested r) => new Session(r.Session)
         {
             Role = r.Role, Place = r.Place, Folder = r.Folder, Leased = r.Lease is not null, Asked = r.Asked, PendingBrief = r.Brief,
-            Parent = r.Parent, RequestedAt = seq, Limits = new(r.OnLimit), ReadOnly = r.ReadOnly, AvoidFamily = r.AvoidFamily,
+            Parent = r.Parent, RequestedAt = seq, Limits = new(r.OnLimit), ReadOnly = r.ReadOnly, Avoid = r.Avoid,
             ReaderDoors = r.ReaderDoors,
         },
         ({ } s, SessionFact.Requested { Parent: { } parent } r) =>
@@ -165,7 +165,7 @@ public sealed record Session(string Id)
         ({ } s, SessionFact.Opened o) => s with
         {
             Attempt = o.Attempt, Consumer = o.Consumer, Serves = o.Serves, Result = s.Close?.Fact.Result, Cuts = 0,
-            Reader = s.ReadOnly ? new(o.Hashes?.Revision, o.SingleFamily, Interrupted: s.Reader?.Interrupted == true,
+            Reader = s.ReadOnly ? new(o.Hashes?.Revision, o.Fallback, Interrupted: s.Reader?.Interrupted == true,
                 Unclean: s.Reader?.Unclean == true) : null,
         },
         ({ } s, SessionFact.Entered e) => s.Enter(e.Entry, e.Turn) with { TakenQuestion = e.Entry.Kind == Entry.Question ? e : s.TakenQuestion },

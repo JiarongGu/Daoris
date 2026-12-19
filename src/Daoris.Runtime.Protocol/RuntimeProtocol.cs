@@ -2,8 +2,9 @@ using System.Collections.Immutable;
 
 namespace Daoris.Runtime.Protocol;
 
-/// <summary>Evidence on a reader's session close. An earlier interruption or unclean run still counts after a retry.</summary>
-public sealed record ReaderCompletion(string? Revision, bool SingleFamily, int Run = 0, int Turn = 0,
+/// <summary>Evidence on a reader's session close. An earlier interruption or unclean run still counts after a retry.
+/// A fall-back is a reader on a maker its start asked to avoid, because no ready cast avoided them all.</summary>
+public sealed record ReaderCompletion(string? Revision, bool Fallback, int Run = 0, int Turn = 0,
     bool HandedBack = false, bool Interrupted = false, bool Unclean = false, int? Exit = null,
     string? Provider = null, string? Model = null, string? Effort = null, string? Family = null);
 

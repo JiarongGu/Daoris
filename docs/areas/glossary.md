@@ -49,7 +49,7 @@ Rule for smaller nouns: a fact is past tense, a name never clashes with a BCL na
 - **person**: the one a project's work is for, and the only one agents bring in (`docs/purpose.md`). Older code and
   notes say *owner* (the owner's home, the owner's surface); no code is renamed for it. Never an OS user, never an agent.
 - **maker**: the company whose models and program an agent runs on (the purpose's goal 4: makers differ, and Daoris
-  pairs them). In code a maker is a **family** (`Review.Family`, `ReadingRequest.AvoidFamily`), and its programs are
+  pairs them). In code a maker is a **family** (`Review.Family`, `ReaderCompletion.Family`; `ReadingRequest.Avoid` names sessions whose makers a reading avoids), and its programs are
   driven, in the rebuilt host, by `Daoris.Driver.Claude` and `Daoris.Driver.Codex`; a provider account is a maker's, not the maker. Not the
   request's **maker** (`OpenRequest.Maker`, above), who made one request: where both could be read, say *family*.
 - **wish**: what the person says they want, in plain words, once (purpose, goals 2 and 6). No code names it: agents

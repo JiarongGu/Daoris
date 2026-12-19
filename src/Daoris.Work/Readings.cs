@@ -40,7 +40,7 @@ public sealed partial class WorkService
                 case SessionFact.Requested start:
                     Session = start.Session;
                     if (!start.ReadOnly || start.Parent is not null || start.Role != Request.Check.Role ||
-                        start.AvoidFamily != Request.AvoidFamily ||
+                        !start.Avoid.SequenceEqual(Request.Avoid) ||
                         start.Folder != Request.Copy.Path || start.Place.Repository != Task.Repository ||
                         start.Place.Workspace != Task.Workspace || start.Brief != Request.Brief ||
                         Session == Builder) failure = "Wrong reader or proof.";
@@ -126,7 +126,7 @@ public sealed partial class WorkService
         var start = Attrs.None.With("role", request.Check.Role!).With("folder", request.Copy.Path).With("lease", seat.Id)
             .With("repository", task.Repository).With("readOnly", "true").With("onLimit", Value.List(["stop"]));
         if (task.Workspace is not null) start = start.With("workspace", task.Workspace);
-        if (request.AvoidFamily is { } avoid) start = start.With("avoidFamily", avoid);
+        if (request.Avoid.Count > 0) start = start.With("avoid", Value.List(request.Avoid));
         ReadReport report;
         try
         {

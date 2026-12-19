@@ -144,9 +144,10 @@ check, the roles (no doors written), the open, the claim and the quit.
      `hand_back` stays because it is the runtime's one way for any session, reader or helper, to
      end with a result.
 3. **Daoris does not mark a same-maker review.** The reading reads `fallback false` and
-   `singleFamily false`, with family Claude for both builder and reader. Note 49 avoids only the
-   previous *reader's* family, so a first reading on the builder's own maker carries no reason in
-   the record. This note marks it as a fall-back by hand.
+   `singleFamily false`, with family Claude for both builder and reader. Note 49 then avoided only
+   the previous *reader's* family, so a first reading on the builder's own maker carried no reason
+   in the record. This note marks it as a fall-back by hand. Note 49 now avoids the author's maker
+   first and marks a reading on it as a fall-back.
 4. **The reader's turn has no token reading.** Its usage row has no input or output, while each
    builder turn reports both. This is the first run's difference 12 again, for a turn that ends at
    hand-back.

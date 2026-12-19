@@ -6,23 +6,28 @@ using Daoris.Runtime.Protocol;
 
 namespace Daoris.Delivery;
 
-public sealed record ReadingRequest(Check Check, CopyLease Copy, string Brief, string? AvoidFamily, DateTimeOffset Deadline);
+/// <summary>A reading to staff. `Avoid` names the sessions whose makers the reader avoids, in order: the author, then the earlier reader.</summary>
+public sealed record ReadingRequest(Check Check, CopyLease Copy, string Brief, IReadOnlyList<string> Avoid, DateTimeOffset Deadline);
 public sealed record ReadReport(string Session, string? Result, string? Reason, ReaderCompletion? Reader = null, bool Expired = false);
 public sealed record Review(string Session, string Provider, string Model, string? Effort, string Family, bool Fallback,
     string Revision, string Patch, string Verdict, string Findings, string? PatchId);
 
 public sealed partial class DeliveryService
 {
+    // A reader avoids the author's maker first, then the earlier reader's. Only the runtime knows
+    // the family a session's model belongs to, so the request names sessions and the runtime marks a fall-back.
     sealed class Readers(string maker, List<Requirement> earlier)
     {
-        internal string? Avoid => earlier.LastOrDefault(r => r.Review is not null)?.Review?.Family;
+        Review? Earlier => earlier.LastOrDefault(r => r.Review is not null)?.Review;
+        internal string? Family => Earlier?.Family;
+        internal string[] Avoid => Earlier is { } reader ? [maker, reader.Session] : [maker];
         internal bool Accepts(string? session) => !string.IsNullOrWhiteSpace(session) &&
             session != maker && earlier.All(r => r.Review?.Session != session);
     }
 
     static string Digest(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 
-    static (string Brief, string Hash) Inputs(Job job, Check check, string? avoid)
+    static (string Brief, string Hash) Inputs(Job job, Check check, string[] avoid)
     {
         var candidate = job.Candidate!;
         var outcomes = candidate.Checks.Where(c => c.Run is not null).Select(c =>
@@ -67,20 +72,20 @@ public sealed partial class DeliveryService
 
         var before = await Inspect();
         if (!before.Clean || before.Patch is null) return await Miss(before.Reason ?? "Unverified proof.");
-        var avoid = readers.Avoid;
-        var (brief, hash) = Inputs(job, pending.Check, avoid);
+        var earlier = readers.Family;
+        var (brief, hash) = Inputs(job, pending.Check, readers.Avoid);
         pending = pending with { Inputs = hash };
         var patch = Digest(before.Patch);
         var replay = job.Candidate!.Replay;
         if (replay is not null && before.PatchId is { Length: > 0 } id &&
             replay.FirstOrDefault(r => r.Check == pending.Check && r.Review?.PatchId == id) is { Review: { } review } carried &&
             review.Revision == revision && readers.Accepts(review.Session) &&
-            (review.Family != avoid || review.Fallback))
+            (review.Family != earlier || review.Fallback))
             return await ReuseAsync(job, carried, "samePatch", ct);
         if (replay is null && revision is { } current && evidence.TryGetValue(KeyOf(job.Id, pending, current, patch), out var known) &&
             readers.Accepts(known.Review?.Session))
             return await ReuseAsync(job, known, "sameReading", ct);
-        var request = new ReadingRequest(pending.Check, proof, brief + "\n\n" + before.Patch, avoid,
+        var request = new ReadingRequest(pending.Check, proof, brief + "\n\n" + before.Patch, readers.Avoid,
             writes.Clock.GetUtcNow().AddMinutes(pending.Check.Minutes));
         var reply = job.Readers[proof.Id] = new(TaskCreationOptions.RunContinuationsAsynchronously);
         await RecordAsync(job, Checked, pending with { State = "running" }, until: ct);
@@ -98,11 +103,11 @@ public sealed partial class DeliveryService
         if (string.IsNullOrWhiteSpace(reader.Revision)) return await Miss("Missing reader configuration revision.");
         if (!readers.Accepts(report.Session) ||
             string.IsNullOrWhiteSpace(reader.Model) || string.IsNullOrWhiteSpace(reader.Provider) ||
-            string.IsNullOrWhiteSpace(reader.Family) || reader.Family == avoid && !reader.SingleFamily)
+            string.IsNullOrWhiteSpace(reader.Family) || reader.Family == earlier && !reader.Fallback)
             return await Miss("The reader, model or family did not satisfy the reading.");
         if (VerdictOf(report.Result) is not { } verdict) return await Miss("Missing or invalid verdict.");
         var verdictBy = new Review(report.Session, reader.Provider, reader.Model, reader.Effort, reader.Family,
-            reader.Family == avoid, reader.Revision, patch, verdict.Verdict, verdict.Findings, before.PatchId);
+            reader.Fallback, reader.Revision, patch, verdict.Verdict, verdict.Findings, before.PatchId);
         var result = pending with { State = verdict.Verdict == "pass" ? "passed" : "failed", Review = verdictBy };
         await RecordAsync(job, Checked, result, until: ct);
         return result;

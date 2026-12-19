@@ -16,7 +16,7 @@ Reviewed **2026-12-19**. The rebuilt host (`Daoris.Rebuild.slnx`) drives the Cla
 | Global view | Claude Fable 5.2 | The roadmap's draft, whole-product passes, a foundation's design from its purpose; never a slice review |
 | Another family | the model the role's setting names, on Codex | A second maker in a brainstorm, a design, a second opinion or a reading, where its room allows; the model is the role's setting |
 
-When no second family is ready, a reading runs in another session of the same family and reports it (D35,
-`Review.Fallback`). A foundational design is written by two makers of different families from the purpose alone, then
+A reading avoids the author's family first, then the earlier reader's; when no ready family avoids both, it runs in
+another session and reports a fall-back (D35, note 49, `Review.Fallback`). A foundational design is written by two makers of different families from the purpose alone, then
 compared with the code (`.claude/skills/fresh-design-pass/SKILL.md`). A slice lands after two reviews, a wide and a close
 one, by different makers where two are ready.

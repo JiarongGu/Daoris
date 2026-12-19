@@ -13,6 +13,11 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
   branch holds, alone or with branches under it, and leaves the existing branches as they were.
 - This repository's declared `checks` program is `node tools/rebuild-checks.ts --recheck`, so Delivery's proof runs the
   checks in its own copy. Before, it reused the receipt of the builder's own run of the same tree and passed in no time.
+- A reading now avoids the author's maker first, then the earlier reader's, and marks itself a fall-back whenever it
+  shares either. With one maker both the wide and the close reading are marked; before, only the close one was, and a
+  wide reading on the builder's own maker read as no fall-back. With the author's maker and one other ready, both
+  readings go to the other, and the close one is marked. Record version 31 stores the change. On a home holding real
+  work, write the step-in count and the board out as text first (D2), then purge it before use.
 - A later session on a task now starts with the task's notes, not the brief alone: the brief, its redirections and, in
   a fix, every note without an action whole (Delivery's findings and a person's plain notes alike), in the order
   written, then the other notes with words, oldest first, the newest within 8000 characters. A line

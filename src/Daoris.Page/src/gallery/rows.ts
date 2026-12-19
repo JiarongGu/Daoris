@@ -41,7 +41,7 @@ function row(id: string, kind: string, fields: Partial<Row> = {}): Row {
   return { id, kind, words: { key: "views." + kind }, version: 1, children: [], acts: [], at, since: at, evidence: { seq: 9 }, ...fields };
 }
 function session(session: string, brief: string, latest: string, section: SessionSection, state: string): Row {
-  const request = { session, role: "reviewer", brief, folder: "/work/garden", place: { names: [] }, readOnly: false, readerDoors: [] };
+  const request = { session, role: "reviewer", brief, folder: "/work/garden", place: { names: [] }, readOnly: false, readerDoors: [], avoid: [] };
   return row("session/" + session, "session", {
     text: brief, latest, folder: request.folder, section, detail: { key: "views.state." + state },
     evidence: { seq: 14, request, resolved: orchard, attemptNumber: 1, profileHash: "e8c101", givenHash: "c615d7" },
@@ -156,7 +156,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
         : [entry("instructions", "Read the garden log first.", 1)]),
       entry("brief", selected.evidence.request!.brief, 2),
       row("attempt", "attempt", { words: { key: "views.attempt", args: { number: "1" } }, evidence: {
-        seq: 3, attempt: { session, consumer: 4, role: "reviewer", attempt: 1, serves: false, place: { names: [] }, singleFamily: false },
+        seq: 3, attempt: { session, consumer: 4, role: "reviewer", attempt: 1, serves: false, place: { names: [] }, fallback: false },
         resolved, profileHash: "e8c101", givenHash: "c615d7" } }),
       row("run", "run", { words: { key: "views.run", args: { number: "1" } }, state: { key: "status.open" },
         wait: exiting ? wait : undefined, evidence: { seq: 4, how: { key: "status.cold" }, opening: { session, run: 1, provider: resolved.provider,

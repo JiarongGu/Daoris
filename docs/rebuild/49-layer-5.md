@@ -433,8 +433,15 @@ Unicode in either string makes the reading invalid.
 The running check and `delivery.reading@1` on the task and claim authorize
 [Work](../../src/Daoris.Work/Readings.cs) to start the role with the proof lease.
 The making session can never supply the verdict (D12). Staff sibling scopes in order.
-Ask [Runtime](41-runtime.md#the-driver-interface) to avoid the previous reader's actual
-family (D5). If only one family is ready, use another session and record that reason.
+Ask [Runtime](41-runtime.md#the-driver-interface) to avoid, in order, the makers of the
+author's session and of the previous reader's: the family of the model each last ran
+(D35). The request names the sessions in `avoid`, since only Runtime knows a model's
+family. When no ready cast avoids both, Runtime takes one that avoids the author's maker
+before one on it, in another session, and the reading records a fall-back. A reading on
+the previous reader's maker is a fall-back too: the close reading asked for a maker that
+read neither the change nor the wide reading, and two readings by one maker are less
+than that, so the record says so while the reading still counts. With one maker every
+reading is a fall-back.
 Work's watch matches the start to the proof lease even when the session closes before
 the start reply. A worker retries calls using the attempt recorded in `task.readRetry@1`.
 Until hand-back, Stop withdraws the start or stops the reader. A successful hand-back

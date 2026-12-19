@@ -68,7 +68,7 @@ public sealed partial class RuntimeService
         var place = new Place(Text(m, "workspace"), Text(m, "repository"), Text(m, "room"));
         var start = new SessionFact.Requested(id, Text(m, "role")!, place, folder, m.Body, ConfigurationService.RequestedCast(m), OnLimit: onLimit)
         {
-            Lease = Text(m, "lease"), ReadOnly = Text(m, "readOnly") == "true", AvoidFamily = Text(m, "avoidFamily"),
+            Lease = Text(m, "lease"), ReadOnly = Text(m, "readOnly") == "true", Avoid = m.Attrs["avoid"] is Value.Texts avoid ? avoid.V : [],
             FolderIdentity = directory?.Identity, Task = Text(m, "lease") is null ? null : m.Subject,
             ReaderDoors = m.Attrs["readerDoors"] is Value.Texts extra ? extra.V : [],
         };
@@ -140,7 +140,7 @@ public sealed partial class RuntimeService
     async Task PrepareAsync(string id, Life life, Do.Prepare p, bool forCommand = false)
     {
         var session = Table()[id];
-        (Given? Given, Handle? Agent, string? Why, long? Prepare, bool SingleFamily) opened;
+        (Given? Given, Handle? Agent, string? Why, long? Prepare, bool Fallback) opened;
         if (session.Parent is { } parent && life.Agent is null)
         {
             var (helper, stopped) = await life.PrepareAsync(p, ct => OpenHelperAsync(id, parent, p.Asked, ct, life.InHand?.Verb is Verb.Resume),
@@ -200,7 +200,7 @@ public sealed partial class RuntimeService
         {
             Re = opened.Prepare,
             Hashes = opened.Prepare is null ? null : new(given.ProfileHash, given.GivenHash, given.Revision),
-            Resolved = given.Cast, SingleFamily = opened.SingleFamily,
+            Resolved = given.Cast, Fallback = opened.Fallback,
         };
         await StepAsync(id, life, new Input.Prepared(attempt, session.PendingBrief is null ? null : pin)).ConfigureAwait(false);
     }
@@ -238,12 +238,12 @@ public sealed partial class RuntimeService
     }
 
     // A move reuses the consumer so a held take and the helper tree stay attached.
-    async Task<(Given? Given, Handle? Agent, string? Why, long? Prepare, bool SingleFamily)> PrepareAttemptAsync(Session session, Life life, Do.Prepare p, Handle? reuse)
+    async Task<(Given? Given, Handle? Agent, string? Why, long? Prepare, bool Fallback)> PrepareAttemptAsync(Session session, Life life, Do.Prepare p, Handle? reuse)
     {
         var id = session.Id;
         var selected = session.Selected;
         Answer prepared = null!;
-        bool single = false;
+        bool fallback = false;
         string? vacancy = null;
         var given = await AssignAsync(id, async ct =>
         {
@@ -252,7 +252,7 @@ public sealed partial class RuntimeService
                 var choice = await ReaderAsync(session, ct).ConfigureAwait(false);
                 if (choice.Given is not { } reader) { vacancy = choice.Why; return null; }
                 selected = (reader.Cast, reader.Pinned);
-                single = choice.Single;
+                fallback = choice.Fallback;
             }
             prepared = await Configured(ConfigurationService.Prepare, id, p.Attempt, p.Role, p.Place, ct, selected?.Cast ?? p.Asked,
                 session.Limits.Moving?.Except ?? [], reuse?.Consumer, session.Parent is not null, selected is { Pinned: false, Cast.Account: not null }).ConfigureAwait(false);
@@ -265,7 +265,7 @@ public sealed partial class RuntimeService
             return (null, null, prepared.Reply?.Message.Text ?? Machine.Why(prepared), null, false);
         }
         var agent = reuse ?? await attach(given.Consumer!.Value, life.Token).ConfigureAwait(false);
-        return (session.Parent is null ? given : life.Given!.WithCastFrom(given), agent, null, prepared.Seq, single);
+        return (session.Parent is null ? given : life.Given!.WithCastFrom(given), agent, null, prepared.Seq, fallback);
     }
 
     static Message ResumeTake(string id, WorkItem work) =>

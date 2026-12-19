@@ -788,13 +788,13 @@ export interface Opened {
   asked?: Cast;
   attempt: number;
   consumer: number;
+  fallback: boolean;
   hashes?: AttemptHashes;
   place: Place;
   resolved?: Cast;
   role: string;
   serves: boolean;
   session: string;
-  singleFamily: boolean;
 }
 
 export interface Closed {
@@ -930,7 +930,7 @@ export interface AccountUsed {
 
 export interface Requested {
   asked?: Cast;
-  avoidFamily?: string;
+  avoid: string[];
   brief: string;
   folder: string;
   folderIdentity?: string;
@@ -1101,6 +1101,7 @@ export interface Place {
 export interface ReaderCompletion {
   effort?: string;
   exit?: number;
+  fallback: boolean;
   family?: string;
   handedBack: boolean;
   interrupted: boolean;
@@ -1108,7 +1109,6 @@ export interface ReaderCompletion {
   provider?: string;
   revision?: string;
   run: number;
-  singleFamily: boolean;
   turn: number;
   unclean: boolean;
 }

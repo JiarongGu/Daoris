@@ -33,14 +33,15 @@ public abstract record SessionFact(string Session)
         public string? Task { get; init; }
         public bool ReadOnly { get; init; }
         public ImmutableArray<string> ReaderDoors { get; init; } = [];
-        public string? AvoidFamily { get; init; }
+        /// <summary>The sessions whose makers a reader avoids, in order: the family of the model each last ran (D35).</summary>
+        public ImmutableArray<string> Avoid { get; init; } = [];
     }
     /// <summary>The session opened at an attempt, with the consumer configuration or its parent opened for it.</summary>
     public sealed record Opened(string Session, int Attempt, string Role, Place Place, Cast? Asked, long Consumer, bool Serves = false) : SessionFact(Session)
     {
         public AttemptHashes? Hashes { get; init; }
         public Cast? Resolved { get; init; }
-        public bool SingleFamily { get; init; }
+        public bool Fallback { get; init; }
     }
     /// <summary>A mid-turn message names the turn it was offered to.</summary>
     public sealed record Entered(string Session, Entry Entry, int? Turn = null, WorkItem? Work = null) : SessionFact(Session);
