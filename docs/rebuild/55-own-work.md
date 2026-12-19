@@ -4,7 +4,8 @@ This is the first run of `ROADMAP.md`'s step [S3](../../ROADMAP.md#s3-daoris-car
 one small piece of this repository's own work, started at the [console seat](51-surface.md#3-console) and built,
 checked and read through Work and Delivery under this repository's own declaration. It follows the scratch runs of
 [note 52](52-real-run.md) and uses the same relay and send helpers. A stand-in for the person drove the console and
-counted every line it sent. The piece passed both readings on its second task, but it did not land, so S3 is not done.
+counted every line it sent. The piece passed both of Daoris's readings on its second task, both on the builder's own
+maker, but it did not land, and a reading by another maker taken afterwards failed it. S3 is not done.
 
 ## Set-up
 
@@ -77,8 +78,8 @@ counted every line it sent. The piece passed both readings on its second task, b
     about nine minutes after request 2 was opened.
 13. The stand-in pressed `land`. The press answered `tasks.done.land`, nothing ran, and the task read ready to land
     again. This is by design ([note 49](49-layer-5.md#land-after-all-pass)): with `autoLand` false, Delivery returns to
-    ready with the hold `disabled` (`src/Daoris.Delivery/Land.cs`), and a person must change `autoLand` to true. The row
-    still offered `land` and named no hold.
+    ready with the hold `disabled` (`src/Daoris.Delivery/Land.cs`), and a person must change `autoLand` to true. The
+    desktop shows that hold on a task ready to land, but the console's row printed none and still offered `land`.
 14. Quit. **The piece did not land.**
 
 ## Step-ins
@@ -86,7 +87,8 @@ counted every line it sent. The piece passed both readings on its second task, b
 All 50 lines came through the console seat from the stand-in. The record stamps the console's words "Console", and the
 pause and resume notes read so. Nothing came through the desktop seat, and no agent pressed.
 
-- **11 changed something**: the account write, the account inspect, the task 308 open and claim, the pause, quit
+- **11 changed something or checked it**: the account write, the account inspect (a check, not a change), the task 308
+  open and claim, the pause, quit
   (host 1), the account's `env` write, the resume, the task 9055 open and claim, and quit (host 2).
 - **1 was accepted and did nothing**: `land`, held by `autoLand` false.
 - **4 were refused**: the repository registration (`repositoryFolder` is read only in Settings), `evidence` with a task
@@ -98,18 +100,17 @@ pause and resume notes read so. Nothing came through the desktop seat, and no ag
   read and landed outside the product, and the passing readings read from the sessions' evidence, since a passing reading
   leaves no note on the task.
 
-Had nothing below been missing, the run would have needed seven changes: the account, the inspect, the registration, the
-open, the claim, the land and the quit. Beyond those, by cause:
+Had nothing below been missing, the run would have needed seven steps: the account, the inspect, the registration, the
+open, the claim, the land and the quit. Two of those seven failed. The registration was refused and done by hand, and
+the land was accepted and did nothing. Beyond the seven, nine presses were needed, by cause:
 
 | Cause | Presses beyond the minimum |
 |---|---|
 | Services' programs got no user profile (fixed, D41) | pause, quit, resume (3), and a branch outside the product |
 | An agent's session starts with only the account's `env` | the account `env` write (1) |
 | The review round did not converge in three tries | a second open and claim (2) |
-| The console cannot register a repository | 1 refused write, and the file by hand |
 | The row's `version` is not the task's revision | 2 refused pauses |
 | A task is no evidence place | 1 refused read |
-| `land` with `autoLand` false | 1 press that did nothing, and the landing itself not done |
 
 ## Differed: the next build list
 
@@ -138,12 +139,13 @@ What the product could not do:
     it, so a builder's own run counts as the proof's.
 11. **Mark a same-maker reading.** The wide reading reads `fallback false` and the close one `fallback true`, both on the
     builder's maker. Note 52's difference 3 is half open.
-12. **Land on the stand-in's press while `autoLand` is false, or say why not.** The row offers `land`, the press answers
-    done, and Delivery returns to ready with the hold `disabled`, which nothing shows.
+12. **Land on the stand-in's press while `autoLand` is false, or say why not at the console.** Delivery returns to
+    ready with the hold `disabled`. The desktop shows it, but the console's row shows no hold and still offers `land`,
+    and the press answers done.
 13. **Hold an agent to its role's standing text.** The builder of task 9055 edited note 49 with a `node -e` script,
     though its instructions say to use its file tools. Instructions are text, and nothing holds them, as D39 means.
 14. **Let a reader run anything.** Every reader said it could not run tests, the build or git in the read-only proof,
-    and relied on the checks' line. This is note 52's difference 5 again.
+    and relied on the checks' line. As in note 52, no reader ran the tests, the build or git in the proof.
 
 ## Matched the notes
 
@@ -153,14 +155,21 @@ What the product could not do:
 - A host restart on a build of the same record version reopened the home with the task paused, and resume staffed it.
 - Work staffed each fix builder itself after a fix verdict, and the fix start carried the findings
   ([note 49](49-layer-5.md#work)).
-- The builders wrote the tests first and called `hand_back`. No builder was told how to submit.
+- The builders wrote the tests first and called `hand_back`. The stand-in did not tell them how to submit; Work's
+  start text ends with its submission line, as in note 52.
 - Delivery read both readings in separate sessions. The third failed try abandoned the task, as
   [note 49](49-layer-5.md#program-requirements-slice-8-built) says of the attempt limit.
 
 ## Left to run
 
-- The piece is not on main. It waits on branch `daoris/9055-9058` at `4cd76d0`, seven commits on `0ece9b1`. One reading
-  of it by another maker is being taken for the steward.
+- The piece is not on main. It waits on branch `daoris/9055-9058` at `4cd76d0`, seven commits on `0ece9b1`.
+- The two same-maker readings in Daoris passed it. A reading by another maker (DeepSeek), taken outside the product
+  after the run, failed it, so the piece is not ready to land as it stands. Its must: the test
+  `A_fix_start_keeps_its_findings_whole_beyond_the_bound` passes without the change, since main already sends a fix's
+  notes whole. Its shoulds: `A_later_start_says_how_many_older_notes_it_leaves_out` asserts no number, though two
+  notes are left out; and note 49 and `Board.cs` say the next holder's start carries a release note, though that note
+  is bounded like any other and can be left out. Its nits on `Doors.json`, note 49's door table and a comment in
+  `Dispatch.cs` were left unchanged.
 - It did not land through Delivery because this repository's committed declaration has `autoLand` false, and a person's
   `land` does not override it. Landing it through Delivery needs `autoLand` true there, which is the person's choice, or a
   change to how Delivery treats a person's `land`. The run had assumed the stand-in's press would land it.

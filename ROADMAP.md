@@ -18,6 +18,8 @@ that every step is built. [The document router](docs/README.md) names the contra
   ([note 52](docs/rebuild/52-real-run.md)). Both reviews were by the builder's own maker, which the record does not
   mark. A reader of another maker passed only headless, in M1.5 on a scratch copy; none has yet passed through the
   console or the window.
+- The same day, S3's first piece of this repository's own work passed both same-maker readings through the console but
+  did not land, and a reading by another maker failed it ([note 55](docs/rebuild/55-own-work.md)).
 - The purpose was confirmed on 2026-12-19 (D38). Against it, what is built is the base the goals stand on: the record,
   the gate, admission, copies, proof and landing, the map, plug-ins and the window as a view. The purpose's own loop is
   the half that is missing: a wish that agents take and break down, a question to the person other than a permission
@@ -101,9 +103,10 @@ gets its boundary: it covers the record of runs, nothing the person said or an a
 changes the record's shape the count and the board are written out as text. A reading avoids the author's maker first, then the earlier reader's, and records a fall-back when no other maker
 has room. A builder and a reader are written as roles in this repository's settings. Then one small real piece (every later session on a task is given the task's notes) is
 started at the console and built, checked, read and landed through Work and Delivery under this repository's own
-declaration; with automatic landing off here, the press that lands it is counted with its cause. From that day this
-repository's work goes through the product (D4). Its first run, [note 55](docs/rebuild/55-own-work.md), passed both
-readings but did not land, so S3 is not done.
+declaration. With automatic landing off, a person's `land` press returns the task to ready, so landing through
+Delivery needs automatic landing on for this repository (the person's choice) or a change to how Delivery treats a
+person's `land`; [note 55](docs/rebuild/55-own-work.md) is the evidence. From that day this repository's work goes
+through the product (D4). Its first run, note 55, did not land, so S3 is not done.
 
 - Goals: 6, 3, 4, 11.
 - Proved by: the piece is on main, landed by Delivery, with both readings on record, each read first by another maker
