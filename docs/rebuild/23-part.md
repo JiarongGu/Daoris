@@ -1,6 +1,6 @@
 # Part: one request, proved on the builder's ask to another repository (kernel route, slice 3)
 
-> **History (2026-12-19).** The old design for a request carried to another repository, whose code is not in the solution. Current truth: [note 49](49-layer-5.md); `ROADMAP.md` for the need.
+> **History (2026-12-19).** The old design for a request carried to another repository, whose code is not in the solution. Current truth: [note 49](49-layer-5.md); `purpose.md` for the need (a project's work carried to another project and back).
 
 Purpose: a builder that needs work in another repository asks for it and is told how it ended. Today its `quest` tool
 publishes a quest and forgets it (`Lines/Asking.cs`): nothing comes back. This slice carries the ask on the bus's one

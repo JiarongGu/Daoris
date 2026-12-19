@@ -54,7 +54,7 @@ repeated logic. `tools/duplicates.json` lists the accepted pairs by both files a
 normalised line, so it survives the file shifting), each with a one-line reason. Exit 1 on a block the list does not
 hold, and on an entry that no longer occurs, so the list shrinks with the code. A red is fixed by extracting the shared
 shape, never by adding to the list: the list is for duplicates that are right by design. The debt the gate started with,
-the units' row sources repeating one feed, left it when the feed moved into the kernel (`RowFeed`, `09-rows.md`).
+the units' row sources repeating one feed, left it when the rows came to be made in one place, `Daoris.Views`.
 
 ## `tools/rebuild-checks.ts`
 

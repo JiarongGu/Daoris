@@ -1,6 +1,6 @@
 # Wave 2: unit 3 (Copies) with the kernel's second slice
 
-> **History (2026-12-19).** The old Copies slots and merge proof, whose code is not in the solution. Current truth: [note 49](49-layer-5.md#copies).
+> **History (2026-12-19).** The old design of Copies' slots and merge proof, replaced when Copies was rebuilt. Current truth: [note 49](49-layer-5.md#copies).
 
 Historical design. [Layer 5, slice 5](49-layer-5.md#copies) replaced these slots and the Git library.
 

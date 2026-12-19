@@ -19,8 +19,8 @@ relative to this file.
 
 ## The rebuild's design notes (`rebuild/`)
 
-One note per slice. A current note is the contract of its slice until its area document is written in `areas/`; the table
-below lists every current note, by subject. The order of the work is `../ROADMAP.md`'s alone. A note marked history
+One note per slice, numbered as written (by unit and wave before D21). A current note is the contract of its slice until its area document is written in `areas/`; the table
+below lists every current note, by subject. The order of the work is `../ROADMAP.md`'s alone; a route (slice order) inside any note, a current one included, is history. A note marked history
 (next section) describes code that is not in the solution: read it for its reasons, never as a contract.
 
 | Note | Subject
@@ -48,7 +48,7 @@ below lists every current note, by subject. The order of the work is `../ROADMAP
 
 ## The rebuild's old notes (history)
 
-Each note below opens with a line marked **History**: it describes code that is not in the solution, and says where the
+Each note below carries, under its title, a line marked **History**: it describes code that is not in the solution, and says where the
 current truth is. A `-harvest` sheet lists the facts read out of the old product for that unit, with where each came from
 (a fact found only there stays there); a `-pass` note is a review of a design before it was built.
 
