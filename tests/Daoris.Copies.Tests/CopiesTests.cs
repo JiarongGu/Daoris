@@ -622,6 +622,8 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task Retrying_a_save_never_replaces_its_predecessor()
     {
+        await Close();
+        await Open(work: true);
         var copy = await Take();
         dirty = true;
         ignored = ".unique\0";
@@ -638,6 +640,65 @@ public sealed class CopiesTests : IAsyncLifetime
             Assert.NotNull(save);
             Assert.Equal(Earlier, saves.GetValueOrDefault(save));
         }
+    }
+
+    [Fact]
+    public async Task A_consumer_copy_is_returned_whole_with_its_ignored_output_and_carried_files_when_its_consumer_ends()
+    {
+        await Write("/work/settings", "carried");
+        ignored = "settings\0";
+        var copy = await Take();
+        ignored = "settings\0bin/\0";
+        files.CreateFolder(FilePath.Parse(copy.Path + "/bin"));
+        await Write(copy.Path + "/bin/out", "build output");
+        await Write(copy.Path + "/settings", "changed");
+        var result = await Give(copy);
+        Assert.Null(result.Pending);
+        Assert.Empty(result.AtRisk);
+        Assert.Null(await files.StatAsync(FilePath.Parse(copy.Path)));
+    }
+
+    [Fact]
+    public async Task A_consumer_copy_with_ignored_output_is_removed_at_the_next_open_after_a_restart()
+    {
+        var copy = await Take();
+        ignored = "bin/\0";
+        files.CreateFolder(FilePath.Parse(copy.Path + "/bin"));
+        await Write(copy.Path + "/bin/out", "build output");
+        await Close();
+        await Open();
+        Assert.Null(await files.StatAsync(FilePath.Parse(copy.Path)));
+        Assert.Null((await Give(copy)).Pending);
+    }
+
+    [Fact]
+    public async Task A_task_copy_keeps_a_file_its_writer_made_with_its_reason()
+    {
+        await Close();
+        await Open(work: true);
+        var copy = await Take();
+        ignored = "mine\0";
+        await Write(copy.Path + "/mine", "writer's work");
+        var result = await Give(copy);
+        Assert.Contains("Ignored files outside the save", result.Pending);
+        Assert.Equal(["mine"], result.AtRisk);
+        Assert.NotNull(await files.StatAsync(FilePath.Parse(copy.Path)));
+    }
+
+    [Fact]
+    public async Task Carried_files_and_set_up_output_alone_do_not_keep_a_task_copy()
+    {
+        await Close();
+        await Open(work: true);
+        await Write("/work/settings", "carried");
+        ignored = "settings\0bin/\0";
+        var copy = await Take();
+        files.CreateFolder(FilePath.Parse(copy.Path + "/bin"));
+        await Write(copy.Path + "/bin/out", "set-up output");
+        await Write(copy.Path + "/settings", "changed since");
+        var result = await Give(copy);
+        Assert.Null(result.Pending);
+        Assert.Null(await files.StatAsync(FilePath.Parse(copy.Path)));
     }
 
     [Fact]
