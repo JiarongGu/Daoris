@@ -568,12 +568,17 @@ public sealed class CopiesTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_failed_take_cannot_claim_an_existing_branch_even_at_the_requested_tip()
+    public async Task A_take_beside_a_branch_an_earlier_home_left_makes_its_own_and_leaves_that_one_untouched()
     {
-        const string branch = "refs/heads/daoris/T1";
-        branches.Add(branch, "someone else");
-        await Assert.ThrowsAsync<CopyRefusedException>(() => Take());
-        Assert.Equal("someone else", branches[branch]);
+        // A fresh home restarts the record's numbers, so its task ids can name a branch an earlier home kept.
+        const string left = "refs/heads/daoris/T1";
+        branches.Add(left, "an earlier home");
+        var copy = await Take();
+        Assert.NotEqual("daoris/T1", copy.Branch);
+        Assert.Contains($"refs/heads/{copy.Branch}", branches.Keys);
+        var add = Assert.Single(runs, r => r.Arguments.Contains("add") && r.Arguments.Contains("worktree"));
+        Assert.Equal(copy.Branch, add.Arguments[^1]);
+        Assert.Equal("an earlier home", branches[left]);
         Assert.DoesNotContain(runs, r => r.Arguments.Contains("-d"));
     }
 
