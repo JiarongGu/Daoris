@@ -104,8 +104,12 @@ even if the caller withdrew. An unused copy's return leaves the task ready. A ne
 kernel ends unfinished leased sessions and refuses stale starts.
 
 Put standing repository and role instructions in the [settings block](39-configuration.md#the-settings).
-At start Work sends the task's brief followed by later directions in the order received.
-For a fix it also sends the notes, including Delivery's findings. Each start appends
+At the first start Work sends the task's brief followed by later directions in the order received.
+For a fix it also sends the notes, including Delivery's findings. Every start after the
+first, once a session has held the task, instead sends the brief and every note that has
+words, each with its author, oldest first, within 8000 characters. The newest notes win,
+and a single note over the bound is cut with a mark. A pause, resume or stop with no words
+adds nothing. Splits and dependency analysis keep the brief and directions alone. Each start appends
 dependency coverage and affected repositories selected for that brief.
 The first successful preparation pins the instructions and brief separately, ahead of
 any early messages. Moves and resumes

@@ -21,17 +21,21 @@ public sealed partial class WorkService
 
     static string Checkout(BoardItem task) => FormattableString.Invariant($"{task.Id}-{task.Claim}");
 
-    // The notes a later start carries are the newest that fit, so a long history cannot crowd out the brief.
-    const int NotesBound = 8000;
-
-    public static string StartBrief(BoardItem task) => task.Brief + (task.Delivery == "fix"
-        ? "\n\nFix the failed checks below in this checkout, then submit the fix again." : "")
-        + (task.Delivery != "fix" && task.LastSession is not null ? LaterNotes(task)
-        : string.Concat(task.Notes.Reverse().Where(n => n.Action == "redirect" ||
+    // The brief of a task's first start, also read by splits and by dependency analysis. It stays the brief and its directions.
+    public static string StartBrief(BoardItem task) => task.Brief + (task.Delivery == "fix" ? FixLine : "")
+        + string.Concat(task.Notes.Reverse().Where(n => n.Action == "redirect" ||
             task.Delivery == "fix" && n.Action is null)
-        .Select(n => $"\n\n[{n.Author}]\n{n.Text}")));
+        .Select(n => $"\n\n[{n.Author}]\n{n.Text}"));
 
-    static string LaterNotes(BoardItem task)
+    const string FixLine = "\n\nFix the failed checks below in this checkout, then submit the fix again.";
+
+    // Characters of notes a later start carries: the newest that fit, so a long history cannot crowd out the brief.
+    const int NotesBound = 8000;
+    const string Cut = "\n[cut: the note goes on]";
+
+    // A start after the first (a session already held the task) carries every note with words, oldest first, within the bound.
+    // A fix start is one, so Delivery's findings, the newest notes, are kept and older history is dropped first.
+    static string LaterStartBrief(BoardItem task)
     {
         var kept = new List<string>();
         var size = 0;
@@ -41,14 +45,19 @@ public sealed partial class WorkService
             var text = $"\n\n[{n.Author}]\n{n.Text}";
             if (size + text.Length > NotesBound)
             {
-                if (kept.Count == 0) kept.Add(text[..NotesBound]);
+                if (kept.Count == 0)
+                {
+                    var at = NotesBound - Cut.Length;
+                    if (char.IsHighSurrogate(text[at - 1])) at--;
+                    kept.Add(text[..at] + Cut);
+                }
                 break;
             }
             kept.Add(text);
             size += text.Length;
         }
         kept.Reverse();
-        return string.Concat(kept);
+        return task.Brief + (task.Delivery == "fix" ? FixLine : "") + string.Concat(kept);
     }
 
     // Only Work replays leases and calls. A retry takes its brief from the
@@ -59,7 +68,7 @@ public sealed partial class WorkService
 
         internal Dispatch After(BoardItem task, Message change, long seq)
         {
-            Call StartCall() => new(seq, Start, Text: StartBrief(task), Notes: task.Notes.Count);
+            Call StartCall() => new(seq, Start, Text: task.LastSession is null ? StartBrief(task) : LaterStartBrief(task), Notes: task.Notes.Count);
             if (change.Kind == Retrying)
             {
                 var prior = Owed.Single(c => c.Id == change.Re);

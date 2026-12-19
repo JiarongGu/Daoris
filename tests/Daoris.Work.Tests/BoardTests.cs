@@ -628,28 +628,35 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Equal("new direction", (await Command(Say, "writer")).Body);
     }
 
-    async Task<string> Restart(string task)
+    static string Of(string text) => $"\n\n[person]\n{text}";
+
+    // A first session that wrote notes, then failed: the task is ready again, with Work's own note of the failure.
+    async Task Failed(string task, params string[] notes)
     {
-        var claim = Ask("claim", new { task });
-        var start = (await Take(runtime, Start)).Message.Message;
-        Assert.NotNull(claim);
-        return start.Body.Split("\n\nDependency coverage: ")[0];
+        var holder = await Staff(task, "one");
+        foreach (var text in notes) await Ask("note", new { task, text });
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(holder, null, "failed").ToMessage());
+        await Unheld(task, "ready");
+    }
+
+    // The head of the next start, which carries notes, whatever their text.
+    async Task<string> Later(string task)
+    {
+        await Staff(task, "one", reuse: true, later: true);
+        var start = store.Broadcasts(0, long.MaxValue).Last(r => r.Kind == Start);
+        return store.Get(start.Seq)!.Message.Body.Split("\n\nDependency coverage: ")[0];
     }
 
     [Fact]
-    public async Task The_first_start_carries_no_notes_but_a_later_start_carries_each_with_its_author_oldest_first()
+    public async Task A_later_start_carries_each_note_with_its_author_oldest_first()
     {
         var task = await Open();
         await Ask("note", new { task, text = "before the first start" });
-        var holder = await Staff(task, "one");
-        await Ask("note", new { task, text = "while it worked" });
-        await runtime.SendAdmittedAsync(new SessionFact.Closed(holder, null, "failed").ToMessage());
-        await Unheld(task, "ready");
+        await Failed(task, "while it worked");
         await Ask("note", new { task, text = "for the next holder" });
-        var brief = await Restart(task);
-        Assert.StartsWith(Brief, brief);
+        var head = await Later(task);
         var seen = new[] { "[person]\nbefore the first start", "[person]\nwhile it worked", "[service:work]\n", "[person]\nfor the next holder" }
-            .Select(n => brief.IndexOf(n, StringComparison.Ordinal)).ToArray();
+            .Select(n => head.IndexOf(n, StringComparison.Ordinal)).ToArray();
         Assert.All(seen, i => Assert.True(i > Brief.Length));
         Assert.Equal(seen.Order(), seen);
     }
@@ -659,27 +666,60 @@ public sealed class BoardTests : IAsyncLifetime
     {
         var task = await Open();
         await Ask("note", new { task, text = "before the first start" });
-        var claim = Ask("claim", new { task });
-        await HandOff(await Take(copies, CopiesService.Take), "one");
-        var start = await Take(runtime, Start);
-        Assert.Equal(Brief, start.Message.Message.Body.Split("\n\nDependency coverage: ")[0]);
-        Assert.NotNull(claim);
+        await Staff(task, "one");
     }
 
     [Fact]
     public async Task Notes_on_a_later_start_are_bounded_keeping_the_newest_and_the_brief()
     {
         var task = await Open();
-        var holder = await Staff(task, "one");
-        await Ask("note", new { task, text = new string('o', 60_000) });
+        await Failed(task, new string('o', 60_000));
         await Ask("note", new { task, text = "newest" });
-        await runtime.SendAdmittedAsync(new SessionFact.Closed(holder, null, "failed").ToMessage());
-        await Unheld(task, "ready");
-        var brief = await Restart(task);
-        Assert.StartsWith(Brief, brief);
-        Assert.Contains("[person]\nnewest", brief);
-        Assert.DoesNotContain(new string('o', 20_000), brief);
-        Assert.True(brief.Length < 20_000, brief.Length.ToString());
+        var head = await Later(task);
+        Assert.StartsWith(Brief, head);
+        Assert.EndsWith(Of("newest"), head);
+        Assert.DoesNotContain(new string('o', 20_000), head);
+        Assert.True(head.Length < 20_000, head.Length.ToString());
+    }
+
+    [Fact]
+    public async Task One_note_larger_than_the_bound_is_cut_with_a_mark_after_its_author()
+    {
+        var task = await Open();
+        await Failed(task);
+        await Ask("note", new { task, text = new string('o', 60_000) });
+        var notes = (await Later(task))[Brief.Length..];
+        Assert.StartsWith("\n\n[person]\noooo", notes);
+        Assert.EndsWith("[cut: the note goes on]", notes);
+        Assert.True(notes.Length <= 8000, notes.Length.ToString());
+    }
+
+    [Fact]
+    public async Task A_split_child_takes_the_parent_brief_without_the_parents_notes()
+    {
+        var task = await Open();
+        var holder = await Staff(task, "parent");
+        await Ask("note", new { task, text = "secret for the next holder" });
+        await using var writer = await Agent(holder);
+        var children = await Ask("split", new { children = Parts }, "parts", writer);
+        var brief = children[0].GetProperty("brief").GetString()!;
+        Assert.Contains(Brief, brief);
+        Assert.DoesNotContain("secret for the next holder", brief);
+    }
+
+    [Fact]
+    public async Task A_note_naming_another_repository_does_not_widen_the_affected_repositories()
+    {
+        var repository = new Repository("lib", "/work", "line", null);
+        var repositories = new[] { repository, new Repository("client", "/work/client", "main", null) };
+        await config.SendAdmittedAsync(new(ConfigurationService.Loaded, "settings")
+            { Body = JsonSerializer.Serialize(new { repositories }, Wire) });
+        var task = await Open();
+        var holder = await Staff(task, "used");
+        await Ask("note", new { task, text = "this also changes client" });
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
+        var submission = JsonElement.Parse((await Accept(task)).Body);
+        Assert.Equal(["lib"], submission.GetProperty("affected").Deserialize<string[]>()!);
     }
 
     [Fact]
@@ -794,7 +834,7 @@ public sealed class BoardTests : IAsyncLifetime
         await Ask("status", new { task = other, status = "abandoned" });
         Assert.Equal(task, (await Take(window, "task.woken@1")).Message.Message.Subject);
         await Unheld(task, "ready");
-        await Staff(task, "writer", reuse: true);
+        await Staff(task, "writer", reuse: true, later: true);
     }
 
     [Fact]
@@ -964,7 +1004,7 @@ public sealed class BoardTests : IAsyncLifetime
         await Ask("note", new { text = "progress" }, from: first);
         await runtime.SendAdmittedAsync(new SessionFact.Became(id, SessionState.Stopped).ToMessage());
         await Unheld(task, "ready");
-        var replacement = await Staff(task, "one", reuse: true);
+        var replacement = await Staff(task, "one", reuse: true, later: true);
         await Ask("status", new { task, status = "working" }, from: first, refused: true);
         await using var second = await Agent(replacement);
         var working = await Ask("status", new { status = "working" }, from: second);
@@ -1203,7 +1243,7 @@ public sealed class BoardTests : IAsyncLifetime
         await Unheld(task, "ready");
         await Close();
         await InitializeAsync();
-        await Staff(task, "one", reuse: true);
+        await Staff(task, "one", reuse: true, later: true);
     }
 
     async Task<Read> Take(Handle handle, string kind)
@@ -1234,14 +1274,14 @@ public sealed class BoardTests : IAsyncLifetime
         return new("copies.done@1", request.Task) { Body = JsonSerializer.Serialize(copy, Wire) };
     }
 
-    async Task<Read> StartIn(string lease, string brief = Brief, string role = "maker")
+    async Task<Read> StartIn(string lease, string brief = Brief, string role = "maker", bool later = false)
     {
         var start = await Take(runtime, Start);
         var m = start.Message.Message;
-        // A later start follows its brief with the task's notes; the first start is held exact by its own test.
         var head = m.Body.Split("\n\nDependency coverage: ")[0];
-        Assert.StartsWith(brief, head);
-        Assert.True(head == brief || head[brief.Length..].StartsWith("\n\n["), head);
+        // A start after the first also carries notes whose text the test does not own; their own tests hold them exact.
+        if (later) Assert.StartsWith(brief + "\n\n[", head);
+        else Assert.Equal(brief, head);
         Assert.Equal(m.Attrs["readOnly"] is null, m.Body.EndsWith("\n\n" + WorkService.Submission, StringComparison.Ordinal));
         Assert.Equal([$"/agent-home/copies/{lease}", role, "lib", lease],
             new[] { "folder", "role", "repository", "lease" }.Select(k => (m.Attrs[k] as Value.Text)?.V));
@@ -1249,11 +1289,11 @@ public sealed class BoardTests : IAsyncLifetime
     }
 
     async Task<string> Staff(string task, string lease, bool competing = false, bool reuse = false,
-        string branch = "line", string brief = Brief, string role = "maker", string? session = null)
+        string branch = "line", string brief = Brief, string role = "maker", string? session = null, bool later = false)
     {
         var staffing = Ask("claim", new { task });
         if (!reuse) await HandOff(await Take(copies, CopiesService.Take), lease, branch);
-        var start = await StartIn(lease, brief, role);
+        var start = await StartIn(lease, brief, role, later);
         var other = competing ? Ask("claim", new { task }, refused: true) : null;
         var id = session ?? $"s-{start.Message.Seq}";
         await runtime.SendAdmittedAsync(new SessionFact.Requested(id, role, new(), $"/agent-home/copies/{lease}", brief, null)
@@ -1579,7 +1619,7 @@ public sealed class BoardTests : IAsyncLifetime
             await Unheld(task, "done");
             await Ask("claim", new { task }, refused: true);
         }
-        else await Staff(task, "one", reuse: true);
+        else await Staff(task, "one", reuse: true, later: true);
     }
 
     [Fact]
@@ -1622,7 +1662,7 @@ public sealed class BoardTests : IAsyncLifetime
         await runtime.SendAdmittedAsync(new SessionFact.Closed(id, null, "failed").ToMessage());
         await Unheld(task, "ready");
         var retry = Ask("claim", new { task }, refused: true);
-        await Answer(runtime, await StartIn("one"), new(Refused, task) { Text = "busy" });
+        await Answer(runtime, await StartIn("one", later: true), new(Refused, task) { Text = "busy" });
         await Ask("stop", new { task });
         await retry;
         await Ask("status", new { task, status = "abandoned" });
