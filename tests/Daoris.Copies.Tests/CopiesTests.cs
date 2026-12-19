@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using Daoris.Hal;
+using Daoris.Hal.Protocol;
 using Daoris.Hal.Service;
 using Daoris.Kernel;
 using Daoris.Testing;
@@ -23,6 +24,8 @@ public sealed class CopiesTests : IAsyncLifetime
     Task services = null!;
     CopyClient client = null!;
     string? fail, setup, switched, warning;
+    IReadOnlyDictionary<string, string>? setupEnvironment;
+    static readonly Dictionary<string, string> Handed = new() { ["PATH"] = "/tools", ["USERPROFILE"] = "/profile", ["LOCALAPPDATA"] = "/profile/local" };
     readonly Dictionary<string, string> branches = [];
     readonly Dictionary<string, string> saves = [];
     string ignored = "";
@@ -64,12 +67,13 @@ public sealed class CopiesTests : IAsyncLifetime
         processes.Register("prepare", async (io, ct) =>
         {
             setup = Encoding.UTF8.GetString(await files.ReadAsync(io.WorkingFolder / "settings", ct) ?? []);
+            setupEnvironment = io.Environment;
             if (duringSetup is not null) await duringSetup(io.WorkingFolder);
             return 0;
         });
         var hal = await HalService.OpenAsync(kernel.Attach(kernel.Members[0]), files, processes, null, 2, FakeClock.Lease, clock, Until);
         var platform = hal.RunAsync();
-        var copies = await CopiesService.OpenAsync(kernel.Attach(kernel.Members[1]), "/agent-home", budget, FakeClock.Lease, clock, Until);
+        var copies = await CopiesService.OpenAsync(kernel.Attach(kernel.Members[1]), "/agent-home", budget, FakeClock.Lease, clock, Until, new(Handed));
         services = Task.WhenAll(platform, copies.RunAsync());
         caller = kernel.Attach(kernel.Members[2]);
         delivery = kernel.Attach(kernel.Members[3]);
@@ -214,6 +218,13 @@ public sealed class CopiesTests : IAsyncLifetime
         });
         Assert.All(runs.Where(r => r.Arguments.Contains("rev-parse")), r => Assert.Equal("0", r.Environment["GIT_OPTIONAL_LOCKS"]));
         Assert.Equal("source", Encoding.UTF8.GetString((await files.ReadAsync(FilePath.Parse(copy.Path) / "source"))!));
+    }
+
+    [Fact]
+    public async Task Setup_runs_with_the_profile_folders_the_host_handed_over()
+    {
+        await Take();
+        Assert.All(Handed, variable => Assert.Equal(variable.Value, setupEnvironment![variable.Key]));
     }
 
     [Fact]

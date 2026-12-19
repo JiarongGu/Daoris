@@ -27,6 +27,7 @@ public sealed class DeliveryTests : IAsyncLifetime
     static readonly JsonSerializerOptions Wire = JsonSerializerOptions.Web;
     static readonly TimeSpan Lease = FakeClock.Lease;
     const string One = """{"checks":[{"name":"test","run":"verify","minutes":1}]}""";
+    static readonly Dictionary<string, string> Handed = new() { ["PATH"] = "/tools", ["USERPROFILE"] = "/profile", ["LOCALAPPDATA"] = "/profile/local" };
     const string Review = """{"checks":[{"name":"design","role":"lead","readings":["wide"]}]}""";
     const string Pass = """{"verdict":"pass","findings":""}""";
 
@@ -73,7 +74,7 @@ public sealed class DeliveryTests : IAsyncLifetime
     async Task Start(Handle handle)
     {
         delivery = handle;
-        serving = (await DeliveryService.OpenAsync(handle, Lease, clock, Until)).RunAsync();
+        serving = (await DeliveryService.OpenAsync(handle, Lease, clock, Until, new(Handed))).RunAsync();
     }
 
     async Task Close()
@@ -182,6 +183,18 @@ public sealed class DeliveryTests : IAsyncLifetime
         Assert.Contains("later", outcome.Text);
         Assert.DoesNotContain("untested", Last(DeliveryService.Landing).ToString());
         Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), m => m.Kind == CopiesService.Landed);
+    }
+
+    [Fact]
+    public async Task A_check_runs_with_the_profile_folders_the_host_handed_over()
+    {
+        IReadOnlyDictionary<string, string>? environment = null;
+        programs.Register("verify", (io, _) => { environment = io.Environment; return Task.FromResult(0); });
+        await Submit(11);
+        await Pin();
+        await Proof();
+        await Return();
+        Assert.All(Handed, variable => Assert.Equal(variable.Value, environment![variable.Key]));
     }
 
     [Fact]
