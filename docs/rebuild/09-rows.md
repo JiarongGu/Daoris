@@ -2,9 +2,9 @@
 
 > **History (2026-12-19).** The old window row contract, whose types and sources are not in the solution. Current truth: [note 46](46-thin-window.md).
 
-The window shows, translates and sends presses; it judges nothing (`ROADMAP.md`, "The window"). Every unit that has
-something to show ships a row source at its cut-over; the views service (unit 9) merges the sources into one stream; the
-page draws rows. This note fixes the shape every source and the page share. The types live in `Daoris.Kernel`
+The window shows, translates and sends presses; it judges nothing ([note 51](51-surface.md#6-what-the-window-is)).
+Every unit that has something to show ships a row source at its cut-over; the views service (unit 9) merges the sources
+into one stream; the page draws rows. This note fixes the shape every source and the page share. The types live in `Daoris.Kernel`
 (namespace `Daoris.Kernel.Rows`), since they carry no domain word; the page's TypeScript types are generated from them at
 build, so no parity test exists. The code in the tree still holds parts this note no longer describes; they go when its layer is rebuilt.
 

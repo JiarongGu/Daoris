@@ -75,15 +75,7 @@ Each unit's production and test ceilings and its test ratio are in `tools/units.
 
 ## Tests for new code
 
-Write tests first. Cover each verb and outcome through its contract and use tables for pure judges. Avoid testing
-private members, durations or a second copy of the same behaviour.
-
-**Unit tests** form the bulk of each suite and use stand-ins for programs, files, browsers and clocks.
-**Integration tests** cover real dependencies such as Windows, Git, .NET or a headless browser, and the
-[checks](docs/rebuild/00-loop-kit.md#toolsrebuild-checksts) select both tiers by changed inputs and dependencies.
-The Windows job test verifies the CPU caps Daoris sets. The operating system enforces them under load.
-**End-to-end tests** start the desktop and exercise its main window in `.E2E.Tests` projects, only with `--e2e`
-or with `--all` at a layer's end.
+How new code is tested is in [the loop kit's note](docs/rebuild/00-loop-kit.md#tests-for-new-code).
 
 ## Measures and stop rules
 
@@ -123,17 +115,7 @@ than an agent's own harness. Its pieces, on the layers above:
 
 ## The window
 
-The window shows, translates and sends presses; it judges nothing. Its places: Home (what waits on you, the machine and the composer)
-and Settings (General, Accounts, Roles, Permissions with its History, Repositories, Plugins); the sessions stand in the
-side list and each opens its own page.
-
-A views service folds the layers' facts into rows; each carries its id, kind and version, its words as catalogue keys
-with arguments (authored text as written), its judged state with what it waits on, since when and its deadline, the acts
-it offers, its evidence (how it is known, as of when, the tier that ran) and its children in served order. One stream
-sends a snapshot and then changed rows; a press is a row, a verb and a payload, answered by a new row or a refusal with
-its words. The page's types are generated from the .NET records, so no parity test exists, and a census holds that no
-page file names a rule. The [thin window](docs/rebuild/46-thin-window.md) runs on layers 0-4 before layer 5
-(D32). [Layer 6](docs/rebuild/51-surface.md) completes the surface and shares the window's presses with the console.
+What the window is and what it shows is in [note 51](docs/rebuild/51-surface.md#6-what-the-window-is).
 
 ## Replanning
 

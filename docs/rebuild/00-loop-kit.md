@@ -21,6 +21,18 @@ worktree helpers are `.mjs`), with no package beyond Node's own modules.
 }
 ```
 
+## Tests for new code
+
+Write tests first. Cover each verb and outcome through its contract and use tables for pure judges. Avoid testing
+private members, durations or a second copy of the same behaviour.
+
+**Unit tests** form the bulk of each suite and use stand-ins for programs, files, browsers and clocks.
+**Integration tests** cover real dependencies such as Windows, Git, .NET or a headless browser, and the
+[checks](#toolsrebuild-checksts) select both tiers by changed inputs and dependencies.
+The Windows job test verifies the CPU caps Daoris sets. The operating system enforces them under load.
+**End-to-end tests** start the desktop and exercise its main window in `.E2E.Tests` projects, only with `--e2e`
+or with `--all` at a layer's end.
+
 ## `tools/size-census.ts`
 
 Counts the lines of `.cs`, `.ts`, `.tsx` and `.mjs` files (every line, comments and blanks included) under each unit's

@@ -540,3 +540,18 @@ the real run in slice 10. No suite starts it.
 | 8 | [Run commands and inspect machine, costs and limits](#commands-machine-and-usage-slice-8) | Shutdown, missing readings and shared resets |
 | 9 | [Operate headlessly](#3-console) | The same journeys over console input, restart and replay |
 | 10 | Complete a real repository change with a real provider from sign-in through another-family review and proven landing | The person-started layer-end check, both languages and themes |
+
+## 6. What the window is
+
+The window shows, translates and sends presses; it judges nothing. Its places are Home (what waits on you, the machine
+and the composer) and Settings (General, Accounts, Roles, and Permissions with its History); the Repositories and
+Plugins pages of [Settings](#settings) are not built. The sessions stand in the side list and each opens its own page.
+
+A views service folds the layers' facts into rows. Each carries its id, kind and version, its words as catalogue keys
+with arguments (authored text as written), its judged state with what it waits on, since when and its deadline, the
+acts it offers, its evidence (how it is known, as of when, the tier that ran) and its children in served order. One
+stream sends a snapshot and then changed rows. A press is a row, a verb and a payload, answered by a new row or a
+refusal with its words. The page's types are generated from the .NET records, so no parity test exists, and the page's
+layer check holds that no page file judges a state, a wait or an act. The [thin window](46-thin-window.md) ran on
+layers 0-4 before layer 5 ([D32](../decisions/D32.md)); this note completes the surface and shares the window's presses
+with the [console](#3-console).
