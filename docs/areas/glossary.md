@@ -46,6 +46,16 @@ Rule for smaller nouns: a fact is past tense, a name never clashes with a BCL na
 - **machine** names the platform whose load Hal measures and the configuration scope `Scope.Machine`.
 - **usage**: `AccountUsage` is a provider's limits and spend; `Tokens`, `Spent` and the fact `Used` are clear.
 - **press**: the row's press and a button's act.
+- **person**: the one a project's work is for, and the only one agents bring in (`docs/purpose.md`). Code and older
+  notes say *owner* (the owner's home, the owner's surface); no code is renamed for it. Never an OS user, never an agent.
+- **maker**: the company whose models and program an agent runs on (the purpose's goal 4: makers differ, and Daoris
+  pairs them). In code a maker is a **family** (`Review.Family`, `ReadingRequest.AvoidFamily`), and its programs are
+  driven by `Daoris.Driver.Claude` and `Daoris.Driver.Codex`; a provider account is a maker's, not the maker. Not the
+  request's **maker** (`OpenRequest.Maker`, above), who made one request: where both could be read, say *family*.
+- **wish**: what the person says they want, in plain words, once (purpose, goals 2 and 6). No code names it: agents
+  turn a wish into tasks on a board (Work's `BoardItem`), and a task's brief is their reading of the wish, not the wish.
+- **goal**: one of the purpose's eleven, the person's confirmed words for what Daoris is for (D38); what a design is
+  judged against. Not a task or a wish, and not Claude Code's `/goal`, which the Claude driver leaves out (note 42).
 - Actor, role, rule, gate, copy, bus, request, fact log, row, driver, account (a provider credential, never an OS user),
   delivery, land and question keep their meaning.
 
