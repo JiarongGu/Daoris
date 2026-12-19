@@ -132,7 +132,7 @@ The board goes on by itself. [Note 56](docs/rebuild/56-sustained-use.md) is the 
 order: the note; the bound and the reasons; Work staffs what becomes ready; a repository registered from Settings or the
 console; starter roles; a quiet writer; a child landing on its parent's line, with the holder steering what it split;
 the goal check; unknown lines and tools; the count of step-ins as a reading in Records. Each piece is a root task opened
-and claimed at the console until pieces 3 and 7 land. One count bounds a task: three confirmed failures (a set-up
+at the console, and claimed by hand until piece 3 lands; a split child's landing is a press until piece 7 lands. One count bounds a task: three confirmed failures (a set-up
 refused, a start refused or expired, a writer that closes without an accepted submission) and it is stuck, with its
 reason in one line and the next try's due time on the board; an accepted submission, a split, a resolved wait or a
 redirect resets the count; Daoris's own uncertain failure and a close caused by a restart do not count. A failed
@@ -157,7 +157,7 @@ under a role with an "ask" cell until S10 compiles the person's rules into each 
   turn; a builder whose turn ended with nothing handed back gets one word, then its holder is asked, with nobody
   watching; a task waiting on nothing shows as stuck with its reason in one line; a fresh home with two accounts of one
   maker signed in runs a first task with nothing typed but the request. Note 55's items 11 and 21 are proved in real
-  use by S4's first run, the one that carries the pieces.
+  use by whichever run of S4's build first shows them, as note 55 says; this proving run comes after the ten pieces.
 
 ### S5. What a role starts from, and the reviewer's ground
 

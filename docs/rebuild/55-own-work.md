@@ -413,8 +413,8 @@ No run went through Daoris this round. S4's first run, on one maker, proves item
 ## The build list placed
 
 Items 1 to 16 are the first run's; 17 to 20 are the finish's; 21 and 22 are the third round's. Each is placed against
-[`ROADMAP.md`](../../ROADMAP.md)'s steps, with the roadmap's own words for the step that would hold it, quoted, or
-the goal it serves, in other words. "New" means no step holds it.
+[`ROADMAP.md`](../../ROADMAP.md)'s steps, with the words of the step that would hold it, quoted from the roadmap or, for S4, from the contract
+[note 56](56-sustained-use.md) that the roadmap's S4 follows, or the goal it serves, in other words. "New" means no step holds it.
 
 | # | What the product could not do | Step | The step's words / the goal served |
 |---|---|---|---|
@@ -487,7 +487,9 @@ Done in S3's close, with no run: 10, 11 and 21, and 16's code; 16's proof waits 
   fall-back and the close one marked fall-back, since it shares the wide reader's maker. And the piece must be read by
   that maker's reader inside the product, as one of Daoris's own readings, not by a reading taken outside it as in the
   three runs.
-- S4's first run, on one maker, proves items 11 and 21 in real use. For item 11, both readings run on the builder's
+- S4's first run, on one maker, proves items 11 and 21 in real use: "S4's first run" is whichever run of S4's build (each
+  piece is its own root task and run, [note 56](56-sustained-use.md#b-the-pieces-in-order)) first shows each; S4's
+  proving run comes after the ten pieces. For item 11, both readings run on the builder's
   maker and both are marked fall-back. For item 21, the run keeps or makes, before its first open, a branch with the
   name its first copy will take (in a fresh home the earlier runs' presses give `daoris/304-307` again); that copy
   takes `daoris/304-307.2` beside it, the branch is left as it was, and the set-up goes on.

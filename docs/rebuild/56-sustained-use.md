@@ -1,8 +1,8 @@
 # 56. Sustained use: the board goes on by itself (S4)
 
 This note is the contract of `ROADMAP.md`'s step [S4](../../ROADMAP.md#s4-sustained-use). S4 is built in ten pieces.
-Each is a root task opened and claimed at the console, through Daoris, until pieces 3 and 7 land (then the board
-staffs and steers by itself). This note is piece 1. The other nine are built from it, so each decision below
+Each is a root task opened at the console, through Daoris, and claimed by hand until piece 3 lands; a split child's
+landing is a press until piece 7 lands (the person still opens every piece). This note is piece 1. The other nine are built from it, so each decision below
 carries its reason and the alternative it rejected. No file in `docs/decisions` records them, except that
 [D39](../decisions/D39.md) already holds decision G's rule that what is ready-made is role templates.
 
@@ -26,10 +26,11 @@ at the review limit is blocked, never abandoned. The cheap goal check, which not
 - **The rule for fixes.** `ROADMAP.md`'s rule for fixes (what binds every step) is the steward's rule. It is marked so.
 
 Why this scope: items 1, 4, 5, 8 and 22 are places where a run in notes 52 and 55 waited for a person, and the
-board did not say why. Item 7 refused a pause twice in the first run. Items 15 and 18 stopped nothing (copies were
+board did not always say why (for item 1 the console refused with `repositoryFolder is read only in Settings`, which
+named the refusal but gave no way on). Item 7 refused a pause twice in the first run. Items 15 and 18 stopped nothing (copies were
 removed by hand after a quit, and Delivery ran each broken launch again), but their rates are what sustained use
 measures, so S4 watches them. The items left out have these homes: 2, 10, 12 and 17 are done, 19 is done in this
-repository's role text and S10's for the rest, 11 and 21 are done and proved in S4's first run, 16 is done in code and its proof is the dated list's, 3 is S5's, 6
+repository's role text and S10's for the rest, 11 and 21 are done and proved in the first run of S4's build that shows them, 16 is done in code and its proof is the dated list's, 3 is S5's, 6
 is S6's or S7's, 9 is S5's or S6's, 13 is S9's or S10's, 14 is S11b's, and 20 is S8's.
 
 ## B. The pieces, in order
@@ -130,10 +131,14 @@ staffing, and the two can disagree for as long as a fact lies between them. One 
 ([`Staffing.cs`](../../src/Daoris.Work/Staffing.cs):63-66), so a slow set-up gave `pressTimeout` (note 55, first and
 third rounds).
 
-Three sentences become false when piece 3 lands, and piece 3 rewrites them: note 49's "Idle tasks and unfinished waits
+Four sentences become false when piece 3 lands, and piece 3 rewrites them: note 49's "Idle tasks and unfinished waits
 still need a claim when ready" ([49](49-layer-5.md):185-187), its `act.split@1` row's "Claim each separately."
-([49](49-layer-5.md):49), and `Doors.json`'s "Claim children separately"
-([`Doors.json`](../../src/Daoris.Work/Doors.json):77). They stay as they are until then, since they are true now.
+([49](49-layer-5.md):49), `Doors.json`'s "Claim children separately"
+([`Doors.json`](../../src/Daoris.Work/Doors.json):77), and the redirect paragraph's sentence that a task "whose
+helpers still settle ... needs a claim after the last helper closes, since a helper's close starts nothing"
+([49](49-layer-5.md):194-196): [`Board.cs`](../../src/Daoris.Work/Board.cs):84-88 clears `Settling` when the last helper
+closes, which makes the task claimable, so the staffing rule would staff it. They stay as they are until then, since
+they are true now.
 
 ## E. A restart
 
@@ -232,5 +237,5 @@ One real run, after the ten pieces, with nobody claiming. It is on one maker (A)
 - a task waiting on nothing shows as stuck with its reason in one line;
 - a fresh home with two accounts of one maker signed in runs a first task with nothing typed but the request.
 
-Items 11 and 21 are proved in real use by S4's first run, the one that carries these pieces, as note 55's Left to run
-says. That run made the branch `daoris/304-307` again at main before its first open.
+Items 11 and 21 are proved in real use by whichever run of S4's build first shows them (each piece is its own root task
+and its own run; this proving run comes after all ten), as note 55's Left to run says. That run made the branch `daoris/304-307` again at main before its first open.
