@@ -714,7 +714,7 @@ public sealed class BoardTests : IAsyncLifetime
         var task = await Open();
         await Failed(task, Enumerable.Range(0, 3).Select(i => new string((char)('a' + i), 5000)).ToArray());
         var head = await Later(task);
-        Assert.Contains("earlier notes left out]", head);
+        Assert.Contains("\n\n[2 earlier notes left out]", head);
         Assert.DoesNotContain(new string('a', 100), head);
         Assert.Contains(new string('c', 5000), head);
     }
@@ -723,8 +723,8 @@ public sealed class BoardTests : IAsyncLifetime
     public async Task A_fix_start_keeps_its_findings_whole_beyond_the_bound()
     {
         var task = await Open();
-        var id = await Staff(task, "build");
-        await Ask("note", new { task, text = new string('n', 9000) });
+        await Failed(task, new string('n', 9000));
+        var id = await Staff(task, "one", reuse: true, later: true);
         await runtime.SendAdmittedAsync(new SessionFact.Closed(id).ToMessage());
         var proof = await Accept(task);
         await Detach();
@@ -733,7 +733,10 @@ public sealed class BoardTests : IAsyncLifetime
         await StartWork(bus.Attach(work.Consumer));
         var fix = await Take(runtime, Start);
         Assert.Contains(Of(findings).Replace("[person]", "[service:delivery]"), fix.Message.Message.Body);
-        Assert.Contains(Of(new string('n', 9000)), fix.Message.Message.Body);
+        var body = fix.Message.Message.Body;
+        Assert.Contains(Of(new string('n', 9000)), body);
+        // What only a later start carries comes after StartBrief's findings: the first session's failure note.
+        Assert.True(body.IndexOf("\n\n[service:work]\n", StringComparison.Ordinal) > body.IndexOf(" end", StringComparison.Ordinal));
     }
 
     [Fact]
