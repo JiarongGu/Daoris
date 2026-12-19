@@ -39,7 +39,8 @@ inside Daoris, which waits on that maker's account.
   tests come first.
 - Both readings were on the builder's own maker. **They are a fall-back:** no other family was configured. The record
   reads `fallback false` on the wide reading and `fallback true` on the close one, since
-  [note 49](49-layer-5.md#role-requirements-slice-9-built) avoids only the previous reader's family.
+  [note 49](49-layer-5.md#role-requirements-slice-9-built) then avoided only the previous reader's family (item 11,
+  built in [S3's close](#s3s-close-2026-12-20)).
 
 ## Result
 
@@ -146,9 +147,11 @@ What the product could not do:
 9. **Keep a passing reading's text on the task.** Only a fix verdict writes a note.
 10. **Prove the checks itself.** Delivery's `checks` on `4cd76d0` printed "reused the receipt made … on
     daoris/9055-9058 / green in 0.0s". The builder's session had written the receipt for that tree, and the proof took
-    it, so a builder's own run counts as the proof's.
+    it, so a builder's own run counts as the proof's. Done on 2026-12-20 by `chore/s3-small`: the declared checks pass
+    `--recheck`.
 11. **Mark a same-maker reading.** The wide reading reads `fallback false` and the close one `fallback true`, both on the
-    builder's maker. Note 52's difference 3 is half open.
+    builder's maker. Note 52's difference 3 is half open. Done on 2026-12-20 by `code/reading-makers`: with one maker
+    both readings are marked fall-back.
 12. **Land on the stand-in's press while `autoLand` is false, or say why not at the console.** Delivery returned to
     ready with the hold `disabled`. The desktop showed it, but the console's row showed no hold and still offered
     `land`, and the press answered done. Done on 2026-12-19 by `code/land-on-press`: Delivery lands on a person's press, and the
@@ -161,7 +164,8 @@ What the product could not do:
     hand.
 16. **Read with another maker.** Both readings that passed `4cd76d0` were on the builder's own maker, and the reading
     by another maker, taken outside the product, failed it. Nothing in the product could have taken that reading,
-    since no other family was configured.
+    since no other family was configured. Code built on 2026-12-20 by `code/reading-makers`: a reading avoids the
+    author's maker first; its proof waits on another maker inside Daoris.
 
 ## Matched the notes
 
@@ -384,8 +388,9 @@ with `--push`. The verdicts are the first readings'.
 - `code/reading-makers` (items 11 and 16): a reading avoids the author's maker first, then the earlier reader's. With
   one maker both readings run there and both are marked fall-back. With the author's maker and one other ready, both
   readings go to the other, and the close one, on the wide reader's maker, is marked fall-back. The record's version
-  is 31. **[PLACEHOLDER, to be filled: Claude's and DeepSeek's first verdicts, what the fix pass fixed, and the
-  landing commit.]**
+  is 31. Claude and DeepSeek: fail, both on sentences the change made false: `docs/model-roles.md` and
+  `daoris.json`'s reason still said "different makers where two are ready", and the decision that a reading reports
+  its maker's family still stated the rejected rule. **[PLACEHOLDER, to be filled: what the fix pass fixed, and the landing commit.]**
 
 ### Branches removed
 
@@ -472,4 +477,5 @@ Done in S3's close, with no run: 10, 11 and 21, and 16's code; 16's proof waits 
   takes the next name, so its branch stands beside the earlier home's, which is left as it was, and the set-up goes on.
 - [D4](../decisions/D4.md)'s third point, that this repository is built outside the product's delivery, ended with
   this landing on 2026-12-20, at `90f46dd`, as D4 records. S3 stays open for its proof's reading clauses, each reading
-  read first by another maker when one has room and marked as a fall-back when none has; item 16's run proves both.
+  read first by another maker when one has room and marked as a fall-back whenever it runs on a maker it would avoid;
+  item 16's run proves both.

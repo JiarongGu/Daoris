@@ -106,8 +106,8 @@ First, five small things. Each press records the seat it came through (the deskt
 channel and claimable by no command; the count cannot be mended backwards, so this comes first. The console's limits
 are written beside D8 and note 51: it is root, it takes turns with the window, and a change of seat stops all work. D2
 gets its boundary: it covers the record of runs, nothing the person said or an answer taught, and before a build that
-changes the record's shape the count and the board are written out as text. A reading avoids the author's maker first, then the earlier reader's, and records a fall-back when no other maker
-has room. A builder and a reader are written as roles in this repository's settings. Then one small real piece (every later session on a task is given the task's notes) is
+changes the record's shape the count and the board are written out as text. A reading avoids the author's maker first, then the earlier reader's, and records a fall-back whenever it
+runs on a maker it would avoid, a close reading on the wide reader's maker included. A builder and a reader are written as roles in this repository's settings. Then one small real piece (every later session on a task is given the task's notes) is
 started at the console and built, checked, read and landed through Work and Delivery under this repository's own
 declaration. With automatic landing off, a person's `land` press on a ready task lands it
 ([note 49](docs/rebuild/49-layer-5.md#land-after-all-pass)), so a press at either seat lands the piece once it is ready;
@@ -120,7 +120,7 @@ proves it waits on a second maker's account inside Daoris ([the dated list](#the
 
 - Goals: 6, 3, 4, 11.
 - Proved by: the piece is on main, landed by Delivery, with both readings on record, each read first by another maker
-  when one has room and marked as a fall-back when none has; a list of every step the product could not do, which is
+  when one has room and marked as a fall-back whenever it runs on a maker it would avoid; a list of every step the product could not do, which is
   the next build list; the count of step-ins for the piece, by seat and by cause (a terminal command's own act names no
   seat; the answer to its card does, [note 53](docs/rebuild/53-press-seat.md)).
 
