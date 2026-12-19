@@ -58,7 +58,7 @@ has passed, and from S3 each step's own work goes through Daoris. S2 runs beside
   its contract changes a third time after a layer outside was built on it), which never fired while the kernel took
   181 commits from 2026-12-11 to 2026-12-17 as each outer layer reached back into it. The stop rule's other trigger
   stays: when main stays red four hours, work stops until it is green.
-- **The rule for fixes.** Before real use a finding is fixed only if it can lose work, run two agents in one place, or
+- **The rule for fixes** (the steward's rule). Before real use a finding is fixed only if it can lose work, run two agents in one place, or
   break a limit the person set. A round of fixes is capped before it starts; one that will not converge becomes one
   small design. A sentence confirmed false, or a fault met in real use, is fixed all the same: the rule stops
   speculative rounds, not corrections.
@@ -128,22 +128,36 @@ maker's account inside Daoris ([the dated list](#the-dated-list), item 1).
 
 ### S4. Sustained use
 
-What is not recognised is seen, never broken: a line the codec does not know is recorded and changes nothing in the
-turn, and a tool the table does not know is classed "other". The board goes on by itself: Work staffs what becomes
-ready and stops after two failed sessions without a new commit, a restart lets Work's sessions go on from their
-entries, whoever holds a task may pause, stop and redirect what it split, and `open` takes a repository, a brief and
-a role. A split comes back to its parent and lands here. Starter roles ship (a lead, a builder, a reviewer, each with
-instructions and a cast from the signed-in accounts; the person's own settings win). The cheap part of the watch comes
-here, because this is where work first runs with nobody watching: a session that ended its turn owing a hand-back gets
-one word, then its holder is asked; a task waiting on nothing shows as stuck with its reason. The count of step-ins
-becomes a reading in Records.
+The board goes on by itself. [Note 56](docs/rebuild/56-sustained-use.md) is the contract, built in ten pieces in this
+order: the note; the bound and the reasons; Work staffs what becomes ready; a repository registered from Settings or the
+console; starter roles; a quiet writer; a child landing on its parent's line, with the holder steering what it split;
+the goal check; unknown lines and tools; the count of step-ins as a reading in Records. Each piece is a root task opened
+and claimed at the console until pieces 3 and 7 land. One count bounds a task: three confirmed failures (a set-up
+refused, a start refused or expired, a writer that closes without an accepted submission) and it is stuck, with its
+reason in one line and the next try's due time on the board; an accepted submission, a split, a resolved wait or a
+redirect resets the count, and a close caused by a restart or Daoris's own uncertain failure does not count. A failed
+set-up says why, and at the review limit Delivery blocks and never abandons. Work staffs what becomes ready in the same
+commit as the change that made it due, and `claim` answers there. A restart fails a leased session, and Work staffs a
+new writer in the kept copy, given the task's notes; the conversation is not continued. A repository is registered from
+Settings or the console, and `open` takes its folder and branch from the registration. Starter roles ship as templates
+(a lead, a builder, a reviewer, each with instructions and a cast from the signed-in accounts; the person's own settings
+win; the lead may split and wait). A quiet writer, a root writer whose turn ends while working with nothing owed, gets
+one word, then its holder is asked, and is never stopped. A child lands on its parent's line by Daoris's own hand, and
+the holder of a task may pause, stop, redirect and abandon what it split. When a root task settles, a read-only reader
+on another maker where one has room reads the wish against the results, with no hold on any landing. What is not
+recognised is seen, never broken: a line the codec does not know is recorded and changes nothing in the turn, and a
+tool the table does not know is classed "other", in both drivers. S4's proof is on one maker until a second maker's
+account is inside Daoris, so its readings are marked fall-back; an unknown tool classed "other" still skips the gate
+under a role with an "ask" cell until S10 compiles the person's rules into each maker's permissions.
 
 - Goals: 1, 2, 6, 8.
-- Proved by: a lead splits a task, Work staffs the children with nobody claiming, both land on the parent and the
-  parent lands; the host is ended in the middle of a build and the task finishes untouched; a replay of the recorded
-  lines plus one made-up message kind breaks no turn; a builder ended in mid-turn with nothing handed back is nudged,
-  then handed up, with nobody watching; a task waiting on nothing shows as stuck with its reason in one line; a fresh
-  home with two accounts signed in runs a first task with nothing typed but the request.
+- Proved by: one real run with nobody claiming, after the ten pieces: a lead splits a task, Work staffs the children,
+  both land on the parent and the parent lands; the host is ended in the middle of a build and the task finishes
+  untouched, by a new writer in the kept copy; a replay of the recorded lines plus one made-up message kind breaks no
+  turn; a builder whose turn ended with nothing handed back gets one word, then its holder is asked, with nobody
+  watching; a task waiting on nothing shows as stuck with its reason in one line; a fresh home with two accounts of one
+  maker signed in runs a first task with nothing typed but the request. The same run proves note 55's items 11 and 21
+  in real use.
 
 ### S5. What a role starts from, and the reviewer's ground
 

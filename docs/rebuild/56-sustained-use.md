@@ -1,0 +1,224 @@
+# 56. Sustained use: the board goes on by itself (S4)
+
+This note is the contract of `ROADMAP.md`'s step [S4](../../ROADMAP.md#s4-sustained-use). S4 is built in ten pieces.
+Each is a root task opened and claimed at the console, through Daoris, until pieces 3 and 7 land (then the board
+staffs and steers by itself). This note is piece 1. The other nine are built from it, so each decision below
+carries its reason and the alternative it rejected. No file in `docs/decisions` records them.
+
+S4 serves goals 1, 2, 6 and 8 of [the purpose](../purpose.md). It takes what [note 55](55-own-work.md) could not do
+(its [build list](55-own-work.md#the-build-list-placed)) and makes the board go on without a person claiming each
+task.
+
+## A. What S4 holds
+
+S4 holds these items of note 55's build list: 1, 4, 5, 7, 15, 18 and 22. Item 8 is held through decision C: a task
+at the review limit is blocked, never abandoned. The cheap goal check, which note 55 does not list, is S4's too (piece
+8).
+
+- **One maker.** S4's proof runs on one maker until a second maker's account is inside Daoris. Its readings are marked
+  fall-back (item 11), and so are its notes and `ROADMAP.md`'s words. ROADMAP's proof clause "a fresh home with two
+  accounts signed in" means two accounts of one maker until then. Another maker's reading is the dated list's, not S4's.
+- **An unknown tool.** A tool the table does not know is classed "other". Under a role with an "ask" cell it still
+  skips the gate: only a door is always decided, and any other class takes the card's catch, unseen by default
+  ([`Driver.cs`](../../src/Daoris.Runtime/Driver.cs):76). S4 does not close this. S10 does, when it compiles the
+  person's rules into each maker's own permissions. Piece 9 records the gap and does not claim it away.
+- **The rule for fixes.** `ROADMAP.md`'s rule for fixes (what binds every step) is the steward's rule. It is marked so.
+
+Why this scope: each held item is a place where the run stopped for a person in notes 52 and 55 and where nobody
+saw the stop. The items left out do not stop a run: 2 and 12 are done, 3 is S5's, 6 is S7's or S6's, 9 is S5's or
+S6's, 10, 11, 16, 19 and 21 are done (16's proof is the dated list's), and 13, 14 and 20 are S9 or S10's, S11b's and
+S8's.
+
+## B. The pieces, in order
+
+Each piece is a root task, opened and claimed at the console. From piece 3 the board staffs what becomes ready, and
+from piece 7 a split lands on its parent, so the pieces after 3 and 7 need fewer presses. Until both land, each piece
+is opened and claimed by hand.
+
+1. This note.
+2. The bound and the reasons (decision C).
+3. Work staffs what becomes ready (D).
+4. A repository registered from Settings or the console (F).
+5. Starter roles (G).
+6. A quiet writer (H).
+7. A child lands on its parent's line, and the holder steers what it split (I).
+8. The goal check (J).
+9. Unknown lines and tools in both drivers (K).
+10. The count of step-ins as a reading in Records (L).
+
+Why this order: the bound comes before staffing by itself, since a board that staffs what is ready without a bound
+retries a failing set-up without end (note 55, third round, about 90 set-ups in 30 seconds). Staffing comes before
+the rest, since each later piece is then claimed by the board, not by a press. Registration and starter roles let a
+fresh home take a first task with nothing typed but the request. The quiet writer, the landing of children and
+the goal check follow, each on a board that already goes on. The codec's unknown lines and the count come last: they
+change no run's course.
+
+Three items are watched in the runs, not built as pieces, and each piece's run counts them:
+
+- **Item 7, one version for a steer.** Fix it if it recurs. The one met in note 55 was a first pause refused because
+  set-up retries moved the revision, which the bound (C) removes at its source.
+- **Item 15, copies left at quit.** Fix it if it recurs. Fourteen and ten copies were left in the finish and third
+  round, and removed by hand.
+- **Item 18, broken reader launches.** Each one's last lines and its exit code are recorded. The cause is looked into
+  the first time it is met in S4. Four of ten in the first run, one of five in the third.
+
+## C. The bound (piece 2)
+
+Reference: Orca's `dispatch-completion.ts` (:151-152 and :190-191) counts three confirmed failures per task across
+retries. An unobserved start does not count (`coordinator-task-dispatch.ts`, :159-166).
+
+**One count per task.** Three confirmed failures and the task is stuck. A confirmed failure is:
+
+- a set-up refused,
+- a start refused or expired,
+- a writer that closes without an accepted submission.
+
+Progress resets the count: an accepted submission, a split, a resolved wait, a redirect.
+
+Not counted: Daoris's own uncertain failures (a lost answer, a timeout), and a close caused by a restart (E; the
+close carries that cause on `session.closed`). An uncertain failure says nothing of the task.
+
+*Why one count, not two.* Orca counts one. A failing set-up and a failing agent both mean the task gets nowhere, and
+two counts give two ways to retry for ever (twice three tries each). Rejected: a count of sessions without a new commit, as
+ROADMAP's S4 said ("stops after two failed sessions without a new commit"), since it counts no set-up at all, and
+note 55's third round retried one about 90 times.
+
+*Why "accepted submission", not "new commit".* Note 52's step-in 21 was a writer that committed and then waited. A
+new commit would not have counted it as progress, and it was. An accepted submission is the fact the board already
+holds.
+
+**The gap between tries grows.** The due time is a recorded fact, and recovery honours it. Today recovery sends every
+owed call at once ([`Recovery.cs`](../../src/Daoris.Work/Recovery.cs):33-34), the backoff is a fixed 100 ms
+([`WorkService.cs`](../../src/Daoris.Work/WorkService.cs):32), and kernel timers end at a restart
+([`Verbs.cs`](../../src/Daoris.Kernel/Verbs.cs):87-88). The board shows the due time in `BoardBlocker.Next`
+([`BoardTask.cs`](../../src/Daoris.Views/BoardTask.cs):8-10, null today).
+
+**A failed set-up says why** (item 5). It keeps the last 40 lines of both output streams, its step and its command,
+and names any copy or branch left behind. Today
+[`Programs.cs`](../../src/Daoris.Copies/Programs.cs):106-112 throws with standard error only, and note 55's first run
+lost `dotnet restore`'s error that way.
+
+**A stuck task has one reason and keeps a used copy** (item 22). A stop released the task to ready, and it offered
+`claim` again with nothing to say why. A stuck task is not ready, and the board shows its reason in one line. Its exits
+are in decision I.
+
+**At the review limit Delivery answers blocked, not abandoned**
+([`Requirements.cs`](../../src/Daoris.Delivery/Requirements.cs):113-114), and the task is stuck (item 8). Abandoning is
+someone's choice: in note 55's first run three tries abandoned a task whose work was sound, and going on needed a new
+task. Rejected: abandoning at the limit, since the work stays on a branch with nobody to say it is there.
+
+## D. Work staffs what becomes ready (piece 3)
+
+Work staffs what becomes ready in the same commit as the change that made it due, inside Effects, as resume,
+redirect and the retrospective already do
+([`WorkService.cs`](../../src/Daoris.Work/WorkService.cs):289,
+[`Dependencies.cs`](../../src/Daoris.Work/Dependencies.cs):101-103,
+[`Retrospective.cs`](../../src/Daoris.Work/Retrospective.cs):43-45).
+
+*Rejected:* a separate eligibility pass, called after facts and at start-up. It is a second place that decides
+staffing, and the two can disagree for as long as a fact lies between them. One place, in the commit, cannot.
+
+`claim` answers at the staffing commit, as `open` and `redirect` do (item 4). Today it answers only at Started
+([`Staffing.cs`](../../src/Daoris.Work/Staffing.cs):63-66), so a slow set-up gave `pressTimeout` (note 55, first and
+third rounds).
+
+Two sentences become false when piece 3 lands, and piece 3 rewrites them: note 49's "Idle tasks and unfinished waits
+still need a claim when ready" ([49](49-layer-5.md):185-187) and `Doors.json`'s "Claim children separately"
+([`Doors.json`](../../src/Daoris.Work/Doors.json):77). They stay as they are until then, since they are true now.
+
+## E. A restart
+
+A leased session fails at a restart ([`Recovery.cs`](../../src/Daoris.Runtime/Recovery.cs):22-23). Its close carries
+the restart as its cause, and the cause does not count (C). Piece 3 staffs a new writer in the kept copy, given the
+task's notes.
+
+The same conversation is not continued in S4. Orca resumes it, but that would change the frozen run's life (the
+freeze, `ROADMAP.md`). ROADMAP's earlier "a restart lets Work's sessions go on from their entries" is rewritten to say
+this. The task finishes untouched, as the proof asks, by a new writer in the same copy.
+
+## F. A repository registered (piece 4)
+
+A repository is registered from Settings or the console (item 1). Today Settings refuses `repositoryFolder`
+([`SettingsEditor.cs`](../../src/Daoris.Configuration/SettingsEditor.cs):20 and :51), and note 55 wrote the file by
+hand in all three runs. `open` takes the folder and branch from the registration. The map already has
+`Registration(name)` ([`RepositoryMap.cs`](../../src/Daoris.Map/RepositoryMap.cs):59), and the record holds the name,
+folder and `mainLine` ([`Extensions.cs`](../../src/Daoris.Configuration/Extensions.cs):70-74).
+
+Why: the first thing a fresh home needs is a registered repository, and S4's proof types nothing but the request.
+`AGENTS.md`'s landing line changes with this piece, as note 55 says.
+
+## G. Starter roles (piece 5)
+
+Starter roles ship as templates: a lead, a builder and a reviewer, each with instructions and a cast from the signed-in
+accounts. The person's own settings win. The lead may split and wait. Today a role gets only `hand_back` and `status`
+([`BuiltIn.json`](../../src/Daoris.Configuration/BuiltIn.json):3-15), so no starter role could split.
+
+Why templates, not built-ins: a built-in is one way for every repository, which D3 forbids, and a template is a
+start the person changes. With one maker's accounts the cast is of that maker, and the readings are fall-back (A).
+
+## H. A quiet writer (piece 6)
+
+A root writer whose turn ends while its task is working, with no wait, no hand-back and no outstanding ask, gets one
+word. If its turn ends so again, its holder is asked: the parent task's holder, or the person for a root. It is not
+stopped.
+
+Reference: Orca's `worker-turn-stop-wording.ts` (:11-13, :40-43, :193-196) continues once, then escalates, and leaves
+an agent idle on purpose alone.
+
+*Rejected:* stopping the session after the second end, since a stop loses a turn that may be merely slow to speak; and
+a 30-minute silence bound now. No run has met a hung turn, and that bound is S8's.
+
+## I. A child lands, and the holder steers (piece 7)
+
+**A child lands on its parent's line by Daoris's own hand.** A child's branch is the parent's copy branch
+([`Dependencies.cs`](../../src/Daoris.Work/Dependencies.cs):13 and :20-21). Today Delivery holds it for a press, and
+this repository's land tool refuses any line but main ([`land.ts`](../../tools/land.ts):53), so no split has finished
+here. Why Daoris's own hand: a person's press for every child is the step-in S4 removes (goal 6).
+
+The piece starts with a short design pass on how Git behaves when a line checked out in the parent's locked copy is
+moved. The result is recorded in this note before code.
+
+**The holder of a task steers what it split:** pause, stop, redirect, abandon. Today only the person steers
+([`WorkService.cs`](../../src/Daoris.Work/WorkService.cs):211-213), and a note's author is the person
+(`Dependencies.cs`:66). The note names the session as author. Why: a lead that cannot stop a child it made cannot
+direct it (goal 1).
+
+**A stuck task's exits.** The person and an ancestor's holder may redirect, pause, stop or abandon it. The person may
+claim it.
+
+## J. The goal check (piece 8)
+
+When a root task settles, the retrospective path
+([`Retrospective.cs`](../../src/Daoris.Work/Retrospective.cs):11-46, which already opens and staffs a read-only reader
+in one commit) opens a read-only reader, on another maker where one has room. The reader reads the root's brief
+against the results, and writes any drift into the task's notes and the person's list. It holds no landing.
+
+*Rejected:* a declared reading before landing. It could hold a landing, but it reads a child's brief, not the wish, and
+a child can meet its brief while the wish goes unmet.
+
+## K. Unknown lines and tools (piece 9)
+
+A line the codec does not know is recorded and changes nothing. A tool the table does not know is classed "other", in
+both drivers. Claude already does the second
+([`Tools.cs`](../../src/Daoris.Driver.Claude/Tools.cs):69); Codex throws on an unknown item kind
+([`Acts.cs`](../../src/Daoris.Driver.Codex/Acts.cs):117). Why: a provider's new message kind must never break a turn
+(the proof replays the recorded lines plus one made-up kind). The gate gap for "other" is A's, and S10's.
+
+## L. The count as a reading (piece 10)
+
+The count of step-ins becomes a reading in Records. Each note carries its seat
+([`Board.cs`](../../src/Daoris.Work/Board.cs):13), and Records already folds a Board for task history
+([`TaskHistory.cs`](../../src/Daoris.Work/TaskHistory.cs):39-43). Why there: the count was kept by hand in notes 52 and
+55, and the measure (goal 6) asks for it by seat and by cause.
+
+## The proof
+
+One real run, after the ten pieces, with nobody claiming. It is on one maker (A):
+
+- a lead splits a task, Work staffs the children, both land on the parent and the parent lands;
+- the host is ended in the middle of a build and the task finishes untouched, by a new writer in the kept copy (E);
+- a replay of the recorded lines plus one made-up message kind breaks no turn;
+- a builder whose turn ended with nothing handed back gets one word, then its holder is asked, with nobody watching;
+- a task waiting on nothing shows as stuck with its reason in one line;
+- a fresh home with two accounts of one maker signed in runs a first task with nothing typed but the request;
+- the run also proves items 11 and 21 in real use, as note 55's Left to run says.

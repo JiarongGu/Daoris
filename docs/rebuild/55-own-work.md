@@ -422,7 +422,7 @@ the goal it serves, in other words. "New" means no step holds it.
 | 2 | Run declared programs with the user's profile | none | Fixed in the first run ([D41](../decisions/D41.md), `0ece9b1`) |
 | 3 | Start an agent with what its tools need | S5 | "the person's environment (the host's own plus and minus names, with the record keeping the names and never the values)" |
 | 4 | Answer `claim` in time while a slow copy set-up runs | new | Goals 6 and 8: a press should answer for what it did, and nothing should stall unseen; would join S4 |
-| 5 | Say why a set-up failed, and stop retrying it | partly S4, S8 | S4: "Work staffs what becomes ready and stops after two failed sessions without a new commit", and "a task waiting on nothing shows as stuck with its reason"; S8: "every unfinished task is held or waits on a named thing with a time". Left: the stop counts sessions, not set-ups, and nothing keeps a failed program's whole output |
+| 5 | Say why a set-up failed, and stop retrying it | S4 ([note 56](56-sustained-use.md#c-the-bound-piece-2)), S8 | S4 (piece 2): one count per task of three confirmed failures, a set-up refused among them, after which the task is stuck, and a failed set-up keeps the last 40 lines of both streams, its step and its command; S8: "every unfinished task is held or waits on a named thing with a time". ROADMAP's earlier words, a stop after two failed sessions without a new commit, were replaced by it |
 | 6 | Show a task's history as evidence | new | Goal 6: when the person looks, they can see what is going on; would join S7 or S6 |
 | 7 | Take one version for a steer | new | Goal 6; would join S4 beside "whoever holds a task may pause, stop and redirect what it split" |
 | 8 | Converge a review round, or carry an abandoned task's work on | partly S6 | S6: "After three failed tries a senior agent looks before anything is abandoned"; the rule for fixes: "one that will not converge becomes one small design". Left: nobody makes the design, and nothing offers to continue a task |
@@ -470,7 +470,10 @@ Done in S3's close, with no run: 10, 11 and 21, and 16's code; 16's proof waits 
   land command, with the product's two readings on record (wide 5576 and close 5996, both on the builder's maker) and
   the other maker's reading taken outside the product. It was the first of this repository's own work landed through
   the product. Its work's branches from the first run, `daoris/308-5190` and `daoris/9055-9058`, were removed in
-  [S3's close](#s3s-close-2026-12-20); the finish's `daoris/304-307` is kept for the steward to decide.
+  [S3's close](#s3s-close-2026-12-20). The finish's `daoris/304-307` was kept there for the steward to decide, and
+  was deleted on 2026-12-20 before S4's first piece, its work being on main at `90f46dd`; its facts at `4cd76d0` stay
+  above (the first run's item 12 and item 10). S4's first run makes a branch of that name again at main before its first
+  open, for item 21's proof (below).
 - S3 stays open for item 16's proof alone. Its code is built by `code/reading-makers` and proved in tests with two
   makers in the stub; the proof is a run with a second maker's account inside Daoris, planned from 2026-12-24
   ([the dated list](../../ROADMAP.md#the-dated-list), item 1). That run carries a new piece, which Delivery lands with

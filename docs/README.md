@@ -49,6 +49,7 @@ below lists every current note, by subject. The order of the work is `../ROADMAP
 |`rebuild/53-press-seat.md`|The seat a press came through, recorded beside its author (D40)
 |`rebuild/54-layers.md`|The layers, inside out (D21): what each took in and its state, the actors, and how the rebuild began
 |`rebuild/55-own-work.md`|This repository's own work through the console (S3), three runs, the third landed: their step-ins and the next build list placed against the steps
+|`rebuild/56-sustained-use.md`|S4's contract: ten pieces in order, the bound on a task's tries, staffing by itself, a split landing on its parent, and the reasons
 
 ## The rebuild's old notes (history)
 
