@@ -682,6 +682,8 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.StartsWith(Brief, head);
         Assert.EndsWith(Of("newest"), head);
         Assert.DoesNotContain(new string('o', 20_000), head);
+        Assert.Contains("[1 earlier note left out]", head);
+        Assert.DoesNotContain("[cut: the note goes on]", head);
         Assert.True(head.Length < 20_000, head.Length.ToString());
     }
 
