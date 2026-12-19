@@ -231,6 +231,22 @@ public sealed class OutsideTests
     }
 
     [Fact]
+    public async Task An_edited_registration_refused_for_a_taken_folder_is_not_kept_beside_the_name_that_took_it()
+    {
+        var files = await Files("""{"rules":{}}""");
+        await using var rig = await Rig.Open(files);
+        // The new alias sorts before garden and takes the folder; garden's edit is refused, and its last good reading must not stay.
+        await files.WriteWholeAsync(FilePath.Parse("/agent-home/settings/repositories/alias.json"), Encoding.UTF8.GetBytes(Config));
+        await files.WriteWholeAsync(FilePath.Parse("/agent-home/" + Repo), """{"version":1,"repositoryFolder":"/work","mainLine":"trunk"}"""u8.ToArray());
+        Assert.Equal(Written, (await rig.Served(Write, $"scope=machine replaces={Rig.Sha(Machine)}", Machine)).Kind);
+        var told = await rig.Told();
+        while (!told.Body.Contains("alias")) told = await rig.Told();
+        var names = JsonDocument.Parse(told.Body).RootElement.GetProperty("repositories").EnumerateArray()
+            .Where(r => r.GetProperty("folder").GetString() == "/work").Select(r => r.GetProperty("name").GetString()!).ToArray();
+        Assert.Equal(["alias"], names);
+    }
+
+    [Fact]
     public void The_editor_no_longer_holds_back_repositoryFolder_but_still_holds_back_outside_rules()
     {
         var (text, excluded, _) = SettingsEditor.Read("settings/repositories/garden.json",
