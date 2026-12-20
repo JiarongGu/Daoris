@@ -426,8 +426,8 @@ the steward's to decide; it was deleted on 2026-12-20 (see [Left to run](#left-t
 
 ### No run
 
-No run went through Daoris this round. S4's first run, on one maker, proves items 11 and 21 in real use
-([Left to run](#left-to-run)).
+No run went through Daoris this round. Items 11 and 21 were not yet proved in real use, and each is proved by
+whichever later run first shows it ([Left to run](#left-to-run)).
 
 ## S4's build (2026-12-20)
 
@@ -528,7 +528,7 @@ build's, in the order they were met. Each is placed against
 
 | # | What the product could not do | Step | The step's words / the goal served |
 |---|---|---|---|
-| 1 | Register a repository from Settings or the console | S4 ([note 56](56-sustained-use.md#f-a-repository-registered-piece-4)), S6 | Done in S4 (piece 4): a repository is registered from Settings or the console, and `open` takes its folder and branch from the registration; S6: "A standing role at the door takes the person's words, finds or registers the repository" |
+| 1 | Register a repository from Settings or the console | S4 ([note 56](56-sustained-use.md#f-a-repository-registered-piece-4-done)), S6 | Done in S4 (piece 4): a repository is registered from Settings or the console, and `open` takes its folder and branch from the registration; S6: "A standing role at the door takes the person's words, finds or registers the repository" |
 | 2 | Run declared programs with the user's profile | none | Fixed in the first run ([D41](../decisions/D41.md), `0ece9b1`) |
 | 3 | Start an agent with what its tools need | S5 | "the person's environment (the host's own plus and minus names, with the record keeping the names and never the values)" |
 | 4 | Answer `claim` in time while a slow copy set-up runs | S4 ([note 56](56-sustained-use.md#d-work-staffs-what-becomes-ready-piece-3)) | S4 (piece 3): `claim` answers at the staffing commit, as `open` and `redirect` do. Goals 6 and 8: a press should answer for what it did, and nothing should stall unseen |
@@ -538,7 +538,7 @@ build's, in the order they were met. Each is placed against
 | 8 | Converge a review round, or carry an abandoned task's work on | S4 ([note 56](56-sustained-use.md#c-the-bound-piece-2)), partly S6 | S4 (piece 2): at the review limit Delivery answers blocked, never abandoned, and the task is stuck; S6: "After three failed tries a senior agent looks before anything is abandoned"; the rule for fixes: "one that will not converge becomes one small design". Left: nobody makes the design, and nothing offers to continue a task |
 | 9 | Keep a passing reading's text on the task | partly S5, S6 | S5: "every review and design is headed with its list"; S6: "how it was verified and by which makers". Left: a pass writes no note |
 | 10 | Prove the checks itself | none | Done on 2026-12-20 by `chore/s3-small` (`cd8179a`), with no product code (D3): this repository's declared `checks` pass `--recheck`, so Delivery's proof runs the checks in its own copy and no longer reuses the builder's receipt |
-| 11 | Mark a same-maker reading | S3, proved in S4 | Done on 2026-12-20 by `code/reading-makers` (`1426b48`): with one maker, both readings run on it and both are marked fall-back. S4's first run, on one maker, proves it in real use |
+| 11 | Mark a same-maker reading | S3, proved in S4 | Done on 2026-12-20 by `code/reading-makers` (`1426b48`): with one maker, both readings run on it and both are marked fall-back. Not yet proved in real use; whichever later run first shows it proves it |
 | 12 | Land on the person's press with `autoLand` false, and name the hold at the console | none | Done before the finish by `code/land-on-press`, and met in the third round: the stand-in's press landed the piece with `autoLand` false, and the declared `--push` pushed main |
 | 13 | Hold an agent to its role's standing text | partly S9, S10 | S9: "Every standing text has a name and can be traced to the sessions that loaded it"; S10: "the person's one list of rules (D11's ruler, changed) is compiled into each maker's own permission format at launch". Left: under D39 only a permission rule holds |
 | 14 | Let a reader run the tests, the build or Git | S11b | "a reader may run the result in a copy that is thrown away" |
@@ -582,9 +582,10 @@ Done in S3's close, with no run: 10, 11 and 21, and 16's code; 16's proof waits 
 
 Recurred in the two runs of S4's build: 1 (the registration by hand, once in the first run and twice in the second); 4
 (three claims answered `pressTimeout` while staffing went on); 5 (set-ups refused and retried while the budget was
-full); 7 (a redirect sent with the row's version was refused); 8 (four tasks ended at a try or review limit, each carried
-on by a new task: the stand-in's count names no more than the first run's 46307, host 1's 304 and 11240, so the fourth
-is not named here, and task 35990 carried task 309); 15 (about 109 copies removed by hand in the first run, about 40
+full); 7 (a redirect sent with the row's version was refused); 8 (four tasks ended at a try or review limit: in the first
+run, task 309 at Delivery's try limit, carried on by task 35990, and task 46307 at the review limit, not carried on, so
+piece 5 began again from main in the second run as task 310; in the second run, on host 1, tasks 304 and 11240 at the
+try limit, each carried on by a new task, 11240 and then 16307); 15 (about 109 copies removed by hand in the first run, about 40
 on host 1 of the second); 16 (every DeepSeek reading was taken outside the product); 22. Item 18's cause was looked into (the read-only
 launch's policy, above). Done in the two runs: 23 and 24. Item 25 had 23's cause. Items 26, 27 and 28 are met and not yet fixed.
 
@@ -612,18 +613,16 @@ launch's policy, above). Done in the two runs: 23 and 24. Item 25 had 23's cause
   fall-back and the close one marked fall-back, since it shares the wide reader's maker. And the piece must be read by
   that maker's reader inside the product, as one of Daoris's own readings, not by a reading taken outside it as in the
   three runs.
-- S4's first run, on one maker, proves items 11 and 21 in real use: "S4's first run" is whichever run of S4's build (each
-  piece is its own root task and run, [note 56](56-sustained-use.md#b-the-pieces-in-order)) first shows each; S4's
-  proving run comes after the ten pieces. For item 11, both readings run on the builder's
-  maker and both are marked fall-back. For item 21, a copy's name is the open's and the claim's record sequences,
-  unknown beforehand (the first two runs of S4's build did not meet it:
-  the first made `daoris/304-307` and its first copy was `daoris/309-321`, and in the second no copy's first name met a
-  branch of the same name). Item 21 is proved by whichever later run first shows a copy's first name met by a branch of
-  that name: that copy takes the name with `.2` beside it, the branch is left as it was, and the set-up goes on.
+- Neither item 11 nor item 21 is proved yet in real use; each is proved by whichever later run first shows it. For
+  item 11, both readings run on the builder's maker and both are marked fall-back. For item 21, a copy's name is the
+  open's and the claim's record sequences, unknown beforehand (neither run of S4's build so far met it: the first made
+  `daoris/304-307` and its first copy was `daoris/309-321`, and in the second no copy's first name met a branch of the
+  same name). Item 21 is proved by the first later run that shows a copy's first name met by a branch of that name:
+  that copy takes the name with `.2` beside it, the branch is left as it was, and the set-up goes on.
   The record's version is 34 on main ([note 36](36-microkernel.md#store-compatibility) says what each stores; 32 from
   the Copies fix of item 15, the change that returns a consumer's copy whole and records what Copies brought; 33 from
   piece 10, which makes a claim's staffing fact carry its seat; 34 from piece 5's starter cause), so a home made by an
-  earlier build is purged before a run opens it.
+>>>>>>> c073bb5 (docs(rebuild): note 55 no longer says S4's first run proves items 11 and 21, item 8's four tasks are named, note 56 F keeps its heading and anchor)
 - [D4](../decisions/D4.md)'s third point, that this repository is built outside the product's delivery, ended with
   this landing on 2026-12-20, at `90f46dd`, as D4 records. S3 stays open for its proof's reading clauses, each reading
   read first by another maker when one has room and marked as a fall-back whenever it runs on a maker it would avoid;

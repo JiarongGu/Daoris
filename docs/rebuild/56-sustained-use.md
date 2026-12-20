@@ -157,7 +157,7 @@ The same conversation is not continued in S4. Orca resumes it, but that would ch
 freeze, `ROADMAP.md`). ROADMAP's earlier "a restart lets Work's sessions go on from their entries" is rewritten to say
 this. The task finishes untouched, as the proof asks, by a new writer in the same copy.
 
-## F. A repository registered (piece 4)
+## F. A repository registered (piece 4, done)
 
 A repository is registered from Settings or the console (item 1). Settings used to refuse `repositoryFolder`, and
 note 55 wrote the file by hand in all three runs; now Settings writes it and puts it in force
