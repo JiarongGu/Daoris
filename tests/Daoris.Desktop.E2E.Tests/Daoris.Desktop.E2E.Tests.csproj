@@ -20,6 +20,6 @@
     <ItemGroup>
       <BuiltPage Include="..\..\src\Daoris.Desktop\bin\$(Configuration)\$(TargetFramework)\page\**\*" />
     </ItemGroup>
-    <Copy SourceFiles="@(BuiltPage)" DestinationFiles="@(BuiltPage->'$(OutDir)page\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Copy SourceFiles="@(BuiltPage)" DestinationFiles="@(BuiltPage->'$(OutDir)page\%(RecursiveDir)%(Filename)%(Extension)')" UseHardlinksIfPossible="$(CreateHardLinksForCopyFilesToOutputDirectoryIfPossible)" />
   </Target>
 </Project>

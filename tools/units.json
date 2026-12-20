@@ -543,7 +543,8 @@
         "tools/worktree-setup.mjs",
         "tools/worktree-remove.mjs",
         "tools/timed.mjs",
-        "tools/shenora-version.ts"
+        "tools/shenora-version.ts",
+        "tools/bin-bytes.mjs"
       ],
       "tests": [
         "tools/rebuild/"

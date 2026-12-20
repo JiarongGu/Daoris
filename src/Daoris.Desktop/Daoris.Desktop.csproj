@@ -35,6 +35,6 @@
       <PageFiles Include="..\Daoris.Page\dist\**\*" />
     </ItemGroup>
     <RemoveDir Directories="$(OutDir)page" />
-    <Copy SourceFiles="@(PageFiles)" DestinationFiles="@(PageFiles->'$(OutDir)page\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Copy SourceFiles="@(PageFiles)" DestinationFiles="@(PageFiles->'$(OutDir)page\%(RecursiveDir)%(Filename)%(Extension)')" UseHardlinksIfPossible="$(CreateHardLinksForCopyFilesToOutputDirectoryIfPossible)" />
   </Target>
 </Project>
