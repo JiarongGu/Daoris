@@ -47,3 +47,17 @@ test('a stamp, a full-bin request and a CI run take every asset', { skip: !isWin
   assert.notEqual(evaluate(env, '-p:DaorisFullBin=true').DaorisLeanBin, 'true');
   assert.notEqual(evaluate({ ...env, CI: 'true' }).DaorisLeanBin, 'true');
 });
+
+// A hard link needs one volume, and a package's files come from the NuGet cache, which can sit on another one (a copy under D: with
+// the cache under C:), so each such file would be copied whole into every project's output. The build stages them once on the
+// tree's own volume and its copy links from there.
+test('a package file from another volume is copied from the tree, where a link can be made', { skip: !isWindows }, () => {
+  const capture = join(root, 'src', 'Daoris.Capture', 'Daoris.Capture.csproj');
+  const out = execFileSync('dotnet', ['msbuild', capture, '--disable-build-servers', '-nologo', '-restore',
+    '-t:ResolveAssemblyReferences;DaorisLeanStage', '-getItem:ReferenceCopyLocalPaths'],
+  { env: environment(['OS', 'CI']), encoding: 'utf8', cwd: root, maxBuffer: 1 << 26 });
+  const paths = JSON.parse(out).Items.ReferenceCopyLocalPaths.map((item) => item.FullPath);
+  assert.ok(paths.some((path) => path.endsWith('e_sqlite3.dll')), 'the native SQLite library is a copy-local file');
+  const volume = (path) => resolve(path).slice(0, 2).toUpperCase();
+  assert.deepEqual(paths.filter((path) => volume(path) !== volume(root)), []);
+});
