@@ -74,7 +74,9 @@ Three items are watched in the runs, not built as pieces, and each piece's run c
 - **Item 18, broken reader launches.** Each one's last lines and its exit code are recorded. The cause was looked into
   in S4's second run (host 1's record; the first run's record was not kept, so its broken launches were not counted
   from the record): a read-only reader began a tool outside its reads, which is the
-  launch policy of K. Four of ten in the finish, one of five in the third round, five of 45 on host 1 of the second run, and ten of 89 on host 2.
+  launch policy of K. Of reader launches, four of ten broke in the finish and one of five in the third round. Of runs
+  of all kinds in the second run, five of 45 on host 1 and ten of 89 on host 2 closed as broken launches, every one a
+  reader session (note 55 gives the counts).
 
 ## C. The bound (piece 2)
 
