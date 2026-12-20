@@ -69,8 +69,9 @@ Three items are watched in the runs, not built as pieces, and each piece's run c
   hand. It recurred in S4's first run, and the Copies fix is its fix (note 55, item 15): a consumer's copy is returned
   whole, and a task's copy no longer holds back what Copies brought. A run that quits the host mid-build still has to
   show it.
-- **Item 18, broken reader launches.** Each one's last lines and its exit code are recorded. The cause is looked into
-  the first time it is met in S4. Four of ten in the finish, one of five in the third round.
+- **Item 18, broken reader launches.** Each one's last lines and its exit code are recorded. The cause was looked into
+  the first time it was met in S4 (note 55's second run): a read-only reader began a tool outside its reads, which is the
+  launch policy of K. Four of ten in the finish, one of five in the third round, five of 45 in the second run.
 
 ## C. The bound (piece 2)
 
@@ -325,4 +326,4 @@ One real run, after the ten pieces, with nobody claiming. It is on one maker (A)
 - a fresh home with two accounts of one maker signed in runs a first task with nothing typed but the request.
 
 Items 11 and 21 are proved in real use by whichever run of S4's build first shows them (each piece is its own root task
-and its own run; this proving run comes after all ten), as note 55's Left to run says. That run made the branch `daoris/304-307` again at main before its first open.
+and its own run; this proving run comes after all ten), as note 55's Left to run says. The first run made the branch `daoris/304-307` at main before its first open, but its first copy was `daoris/309-321` (a copy's name is the open's and the claim's record sequences, unknown before the presses), so item 21 is not proved yet.
