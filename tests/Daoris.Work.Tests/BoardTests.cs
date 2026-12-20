@@ -161,6 +161,17 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Equal(("/moved", "trunk"), (later.GetProperty("folder").GetString(), later.GetProperty("branch").GetString()));
     }
 
+    [Fact]
+    public async Task A_workspace_left_out_of_open_is_the_registrations_and_one_given_is_kept()
+    {
+        await config.SendAdmittedAsync(new(ConfigurationService.Loaded, "settings")
+            { Body = JsonSerializer.Serialize(new { repositories = new[] { new Repository("lib", "/work", "line", "garden") } }, Wire) });
+        var left = await Ask("open", new { repository = "lib", title = "Left", brief = Brief, role = "maker" });
+        var given = await Ask("open", new { repository = "lib", workspace = "other", title = "Given", brief = Brief, role = "maker" });
+        Assert.Equal("garden", (await Ask("status", new { task = left.GetProperty("id").GetString() })).GetProperty("workspace").GetString());
+        Assert.Equal("other", (await Ask("status", new { task = given.GetProperty("id").GetString() })).GetProperty("workspace").GetString());
+    }
+
     async Task<string> Refusal(object fields)
     {
         var args = JsonSerializer.SerializeToNode(fields)!.AsObject();

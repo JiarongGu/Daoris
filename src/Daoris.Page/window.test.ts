@@ -12,6 +12,7 @@ import * as navigation from "./src/core/navigation.ts";
 import { castDraft, change } from "./src/core/settings.ts";
 import { setLanguage as searchLanguage } from "./src/core/translate.ts";
 import { Actions } from "./src/core/press.ts";
+import { typedRepository } from "./src/core/tasks.ts";
 import { fixture } from "./src/gallery/rows.ts";
 import type { OpenRequest, PressReply, PressRequest, RoleCast, Row, WindowStatus } from "./src/gen/views.ts";
 
@@ -1403,3 +1404,10 @@ for (const lang of ["en", "zh-Hans"]) {
     assert.match(await render(store, lang), /Original words.*actual.*Draft/s);
   });
 }
+
+test("a repository typed into the task form takes the registration's workspace or none, and keeps the draft's only for a name no registration has", () => {
+  const repos = [{ name: "garden", folder: "/g", line: "trunk", workspace: "w" }, { name: "plain", folder: "/p", line: "main" }];
+  assert.deepEqual(typedRepository(repos as never, "garden", "old"), { repository: "garden", workspace: "w", folder: "/g", branch: "trunk" });
+  assert.deepEqual(typedRepository(repos as never, "plain", "w"), { repository: "plain", workspace: undefined, folder: "/p", branch: "main" });
+  assert.deepEqual(typedRepository(repos as never, "elsewhere", "kept"), { repository: "elsewhere", workspace: "kept", folder: undefined, branch: undefined });
+});
