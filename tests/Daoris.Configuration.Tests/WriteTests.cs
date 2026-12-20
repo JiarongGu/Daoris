@@ -14,7 +14,7 @@ public sealed class WriteTests
     const string Before = """{ "version": 1, "roles": { "before": {} } }""", After = """{ "version": 1, "roles": { "after": {} } }""";
 
     /// <summary>The machine's door `k`, asked, and the builder's grant of it.</summary>
-    const string Asking = """{ "version": 1, "doors": { "k": { "kind": "act.k@1", "is": "mcp" } }, "defaults": { "doors": { "k": "ask" } } }""",
+    const string Asking = """{ "version": 1, "roles": { "builder": {} }, "doors": { "k": { "kind": "act.k@1", "is": "mcp" } }, "defaults": { "doors": { "k": "ask" } } }""",
         Granted = """{ "version": 1, "roles": { "builder": { "doors": { "k": { "kind": "act.k@1", "is": "mcp" } } } } }""";
 
     static async Task<Rig> Running(params (string Name, string Text)[] files) =>

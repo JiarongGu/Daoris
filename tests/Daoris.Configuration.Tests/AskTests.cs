@@ -13,7 +13,7 @@ public sealed class AskTests
     const string Machine = $"{Scope.Folder}/machine.json";
 
     // Leave room for the renewal tests to advance past the fake platform's hour-long lease.
-    const string Asking = """{ "version": 1, "doors": { "k": { "kind": "act.k@1", "is": "mcp" } }, "defaults": { "askSeconds": 86400, "doors": { "k": "ask" } } }""";
+    const string Asking = """{ "version": 1, "roles": { "builder": {} }, "doors": { "k": { "kind": "act.k@1", "is": "mcp" } }, "defaults": { "askSeconds": 86400, "doors": { "k": "ask" } } }""";
 
     static Message Act => new("act.k@1", "work");
 
