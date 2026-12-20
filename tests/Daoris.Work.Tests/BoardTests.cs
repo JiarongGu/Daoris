@@ -1199,6 +1199,19 @@ public sealed class BoardTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_plain_request_keeps_the_reason_the_agent_could_not_start()
+    {
+        var task = await OpenWork();
+        await Begin(await Room(), "w1");
+        const string why = "no provider is cast for it";
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("w1", Failed: why).ToMessage());
+        await Unheld(task, "ready");
+        var note = (await Ask("status", new { task })).GetProperty("notes")[0].GetProperty("text").GetString();
+        Assert.Contains(why, note);
+        Assert.DoesNotContain("checkout", note);
+    }
+
+    [Fact]
     public async Task A_writer_that_ended_without_hand_back_leaves_the_reason_on_the_task()
     {
         var task = await Open();
