@@ -219,7 +219,8 @@ both drivers. Claude classes an unknown tool so
 ([`Acts.cs`](../../src/Daoris.Driver.Codex/Acts.cs):116). Each codec checks the kind of a line or notification
 before any session, thread or turn check, so one it does not know is `Malformed` and changes no state. Why: a
 provider's new message kind must never break a turn (the proof replays the recorded lines plus one made-up kind: for
-Claude in the driver's run tests, for Codex in the capture replay of `Daoris.Capture.Tests`). The gate gap for "other" is A's, and S10's. A read-only reader's tool outside its reads
+Claude in the driver's run tests, for Codex in the capture replay of `Daoris.Capture.Tests`). The gate gap for
+"other" is A's, and S10's. A read-only reader's tool outside its reads
 still ends the launch: that is the launch policy, not an unknown kind.
 
 ## L. The count as a reading (piece 10)

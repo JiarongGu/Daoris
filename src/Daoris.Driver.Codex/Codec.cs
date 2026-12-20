@@ -122,11 +122,13 @@ public sealed partial class Codec
             var frame = JsonElement.Parse(line);
             if (!frame.Has("method")) return codec.Reply(frame, draining);
             if (draining) return codec.Finish();
-            // A method this codec does not know is recorded and changes nothing, before any launch, thread or turn check.
-            if (!(frame.Has("id") ? RequestMethods : Methods).Contains(frame.Name("method"))) throw new JsonException();
-            // Both item/*/requestApproval and the legacy *Approval requests break the reader's launch policy.
-            if (state.Launch.Start.ReadOnly && frame.Name("method").EndsWith("Approval", StringComparison.Ordinal))
+            // Every approval request the schema names, listed here or not, breaks the reader's launch policy.
+            if (frame.Has("id") && state.Launch.Start.ReadOnly && Approvals.Contains(frame.Name("method")))
                 return Stop(state, "Unexpected approval in a read-only thread.", line);
+            // A method this codec does not know is recorded and changes nothing, before any launch, thread or turn check.
+            // A server request of one is still answered once, with an error, so the provider never waits on it.
+            if (!(frame.Has("id") ? RequestMethods : Methods).Contains(frame.Name("method")))
+                return new(state, [new Malformed(line)], frame.Has("id") ? [Error(RpcId(frame.GetProperty("id")), -32601)] : []);
             if (frame.Has("id"))
             {
                 var rpc = RpcId(frame.GetProperty("id"));

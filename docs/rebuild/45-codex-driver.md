@@ -246,7 +246,8 @@ unknown method still produces `Malformed`.
 An `error` with `willRetry: true` ends nothing. Never replay the item summaries embedded in
 `turn/completed` as new observations. A notification or server request whose method the codec
 does not know gives `Malformed` and changes nothing, whatever thread or turn it names and even
-in a read-only launch (note 56, K); the request gets no answer. An item
+in a read-only launch (note 56, K); a request of one is answered once with an error (-32601). An approval
+request the schema names still ends a read-only launch, listed or not. An item
 of a kind the codec does not know is an act of class `other`, as `sleep` is. Contradictory item
 ids give `Malformed`. Drop late notifications for ended turns and answer their requests with
 an error. A foreign thread, unsolicited turn or conflicting turn id on a known method gives

@@ -8,9 +8,10 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 ## Unreleased
 
 - A line or message of a kind a driver does not know is recorded and changes nothing, and no longer ends a launch or
-  rejects a turn. Before, Codex answered an unknown notice naming an unaccepted turn, a foreign thread or no turn, or in
-  a read-only launch, with a broken run, and Claude counted an unknown kind of another session as a broken launch. A
-  Codex item of an unknown kind, which was recorded as malformed, is now an act of class "other".
+  rejects a turn. Before, Codex answered an unknown notice naming an unaccepted turn, a foreign thread or no turn, with
+  a broken run, and Claude counted a line of an unknown `type` of another session as a broken launch. An unknown
+  Codex server request is answered once with an error. A Codex approval request the schema names still ends a
+  read-only launch. A Codex item of an unknown kind, which was recorded as malformed, is now an act of class "other".
 
 - Delivery's preparation no longer replaces a generated path the task alone changed with the line's entry. Before, a
   task that regenerated `docs/decisions/README.md` (or `src/Daoris.Page/src/gen/**`, or `.claude/skills/**`) had it

@@ -21,6 +21,9 @@ public sealed partial class Codec
     static readonly HashSet<string> RequestMethods =
         ["item/tool/call", "item/commandExecution/requestApproval", "item/fileChange/requestApproval", "item/tool/requestUserInput"];
 
+    static readonly HashSet<string> Approvals =
+        ["item/commandExecution/requestApproval", "item/fileChange/requestApproval", "item/permissions/requestApproval", "execCommandApproval", "applyPatchApproval"];
+
     void Receive(string method, JsonElement p, string line)
     {
         if (p.Optional("threadId") is { } thread && thread != state.Thread) throw new Broken("foreign thread");
