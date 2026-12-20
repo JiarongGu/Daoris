@@ -451,11 +451,11 @@ Main `df395dd` to `49f0f42`. Four hosts ran on one fresh home, the record's vers
 2. Stopped at the round limit, each after the other maker failed it a third time: the Copies fix (task 13423,
    `d41fe11`), piece 2 (task 4589, `ec8431f`) and piece 4 (task 36011, `7a03c1b`).
 3. Abandoned by Delivery at its review limit: piece 5 (task 46307). Its brief contradicted [D39](../decisions/D39.md)
-   (a live layer of starter roles); Daoris's own readings caught it, and the third round's builder rewrote D39.
+   (a live layer of starter roles); Daoris's own readings caught it, and the third review round's builder rewrote D39.
 4. Not opened: pieces 3, 6, 7, 8 and 10.
 5. Item 21 was **not proved**. Before its first open the run made `daoris/304-307` at main, as this note asked, but the
    first open took task 309 and its claim 321, so the first copy was `daoris/309-321`. A copy's name is the open's and
-   the claim's record sequences, unknown before the presses, so no branch could be made to meet it.
+   the claim's record sequences, unknown beforehand.
 
 #### The count
 
@@ -466,9 +466,10 @@ pressed.
 - **5 were refused**: a redirect sent with the row's `version` (item 7); three claims that answered `pressTimeout`
   while staffing went on (item 4); and one claim refused stale, the stand-in's misreading.
 - **By kind**: 7 set-up, 8 open, 13 claim (every one because Work does not staff what becomes ready), 12 redirect (11
-  carrying the other maker's findings, item 16; 1 refused), 4 land (the stand-in's count; step 1 above lists three
-  landings, and the count does not itemize the other press), 1 abandon and 4 quit (two restarts for the copy
-  budget, one to rebuild from `b634fb8`, and the last).
+  carrying the other maker's findings, item 16; 1 refused), 4 land (step 1 above lists three
+  landings; what the fourth land press did is not recorded here), 1 abandon and 4 quit (two restarts for the copy
+  budget, one to rebuild from `b634fb8`, and the last). These kinds add to 49, and the 39 that changed something and the
+  5 refused add to 44; the stand-in's figures are given as counted and are not reconciled here.
 - **Done by hand outside the console**: the registration file (item 1); about 109 copies removed (item 23); two host
   restarts for the copy budget; a branch kept so that a new task could carry an ended task's work on (item 8); and the
   stand-in's own words added to redirects.
@@ -485,11 +486,12 @@ Main `49f0f42` to `8153db3` so far. Host 1 ran build `49f0f42` (record version 3
    commit of its own; the steward's answer to eight of the first run's fourteen failing readings having a ceiling
    must), `7ba3bb3` (the Copies fix, record version 32), `76195e0` (piece 4, a repository registered from Settings) and
    `8153db3` (piece 10, the count of step-ins as a reading in Records, record version 33).
-2. The Copies fix took three tasks after the first run's. Task 304 was abandoned by Delivery at its try limit (attempt 3
-   red on a test that passes alone and in its suite, item 27). Task 11240 was abandoned at its try limit: one red
-   recheck counted for every later attempt of the unchanged commit (item 28). Task 16307 landed. Each new task carried
-   the last one's branch, as task 35990 carried task 309 (item 8).
-3. Piece 2 (task 304 of the second home) stopped at the round limit, ready to land at `ebc2a54`, which Daoris's
+2. The Copies fix took three tasks after the first run's (task 13423, step 2 above). Host 1's task 304 was abandoned by
+   Delivery at its try limit (attempt 3 red on a test that passes alone and in its suite, item 27). Task 11240 was
+   abandoned at its try limit: one red recheck counted for every later attempt of the unchanged commit (item 28). Task
+   16307 landed. Each new task carried the last one's branch, as task 35990 carried task 309 (item 8); this note does
+   not record what task 309 built.
+3. Piece 2 (host 2's task 304, in the second home) stopped at the round limit, ready to land at `ebc2a54`, which Daoris's
    readings passed. The other maker's third reading found a code must (piece 10's contract on main says piece 2 adds a
    `stuck` cause to the step-in reading, and the reading has none) and a stale sentence (note 56 says record version 33,
    and the change takes 34). Pieces 3, 6, 7 and 8 build on piece 2 and were not opened. Piece 5 (task 310) is in its last
@@ -504,14 +506,15 @@ Main `49f0f42` to `8153db3` so far. Host 1 ran build `49f0f42` (record version 3
 
 #### The count
 
-The count on 2026-12-20, up to the open of the task that wrote this record: 48 lines, all at the console seat from the stand-in.
+The count on 2026-12-20, up to the open of the task that wrote this record: 48 lines, all at the console seat from the
+stand-in.
 
 - **34 changed something**, **13 were reads**, **0 were accepted and did nothing**.
 - **1 was refused**: a `land` sent with no version, the stand-in's error.
 - **By kind**: 8 open, 9 claim (every one because piece 3 is not built: one per open, and one after Delivery released a
   task as stale when main moved), 6 redirect (each carrying the other maker's findings, item 16), 6 land (1 refused; step 1
-  above lists four landings, and the count does not itemize the other presses) and 2 quit (one to relaunch the first host before any work, one to rebuild the host from `7ba3bb3`); the rest were
-  set-up and reads.
+  above lists four landings, and what the other land presses did is not recorded here) and 2 quit (one to relaunch the
+  first host before any work, one to rebuild the host from `7ba3bb3`); the rest were set-up and reads.
 - **Done by hand outside the console**: the registration, twice (item 1); on host 1, before the Copies fix, about 40
   returned copies; the copies of the ended tasks; and a branch kept twice to carry an ended task's work on (item 8).
   On host 2, with the Copies fix, no copy was removed by hand: Copies held only the task copies.
@@ -519,13 +522,13 @@ The count on 2026-12-20, up to the open of the task that wrote this record: 48 l
 ## The build list placed
 
 Items 1 to 16 are the first run's; 17 to 20 are the finish's; 21 and 22 are the third round's; 23 to 28 are S4's
-build's, in the order of its first two runs. Each is placed against
+build's, in the order they were met. Each is placed against
 [`ROADMAP.md`](../../ROADMAP.md)'s steps, with the words of the step that would hold it, quoted from the roadmap or, for S4, from the contract
 [note 56](56-sustained-use.md) that the roadmap's S4 follows, or the goal it serves, in other words. "New" means no step holds it.
 
 | # | What the product could not do | Step | The step's words / the goal served |
 |---|---|---|---|
-| 1 | Register a repository from Settings or the console | S4 ([note 56](56-sustained-use.md#f-a-repository-registered-piece-4-done)), S6 | Done in S4 (piece 4): a repository is registered from Settings or the console, and `open` takes its folder and branch from the registration; S6: "A standing role at the door takes the person's words, finds or registers the repository" |
+| 1 | Register a repository from Settings or the console | S4 ([note 56](56-sustained-use.md#f-a-repository-registered-piece-4)), S6 | Done in S4 (piece 4): a repository is registered from Settings or the console, and `open` takes its folder and branch from the registration; S6: "A standing role at the door takes the person's words, finds or registers the repository" |
 | 2 | Run declared programs with the user's profile | none | Fixed in the first run ([D41](../decisions/D41.md), `0ece9b1`) |
 | 3 | Start an agent with what its tools need | S5 | "the person's environment (the host's own plus and minus names, with the record keeping the names and never the values)" |
 | 4 | Answer `claim` in time while a slow copy set-up runs | S4 ([note 56](56-sustained-use.md#d-work-staffs-what-becomes-ready-piece-3)) | S4 (piece 3): `claim` answers at the staffing commit, as `open` and `redirect` do. Goals 6 and 8: a press should answer for what it did, and nothing should stall unseen |
@@ -547,12 +550,12 @@ build's, in the order of its first two runs. Each is placed against
 | 20 | Show what a session did once the host is gone: the watch carries only a session's latest words, and the provider's transcripts were read by hand | partly S8 | S8: "every running session shows signs of life"; goal 6 |
 | 21 | Keep a copy's branch name apart from the branches an earlier home left: a copy's branch is `daoris/{task}-{claim}`, a fresh home restarts the record's numbers, and the set-up only creates a branch, never picks another name, so every set-up of task 304 failed on the finish's kept branch | none, proved in S4 | Done on 2026-12-20 by `code/copy-branch` (`57cf017`): a copy takes the first branch name no branch holds, alone or with branches under it, `daoris/{task}-{claim}`, else `.2`, `.3` and so on, and leaves the existing branches as they were. Not yet proved in real use: neither of S4's first two runs met a copy's first name with a branch of the same name; whichever later run first shows it proves it |
 | 22 | Settle a task a failed set-up left behind, short of abandoning it: the stopped task stays ready and offers `claim` | S4 ([note 56](56-sustained-use.md#c-the-bound-piece-2)), S8 | S4 (piece 2): a stuck task has one reason, shown in one line, and keeps its copy (after failed set-ups, none: Copies returns that copy whole, set-up output included, and records the removal as `copies.removed`; piece 2 builds the refusal's naming of any copy or branch left behind); S8: "every unfinished task is held or waits on a named thing with a time". A stop still releases the task to ready by design (note 49) |
-| 23 | Return a copy that holds ignored files while the host runs: no consumer copy was ever returned, the 10 GB budget filled in about an hour, set-ups were refused and retried, claims answered `pressTimeout`, and a restart freed nothing; item 15's cause, now confirmed | none, done in S4's build | Done by `7ba3bb3` (the Copies fix, record version 32). Goal 8: agents work within the machine's resources. On host 2 of the second run no copy was removed by hand |
+| 23 | Return a copy that holds ignored files while the host runs: no consumer copy was ever returned, the 10 GB budget filled in about an hour, set-ups were refused and retried, claims answered `pressTimeout`, and a restart freed nothing; likely item 15's cause | none, done in S4's build | Done by `7ba3bb3` (the Copies fix, record version 32). Goal 8: agents work within the machine's resources. On host 2 of the second run no copy was removed by hand |
 | 24 | Land a generated file the task alone changed: Delivery's preparation took the line's entry for every declared generated path, reverted a regenerated `docs/decisions/README.md`, and the recheck went red | none | Done by `b634fb8`, met in the first run and landed by Delivery |
 | 25 | Give back a check copy: five writable check copies stayed held across a restart | none, done with item 23; note 56 does not list it | Goal 8, with item 15. On host 2 of the second run, with item 23's fix, every check copy was returned, so this had item 23's cause |
-| 26 | Keep the console's output bounded: each change event carries every row whole, briefs and findings included (588 MB in four hours with four tasks in the first run; 195 MB in two hours and a quarter in the second) | new | Goals 6 and 8: the person can look without the watch growing without bound; would join S8 (the watch) or S7 (the person's side) |
+| 26 | Keep the console's output bounded: each change event carries every row whole, briefs and findings included (588 MB in four hours with four tasks in the first run; 195 MB in two hours and a quarter in the second) | new | Goals 6 and 8: the person can look without the watch growing without bound |
 | 27 | Pass a test that fails only under the recheck's load: `Daoris.Driver.Claude.Tests` `RunTests.An_unexpected_writer_error_ends_the_opening` and `Daoris.Runtime.Tests` `ContextTests.Session_context_reports_the_entries_and_each_opening_across_restart(plain: True, how: "refused")` each turned a recheck red, and each passes alone and in its suite; each cost a task its last try | none | A fault in two tests, met in real use; falls under the rule for fixes (`ROADMAP.md`, what binds every step): a fault met in real use is fixed |
-| 28 | Count one check run once: in task 11240 the recheck ran once at a commit and went red, Delivery's two fix builders handed back the same commit, and attempts 2 and 3 showed the first run's output, results file and time again, so the task reached its try limit on one run | S4 ([note 56](56-sustained-use.md#c-the-bound-piece-2)), not yet in its words | S4 (piece 2): one count per task of three confirmed failures. Note 56 C does not say that a failure which is the same run shown again is not a second confirmation; piece 2, not yet landed, would have to take it. Goal 8 |
+| 28 | Count one check run once: in task 11240 the recheck ran once at a commit and went red, Delivery's two fix builders handed back the same commit, and attempts 2 and 3 showed the first run's output, results file and time again, so the task reached its try limit on one run | new | The try limit is Delivery's (the declared `tries`), which note 56 C does not hold: its confirmed failures are a set-up refused, a start refused or expired, and a writer closing without an accepted submission, and a check run is not among them. Goal 8 |
 
 Recurred in the finish: 1 (registered by hand again); 3 (worked around again in the account's text, with no press);
 9, widened (wide 2221's pass of `f7462da` left the task when its candidate was replaced, and was recovered only from
@@ -579,11 +582,11 @@ Done in S3's close, with no run: 10, 11 and 21, and 16's code; 16's proof waits 
 
 Recurred in the two runs of S4's build: 1 (the registration by hand, once in the first run and twice in the second); 4
 (three claims answered `pressTimeout` while staffing went on); 5 (set-ups refused and retried while the budget was
-full); 7 (a redirect sent with the row's version was refused); 8 (three tasks ended at Delivery's try or review
-limit, 46307, 304 and 11240, and the Copies fix was carried on by a new task after each stop); 15 (about 109 copies removed by hand in the first run, about 40 on host 1 of the second);
-16 (every DeepSeek reading was taken outside the product); 22 (a task Delivery released as stale stayed ready and
-was claimed by hand). Item 18's cause was looked into (the read-only launch's policy, above). Done in the two runs: 23
-and 24. Item 25 had 23's cause. Items 26, 27 and 28 are met and not yet fixed.
+full); 7 (a redirect sent with the row's version was refused); 8 (four tasks ended at a try or review limit, each carried
+on by a new task: the stand-in's count names no more than the first run's 46307, host 1's 304 and 11240, so the fourth
+is not named here, and task 35990 carried task 309); 15 (about 109 copies removed by hand in the first run, about 40
+on host 1 of the second); 16 (every DeepSeek reading was taken outside the product); 22. Item 18's cause was looked into (the read-only
+launch's policy, above). Done in the two runs: 23 and 24. Item 25 had 23's cause. Items 26, 27 and 28 are met and not yet fixed.
 
 ## Left to run
 
@@ -612,8 +615,8 @@ and 24. Item 25 had 23's cause. Items 26, 27 and 28 are met and not yet fixed.
 - S4's first run, on one maker, proves items 11 and 21 in real use: "S4's first run" is whichever run of S4's build (each
   piece is its own root task and run, [note 56](56-sustained-use.md#b-the-pieces-in-order)) first shows each; S4's
   proving run comes after the ten pieces. For item 11, both readings run on the builder's
-  maker and both are marked fall-back. Neither run's count checked item 11, so it is still to be shown. For item 21, a copy's name is the open's and the claim's record sequences,
-  unknown before the presses, so a branch cannot be made to meet it (the first two runs of S4's build did not meet it:
+  maker and both are marked fall-back. For item 21, a copy's name is the open's and the claim's record sequences,
+  unknown beforehand (the first two runs of S4's build did not meet it:
   the first made `daoris/304-307` and its first copy was `daoris/309-321`, and in the second no copy's first name met a
   branch of the same name). Item 21 is proved by whichever later run first shows a copy's first name met by a branch of
   that name: that copy takes the name with `.2` beside it, the branch is left as it was, and the set-up goes on.
