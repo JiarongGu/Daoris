@@ -95,3 +95,52 @@ the next agent, remember a correction or assemble the final text by hand, name t
 
 The proof for this responsibility and the outstanding [window run for a development project](../../ROADMAP.md#s1-the-loop-passes-once-for-real)
 answer different questions. Record each separately.
+
+## Observations on 21 December 2026
+
+The stand-in prepared the example in Chinese, set up a fresh local home and operated the Host's
+console. No person took part in these runs. The stand-in chose the two accounts and their order
+in the machine settings. Each run had its own record. The same task number in two records refers
+to different work. No repository was registered.
+
+- **The first attempt stalled.** At `dbe8b48` the request still supplied a title and a role.
+  Work accepted task 235. Copies required a repository and branch. In 150 seconds it refused
+  1,149 takes, with one retry per refusal and no agent session. The stand-in quit. A test with a
+  substitute for Copies had passed because the substitute supplied the room the product lacked.
+- **A draft came back.** With the room and the words-only entry in the working build, the
+  stand-in supplied just the request and material, then one amendment as the first reader
+  started. On task 144 the two writers (161 and 323) ran Claude Sonnet 5.5. The provider
+  reported the model and left effort unconfirmed. The first reading (258) stopped. The second
+  reader (401) ran GPT-6.3 Astra at high effort and passed the new draft without fallback.
+  The change took effect for both the second writer and the second reader. The recorded input
+  to each reader contained its own draft and the original material. The new reader's input
+  omitted the first draft. Work retried once while the old reader released the folder.
+  In about 25 seconds the result gave Saturday at 2.30 pm in the third-floor reading room and
+  both choices of what to bring. No message was sent. One room was taken and removed. After
+  closing and reopening, the same draft and judgement came back with no fifth session.
+- **Reopening during a reading failed.** On the same build in a fresh home the stand-in waited
+  until the first reader (225) was working before amending the request. Its turn started at
+  record 275, the amendment was at 278 and the model report at 288. The second writer (309)
+  and reader (412) received the amendment. The stand-in quit normally during that reading.
+  On reopening, the draft remained, with the request left for the person because the folder
+  lease had ended at restart. It had no passing verdict. This run tested an interruption that
+  reopening after completion could not reveal.
+- **A replacement reader finished.** With recovery in place the stand-in repeated the
+  interruption on task 145. One request, one amendment, a normal quit and a reopen sufficed.
+  The original writer (162) and replacement writer (356) ran Claude Sonnet 5.5. The first
+  reader (267) stopped on the amendment. During the second reading (442) the stand-in quit.
+  That session failed on reopening. Work sent a replacement (546) the exact same new draft,
+  all three sources and the amendment. Neither new reader received the old draft. The
+  replacement ran GPT-6.3 Astra at high effort and passed the new text without fallback.
+  There were two automatic staffing retries, one room taken and removed, and no refused
+  takes. About 33 seconds elapsed from opening the request to receiving the result, including
+  the interruption. Reopening once more left the session count at five. The returned text was
+  “【草稿】本周六读书会推迟半小时,改为下午 2:30 开始,地点在三楼阅览室。请每人带一本自己读过的书(也可以带手写摘录代替),现场不安排投影。”
+- **Stop persisted.** In a separate home the stand-in stopped the writer during its first turn.
+  The driver reported a provider only. One session started, one room was returned and removed.
+  Reopening showed the stopped outcome, no result and no second session.
+
+The stand-in did not write an agent brief, pick a successor, approve the wording or move text
+between agents. These observations come from development builds during this change. They cover
+the console seat and the local record. The scripted test controls the arrival of a late verdict.
+The real run can show a cancelled turn but cannot force that particular ordering.
