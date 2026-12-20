@@ -15,9 +15,9 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
   home an earlier build wrote is purged and an older build over a purged store is not supported (D2).
 - Daoris now ships three starter roles, a lead, a builder and a reviewer, as templates. The first time a task needs a
   role and no settings at any scope declare one, they are copied into the person's `settings/machine.json` with a cast
-  from the signed-in accounts, and `config.changed@1` says so (cause `starter`, naming the templates and the file), which
-  the board's settings row shows; with no ready account, or no machine file, nothing is copied and the same fact says so
-  once, naming the templates left out. A repository, workspace or room that declares its own roles takes no copy, and
+  from the signed-in accounts, and `config.changed@1` says so (cause `starter`, naming the templates, the file and the
+  session that needed the role), which the notes of that task show, as the settings row does; with no ready account, or
+  no machine file, nothing is copied and the same fact says so once each time Daoris starts, naming the templates left out. A repository, workspace or room that declares its own roles takes no copy, and
   roles already on disk in the machine file are never replaced; once copied, the roles are the person's and a new build
   changes none. The record is version 34 (the new cause on `config.changed@1`); a home from an earlier build is purged,
   as always (D2). Before, no role shipped and a fresh home refused every first task for want of a cast.

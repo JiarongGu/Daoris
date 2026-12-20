@@ -510,8 +510,9 @@ Done in S3's close, with no run: 10, 11 and 21, and 16's code; 16's proof waits 
   maker and both are marked fall-back. For item 21, the run keeps or makes, before its first open, a branch with the
   name its first copy will take (in a fresh home the earlier runs' presses give `daoris/304-307` again); that copy
   takes `daoris/304-307.2` beside it, the branch is left as it was, and the set-up goes on.
-  The record's version is 32, from the Copies fix of item 15 (the change that returns a consumer's copy whole and
-  records what Copies brought), so a home made by an earlier build is purged before that run opens it.
+  The record's version is 34 ([note 36](36-microkernel.md#store-compatibility) says what each stores; 32 was the Copies
+  fix of item 15, the change that returns a consumer's copy whole and records what Copies brought), so a home made by an
+  earlier build is purged before that run opens it.
 - [D4](../decisions/D4.md)'s third point, that this repository is built outside the product's delivery, ended with
   this landing on 2026-12-20, at `90f46dd`, as D4 records. S3 stays open for its proof's reading clauses, each reading
   read first by another maker when one has room and marked as a fall-back whenever it runs on a maker it would avoid;

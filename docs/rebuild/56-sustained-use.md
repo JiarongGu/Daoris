@@ -176,8 +176,12 @@ Starter roles ship as templates: a lead, a builder and a reviewer, each with ins
 starter role is taken automatically: the first time a task needs a role and no settings at any scope declare one,
 Daoris copies the three templates into the person's machine settings (`settings/machine.json`, under `roles`), writing
 each copy's cast from the signed-in accounts at that moment, and the record says so: `config.changed@1` carries the
-cause `starter`, naming the templates copied and the file. The board's settings row shows it ("Starter roles lead,
-builder, reviewer copied into settings/machine.json.") until the next copy or refusal to copy replaces it. From then on
+cause `starter`, naming the templates copied, the file and the session that needed the role. The task that session
+works shows it in its notes, where the board's task reads it (a note from `service:work`: "Starter roles copied into
+settings/machine.json: lead, builder, reviewer. They are yours now; a new build changes none."): Work finds the task by the
+copy the session was started in, and a session that works no task of the board's leaves no note. The settings row in
+Settings shows it too ("Starter roles lead, builder, reviewer copied into settings/machine.json.") until the next copy or
+refusal to copy replaces it. From then on
 the roles are the person's, so a new build changes none and a later build's templates are never copied over them. The
 copy is taken where no role is declared, even for a person whose `defaults.cast` already served an undeclared role: the
 copied roles then carry their own casts, and the person's file is theirs to edit. Once copied, a role still not
@@ -186,11 +190,12 @@ machine file that already declares roles on disk, whether or not they are in for
 
 The cast is the first ready account signed in of the maker the template prefers (the reviewer prefers another maker
 than the builder's), else the first ready one; with no ready account, or no machine file yet, nothing is copied, no cast
-is made up, and the record says so once: the same fact names the templates left `unfilled` and why, and the settings
-row shows it. A copy that fails before its write (reading the machine file) is not said, and the next prepare takes it
+is made up, and the record says so once each time the service starts (what it has told is not kept, so a restart says it
+again): the same fact names the templates left `unfilled` and why, the task's note says so, and the settings row shows
+it. A copy that fails before its write (reading the machine file) is not said, and the next prepare takes it
 again. A copy written but not yet read back leaves its roles on disk, so the next prepare takes none again, and the next
 successful reload tells the kept `starter` cause. If an earlier write's
-cause is still held for want of a read, the copy is told by its own record beside it (a race no test can aim at). The
+cause is still held for want of a read, the copy is told by its own record beside it. The
 lead may split and wait: its copy declares Work's two doors, copied with their declarations, so a later build's change
 to those doors never reaches a lead already copied; they are refused to every other role by default. The builder and
 the reviewer hold only the two every role holds by build (`hand_back` and `status`, which are the OS's own calls, not a

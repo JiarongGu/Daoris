@@ -390,7 +390,7 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   or outside rule read blocks preparation at that scope instead, preserving the refusal reason.
 
 ## A change while running
-A write (Who changes them), a grant (Asks and "always") or the watch reloads. Configuration's one loop
+A write (Who changes them), a grant (Asks and "always"), a starter copy or the watch reloads. Configuration's one loop
 (`ConfigurationService.RunAsync`) waits for whichever comes first, its handle's next read, its watch's next change
 or the window's answer to an ask. A single writer orders scope reads, edits, grants and watch reloads.
 The `config` group accepts concurrent takes so prepares and explains can read the published
@@ -406,12 +406,12 @@ to the repository. On an unreadable or conflicting extension, including a queue 
 settings, keep that scope's last good snapshot where it fits. Without one, refuse preparation
 there with the reason. A read of the settings folder the platform refuses (on Windows an editor often
 holds the file while it saves) changes nothing and is told `config.rejected@1`, its subject the folder, with its
-sentence; the save's end is a change of its own, which reads again, so nothing retries. A write's or a grant's reload
-so refused keeps its cause, and the next reload that brings a change into force (the watch's report of the write's own
+sentence; the save's end is a change of its own, which reads again, so nothing retries. A write's, a grant's or a starter
+copy's reload so refused keeps its cause, and the next reload that brings a change into force (the watch's report of the write's own
 change, once the file is let go) is told with it, so the record still says who. A watch that ends (its folder
 gone, or the system losing it; Hal records why, `watch.ended@1`) is told `config.rejected@1`, its subject the folder,
-and configuration serves on without a watch: an edit on disk no longer reloads until it starts again, though a write's
-or a grant's reload still reads the folder whole.
+and configuration serves on without a watch: an edit on disk no longer reloads until it starts again, though a write's,
+a grant's or a starter copy's reload still reads the folder whole.
 
 Then the queues new since the last read are declared (Sessions, Queues), and each live session not resolved from the
 revision now in force is resolved again, at its role and place. Configuration registers a new
@@ -531,8 +531,8 @@ even if the edit restored the exact earlier bytes and `changed` is empty.
 `config.changed@1` identifies the cause in `cause.is`. An edit on disk gives `edit`. A `write`
 names the sender's consumer id in `by`. A `grant` names the `gate.ask` sequence in `ask`.
 A release or new attempt that clears a failed switch gives `session`. A starter copy gives `starter`, naming the
-templates copied, the templates left `unfilled` with a `reason` when no account is ready (said once, `changed` empty),
-and the `file`. The `changed` map carries
+templates copied, the templates left `unfilled` with a `reason` when no account is ready (said once each time the
+service starts, `changed` empty), the `file` and the `session` that needed the role. The `changed` map carries
 the text of each changed settings file, the hash of each changed outside file and null for each
 removed file. The consumer's attributes name its profile at open and at each switch. The prepare reply names the
 profile and the revision too, so the record says which settings a session ran under and when they changed; a rejection,
