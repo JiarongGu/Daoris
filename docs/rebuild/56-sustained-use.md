@@ -176,15 +176,20 @@ Starter roles ship as templates: a lead, a builder and a reviewer, each with ins
 starter role is taken automatically: the first time a task needs a role and no settings at any scope declare one,
 Daoris copies the three templates into the person's machine settings (`settings/machine.json`, under `roles`), writing
 each copy's cast from the signed-in accounts at that moment, and the record says so: `config.changed@1` carries the
-cause `starter`, naming the templates copied and the file. From then on the roles are the person's, so a new build
+cause `starter`, naming the templates copied and the file. The record is that fact on the bus; no card on the board or
+note on a task shows it yet. From then on the roles are the person's, so a new build
 changes none and a later build's templates are never copied over them. Once copied, a role still not declared is
-refused as before. A repository or workspace that declares its own roles takes no copy.
+refused as before. A repository, workspace or room that declares its own roles takes no copy, and neither does a
+machine file that already declares roles on disk, whether or not they are in force yet.
 
 The cast is the first ready account signed in of the maker the template prefers (the reviewer prefers another maker
-than the builder's), else the first ready one; with no ready account nothing is copied, and no cast is made up. The
-lead may split and wait: its copy declares Work's two doors, refused to every other role by default. The builder and
+than the builder's), else the first ready one; with no ready account nothing is copied, no cast is made up, and the
+record says so once: the same fact names the templates left `unfilled` and why. The
+lead may split and wait: its copy declares Work's two doors, copied with their declarations, so a later build's change
+to those doors never reaches a lead already copied; they are refused to every other role by default. The builder and
 the reviewer hold only the two every role holds by build (`hand_back` and `status`, which are the OS's own calls, not a
-template: [`BuiltIn.json`](../../src/Daoris.Configuration/BuiltIn.json):3-15). The code is
+template: [`BuiltIn.json`](../../src/Daoris.Configuration/BuiltIn.json):3-15). No door holds the reviewer from committing:
+that is its instructions alone. The code is
 [`Starters.cs`](../../src/Daoris.Configuration/Starters.cs), taken in
 [`ConfigurationService.cs`](../../src/Daoris.Configuration/ConfigurationService.cs)'s prepare through the settings
 writer a write uses, and the preview shows the copied values with the machine file as their origin.

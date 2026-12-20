@@ -162,7 +162,8 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   The reply carries the active revision. Supply `permissionRole` (empty for defaults) for a
   [permission reading](../../src/Daoris.Configuration/Permissions.cs) with the companion scope,
   declarations, independent constraints and decisions. An undeclared role inherits defaults. A prepare where no
-  settings at any scope declare a role first copies the starter templates into the machine file ([note 56](56-sustained-use.md#g-starter-roles-piece-5)).
+  settings at any scope declare a role first copies the starter templates into the machine file
+  ([note 56](56-sustained-use.md#g-starter-roles-piece-5)).
   The optional `requestKind` tests one publication as written. Both this reading and explain use
   [Plans.Judge](../../src/Daoris.Configuration/Plans.cs) with the compiled profile and charter.
   It maps the gate's deciding ids back to doors and their winning origins, the harness or the numbered
@@ -529,7 +530,9 @@ snapshot where it still fits. Clearing a file or folder refusal also produces `c
 even if the edit restored the exact earlier bytes and `changed` is empty.
 `config.changed@1` identifies the cause in `cause.is`. An edit on disk gives `edit`. A `write`
 names the sender's consumer id in `by`. A `grant` names the `gate.ask` sequence in `ask`.
-A release or new attempt that clears a failed switch gives `session`. The `changed` map carries
+A release or new attempt that clears a failed switch gives `session`. A starter copy gives `starter`, naming the
+templates copied, the templates left `unfilled` with a `reason` when no account is ready (said once, `changed` empty),
+and the `file`. The `changed` map carries
 the text of each changed settings file, the hash of each changed outside file and null for each
 removed file. The consumer's attributes name its profile at open and at each switch. The prepare reply names the
 profile and the revision too, so the record says which settings a session ran under and when they changed; a rejection,

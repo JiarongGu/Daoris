@@ -143,7 +143,8 @@ Settings or the console, and `open` takes its folder and branch from the registr
 (a lead, a builder, a reviewer, each with instructions and the doors it needs; the lead may split and wait). A starter
 role is taken automatically: the first time a task needs a role and no settings at any scope declare one, the templates
 are copied into the person's machine settings with a cast from the signed-in accounts, and the record says so; from then
-on they are the person's, so a new build changes none. A quiet writer, one whose turn ends while its task is working with nothing owed, gets
+on they are the person's, so a new build changes none.
+A quiet writer, one whose turn ends while its task is working with nothing owed, gets
 one word, then its holder is asked, and is never stopped. A child lands on its parent's line by Daoris's own hand, and
 the holder of a task may pause, stop, redirect and abandon what it split. When a root task settles, a read-only reader
 on another maker where one has room reads the wish against the results, with no hold on any landing. What is not
