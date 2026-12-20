@@ -870,6 +870,18 @@ public sealed class CopiesTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_task_copy_that_fails_before_it_is_held_is_returned_whole_even_with_set_up_output()
+    {
+        await Close();
+        await Open(1, work: true);
+        ignored = "out.txt\0";
+        duringSetup = path => Write((path / "out.txt").Text, "set-up output");
+        await Assert.ThrowsAsync<CopyRefusedException>(() => Take());
+        Assert.Equal(0, (await client.UsageAsync(By, Until)).Bytes);
+        Assert.Contains(runs, r => r.Arguments.Contains("remove"));
+    }
+
+    [Fact]
     public async Task A_copy_that_would_cross_the_budget_is_removed_before_it_is_ever_handed_out()
     {
         await Close();
