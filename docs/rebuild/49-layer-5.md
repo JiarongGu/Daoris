@@ -278,8 +278,8 @@ preserves live leases.
 Accept every return. Record and answer the release immediately. **Delete only what a
 verified save covers**, except three: the ignored files of a consumer's copy, which no one
 owns, the ignored files Copies brought into a task's copy (what it carried in and
-what the declared set-up made), and the files of a copy that fails before it is held
-(below), which are all deleted without a save. Pending means Work and Delivery can release
+what the declared set-up made), and the ignored files of a copy that fails before it is held
+(below), which are deleted without a save. Pending means Work and Delivery can release
 their claims and continue. Copies keeps the remaining files against its budget, records the reason and
 retries on another return or restart. Cleanup has its own deadline, including after a
 cancelled take. After a [proven landing](#land-after-all-pass), keep the proven tip in the occupant's
