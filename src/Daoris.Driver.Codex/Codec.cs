@@ -127,13 +127,14 @@ public sealed partial class Codec
                 return Stop(state, "Unexpected approval in a read-only thread.", line);
             // A method this codec does not know is recorded and changes nothing, before any launch, thread or turn check.
             // A server request of one is still answered once, with an error, so the provider never waits on it.
-            if (!(frame.Has("id") ? RequestMethods : Methods).Contains(frame.Name("method")))
-                return new(state, [new Malformed(line)], frame.Has("id") ? [Error(RpcId(frame.GetProperty("id")), -32601)] : []);
+            var unknown = !(frame.Has("id") ? RequestMethods : Methods).Contains(frame.Name("method"));
+            if (unknown && !frame.Has("id")) return new(state, [new Malformed(line)], []);
             if (frame.Has("id"))
             {
                 var rpc = RpcId(frame.GetProperty("id"));
                 var key = JsonSerializer.Serialize(rpc);
                 if (state.Requests.Contains(key)) return codec.Finish();
+                if (unknown) return new(state with { Requests = state.Requests.Add(key) }, [new Malformed(line)], [Error(rpc, -32601)]);
                 // Reserve even an invalid call's id. Its error is its one answer.
                 codec.state = state = state with { Requests = state.Requests.Add(key) };
                 codec.request = rpc;
