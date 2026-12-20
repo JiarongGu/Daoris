@@ -7,6 +7,10 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- Builders are now told, after their last code commit, to run `node tools/size-census.ts` and set every ceiling it
+  marks OVER at the measured numbers, each ratio rounded up, in a commit of its own. In S4's first run, eight of the
+  other maker's fourteen failing readings had a ceiling must: a ratio rounded down, or ceilings set before a later
+  commit.
 - A line or message of a kind a driver does not know is recorded and changes nothing, and no longer ends a launch or
   rejects a turn. Before, Codex answered an unknown notice naming an unaccepted turn, a foreign thread or no turn, with
   a broken run, and Claude counted a line of an unknown `type` of another session as a broken launch. An unknown
