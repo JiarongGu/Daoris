@@ -4,7 +4,7 @@
 // tested here are the stamp, a full-bin request and a CI run.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { lstatSync, readdirSync } from 'node:fs';
+import { lstatSync, readdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -140,50 +140,75 @@ test('a file copied into an output is on the tree\'s volume, or a link cannot be
 // staged file stays within 150 of the tree root. Each source keeps its own staged file: no two sources share one.
 const stagedBound = 150;
 
+// `before` is what a target was given (its lean list, or the full list less the foreign runtimes), `after` what it left, each item
+// `{ full, key }` with the key its place in the output. Judged per target: the sources off the tree's volume, and only they, become
+// staged files, each under its own name and place, within the bound, and two different sources never share one. No source off the
+// volume (the tree and the cache on one) is a valid build, and stages nothing.
+function judgeStaged(label, before, after) {
+  const store = (join(root, 'obj', 'lean-store') + '\\').toLowerCase();
+  const inStore = (item) => item.full.toLowerCase().startsWith(store);
+  const sources = before.filter((item) => volume(item.full) !== volume(root));
+  const staged = after.filter(inStore);
+  for (const item of staged) {
+    const length = relative(root, item.full).length;
+    assert.ok(length <= stagedBound, `${label}: ${item.full} is ${length} characters from the tree root, over ${stagedBound}`);
+  }
+  const named = (list) => list.map((item) => `${item.key} | ${basename(item.full).toLowerCase()}`).sort();
+  assert.deepEqual(named(staged), named(sources), `${label}: each source off the tree's volume is staged once, under its own name and place`);
+  const distinct = (list) => new Set(list.map((item) => item.full.toLowerCase())).size;
+  assert.equal(distinct(staged), distinct(sources), `${label}: two different sources share a staged file`);
+  const kept = (list) => list.map((item) => `${item.key} | ${item.full.toLowerCase()}`).sort();
+  assert.deepEqual(kept(after.filter((item) => !inStore(item))), kept(before.filter((item) => volume(item.full) === volume(root))),
+    `${label}: what is on the tree's volume is left as it was`);
+}
+
 test('every staged file of both targets is within the bound that leaves room for a copy root, one per source', { skip: !isWindows }, () => {
-  const store = join(root, 'obj', 'lean-store') + '\\';
-  const inStore = (path) => path.toLowerCase().startsWith(store.toLowerCase());
-  const off = (path) => volume(path) !== volume(root);
-  const isForeignPath = (path, rid) => foreignRuntimes([path.replaceAll('\\', '/')], rid).length > 0;
   const rid = evaluate(environment(['OS', 'CI'])).NETCoreSdkRuntimeIdentifier;
+  const local = (list) => (list.ReferenceCopyLocalPaths ?? []).map((item) => ({ full: item.FullPath, key: item.DestinationSubPath }));
+  const copied = (list) => list.map((item) => ({ full: item.FullPath, key: `${item.kind} ${item.target}` }));
   for (const csproj of ['src/Daoris.Host/Daoris.Host.csproj', 'tests/Daoris.Desktop.Tests/Daoris.Desktop.Tests.csproj']) {
-    const full = ['-p:DaorisFullBin=true'];
-    const originalLocal = (items(csproj, 'ResolveReferences', ['ReferenceCopyLocalPaths'], full).ReferenceCopyLocalPaths ?? [])
-      .map((item) => item.FullPath).filter(off);
-    const originalCopied = copiedItems(csproj, ...full).filter((item) => off(item.FullPath) && !isForeign(item, rid)).map((item) => item.FullPath);
-    const stagedLocal = (items(csproj, 'ResolveReferences;DaorisLeanStage', ['ReferenceCopyLocalPaths']).ReferenceCopyLocalPaths ?? [])
-      .map((item) => item.FullPath).filter(inStore);
-    const stagedCopied = copiedItems(csproj).map((item) => item.FullPath).filter(inStore);
-    for (const [label, original, staged, exact] of [['copy-local', originalLocal, stagedLocal, false], ['content', originalCopied, stagedCopied, true]]) {
-      // Each staged path belongs to one source, and each source to one staged path: a source's own name is kept, nothing is shared.
-      const owner = new Map();
-      for (const source of original) {
-        const path = stagedPathOf(source);
-        if (!path) continue;
-        assert.ok(!owner.has(path.toLowerCase()) || owner.get(path.toLowerCase()) === source.toLowerCase(), `${csproj} ${label}: two sources share ${path}`);
-        owner.set(path.toLowerCase(), source.toLowerCase());
-      }
-      for (const path of staged) {
-        const length = relative(root, path).length;
-        assert.ok(length <= stagedBound, `${csproj} ${label}: ${path} is ${length} characters from the tree root, over ${stagedBound}`);
-        const source = owner.get(path.toLowerCase());
-        assert.ok(source, `${csproj} ${label}: ${path} has no source`);
-        assert.equal(basename(path).toLowerCase(), basename(source), 'a staged file keeps its own name');
-      }
-      if (exact) assert.deepEqual([...new Set(staged.map((path) => path.toLowerCase()))].sort(),
-        [...new Set(original.map((source) => stagedPathOf(source)?.toLowerCase()).filter(Boolean))].sort(), `${csproj}: each source of ${label} is staged`);
-      // A copy-local list also drops the other languages' satellites, so there only a source's presence is judged.
-      else assert.ok(original.length === 0 || staged.length > 0, `${csproj}: the copy-local sources off the tree's volume are staged`);
-    }
+    // The copy-local list before the stage already has the runtimes and the satellites filtered: the lean ResolveReferences.
+    judgeStaged(`${csproj} copy-local`, local(items(csproj, 'ResolveReferences', ['ReferenceCopyLocalPaths'])),
+      local(items(csproj, 'ResolveReferences;DaorisLeanStage', ['ReferenceCopyLocalPaths'])));
+    // Content and None: the full list less the foreign runtimes is what the lean one is given.
+    judgeStaged(`${csproj} content`, copied(copiedItems(csproj, '-p:DaorisFullBin=true').filter((item) => !isForeign(item, rid))), copied(copiedItems(csproj)));
   }
 });
 
-// Where the props stage a package file: under the package root's own relative path, or `abs` for a file outside the cache.
-function stagedPathOf(source) {
-  const cache = process.env.NUGET_PACKAGES ?? join(process.env.USERPROFILE ?? '', '.nuget', 'packages');
-  const under = relative(cache, source);
-  return under.startsWith('..') || /^[A-Za-z]:/.test(under) ? null : join(root, 'obj', 'lean-store', 'pkg', under);
-}
+// A source that is not on this machine, named by a dry run (nothing copied) with the tree's volume a drive that has none of them:
+// a drive path and a network path of the same letters are two sources with two staged files, a file under a configured package
+// root is staged by its path in that root, and none of it is guessed from the environment.
+test('a source outside the package root has its own staged file, a drive path and a network path alike', { skip: !isWindows }, () => {
+  const dir = fixture('lean-names');
+  const proj = join(dir, 'names.proj');
+  const props = join(root, 'src', 'LeanBin.props');
+  const content = (path, target) => `<ContentWithTargetPath Include="${path}" TargetPath="${target}" CopyToOutputDirectory="PreserveNewest" />`;
+  writeFileSync(proj, `<Project>
+  <PropertyGroup>
+    <DaorisLeanBin>true</DaorisLeanBin><DaorisLeanDryRun>true</DaorisLeanDryRun>
+    <NETCoreSdkRuntimeIdentifier>win-x64</NETCoreSdkRuntimeIdentifier><NuGetPackageRoot>C:\\pk2\\</NuGetPackageRoot>
+  </PropertyGroup>
+  <Import Project="${props}" />
+  <PropertyGroup><DaorisLeanStore>Q:\\store\\</DaorisLeanStore></PropertyGroup>
+  <ItemGroup>
+    <ReferenceCopyLocalPaths Include="C:\\share\\x.dll" DestinationSubPath="drive\\x.dll" />
+    <ReferenceCopyLocalPaths Include="\\\\C\\share\\x.dll" DestinationSubPath="unc\\x.dll" />
+    <ReferenceCopyLocalPaths Include="C:\\pk2\\id\\1.0\\lib\\net10.0\\y.dll" DestinationSubPath="y.dll" />
+    ${content('C:\\share\\x.dll', 'drive\\x.dll')}
+    ${content('\\\\C\\share\\x.dll', 'unc\\x.dll')}
+    ${content('C:\\pk2\\id\\1.0\\lib\\net10.0\\y.dll', 'y.dll')}
+  </ItemGroup>
+</Project>
+`);
+  const out = JSON.parse(execFileSync('dotnet', ['msbuild', proj, '--disable-build-servers', '-nologo', '-t:DaorisLeanStage;DaorisLeanContent',
+    '-getItem:ReferenceCopyLocalPaths,ContentWithTargetPath'], { env: environment(['OS', 'CI']), encoding: 'utf8', cwd: root })).Items;
+  const expected = { 'drive\\x.dll': 'Q:\\store\\abs\\C\\share\\x.dll', 'unc\\x.dll': 'Q:\\store\\abs\\unc\\C\\share\\x.dll',
+    'y.dll': 'Q:\\store\\pkg\\id\\1.0\\lib\\net10.0\\y.dll' };
+  const local = Object.fromEntries(out.ReferenceCopyLocalPaths.map((item) => [item.DestinationSubPath, item.FullPath]));
+  const laid = Object.fromEntries(out.ContentWithTargetPath.map((item) => [item.TargetPath, item.FullPath]));
+  assert.deepEqual(local, expected);
+  assert.deepEqual(laid, expected);
+});
 
 // A staged package file must not be listed twice by the SDK's publish (NETSDK1152): the plain publish of the host succeeds.
 test('the host publishes under the lean build, each SQLite file once', { skip: !isWindows }, () => {
