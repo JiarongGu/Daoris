@@ -27,8 +27,8 @@ at the review limit is blocked, never abandoned. The cheap goal check, which not
 
 Why this scope: items 1, 4, 5, 8 and 22 are places where a run in notes 52 and 55 waited for a person, and the
 board did not always say why (for item 1 the console refused with `repositoryFolder is read only in Settings`, which
-named the refusal but gave no way on). Item 7 refused a pause twice in the first run. Items 15 and 18 stopped nothing (copies were
-removed by hand after a quit, and Delivery ran each broken launch again), but their rates are what sustained use
+named the refusal but gave no way on). Item 7 refused a pause twice in the first run. Item 18 stopped nothing (Delivery ran each broken launch again). Item 15 stopped nothing in the earlier runs (copies were
+removed by hand after a quit), but in S4's first run unreturned copies filled the disk budget and every new copy was refused; its fix is in Copies. Their rates are what sustained use
 measures, so S4 watches them. The items left out have these homes: 2, 10, 12 and 17 are done, 19 is done in this
 repository's role text and S10's for the rest, 11 and 21 are done and proved in the first run of S4's build that shows them, 16 is done in code and its proof is the dated list's, 3 is S5's, 6
 is S6's or S7's, 9 is S5's or S6's, 13 is S9's or S10's, 14 is S11b's, and 20 is S8's.
@@ -64,7 +64,9 @@ Three items are watched in the runs, not built as pieces, and each piece's run c
   in the first run. In the third round a first pause was refused because set-up retries moved the revision, which is
   related, not the same; the bound (C) lessens it. It is fixed if it recurs in S4's runs.
 - **Item 15, copies left at quit.** Fourteen and ten copies were left in the finish and third round, and removed by
-  hand. It is fixed if it recurs in S4's runs.
+  hand. It recurred in S4's first run, and the Copies fix is its fix (note 55, item 15): a consumer's copy is returned
+  whole, and a task's copy no longer holds back what Copies brought. A run that quits the host mid-build still has to
+  show it.
 - **Item 18, broken reader launches.** Each one's last lines and its exit code are recorded. The cause is looked into
   the first time it is met in S4. Four of ten in the finish, one of five in the third round.
 
