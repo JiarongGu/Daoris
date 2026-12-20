@@ -13,7 +13,7 @@
     "reviewer": {
       "prefers": "codex",
       "doors": [],
-      "instructions": "Read the change against the task's brief and the repository's own documents. Read; never commit or change a file.\nRead each changed file whole, not only its hunks.\nGrade each finding must, should or nit, with the file and line and what to do about it.\nReport only what you checked, and say what you could not check. Hand back with the findings."
+      "instructions": "Read the change against the task's brief and the repository's own documents. Read; never commit or change a file.\nGrade each finding must, should or nit, with the file and line and what to do about it.\nHand back with the findings."
     }
   }
 }

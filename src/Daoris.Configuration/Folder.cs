@@ -238,6 +238,11 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
         return changed.Count > 0;
     }
 
+    /// <summary>`config.changed@1` told with the starter cause alone, no file in force changed by it: the copy of the templates a reload's cause may not carry,
+    /// or the templates a want of a ready account left out.</summary>
+    public Task TellStarterAsync(string cause) =>
+        TellAsync(ConfigurationService.Changed, $$""","cause":{{cause}},"changed":{},"switchFailures":{{JsonSerializer.Serialize(failures, Given.Wire)}}""", false);
+
     async Task TellAsync(string kind, string more, bool includeGrants = true)
     {
         var telling = Hashed;

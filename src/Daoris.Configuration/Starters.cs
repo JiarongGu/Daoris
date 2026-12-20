@@ -20,16 +20,18 @@ static class Starters
     public static bool Needed(IReadOnlyList<SettingsFile> files, Place place) =>
         place.Chain(files).All(f => f.Refusal is null && (f.Grants || f.Roles.Count == 0));
 
-    /// <summary>The machine file's text with the templates copied into it, and the names copied; none where no account is ready or the file is not there to
-    /// write into. A template's cast is the first ready account of the maker it prefers, else the first ready one, so none is made up. The doors a template
+    /// <summary>The machine file's text with the templates copied into it, and the names copied; no text where no account is ready (the templates then left out, named as unfilled), and none where the file is not there to
+    /// write into or already declares roles. A template's cast is the first ready account of the maker it prefers, else the first ready one, so none is made up. The doors a template
     /// holds are declared beside it, from Work's own declarations, and refused by default so no other role gains them.</summary>
-    public static (string Text, string[] Copied)? Copy(IReadOnlyList<SettingsFile> files, Place place, byte[]? disk)
+    public static (string? Text, string[] Copied, string[] Unfilled)? Copy(IReadOnlyList<SettingsFile> files, Place place, byte[]? disk)
     {
         if (disk is null || files.FirstOrDefault(f => f.Scope == Scope.Machine && !f.Grants) is not { } machine) return null;
+        // The disk can be ahead of what is in force (an edit not read yet, a read that failed): roles already there are the person's, and are not replaced.
+        if (JsonNode.Parse(SettingsFile.Content(disk)) is not JsonObject root || root["roles"] is JsonObject { Count: > 0 }) return null;
         var plain = Profile.Resolve(files, place, null, new Cast());
         var ready = machine.Accounts.SelectMany(p => p.Value.Where(a => a.Enabled && machine.Catalog?.Check(p.Key, plain.Effective(a), null)?.Refusal is null)
             .Select(a => (Provider: p.Key, Account: a.Name))).ToList();
-        if (ready.Count == 0 || JsonNode.Parse(SettingsFile.Content(disk)) is not JsonObject root) return null;
+        if (ready.Count == 0) return (null, [], [.. Templates.Select(t => t.Key)]);
         var (roles, doors, refused) = (new JsonObject(), Within(root, "doors"), Within(Within(root, "defaults"), "doors"));
         foreach (var (name, template) in Templates)
         {
@@ -48,7 +50,7 @@ static class Starters
             roles[name] = role;
         }
         root["roles"] = roles;
-        return (SettingsEditor.Format(root), [.. Templates.Select(t => t.Key)]);
+        return (SettingsEditor.Format(root), [.. Templates.Select(t => t.Key)], []);
     }
 
     static JsonObject Within(JsonObject parent, string key) => parent[key] as JsonObject ?? (JsonObject)(parent[key] = new JsonObject());

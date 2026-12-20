@@ -79,6 +79,9 @@ public sealed class ConfigurationService
     /// <summary>The cause of a write or a grant whose reload could not read, kept for the next reload that brings a change into force.</summary>
     string? kept;
 
+    /// <summary>Whether the record already says the starter templates could not be copied for want of a ready account: said once, not on each prepare.</summary>
+    bool unfilledTold;
+
     const string Edited = """{"is":"edit"}""";
 
     ConfigurationService(Handle handle, TimeSpan duration, TimeProvider clock, ILease lease, FolderWatch watch, Folder settings, Sessions sessions)
@@ -225,8 +228,12 @@ public sealed class ConfigurationService
     /// <summary>Whether a prepare comes where no settings declare a role (note 56 G). A request that names no place is not one: its prepare is refused as it is.</summary>
     bool WantsStarters(Message m)
     {
+        // The files in force are enumerated only under the state a reload applies under. Where it is held, the editor decides: it serves the prepare as it
+        // is where nothing is needed, and the loop is not held up behind a reload.
+        if (!state.Wait(0)) return true;
         try { return Starters.Needed(settings.Files, Sessions.Where(m).Place); }
         catch (ArgumentException) { return false; }
+        finally { state.Release(); }
     }
 
     /// <summary>A prepare where no settings declare a role: the starter templates copied into the machine file first, by the one writer, as a write is, then
@@ -249,10 +256,23 @@ public sealed class ConfigurationService
         var name = Scope.Machine.File(false);
         var disk = await settings.OnDiskAsync(name).ConfigureAwait(false);
         if (!Starters.Needed(settings.Files, Sessions.Where(m).Place) || Starters.Copy(settings.Files, Sessions.Where(m).Place, disk) is not { } copy) return;
+        if (copy.Text is null)
+        {
+            // No cast can be filled: said once, since the need stays while no account is ready; the role is refused as before.
+            if (unfilledTold) return;
+            unfilledTold = true;
+            await settings.TellStarterAsync(JsonSerializer.Serialize(new { @is = "starter", templates = copy.Copied, unfilled = copy.Unfilled, file = name,
+                reason = "no ready account is signed in to cast the templates from" })).ConfigureAwait(false);
+            return;
+        }
+        unfilledTold = false;
         var (file, text) = SettingsFile.Replacing(settings.Services, copy.Text, name, Hashes.Of(disk!), disk);
         await settings.ExtendAsync(file, settings.Files.Where(f => f.Name != name && f.Scope.Depth <= file.Scope.Depth), closing.Token).ConfigureAwait(false);
         await settings.WriteAsync(name, text).ConfigureAwait(false);
-        await ReloadAsync(JsonSerializer.Serialize(new { @is = "starter", templates = copy.Copied, file = name })).ConfigureAwait(false);
+        var cause = JsonSerializer.Serialize(new { @is = "starter", templates = copy.Copied, unfilled = copy.Unfilled, file = name });
+        var held = kept is not null;
+        // An earlier write's or grant's cause kept after a failed read is told with the next change in force; the copy is then told by its own record too.
+        if (await ReloadAsync(cause).ConfigureAwait(false) && held) await settings.TellStarterAsync(cause).ConfigureAwait(false);
     }
 
     Task ServeAsync(Read read) => !read.Request ? handle.Acknowledge(read.Receipt)
@@ -462,7 +482,7 @@ public sealed class ConfigurationService
     static async Task Then(Task<Func<Task>> asked) => await (await asked.ConfigureAwait(false))().ConfigureAwait(false);
 
     /// <summary>The settings read again; the queues new since the last read declared; each live session resolved again from them where they changed since
-    /// it was; and, where what is in force differs from what was last told, `config.changed@1` told last, with its cause (an edit on disk, a write and its
+    /// it was; and, where what is in force differs from what was last told, `config.changed@1` told last, with its cause (an edit on disk, a starter copy, a write and its
     /// sender, or a grant and its ask). A read the platform refuses (a file an editor holds while it saves) changes nothing and is told `config.rejected@1`,
     /// its subject the folder, its text the sentence: the watch reports the save's end, which reads again. A write's or a grant's cause is then kept, and the next reload that brings a change
     /// into force is told with it. Whether it read.</summary>
