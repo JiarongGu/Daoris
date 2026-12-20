@@ -78,6 +78,10 @@ const windowsSources = new Map([
   ["plugins", /^src\/Daoris\.Plugins\//i],
 ]);
 
+const leanProjects = ["src/Daoris.Kernel/Daoris.Kernel.csproj", "src/Daoris.Capture/Daoris.Capture.csproj",
+  "src/Daoris.Desktop/Daoris.Desktop.csproj", "tests/Daoris.Kernel.Tests/Daoris.Kernel.Tests.csproj",
+  "tests/Daoris.Desktop.Tests/Daoris.Desktop.Tests.csproj"];
+
 export function selection(options: Options, projects: string[], changed: string[] | null, inputsOf: (project: string) => string[]) {
   const changes = changed?.map((file) => ({ file, key: pathKey(file) }));
   const common = changes?.find(({ key }) => shared.has(key) || sharedPattern.test(key))?.file;
@@ -104,7 +108,8 @@ export function selection(options: Options, projects: string[], changed: string[
   return {
     projects: projects.filter((p) => endsWith(p, ".Tests.csproj")).map((p) => choose(p, () => inputsOf(p))),
     page: choose("page-tests", () => ["src/Daoris.Page/", "tools/timed.mjs", ...(generator ? inputsOf(generator) : [])]),
-    kit: choose("kit-tests", () => ["tools/"]),
+    // The lean suite (tools/rebuild/lean-bin.test.mjs) evaluates and builds these projects, so a change to one is a change to it.
+    kit: choose("kit-tests", () => ["tools/", ...leanProjects]),
   };
 }
 
