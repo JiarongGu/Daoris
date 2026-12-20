@@ -250,9 +250,9 @@ and a run's press count is the console's reading, not a list kept by hand.
 
 **A step-in is a change to a task that carries a seat.** Only a root window-service request names a seat
 ([`Services.Seat`](../../src/Daoris.Configuration/Services.cs)), so a session's or a service's change never carries one.
-The facts that are a person's press, by the verb they read as: open (also a retrospective: its source is the request,
-and a split child opened by the person is `split`), claim (the staffing fact), note, pause, resume, stop, redirect,
-land (the checking fact), abandon, wait. A claim's staffing fact now carries the seat as the others do
+The facts that are a person's press, by the verb they read as: open, retrospective (an open whose source is a settled
+task; its cause is the request too), split (a child the person opened), claim (the staffing fact), note, pause, resume,
+stop, redirect, land (the checking fact), abandon, wait. A claim's staffing fact now carries the seat as the others do
 (the record is version 33; a home from an earlier build is purged, D2). The started fact that answers a claim carries it
 too and is not counted: it is the same press. A press that changes nothing leaves no fact and no entry.
 

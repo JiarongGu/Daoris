@@ -95,6 +95,10 @@ inside Daoris, which waits on that maker's account.
 
 ## Step-ins
 
+This count and the two after it were kept by hand from the console's lines. From [note 56](56-sustained-use.md#l-the-count-as-a-reading-piece-10)'s
+piece 10 the presses that changed a task are read from Records by seat, verb and cause. The tables of causes here say
+why a press was needed (a defect met), which the record does not hold; the record's causes say what the board showed.
+
 All 50 lines came through the console seat from the stand-in. The record stamps the console's words "Console", and the
 pause and resume notes read so. Nothing came through the desktop seat, and no agent pressed.
 

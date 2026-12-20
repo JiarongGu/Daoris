@@ -38,7 +38,7 @@ that every step is built. [The document router](docs/README.md) names the contra
 | 3. Agents assure the quality | Delivery proves each requirement, returns findings for a fix and lands by content proof. A reading avoids the author's maker first, then the earlier reader's, and records a fall-back when it shares either or an avoided maker cannot be named; only the stub has had a second maker so far | [S3](#s3-daoris-carries-one-piece-of-its-own-work), then [S5](#s5-what-a-role-starts-from-and-the-reviewers-ground) |
 | 4. Makers complement | Two drivers pass one contract. A session moves between them at a limit, so far against scripted makers only | S1's other-maker half ([dated](#the-dated-list)), S5 |
 | 5. Agents are raised | Nothing is kept for an agent beyond the record and the documents. The retrospective exists and has not run on real work | S5's sources, then [S9](#s9-books-and-pulling-an-agent-back) |
-| 6. The least input | The only question to the person is a permission card, and its "always" is the only answer kept. Step-ins are counted by hand | [S3](#s3-daoris-carries-one-piece-of-its-own-work), then [S7](#s7-the-persons-side) |
+| 6. The least input | The only question to the person is a permission card, and its "always" is the only answer kept. Step-ins are counted by hand until S4's piece 10, then read from Records | [S3](#s3-daoris-carries-one-piece-of-its-own-work), then [S7](#s7-the-persons-side) |
 | 7. Safety, and the rest | The gate judges every act by the person's cells and keeps its history. Each maker is launched held tighter than direct use: Claude Code without the person's setting sources, Codex refused when the person's home holds an allow rule | S5, then [S10](#s10-the-drivers-second-pass) |
 | 8. Steady for a long time | Admission by measured load, recovery from the record, a move at a provider's limit. A restart fails the leased sessions, which are the ones Work starts | S4, S7, [S8](#s8-the-watch) |
 | 9. Pulled back | A session can be stopped and redirected. Nothing shows what shaped an agent or lets a line of it be struck | [S2](#s2-the-documents-tell-the-truth)'s marks of whose each line is, then S9 |
@@ -275,8 +275,10 @@ On or after 2026-12-24, when a second maker has room:
 ## Measures
 
 - **Step-ins per wish**, the purpose's own measure (goal 6): every time the person, or a stand-in for them, had to act,
-  by seat and by cause. From S3 the seat is recorded on each press and the cause is kept by hand; from S4 both are a
-  reading in Records.
+  by seat and by cause. From S3 the seat is recorded on each press; from S4's piece 10 both the seat and the cause are
+  a reading in Records (the record door's kind `stepIns`, [note 56](docs/rebuild/56-sustained-use.md#l-the-count-as-a-reading-piece-10)).
+  The cause is what the board showed the task waiting on; a press the record can name no cause for reads `none`, and
+  the count of those is part of the measure.
 - **For each step, the run that proved it**, recorded as a tracked note.
 - **Commits to the frozen parts**, each with the failure met in real use that caused it.
 - **Lines and findings:** production and test lines against the ceilings, the old lines deleted, review findings and

@@ -7,6 +7,12 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- The count of step-ins is now a reading in Records, the `record` door's kind `stepIns`. It lists each change a
+  person's seat (the console or the window, never a session or a service) made to a task, with its seat, verb, task,
+  time and a cause read from what the board showed the task waiting on, and each page counts its entries by seat
+  and by cause. The console reads it with the `record` press on a task or on `home`. Before, the count was kept by hand
+  from the console's lines, and a claim carried no seat. Record version 33 adds the seat to a claim's staffing fact; a
+  home an earlier build wrote is purged and an older build over a purged store is not supported (D2).
 - Builders are now told, after their last code commit, to run `node tools/size-census.ts` and set every ceiling it
   marks OVER at the measured numbers, each ratio rounded up, in a commit of its own. In S4's first run, eight of the
   other maker's fourteen failing readings had a ceiling must: a ratio rounded down, or ceilings set before a later

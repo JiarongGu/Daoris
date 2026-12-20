@@ -18,7 +18,9 @@ before it starts on a home holding real work, write the step-in count and the bo
   envelope with the first send's seat and rejoins it, and the record keeps the seat the first send came through.
 - **What it writes as an author.** [`Services.Seat`](../../src/Daoris.Configuration/Services.cs) reads the seat of a
   root window-service request alone; any other sender's attribute, or a value naming no seat, gives none. Beside the
-  `person` stamp, an answer's `config.answer@1` carries the seat, a Work fact carries it beside `author`, and a note, a
+  `person` stamp, an answer's `config.answer@1` carries the seat, a Work fact carries it beside `author` (a claim's
+  staffing fact too, from record version 33, so the count of step-ins by seat and by cause is a reading of Records,
+  [note 56](56-sustained-use.md#l-the-count-as-a-reading-piece-10)), and a note, a
   redirection, a Map correction and a say's message entry keep it in their body.
 - **What Views shows.** The label follows the seat an entry recorded, not the seat now viewing it: root's words from the
   desktop read as "You", and from the console as "Console" at either seat. "Console" is the smallest true thing, since
