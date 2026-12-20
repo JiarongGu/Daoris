@@ -131,12 +131,12 @@ static class CheckoutFiles
             "--directory", "--no-empty-directory")).Split('\0', StringSplitOptions.RemoveEmptyEntries);
 
     // What Copies itself carried in or the declared set-up made is not the writer's work.
-    static bool Brought(string[] brought, string path) =>
+    static bool IsBrought(string[] brought, string path) =>
         brought.Any(b => b == path || b.EndsWith('/') && path.StartsWith(b, StringComparison.Ordinal));
 
     public static async Task<string[]> AtRiskAsync(Programs programs, CopyLease copy, string[] brought, CancellationToken ct)
     {
-        var paths = (await IgnoredAsync(programs, copy, ct)).Where(p => !Brought(brought, p)).ToArray();
+        var paths = (await IgnoredAsync(programs, copy, ct)).Where(p => !IsBrought(brought, p)).ToArray();
         if (paths.Length == 0) return [];
         using var source = await programs.OpenAsync(copy.Repository, ct);
         using var work = await programs.OpenAsync(copy.Path, ct);
@@ -154,7 +154,7 @@ static class CheckoutFiles
                 if (file is { Folder: true })
                 {
                     foreach (var (child, entry) in await work.ListAsync(path))
-                        if (!entry.Link && !Brought(brought, entry.Folder ? child + "/" : child))
+                        if (!entry.Link && !IsBrought(brought, entry.Folder ? child + "/" : child))
                             pending.Push(entry.Folder ? child + "/" : child);
                     continue;
                 }
