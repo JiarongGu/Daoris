@@ -303,7 +303,7 @@ including uncertain comparisons, except the files Copies carried in and the igno
 the declared set-up left. Record them by exact path as the copy's `Brought` when it is
 handed out, so a writer's file beside one in an ignored folder still counts; a folder past
 `Brought`'s own listing limit of 5000 files stays one entry, so a writer's later file there
-is not counted; the limit bounds the folders' entries, not the single files. A copy that
+is not counted; the limit is each folder's own, never shared among them or with single files. A copy that
 fails before it is held is returned whole like a consumer's, because it is cleaned before
 it is marked task-owned and no writer has had it. A consumer's copy (a check,
 a reading, a proof) is returned whole with its ignored files, even a repository inside its

@@ -162,8 +162,8 @@ What the product could not do:
     and relied on the checks' line. As in note 52, no reader ran the tests, the build or git in the proof.
 15. **Return its copies when the host quits.** The copies stayed behind after the hosts quit and were removed by
     hand. S4's first run showed the cause: Delivery's check and reading copies were never returned, because the save
-    refused a checkout holding ignored files at risk (the declared set-up's build output, which no comparison with the
-    main checkout clears) and each cleanup ended with "Ignored files outside the save" pending. After about an hour
+    refused a checkout holding ignored files at risk (the declared set-up's build output, which the comparison with the
+    main checkout does not clear unless a file is byte-identical, small and plain) and each cleanup ended with "Ignored files outside the save" pending. After about an hour
     21 copies held 11.9 GB against the 10 GB budget, and every new copy was refused. Fixed in Copies: a consumer's
     copy is returned whole, ignored files included, and a task's copy no longer counts the ignored files the set-up
     made or what Copies carried in (record version 32; a home from an earlier build is purged, D2). Remaining case:

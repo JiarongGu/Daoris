@@ -83,12 +83,11 @@ static class CheckoutFiles
     {
         var brought = new SortedSet<string>(carried, StringComparer.Ordinal);
         using var work = await programs.OpenAsync(copy.Path, ct);
-        var room = BroughtListing;
         foreach (var entry in await IgnoredAsync(programs, copy, ct))
         {
-            var listed = entry.EndsWith('/') ? await FilesUnder(work, entry[..^1], room, ct) : [entry];
+            var listed = entry.EndsWith('/') ? await FilesUnder(work, entry[..^1], BroughtListing, ct) : [entry];
             if (listed is null) brought.Add(entry);
-            else { room -= listed.Count; brought.UnionWith(listed); }
+            else brought.UnionWith(listed);
         }
         return [.. brought];
     }
