@@ -20,6 +20,9 @@ public sealed partial class WorkService
     public const string Submission = "To submit, commit in this checkout, then call hand_back with a short summary. "
         + "hand_back ends this session and submits the branch for checks. Nothing is submitted until you call it.";
 
+    public const string PlainSubmission = "When the result is ready, call hand_back with the result itself as its text. "
+        + "An agent of another maker reads it against the request before it reaches the person. Send nothing outside this room.";
+
     void BeginClaim(string id, Read read)
     {
         var claim = claims[id] = new(read);
@@ -47,9 +50,10 @@ public sealed partial class WorkService
     Message StartRequest(BoardItem task, Call call)
     {
         var copy = dispatch[task.Id].Copy!;
-        var attrs = Attrs.None.With("role", task.Role).With("folder", copy.Path)
-            .With("repository", task.Repository).With("lease", copy.Id);
+        var attrs = Attrs.None.With("role", task.Role).With("folder", copy.Path).With("lease", copy.Id);
         if (task.Workspace is not null) attrs = attrs.With("workspace", task.Workspace);
+        if (task.Plain) return new(Start, task.Id) { Re = task.Claim, Body = call.Text + "\n\n" + PlainSubmission, Attrs = attrs };
+        attrs = attrs.With("repository", task.Repository);
         if (task.Retrospective is not null)
             attrs = attrs.With("readOnly", "true").With("readerDoors", Value.List([Records.RecordService.Name, "status"]));
         var brief = call.Text + "\n\n" + Delivery.Submission.Dependencies(task.Coverage, task.Affected)

@@ -41,7 +41,7 @@ public sealed partial class WorkService
                     Session = start.Session;
                     if (!start.ReadOnly || start.Parent is not null || start.Role != Request.Check.Role ||
                         !start.Avoid.SequenceEqual(Request.Avoid) ||
-                        start.Folder != Request.Copy.Path || start.Place.Repository != Task.Repository ||
+                        start.Folder != Request.Copy.Path || (start.Place.Repository ?? "") != Task.Repository ||
                         start.Place.Workspace != Task.Workspace || start.Brief != Request.Brief ||
                         Session == Builder) failure = "Wrong reader or proof.";
                     break;
@@ -79,13 +79,15 @@ public sealed partial class WorkService
                 if (!replay) pending.Add(ReadAsync(seat));
                 return true;
             case DeliveryService.ReadBack:
-                if (readings.Remove(m.Text!, out var done))
+                if (readings.TryGetValue(m.Text!, out var done) && done.Claim == m.Re)
                 {
+                    readings.Remove(m.Text!);
                     if (done.Session is not null) sessions.Remove(done.Session);
                     done.Stop.Dispose();
                     done.HandedBack.Dispose();
                 }
-                return true;
+                // Plain work's verdict is a board fact; a project's is Delivery's.
+                return !board[m.Subject].Plain;
             case ReadRetry:
                 if (replay && readings.TryGetValue(m.Text!, out var retry))
                 {
@@ -100,6 +102,8 @@ public sealed partial class WorkService
             case Requested:
                 var start = (SessionFact.Requested)SessionFact.Read(m);
                 if (start.Lease is null || !readings.TryGetValue(start.Lease, out var assigned)) return false;
+                // Plain work's writer and reader share its room; only a read-only start is the reader.
+                if (assigned.Task.Plain && !start.ReadOnly) return false;
                 sessions[start.Session] = assigned;
                 assigned.Observe(start);
                 return true;
@@ -113,6 +117,21 @@ public sealed partial class WorkService
         }
     }
 
+    // Plain work's reader gets the request and the result, never the writer's process or its account of itself.
+    void Seat(BoardItem task, bool replay)
+    {
+        var copy = dispatch[task.Id].Copy!;
+        var brief = "Read the result below against the request and the changes the person made, oldest first; the last change wins."
+            + "\nCall hand_back with result set to JSON text containing verdict (\"pass\" or \"fix\") and findings"
+            + " (a string, required and nonblank for a fix). Do not change files and send nothing outside this room."
+            + "\n\nRequest:\n" + StartBrief(task) + "\n\nResult:\n" + task.Draft!.Text;
+        var seat = readings[copy.Id] = new(task, task.Claim, new(new("plain", null, 0, task.Role), copy, brief,
+            [task.Draft.Writer], writes.Clock.GetUtcNow() + ReaderTime), task.Draft.Writer);
+        if (!replay) pending.Add(ReadAsync(seat));
+    }
+
+    static readonly TimeSpan ReaderTime = TimeSpan.FromHours(1);
+
     async Task ReadAsync(Reading seat)
     {
         var request = seat.Request;
@@ -124,7 +143,8 @@ public sealed partial class WorkService
         var session = seat.Session;
         var reason = "The reader did not hand back a verdict.";
         var start = Attrs.None.With("role", request.Check.Role!).With("folder", request.Copy.Path).With("lease", seat.Id)
-            .With("repository", task.Repository).With("readOnly", "true").With("onLimit", Value.List(["stop"]));
+            .With("readOnly", "true").With("onLimit", Value.List(["stop"]));
+        if (!task.Plain) start = start.With("repository", task.Repository);
         if (task.Workspace is not null) start = start.With("workspace", task.Workspace);
         if (request.Avoid.Count > 0) start = start.With("avoid", Value.List(request.Avoid));
         ReadReport report;
@@ -172,7 +192,7 @@ public sealed partial class WorkService
                 {
                     var answer = await Handle.CallAsync(message with
                     {
-                        Request = true, Key = $"reading/{seat.Id}/{message.Kind}/{attempt}", Deadline = writes.Deadline,
+                        Request = true, Key = $"reading/{seat.Id}/{seat.Claim}/{message.Kind}/{attempt}", Deadline = writes.Deadline,
                     }, cancel: token);
                     answer.Attachment?.Dispose();
                     if (answer.Reply?.Message is { } reply && (stopping

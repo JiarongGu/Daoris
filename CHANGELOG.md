@@ -7,6 +7,16 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- Work needs no repository. A task opened without one is plain work: the request staffs it at once (no claim press)
+  in a room of its own, the writer gets the person's words and materials as given with the redirections in order, and
+  its hand_back result is the draft. Work then seats one reader, read-only and avoiding the writer's session, that sees
+  the request, the changes and the draft, never the writer's notes. The verdict binds to the claim it read: a redirect
+  while reading stops the reader, restarts the writer with the change, and the old reader's late verdict passes
+  nothing. A pass returns the result to the person (`draft` on the task: text, writer, reader, verdict and how many of
+  the person's changes it answered); anything else waits on the person with the findings. Project work's reading took
+  the task's first brief alone and lost every redirection; it now takes the start brief. A reading's call key carries
+  its claim, so a second reading in the same copy is no longer answered with the first one's session.
+
 - A copy Daoris built can be removed by a plain `git worktree remove`, and the host publishes under the lean build. The
   build staged a package file from another volume under its whole source path, up to 175 characters from the tree root,
   so inside a copy paths passed 260 (nine copies needed long-path deletes); it now stages by the path relative to the

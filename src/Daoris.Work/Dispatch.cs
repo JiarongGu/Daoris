@@ -86,10 +86,11 @@ public sealed partial class WorkService
             }
             return change.Kind switch
             {
-                Staffing => new(Copy, Copy is null, change.Text is "fix" or "retrospective" or "proposal" or "resume" or "redirect")
+                Staffing => new(Copy, Copy is null, change.Text is "open" or "fix" or "retrospective" or "proposal" or "resume" or "redirect")
                     { Owed = [Copy is null ? new(seq, CopiesService.Take) : StartCall()] },
                 Copied => this with { Copy = JsonSerializer.Deserialize<CopyLease>(change.Body, Wire), Owed = [StartCall()] },
-                Checking => new(Copy, Builder: change.Body) { Owed = [new(seq, DeliveryService.Prove)] },
+                // Plain work is read by Work's own reading seat, never proved.
+                Checking => new(Copy, Builder: change.Body) { Owed = task.Plain ? [] : [new(seq, DeliveryService.Prove)] },
                 DeliveryService.Finished => this with { Verdict = seq, Owed = [] },
                 Returning => new(Copy) { Owed = [new(seq, CopiesService.Return)] },
                 Returned => new(),

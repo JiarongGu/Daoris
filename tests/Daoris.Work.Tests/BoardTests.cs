@@ -1964,4 +1964,93 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Equal(1, page.GetProperty("counts").GetProperty("total").GetInt32());
         Assert.False(page.GetProperty("entries")[0].TryGetProperty("counted", out _));
     }
+
+    // A piece of work with no repository: the person's words and materials, one writer, one reader of another maker, the result back.
+    const string Words = "帮我把这三条活动记录整理成一份周末读书会的通知。只给我看草稿。\n\n材料：\n1. 周六下午两点，一楼小厅。\n2. 搬到三楼阅览室。";
+    const string Change = "推迟半小时。改成两句话的群公告，别把内部记录写进去。";
+    const string Notice = "周六下午两点半，欢迎来三楼阅览室参加读书会。请带一本读过的书，或带一份手写摘录来分享。";
+
+    async Task<string> OpenWork() =>
+        (await Ask("open", new { title = "读书会通知", brief = Words, role = "writer" }, seat: "desktop")).GetProperty("id").GetString()!;
+
+    async Task<Read> Room()
+    {
+        var take = await Take(copies, CopiesService.Take);
+        var request = JsonSerializer.Deserialize<CopyRequest>(take.Message.Message.Body, Wire)!;
+        Assert.Equal("", request.Repository);
+        var copy = new CopyLease("room", "", request.Task, "/agent-home/copies/room", null, "", "");
+        await Answer(copies, take, new("copies.done@1", request.Task) { Body = JsonSerializer.Serialize(copy, Wire) });
+        return await Take(runtime, Start);
+    }
+
+    async Task<string> Begin(Read start, string session, bool reader = false)
+    {
+        var m = start.Message.Message;
+        Assert.Equal(reader ? "true" : null, (m.Attrs["readOnly"] as Value.Text)?.V);
+        Assert.Null(m.Attrs["repository"]);
+        Assert.Equal(("/agent-home/copies/room", "room"), ((m.Attrs["folder"] as Value.Text)?.V, (m.Attrs["lease"] as Value.Text)?.V));
+        var avoid = m.Attrs["avoid"] is Value.Texts texts ? texts.V : [];
+        await runtime.SendAdmittedAsync(new SessionFact.Requested(session, (m.Attrs["role"] as Value.Text)!.V, new(), "/agent-home/copies/room",
+            m.Body, null) { Lease = "room", ReadOnly = reader, Avoid = avoid }.ToMessage());
+        await Answer(runtime, start, new(Started, session) { Attrs = Attrs.None.With("session", session) });
+        return m.Body;
+    }
+
+    static (string?, string?) Held(JsonElement task) => (task.GetProperty("status").GetString(), task.GetProperty("holder").GetString());
+
+    async Task<string> Drafted(string writer, string text, string reader)
+    {
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(writer, text).ToMessage());
+        var read = await Take(runtime, Start);
+        Assert.Equal([writer], ((Value.Texts)read.Message.Message.Attrs["avoid"]!).V.ToArray());
+        var asked = await Begin(read, reader, reader: true);
+        Assert.Contains(Words, asked);
+        Assert.Contains(text, asked);
+        return asked;
+    }
+
+    [Fact]
+    public async Task Plain_work_goes_from_the_person_s_words_to_a_writer_and_another_reader_and_a_late_verdict_cannot_pass_a_changed_request()
+    {
+        var task = await OpenWork();
+        // No claim press: opening is the request.
+        var brief = await Begin(await Room(), "w1");
+        Assert.StartsWith(Words, brief);
+        Assert.DoesNotContain("commit", brief, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(("working", "w1"), Held(await Ask("status", new { task })));
+        await Drafted("w1", "周六下午两点，三楼阅览室。", "r1");
+        var checking = await Ask("status", new { task });
+        Assert.Equal("checking", checking.GetProperty("status").GetString());
+        Assert.Equal("w1", checking.GetProperty("draft").GetProperty("writer").GetString());
+
+        // The person changes their mind while the old draft is being read.
+        await Ask("redirect", new { task, text = Change }, seat: "desktop");
+        // The reader is stopped and the writer restarted in either order.
+        Read[] both = [(await runtime.ReadAsync(until))!, (await runtime.ReadAsync(until))!];
+        var stop = both.Single(r => r.Message.Message.Kind == Stop);
+        Assert.Equal("r1", stop.Message.Message.Subject);
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("r1", """{"verdict":"pass","findings":""}""").ToMessage());
+        await Answer(runtime, stop, new(CarriedOut, "r1"));
+        var again = await Begin(both.Single(r => r.Message.Message.Kind == Start), "w2");
+        Assert.Contains(Words, again);
+        Assert.Contains(Change, again);
+        var redone = await Ask("status", new { task });
+        Assert.Equal(("working", "w2"), Held(redone));
+        Assert.False(redone.TryGetProperty("draft", out var stale) && stale.ValueKind != JsonValueKind.Null);
+
+        var reading = await Drafted("w2", Notice, "r2");
+        Assert.Contains(Change, reading);
+        Assert.DoesNotContain("两点，三楼", reading);
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("r2", """{"verdict":"pass","findings":"清楚，无内部记录。"}""").ToMessage());
+        var giveBack = await Take(copies, CopiesService.Return);
+        await Answer(copies, giveBack, new("copies.done@1", "room"));
+
+        var done = await Ask("status", new { task });
+        Assert.Equal("done", done.GetProperty("status").GetString());
+        var draft = done.GetProperty("draft");
+        Assert.Equal((Notice, "w2", "r2", "pass", 1), (draft.GetProperty("text").GetString(), draft.GetProperty("writer").GetString(),
+            draft.GetProperty("reader").GetString(), draft.GetProperty("verdict").GetString(), draft.GetProperty("changes").GetInt32()));
+        Assert.Equal(Words, done.GetProperty("brief").GetString());
+        Assert.Equal(4, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
+    }
 }

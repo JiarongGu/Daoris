@@ -45,7 +45,7 @@ public sealed partial class DeliveryService
         return (brief, Digest(JsonSerializer.Serialize(new { brief, avoid, candidate.Checks }, Wire)));
     }
 
-    static (string Verdict, string Findings)? VerdictOf(string? text)
+    public static (string Verdict, string Findings)? VerdictOf(string? text)
     {
         if (text is null) return null;
         try

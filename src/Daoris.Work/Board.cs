@@ -18,6 +18,15 @@ public sealed record Note(string Author, string Text, string? Action = null, str
 public sealed record TaskPin(long Seq, string Commit, string Tree, string Head, bool Merged, string? Command, string? Hold);
 public sealed record FixAttempt(TaskPin Before, IReadOnlyList<Check> Checks, string? Session = null, TaskPin? Submitted = null);
 
+/// <summary>Plain work's result as one reader read it: the writer's hand_back text, the person's changes in effect when it
+/// was written, and the reader's verdict. A verdict is folded only for the claim it read.</summary>
+public sealed record Draft(string Text, string Writer, int Changes)
+{
+    public string? Reader { get; internal init; }
+    public string? Verdict { get; internal init; }
+    public string? Findings { get; internal init; }
+}
+
 public sealed record BoardItem(string Repository, string Folder, string Branch, string Title, string Brief, string Role,
     string? Workspace = null, string? Parent = null, string? After = null, RecordQuery? Retrospective = null)
 {
@@ -27,6 +36,9 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
     internal string? RetryReason { get; init; }
     internal bool Settling { get; init; }
     public string DisplayState => Paused ? "paused" : Status;
+    /// <summary>Work with no repository: no registration, copy history or checks, only a room, a writer and a reader.</summary>
+    internal bool Plain => Repository.Length == 0;
+    public Draft? Draft { get; internal init; }
     internal bool Editable => !Paused && Status is "ready" or "working";
     internal bool Claimable => !Paused && !Settling && Status is "ready" or "readyToLand" or "person";
     internal bool Accepts(string action) => !Settled && ReturnTo is null && action switch
@@ -65,7 +77,7 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
 public sealed partial class Board
 {
     public static IReadOnlySet<string> Watched { get; } = new HashSet<string>(Transitions)
-        { DeliveryService.Pinned, DeliveryService.Checked, DeliveryService.Landing, DeliveryService.Finished };
+        { DeliveryService.ReadBack, DeliveryService.Pinned, DeliveryService.Checked, DeliveryService.Landing, DeliveryService.Finished };
     readonly Dictionary<string, BoardItem> items = [];
     public IEnumerable<BoardItem> Roots => items.Values.Where(t => t.Parent is null).OrderByDescending(t => t.Version);
     public BoardItem this[string id] => items[id];
@@ -112,6 +124,7 @@ public sealed partial class Board
             return waits.IsEmpty ? opened : opened with { Status = "waiting", WaitingFor = waits };
         }
         var task = items[id];
+        if (change.Kind == DeliveryService.ReadBack) return Judged(task, change);
         if (change.Kind is DeliveryService.Pinned or DeliveryService.Checked or DeliveryService.Landing or DeliveryService.Finished)
         {
             if (change.Re != task.Claim || task.Status != "checking" || task.Delivery is not null) return task;
@@ -168,7 +181,7 @@ public sealed partial class Board
         }
         return change.Kind switch
         {
-            Staffing => task with { Status = "staffing", Stopping = false, Claim = change.Re!.Value, RetryReason = null,
+            Staffing => task with { Status = "staffing", Draft = null, Stopping = false, Claim = change.Re!.Value, RetryReason = null,
                 Delivery = task.Delivery == "fix" ? "fix" : null,
                 Previous = task.Pin ?? task.Previous, Pin = null, Requirements = [] },
             Claimed => task with { Holder = change.Body, LastSession = change.Body, Status = "working", RetryReason = null,
@@ -177,6 +190,7 @@ public sealed partial class Board
             Woken => task with { Status = task.Holder is null ? "ready" : "working", WaitingFor = [] },
             Changed => task with { Status = change.Body, WaitingFor = [] },
             Checking => task with { Holder = null, Status = "checking", Delivery = null,
+                Draft = task.Plain ? new(change.Text!, change.Body, task.Notes.Count(n => n.Action == "redirect" && n.Author == Runtime.Protocol.RuntimeProtocol.Person)) : null,
                 Affected = ((Value.Texts)change.Attrs["affected"]!).V,
                 Coverage = JsonSerializer.Deserialize<DependencyCoverage>(((Value.Text)change.Attrs["coverage"]!).V, JsonSerializerOptions.Web),
                 Claim = change.Re ?? task.Claim, Expected = task.CanLand ? task.Commit : null, Stopping = false,
@@ -196,6 +210,22 @@ public sealed partial class Board
         };
     }
 
+    // Only the reading of the current claim decides plain work. A pass returns the result to the person; anything
+    // else waits on them with the reader's findings, never a silent retry.
+    static BoardItem Judged(BoardItem task, Message change)
+    {
+        if (!task.Plain || change.Re != task.Claim || task.Status != "checking" || task.Delivery is not null || task.Draft is null)
+            return task;
+        if (task.Stopping) return Stopped(task);
+        var report = JsonSerializer.Deserialize<ReadReport>(change.Body, JsonSerializerOptions.Web)!;
+        var verdict = DeliveryService.VerdictOf(report.Result);
+        var draft = task.Draft with { Reader = report.Session, Verdict = verdict?.Verdict, Findings = verdict?.Findings ?? report.Reason };
+        var passed = verdict?.Verdict == "pass";
+        return task with { Draft = draft, Delivery = passed ? "done" : "person",
+            Notes = passed ? task.Notes : task.Notes.Insert(0, new("service:work", verdict is { } fix
+                ? $"The reader asked for changes: {fix.Findings}" : $"The draft was not read: {report.Reason}")) };
+    }
+
     static BoardItem Stopped(BoardItem task) => task with
     {
         Delivery = "stopped",
@@ -210,7 +240,7 @@ public sealed partial class Board
         var next = After(change, version);
         // A single Resume or redirect can fund several starts. Delivery keys its jobs
         // by claim alone, so each writer needs its own staffing fact's sequence.
-        if (change is { Kind: Staffing, Text: "resume" or "redirect" }) next = next with { Claim = version };
+        if (change is { Kind: Staffing, Text: "open" or "resume" or "redirect" }) next = next with { Claim = version };
         var prior = Find(change.Subject);
         if (ReferenceEquals(next, prior)) return next;
         if (prior is null || prior.WaitingFor != next.WaitingFor || prior.Settled != next.Settled)

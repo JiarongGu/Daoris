@@ -65,8 +65,9 @@ public sealed partial class WorkService
         else if (Board.Watched.Contains(message.Kind) || DispatchFacts.Contains(message.Kind))
         {
             Fold(message, read.Message.Seq);
+            if (message.Kind == Checking && board[message.Subject] is { Plain: true } plain) Seat(plain, replay);
             if (replay) Track(message, read.Message.From);
-            else if (message.Kind == DeliveryService.Finished) inbox.Enqueue((read, message.Subject));
+            else if (message.Kind is DeliveryService.Finished or DeliveryService.ReadBack) inbox.Enqueue((read, message.Subject));
             else if (message.Kind is Staffing or Copied or Offered or Returning or Checking) inbox.Enqueue((read, null));
         }
         else if (Observe(SessionFact.Read(message), read.Pos, read.Message.Seq) is { } id && !replay)
@@ -194,6 +195,14 @@ public sealed partial class WorkService
             return;
         }
         Message change;
+        if (name == "open" && !input.TryGetProperty("repository", out _))
+        {
+            // Plain work: the request itself staffs it, in a room of its own.
+            var plain = input.Deserialize<BoardItem>(Wire)! with { Repository = "", Folder = "", Branch = "", Affected = [] };
+            var opened = new Message(Opened, id) { Body = JsonSerializer.Serialize(plain, Wire) };
+            await AnswerAsync(read, board.After(opened), opened, new(Staffing, id) { Text = "open" });
+            return;
+        }
         if (name == "open") change = Opening(id, Registered(input));
         else
         {

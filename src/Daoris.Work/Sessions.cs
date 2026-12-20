@@ -14,6 +14,7 @@ public sealed partial class WorkService
         internal string? Task;
         internal long? Deferred;
         internal bool Successful;
+        internal string? Result;
         internal Retrospective? Review;
         internal long? End;
     }
@@ -31,6 +32,9 @@ public sealed partial class WorkService
         var task = transition ? board.Fold(change, version) : board[change.Subject];
         if (change.Kind == Delivery.DeliveryService.Cancelled)
             foreach (var reader in readings.Values.Where(r => r.Claim == change.Re)) reader.Stop.Cancel();
+        // A new claim on plain work retires the reading of the old draft.
+        if (change.Kind == Staffing)
+            foreach (var reader in readings.Values.Where(r => r.Task.Id == change.Subject)) reader.Stop.Cancel();
         if (transition && task.Version != version) return;
         dispatch[task.Id] = change.Kind == Opened ? new() : dispatch[task.Id].After(task, change, version);
         if (change.Kind == Claimed)
@@ -65,6 +69,7 @@ public sealed partial class WorkService
         {
             if (family.End is not null || fact is not (SessionFact.Closed or SessionFact.Became { State: SessionState.Stopped })) return null;
             family.Successful = fact is SessionFact.Closed { Failed: null };
+            family.Result = (fact as SessionFact.Closed)?.Result;
             if (family.Review is { } review && fact is SessionFact.Closed { Failed: null } closed)
                 review.Proposal = closed.Result;
             family.End = pos;
@@ -98,6 +103,9 @@ public sealed partial class WorkService
                 else if (task.Stopping) await RecordAsync(new(Released, id));
                 else if (!family.Successful) await RecordAsync(new(Released, id) { Text = Unsubmitted });
                 else if (Unready(task, family) is { } why) await RecordAsync(new(Released, id) { Text = why });
+                else if (task.Plain) await RecordAsync(string.IsNullOrWhiteSpace(family.Result)
+                    ? new(Released, id) { Text = "The writer called hand_back without a result, so nothing was read. Staff it again." }
+                    : CheckingTask(task, family.Root) with { Text = family.Result });
                 else if (task.Retrospective is null) await RecordAsync(CheckingTask(WithDependencies(task), family.Root));
                 else await HandOffAsync(task, family.Review!.Proposal!);
                 task = board.Find(id)!;
@@ -113,6 +121,7 @@ public sealed partial class WorkService
                 "fix" => new(Staffing, id) { Re = dispatch[id].Verdict, Text = "fix" },
                 "landed" when task.Landings.FirstOrDefault()?.State == "landed" => new(Returning, id) { Body = "done" },
                 "readyToLand" or "person" => new(Changed, id) { Body = decision },
+                "done" when task.Plain => new(Returning, id) { Body = "done" },
                 "abandoned" => new(Returning, id) { Body = "abandoned" },
                 _ => new(Released, id),
             });
