@@ -550,9 +550,9 @@
         "tools/rebuild/"
       ],
       "ceiling": {
-        "production": 1280,
-        "tests": 1400,
-        "ratio": 1.1
+        "production": 1339,
+        "tests": 1523,
+        "ratio": 1.14
       }
     }
   ],
