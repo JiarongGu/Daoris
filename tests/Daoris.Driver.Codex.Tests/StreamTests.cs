@@ -357,7 +357,18 @@ public sealed class StreamTests : Rows
             var read = Codec.Read(state, raw);
             Assert.Equal(new Report.Malformed(raw), Assert.Single(read.Reports));
             Assert.Equal(state, read.State);
+            if (request) Assert.Contains("\"r1\"", Assert.Single(read.Lines));
+            else Assert.Empty(read.Lines);
         }
+    }
+
+    [Fact]
+    public void An_approval_request_in_a_read_only_launch_ends_it_even_when_the_codec_does_not_list_it()
+    {
+        var launch = Launch.For(Start with { ReadOnly = true }, Launching.Environment);
+        var ready = Reply(Thread(Checked(launch: launch), policy: "never"), new { data = Array.Empty<object>() });
+        var read = Codec.Read(ready.State, """{"id":"r1","method":"execCommandApproval","params":{"threadId":"thread"}}""");
+        Assert.Contains(read.Reports, report => report is Report.RunEnded);
     }
 
     [Fact]
