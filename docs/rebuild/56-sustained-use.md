@@ -187,7 +187,9 @@ machine file that already declares roles on disk, whether or not they are in for
 The cast is the first ready account signed in of the maker the template prefers (the reviewer prefers another maker
 than the builder's), else the first ready one; with no ready account, or no machine file yet, nothing is copied, no cast
 is made up, and the record says so once: the same fact names the templates left `unfilled` and why, and the settings
-row shows it. A copy whose write or read fails is not said, and the next prepare takes it again. If an earlier write's
+row shows it. A copy that fails before its write (reading the machine file) is not said, and the next prepare takes it
+again. A copy written but not yet read back leaves its roles on disk, so the next prepare takes none again, and the next
+successful reload tells the kept `starter` cause. If an earlier write's
 cause is still held for want of a read, the copy is told by its own record beside it (a race no test can aim at). The
 lead may split and wait: its copy declares Work's two doors, copied with their declarations, so a later build's change
 to those doors never reaches a lead already copied; they are refused to every other role by default. The builder and

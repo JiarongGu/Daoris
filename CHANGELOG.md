@@ -19,7 +19,8 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
   the board's settings row shows; with no ready account, or no machine file, nothing is copied and the same fact says so
   once, naming the templates left out. A repository, workspace or room that declares its own roles takes no copy, and
   roles already on disk in the machine file are never replaced; once copied, the roles are the person's and a new build
-  changes none. Before, no role shipped and a fresh home refused every first task for want of a cast.
+  changes none. The record is version 34 (the new cause on `config.changed@1`); a home from an earlier build is purged,
+  as always (D2). Before, no role shipped and a fresh home refused every first task for want of a cast.
 - Builders are now told, after their last code commit, to run `node tools/size-census.ts` and set every ceiling it
   marks OVER at the measured numbers, each ratio rounded up, in a commit of its own. In S4's first run, eight of the
   other maker's fourteen failing readings had a ceiling must: a ratio rounded down, or ceilings set before a later
