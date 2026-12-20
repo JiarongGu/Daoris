@@ -126,8 +126,8 @@ public sealed class BoardTests : IAsyncLifetime
         return JsonElement.Parse(reply.Text!);
     }
 
-    async Task<string> Open(string title = "Repair", string repository = "lib", string? key = null) =>
-        (await Ask("open", new { repository, title, brief = Brief, role = "maker" }, key))
+    async Task<string> Open(string title = "Repair", string repository = "lib", string? key = null, string? seat = null) =>
+        (await Ask("open", new { repository, title, brief = Brief, role = "maker" }, key, seat: seat))
             .GetProperty("id").GetString()!;
 
     [Fact]
@@ -1448,9 +1448,9 @@ public sealed class BoardTests : IAsyncLifetime
     }
 
     async Task<string> Staff(string task, string lease, bool competing = false, bool reuse = false,
-        string branch = "line", string brief = Brief, string role = "maker", string? session = null, bool later = false)
+        string branch = "line", string brief = Brief, string role = "maker", string? session = null, bool later = false, string? seat = null)
     {
-        var staffing = Ask("claim", new { task });
+        var staffing = Ask("claim", new { task }, seat: seat);
         if (!reuse) await HandOff(await Take(copies, CopiesService.Take), lease, branch);
         var start = await StartIn(lease, brief, role, later);
         var other = competing ? Ask("claim", new { task }, refused: true) : null;
@@ -1831,5 +1831,69 @@ public sealed class BoardTests : IAsyncLifetime
         await Unheld(task, "returning");
         await AcceptReturn(back, "one");
         await Unheld(task, "abandoned");
+    }
+
+    static (string Task, string? Seat, string Verb, string Cause, string? Text)[] StepIns(JsonElement page) =>
+        [.. page.GetProperty("entries").EnumerateArray().Select(e => (e.GetProperty("task").GetString()!,
+            e.GetProperty("seat").GetString(), e.GetProperty("stepIn").GetProperty("verb").GetString()!,
+            e.GetProperty("stepIn").GetProperty("cause").GetString()!,
+            e.GetProperty("stepIn").TryGetProperty("text", out var text) ? text.GetString() : null))];
+
+    static Dictionary<string, int> Counts(JsonElement page, string by) =>
+        page.GetProperty("counts").GetProperty(by).EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetInt32());
+
+    [Fact]
+    public async Task Step_ins_are_what_a_seat_changed_with_the_cause_the_board_showed_and_never_a_session_s_or_a_service_s_change()
+    {
+        var task = await Open(seat: "console");
+        await StartRecords();
+        await using (var author = await Agent("12")) await Ask("note", new { task, text = "a helper's" }, from: author);
+        await Ask("note", new { task, text = "the person's own" }, seat: "desktop");
+        var holder = await Staff(task, "used", seat: "console");
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
+        var first = await Accept(task);
+        await delivery.SendAdmittedAsync(new("delivery.candidate@1", task) { Re = first.Re,
+            Body = """{"commit":"abc","tree":"checked","head":"base","checks":[]}""" });
+        await delivery.SendAdmittedAsync(new("delivery.finished@1", task) { Re = first.Re, Body = "readyToLand" });
+        await Ask("land", new { task }, seat: "desktop");
+        var elsewhere = await Open("Other", seat: "desktop");
+
+        var page = await Ask("record", new { repository = "lib", kind = "stepIns" });
+        Assert.Equal([(task, "console", "open", "request", null), (task, "desktop", "note", "words", "the person's own"),
+            (task, "console", "claim", "unstaffed", null), (task, "desktop", "land", "readyToLand", null),
+            (elsewhere, "desktop", "open", "request", null)], StepIns(page));
+        Assert.Equal(5, page.GetProperty("counts").GetProperty("total").GetInt32());
+        Assert.Equal(new() { ["console"] = 2, ["desktop"] = 3 }, Counts(page, "seats"));
+        Assert.Equal(new() { ["request"] = 2, ["words"] = 1, ["unstaffed"] = 1, ["readyToLand"] = 1 }, Counts(page, "causes"));
+        Assert.Equal([(elsewhere, "desktop", "open", "request", null)],
+            StepIns(await Ask("record", new { repository = "lib", task = elsewhere, kind = "stepIns" })));
+    }
+
+    [Fact]
+    public async Task A_redirect_is_its_own_direction_a_resume_the_pause_it_ends_and_a_pause_or_an_abandon_names_no_cause()
+    {
+        var task = await Open();
+        await StartRecords();
+        await Ask("pause", new { task }, seat: "console");
+        await Ask("resume", new { task }, seat: "console");
+        await Ask("redirect", new { task, text = "turn to the parser" }, seat: "console");
+        await Ask("status", new { task, status = "abandoned" }, seat: "desktop");
+        var page = await Ask("record", new { repository = "lib", task, kind = "stepIns", limit = 10 });
+        Assert.Equal([(task, "console", "pause", "none", null), (task, "console", "resume", "paused", null),
+            (task, "console", "redirect", "direction", "turn to the parser"), (task, "desktop", "abandon", "none", null)],
+            StepIns(page));
+        Assert.Equal(new() { ["none"] = 2, ["paused"] = 1, ["direction"] = 1 }, Counts(page, "causes"));
+    }
+
+    [Fact]
+    public async Task A_claim_of_a_task_left_to_the_person_reads_the_person_as_its_cause_and_an_unseated_claim_counts_nothing()
+    {
+        var task = await Open();
+        await StartRecords();
+        await Finished(task, "used", "person");
+        await Staff(task, "used", reuse: true, seat: "console");
+        var page = await Ask("record", new { repository = "lib", kind = "stepIns" });
+        Assert.Equal([(task, "console", "claim", "person", null)], StepIns(page));
+        Assert.Equal(1, page.GetProperty("counts").GetProperty("total").GetInt32());
     }
 }

@@ -517,6 +517,22 @@ public sealed partial class LifetimeTests
     }
 
     [Fact]
+    public async Task The_console_reads_a_run_s_step_ins_by_seat_and_cause_from_the_record_through_the_same_door()
+    {
+        var client = Connect();
+        await client.Ask(new("watch", "home"));
+        var row = "task/" + (await client.Press("home", "open", Draft)).GetProperty("taskId");
+        await client.Press(row, "note", new { text = "words" });
+        var history = (await client.Press("home", "record", new { repository = "lib", kind = "stepIns" })).GetProperty("history");
+        var entries = history.GetProperty("entries").EnumerateArray().Select(e => e.GetProperty("stepIn")).ToArray();
+        Assert.Equal(["views.stepIn.open", "views.stepIn.note"], entries.Select(s => s.GetProperty("verb").GetProperty("key").GetString()));
+        Assert.Equal(["views.cause.request", "views.cause.words"], entries.Select(s => s.GetProperty("cause").GetProperty("key").GetString()));
+        Assert.Equal(2, history.GetProperty("counts").GetProperty("seats").GetProperty("console").GetInt32());
+        Assert.Equal(1, history.GetProperty("counts").GetProperty("causes").GetProperty("words").GetInt32());
+        await Disconnect(client);
+    }
+
+    [Fact]
     public async Task Console_forwards_structured_settings_casts_and_task_revisions_without_interpreting_the_payload()
     {
         driver = new("scripted") { Accounts = new("HOME", (_, _, _, _) => Task.FromResult(report)) };
