@@ -142,21 +142,48 @@ const stagedBound = 150;
 
 test('every staged file of both targets is within the bound that leaves room for a copy root, one per source', { skip: !isWindows }, () => {
   const store = join(root, 'obj', 'lean-store') + '\\';
-  let staged = 0;
+  const inStore = (path) => path.toLowerCase().startsWith(store.toLowerCase());
+  const off = (path) => volume(path) !== volume(root);
+  const isForeignPath = (path, rid) => foreignRuntimes([path.replaceAll('\\', '/')], rid).length > 0;
+  const rid = evaluate(environment(['OS', 'CI'])).NETCoreSdkRuntimeIdentifier;
   for (const csproj of ['src/Daoris.Host/Daoris.Host.csproj', 'tests/Daoris.Desktop.Tests/Daoris.Desktop.Tests.csproj']) {
-    const copyLocal = items(csproj, 'ResolveReferences;DaorisLeanStage', ['ReferenceCopyLocalPaths']).ReferenceCopyLocalPaths ?? [];
-    const placed = [...copyLocal.map((item) => ({ path: item.FullPath, name: item.Filename + item.Extension })),
-      ...copiedItems(csproj).map((item) => ({ path: item.FullPath, name: basename(item.FullPath) }))]
-      .filter((item) => item.path.toLowerCase().startsWith(store.toLowerCase()));
-    for (const item of placed) {
-      const length = relative(root, item.path).length;
-      assert.ok(length <= stagedBound, `${csproj}: ${item.path} is ${length} characters from the tree root, over ${stagedBound}`);
-      assert.equal(basename(item.path), item.name, 'a staged file keeps its own name');
+    const full = ['-p:DaorisFullBin=true'];
+    const originalLocal = (items(csproj, 'ResolveReferences', ['ReferenceCopyLocalPaths'], full).ReferenceCopyLocalPaths ?? [])
+      .map((item) => item.FullPath).filter(off);
+    const originalCopied = copiedItems(csproj, ...full).filter((item) => off(item.FullPath) && !isForeign(item, rid)).map((item) => item.FullPath);
+    const stagedLocal = (items(csproj, 'ResolveReferences;DaorisLeanStage', ['ReferenceCopyLocalPaths']).ReferenceCopyLocalPaths ?? [])
+      .map((item) => item.FullPath).filter(inStore);
+    const stagedCopied = copiedItems(csproj).map((item) => item.FullPath).filter(inStore);
+    for (const [label, original, staged, exact] of [['copy-local', originalLocal, stagedLocal, false], ['content', originalCopied, stagedCopied, true]]) {
+      // Each staged path belongs to one source, and each source to one staged path: a source's own name is kept, nothing is shared.
+      const owner = new Map();
+      for (const source of original) {
+        const path = stagedPathOf(source);
+        if (!path) continue;
+        assert.ok(!owner.has(path.toLowerCase()) || owner.get(path.toLowerCase()) === source.toLowerCase(), `${csproj} ${label}: two sources share ${path}`);
+        owner.set(path.toLowerCase(), source.toLowerCase());
+      }
+      for (const path of staged) {
+        const length = relative(root, path).length;
+        assert.ok(length <= stagedBound, `${csproj} ${label}: ${path} is ${length} characters from the tree root, over ${stagedBound}`);
+        const source = owner.get(path.toLowerCase());
+        assert.ok(source, `${csproj} ${label}: ${path} has no source`);
+        assert.equal(basename(path).toLowerCase(), basename(source), 'a staged file keeps its own name');
+      }
+      if (exact) assert.deepEqual([...new Set(staged.map((path) => path.toLowerCase()))].sort(),
+        [...new Set(original.map((source) => stagedPathOf(source)?.toLowerCase()).filter(Boolean))].sort(), `${csproj}: each source of ${label} is staged`);
+      // A copy-local list also drops the other languages' satellites, so there only a source's presence is judged.
+      else assert.ok(original.length === 0 || staged.length > 0, `${csproj}: the copy-local sources off the tree's volume are staged`);
     }
-    staged += placed.length;
   }
-  assert.ok(staged > 0, 'the cache is on another volume than the tree, so files are staged');
 });
+
+// Where the props stage a package file: under the package root's own relative path, or `abs` for a file outside the cache.
+function stagedPathOf(source) {
+  const cache = process.env.NUGET_PACKAGES ?? join(process.env.USERPROFILE ?? '', '.nuget', 'packages');
+  const under = relative(cache, source);
+  return under.startsWith('..') || /^[A-Za-z]:/.test(under) ? null : join(root, 'obj', 'lean-store', 'pkg', under);
+}
 
 // A staged package file must not be listed twice by the SDK's publish (NETSDK1152): the plain publish of the host succeeds.
 test('the host publishes under the lean build, each SQLite file once', { skip: !isWindows }, () => {
@@ -165,7 +192,8 @@ test('the host publishes under the lean build, each SQLite file once', { skip: !
     { env: environment(['OS', 'CI']), encoding: 'utf8', cwd: root, maxBuffer: 1 << 27 });
   const files = readdirSync(out, { recursive: true }).map((path) => path.replaceAll('\\', '/'));
   assert.ok(files.includes('Microsoft.Data.Sqlite.dll'));
-  assert.equal(files.filter((path) => path.split('/').pop() === 'e_sqlite3.dll').length, 1);
+  const rid = evaluate(environment(['OS', 'CI'])).NETCoreSdkRuntimeIdentifier;
+  assert.deepEqual(nativeSqlite(files), [`runtimes/${rid}/native/e_sqlite3.dll`]);
 });
 
 // What a project copies, as kind and place in the output, with the full file for the volume check.

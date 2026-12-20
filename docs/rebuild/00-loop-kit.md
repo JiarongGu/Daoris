@@ -88,8 +88,8 @@ changed files. On Windows it ignores case.
   just its folder. A kernel change travels out through its consumers. A desktop-only change leaves the inner layers alone.
 - `page-tests` takes `src/Daoris.Page/`, the capture helper `tools/timed.mjs` and the inputs of
   `Daoris.Views.Generator`, including Views and its dependencies.
-- `kit-tests` takes `tools/`, including the censuses' configuration in `tools/units.json`, and the five project files
-  the lean-build suite evaluates or builds (Kernel, Capture, Desktop, and the Kernel and Desktop tests). Its planted project
+- `kit-tests` takes `tools/`, including the censuses' configuration in `tools/units.json`, and the six project files
+  the lean-build suite evaluates or builds (Kernel, Capture, Desktop, Host, and the Kernel and Desktop tests). Its planted project
   exercises both `src/Banned.props` and `src/BannedSymbols.txt` among the shared inputs.
 - The real Git test in `Daoris.Copies.Windows.Tests` runs for changes to Copies, Hal or the test's own
   files, including its linked fixture. A kernel or shared build change alone runs the ordinary in-memory

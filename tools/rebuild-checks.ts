@@ -80,7 +80,7 @@ const windowsSources = new Map([
 
 const leanProjects = ["src/Daoris.Kernel/Daoris.Kernel.csproj", "src/Daoris.Capture/Daoris.Capture.csproj",
   "src/Daoris.Desktop/Daoris.Desktop.csproj", "tests/Daoris.Kernel.Tests/Daoris.Kernel.Tests.csproj",
-  "tests/Daoris.Desktop.Tests/Daoris.Desktop.Tests.csproj"];
+  "tests/Daoris.Desktop.Tests/Daoris.Desktop.Tests.csproj", "src/Daoris.Host/Daoris.Host.csproj"];
 
 export function selection(options: Options, projects: string[], changed: string[] | null, inputsOf: (project: string) => string[]) {
   const changes = changed?.map((file) => ({ file, key: pathKey(file) }));
