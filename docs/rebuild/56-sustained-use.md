@@ -214,14 +214,16 @@ a child can meet its brief while the wish goes unmet.
 ## K. Unknown lines and tools (piece 9)
 
 A line the codec does not know is recorded and changes nothing. A tool the table does not know is classed "other", in
-both drivers. Claude classes an unknown tool so
+both drivers, except in a read-only launch, where the launch policy decides first. Claude classes an unknown tool so
 ([`Tools.cs`](../../src/Daoris.Driver.Claude/Tools.cs):69), and a Codex item of an unknown kind is classed so too
 ([`Acts.cs`](../../src/Daoris.Driver.Codex/Acts.cs):116). Each codec checks the kind of a line or notification
-before any session, thread or turn check, so one it does not know is `Malformed` and changes no state. Why: a
+before any session, thread or turn check, so one it does not know is `Malformed` and changes no state; a Codex server
+request of one is also answered once with an error, its id reserved like any other's. Why: a
 provider's new message kind must never break a turn (the proof replays the recorded lines plus one made-up kind: for
 Claude in the driver's run tests, for Codex in the capture replay of `Daoris.Capture.Tests`). The gate gap for
-"other" is A's, and S10's. A read-only reader's tool outside its reads
-still ends the launch: that is the launch policy, not an unknown kind.
+"other" is A's, and S10's. In a read-only Claude launch a tool outside its reads and
+the offered doors ends the launch, and in a read-only Codex launch a request the schema names as an approval does: that
+is the launch policy, not an unknown kind.
 
 ## L. The count as a reading (piece 10)
 
