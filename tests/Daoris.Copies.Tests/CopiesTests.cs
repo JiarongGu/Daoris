@@ -759,6 +759,30 @@ public sealed class CopiesTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Set_up_folders_each_under_the_listing_limit_keep_a_writer_file_beside_them_at_risk()
+    {
+        await Close();
+        await Open(1 << 20, work: true);
+        ignored = "bin/\0obj/\0";
+        duringSetup = async path =>
+        {
+            files.CreateFolder(path / "bin");
+            files.CreateFolder(path / "obj");
+            for (var i = 0; i < 3000; i++)
+            {
+                await Write((path / $"bin/out{i}").Text, "set-up output");
+                await Write((path / $"obj/out{i}").Text, "set-up output");
+            }
+        };
+        var copy = await Take();
+        await Write(copy.Path + "/obj/mine", "writer's work");
+        ignored = "bin/\0obj/\0";
+        var result = await Give(copy);
+        Assert.Contains("Ignored files outside the save", result.Pending);
+        Assert.Equal(["obj/mine"], result.AtRisk);
+    }
+
+    [Fact]
     public async Task A_task_copy_keeps_a_file_its_writer_made_with_its_reason()
     {
         await Close();
