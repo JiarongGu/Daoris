@@ -161,9 +161,7 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   A read opens no consumer. An invalid scope or failed read returns `config.refused@1`.
   The reply carries the active revision. Supply `permissionRole` (empty for defaults) for a
   [permission reading](../../src/Daoris.Configuration/Permissions.cs) with the companion scope,
-  declarations, independent constraints and decisions. An undeclared role inherits defaults. A prepare where no
-  settings at any scope declare a role first copies the starter templates into the machine file
-  ([note 56](56-sustained-use.md#g-starter-roles-piece-5)).
+  declarations, independent constraints and decisions. An undeclared role inherits defaults.
   The optional `requestKind` tests one publication as written. Both this reading and explain use
   [Plans.Judge](../../src/Daoris.Configuration/Plans.cs) with the compiled profile and charter.
   It maps the gate's deciding ids back to doors and their winning origins, the harness or the numbered
@@ -239,7 +237,11 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   of prepare and explain as a list of `provider`, `account` and `sessions`. An absent count
   is zero. A pin needs a provider and admits only its named account. With no eligible
   account prepare refuses before opening anything, giving the known reason or “no account ready”. With no declaration for this
-  provider and no pin, the driver supplies its usual home. An account variable overrides every spelling
+  provider and no pin, the driver supplies its usual home. A prepare first copies the starter templates into the machine file
+  ([note 56 G](56-sustained-use.md#g-starter-roles-piece-5)) only where a machine file is on disk with no `roles` in it,
+  no settings at any scope declare a role and an account is ready; a person who deletes every role gets them again, and
+  once any role is declared none is copied. The casts are chosen from the accounts in force, so a machine file edited on disk ahead of its reload can be
+  given roles cast to an account it no longer declares, and the prepare is then refused until the reload. An account variable overrides every spelling
   of the same name that differs only in case. Explain gives the winning spelling and its machine file origin.
   Configuration registers the rule set if no live session carries that profile yet. It opens the session's
   consumer as its own child, living at most one kernel run. Its attributes are `kind=agent`, `role`,

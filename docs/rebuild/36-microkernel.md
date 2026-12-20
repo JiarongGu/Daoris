@@ -204,7 +204,7 @@ permission system: Daoris sets no wall outside it (2026-12-19). Policy lives in 
 
 ## Store compatibility
 The record's version is `Version` in [`Store.cs`](../../src/Daoris.Kernel/Store.cs), moved here from note 46 on 2026-12-19
-(it is the record's, not the window's). Record version 34 gives `config.changed@1` the cause `starter` (the templates
+(it is the record's, not the window's). Record version 34 gives `config.changed@1` the cause `starter` (the `session` that needed the role, the templates
 copied, the templates left `unfilled` with a `reason`, and the `file`; [note 56 G](56-sustained-use.md#g-starter-roles-piece-5)).
 Record version 33 stores the seat on a claim's staffing fact
 ([note 56](56-sustained-use.md) L). Record version 32 stores, on a task's copy, what Copies carried in and the

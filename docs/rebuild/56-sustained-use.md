@@ -185,13 +185,15 @@ refusal to copy replaces it. From then on
 the roles are the person's, so a new build changes none and a later build's templates are never copied over them. The
 copy is taken where no role is declared, even for a person whose `defaults.cast` already served an undeclared role: the
 copied roles then carry their own casts, and the person's file is theirs to edit. Once copied, a role still not
-declared is refused as before. A repository, workspace or room that declares its own roles takes no copy, and neither does a
+declared is refused as before, while any role is declared. Nothing records that the templates were taken: a prepare that
+finds no role declared at any scope copies them, so a person who deletes every role (or writes `"roles": {}`) gets the
+three again, and once any role is declared none is copied. A repository, workspace or room that declares its own roles takes no copy, and neither does a
 machine file that already declares roles on disk, whether or not they are in force yet.
 
 The cast is the first ready account signed in of the maker the template prefers (the reviewer prefers another maker
 than the builder's), else the first ready one; with no ready account, or no machine file yet, nothing is copied, no cast
 is made up, and the record says so once each time the service starts (what it has told is not kept, so a restart says it
-again): the same fact names the templates left `unfilled` and why, the task's note says so, and the settings row shows
+again): the same fact names the templates left `unfilled` and gives one reason for both (no ready account is signed in), the task's note says so, and the settings row shows
 it. A copy that fails before its write (reading the machine file) is not said, and the next prepare takes it
 again. A copy written but not yet read back leaves its roles on disk, so the next prepare takes none again, and the next
 successful reload tells the kept `starter` cause. If an earlier write's
@@ -283,7 +285,7 @@ and a run's press count is the console's reading, not a list kept by hand.
 The facts that are a person's press, by the verb they read as: open, retrospective (an open whose source is a settled
 task; its cause is the request too), split (a child the person opened), claim (the staffing fact), note, pause, resume,
 stop, redirect, land (the checking fact), abandon, wait. A claim's staffing fact now carries the seat as the others do
-(the record is version 33; a home from an earlier build is purged, D2). The started fact that answers a claim carries it
+(that is record version 33, and the record is version 34 now; a home from an earlier build is purged, D2). The started fact that answers a claim carries it
 too and is not counted: it is the same press. A retrospective's own staffing fact carries the seat and a text, and is
 not a claim: only a staffing fact with no text is. A press that changes nothing leaves no fact and no entry. The unit
 is a change to a task, not a press: a split of n children is n entries, and a pause, stop, resume or redirect of a

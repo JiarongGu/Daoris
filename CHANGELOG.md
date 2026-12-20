@@ -19,7 +19,8 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
   session that needed the role), which the notes of that task show, as the settings row does; with no ready account, or
   no machine file, nothing is copied and the same fact says so once each time Daoris starts, naming the templates left out. A repository, workspace or room that declares its own roles takes no copy, and
   roles already on disk in the machine file are never replaced; once copied, the roles are the person's and a new build
-  changes none. The record is version 34 (the new cause on `config.changed@1`); a home from an earlier build is purged,
+  changes none. The templates are copied whenever a prepare finds no role declared at any scope, so a person who
+  deletes every role gets them again; once any role is declared, none is copied. The record is version 34 (the new cause on `config.changed@1`); a home from an earlier build is purged,
   as always (D2). Before, no role shipped and a fresh home refused every first task for want of a cast.
 - Builders are now told, after their last code commit, to run `node tools/size-census.ts` and set every ceiling it
   marks OVER at the measured numbers, each ratio rounded up, in a commit of its own. In S4's first run, eight of the
