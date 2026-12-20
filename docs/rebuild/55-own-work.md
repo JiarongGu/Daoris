@@ -184,7 +184,8 @@ What the product could not do:
 16. **Read with another maker.** Both readings that passed `4cd76d0` were on the builder's own maker, and the reading
     by another maker, taken outside the product, failed it. Nothing in the product could have taken that reading,
     since no other family was configured. Code built on 2026-12-20 by `code/reading-makers`: a reading avoids the
-    author's maker first; its proof waits on another maker inside Daoris.
+    author's maker first; its proof waited on another maker inside Daoris, and came on 2026-12-20 through the console,
+    in the landing of `84443e6` (S4's third run, step 3).
 
 ## Matched the notes
 
@@ -572,7 +573,8 @@ Main `230b2ec` to `23330d7` so far. One host, build `230b2ec`, record version 34
    contents, and `e_sqlite3.dll` 81 times in 3 contents; after, 5343 files, 127 MB with a linked file counted once, 125
    MB distinct, `e_sqlite3.dll` 28 hard-linked files of 1 content. In the run, copies made after it landed were 146 to
    371 MB built, against 1.3 GB before.
-5. Tasks that ended at Delivery's try limit (item 8), each carried on by a new task naming its branch: 613 (brief 90's
+5. Tasks that ended at Delivery's try limit (item 8), each with its outcome (six of the seven were carried
+   on by a new task naming its branch, and 64292 was not; follow-up 32069 ended at its limit too): 613 (brief 90's
    changes, carried on by 25825, landed), 619 (the lean build, carried on by 32191, landed), 616 (item 28's fix,
    carried on by 32069, which ended at its limit too and was not carried on), 299 (piece 2 from `ebc2a54`, carried on
    by 59936), 40398 (item 18's fix, carried on by 76520), 56133 (item 29's fix, ended after its land press, when the
@@ -639,7 +641,7 @@ build's first two runs, and 29 to 34 from its second and third. Each is placed a
 | 18 | Launch a reader reliably: 4 of 10 reader sessions ended "broken launch" (exit -637202177, 6 to 27 s after start, nothing handed back), and Delivery ran each again; looked into in S4's second run: 5 of 45 on host 1 and 10 of 89 on host 2, each a read-only reader whose tool outside its reads ended the launch (note 56 K), a policy, and each cost a rerun; its fix (tasks 40398, then 76520) is not on main yet | S4, watched in the runs ([note 56](56-sustained-use.md#b-the-pieces-in-order)) | Goals 2 and 8: agents work without stalls, within the machine's resources; each broken launch's last lines and exit code are recorded in S4's runs, and the cause is looked into the first time |
 | 19 | Keep an agent from acting machine-wide: all three builders ran `dotnet build-server shutdown`, which stops every .NET build server on the machine | this repository's role text, then S10 | Done on branch `chore/build-servers-land-push` (`5af0d5b`): the builder role in [`repository-settings.json`](../repository-settings.json) now says to build and test with `--disable-build-servers` so no server outlives the builder, and no longer names the shutdown; `rebuild-checks.ts` passes the option too. If a role's denial should hold it, S10: "compiled into each maker's own permission format at launch" |
 | 20 | Show what a session did once the host is gone: the watch carries only a session's latest words, and the provider's transcripts were read by hand | partly S8 | S8: "every running session shows signs of life"; goal 6 |
-| 21 | Keep a copy's branch name apart from the branches an earlier home left: a copy's branch is `daoris/{task}-{claim}`, a fresh home restarts the record's numbers, and the set-up only creates a branch, never picks another name, so every set-up of task 304 failed on the finish's kept branch | none, proved in S4 | Done on 2026-12-20 by `code/copy-branch` (`57cf017`): a copy takes the first branch name no branch holds, alone or with branches under it, `daoris/{task}-{claim}`, else `.2`, `.3` and so on, and leaves the existing branches as they were. Not yet proved in real use: neither of S4's first two runs met a copy's first name with a branch of the same name; whichever later run first shows it proves it |
+| 21 | Keep a copy's branch name apart from the branches an earlier home left: a copy's branch is `daoris/{task}-{claim}`, a fresh home restarts the record's numbers, and the set-up only creates a branch, never picks another name, so every set-up of task 304 failed on the finish's kept branch | none, proof pending | Done on 2026-12-20 by `code/copy-branch` (`57cf017`): a copy takes the first branch name no branch holds, alone or with branches under it, `daoris/{task}-{claim}`, else `.2`, `.3` and so on, and leaves the existing branches as they were. Not yet proved in real use: neither of S4's first two runs met a copy's first name with a branch of the same name; whichever later run first shows it proves it |
 | 22 | Settle a task a failed set-up left behind, short of abandoning it: the stopped task stays ready and offers `claim` | S4 ([note 56](56-sustained-use.md#c-the-bound-piece-2)), S8 | S4 (piece 2): a stuck task has one reason, shown in one line, and keeps its copy (after failed set-ups, none: Copies returns that copy whole, set-up output included, and records the removal as `copies.removed`; piece 2 builds the refusal's naming of any copy or branch left behind); S8: "every unfinished task is held or waits on a named thing with a time". A stop still releases the task to ready by design (note 49) |
 | 23 | Return a copy that holds ignored files while the host runs: no consumer copy was ever returned, the 10 GB budget filled in about an hour, set-ups were refused and retried, claims answered `pressTimeout`, and a restart freed nothing; item 15's cause | none, done in S4's build | Done by `7ba3bb3` (the Copies fix, record version 32). Goal 8: agents work within the machine's resources. On host 2 of the second run no copy was removed by hand |
 | 24 | Land a generated file the task alone changed: Delivery's preparation took the line's entry for every declared generated path, reverted a regenerated `docs/decisions/README.md`, and the recheck went red | none | Done by `b634fb8`, met in the first run and landed by Delivery |
@@ -647,12 +649,12 @@ build's first two runs, and 29 to 34 from its second and third. Each is placed a
 | 26 | Keep the console's output bounded: each change event carries every row whole, briefs and findings included (588 MB in four hours with four tasks in the first run; 195 MB in two hours and a quarter in the second) | new | Goals 6 and 8: the person can look without the watch growing without bound |
 | 27 | Pass a test that fails only under the recheck's load: `Daoris.Driver.Claude.Tests` `RunTests.An_unexpected_writer_error_ends_the_opening` and `Daoris.Runtime.Tests` `ContextTests.Session_context_reports_the_entries_and_each_opening_across_restart(plain: True, how: "refused")` each turned a recheck red, and each passes alone and in its suite; each cost a task its last try | none | A fault in two tests, met in real use; falls under the rule for fixes (`ROADMAP.md`, what binds every step): a fault met in real use is fixed |
 | 28 | Count one check run once: in task 11240 the recheck ran once at a commit and went red, Delivery's two fix builders handed back the same commit, and attempts 2 and 3 showed the first run's output, results file and time again, so the task reached its try limit on one run | new | The try limit is Delivery's (the declared `tries`), which note 56 C does not hold: its confirmed failures are a set-up refused, a start refused or expired, and a writer closing without an accepted submission, and a check run is not among them. Goal 8. Its fix (tasks 616, 32069) is not on main yet |
-| 29 | Judge a reading by the whole of what the person said: a reading judges the first brief only, and Daoris's readers called the person's later words, in a redirect and a note, "not in the brief"; two record tasks (30523 and 40869) ended at Delivery's try limit on that (the second run) | new | Goals 6 and 8, in other words: what the person said after the first brief is part of what Delivery proves. Its fix (tasks 56133, then 86229) is not on main yet |
+| 29 | Judge a reading by the whole of what the person said: a reading judges the first brief only, and Daoris's readers called the person's later words, in a redirect and a note, "not in the brief"; two record tasks (30523 and 40869) ended at Delivery's try limit on that (the second run) | S5 (in part) | S5: "The reviewer's brief opens with the declaration's paths and the request as the builder last had it" (the clause says what the reviewer starts from; the person's later words in a redirect or a note are not named by it). Goals 6 and 8, in other words: what the person said after the first brief is part of what Delivery proves. Its fix (tasks 56133, then 86229) is not on main yet |
 | 30 | Take one record version for pieces built side by side: nothing reserves the next record version, and a reader catches a clash only after a landing (the second run: three pieces each first took 33; again in the third, where item 29's fix took 35, which piece 2 held) | new | Goal 8, in other words: pieces built side by side should not clash on a version. Nothing holds it |
 | 31 | Launch a read-only Codex reader on Windows whose account sets no Windows sandbox: it can read nothing, and Daoris launches it anyway and records a death (the third run: 16 of 16 Codex reader runs on two tasks) | S4 ([note 56](56-sustained-use.md#k-unknown-lines-and-tools-piece-9)), S10 | Goals 2 and 8; S10: "compiled into each maker's own permission format at launch". Worked around in the account by hand; its fix (task 64292) is not on main |
-| 32 | Clean a writer's copy returned at its task's end: it is returned with "Cleanup scheduled" and never removed while the host runs, so finished tasks fill the copy budget (the third run: six of 12 copies, 9.4 GB of 10 GB) | S4 ([note 56](56-sustained-use.md#b-the-pieces-in-order)), with item 15 | Goal 8: agents work within the machine's resources; item 23's cause for the consumer's copy, here for a writer's |
+| 32 | Clean a writer's copy returned at its task's end: it is returned with "Cleanup scheduled" and never removed while the host runs, so finished tasks fill the copy budget (the third run: six of 12 copies, 9.4 GB of 10 GB) | S4 ([note 56](56-sustained-use.md#b-the-pieces-in-order)), with item 15 | Goal 8: agents work within the machine's resources. The cause is not determined: "Cleanup scheduled" is the message a return gives first, and the account does not say why the copies were never removed |
 | 33 | Read a candidate once at the same commit and base: Delivery reads again at the land press what was read at the same commit and base (the third run, every time) | new | Goal 8, in other words: no reading done twice for one commit and base. Nothing holds it |
-| 34 | Converge a reading by another maker inside Daoris: it finds new musts every round, most of them paths through recovery, a detach and reattach, or two calls at once, and Daoris's fix rounds do not converge within Delivery's three tries (seven tasks of the third run ended at the limit) | S4 ([note 56](56-sustained-use.md#c-the-bound-piece-2)), partly S6 | Item 8's cause in the third run; S6: "one that will not converge becomes one small design" |
+| 34 | Converge a reading by another maker inside Daoris: it finds new musts every round, most of them paths through recovery, a detach and reattach, or two calls at once, and Daoris's fix rounds do not converge within Delivery's three tries (seven tasks of the third run ended at the limit) | S4 ([note 56](56-sustained-use.md#c-the-bound-piece-2)), partly S6 | Item 8's cause in the third run; S6: "After three failed tries a senior agent looks before anything is abandoned"; and the rule for fixes that binds every step (`ROADMAP.md`): "one that will not converge becomes one small design" |
 
 Recurred in the finish: 1 (registered by hand again); 3 (worked around again in the account's text, with no press);
 9, widened (wide 2221's pass of `f7462da` left the task when its candidate was replaced, and was recovered only from
@@ -675,20 +677,24 @@ set-up retries moved the task's revision faster than a press could name it, not 
 from the revision. Met: 12 (the press landed
 and pushed) and 17 (the redirect staffed a builder). Not met: 8 (the one fix round converged).
 
-Done in S3's close, with no run: 10, 11 and 21, and 16's code; 16's proof waits on another maker inside Daoris.
+Done in S3's close, with no run: 10, 11 and 21, and 16's code; 16's proof waited on another maker inside Daoris, and came in S4's third run, through the console, in the
+landing of `84443e6`.
 
 Recurred in the two runs of S4's build: 1 (the registration by hand, once in the first run and twice in the second); 4
 (three claims answered `pressTimeout` while staffing went on); 5 (set-ups refused and retried while the budget was
-full); 7 (a redirect sent with the row's version was refused); 8 (four tasks ended at a try or review limit, each named in step 4 of the second run: in the first run, task 309,
+full); 7 (a redirect sent with the row's version was refused); 8 (six tasks ended at a try or review limit, each named in step 4 of the second run: in the first run, task 309,
 carried on by task 35990, and task 46307, not carried on, so piece 5 began again from main in the second run as task
-310; in the second run, on host 1, tasks 304 and 11240, each carried on by a new task, 11240 and then 16307); 15 (about
+310; in the second run, on host 1, tasks 304 and 11240, each carried on by a new task, 11240 and then 16307, and on
+host 2 tasks 30523 and 40869, the second carrying the first on, both on item 29); 15 (about
 109 copies removed by hand in the first run, about 40 on host 1 of the second); 16 (every DeepSeek reading was taken
-outside the product); 22. Item 18's cause was looked into (the read-only launch's policy, above). Done in the two runs: 23 and 24. Item 25 had 23's cause. Items 26, 27 and 28 are met.
+outside the product); 22. Item 18's cause was looked into (the read-only launch's policy, above). Done in the two runs: 23 and 24. Item 25 had 23's cause. Items 26, 27 and 28 are met. First met in the second run: 29 and 30.
 
 Recurred in the third run of S4's build: 4 (a claim answered `pressTimeout` while staffing went on, once); 8 (seven
 tasks ended at Delivery's try limit, each named in step 5 of the third run with what carried it on, item 34 being the
 cause); 15 (its budget was met: 12 copies, 9.4 GB of 10 GB, six removed by hand,
-item 32); 29, 30, 31 and 33 (met in the run, the first two from the second run); 32 and 34 (new in this run). Item 1
+item 32); 30 (item 29's fix took a version piece 2 held). Met for the first time in the third run: 31, 32, 33 and 34.
+The account reports work on item 29's fix and does not report another instance of a reader rejecting the person's
+later words. Item 1
 did not recur: the repository was registered from Settings. Item 16 was proved in real use (step 3 of the third run).
 Item 11's mark showed the other way: with Codex inside Daoris the wide readings were not fall-back and the close ones
 were.
@@ -713,9 +719,9 @@ were.
   the run at the window by the person, which is still to come ([ROADMAP](../../ROADMAP.md#the-dated-list)).
 - Item 11 is proved in real use (S4's second run: in host 2's record every reading ran on the builder's maker, and all
   66 reader sessions, 32 wide and 34 close, are marked fall-back). Item 21 is not proved yet. A copy's name is the
-  open's and the claim's record sequences, unknown beforehand (none of the three runs of S4's build so far met it: the first made
+  open's and the claim's record sequences, unknown beforehand (neither of the first two runs of S4's build met it: the first made
   `daoris/304-307` and its first copy was `daoris/309-321`, and in the second no copy's first name met a branch of the
-  same name; the third run's record above names no such copy). Item 21 is proved by the first later run that shows a copy's first name met by a branch of that name:
+  same name; the third run's account gives no proof of it). Item 21 is proved by the first later run that shows a copy's first name met by a branch of that name:
   that copy takes the name with `.2` beside it, the branch is left as it was, and the set-up goes on.
   The record's version is 34 on main ([note 36](36-microkernel.md#store-compatibility) says what each stores; 32 from
   the Copies fix of item 15, the change that returns a consumer's copy whole and records what Copies brought; 33 from

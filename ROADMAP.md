@@ -18,7 +18,7 @@ that every step is built. [The document router](docs/README.md) names the contra
   ([note 52](docs/rebuild/52-real-run.md)). Both reviews were by the builder's own maker, which the record did not then
   mark. A reader of another maker passed headless, in M1.5 on a scratch copy, and on 2026-12-20 through the console, in
   the landing of `84443e6` (note 55); none has yet passed through the window.
-- The same day, S3's first piece of this repository's own work passed both same-maker readings through the console but
+- On 2026-12-19, S3's first piece of this repository's own work passed both same-maker readings through the console but
   did not land, and a reading by another maker failed it ([note 55](docs/rebuild/55-own-work.md)). That evening, on a
   build whose `land` press lands, the piece reached ready to land twice, and another maker's reading failed it both
   times. The steward's rule stopped the run after one fix round, with no press. On 2026-12-20 a third round landed it:
@@ -35,7 +35,7 @@ that every step is built. [The document router](docs/README.md) names the contra
 |---|---|---|
 | 1. A team | Work shares tasks out, staffs read-only reviews, splits tasks, wakes waiters and steers subtrees. Nothing staffs work by itself, and a split child lands on its parent's branch, which this repository's land tool refuses, so no split has finished here | [S4](#s4-sustained-use) |
 | 2. Agents start the work | Only the person opens and staffs work. The assistant that once took the person's words stays in the tree outside the solution | S4's board, then [S6](#s6-the-door-for-a-wish) |
-| 3. Agents assure the quality | Delivery proves each requirement, returns findings for a fix and lands by content proof. A reading avoids the author's maker first, then the earlier reader's, and records a fall-back when it shares either or an avoided maker cannot be named; a Codex account has read inside Daoris once, in the landing of `84443e6` | [S3](#s3-daoris-carries-one-piece-of-its-own-work), then [S5](#s5-what-a-role-starts-from-and-the-reviewers-ground) |
+| 3. Agents assure the quality | Delivery proves each requirement, returns findings for a fix and lands by content proof. A reading avoids the author's maker first, then the earlier reader's, and records a fall-back when it shares either or an avoided maker cannot be named; a Codex account has read inside Daoris, first in the landing of `84443e6`, and read every task of S4's third run | [S3](#s3-daoris-carries-one-piece-of-its-own-work), then [S5](#s5-what-a-role-starts-from-and-the-reviewers-ground) |
 | 4. Makers complement | Two drivers pass one contract. A session moves between them at a limit, so far against scripted makers only | S1's other-maker half ([dated](#the-dated-list)), S5 |
 | 5. Agents are raised | Nothing is kept for an agent beyond the record and the documents. The retrospective exists and has not run on real work | S5's sources, then [S9](#s9-books-and-pulling-an-agent-back) |
 | 6. The least input | The only question to the person is a permission card, and its "always" is the only answer kept. Step-ins are counted by hand until S4's piece 10, then read from Records | [S3](#s3-daoris-carries-one-piece-of-its-own-work), then [S7](#s7-the-persons-side) |
@@ -152,7 +152,7 @@ the holder of a task may pause, stop, redirect and abandon what it split. When a
 on another maker where one has room reads the wish against the results, with no hold on any landing. What is not
 recognised is seen, never broken: a line the codec does not know is recorded and changes nothing in the turn, and a
 tool the table does not know is classed "other", in both drivers. A second maker's account has been inside Daoris since S4's third run, so a reading is marked
-fall-back only when it runs on a maker it would avoid; an unknown tool classed "other" still skips the gate
+fall-back when it runs on a maker it would avoid or when an avoided session's maker is unknown; an unknown tool classed "other" still skips the gate
 under a role with an "ask" cell until S10 compiles the person's rules into each maker's permissions.
 
 - Goals: 1, 2, 6, 8.
