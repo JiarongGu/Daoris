@@ -618,7 +618,7 @@ stand-in, none from the desktop or an agent.
 ## The build list placed
 
 Items 1 to 16 are the first run's; 17 to 20 are the finish's; 21 and 22 are the third round's; 23 to 28 are from S4's
-build's first two runs, and 29 to 34 from its second and third. Each is placed against
+build's first two runs, and 29 to 35 from its second and third. Each is placed against
 [`ROADMAP.md`](../../ROADMAP.md)'s steps, with the words of the step that would hold it, quoted from the roadmap or, for S4, from the contract
 [note 56](56-sustained-use.md) that the roadmap's S4 follows, or the goal it serves, in other words. "New" means no step holds it.
 
@@ -658,6 +658,7 @@ build's first two runs, and 29 to 34 from its second and third. Each is placed a
 | 32 | Clean a writer's copy returned at its task's end: it is returned with "Cleanup scheduled" and never removed while the host runs, so finished tasks fill the copy budget (the third run: six of 12 copies, 9.4 GB of 10 GB) | S4 ([note 56](56-sustained-use.md#b-the-pieces-in-order)), with item 15 | Goal 8: agents work within the machine's resources. The cause is not determined: "Cleanup scheduled" is the message a return gives first, and the account does not say why the copies were never removed |
 | 33 | Avoid a redundant reading at the land press: Delivery read again there a candidate already read at the same commit and base (the third run, every time) | new | Goal 8, in other words: no reading done twice when the existing reuse conditions hold. [Note 49](49-layer-5.md) requires fresh evidence when an input such as the author, the brief or the configuration revision changes, even at the same commit and base. The run's logs are not in the repository, so whether those conditions held on the reported presses is open. Nothing holds the goal |
 | 34 | Converge a reading by another maker inside Daoris: it finds new musts every round, most of them paths through recovery, a detach and reattach, or two calls at once, and Daoris's fix rounds do not converge within Delivery's three tries (eleven tasks of the third run ended at the limit) | S4 ([note 56](56-sustained-use.md#c-the-bound-piece-2)), partly S6 | Item 8's cause in the third run; S6: "After three failed tries a senior agent looks before anything is abandoned"; and the rule for fixes that binds every step (`ROADMAP.md`): "one that will not converge becomes one small design" |
+| 35 | Remove a built copy with a plain git, and publish the host: the lean build's staging (`23330d7`) put a package file on another volume than the tree under `obj/lean-store` by its whole source path (`C/Users/<user>/.nuget/packages/...`), 175 characters at most from the tree root, so in a copy (`<home>/copies/<32 hex>/`) paths passed 260: nine copies made after it could not be removed by a plain `git worktree remove` ("Filename too long") and needed long-path deletes, one of them 269 characters; and the plain `dotnet publish src/Daoris.Host` failed with NETSDK1152, each SQLite assembly listed once from the cache and once from `obj/lean-store` | none | Goal 8: a copy Daoris built must be removable, and the host must publish. Done: a staged file is placed at `obj/lean-store/pkg/<path relative to the NuGet package root>` (a file outside the cache under `abs/` by its whole path, exact), within 150 characters of the tree root, which allows a copy root of 100; the staged file is taken out of the build's copy-local list so publish lists it once. Measured on a real worktree at a copy's depth, built lean: the longest path 175 before, 149 after; a plain `git worktree remove` failed before ("Filename too long") and exited 0 after, and the plain host publish exited 0 |
 
 Recurred in the finish: 1 (registered by hand again); 3 (worked around again in the account's text, with no press);
 9, widened (wide 2221's pass of `f7462da` left the task when its candidate was replaced, and was recovered only from
@@ -695,7 +696,7 @@ outside the product); 22. Item 18's cause was looked into (the read-only launch'
 Recurred in the third run of S4's build: 4 (a claim answered `pressTimeout` while staffing went on, twice); 8 (eleven
 tasks ended at Delivery's try limit, each named in step 5 of the third run with what carried it on, item 34 being the
 cause); 15 (its budget was met: 12 copies, 9.4 GB of 10 GB, six removed by hand,
-item 32); 30 (item 29's fix took a version piece 2 held). Met for the first time in the third run: 31, 32, 33 and 34.
+item 32); 30 (item 29's fix took a version piece 2 held). Met for the first time in the third run: 31, 32, 33, 34 and 35.
 The account reports work on item 29's fix and does not report another instance of a reader rejecting the person's
 later words. Item 1
 did not recur: the repository was registered from Settings. Item 16 was proved in real use (step 3 of the third run).

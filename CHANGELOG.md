@@ -7,6 +7,11 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- A copy Daoris built can be removed by a plain `git worktree remove`, and the host publishes under the lean build. The
+  build staged a package file from another volume under its whole source path, up to 175 characters from the tree root,
+  so inside a copy paths passed 260 (nine copies needed long-path deletes); it now stages by the path relative to the
+  NuGet package root, within 150 characters, and the staged file is listed once for publish, which failed with
+  NETSDK1152 before.
 - The count of step-ins is now a reading in Records, the `record` door's kind `stepIns`. It lists each change a
   person's seat (the console or the window, never a session or a service) made to a task, with its seat, verb, task,
   time and a cause read from what the board showed the task waiting on, and each page counts its entries by seat
