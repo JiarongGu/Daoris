@@ -302,9 +302,10 @@ in the main checkout. Keep a task-owned copy pending for ignored files at risk,
 including uncertain comparisons, except the files Copies carried in and the ignored files
 the declared set-up left. Record them by exact path as the copy's `Brought` when it is
 handed out, so a writer's file beside one in an ignored folder still counts; a folder past
-the shared listing budget of 5000 files stays one entry, so a writer's later file there is
-not counted, and `Brought` is bounded by that budget. A copy that fails before it is held
-has no `Brought`, so the set-up's output counts again there. A consumer's copy (a check,
+`Brought`'s own listing limit of 5000 files stays one entry, so a writer's later file there
+is not counted; the limit bounds the folders' entries, not the single files. A copy that
+fails before it is held is returned whole like a consumer's, because it is cleaned before
+it is marked task-owned and no writer has had it. A consumer's copy (a check,
 a reading, a proof) is returned whole with its ignored files, even a repository inside its
 ignored output (a populated submodule or a registration `modules` folder still keeps it
 pending): nothing in it is anyone's work.

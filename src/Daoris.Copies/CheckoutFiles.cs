@@ -76,12 +76,14 @@ static class CheckoutFiles
     }
 
     // The carried files and the ignored files the set-up left, each by exact path so a writer's later file beside one stays
-    // at risk. A folder past the shared listing budget stays one entry; it is output, not a place a writer keeps work.
+    // at risk. A folder past BroughtListing files stays one entry; it is output, not a place a writer keeps work.
+    const int BroughtListing = 5000;
+
     public static async Task<string[]> BroughtAsync(Programs programs, CopyLease copy, string[] carried, CancellationToken ct)
     {
         var brought = new SortedSet<string>(carried, StringComparer.Ordinal);
         using var work = await programs.OpenAsync(copy.Path, ct);
-        var room = 5000;
+        var room = BroughtListing;
         foreach (var entry in await IgnoredAsync(programs, copy, ct))
         {
             var listed = entry.EndsWith('/') ? await FilesUnder(work, entry[..^1], room, ct) : [entry];
@@ -97,7 +99,7 @@ static class CheckoutFiles
         await foreach (var (path, entry) in Walk(files, ct, folder))
         {
             if (entry.Folder) continue;
-            if (listed.Count == room) return null;
+            if (listed.Count >= room) return null;
             listed.Add(path);
         }
         return listed;
