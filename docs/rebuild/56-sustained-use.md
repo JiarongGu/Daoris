@@ -167,8 +167,8 @@ folder and line ([`Extensions.cs`](../../src/Daoris.Configuration/Extensions.cs)
 parsed at :73).
 
 Why: the first thing a fresh home needs is a registered repository, and S4's proof types nothing but the request.
-`AGENTS.md`'s landing line is the steward's to change, and whether it changes now is the steward's question; this
-piece does not touch it ([note 55](55-own-work.md#three-branches)).
+Piece 4 left `AGENTS.md`'s landing line unchanged ([note 55](55-own-work.md#three-branches)); the current rule is
+`AGENTS.md`:86.
 
 ## G. Starter roles (piece 5)
 
