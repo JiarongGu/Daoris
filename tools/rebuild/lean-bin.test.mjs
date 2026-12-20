@@ -135,6 +135,29 @@ test('a file copied into an output is on the tree\'s volume, or a link cannot be
   }
 });
 
+// A copy Daoris builds sits at <home>/copies/<32 hex>/, and a plain `git worktree remove` fails on a path of 260 characters or more
+// (note 55, item 35). The copy root allowed for is 100 characters (a home of up to 60, `copies/`, 32 hex, a slash), so every
+// staged file stays within 150 of the tree root. Each source keeps its own staged file: no two sources share one.
+const stagedBound = 150;
+
+test('every staged file of both targets is within the bound that leaves room for a copy root, one per source', { skip: !isWindows }, () => {
+  const store = join(root, 'obj', 'lean-store') + '\\';
+  let staged = 0;
+  for (const csproj of ['src/Daoris.Host/Daoris.Host.csproj', 'tests/Daoris.Desktop.Tests/Daoris.Desktop.Tests.csproj']) {
+    const copyLocal = items(csproj, 'ResolveReferences;DaorisLeanStage', ['ReferenceCopyLocalPaths']).ReferenceCopyLocalPaths ?? [];
+    const placed = [...copyLocal.map((item) => ({ path: item.FullPath, name: item.Filename + item.Extension })),
+      ...copiedItems(csproj).map((item) => ({ path: item.FullPath, name: basename(item.FullPath) }))]
+      .filter((item) => item.path.toLowerCase().startsWith(store.toLowerCase()));
+    for (const item of placed) {
+      const length = relative(root, item.path).length;
+      assert.ok(length <= stagedBound, `${csproj}: ${item.path} is ${length} characters from the tree root, over ${stagedBound}`);
+      assert.equal(basename(item.path), item.name, 'a staged file keeps its own name');
+    }
+    staged += placed.length;
+  }
+  assert.ok(staged > 0, 'the cache is on another volume than the tree, so files are staged');
+});
+
 // What a project copies, as kind and place in the output, with the full file for the volume check.
 function copiedItems(csproj, ...extra) {
   const all = items(csproj, 'AssignTargetPaths', ['ContentWithTargetPath', '_NoneWithTargetPath'], extra);
