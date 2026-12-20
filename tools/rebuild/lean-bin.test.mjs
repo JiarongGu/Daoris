@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { lstatSync, readdirSync } from 'node:fs';
-import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { fixture } from './fixture.ts';
@@ -23,9 +23,9 @@ function evaluate(env, ...extra) {
   return JSON.parse(out).Properties;
 }
 
-function items(csproj, targets, kinds) {
+function items(csproj, targets, kinds, extra = []) {
   const out = execFileSync('dotnet', ['msbuild', join(root, csproj), '--disable-build-servers', '-nologo', '-restore',
-    `-t:${targets}`, `-getItem:${kinds.join(',')}`], { env: environment(['OS', 'CI']), encoding: 'utf8', cwd: root, maxBuffer: 1 << 27 });
+    `-t:${targets}`, `-getItem:${kinds.join(',')}`, ...extra], { env: environment(['OS', 'CI']), encoding: 'utf8', cwd: root, maxBuffer: 1 << 27 });
   return JSON.parse(out).Items;
 }
 
@@ -69,16 +69,31 @@ test('a normal build of Capture lays the one native SQLite library of this machi
   const artifacts = fixture('lean-capture');
   execFileSync('dotnet', ['build', join(root, 'src', 'Daoris.Capture', 'Daoris.Capture.csproj'), '--disable-build-servers', '-nologo',
     '-v:q', '--artifacts-path', artifacts], { env: environment(['OS', 'CI']), encoding: 'utf8', cwd: root, maxBuffer: 1 << 27 });
-  const bin = join(artifacts, 'bin', 'Daoris.Capture');
+  // The output directory is the build's own (an artifacts layout puts a configuration folder in it), not a guess at its shape.
+  const outDir = execFileSync('dotnet', ['msbuild', join(root, 'src', 'Daoris.Capture', 'Daoris.Capture.csproj'),
+    '--disable-build-servers', '-nologo', '-getProperty:OutDir', `-p:ArtifactsPath=${artifacts}`],
+  { env: environment(['OS', 'CI']), encoding: 'utf8', cwd: root }).trim();
+  const bin = resolve(root, outDir);
+  assert.ok(bin.startsWith(resolve(artifacts)), `${bin} is under the fresh artifacts folder`);
   const files = readdirSync(bin, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
     .map((entry) => join(entry.parentPath, entry.name));
-  const natives = files.filter((path) => basename(path) === 'e_sqlite3.dll');
-  assert.ok(natives.length > 0, 'the native SQLite library is in the output');
-  for (const path of natives) {
-    assert.equal(relative(bin, path).split(sep).slice(-3, -1).join('/'), `${rid}/native`, `${path} is this machine's`);
-    assert.ok(lstatSync(path).nlink > 1, `${path} is a link to the one copy`);
-  }
-  assert.deepEqual(foreignRuntimes(files.map((path) => relative(bin, path)), rid), [], 'no runtime of another platform');
+  const relatives = files.map((path) => relative(bin, path));
+  assert.deepEqual(nativeSqlite(relatives), [`runtimes/${rid}/native/e_sqlite3.dll`], 'the one native SQLite library, in this machine\'s place');
+  for (const path of files.filter((path) => basename(path) === 'e_sqlite3.dll')) assert.ok(lstatSync(path).nlink > 1, `${path} is a link to the one copy`);
+  assert.deepEqual(foreignRuntimes(relatives, rid), [], 'no runtime of another platform');
+});
+
+// Every e_sqlite3.dll of an output, as a path relative to it with `/`: the whole list is compared, so a misplaced or a second one fails.
+function nativeSqlite(paths) {
+  return paths.map((path) => path.replaceAll('\\', '/')).filter((path) => path.split('/').pop() === 'e_sqlite3.dll');
+}
+
+test('a misplaced or repeated native SQLite library is not the one expected', () => {
+  const expected = ['runtimes/win-x64/native/e_sqlite3.dll'];
+  assert.deepEqual(nativeSqlite(['runtimes\\win-x64\\native\\e_sqlite3.dll', 'Daoris.Capture.dll']), expected);
+  assert.notDeepEqual(nativeSqlite(['debug/misplaced/win-x64/native/e_sqlite3.dll']), expected);
+  assert.notDeepEqual(nativeSqlite(['runtimes/win-x64/native/e_sqlite3.dll', 'other/e_sqlite3.dll']), expected);
+  assert.notDeepEqual(nativeSqlite(['Daoris.Capture.dll']), expected);
 });
 
 // The output sits under a configuration folder (`debug/runtimes/...` in an artifacts layout), so the `runtimes` segment is found
@@ -114,10 +129,31 @@ test('the desktop and its tests lay only this machine\'s web view loader', { ski
 
 test('a file copied into an output is on the tree\'s volume, or a link cannot be made', { skip: !isWindows }, () => {
   for (const csproj of ['tests/Daoris.Kernel.Tests/Daoris.Kernel.Tests.csproj', 'tests/Daoris.Desktop.Tests/Daoris.Desktop.Tests.csproj']) {
-    const all = items(csproj, 'AssignTargetPaths', ['ContentWithTargetPath', '_NoneWithTargetPath']);
-    const copied = [...(all.ContentWithTargetPath ?? []), ...(all._NoneWithTargetPath ?? [])].filter((item) => item.CopyToOutputDirectory);
+    const copied = copiedItems(csproj);
     assert.ok(copied.length > 0, csproj);
     assert.deepEqual(copied.filter((item) => volume(item.FullPath) !== volume(root)).map((item) => item.FullPath), [], csproj);
-    assert.ok(copied.every((item) => item.TargetPath), 'a staged file keeps its place in the output');
+  }
+});
+
+// What a project copies, as kind and place in the output, with the full file for the volume check.
+function copiedItems(csproj, ...extra) {
+  const all = items(csproj, 'AssignTargetPaths', ['ContentWithTargetPath', '_NoneWithTargetPath'], extra);
+  return ['ContentWithTargetPath', '_NoneWithTargetPath'].flatMap((kind) => (all[kind] ?? [])
+    .filter((item) => item.CopyToOutputDirectory).map((item) => ({ kind, target: item.TargetPath.replaceAll('\\', '/'), FullPath: item.FullPath })));
+}
+
+const shape = (list) => list.map((item) => `${item.kind} ${item.target}`).sort();
+const isForeign = (item, rid) => foreignRuntimes([item.target], rid).length > 0;
+
+// The lean build must change what is copied only by the foreign runtimes: every other Content and None item (the xUnit runner and
+// its adapter among them) keeps its kind and its place. The unfiltered project, built as a full-bin request, is the expectation.
+test('a lean build drops only the foreign runtimes from what a project copies, and keeps each kind and place', { skip: !isWindows }, () => {
+  const rid = evaluate(environment(['OS', 'CI'])).NETCoreSdkRuntimeIdentifier;
+  for (const csproj of ['tests/Daoris.Kernel.Tests/Daoris.Kernel.Tests.csproj', 'tests/Daoris.Desktop.Tests/Daoris.Desktop.Tests.csproj']) {
+    const full = copiedItems(csproj, '-p:DaorisFullBin=true');
+    const expected = shape(full.filter((item) => !isForeign(item, rid)));
+    assert.ok(expected.some((entry) => entry.startsWith('_NoneWithTargetPath ') && entry.endsWith('.dll')), `${csproj} lists a runner adapter as None`);
+    assert.ok(expected.includes('ContentWithTargetPath xunit.runner.json'), `${csproj} lists the runner settings as Content`);
+    assert.deepEqual(shape(copiedItems(csproj)), expected, csproj);
   }
 });

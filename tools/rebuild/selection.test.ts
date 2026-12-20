@@ -78,6 +78,13 @@ test("the node suites follow their own inputs, including the generator itself", 
   assert.deepEqual(runs(["tools/timed.mjs"]), ["page-tests", "kit-tests"]);
 });
 
+// The lean suite in tools/rebuild evaluates and builds these projects itself, so a change to one is a change to what it judges.
+test("a project the lean suite builds selects the kit's tests", () => {
+  for (const path of ["src/Daoris.Capture/Daoris.Capture.csproj", "src/Daoris.Desktop/Daoris.Desktop.csproj",
+    "tests/Daoris.Desktop.Tests/Daoris.Desktop.Tests.csproj", "tests/Daoris.Kernel.Tests/Daoris.Kernel.Tests.csproj", "src/Daoris.Kernel/Daoris.Kernel.csproj"])
+    assert.deepEqual(runs([path]), ["kit-tests"], path);
+});
+
 for (const path of ["Directory.Build.props", "Directory.Packages.props", "src/Rebuild.props", "src/LeanBin.props", "src/.hidden.props",
   "tests/Shared.props", "src/Banned.props", "src/BannedSymbols.txt", "global.json"]) {
   test(path + " selects every ordinary suite", () => {
