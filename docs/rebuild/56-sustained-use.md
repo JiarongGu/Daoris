@@ -71,7 +71,7 @@ Three items are watched in the runs, not built as pieces, and each piece's run c
   show it.
 - **Item 18, broken reader launches.** Each one's last lines and its exit code are recorded. The cause was looked into
   the first time it was met in S4 (note 55's second run): a read-only reader began a tool outside its reads, which is the
-  launch policy of K. Four of ten in the finish, one of five in the third round, five of 45 in the second run.
+  launch policy of K. Four of ten in the finish, one of five in the third round, five of 45 on host 1 of the second run.
 
 ## C. The bound (piece 2)
 
