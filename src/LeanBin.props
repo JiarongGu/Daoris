@@ -5,18 +5,18 @@
     tree: runtimes of other platforms, the same assemblies copied into each of about fifteen projects, satellite languages nobody reads.
     On Windows, outside a release or a CI run:
 
-    - a package's native and managed assets are copied only for this machine's own runtime identifier (`runtimes/win-x64/...`, the
-      portable `win` and `any` ones), never linux, osx, arm, ios, android or browser;
+    - a package's native and managed assets are copied only for this machine's own runtime identifier (the SDK's, `win-x64` on most
+      machines: `runtimes/win-x64/...`, and the portable `win` and `any` ones), never linux, osx, another architecture, ios, android
+      or browser;
     - a package's satellite resources are the English ones (the product's words are its own catalogues, never a package's resources);
     - what is copied into a project's output is hard-linked where the target is on the same volume as its source, and copied where it
       is not (the "IfPossible" of each setting), so a library built once is one file however many projects take it; a package's file
       on another volume than the tree is staged once in the tree first (below), so it is linked too.
 
-    The condition reads no `OS` variable: an environment a copy builds in is not promised one (a session gets its account's env, a
-    check's program the environment the repository declares for it, docs/rebuild/46-thin-window.md), and with none `$(OS)` is empty and
-    every setting was off. It asks the runtime instead. What a project lists as Content or None (the web view's loaders in Daoris.Desktop
-    and its tests, the xUnit runner) takes the SDK's other copy path: it is filtered and staged below, and linked by
-    `CreateHardLinksForAdditionalFilesIfPossible`.
+    The condition reads no `OS` variable: the repository declares the programs and the host supplies their environment, which is not
+    promised one (docs/rebuild/46-thin-window.md), and with none `$(OS)` is empty and every setting was off. It asks the runtime
+    instead. What a project lists as Content or None (the web view's loaders in Daoris.Desktop and its tests, the xUnit runner) takes
+    the SDK's other copy path: it is filtered and staged below, and linked by `CreateHardLinksForAdditionalFilesIfPossible`.
 
     Left as the SDK does it: the release and the stage (`-p:DaorisStamp=true`) and any CI run (`CI=true`, which GitHub sets) take every
     asset; `-p:DaorisFullBin=true` takes them on a machine that wants them. `tools/rebuild/lean-bin.test.mjs` holds these, and the
@@ -43,10 +43,17 @@
   <PropertyGroup>
     <DaorisLeanStore>$(MSBuildThisFileDirectory)..\obj\lean-store\</DaorisLeanStore>
   </PropertyGroup>
-  <Target Name="DaorisLeanStage" BeforeTargets="_CopyFilesMarkedCopyLocal" Condition="'$(DaorisLeanBin)' == 'true'">
+
+  <!-- The one rule of which runtime assets stay: a destination under `runtimes/` that is not this machine's, `win` or `any` is foreign.
+       Each list below tests its destination path (slashes as `/`) against this pattern. -->
+  <Target Name="DaorisLeanRule" Condition="'$(DaorisLeanBin)' == 'true'">
     <PropertyGroup>
+      <_DaorisForeignRid>^runtimes/(?!($(NETCoreSdkRuntimeIdentifier)|win|any)/)</_DaorisForeignRid>
       <_DaorisTreeVolume>$([System.IO.Path]::GetPathRoot('$([System.IO.Path]::GetFullPath('$(DaorisLeanStore)'))'))</_DaorisTreeVolume>
     </PropertyGroup>
+  </Target>
+
+  <Target Name="DaorisLeanStage" BeforeTargets="_CopyFilesMarkedCopyLocal" DependsOnTargets="DaorisLeanRule" Condition="'$(DaorisLeanBin)' == 'true'">
     <ItemGroup>
       <_DaorisOffVolume Include="@(ReferenceCopyLocalPaths)"
                         Condition="!$([System.String]::Copy('%(FullPath)').StartsWith('$(_DaorisTreeVolume)', System.StringComparison.OrdinalIgnoreCase))" />
@@ -66,69 +73,45 @@
   </Target>
 
   <!-- The files a project copies into its output as Content or None (a package's web view loaders, the xUnit runner) take the SDK's
-       other copy path, the one that reads `CreateHardLinksForAdditionalFilesIfPossible`. Those of another platform's `runtimes/<rid>/`
-       are dropped there too, and one on another volume is staged like a copy-local file, keeping its `TargetPath`. -->
-  <Target Name="DaorisLeanContent" AfterTargets="AssignTargetPaths" Condition="'$(DaorisLeanBin)' == 'true'">
-    <PropertyGroup>
-      <_DaorisOwnRid>$(NETCoreSdkRuntimeIdentifier)</_DaorisOwnRid>
-      <_DaorisTreeVolume>$([System.IO.Path]::GetPathRoot('$([System.IO.Path]::GetFullPath('$(DaorisLeanStore)'))'))</_DaorisTreeVolume>
-    </PropertyGroup>
+       other copy path, the one that reads `CreateHardLinksForAdditionalFilesIfPossible`. Both kinds are taken as one list, each item
+       tagged with its kind: those of another platform's `runtimes/<rid>/` are dropped, and one on another volume is staged like a
+       copy-local file, keeping its `TargetPath`, and put back into the list of its kind. -->
+  <Target Name="DaorisLeanContent" AfterTargets="AssignTargetPaths" DependsOnTargets="DaorisLeanRule" Condition="'$(DaorisLeanBin)' == 'true'">
     <ItemGroup>
-      <_DaorisForeignContent Include="@(ContentWithTargetPath)"
-                             Condition="'%(ContentWithTargetPath.CopyToOutputDirectory)' != '' and $([System.String]::Copy('%(ContentWithTargetPath.TargetPath)').Replace('\','/').StartsWith('runtimes/'))
-                                        and !$([System.String]::Copy('%(ContentWithTargetPath.TargetPath)').Replace('\','/').StartsWith('runtimes/$(_DaorisOwnRid)/'))
-                                        and !$([System.String]::Copy('%(ContentWithTargetPath.TargetPath)').Replace('\','/').StartsWith('runtimes/win/'))
-                                        and !$([System.String]::Copy('%(ContentWithTargetPath.TargetPath)').Replace('\','/').StartsWith('runtimes/any/'))" />
-      <ContentWithTargetPath Remove="@(_DaorisForeignContent)" />
-      <_DaorisOffContent Include="@(ContentWithTargetPath)"
-                      Condition="'%(ContentWithTargetPath.CopyToOutputDirectory)' != '' and !$([System.String]::Copy('%(ContentWithTargetPath.FullPath)').StartsWith('$(_DaorisTreeVolume)', System.StringComparison.OrdinalIgnoreCase))" />
-      <_DaorisOffContent>
+      <_DaorisCopied Include="@(ContentWithTargetPath)" Kind="Content" Condition="'%(ContentWithTargetPath.CopyToOutputDirectory)' != ''" />
+      <_DaorisCopied Include="@(_NoneWithTargetPath)" Kind="None" Condition="'%(_NoneWithTargetPath.CopyToOutputDirectory)' != ''" />
+      <_DaorisCopiedForeign Include="@(_DaorisCopied)"
+                            Condition="$([System.Text.RegularExpressions.Regex]::IsMatch($([System.String]::Copy('%(_DaorisCopied.TargetPath)').Replace('\','/')), '$(_DaorisForeignRid)'))" />
+      <_DaorisCopied Remove="@(_DaorisCopiedForeign)" />
+      <_DaorisCopiedOff Include="@(_DaorisCopied)"
+                        Condition="!$([System.String]::Copy('%(_DaorisCopied.FullPath)').StartsWith('$(_DaorisTreeVolume)', System.StringComparison.OrdinalIgnoreCase))" />
+      <_DaorisCopiedOff>
         <Staged>$(DaorisLeanStore)$([System.String]::Copy('%(FullPath)').Replace(':',''))</Staged>
-      </_DaorisOffContent>
-      <_DaorisStagedContent Include="@(_DaorisOffContent->'%(Staged)')" />
-      <_DaorisForeignNone Include="@(_NoneWithTargetPath)"
-                             Condition="'%(_NoneWithTargetPath.CopyToOutputDirectory)' != '' and $([System.String]::Copy('%(_NoneWithTargetPath.TargetPath)').Replace('\','/').StartsWith('runtimes/'))
-                                        and !$([System.String]::Copy('%(_NoneWithTargetPath.TargetPath)').Replace('\','/').StartsWith('runtimes/$(_DaorisOwnRid)/'))
-                                        and !$([System.String]::Copy('%(_NoneWithTargetPath.TargetPath)').Replace('\','/').StartsWith('runtimes/win/'))
-                                        and !$([System.String]::Copy('%(_NoneWithTargetPath.TargetPath)').Replace('\','/').StartsWith('runtimes/any/'))" />
-      <_NoneWithTargetPath Remove="@(_DaorisForeignNone)" />
-      <_DaorisOffNone Include="@(_NoneWithTargetPath)"
-                      Condition="'%(_NoneWithTargetPath.CopyToOutputDirectory)' != '' and !$([System.String]::Copy('%(_NoneWithTargetPath.FullPath)').StartsWith('$(_DaorisTreeVolume)', System.StringComparison.OrdinalIgnoreCase))" />
-      <_DaorisOffNone>
-        <Staged>$(DaorisLeanStore)$([System.String]::Copy('%(FullPath)').Replace(':',''))</Staged>
-      </_DaorisOffNone>
-      <_DaorisStagedNone Include="@(_DaorisOffNone->'%(Staged)')" />
+      </_DaorisCopiedOff>
+      <_DaorisCopiedStaged Include="@(_DaorisCopiedOff->'%(Staged)')" />
     </ItemGroup>
-    <Copy SourceFiles="@(_DaorisOffContent)" DestinationFiles="@(_DaorisStagedContent)" SkipUnchangedFiles="true"
-          Retries="$(CopyRetryCount)" RetryDelayMilliseconds="$(CopyRetryDelayMilliseconds)" Condition="'@(_DaorisOffContent)' != ''" />
-    <Copy SourceFiles="@(_DaorisOffNone)" DestinationFiles="@(_DaorisStagedNone)" SkipUnchangedFiles="true"
-          Retries="$(CopyRetryCount)" RetryDelayMilliseconds="$(CopyRetryDelayMilliseconds)" Condition="'@(_DaorisOffNone)' != ''" />
+    <Copy SourceFiles="@(_DaorisCopiedOff)" DestinationFiles="@(_DaorisCopiedStaged)" SkipUnchangedFiles="true"
+          Retries="$(CopyRetryCount)" RetryDelayMilliseconds="$(CopyRetryDelayMilliseconds)" Condition="'@(_DaorisCopiedOff)' != ''" />
     <ItemGroup>
-      <ContentWithTargetPath Remove="@(_DaorisOffContent)" />
-      <ContentWithTargetPath Include="@(_DaorisStagedContent)" />
-      <_DaorisForeignContent Remove="@(_DaorisForeignContent)" />
-      <_DaorisOffContent Remove="@(_DaorisOffContent)" />
-      <_DaorisStagedContent Remove="@(_DaorisStagedContent)" />
-      <_NoneWithTargetPath Remove="@(_DaorisOffNone)" />
-      <_NoneWithTargetPath Include="@(_DaorisStagedNone)" />
-      <_DaorisForeignNone Remove="@(_DaorisForeignNone)" />
-      <_DaorisOffNone Remove="@(_DaorisOffNone)" />
-      <_DaorisStagedNone Remove="@(_DaorisStagedNone)" />
+      <ContentWithTargetPath Remove="@(_DaorisCopiedForeign)" Condition="'%(_DaorisCopiedForeign.Kind)' == 'Content'" />
+      <ContentWithTargetPath Remove="@(_DaorisCopiedOff)" Condition="'%(_DaorisCopiedOff.Kind)' == 'Content'" />
+      <_NoneWithTargetPath Remove="@(_DaorisCopiedForeign)" Condition="'%(_DaorisCopiedForeign.Kind)' == 'None'" />
+      <_NoneWithTargetPath Remove="@(_DaorisCopiedOff)" Condition="'%(_DaorisCopiedOff.Kind)' == 'None'" />
+      <ContentWithTargetPath Include="@(_DaorisCopiedStaged)" Condition="'%(_DaorisCopiedStaged.Kind)' == 'Content'" />
+      <_NoneWithTargetPath Include="@(_DaorisCopiedStaged)" Condition="'%(_DaorisCopiedStaged.Kind)' == 'None'" />
+      <_DaorisCopied Remove="@(_DaorisCopied)" />
+      <_DaorisCopiedForeign Remove="@(_DaorisCopiedForeign)" />
+      <_DaorisCopiedOff Remove="@(_DaorisCopiedOff)" />
+      <_DaorisCopiedStaged Remove="@(_DaorisCopiedStaged)" />
     </ItemGroup>
   </Target>
 
   <!-- The runtime assets of a package that a project without a runtime identifier lays under `runtimes/<rid>/`: this machine's and the
        portable ones stay. A project with an identifier (the application) has them laid flat and none matches. -->
-  <Target Name="DaorisLeanRuntimeAssets" AfterTargets="ResolvePackageAssets" Condition="'$(DaorisLeanBin)' == 'true'">
-    <PropertyGroup>
-      <_DaorisOwnRid>$(NETCoreSdkRuntimeIdentifier)</_DaorisOwnRid>
-    </PropertyGroup>
+  <Target Name="DaorisLeanRuntimeAssets" AfterTargets="ResolvePackageAssets" DependsOnTargets="DaorisLeanRule" Condition="'$(DaorisLeanBin)' == 'true'">
     <ItemGroup>
       <_DaorisForeignRuntime Include="@(RuntimeTargetsCopyLocalItems)"
-                             Condition="$([System.String]::Copy('%(RuntimeTargetsCopyLocalItems.DestinationSubDirectory)').Replace('\','/').StartsWith('runtimes/'))
-                                        and !$([System.String]::Copy('%(RuntimeTargetsCopyLocalItems.DestinationSubDirectory)').Replace('\','/').StartsWith('runtimes/$(_DaorisOwnRid)/'))
-                                        and !$([System.String]::Copy('%(RuntimeTargetsCopyLocalItems.DestinationSubDirectory)').Replace('\','/').StartsWith('runtimes/win/'))
-                                        and !$([System.String]::Copy('%(RuntimeTargetsCopyLocalItems.DestinationSubDirectory)').Replace('\','/').StartsWith('runtimes/any/'))" />
+                             Condition="$([System.Text.RegularExpressions.Regex]::IsMatch($([System.String]::Copy('%(RuntimeTargetsCopyLocalItems.DestinationSubDirectory)').Replace('\','/')), '$(_DaorisForeignRid)'))" />
       <RuntimeTargetsCopyLocalItems Remove="@(_DaorisForeignRuntime)" />
       <_DaorisForeignRuntime Remove="@(_DaorisForeignRuntime)" />
     </ItemGroup>

@@ -1,13 +1,14 @@
 // src/LeanBin.props: a development build on Windows keeps only this machine's runtime assets, English satellites and hard-links
 // what it copies. A copy Daoris builds in has the environment of a session's account (or, for a check, of a program the repository
-// declares), and neither is promised an `OS` variable (docs/rebuild/46-thin-window.md), so the setting must not read it. The opt-outs
+// declares, the host supplying the environment), and neither is promised an `OS` variable (docs/rebuild/46-thin-window.md), so the setting must not read it. The opt-outs
 // tested here are the stamp, a full-bin request and a CI run.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { lstatSync, readdirSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { fixture } from './fixture.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const project = join(root, 'src', 'Daoris.Kernel', 'Daoris.Kernel.csproj');
@@ -16,7 +17,7 @@ const volume = (path) => resolve(path).slice(0, 2).toUpperCase();
 
 function evaluate(env, ...extra) {
   const names = ['DaorisLeanBin', 'SatelliteResourceLanguages', 'CreateHardLinksForCopyLocalIfPossible',
-    'CreateHardLinksForCopyFilesToOutputDirectoryIfPossible', 'CreateHardLinksForAdditionalFilesIfPossible'];
+    'CreateHardLinksForCopyFilesToOutputDirectoryIfPossible', 'CreateHardLinksForAdditionalFilesIfPossible', 'NETCoreSdkRuntimeIdentifier'];
   const out = execFileSync('dotnet', ['msbuild', project, '--disable-build-servers', '-nologo',
     `-getProperty:${names.join(',')}`, ...extra], { env, encoding: 'utf8', cwd: root });
   return JSON.parse(out).Properties;
@@ -60,26 +61,26 @@ test('a stamp, a full-bin request and a CI run take every asset', { skip: !isWin
 
 // A hard link needs one volume, and a package's files come from the NuGet cache, which can sit on another one (a copy under D: with
 // the cache under C:). The build stages them once on the tree's own volume, from its own copy step, so a build's output links them.
+// The build goes into a fresh artifacts folder, so what is judged is what this invocation made: not a Release or full-bin build left
+// in the checkout's own bin, nor the output of the solution build that ran before the kit.
 test('a normal build of Capture lays the one native SQLite library of this machine, linked', { skip: !isWindows }, () => {
-  const capture = join(root, 'src', 'Daoris.Capture');
-  execFileSync('dotnet', ['build', join(capture, 'Daoris.Capture.csproj'), '--disable-build-servers', '-nologo', '-v:q'],
-    { env: environment(['OS', 'CI']), encoding: 'utf8', cwd: root, maxBuffer: 1 << 27 });
-  const bin = join(capture, 'bin');
-  const found = [];
-  const walk = (dir) => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const path = join(dir, entry.name);
-      if (entry.isDirectory()) walk(path);
-      else if (entry.name === 'e_sqlite3.dll') found.push(path);
-    }
-  };
-  walk(bin);
-  assert.ok(found.length > 0, 'the native SQLite library is in the output');
-  for (const path of found) {
-    assert.match(path.replaceAll('\\', '/'), /\/runtimes\/win-x64\/native\/e_sqlite3\.dll$/);
+  const rid = evaluate(environment(['OS', 'CI'])).NETCoreSdkRuntimeIdentifier;
+  assert.ok(rid, 'the SDK has a runtime identifier');
+  const artifacts = fixture('lean-capture');
+  execFileSync('dotnet', ['build', join(root, 'src', 'Daoris.Capture', 'Daoris.Capture.csproj'), '--disable-build-servers', '-nologo',
+    '-v:q', '--artifacts-path', artifacts], { env: environment(['OS', 'CI']), encoding: 'utf8', cwd: root, maxBuffer: 1 << 27 });
+  const bin = join(artifacts, 'bin', 'Daoris.Capture');
+  const files = readdirSync(bin, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name));
+  const natives = files.filter((path) => basename(path) === 'e_sqlite3.dll');
+  assert.ok(natives.length > 0, 'the native SQLite library is in the output');
+  for (const path of natives) {
+    assert.equal(relative(bin, path).split(sep).slice(-3, -1).join('/'), `${rid}/native`, `${path} is this machine's`);
     assert.ok(lstatSync(path).nlink > 1, `${path} is a link to the one copy`);
   }
-  assert.ok(!readdirSync(bin, { recursive: true }).some((path) => /runtimes[\\/](linux|osx|win-arm|win-x86)/.test(path)));
+  const foreign = files.map((path) => relative(bin, path).split(sep)).filter((parts) => parts[0] === 'runtimes')
+    .filter((parts) => ![rid, 'win', 'any'].includes(parts[1]));
+  assert.deepEqual(foreign, [], 'no runtime of another platform');
 });
 
 // The package files that a project lists as Content or None (the web view's loaders, the xUnit runner) take another path than the

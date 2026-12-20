@@ -175,7 +175,7 @@ There is no rebase or waiver in this mode. A push follows only if the declared c
 
 ## Tests
 
-`tools/rebuild/*.test.ts` and `*.test.mjs` (the worktree helpers', and `lean-bin.test.mjs`, which evaluates and builds the repository's own projects with and without an `OS` variable, so a break in `src/LeanBin.props` fails the kit) with `node:test`: the census on a fixture tree under `_fixtures/` (a unit over its ceiling
+`tools/rebuild/*.test.ts` and `*.test.mjs` (the worktree helpers', and `lean-bin.test.mjs`, which evaluates the repository's own projects with and without an `OS` variable, and builds Capture (only with none, into a fresh artifacts folder) and checks its output, so a break in `src/LeanBin.props` fails the kit) with `node:test`: the census on a fixture tree under `_fixtures/` (a unit over its ceiling
 is marked and passes; `--cut-over` refuses a total that did not fall; a block two files share is reported unless listed, and a listed
 one gone fails), land's refusals (a dirty main, a commit without the line, a
 conflict) on a scratch repository made under `_fixtures/`, the time account read from trx text, and the test step's
