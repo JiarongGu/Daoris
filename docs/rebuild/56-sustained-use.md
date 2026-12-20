@@ -235,10 +235,48 @@ is the launch policy, not an unknown kind.
 
 ## L. The count as a reading (piece 10)
 
-The count of step-ins becomes a reading in Records. Each note carries its seat
-([`Board.cs`](../../src/Daoris.Work/Board.cs):13), and Records already folds a Board for task history
-([`TaskHistory.cs`](../../src/Daoris.Work/TaskHistory.cs):39-43). Why there: the count was kept by hand in notes 52 and
-55, and the measure (goal 6) asks for it by seat and by cause.
+The count of step-ins is a reading in Records: the kind `stepIns` of the record door, beside notes, findings and the
+rest. Each note carries its seat ([`Board.cs`](../../src/Daoris.Work/Board.cs):13), and Records already folds a Board
+for task history ([`TaskHistory.cs`](../../src/Daoris.Work/TaskHistory.cs)). Why there: the count was kept by hand in
+notes 52 and 55, and the measure (goal 6) asks for it by seat and by cause.
+
+**A new kind of the same door, not a second reader.** The fold that gives a task's history already holds the board as it
+stood before each fact, which is what a cause is read from. A second reader would fold the same facts again and could
+disagree with the first. The kind takes the door's repository, task and interval as notes does; each entry is the
+history entry of the change, with its seat, and carries `stepIn` (its verb, its cause and a text); the page carries
+`counts` (`total`, `seats`, `causes`) of its own entries, so a total over several pages is the sum of the pages'.
+The console and the window read it through the `record` press (on a task's row, or on `home` for the whole repository),
+and a run's press count is the console's reading, not a list kept by hand.
+
+**A step-in is a change to a task that carries a seat.** Only a root window-service request names a seat
+([`Services.Seat`](../../src/Daoris.Configuration/Services.cs)), so a session's or a service's change never carries one.
+The facts that are a person's press, by the verb they read as: open (also a retrospective: its source is the request,
+and a split child opened by the person is `split`), claim (the staffing fact), note, pause, resume, stop, redirect,
+land (the checking fact), abandon, wait. A claim's staffing fact now carries the seat as the others do
+(the record is version 33; a home from an earlier build is purged, D2). The started fact that answers a claim carries it
+too and is not counted: it is the same press. A press that changes nothing leaves no fact and no entry.
+
+**The cause is read from the board as it stood before the fact**, never typed. In this order, the first that holds:
+
+| Cause | Read from | Why |
+|---|---|---|
+| `request` | an open (or a retrospective) | the request itself is why the task exists |
+| `direction` | a redirect; its text is the entry's text | the person's own direction needs no other cause |
+| `person` | the task's status was `person`; the text is Delivery's note on why | the board showed it waiting on the person's decision, so any press at it answers that |
+| `unstaffed` | a claim while the status was `ready` | a ready task no one staffed |
+| `readyToLand` | a claim or a land while the status was `readyToLand`; the text is the pin's hold (`disabled` for autoLand off, `missing` for no land command) when it has one | the task waited to land and the person did, or sent a writer back |
+| `paused` | a resume | the task was paused |
+| `words` | a note; the text is the note | the person's own words, with nothing the board showed |
+| `none` | the rest | the record holds no cause |
+
+A task stuck by the bound (piece 2) will have a status of its own and its one-line reason; its cause is that status and
+the text is that reason, added to the table where the status is.
+
+**Presses with no cause the record can name:** pause, stop, abandon, wait and a split opened by the person, unless the
+task was waiting on the person. Why they are `none` and not guessed: the board shows what a task waited on, not why
+the person stopped or divided it, and a reason read from anything but the record would be typed in disguise. A
+cause the board does not hold (a session's failure the person read in its transcript) is `none`, and the count shows
+how many presses that is.
 
 ## The proof
 
