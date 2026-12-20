@@ -39,7 +39,14 @@
   <!-- A hard link needs one volume, and a package's files come from the NuGet cache, which can be on another one than the tree (a copy
        Daoris builds sits on the desktop's data volume, the cache under the profile): each would then be copied whole into every project's
        output. So a copy-local file on another volume is first copied once into `obj/lean-store` of the repository, on the tree's own
-       volume, and the output's copy takes it from there, linked. -->
+       volume, and the output's copy takes it from there, linked.
+
+       The staged file's place is `obj/lean-store/pkg/<path relative to the NuGet package root>`, e.g. `pkg/<id>/<version>/lib/<tfm>/<file>`:
+       the root is one folder, so two different sources never share a staged file, and the place is short (a copy lives at
+       <home>/copies/<32 hex>/, and a plain git removes no path of 260 characters or more; staged files stay within 150 of the tree's
+       root, which allows a copy root of 100). A file outside the cache is staged under `obj/lean-store/abs/` by its whole source path
+       with the colon removed: exact too, and long, but only a file with no package root has it. A truncation or a short hash was
+       rejected: two folders could then share a file. -->
   <PropertyGroup>
     <DaorisLeanStore>$(MSBuildThisFileDirectory)..\obj\lean-store\</DaorisLeanStore>
   </PropertyGroup>
@@ -50,6 +57,7 @@
     <PropertyGroup>
       <_DaorisForeignRid>^runtimes/(?!($(NETCoreSdkRuntimeIdentifier)|win|any)/)</_DaorisForeignRid>
       <_DaorisTreeVolume>$([System.IO.Path]::GetPathRoot('$([System.IO.Path]::GetFullPath('$(DaorisLeanStore)'))'))</_DaorisTreeVolume>
+      <_DaorisPackageRoot>$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)'))</_DaorisPackageRoot>
     </PropertyGroup>
   </Target>
 
@@ -58,7 +66,10 @@
       <_DaorisOffVolume Include="@(ReferenceCopyLocalPaths)"
                         Condition="!$([System.String]::Copy('%(FullPath)').StartsWith('$(_DaorisTreeVolume)', System.StringComparison.OrdinalIgnoreCase))" />
       <_DaorisOffVolume>
-        <Staged>$(DaorisLeanStore)$([System.String]::Copy('%(FullPath)').Replace(':',''))</Staged>
+        <Staged>$(DaorisLeanStore)abs\$([System.String]::Copy('%(FullPath)').Replace(':',''))</Staged>
+      </_DaorisOffVolume>
+      <_DaorisOffVolume Condition="'$(NuGetPackageRoot)' != '' and $([System.String]::Copy('%(FullPath)').StartsWith('$(_DaorisPackageRoot)', System.StringComparison.OrdinalIgnoreCase))">
+        <Staged>$(DaorisLeanStore)pkg\$([MSBuild]::MakeRelative('$(_DaorisPackageRoot)', '%(FullPath)'))</Staged>
       </_DaorisOffVolume>
       <_DaorisStaged Include="@(_DaorisOffVolume->'%(Staged)')" />
     </ItemGroup>
@@ -66,6 +77,9 @@
           Retries="$(CopyRetryCount)" RetryDelayMilliseconds="$(CopyRetryDelayMilliseconds)" Condition="'@(_DaorisOffVolume)' != ''" />
     <ItemGroup>
       <ReferenceCopyLocalPaths Remove="@(_DaorisOffVolume)" />
+      <!-- The SDK's publish lists the build's copy-local assets and, apart from them, ReferenceCopyLocalPaths: a file left in both
+           lists (the one in the cache and the staged one) is published twice, NETSDK1152. -->
+      <_ResolvedCopyLocalBuildAssets Remove="@(_DaorisOffVolume)" />
       <ReferenceCopyLocalPaths Include="@(_DaorisStaged)" />
       <_DaorisOffVolume Remove="@(_DaorisOffVolume)" />
       <_DaorisStaged Remove="@(_DaorisStaged)" />
@@ -86,7 +100,10 @@
       <_DaorisCopiedOff Include="@(_DaorisCopied)"
                         Condition="!$([System.String]::Copy('%(_DaorisCopied.FullPath)').StartsWith('$(_DaorisTreeVolume)', System.StringComparison.OrdinalIgnoreCase))" />
       <_DaorisCopiedOff>
-        <Staged>$(DaorisLeanStore)$([System.String]::Copy('%(FullPath)').Replace(':',''))</Staged>
+        <Staged>$(DaorisLeanStore)abs\$([System.String]::Copy('%(FullPath)').Replace(':',''))</Staged>
+      </_DaorisCopiedOff>
+      <_DaorisCopiedOff Condition="'$(NuGetPackageRoot)' != '' and $([System.String]::Copy('%(FullPath)').StartsWith('$(_DaorisPackageRoot)', System.StringComparison.OrdinalIgnoreCase))">
+        <Staged>$(DaorisLeanStore)pkg\$([MSBuild]::MakeRelative('$(_DaorisPackageRoot)', '%(FullPath)'))</Staged>
       </_DaorisCopiedOff>
       <_DaorisCopiedStaged Include="@(_DaorisCopiedOff->'%(Staged)')" />
     </ItemGroup>

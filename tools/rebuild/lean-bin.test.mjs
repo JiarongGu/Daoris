@@ -158,6 +158,16 @@ test('every staged file of both targets is within the bound that leaves room for
   assert.ok(staged > 0, 'the cache is on another volume than the tree, so files are staged');
 });
 
+// A staged package file must not be listed twice by the SDK's publish (NETSDK1152): the plain publish of the host succeeds.
+test('the host publishes under the lean build, each SQLite file once', { skip: !isWindows }, () => {
+  const out = fixture('lean-publish');
+  execFileSync('dotnet', ['publish', join(root, 'src', 'Daoris.Host'), '-c', 'Release', '--disable-build-servers', '-nologo', '-v:q', '-o', out],
+    { env: environment(['OS', 'CI']), encoding: 'utf8', cwd: root, maxBuffer: 1 << 27 });
+  const files = readdirSync(out, { recursive: true }).map((path) => path.replaceAll('\\', '/'));
+  assert.ok(files.includes('Microsoft.Data.Sqlite.dll'));
+  assert.equal(files.filter((path) => path.split('/').pop() === 'e_sqlite3.dll').length, 1);
+});
+
 // What a project copies, as kind and place in the output, with the full file for the volume check.
 function copiedItems(csproj, ...extra) {
   const all = items(csproj, 'AssignTargetPaths', ['ContentWithTargetPath', '_NoneWithTargetPath'], extra);
