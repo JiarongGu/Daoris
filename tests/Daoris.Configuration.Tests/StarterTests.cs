@@ -132,16 +132,48 @@ public sealed class StarterTests
     [Theory]
     [InlineData("settings/repositories/r.json")]
     [InlineData("settings/workspaces/w.json")]
-    [InlineData(Machine)]
     public async Task A_scope_that_declares_its_own_roles_takes_no_copy(string declaring)
     {
-        var own = """{ "version": 1, "roles": { "mine": { "cast": { "provider": "claude" } } } }""";
-        var machine = declaring == Machine ? TwoMakers.Replace("""{ "version": 1,""", """{ "version": 1, "roles": { "mine": { "cast": { "provider": "claude" } } },""") : TwoMakers;
-        await using var rig = await Running((Machine, machine), (declaring, declaring == Machine ? machine : own));
+        await using var rig = await Running((Machine, TwoMakers), (declaring, """{ "version": 1, "roles": { "mine": { "cast": { "provider": "claude" } } } }"""));
         var given = Given.FromBody((await rig.Served(Prepare, "session=s attempt=1 role=builder workspace=w repository=r")).Body);
         Assert.Null(given.Cast.Provider);
-        Assert.DoesNotContain("lead", await OnDisk(rig, Machine) ?? "");
-        Assert.Equal(declaring == Machine ? machine : TwoMakers, await OnDisk(rig, Machine));
+        Assert.Equal(TwoMakers, await OnDisk(rig, Machine));
+    }
+
+    [Fact]
+    public async Task A_machine_file_that_declares_its_own_roles_takes_no_copy()
+    {
+        var machine = TwoMakers.Replace("""{ "version": 1,""", """{ "version": 1, "roles": { "mine": { "cast": { "provider": "claude" } } },""");
+        await using var rig = await Running((Machine, machine));
+        Assert.Null(Given.FromBody((await rig.Served(Prepare, Builder)).Body).Cast.Provider);
+        Assert.Equal(machine, await OnDisk(rig, Machine));
+    }
+
+    [Fact]
+    public async Task A_home_with_no_machine_file_says_once_that_the_casts_cannot_be_filled_and_makes_no_file()
+    {
+        await using var rig = await Running();
+        await rig.Served(Prepare, Builder);
+        var cause = JsonNode.Parse((await rig.Told()).Body)!["cause"]!;
+        Assert.Equal("starter", cause["is"]!.GetValue<string>());
+        Assert.Equal(["lead", "builder", "reviewer"], cause["unfilled"]!.AsArray().Select(n => n!.GetValue<string>()));
+        Assert.Null(await OnDisk(rig, Machine));
+    }
+
+    [Fact]
+    public async Task A_copy_after_a_write_whose_reload_did_not_read_is_told_by_its_own_record_beside_the_kept_cause()
+    {
+        await using var rig = await Running((Machine, TwoMakers));
+        var explained = JsonNode.Parse((await rig.Served(Explain, "role=builder")).Body)!;
+        rig.Platform.FailNextRead("machine.json");
+        await rig.Served(Write, $"scope=machine replaces={explained["files"]![Machine]!.GetValue<string>()}",
+            TwoMakers.Replace("""{ "version": 1,""", """{ "version": 1, "defaults": {},"""));
+        Assert.Equal(Rejected, (await rig.Told()).Kind);
+        await rig.Served(Prepare, Builder);
+        var told = new List<string>();
+        for (var i = 0; i < 2; i++) told.Add(JsonNode.Parse((await rig.Told()).Body)!["cause"]!["is"]!.GetValue<string>());
+        Assert.Contains("write", told);
+        Assert.Contains("starter", told);
     }
 
     [Fact]
@@ -169,6 +201,7 @@ public sealed class StarterTests
         await using var bare = await Running();
         Assert.Null(Given.FromBody((await bare.Served(Prepare, Builder)).Body).Cast.Provider);
         Assert.Null(await OnDisk(bare, Machine));
+        Assert.Equal("starter", JsonNode.Parse((await bare.Told()).Body)!["cause"]!["is"]!.GetValue<string>());
         const string grants = """{ "version": 1, "roles": { "builder": { "doors": {} } } }""";
         await using var rig = await Running((Machine, TwoMakers), ("settings/machine.grants.json", grants));
         Assert.Equal("claude", Given.FromBody((await rig.Served(Prepare, Builder)).Body).Cast.Provider);

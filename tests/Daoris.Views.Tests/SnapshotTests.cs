@@ -76,6 +76,27 @@ public sealed class SnapshotTests
     }
 
     [Fact]
+    public void The_settings_row_says_which_starter_roles_were_copied_and_where_or_that_none_could_be_and_why_until_the_next_copy()
+    {
+        var (views, fold) = Watch();
+        string? Shown() => views.Open(new("settings")).Rows.Single(r => r.Id == "settings").Text;
+        fold(new(ConfigurationService.Loaded, "settings") { Body = """{"revision":"r1","repositories":[]}""" });
+        fold(new(ConfigurationService.Changed, "settings") { Body = """
+            {"revision":"r1","repositories":[],"cause":{"is":"starter","templates":[],"unfilled":["lead","builder"],"file":"settings/machine.json","reason":"no ready account"},"changed":{}}
+            """ });
+        Assert.Contains("lead, builder", Shown());
+        Assert.Contains("no ready account", Shown());
+        fold(new(ConfigurationService.Changed, "settings") { Body = """
+            {"revision":"r2","repositories":[],"cause":{"is":"starter","templates":["lead","builder"],"unfilled":[],"file":"settings/machine.json"},"changed":{}}
+            """ });
+        Assert.Contains("lead, builder", Shown());
+        Assert.Contains("settings/machine.json", Shown());
+        Assert.DoesNotContain("no ready account", Shown());
+        fold(new(ConfigurationService.Changed, "settings") { Body = """{"revision":"r3","repositories":[],"cause":{"is":"edit"},"changed":{}}""" });
+        Assert.Contains("settings/machine.json", Shown());
+    }
+
+    [Fact]
     public void A_verdict_updates_only_its_scope_and_carries_the_actual_reader_and_findings()
     {
         object Scope(string scope) => new { name = "review", role = "critic", minutes = 10, scope };
