@@ -89,6 +89,46 @@ public sealed class StarterTests
         Assert.Equal(signedOut, await OnDisk(rig, Machine));
     }
 
+    [Fact]
+    public async Task A_cast_that_cannot_be_filled_is_said_once_in_the_record_naming_the_templates_and_why()
+    {
+        const string signedOut = """{ "version": 1, "accounts": { "claude": [{"name":"off","env":{},"enabled":false}] } }""";
+        await using var rig = await Running((Machine, signedOut));
+        await rig.Served(Prepare, Builder);
+        var told = await rig.Told();
+        Assert.Equal(Changed, told.Kind);
+        var cause = JsonNode.Parse(told.Body)!["cause"]!;
+        Assert.Equal("starter", cause["is"]!.GetValue<string>());
+        Assert.Empty(cause["templates"]!.AsArray());
+        Assert.Equal(["lead", "builder", "reviewer"], cause["unfilled"]!.AsArray().Select(n => n!.GetValue<string>()));
+        Assert.Contains("no ready account", cause["reason"]!.GetValue<string>());
+        await rig.Served(Prepare, "session=t attempt=1 role=builder");
+        await rig.Edit(Machine, signedOut.Replace("\"enabled\":false", "\"enabled\":true"));
+        var next = await rig.Told();
+        Assert.Equal("edit", JsonNode.Parse(next.Body)!["cause"]!["is"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Roles_on_disk_not_yet_in_force_are_never_replaced_by_a_copy()
+    {
+        await using var rig = await Running((Machine, TwoMakers));
+        var own = TwoMakers.Replace("""{ "version": 1,""", """{ "version": 1, "roles": { "mine": { "cast": { "provider": "claude" } } },""");
+        rig.Platform.FailNextRead("machine.json");
+        await rig.Edit(Machine, own);
+        Assert.Equal(Rejected, (await rig.Told()).Kind);
+        await rig.Served(Prepare, Builder);
+        Assert.Equal(own, await OnDisk(rig, Machine));
+    }
+
+    [Fact]
+    public async Task A_room_that_declares_its_own_roles_takes_no_copy()
+    {
+        await using var rig = await Running((Machine, TwoMakers), ("settings/rooms/m.json", """{ "version": 1, "roles": { "mine": { "cast": { "provider": "claude" } } } }"""));
+        var given = Given.FromBody((await rig.Served(Prepare, "session=s attempt=1 role=builder room=m")).Body);
+        Assert.Null(given.Cast.Provider);
+        Assert.Equal(TwoMakers, await OnDisk(rig, Machine));
+    }
+
     [Theory]
     [InlineData("settings/repositories/r.json")]
     [InlineData("settings/workspaces/w.json")]
