@@ -16,9 +16,11 @@ S4 holds these items of note 55's build list: 1, 4, 5, 7, 15, 18 and 22. Item 8 
 at the review limit is blocked, never abandoned. The cheap goal check, which note 55 does not list, is S4's too (piece
 8).
 
-- **One maker.** S4's proof runs on one maker until a second maker's account is inside Daoris. Its readings are marked
-  fall-back (item 11), and this note and `ROADMAP.md` say so. ROADMAP's proof clause "two accounts of one maker
-  signed in" says it: the accounts are one maker's until then. Another maker's reading is the dated list's, not S4's.
+- **One maker.** S4's pieces were built on one maker inside Daoris until S4's third run, when a Codex account was
+  written into the machine settings beside the Claude account and read inside Daoris (note 55's item 16). With one
+  maker's accounts the readings are marked fall-back (item 11), and this note and `ROADMAP.md` say so. ROADMAP's proof
+  clause "two accounts of one maker signed in" says it: the accounts are one maker's. Another maker's reading is the
+  dated list's, not S4's.
 - **An unknown tool.** A tool the table does not know is classed "other". Under a role with an "ask" cell it still
   skips the gate: only a door is always decided, and any other class takes the card's catch, unseen by default
   ([`Driver.cs`](../../src/Daoris.Runtime/Driver.cs):76). S4 does not close this. S10 does, when it compiles the
@@ -32,7 +34,7 @@ named the refusal but gave no way on). Item 7 refused a pause twice in the first
 after a quit), but in S4's first run unreturned copies filled the disk budget and every new copy was refused; its fix
 is in Copies. Their rates are what sustained use
 measures, so S4 watches them. The items left out have these homes: 2, 10, 12 and 17 are done, 19 is done in this
-repository's role text and S10's for the rest, 11 is done and proved (S4's second run) and 21 is done and proved by the first run of S4's build that shows it, 16 is done in code and its proof is the dated list's, 3 is S5's, 6
+repository's role text and S10's for the rest, 11 is done and proved (S4's second run) and 21 is done and proved by the first run of S4's build that shows it, 16 is done in code and proved in S4's third run (the dated list's other half, the window, is still to come), 3 is S5's, 6
 is S6's or S7's, 9 is S5's or S6's, 13 is S9's or S10's, 14 is S11b's, and 20 is S8's.
 
 ## B. The pieces, in order
@@ -72,7 +74,7 @@ Three items are watched in the runs, not built as pieces, and each piece's run c
 - **Item 18, broken reader launches.** Each one's last lines and its exit code are recorded. The cause was looked into
   in S4's second run (host 1's record; the first run's record was not kept, so its broken launches were not counted
   from the record): a read-only reader began a tool outside its reads, which is the
-  launch policy of K. Four of ten in the finish, one of five in the third round, five of 45 on host 1 of the second run.
+  launch policy of K. Four of ten in the finish, one of five in the third round, five of 45 on host 1 of the second run, and ten of 89 on host 2.
 
 ## C. The bound (piece 2)
 
@@ -317,7 +319,7 @@ how many presses that is.
 
 ## The proof
 
-One real run, after the ten pieces, with nobody claiming. It is on one maker (A):
+One real run, after the ten pieces, with nobody claiming. Its readings are marked as A says:
 
 - a lead splits a task, Work staffs the children, both land on the parent and the parent lands;
 - the host is ended in the middle of a build and the task finishes untouched, by a new writer in the kept copy (E);
