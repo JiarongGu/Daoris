@@ -1896,4 +1896,17 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Equal([(task, "console", "claim", "person", null)], StepIns(page));
         Assert.Equal(1, page.GetProperty("counts").GetProperty("total").GetInt32());
     }
+
+    [Fact]
+    public async Task A_retrospective_press_is_one_step_in_and_not_also_a_claim_and_a_step_in_carries_no_counted_property()
+    {
+        var task = await Open();
+        await Ask("status", new { task, status = "abandoned" });
+        await StartRecords();
+        var opened = await Ask("retrospective", new { repository = "lib", task, title = "Review", role = "editor" }, seat: "console");
+        var page = await Ask("record", new { repository = "lib", kind = "stepIns" });
+        Assert.Equal([(Id(opened), "console", "retrospective", "request", null)], StepIns(page));
+        Assert.Equal(1, page.GetProperty("counts").GetProperty("total").GetInt32());
+        Assert.False(page.GetProperty("entries")[0].TryGetProperty("counted", out _));
+    }
 }

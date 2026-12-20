@@ -76,14 +76,15 @@ public sealed record StepInCounts(int Total, SortedDictionary<string, int> Seats
 
     public static StepInCounts Of(IEnumerable<RecordEntry> entries)
     {
-        var counts = new StepInCounts(0, [], []);
+        StepInCounts counts = new(0, [], []);
+        var total = 0;
         foreach (var (seat, cause) in entries.Select(e => e.Counted).OfType<(string, string)>())
         {
             counts.Seats[seat] = counts.Seats.GetValueOrDefault(seat) + 1;
             counts.Causes[cause] = counts.Causes.GetValueOrDefault(cause) + 1;
-            counts = counts with { Total = counts.Total + 1 };
+            total++;
         }
-        return counts;
+        return counts with { Total = total };
     }
 }
 

@@ -254,7 +254,10 @@ The facts that are a person's press, by the verb they read as: open, retrospecti
 task; its cause is the request too), split (a child the person opened), claim (the staffing fact), note, pause, resume,
 stop, redirect, land (the checking fact), abandon, wait. A claim's staffing fact now carries the seat as the others do
 (the record is version 33; a home from an earlier build is purged, D2). The started fact that answers a claim carries it
-too and is not counted: it is the same press. A press that changes nothing leaves no fact and no entry.
+too and is not counted: it is the same press. A retrospective's own staffing fact carries the seat and a text, and is
+not a claim: only a staffing fact with no text is. A press that changes nothing leaves no fact and no entry. The unit
+is a change to a task, not a press: a split of n children is n entries, and a pause, stop, resume or redirect of a
+subtree is one per task it changed. A person's `status` press other than abandon names no verb and is not counted.
 
 **The cause is read from the board as it stood before the fact**, never typed. In this order, the first that holds:
 

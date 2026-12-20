@@ -21,13 +21,14 @@ public sealed record TaskHistory(long Seq, DateTimeOffset At, string Repository,
     public string[]? WaitingFor { get; init; }
     public StepIn? StepIn { get; init; }
 
+    [System.Text.Json.Serialization.JsonIgnore]
     public override (string Seat, string Cause)? Counted => StepIn is { } step && Seat is { } seat ? (seat, step.Cause) : null;
 
     public override bool Matches(string kind) => kind switch
     {
         StepInCounts.Kind => StepIn is not null,
         "notes" => Note is not null,
-        "findings" => Note?.Author == "service:delivery" || Checks?.Any(c =>
+        "findings" => Note?.Author == StepIn.DeliveryAuthor || Checks?.Any(c =>
             c.Review?.Findings.Length > 0 || c.State is "failed" or "notRun") == true,
         "requirements" => Checks is not null,
         "verdicts" => Checks?.Any(c => c.Review is not null) == true,
