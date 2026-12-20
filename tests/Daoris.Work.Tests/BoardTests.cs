@@ -1447,6 +1447,45 @@ public sealed class BoardTests : IAsyncLifetime
         return start;
     }
 
+    Task StarterTold(string cause) => config.SendAdmittedAsync(new Message(ConfigurationService.Changed, "settings")
+        { Body = $$"""{"revision":"r","files":{},"repositories":[],"cause":{{cause}},"changed":{},"switchFailures":[]}""" });
+
+    [Fact]
+    public async Task The_starter_roles_a_session_needed_are_noted_on_the_task_that_needed_them()
+    {
+        var task = await Open();
+        var staffing = Ask("claim", new { task });
+        await HandOff(await Take(copies, CopiesService.Take), "one");
+        var start = await StartIn("one");
+        await runtime.SendAdmittedAsync(new SessionFact.Requested("writer", "maker", new(), "/agent-home/copies/one", Brief, null) { Lease = "one" }.ToMessage());
+        // The templates are copied while the session is prepared, before the start is answered and the claim recorded.
+        await StarterTold("""{"is":"starter","session":"writer","templates":["lead","builder","reviewer"],"unfilled":[],"file":"settings/machine.json"}""");
+        await StarterTold("""{"is":"starter","session":"nobody","templates":["lead"],"unfilled":[],"file":"settings/machine.json"}""");
+        await Answer(runtime, start, new(Started, "writer") { Attrs = Attrs.None.With("session", "writer") });
+        await staffing;
+        var notes = (await Ask("status", new { task })).GetProperty("notes").EnumerateArray().ToList();
+        var note = Assert.Single(notes);
+        Assert.Equal("service:work", note.GetProperty("author").GetString());
+        Assert.Contains("lead, builder, reviewer", note.GetProperty("text").GetString());
+        Assert.Contains("settings/machine.json", note.GetProperty("text").GetString());
+    }
+
+    [Fact]
+    public async Task Starter_roles_that_could_not_be_cast_are_noted_on_the_task_with_the_reason()
+    {
+        var task = await Open();
+        var staffing = Ask("claim", new { task });
+        await HandOff(await Take(copies, CopiesService.Take), "one");
+        var start = await StartIn("one");
+        await runtime.SendAdmittedAsync(new SessionFact.Requested("writer", "maker", new(), "/agent-home/copies/one", Brief, null) { Lease = "one" }.ToMessage());
+        await StarterTold("""{"is":"starter","session":"writer","templates":[],"unfilled":["lead","builder","reviewer"],"file":"settings/machine.json","reason":"no ready account"}""");
+        await Answer(runtime, start, new(Started, "writer") { Attrs = Attrs.None.With("session", "writer") });
+        await staffing;
+        var text = Assert.Single((await Ask("status", new { task })).GetProperty("notes").EnumerateArray()).GetProperty("text").GetString();
+        Assert.Contains("not copied", text);
+        Assert.Contains("no ready account", text);
+    }
+
     async Task<string> Staff(string task, string lease, bool competing = false, bool reuse = false,
         string branch = "line", string brief = Brief, string role = "maker", string? session = null, bool later = false, string? seat = null)
     {

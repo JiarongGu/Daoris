@@ -30,6 +30,7 @@ public sealed class StarterTests
         var cause = JsonNode.Parse(told.Body)!["cause"]!;
         Assert.Equal(["lead", "builder", "reviewer"], cause["templates"]!.AsArray().Select(n => n!.GetValue<string>()));
         Assert.Equal(Machine, cause["file"]!.GetValue<string>());
+        Assert.Equal("s", cause["session"]!.GetValue<string>());   // the session that needed the role, whose task's notes say so
         var file = JsonNode.Parse((await OnDisk(rig, Machine))!)!;
         var roles = file["roles"]!.AsObject();
         Assert.Equal(["builder", "lead", "reviewer"], roles.Select(r => r.Key).Order());
@@ -77,6 +78,62 @@ public sealed class StarterTests
         var roles = JsonNode.Parse((await OnDisk(rig, Machine))!)!["roles"]!;
         foreach (var role in new[] { "lead", "builder", "reviewer" })
             Assert.Equal(("claude", "c2"), (roles[role]!["cast"]!["provider"]!.GetValue<string>(), roles[role]!["cast"]!["account"]!.GetValue<string>()));
+    }
+
+    /// <summary>The driver's evidence about each home: the named ones are signed out.</summary>
+    sealed class SignedOut(params string[] accounts) : IAccountCatalog
+    {
+        public void Configure(AccountSettings settings) { }
+        public AccountCheck Check(string provider, Account account, string? model) =>
+            new(null, accounts.Contains(account.Name) ? "signed out" : null, null);
+    }
+
+    [Fact]
+    public async Task An_account_the_driver_finds_signed_out_is_not_ready_and_the_cast_is_the_first_ready_one_of_any_maker()
+    {
+        await using var rig = await Rig.Open(await Rig.Holding([(Machine, Encoding.UTF8.GetBytes(TwoMakers))]), accounts: new SignedOut("c1"));
+        await rig.Served(Prepare, Builder);
+        var roles = JsonNode.Parse((await OnDisk(rig, Machine))!)!["roles"]!;
+        foreach (var role in new[] { "lead", "builder", "reviewer" })
+            Assert.Equal(("codex", "x1"), (roles[role]!["cast"]!["provider"]!.GetValue<string>(), roles[role]!["cast"]!["account"]!.GetValue<string>()));
+    }
+
+    [Fact]
+    public async Task Accounts_the_driver_finds_all_signed_out_leave_the_casts_unfilled_and_nothing_is_copied()
+    {
+        await using var rig = await Rig.Open(await Rig.Holding([(Machine, Encoding.UTF8.GetBytes(TwoMakers))]), accounts: new SignedOut("c1", "x1"));
+        await rig.Served(Prepare, Builder);
+        Assert.Equal(["lead", "builder", "reviewer"], JsonNode.Parse((await rig.Told()).Body)!["cause"]!["unfilled"]!.AsArray().Select(n => n!.GetValue<string>()));
+        Assert.Equal(TwoMakers, await OnDisk(rig, Machine));
+    }
+
+    [Fact]
+    public async Task A_read_of_the_machine_file_that_fails_before_the_copy_leaves_the_prepare_refused_and_the_next_prepare_takes_the_copy()
+    {
+        await using var rig = await Running((Machine, TwoMakers));
+        rig.Platform.FailNextRead("machine.json");
+        Assert.Null(Given.FromBody((await rig.Served(Prepare, Builder)).Body).Cast.Provider);
+        Assert.Equal(TwoMakers, await OnDisk(rig, Machine));
+        Assert.Equal("claude", Given.FromBody((await rig.Served(Prepare, Lead)).Body).Cast.Provider);
+        Assert.Equal("starter", JsonNode.Parse((await rig.Told()).Body)!["cause"]!["is"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task A_cause_kept_from_a_write_whose_read_failed_is_told_with_the_copy_and_the_copy_is_told_by_its_own_record_too()
+    {
+        await using var rig = await Running((Machine, TwoMakers), ("settings/workspaces/w.json", """{ "version": 1 }"""));
+        rig.Platform.FailReads("w.json", 2);   // the write's reload, then the watch's read of the same save
+        var written = await rig.Served(Write, $"scope=machine replaces={Rig.Sha(TwoMakers)}", TwoMakers.Replace("/x1", "/x2"));
+        Assert.Equal(Written, written.Kind);
+        Assert.Equal(Rejected, (await rig.Told()).Kind);
+        Assert.Equal(Rejected, (await rig.Told()).Kind);
+        Assert.Equal("claude", Given.FromBody((await rig.Served(Prepare, Builder)).Body).Cast.Provider);
+        var kept = JsonNode.Parse((await rig.Told()).Body)!;
+        Assert.Equal("write", kept["cause"]!["is"]!.GetValue<string>());
+        var starter = JsonNode.Parse((await rig.Told()).Body)!;
+        Assert.Equal("starter", starter["cause"]!["is"]!.GetValue<string>());
+        Assert.Equal(["lead", "builder", "reviewer"], starter["cause"]!["templates"]!.AsArray().Select(n => n!.GetValue<string>()));
+        Assert.Empty(starter["changed"]!.AsObject());
     }
 
     [Fact]

@@ -53,13 +53,14 @@ sealed class Rig : IAsyncDisposable
     public Handle Window { get; private set; }
 
     /// <summary>The runtime watches what configuration tells while it runs. The window takes asks unless left out.</summary>
-    public static async Task<Rig> Open(MemoryFiles? files = null, bool window = true, TimeSpan? lease = null, Held? store = null, Charter? charter = null)
+    public static async Task<Rig> Open(MemoryFiles? files = null, bool window = true, TimeSpan? lease = null, Held? store = null, Charter? charter = null,
+        IAccountCatalog? accounts = null)
     {
         var rig = new Rig(files ?? new MemoryFiles(), store, charter ?? Host.Wiring.Core.Charter);
         rig.runs.Add((await HalService.OpenAsync(rig.Hal, rig.Platform, new FakeProcesses(rig.Files), new FakeLoad(rig.Files, rig.Clock), 1, FakeClock.Lease, rig.Clock)).RunAsync());
         try
         {
-            var service = await ConfigurationService.OpenAsync(rig.Config, Host.Wiring.Core, Home, FakeClock.Lease, rig.Clock);
+            var service = await ConfigurationService.OpenAsync(rig.Config, Host.Wiring.Core, Home, FakeClock.Lease, rig.Clock, accounts: accounts);
             rig.runs.Add(service.RunAsync());
         }
         catch
@@ -248,13 +249,21 @@ sealed class Platform(MemoryFiles inner) : IFiles
     public const string Held = "is held by another program";
 
     string? failing;
+    int remaining;
 
-    public void FailNextRead(string name = "") => Volatile.Write(ref failing, name);
+    public void FailNextRead(string name = "") => FailReads(name, 1);
+
+    /// <summary>The next <paramref name="times"/> reads of the named file fail: a write's reload and the watch's read of the same save, say.</summary>
+    public void FailReads(string name, int times)
+    {
+        Volatile.Write(ref remaining, times);
+        Volatile.Write(ref failing, name);
+    }
 
     public IWatch Watch(FilePath folder, int most) => inner.Watch(folder, most);
 
     public ValueTask<byte[]?> ReadAsync(FilePath path, CancellationToken ct = default) =>
-        Volatile.Read(ref failing) is { } name && path.Text.EndsWith(name, StringComparison.Ordinal) && Interlocked.CompareExchange(ref failing, null, name) == name
+        Volatile.Read(ref failing) is { } name && path.Text.EndsWith(name, StringComparison.Ordinal) && Interlocked.Decrement(ref remaining) >= 0
             ? throw new FileFault(FileFaultKind.Busy, path, $"'{path}' {Held}") : inner.ReadAsync(path, ct);
 
     public Stream OpenRead(FilePath path) => inner.OpenRead(path);
