@@ -163,7 +163,7 @@ this. The task finishes untouched, as the proof asks, by a new writer in the sam
 ## F. A repository registered (piece 4, done)
 
 A repository is registered from Settings or the console (item 1). Settings used to refuse `repositoryFolder`, and
-note 55 wrote the file by hand in all three runs; now Settings writes it and puts it in force
+note 55 wrote the file by hand in all three S3 runs; now Settings writes it and puts it in force
 ([`SettingsEditor.cs`](../../src/Daoris.Configuration/SettingsEditor.cs) refuses only `outsideRules` and each plugin's
 `rules`). `open` takes the folder and branch from the registration. The map already has
 `Registration(name)` ([`RepositoryMap.cs`](../../src/Daoris.Map/RepositoryMap.cs):59), and the record holds the name,
