@@ -716,6 +716,49 @@ public sealed class CopiesTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_consumer_copy_still_stays_pending_for_a_populated_submodule()
+    {
+        var copy = await Take();
+        files.CreateFolder(FilePath.Parse(copy.Path) / "nested/.git");
+        var result = await Give(copy);
+        Assert.Contains("nested", result.Pending);
+        Assert.NotNull(await files.StatAsync(FilePath.Parse(copy.Path)));
+    }
+
+    [Fact]
+    public async Task What_a_task_copy_was_brought_is_kept_across_a_restart()
+    {
+        await Close();
+        await Open(work: true);
+        await Write("/work/settings", "carried");
+        ignored = "settings\0";
+        var copy = await Take();
+        await Write(copy.Path + "/settings", "changed since");
+        await Close();
+        await Open(work: true);
+        var result = await Give(copy);
+        Assert.Null(result.Pending);
+        Assert.Null(await files.StatAsync(FilePath.Parse(copy.Path)));
+    }
+
+    [Fact]
+    public async Task A_set_up_folder_past_the_listing_budget_is_one_entry_so_a_writer_file_in_it_is_not_at_risk()
+    {
+        await Close();
+        await Open(1 << 20, work: true);
+        ignored = "bin/\0";
+        duringSetup = async path =>
+        {
+            files.CreateFolder(path / "bin");
+            for (var i = 0; i <= 5000; i++) await Write((path / $"bin/out{i}").Text, "set-up output");
+        };
+        var copy = await Take();
+        await Write(copy.Path + "/bin/mine", "writer's work");
+        var result = await Give(copy);
+        Assert.Null(result.Pending);
+    }
+
+    [Fact]
     public async Task A_task_copy_keeps_a_file_its_writer_made_with_its_reason()
     {
         await Close();
