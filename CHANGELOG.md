@@ -27,8 +27,8 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
   21 copies held 11.9 GB against the 10 GB budget and every new copy was refused, and a host restart freed nothing. A
   consumer's copy is now returned whole, except that a populated submodule (found at its tracked path in the index) or a
   `modules` folder in the copy's registration (`.git/worktrees/<id>/modules`) still keeps it pending. A task's copy still stays pending for an ignored file its writer made
-  (regenerable output such as `node_modules` or `dist` is skipped; a writer's file in a folder past the 5000-file
-  listing limit of its own is not seen), but not for the ignored files the set-up made or the files Copies carried in. The record is version 32: a task's copy
+  (regenerable output such as `node_modules` or `dist` is skipped; a writer's file in a set-up folder past
+  Brought's 5000-file limit is not seen), but not for the ignored files the set-up made or the files Copies carried in. The record is version 32: a task's copy
   records what was brought on its hand-out. A home from an earlier build is purged, as always (D2).
 - A writer's copy no longer fails when its branch name is already taken. A fresh home restarts its task and claim
   numbers, so a copy's `daoris/{task}-{claim}` could name a branch an earlier home kept, and every set-up of that

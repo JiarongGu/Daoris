@@ -7,15 +7,17 @@ repository.
 
 Defects before the rebuild (D4) are in the reference area's copy of this file (`local/reference/docs/FIX-LOG.md`).
 
-## Notes said a failed set-up's refusal names what Copies removed
+## Copies never returned a check or reading copy
 
-Notes 55 and 56 promised that the refusal after a failed set-up "names what it removed". It does not:
-`CreateAsync` runs `CleanupAsync` and rethrows, `RunAsync` replies with the original exception's message
-(the set-up program's failure or the budget text), and the removal is only the `copies.removed@1` fact. The
-notes now say that, and leave the naming of a copy or branch left behind to piece 2 (note 56 C, item 5). Note 49
-also said "the files" of a copy that fails before it is held are deleted without a save; only its ignored files
-are, since cleanup still saves tracked and untracked changes. Verified by reading `CopiesService.cs`
-(`CreateAsync`, `CleanupAsync`, `RunAsync`) against the sentences; documents only.
+Defect: no consumer copy (Delivery's checks and readings, a proof) was ever returned, and a copy that failed
+before it was held was left too. Root cause: the save refused a checkout holding ignored files, and every such
+copy held some: the declared set-up's build output and the files Copies carried in. So cleanup stayed pending;
+in S4's first run 21 copies held 11.9 GB against the 10 GB budget, every new copy was refused, and a host
+restart freed nothing. Fix: a consumer's copy is returned whole when its consumer ends, ignored files included;
+a task's copy keeps its guard, but what Copies carried in and what the set-up made (recorded by exact file as
+what was brought, each set-up folder one entry by its own size) do not block its return; a copy that fails
+before it is held is returned, only its ignored files unsaved; record version 32. Verified by the tests of
+`Daoris.Copies.Tests` (written first, failing on main's behaviour) and the rebuild checks.
 
 ## A service's programs could not run this repository's .NET tools
 
