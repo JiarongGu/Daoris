@@ -163,13 +163,14 @@ What the product could not do:
 15. **Return its copies when the host quits.** The copies stayed behind after the hosts quit and were removed by
     hand. S4's first run showed the cause: Delivery's check and reading copies were never returned, because the save
     refused a checkout holding ignored files at risk (the declared set-up's build output, which no comparison with the
-    main checkout clears) and each cleanup ended with "Ignored files outside the save" pending. After about an hour 21 copies held 11.9 GB against the 10 GB budget,
-    and every new copy was refused. Fixed in Copies: a consumer's copy is returned whole, ignored files included,
-    and a task's copy no longer counts the ignored files the set-up made or what Copies carried in (record version 32; a
-    home from an earlier build is purged, D2). Remaining case: a writer who builds in a task's copy and leaves
-    ignored files that are not regenerable output (not under node_modules, dist, build, out, target and the rest
-    CheckoutFiles skips, nor logs and caches) beside the set-up's keeps that copy's return pending, as it should for
-    files no one has judged; regenerable output does not.
+    main checkout clears) and each cleanup ended with "Ignored files outside the save" pending. After about an hour
+    21 copies held 11.9 GB against the 10 GB budget, and every new copy was refused. Fixed in Copies: a consumer's
+    copy is returned whole, ignored files included, and a task's copy no longer counts the ignored files the set-up
+    made or what Copies carried in (record version 32; a home from an earlier build is purged, D2). Remaining case:
+    a writer who builds in a task's copy and leaves ignored files beside the set-up's keeps that copy's return
+    pending, as it should for files no one has judged, unless they are regenerable output (under node_modules, dist,
+    build, out, target and the rest CheckoutFiles skips). A .NET writer's `bin` and `obj` are
+    not in that set, so a `dotnet build` in a task's copy still keeps it pending: a known gap.
 16. **Read with another maker.** Both readings that passed `4cd76d0` were on the builder's own maker, and the reading
     by another maker, taken outside the product, failed it. Nothing in the product could have taken that reading,
     since no other family was configured. Code built on 2026-12-20 by `code/reading-makers`: a reading avoids the
@@ -501,8 +502,8 @@ Done in S3's close, with no run: 10, 11 and 21, and 16's code; 16's proof waits 
   maker and both are marked fall-back. For item 21, the run keeps or makes, before its first open, a branch with the
   name its first copy will take (in a fresh home the earlier runs' presses give `daoris/304-307` again); that copy
   takes `daoris/304-307.2` beside it, the branch is left as it was, and the set-up goes on.
-  The record's version is 32, from the Copies fix of item 15 (the change that returns a consumer's copy whole and records
-  what Copies brought), so a home made by an earlier build is purged before that run opens it.
+  The record's version is 32, from the Copies fix of item 15 (the change that returns a consumer's copy whole and
+  records what Copies brought), so a home made by an earlier build is purged before that run opens it.
 - [D4](../decisions/D4.md)'s third point, that this repository is built outside the product's delivery, ended with
   this landing on 2026-12-20, at `90f46dd`, as D4 records. S3 stays open for its proof's reading clauses, each reading
   read first by another maker when one has room and marked as a fall-back whenever it runs on a maker it would avoid;

@@ -205,8 +205,8 @@ permission system: Daoris sets no wall outside it (2026-12-19). Policy lives in 
 ## Store compatibility
 The record's version is `Version` in [`Store.cs`](../../src/Daoris.Kernel/Store.cs), moved here from note 46 on 2026-12-19
 (it is the record's, not the window's). Record version 32 stores, on a task's copy, what Copies carried in and the
-set-up made (`Brought`). Version 31 names the sessions whose makers a
-[reading](49-layer-5.md) avoids (`avoid`, in a reading request and a reader's start) in place of one family, and
+set-up made (`Brought`, bounded by Copies' 5000-file listing budget, so a few hundred KB at most per record). Version 31
+names the sessions whose makers a [reading](49-layer-5.md) avoids (`avoid`, in a reading request and a reader's start) in place of one family, and
 records a reader's `fallback` in place of `singleFamily`. Version 30 recorded the [seat](53-press-seat.md) of each press and of
 what it writes beside the `person` stamp. Version 29 stored optional token counts and a provider's reported
 amount and currency in turn usage. Version 28 stored the analysis flag and refresh failure separately

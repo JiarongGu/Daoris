@@ -278,8 +278,8 @@ preserves live leases.
 Accept every return. Record and answer the release immediately. **Delete only what a
 verified save covers**, except two: the ignored files of a consumer's copy, which no one
 owns, and the ignored files Copies brought into a task's copy (what it carried in and
-what the declared set-up made), which are deleted without a save. Pending means Work and Delivery can release their claims and
-continue. Copies keeps the remaining files against its budget, records the reason and
+what the declared set-up made), which are deleted without a save. Pending means Work and Delivery can release
+their claims and continue. Copies keeps the remaining files against its budget, records the reason and
 retries on another return or restart. Cleanup has its own deadline, including after a
 cancelled take. After a [proven landing](#land-after-all-pass), keep the proven tip in the occupant's
 record across restart. Remove the named branch after unregistering the worktree, only if no other
@@ -291,20 +291,23 @@ registration at the next save. Create each
 `refs/daoris/saves/<id>/<save>` only if absent and verify its commit. The first parent
 keeps the tip and a second keeps a distinct staged tree. Pin a moved clean tip directly.
 Even a clean status needs a check for nested repositories and submodules (a consumer's
-copy skips the scan for repositories anywhere in its checkout; its submodules still count). An incomplete
-scan, unresolved conflict or uncertain identity leaves the copy pending. Keep cleanup
+copy skips the scan for repositories anywhere in its checkout; its submodules still
+count). An incomplete scan, unresolved conflict or uncertain identity leaves the copy pending. Keep cleanup
 pending if the registration contains a `modules` directory. It can hold commits outside
 the save even after the submodule is deinitialized.
 
 Follow [Orca](../entries/orca-index.md) on ignored files, identity and removal. Expand
 ignored directories apart from regenerable output. Skip links and byte-identical files
-in the main checkout. Keep a task-owned copy pending for ignored files at risk, including uncertain
-comparisons, except the files Copies carried in and the ignored files the declared set-up left (recorded by exact
-path as the copy's `Brought` when it is handed out; a folder past the shared listing budget of 5000 files stays one
-entry, so a writer's later file there is not counted). A consumer's copy (a check, a reading, a proof) is returned whole with
-its ignored files, even a repository inside its ignored output (a populated submodule or a
-registration `modules` folder still keeps it pending): nothing in it is anyone's work. The carried files
-are recorded by exact path, so a writer's file beside one in an ignored folder still counts.
+in the main checkout. Keep a task-owned copy pending for ignored files at risk,
+including uncertain comparisons, except the files Copies carried in and the ignored files
+the declared set-up left. Record them by exact path as the copy's `Brought` when it is
+handed out, so a writer's file beside one in an ignored folder still counts; a folder past
+the shared listing budget of 5000 files stays one entry, so a writer's later file there is
+not counted, and `Brought` is bounded by that budget. A copy that fails before it is held
+has no `Brought`, so the set-up's output counts again there. A consumer's copy (a check,
+a reading, a proof) is returned whole with its ignored files, even a repository inside its
+ignored output (a populated submodule or a registration `modules` folder still keeps it
+pending): nothing in it is anyone's work.
 Record the report and save before moving the checkout aside. Recheck directory
 identity, registration in both directions and the lock reason. After the move, including
 any Windows hold, scan again and save any change. Verify the checkout and record
