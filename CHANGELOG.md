@@ -22,8 +22,9 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
   changes none. The templates are copied whenever a prepare finds no role declared at any scope, so a person who
   deletes every role gets them again; once any role is declared, none is copied. The record is version 34 (the new cause on `config.changed@1`); a home from an earlier build is purged,
   as always (D2). Before, no role shipped and a fresh home refused every first task for want of a cast.
-- Builders are now told, after their last code commit, to run `node tools/size-census.ts` and set every ceiling it
-  marks OVER at the measured numbers, each ratio rounded up, in a commit of its own. In S4's first run, eight of the
+- Builders are now told, after their last code commit, to run `node tools/size-census.ts` and set each ceiling their
+  commits pushed OVER at the measured numbers, each ratio rounded up, in a commit of its own, and to name any unit
+  that was OVER before their first commit and leave its ceiling. In S4's first run, eight of the
   other maker's fourteen failing readings had a ceiling must: a ratio rounded down, or ceilings set before a later
   commit.
 - A line or message of a kind a driver does not know is recorded and changes nothing, and no longer ends a launch or

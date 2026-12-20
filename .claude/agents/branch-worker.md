@@ -41,5 +41,5 @@ Build the brief's slice from its note in `docs/rebuild/`, by the way of working 
 
 ## The hand-back, under 250 words
 
-The branch; the commits (sha, subject); the failing first run, quoted; the files by unit; the decision, or none; the
+The branch; the commits (sha, subject); the failing first run, quoted, when the change adds or fixes behaviour; the files by unit; the decision, or none; the
 checks, each passed, failed or not run, with its command; the line counts before and after; what was left out and why.

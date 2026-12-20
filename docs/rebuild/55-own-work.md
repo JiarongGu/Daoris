@@ -492,7 +492,7 @@ Done in S3's close, with no run: 10, 11 and 21, and 16's code; 16's proof waits 
   above (step 12 of the first run, and item 10 of the differed list). S4's first run made a branch of that name again
   at main, before its first open, for item 21's proof (below).
 - S3 stays open for item 16's proof alone. Its code is built by `code/reading-makers` and proved in tests with two
-  makers in the stub; the proof is a run with a second maker's account inside Daoris, planned from 2026-12-24
+  makers in the stub; the proof is a run with a second maker's account inside Daoris, to run once a second maker has room
   ([the dated list](../../ROADMAP.md#the-dated-list), item 1). That run carries a new piece, which Delivery lands with
   both readings meeting S3's proof: each read first by another maker when one has room, and marked as a fall-back
   whenever it runs on a maker it would avoid. In that run the author's maker and one other maker are ready: an account
