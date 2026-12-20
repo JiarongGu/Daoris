@@ -170,6 +170,7 @@ sealed class Replay : Captures.Machine
             failure = ExceptionDispatchInfo.Capture(e);
             Failed?.Invoke(failure);
             launched.TrySetException(e);
+            armed.TrySetException(e);
             return 1;
         }
     }
