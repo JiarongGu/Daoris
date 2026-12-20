@@ -1,0 +1,136 @@
+using System.Text;
+using System.Text.Json.Nodes;
+using Daoris.Hal;
+using Xunit;
+using static Daoris.Configuration.ConfigurationService;
+
+namespace Daoris.Configuration.Tests;
+
+/// <summary>Starter roles (note 56 G, D39 point 3): templates copied into the person's machine settings the first time a task needs a role and no settings
+/// at any scope declare one, never read as settings themselves.</summary>
+public sealed class StarterTests
+{
+    const string Machine = $"{Scope.Folder}/machine.json", Builder = "session=s attempt=1 role=builder", Lead = "session=t attempt=1 role=lead";
+    const string TwoMakers = """{ "version": 1, "accounts": { "claude": [{"name":"c1","env":{"HOME":"/c1"}}], "codex": [{"name":"x1","env":{"HOME":"/x1"}}] } }""";
+
+    static async Task<Rig> Running(params (string Name, string Text)[] files) =>
+        await Rig.Open(await Rig.Holding(files.Select(f => (f.Name, Encoding.UTF8.GetBytes(f.Text)))));
+
+    static async Task<string?> OnDisk(Rig rig, string name) =>
+        await rig.Files.ReadAsync(FilePath.Parse(Rig.Home) / name) is { } bytes ? Encoding.UTF8.GetString(bytes) : null;
+
+    [Fact]
+    public async Task The_first_need_of_a_role_copies_the_three_templates_into_the_machine_file_with_a_cast_from_the_signed_in_accounts_and_says_so()
+    {
+        await using var rig = await Running((Machine, TwoMakers));
+        var given = Given.FromBody((await rig.Served(Prepare, Builder)).Body);
+        Assert.Equal(("claude", "c1"), (given.Cast.Provider, given.Cast.Account));
+        var told = await rig.Told();
+        Assert.Equal(Changed, told.Kind);
+        var cause = JsonNode.Parse(told.Body)!["cause"]!;
+        Assert.Equal(["lead", "builder", "reviewer"], cause["templates"]!.AsArray().Select(n => n!.GetValue<string>()));
+        Assert.Equal(Machine, cause["file"]!.GetValue<string>());
+        var file = JsonNode.Parse((await OnDisk(rig, Machine))!)!;
+        var roles = file["roles"]!.AsObject();
+        Assert.Equal(["builder", "lead", "reviewer"], roles.Select(r => r.Key).Order());
+        Assert.Equal("codex", roles["reviewer"]!["cast"]!["provider"]!.GetValue<string>());
+        Assert.Equal("x1", roles["reviewer"]!["cast"]!["account"]!.GetValue<string>());
+        Assert.All(roles, r => Assert.False(string.IsNullOrWhiteSpace(r.Value!["instructions"]!.GetValue<string>())));
+        Assert.NotNull(file["accounts"]);
+    }
+
+    [Fact]
+    public async Task Only_the_lead_holds_split_and_wait_and_every_role_keeps_hand_back_and_status()
+    {
+        await using var rig = await Running((Machine, TwoMakers));
+        await rig.Served(Prepare, Builder);
+        var lead = Given.FromBody((await rig.Served(Prepare, Lead)).Body);
+        Assert.Equal(Cell.Allow, lead.Doors["split"].Cell);
+        Assert.Equal(Cell.Allow, lead.Doors["wait"].Cell);
+        foreach (var role in new[] { "builder", "reviewer" })
+        {
+            var given = Given.FromBody((await rig.Served(Prepare, $"session={role} attempt=1 role={role}")).Body);
+            Assert.Equal(Cell.Refused, given.Doors["split"].Cell);
+            Assert.Equal(Cell.Refused, given.Doors["wait"].Cell);
+            Assert.Equal(Cell.Allow, given.Doors["hand_back"].Cell);
+            Assert.Equal(Cell.Allow, given.Doors["status"].Cell);
+        }
+    }
+
+    [Fact]
+    public async Task The_preview_shows_a_copied_role_with_the_machine_file_as_its_origin()
+    {
+        await using var rig = await Running((Machine, TwoMakers));
+        await rig.Served(Prepare, Builder);
+        var given = Given.FromBody((await rig.Served(Explain, "role=lead")).Body);
+        Assert.Equal(Machine, given.Origins!["instructions"].File);
+        Assert.Equal(Machine, given.Origins["doors.split"].File);
+        Assert.Equal(Machine, given.Origins["cast.provider"].File);
+    }
+
+    [Fact]
+    public async Task A_template_prefers_its_maker_else_any_ready_account_and_a_disabled_account_is_not_ready()
+    {
+        const string onlyClaude = """{ "version": 1, "accounts": { "claude": [{"name":"off","enabled":false},{"name":"c2"}], "codex": [{"name":"x1","enabled":false}] } }""";
+        await using var rig = await Running((Machine, onlyClaude));
+        await rig.Served(Prepare, Builder);
+        var roles = JsonNode.Parse((await OnDisk(rig, Machine))!)!["roles"]!;
+        foreach (var role in new[] { "lead", "builder", "reviewer" })
+            Assert.Equal(("claude", "c2"), (roles[role]!["cast"]!["provider"]!.GetValue<string>(), roles[role]!["cast"]!["account"]!.GetValue<string>()));
+    }
+
+    [Fact]
+    public async Task With_no_ready_account_nothing_is_copied_and_the_role_is_refused_as_before()
+    {
+        const string signedOut = """{ "version": 1, "accounts": { "claude": [{"name":"off","enabled":false}] } }""";
+        await using var rig = await Running((Machine, signedOut));
+        var given = Given.FromBody((await rig.Served(Prepare, Builder)).Body);
+        Assert.Null(given.Cast.Provider);
+        Assert.Equal(signedOut, await OnDisk(rig, Machine));
+    }
+
+    [Theory]
+    [InlineData("settings/repositories/r.json")]
+    [InlineData("settings/workspaces/w.json")]
+    [InlineData(Machine)]
+    public async Task A_scope_that_declares_its_own_roles_takes_no_copy(string declaring)
+    {
+        var own = """{ "version": 1, "roles": { "mine": { "cast": { "provider": "claude" } } } }""";
+        var machine = declaring == Machine ? TwoMakers.Replace("""{ "version": 1,""", """{ "version": 1, "roles": { "mine": { "cast": { "provider": "claude" } } },""") : TwoMakers;
+        await using var rig = await Running((Machine, machine), (declaring, declaring == Machine ? machine : own));
+        var given = Given.FromBody((await rig.Served(Prepare, "session=s attempt=1 role=builder workspace=w repository=r")).Body);
+        Assert.Null(given.Cast.Provider);
+        Assert.DoesNotContain("lead", await OnDisk(rig, Machine) ?? "");
+        Assert.Equal(declaring == Machine ? machine : TwoMakers, await OnDisk(rig, Machine));
+    }
+
+    [Fact]
+    public async Task Once_copied_a_role_is_the_persons_a_later_need_changes_none_and_an_undeclared_role_is_refused_as_before()
+    {
+        await using var rig = await Running((Machine, TwoMakers));
+        await rig.Served(Prepare, Builder);
+        await rig.Told();
+        var copied = (await OnDisk(rig, Machine))!;
+        var mine = JsonNode.Parse(copied)!;
+        mine["roles"]!["builder"]!["instructions"] = "Mine.";
+        mine["roles"]!.AsObject().Remove("reviewer");
+        var edited = mine.ToJsonString();
+        await rig.Edit(Machine, edited);
+        Assert.Equal(Changed, (await rig.Told()).Kind);
+        var given = Given.FromBody((await rig.Served(Prepare, "session=u attempt=1 role=reviewer")).Body);
+        Assert.Null(given.Cast.Provider);
+        Assert.Equal("Mine.", Given.FromBody((await rig.Served(Prepare, "session=v attempt=1 role=builder")).Body).Instructions);
+        Assert.Equal(edited, await OnDisk(rig, Machine));
+    }
+
+    [Fact]
+    public async Task A_grants_file_naming_a_role_is_not_a_declaration_of_one_and_a_home_without_a_machine_file_gets_none()
+    {
+        await using var bare = await Running();
+        Assert.Null(Given.FromBody((await bare.Served(Prepare, Builder)).Body).Cast.Provider);
+        Assert.Null(await OnDisk(bare, Machine));
+        const string grants = """{ "version": 1, "roles": { "builder": { "doors": {} } } }""";
+        await using var rig = await Running((Machine, TwoMakers), ("settings/machine.grants.json", grants));
+        Assert.Equal("claude", Given.FromBody((await rig.Served(Prepare, Builder)).Body).Cast.Provider);
+    }
+}
