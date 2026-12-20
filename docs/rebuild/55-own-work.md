@@ -426,8 +426,8 @@ the steward's to decide; it was deleted on 2026-12-20 (see [Left to run](#left-t
 
 ### No run
 
-No run went through Daoris this round. Items 11 and 21 were not yet proved in real use, and each is proved by
-whichever later run first shows it ([Left to run](#left-to-run)).
+No run went through Daoris this round. Items 11 and 21 were not yet proved in real use then. Item 11 was proved in
+S4's second run, and item 21 is proved by whichever later run first shows it ([Left to run](#left-to-run)).
 
 ## S4's build (2026-12-20)
 
@@ -509,16 +509,19 @@ Main `49f0f42` to `8153db3` so far (piece 5 landed after, at `230b2ec`, step 3).
    launch's policy ([note 56](56-sustained-use.md#k-unknown-lines-and-tools-piece-9): a tool outside its reads ends a
    read-only Claude launch), recorded as a broken launch. Delivery ran each reading again. That is the cause looked
    into, as the item asks.
-6. Item 21 was not met in this run either: no copy's first name met a branch of the same name.
+6. Item 11 was proved in real use in this run: in host 2's record (the second home, build `7ba3bb3`), every reading ran
+   on the builder's maker, and all of them, 29 wide and 30 close reader sessions, are marked fall-back (fallback true,
+   family Claude).
+7. Item 21 was not met in this run either: no copy's first name met a branch of the same name.
 
 #### The count
 
 The count on 2026-12-20, up to the first record task's open (50 lines, with that open and its claim), all at the console
 seat from the stand-in.
 
-- **34 changed something**, **13 were reads**, **0 were accepted and did nothing**.
+- **36 changed something**, **13 were reads**, **0 were accepted and did nothing**.
 - **1 was refused**: a `land` sent with no version, the stand-in's error.
-- **By kind**: 8 open, 9 claim (every one because piece 3 is not built: one per open, and one after Delivery released a
+- **By kind**: 9 open, 10 claim (every one because piece 3 is not built: one per open, and one after Delivery released a
   task as stale when main moved), 6 redirect (each carrying the other maker's findings, item 16), 6 land (1 refused; step 1
   above lists four landings, and what the other land presses did is not recorded here) and 2 quit (one to relaunch the
   first host before any work, one to rebuild the host from `7ba3bb3`); the rest were set-up and reads.
@@ -528,8 +531,8 @@ seat from the stand-in.
 
 ## The build list placed
 
-Items 1 to 16 are the first run's; 17 to 20 are the finish's; 21 and 22 are the third round's; 23 to 28 are S4's
-build's, in the order they were met. Each is placed against
+Items 1 to 16 are the first run's; 17 to 20 are the finish's; 21 and 22 are the third round's; 23 to 28 are from S4's
+build's two runs. Each is placed against
 [`ROADMAP.md`](../../ROADMAP.md)'s steps, with the words of the step that would hold it, quoted from the roadmap or, for S4, from the contract
 [note 56](56-sustained-use.md) that the roadmap's S4 follows, or the goal it serves, in other words. "New" means no step holds it.
 
@@ -545,7 +548,7 @@ build's, in the order they were met. Each is placed against
 | 8 | Converge a review round, or carry an abandoned task's work on | S4 ([note 56](56-sustained-use.md#c-the-bound-piece-2)), partly S6 | S4 (piece 2): at the review limit Delivery answers blocked, never abandoned, and the task is stuck; S6: "After three failed tries a senior agent looks before anything is abandoned"; the rule for fixes: "one that will not converge becomes one small design". Left: nobody makes the design, and nothing offers to continue a task |
 | 9 | Keep a passing reading's text on the task | partly S5, S6 | S5: "every review and design is headed with its list"; S6: "how it was verified and by which makers". Left: a pass writes no note |
 | 10 | Prove the checks itself | none | Done on 2026-12-20 by `chore/s3-small` (`cd8179a`), with no product code (D3): this repository's declared `checks` pass `--recheck`, so Delivery's proof runs the checks in its own copy and no longer reuses the builder's receipt |
-| 11 | Mark a same-maker reading | S3, proved in S4 | Done on 2026-12-20 by `code/reading-makers` (`1426b48`): with one maker, both readings run on it and both are marked fall-back. Not yet proved in real use; whichever later run first shows it proves it |
+| 11 | Mark a same-maker reading | S3, proved in S4 | Done on 2026-12-20 by `code/reading-makers` (`1426b48`): with one maker, both readings run on it and both are marked fall-back. Proved in real use in S4's second run: in host 2's record every reading ran on the builder's maker and all 29 wide and 30 close reader sessions are marked fall-back |
 | 12 | Land on the person's press with `autoLand` false, and name the hold at the console | none | Done before the finish by `code/land-on-press`, and met in the third round: the stand-in's press landed the piece with `autoLand` false, and the declared `--push` pushed main |
 | 13 | Hold an agent to its role's standing text | partly S9, S10 | S9: "Every standing text has a name and can be traced to the sessions that loaded it"; S10: "the person's one list of rules (D11's ruler, changed) is compiled into each maker's own permission format at launch". Left: under D39 only a permission rule holds |
 | 14 | Let a reader run the tests, the build or Git | S11b | "a reader may run the result in a copy that is thrown away" |
@@ -621,8 +624,9 @@ launch's policy, above). Done in the two runs: 23 and 24. Item 25 had 23's cause
   fall-back and the close one marked fall-back, since it shares the wide reader's maker. And the piece must be read by
   that maker's reader inside the product, as one of Daoris's own readings, not by a reading taken outside it as in the
   three runs.
-- Neither item 11 nor item 21 is proved yet in real use; each is proved by whichever later run first shows it. For
-  item 11, both readings run on the builder's maker and both are marked fall-back. For item 21, a copy's name is the
+- Item 11 is proved in real use (S4's second run: in host 2's record every reading ran on the builder's maker, and all
+  29 wide and 30 close reader sessions are marked fall-back). Item 21 is not proved yet; it is proved by whichever later
+  run first shows it. A copy's name is the
   open's and the claim's record sequences, unknown beforehand (neither run of S4's build so far met it: the first made
   `daoris/304-307` and its first copy was `daoris/309-321`, and in the second no copy's first name met a branch of the
   same name). Item 21 is proved by the first later run that shows a copy's first name met by a branch of that name:

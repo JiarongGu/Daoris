@@ -32,7 +32,7 @@ named the refusal but gave no way on). Item 7 refused a pause twice in the first
 after a quit), but in S4's first run unreturned copies filled the disk budget and every new copy was refused; its fix
 is in Copies. Their rates are what sustained use
 measures, so S4 watches them. The items left out have these homes: 2, 10, 12 and 17 are done, 19 is done in this
-repository's role text and S10's for the rest, 11 and 21 are done and proved in the first run of S4's build that shows them, 16 is done in code and its proof is the dated list's, 3 is S5's, 6
+repository's role text and S10's for the rest, 11 is done and proved (S4's second run) and 21 is done and proved by the first run of S4's build that shows it, 16 is done in code and its proof is the dated list's, 3 is S5's, 6
 is S6's or S7's, 9 is S5's or S6's, 13 is S9's or S10's, 14 is S11b's, and 20 is S8's.
 
 ## B. The pieces, in order
@@ -70,7 +70,8 @@ Three items are watched in the runs, not built as pieces, and each piece's run c
   whole, and a task's copy no longer holds back what Copies brought. A run that quits the host mid-build still has to
   show it.
 - **Item 18, broken reader launches.** Each one's last lines and its exit code are recorded. The cause was looked into
-  the first time it was met in S4 (note 55's second run): a read-only reader began a tool outside its reads, which is the
+  in S4's second run (host 1's record; the first run's record was not kept, so its broken launches were not counted
+  from the record): a read-only reader began a tool outside its reads, which is the
   launch policy of K. Four of ten in the finish, one of five in the third round, five of 45 on host 1 of the second run.
 
 ## C. The bound (piece 2)
@@ -325,5 +326,5 @@ One real run, after the ten pieces, with nobody claiming. It is on one maker (A)
 - a task waiting on nothing shows as stuck with its reason in one line;
 - a fresh home with two accounts of one maker signed in runs a first task with nothing typed but the request.
 
-Items 11 and 21 are proved in real use by whichever run of S4's build first shows them (each piece is its own root task
+Item 11 was proved in real use in S4's second run, and item 21 is proved by whichever run of S4's build first shows it (each piece is its own root task
 and its own run; this proving run comes after all ten), as note 55's Left to run says. The first run made the branch `daoris/304-307` at main before its first open, but its first copy was `daoris/309-321` (a copy's name is the open's and the claim's record sequences, unknown before the presses), so item 21 is not proved yet.
