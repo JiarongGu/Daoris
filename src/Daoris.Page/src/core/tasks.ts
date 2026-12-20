@@ -55,3 +55,10 @@ export function taskActions(actions: Actions) {
   return { open, run, requirements, readRecord, history: (row: string) => records.get(row),
     feedback: (row: string) => actions.forRow(row).filter(control).map(op => op.request.verb) };
 }
+
+// A repository typed into the task form: a registered name takes the registration's workspace and destination (none where it has none);
+// any other name keeps the draft's workspace.
+export function typedRepository(repos: readonly { name: string; folder: string; line: string; workspace?: string }[], repository: string, current?: string) {
+  const repo = repos.find(r => r.name === repository);
+  return { repository, workspace: repo ? repo.workspace : current, folder: repo?.folder, branch: repo?.line };
+}

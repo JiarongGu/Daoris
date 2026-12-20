@@ -82,7 +82,7 @@ check, the roles (no doors written), the open, the claim and the quit.
   the resolved cast with an origin for each value. It also showed the account's `CLAUDE_CONFIG_DIR`
   and `PATH`, and once declared, `doors hand_back . status`.
 - No repository registration was needed in that run, which read `open` as it was then: `home requirements`
-  and `home open` took the folder and branch directly (since note 56, `open` takes them from the
+  and `home open` took the folder and branch directly (since note 56's piece 4, `open` takes them from the
   registration), and `requirements` read head `2ed7ce8` with `unit` and `review`. Difference 5 of
   the first run did not block the console.
 - Every builder brief ended with the proof branch's submission text. Work staffed each claim in the

@@ -7,6 +7,7 @@ import { Box } from "../atoms/box.tsx";
 import { Choice, Field } from "../atoms/field.tsx";
 import { Button } from "../atoms/button.tsx";
 import { Requirements, RoleField } from "../molecules/task.tsx";
+import { typedRepository } from "../core/tasks.ts";
 import { Text } from "../atoms/text.tsx";
 import { Time } from "../atoms/time.tsx";
 import { Fold } from "../molecules/facts.tsx";
@@ -57,10 +58,9 @@ export function NewSession({ page, store }: { page: Row; store: Store }) {
       <Field label={ui("tasks.title")} value={draft.title} edit={title => actions.edit("home", { title })} />
       {!!repos.length && <Choice label={ui("tasks.registered")} value={selected?.name ?? ""}
         options={["", ...repos.map(r => r.name)]} display={name => name || ui("tasks.custom")}
-        edit={repository => actions.edit("home", { repository, workspace: repos.find(r => r.name === repository)?.workspace, ...destination(repository) })} />}
+        edit={repository => actions.edit("home", typedRepository(repos, repository))} />}
       <Box layout="toolbar">
-        <Field label={ui("repository")} value={draft.repository} edit={repository => actions.edit("home", {
-          repository, workspace: repos.find(r => r.name === repository)?.workspace ?? draft.workspace, ...destination(repository) })} />
+        <Field label={ui("repository")} value={draft.repository} edit={repository => actions.edit("home", typedRepository(repos, repository, draft.workspace))} />
         <Field label={ui("workspace")} value={draft.workspace} edit={workspace => actions.edit("home", { workspace })} />
       </Box>
     </>}
