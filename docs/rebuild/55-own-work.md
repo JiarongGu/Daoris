@@ -12,7 +12,7 @@ one fix round with no `land` press. In [the third round](#the-third-round-2026-1
 landed the piece on the stand-in's press after one fix round, and main was pushed. In
 [S3's close](#s3s-close-2026-12-20), the same day, the steward's answers went in as three branches, with no run.
 [S4's build](#s4s-build-2026-12-20) records two runs of S4's pieces, carried through Daoris and read by another maker
-outside it; four pieces are on main so far (1, 4, 9 and 10).
+outside it; five pieces are on main so far (1, 4, 5, 9 and 10).
 [The build list placed](#the-build-list-placed) puts what the product could not do in each run against the next
 steps. S3 stays open for one proof alone: a reading that avoids the author's maker first, read by another maker
 inside Daoris, which waits on that maker's account.
@@ -478,8 +478,8 @@ pressed.
 
 #### The run
 
-Main `49f0f42` to `8153db3` so far. Host 1 ran build `49f0f42` (record version 31) in a fresh home; host 2 ran build
-`7ba3bb3` (record version 32) in a second fresh home.
+Main `49f0f42` to `8153db3` so far (piece 5 landed after, at `230b2ec`, step 3). Host 1 ran build `49f0f42`
+(record version 31) in a fresh home; host 2 ran build `7ba3bb3` (record version 32) in a second fresh home.
 
 1. Landed by Delivery on the land press: `96af2dc` (the builder role's sentence: after the last code commit, run
    `node tools/size-census.ts` and set every ceiling it marks OVER at the measured numbers, each ratio rounded up, in a
@@ -489,25 +489,32 @@ Main `49f0f42` to `8153db3` so far. Host 1 ran build `49f0f42` (record version 3
 2. The Copies fix took three tasks after the first run's (task 13423, step 2 above). Host 1's task 304 was abandoned by
    Delivery at its try limit (attempt 3 red on a test that passes alone and in its suite, item 27). Task 11240 was
    abandoned at its try limit: one red recheck counted for every later attempt of the unchanged commit (item 28). Task
-   16307 landed. Each new task carried the last one's branch, as task 35990 carried task 309 (item 8); this note does
-   not record what task 309 built.
+   16307 landed. Each new task carried the last one's branch, as task 35990 carried task 309 (item 8).
 3. Piece 2 (host 2's task 304, in the second home) stopped at the round limit, ready to land at `ebc2a54`, which Daoris's
    readings passed. The other maker's third reading found a code must (piece 10's contract on main says piece 2 adds a
    `stuck` cause to the step-in reading, and the reading has none) and a stale sentence (note 56 says record version 33,
-   and the change takes 34). Pieces 3, 6, 7 and 8 build on piece 2 and were not opened. Piece 5 (task 310) is in its last
-   fix round on 2026-12-20.
-4. Item 18 is counted from the home's record. On host 1, 5 of 45 runs closed "broken launch", cause death, exit
+   and the change takes 34). Pieces 3, 6, 7 and 8 build on piece 2 and were not opened. Piece 5 (task 310, starter roles
+   taken automatically) landed at `230b2ec`, record version 34, after three fix rounds (the third was allowed because its
+   only must left was a sentence).
+4. Tasks that ended at a Delivery limit, each named. In the first run, task 309 (piece 1) ended at Delivery's try limit
+   and was carried on by task 35990, which landed `29d361c`; task 46307 (piece 5) ended at the review limit and was not
+   carried on, and piece 5 began again from main in the second run as task 310. In the second run, on host 1 (the first
+   home), task 304 (the Copies fix) and then task 11240 ended at the try limit, carried on by tasks 11240 and 16307.
+   Host 2 (the second home) restarted the record's numbers, so its task 304 is piece 2, another task. Task 30523 (this
+   record's first task, on host 2) ended at the try limit, both its readings failing on facts its brief did not give, and
+   is carried on by the task that wrote this record.
+5. Item 18 is counted from the home's record. On host 1, 5 of 45 runs closed "broken launch", cause death, exit
    -637202177, 7 to 12 s after opening, all reader sessions. In each, the read-only reader began a Bash tool call
    (`git log`), the line was recorded `run.malformed`, the turn was cut and the launch ended: it is the read-only
    launch's policy ([note 56](56-sustained-use.md#k-unknown-lines-and-tools-piece-9): a tool outside its reads ends a
    read-only Claude launch), recorded as a broken launch. Delivery ran each reading again. That is the cause looked
    into, as the item asks.
-5. Item 21 was not met in this run either: no copy's first name met a branch of the same name.
+6. Item 21 was not met in this run either: no copy's first name met a branch of the same name.
 
 #### The count
 
-The count on 2026-12-20, up to the open of the task that wrote this record: 48 lines, all at the console seat from the
-stand-in.
+The count on 2026-12-20, up to the first record task's open (50 lines, with that open and its claim), all at the console
+seat from the stand-in.
 
 - **34 changed something**, **13 were reads**, **0 were accepted and did nothing**.
 - **1 was refused**: a `land` sent with no version, the stand-in's error.
@@ -586,7 +593,8 @@ full); 7 (a redirect sent with the row's version was refused); 8 (four tasks end
 run, task 309 at Delivery's try limit, carried on by task 35990, and task 46307 at the review limit, not carried on, so
 piece 5 began again from main in the second run as task 310; in the second run, on host 1, tasks 304 and 11240 at the
 try limit, each carried on by a new task, 11240 and then 16307); 15 (about 109 copies removed by hand in the first run, about 40
-on host 1 of the second); 16 (every DeepSeek reading was taken outside the product); 22. Item 18's cause was looked into (the read-only
+on host 1 of the second); 16 (every DeepSeek reading was taken outside the product); 22 (a task Delivery released as
+stale stayed ready and offered `claim`). Item 18's cause was looked into (the read-only
 launch's policy, above). Done in the two runs: 23 and 24. Item 25 had 23's cause. Items 26, 27 and 28 are met and not yet fixed.
 
 ## Left to run
@@ -622,7 +630,7 @@ launch's policy, above). Done in the two runs: 23 and 24. Item 25 had 23's cause
   The record's version is 34 on main ([note 36](36-microkernel.md#store-compatibility) says what each stores; 32 from
   the Copies fix of item 15, the change that returns a consumer's copy whole and records what Copies brought; 33 from
   piece 10, which makes a claim's staffing fact carry its seat; 34 from piece 5's starter cause), so a home made by an
->>>>>>> c073bb5 (docs(rebuild): note 55 no longer says S4's first run proves items 11 and 21, item 8's four tasks are named, note 56 F keeps its heading and anchor)
+  earlier build is purged before a run opens it.
 - [D4](../decisions/D4.md)'s third point, that this repository is built outside the product's delivery, ended with
   this landing on 2026-12-20, at `90f46dd`, as D4 records. S3 stays open for its proof's reading clauses, each reading
   read first by another maker when one has room and marked as a fall-back whenever it runs on a maker it would avoid;
