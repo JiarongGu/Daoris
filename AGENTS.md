@@ -4,10 +4,9 @@ Daoris is where AI agents from many makers work for one person, and work togethe
 Start from `docs/purpose.md`. Daoris is an Agent OS. Ordinary work can begin with just a conversation and some
 material. A repository, branch, check command or landing belongs to a project that needs it (D42).
 
-This repository develops Daoris. Its own delivery practices apply here. Agents started outside Daoris built the
-layers from the kernel out (D4, D20, D21). Notes 10, 52 and 55 record actual development work carried by Daoris.
-`Daoris.Rebuild.slnx` holds the layers and doctrine command. `ROADMAP.md` gives the current order and the real
-window run still owed for the surface.
+This repository's delivery practices apply here. Outside agents built Daoris from the kernel out (D4, D20, D21).
+Notes 10, 52 and 55 record its development runs. `Daoris.Rebuild.slnx` holds the layers and doctrine command.
+`ROADMAP.md` gives the order and outstanding window run.
 
 Every change keeps these:
 
