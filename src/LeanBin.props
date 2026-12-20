@@ -9,7 +9,11 @@
       portable `win` and `any` ones), never linux, osx, arm, ios, android or browser;
     - a package's satellite resources are the English ones (the product's words are its own catalogues, never a package's resources);
     - what is copied into a project's output is hard-linked where the target is on the same volume as its source, and copied where it
-      is not (the "IfPossible" of each setting), so a library built once is one file however many projects take it.
+      is not (the "IfPossible" of each setting), so a library built once is one file however many projects take it; a package's file
+      on another volume than the tree is staged once in the tree first (below), so it is linked too.
+
+    The condition reads no `OS` variable: a session's account env, and so a copy's build, has none (docs/rebuild/46-thin-window.md),
+    which left `$(OS)` empty and every setting off. It asks the runtime instead.
 
     Left as the SDK does it: the release and the stage (`-p:DaorisStamp=true`, which `tools/desktop-publish.mjs` passes) and any CI run
     (`CI=true`, which GitHub sets) take every asset; `-p:DaorisFullBin=true` takes them on a machine that wants them. The browser engine
@@ -17,7 +21,7 @@
     The measure is `node tools/bin-bytes.mjs`, which counts a linked file once.
   -->
   <PropertyGroup>
-    <DaorisLeanBin Condition="'$(DaorisLeanBin)' == '' and '$(OS)' == 'Windows_NT' and '$(DaorisStamp)' != 'true' and '$(DaorisFullBin)' != 'true' and '$(CI)' != 'true'">true</DaorisLeanBin>
+    <DaorisLeanBin Condition="'$(DaorisLeanBin)' == '' and $([System.OperatingSystem]::IsWindows()) and '$(DaorisStamp)' != 'true' and '$(DaorisFullBin)' != 'true' and '$(CI)' != 'true'">true</DaorisLeanBin>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(DaorisLeanBin)' == 'true'">
@@ -27,6 +31,35 @@
     <CreateHardLinksForCopyAdditionalFilesIfPossible>true</CreateHardLinksForCopyAdditionalFilesIfPossible>
     <CreateHardLinksForPublishFilesIfPossible>true</CreateHardLinksForPublishFilesIfPossible>
   </PropertyGroup>
+
+  <!-- A hard link needs one volume, and a package's files come from the NuGet cache, which can be on another one than the tree (a copy
+       Daoris builds sits on the desktop's data volume, the cache under the profile): each would then be copied whole into every project's
+       output. So a copy-local file on another volume is first copied once into `obj/lean-store` of the repository, on the tree's own
+       volume, and the output's copy takes it from there, linked. -->
+  <PropertyGroup>
+    <DaorisLeanStore>$(MSBuildThisFileDirectory)..\obj\lean-store\</DaorisLeanStore>
+  </PropertyGroup>
+  <Target Name="DaorisLeanStage" BeforeTargets="_CopyFilesMarkedCopyLocal" Condition="'$(DaorisLeanBin)' == 'true'">
+    <PropertyGroup>
+      <_DaorisTreeVolume>$([System.IO.Path]::GetPathRoot('$([System.IO.Path]::GetFullPath('$(DaorisLeanStore)'))'))</_DaorisTreeVolume>
+    </PropertyGroup>
+    <ItemGroup>
+      <_DaorisOffVolume Include="@(ReferenceCopyLocalPaths)"
+                        Condition="!$([System.String]::Copy('%(FullPath)').StartsWith('$(_DaorisTreeVolume)', System.StringComparison.OrdinalIgnoreCase))" />
+      <_DaorisOffVolume>
+        <Staged>$(DaorisLeanStore)$([System.String]::Copy('%(FullPath)').Replace(':',''))</Staged>
+      </_DaorisOffVolume>
+      <_DaorisStaged Include="@(_DaorisOffVolume->'%(Staged)')" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_DaorisOffVolume)" DestinationFiles="@(_DaorisStaged)" SkipUnchangedFiles="true"
+          Retries="$(CopyRetryCount)" RetryDelayMilliseconds="$(CopyRetryDelayMilliseconds)" Condition="'@(_DaorisOffVolume)' != ''" />
+    <ItemGroup>
+      <ReferenceCopyLocalPaths Remove="@(_DaorisOffVolume)" />
+      <ReferenceCopyLocalPaths Include="@(_DaorisStaged)" />
+      <_DaorisOffVolume Remove="@(_DaorisOffVolume)" />
+      <_DaorisStaged Remove="@(_DaorisStaged)" />
+    </ItemGroup>
+  </Target>
 
   <!-- The runtime assets of a package that a project without a runtime identifier lays under `runtimes/<rid>/`: this machine's and the
        portable ones stay. A project with an identifier (the application) has them laid flat and none matches. -->

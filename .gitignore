@@ -32,5 +32,7 @@ src/Daoris.*/bin/
 src/Daoris.*/obj/
 tests/Daoris.*/bin/
 tests/Daoris.*/obj/
+# The lean build's store of package files staged on the tree's volume (src/LeanBin.props).
+/obj/
 # The page's generated Views contract is tracked and checked for drift.
 src/Daoris.Page/dist/
