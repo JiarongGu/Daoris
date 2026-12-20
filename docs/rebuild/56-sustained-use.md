@@ -1,14 +1,13 @@
 # 56. Sustained use: the board goes on by itself (S4)
 
-This note is the contract of `ROADMAP.md`'s step [S4](../../ROADMAP.md#s4-sustained-use). S4 is built in ten pieces.
-Each is a root task opened at the console, through Daoris, and claimed by hand until piece 3 lands; a split child's
-landing is a press until piece 7 lands (the person still opens every piece). This note is piece 1. The other nine are built from it, so each decision below
-carries its reason and the alternative it rejected. No file in `docs/decisions` records them, except that
+The [earlier S4 plan](../../ROADMAP.md#s4-sustained-use) treated ten pieces as separate root tasks at the console.
+That order ended on 2026-12-21. The numbers below identify the original proposals and the evidence for them.
+Unfinished proposals are inputs to the [redesign](57-renewal.md). The [run record](55-own-work.md) identifies
+what was actually tried. Each decision below carries its reason and the alternative it rejected, except that
 [D39](../decisions/D39.md) already holds decision G's rule that what is ready-made is role templates.
 
-S4 serves goals 1, 2, 6 and 8 of [the purpose](../purpose.md). It takes what [note 55](55-own-work.md) could not do
-(its [build list](55-own-work.md#the-build-list-placed)) and makes the board go on without a person claiming each
-task.
+S4 addressed goals 1, 2, 6 and 8 of [the purpose](../purpose.md). It drew on [note 55's build list](55-own-work.md#the-build-list-placed)
+to consider how the board could keep going without a person claiming each task.
 
 ## A. What S4 holds
 
@@ -39,10 +38,10 @@ is S6's or S7's, 9 is S5's or S6's, 13 is S9's or S10's, 14 is S11b's, and 20 is
 
 ## B. The pieces, in order
 
-Each piece is a root task, opened and claimed at the console. The person opens each one, because S4 is carried through
-Daoris as its own proof. Until piece 3 lands, each is also claimed by hand, since Work does not yet staff what becomes
-ready. Until piece 7 lands, a split child's landing on its parent is a press. Piece 3 and piece 7 remove those presses
-for the pieces after them; they do not remove the open.
+The earlier plan made each piece a root task, opened at the console as a test of Daoris itself.
+It expected piece 3 to remove the manual claim and piece 7 to automate landing a child on its parent's
+branch. The numbering preserves links to the original evidence. The current order is in
+[the roadmap](../../ROADMAP.md#the-order-by-goal).
 
 1. This note.
 2. The bound and the reasons (decision C).
@@ -321,7 +320,8 @@ how many presses that is.
 
 ## The proof
 
-One real run, after the ten pieces, with nobody claiming. Its readings are marked as A says:
+The earlier plan proposed one run with nobody claiming and the readings marked as A describes.
+These are the cases that run was meant to exercise.
 
 - a lead splits a task, Work staffs the children, both land on the parent and the parent lands;
 - the host is ended in the middle of a build and the task finishes untouched, by a new writer in the kept copy (E);

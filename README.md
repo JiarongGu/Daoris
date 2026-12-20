@@ -1,13 +1,16 @@
 # ![logo](docs/assets/daoris-logo.svg) Daoris (道衍)
 
 **Daoris is where AI agents from many makers work for one person, and work together, on any of that person's
-projects** ([what it is for](docs/purpose.md)). It is a desktop application. It gives no rules: what binds an agent is
-its role's setting (D39), and what it adds to a repository is help: where things are and what to read when.
+projects** ([what it is for](docs/purpose.md)). Daoris is an Agent OS on the person's desktop.
+The person can bring a question, some material to work with or an outcome they want. Each agent's role
+and the person's settings govern what it may do (D39).
 
 > 道衍 (dàoyǎn), *propagation and unfolding*: doctrine flows into repositories, and their refinements evolve the canon.
 
-The product was rebuilt as an Agent OS, layer by layer from the microkernel out, and the rest of its work goes by the
-purpose's goals (`ROADMAP.md`, one design note per slice in `docs/rebuild/`).
+The first redesign in [the current plan](ROADMAP.md) follows [one request across agents](docs/rebuild/57-renewal.md).
+It uses a draft announcement to test how agents handle a change of mind, independent checking and a restart.
+[The earlier runs](docs/rebuild/55-own-work.md) used software development as their example. Repository
+registration, checks and landing belong to that use of Daoris.
 
 ## Use Daoris from a terminal
 

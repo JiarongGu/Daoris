@@ -1,13 +1,13 @@
 # Daoris (道衍): the brief
 
-Daoris is where AI agents from many makers work for one person, and work together, on any of that person's projects (its
-purpose: `docs/purpose.md`). This repository is the product. Agents of more than one maker develop it, started outside
-Daoris. Daoris carried real changes first on scratch repositories: headless in M1.5 (note 10, a copy of this
-repository, built by Claude, read by Codex, no window, no person) and through the console (note 52); on
-2026-12-20 it landed one on this repository (note 55). It was
-rebuilt as an Agent OS from the core out, layer by layer (D4, D20, D21), and the rest of its work goes by the purpose's
-goals in `ROADMAP.md`'s order: `Daoris.Rebuild.slnx` holds the layers built and the doctrine command, and the last
-layer, the surface, ends with the run `ROADMAP.md` names.
+Daoris is where AI agents from many makers work for one person, and work together, on any of that person's projects.
+Start from `docs/purpose.md`. Daoris is an Agent OS. Ordinary work can begin with just a conversation and some
+material. A repository, branch, check command or landing belongs to a project that needs it (D42).
+
+This repository develops Daoris. Its own delivery practices apply here. Agents started outside Daoris built the
+layers from the kernel out (D4, D20, D21). Notes 10, 52 and 55 record actual development work carried by Daoris.
+`Daoris.Rebuild.slnx` holds the layers and doctrine command. `ROADMAP.md` gives the current order and the real
+window run still owed for the surface.
 
 Every change keeps these:
 
@@ -56,7 +56,9 @@ Declared in `daoris.json`; look here before searching.
 
 ## This repository
 
-- Work follows `ROADMAP.md`'s order, one design note per slice in `docs/rebuild/`. A unit not yet rebuilt into its
+- Follow `ROADMAP.md`. Design one whole responsibility at a time from the purpose alone. Compare the proposals with
+  the existing system before choosing what to replace. Keep its interfaces, tests and documents together in one
+  delivery with one design note in `docs/rebuild/`. A unit not yet rebuilt into its
   layer stays in the tree outside the solution. New code lives in `Daoris.Rebuild.slnx`'s projects: production in
   `src/`, tests and the test stub in `tests/` (D18). The old product is in the reference area, `local/reference/`
   (read-only, `INDEX.md`): never built on, never imported.

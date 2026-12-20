@@ -1,8 +1,7 @@
 # Documentation router
 
-Find a document here. The product is being rebuilt layer by layer (D4, D21): the current truth is the rebuild's plan and its
-current design notes; everything written for the product before the rebuild is history, kept for the reasons it records. Paths are
-relative to this file.
+Find a document here. The original rebuild established the layers (D4, D21). The current work starts from
+the purpose and takes one complete responsibility at a time (D42). Paths are relative to this file.
 
 ## Start here
 
@@ -10,7 +9,7 @@ relative to this file.
 |---|---|
 |`../AGENTS.md`|The brief every session started in the checkout reads: the doctrine's help and this repository's own way of working
 |`purpose.md`|What Daoris is for: the purpose and the eleven goals the person confirmed (D38)
-|`../ROADMAP.md`|The order of the work by the purpose's goals (steps S1 to S11, each proved by a run), the freeze, measures and risks
+|`../ROADMAP.md`|The responsibilities in order, the run that proves each, measures and earlier evidence
 |`../TASKS.md`|Open work: the units' board and the open rows
 |`../README.md`|Landing page
 |`repository-settings.json`|This repository's `builder` and `reader` roles in Daoris's settings (D39): their casts and standing text. To register the repository, save a repository scope named for it from Settings (or the console's settings press) with its `repositoryFolder` and, optionally, `mainLine` and `workspace`; it is written to `settings/repositories/<name>.json` in Daoris's home and in force at once. Put a pinned account, `roles.<role>.cast.account`, in that scope too, never in the tracked file (note 39)
@@ -49,7 +48,8 @@ below lists every current note, by subject. The order of the work is `../ROADMAP
 |`rebuild/53-press-seat.md`|The seat a press came through, recorded beside its author (D40)
 |`rebuild/54-layers.md`|The layers, inside out (D21): what each took in and its state, the actors, and how the rebuild began
 |`rebuild/55-own-work.md`|This repository's own work through the console (S3), three runs, the third landed, and S4's build so far, three runs: their step-ins and the next build list placed against the steps
-|`rebuild/56-sustained-use.md`|S4's contract: ten pieces in order, the bound on a task's tries, staffing by itself, a split landing on its parent, and the reasons
+|`rebuild/56-sustained-use.md`|The earlier S4 attempt, including the bounds, staffing and landing cases
+|`rebuild/57-renewal.md`|One request across agents, with an amendment, independent judgement and recovery outside a repository (D42)
 
 ## The rebuild's old notes (history)
 
