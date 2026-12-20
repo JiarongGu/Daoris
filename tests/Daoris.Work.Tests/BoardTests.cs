@@ -1898,6 +1898,22 @@ public sealed class BoardTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_split_counts_one_step_in_for_each_child_and_a_wait_and_a_stop_are_each_one_with_no_cause()
+    {
+        var task = await Open();
+        var other = await Open("Other");
+        await StartRecords();
+        var children = await Ask("split", new { task, children = Parts }, seat: "console");
+        await Ask("wait", new { task = other, tasks = new[] { task } }, seat: "console");
+        await Ask("stop", new { task = Id(children[0]) }, seat: "console");
+        var page = await Ask("record", new { repository = "lib", kind = "stepIns", limit = 20 });
+        var verbs = StepIns(page).Select(s => s.Verb).ToArray();
+        Assert.Equal(children.GetArrayLength(), verbs.Count(v => v == "split"));
+        Assert.Equal(1, verbs.Count(v => v == "wait"));
+        Assert.Equal(1, verbs.Count(v => v == "stop"));
+    }
+
+    [Fact]
     public async Task A_retrospective_press_is_one_step_in_and_not_also_a_claim_and_a_step_in_carries_no_counted_property()
     {
         var task = await Open();
