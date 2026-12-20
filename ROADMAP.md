@@ -67,7 +67,7 @@ has passed, and from S3 each step's own work goes through Daoris. S2 runs beside
   a reader of another maker pass, it lands, and that person saw and answered everything through the window. The new
   install then starts clean: a fresh home, workspaces set up again, accounts signed in again (D4). S1, with both its open
   parts done, is that run. Nothing in S2 to S4 waits for it.
-- **A view asked for as someone's own** (a design, a review, a judgement) starts from a purpose-only brief in a room of
+- **A view asked for as someone's own** (a design, a review, a judgement) starts from none of its author's instructions and memory (goal 4): a design or a judgement from a purpose-only brief, a review from the purpose and the project's ground (goal 3, S5); each in a room of
   its own and opens with who made it and what it was given. Two designs are laid side by side by a third agent, not by
   the agent that briefed them. Evidence against a designer's choice goes to a fresh room, not back to the same
   session. A view from the author's own maker says so; the product marks its own readings on that maker as
@@ -264,7 +264,7 @@ Each part starts at its trigger, and the use that triggered it is the run that p
 
 ### The dated list
 
-On or after 2026-12-24, when a second maker has room:
+When a second maker has room (Codex has had room since 2026-12-20):
 
 1. S1's other-maker half: the loop with a reader from another maker, which also proves S3's reading that avoids the
    author's maker first (note 55's build list, item 16). None has yet passed through the console or the
@@ -286,7 +286,7 @@ On or after 2026-12-24, when a second maker has room:
 - **For each step, the run that proved it**, recorded as a tracked note.
 - **Commits to the frozen parts**, each with the failure met in real use that caused it.
 - **Lines and findings:** production and test lines against the ceilings, the old lines deleted, review findings and
-  defects found later. The ceilings and the test ratio stop nothing: every three landed slices and at a step's end, a
+  defects found later. The ceilings and the test ratio stop nothing: after a while and at a step's end, a
   look-back reads what passed them and whether the note still holds. A red main comes first, and four hours of it
   stop the work (the freeze).
 
@@ -300,10 +300,10 @@ On or after 2026-12-24, when a second maker has room:
 - **The comparison,** by a third agent: the designs beside the code they would change, the prior art (Orca's code
   first, the operating systems, the platform's own libraries) and the decisions; what is kept, changed and deleted,
   and the questions only the person can answer, answered before code.
-- **The rewrite in place,** one project at a time, tests first ([how](docs/rebuild/00-loop-kit.md#tests-for-new-code));
+- **The rewrite in place,** building and testing the projects a change touches, tests first ([how](docs/rebuild/00-loop-kit.md#tests-for-new-code));
   the old code it replaces leaves in the same change.
 - **Each slice:** `node tools/rebuild-checks.ts`, two reviews (close, and wide from another maker; a review from the
-  author's own maker says so: the product's readings mark it as a fall-back, a review outside it by hand), then `tools/land.ts`.
+  author's own maker says so: the product's readings mark it as a fall-back, a review outside it by hand), then Delivery lands it on a press (`tools/land.ts` where the product cannot yet, recorded as a step-in).
 - **A step's end:** its proving run, `node tools/rebuild-checks.ts --all`, and a whole review of what the step changed.
 
 Each unit's production and test ceilings and its test ratio are in `tools/units.json`; `AGENTS.md` says how they move.

@@ -14,8 +14,8 @@ Build the brief's slice from its note in `docs/rebuild/`, by the way of working 
 
 - **Set it up first**: `node tools/worktree-setup.mjs` (`--build` to build `Daoris.Rebuild.slnx`). Never link `local/` or
   `node_modules` into the main checkout: git follows a link and empties what it names.
-- **The first commit holds the tests alone**, and you quote their failing run in the hand-back; the land tool refuses a
-  slice whose first commit touches production. No empty commit. Every commit is `type(scope): what changed` and ends with
+- **When the change adds or fixes behaviour, the first commit holds its tests alone**, and you quote their failing run in
+  the hand-back; the land tool refuses a slice whose first commit touches production. No empty commit. Every commit is `type(scope): what changed` and ends with
   your maker's `Co-Authored-By` line.
 - **Rebase on main before the hand-back**, never merge, and resolve conflicts in your own files: a rebased branch keeps
   its tests-first commit first and lands without a replay, and a merge commit's default message has no `Co-Authored-By`
@@ -34,7 +34,7 @@ Build the brief's slice from its note in `docs/rebuild/`, by the way of working 
 - While working: `dotnet build <project> --disable-build-servers`, then `dotnet test <project> --no-build
   --disable-build-servers --filter FullyQualifiedName~<Class>`; `node --test <file>` for a tool. The option leaves no build
   server running after you.
-- Before the hand-back: `node tools/rebuild-checks.ts`; read its summary and fix each red.
+- Before the hand-back: `node tools/rebuild-checks.ts`; read its summary, fix each red your change caused and name any other red with its cause.
 - **Never run** `node tools/land.ts` or anything of the owner's install. A watch ends on its outcome; leave nothing
   running, and stop only processes you started, by PID. Never run `dotnet build-server shutdown`: it stops every build
   server on the machine, and the option above already leaves none of yours running. Report a flake with its facts.

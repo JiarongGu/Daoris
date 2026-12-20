@@ -383,10 +383,10 @@ its push on the person's press.
 
 The steward answered the third round's report: build item 11; build item 16's code now and prove it in tests with
 two makers in the stub, its real proof waiting for a second maker's account inside Daoris
-([the dated list](../../ROADMAP.md#the-dated-list), from 2026-12-24); build item 21, then remove a kept `daoris/`
+([the dated list](../../ROADMAP.md#the-dated-list), from 2026-12-20); build item 21, then remove a kept `daoris/`
 branch only where `git cherry main <branch>` shows every commit on main; and the small things as one branch.
-`AGENTS.md`'s landing line stays: it is still true, since Delivery runs the same land tool. Whether it changes now that
-the product registers a repository itself (item 1, S4's piece 4, done) is the steward's to say. The answers went in as three branches. Each was built by
+`AGENTS.md`'s landing line then stayed, since Delivery runs the same land tool; it now says that Delivery lands a ready
+task on its press and the tool by hand is a step-in. The answers went in as three branches. Each was built by
 a builder started outside Daoris, read by a Claude reader and a DeepSeek reader, given one fix pass and landed by the
 land tool with `--push`. The verdicts are the first readings'.
 

@@ -83,7 +83,7 @@ Declared in `daoris.json`; look here before searching.
   registers in `daoris.json`. After a change to `canon/` or `daoris.json`, build, then
   `dotnet src/Daoris.Doctrine/bin/Debug/net10.0/daoris.dll apply` and commit what it writes. The block above,
   `.claude/skills/` and `daoris.lock` are written by it, never by hand.
-- Land with `node tools/land.ts <branch> --push` from the main checkout, after the two reviews; nothing else lands on main.
+- Delivery lands ready tasks on their `land` press; where it cannot yet, `node tools/land.ts <branch> --push` from the main checkout, after the two reviews, is a step-in; nothing else lands.
 - A unit's ceilings and test ratio in `tools/units.json` (tests grow with the code, never faster) prompt the
   one-way-per-job question and stop nothing (`docs/rebuild/00-loop-kit.md`). A slice that passes one sets it at the
   measured numbers in a commit of its own naming the job that grew and why no existing piece could do it, never by
