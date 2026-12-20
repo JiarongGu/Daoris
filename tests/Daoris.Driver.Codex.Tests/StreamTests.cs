@@ -356,10 +356,34 @@ public sealed class StreamTests : Rows
                 : """{"method":"{m}","params":{"threadId":"foreign","turnId":"turn"}}""".Replace("{m}", method);
             var read = Codec.Read(state, raw);
             Assert.Equal(new Report.Malformed(raw), Assert.Single(read.Reports));
-            Assert.Equal(state, read.State);
-            if (request) Assert.Contains("\"r1\"", Assert.Single(read.Lines));
-            else Assert.Empty(read.Lines);
+            if (!request)
+            {
+                Assert.Equal(state, read.State);
+                Assert.Empty(read.Lines);
+                continue;
+            }
+            // The answer is one error and no result; the dedup test shows the id is reserved.
+            using var answer = System.Text.Json.JsonDocument.Parse(Assert.Single(read.Lines));
+            Assert.Equal("r1", answer.RootElement.GetProperty("id").GetString());
+            Assert.Equal(-32601, answer.RootElement.GetProperty("error").GetProperty("code").GetInt32());
+            Assert.False(answer.RootElement.TryGetProperty("result", out _));
         }
+    }
+
+    [Fact]
+    public void An_unknown_server_request_is_answered_once_and_a_repeated_or_used_id_is_dropped()
+    {
+        var unknown = """{"id":"r1","method":"future/call","params":{"threadId":"thread"}}""";
+        var first = Codec.Read(Begin().State, unknown);
+        Assert.Single(first.Lines);
+        var again = Codec.Read(first.State, unknown);
+        Assert.Empty(again.Lines);
+        Assert.Empty(again.Reports);
+        // An id a known request already used is not answered again by an unknown one.
+        var known = Codec.Read(Begin().State, """{"id":"r2","method":"item/tool/call","params":{"threadId":"thread","turnId":"turn"}}""");
+        var clash = Codec.Read(known.State, """{"id":"r2","method":"future/call","params":{"threadId":"thread"}}""");
+        Assert.Empty(clash.Lines);
+        Assert.Empty(clash.Reports);
     }
 
     [Fact]
