@@ -555,7 +555,7 @@ build's two runs. Each is placed against
 | 15 | Return its copies when the host quits | S4, watched in the runs ([note 56](56-sustained-use.md#b-the-pieces-in-order)) | Goal 8: not built as a piece; it recurred in S4's first run. Cause found there: the save refused every consumer copy for its ignored files. Fixed in Copies; a run that quits the host mid-build, one of S4's runs, still has to show it |
 | 16 | Read with another maker, where same-maker readings passed what the other maker failed | S3 and the dated list | Code built on 2026-12-20 by `code/reading-makers` (`1426b48`) and proved in tests with two makers in the stub: S3's "A reading avoids the author's maker first, then the earlier reader's". Its proof waits on another maker's account inside Daoris ([the dated list](../../ROADMAP.md#the-dated-list), item 1; what it must show is under [Left to run](#left-to-run)) |
 | 17 | Send a ready task back to a builder with a redirect | none | Done after the finish by `code/redirect-ready`: a redirect on a task its last writer left ready (released or stopped), ready to land or with the person, unless paused or settling, staffs one whose start carries the words (note 49). Met in the third round: the redirect on ready-to-land task 3287 staffed builder 5118 at once, with no claim, and `land` was not offered meanwhile |
-| 18 | Launch a reader reliably: 4 of 10 reader sessions ended "broken launch" (exit -637202177, 6 to 27 s after start, nothing handed back), and Delivery ran each again; looked into in S4's second run: 5 of 45 on host 1, each a read-only reader whose tool outside its reads ended the launch (note 56 K), a policy, not a fault | S4, watched in the runs ([note 56](56-sustained-use.md#b-the-pieces-in-order)) | Goals 2 and 8: agents work without stalls, within the machine's resources; each broken launch's last lines and exit code are recorded in S4's runs, and the cause is looked into the first time |
+| 18 | Launch a reader reliably: 4 of 10 reader sessions ended "broken launch" (exit -637202177, 6 to 27 s after start, nothing handed back), and Delivery ran each again; looked into in S4's second run: 5 of 45 on host 1, each a read-only reader whose tool outside its reads ended the launch (note 56 K), a policy, and each cost a rerun | S4, watched in the runs ([note 56](56-sustained-use.md#b-the-pieces-in-order)) | Goals 2 and 8: agents work without stalls, within the machine's resources; each broken launch's last lines and exit code are recorded in S4's runs, and the cause is looked into the first time |
 | 19 | Keep an agent from acting machine-wide: all three builders ran `dotnet build-server shutdown`, which stops every .NET build server on the machine | this repository's role text, then S10 | Done on branch `chore/build-servers-land-push` (`5af0d5b`): the builder role in [`repository-settings.json`](../repository-settings.json) now says to build and test with `--disable-build-servers` so no server outlives the builder, and no longer names the shutdown; `rebuild-checks.ts` passes the option too. If a role's denial should hold it, S10: "compiled into each maker's own permission format at launch" |
 | 20 | Show what a session did once the host is gone: the watch carries only a session's latest words, and the provider's transcripts were read by hand | partly S8 | S8: "every running session shows signs of life"; goal 6 |
 | 21 | Keep a copy's branch name apart from the branches an earlier home left: a copy's branch is `daoris/{task}-{claim}`, a fresh home restarts the record's numbers, and the set-up only creates a branch, never picks another name, so every set-up of task 304 failed on the finish's kept branch | none, proved in S4 | Done on 2026-12-20 by `code/copy-branch` (`57cf017`): a copy takes the first branch name no branch holds, alone or with branches under it, `daoris/{task}-{claim}`, else `.2`, `.3` and so on, and leaves the existing branches as they were. Not yet proved in real use: neither of S4's first two runs met a copy's first name with a branch of the same name; whichever later run first shows it proves it |
@@ -592,13 +592,13 @@ Done in S3's close, with no run: 10, 11 and 21, and 16's code; 16's proof waits 
 
 Recurred in the two runs of S4's build: 1 (the registration by hand, once in the first run and twice in the second); 4
 (three claims answered `pressTimeout` while staffing went on); 5 (set-ups refused and retried while the budget was
-full); 7 (a redirect sent with the row's version was refused); 8 (four tasks ended at a try or review limit: in the first
+full); 7 (a redirect sent with the row's version was refused); 8 (four tasks ended at a try or review limit, each named in step 4 of the second run, which also names task 30523, the record's own first task, ended at the try limit and not counted here: in the first
 run, task 309 at Delivery's try limit, carried on by task 35990, and task 46307 at the review limit, not carried on, so
 piece 5 began again from main in the second run as task 310; in the second run, on host 1, tasks 304 and 11240 at the
 try limit, each carried on by a new task, 11240 and then 16307); 15 (about 109 copies removed by hand in the first run, about 40
-on host 1 of the second); 16 (every DeepSeek reading was taken outside the product); 22 (a task Delivery released as
-stale stayed ready and offered `claim`). Item 18's cause was looked into (the read-only
-launch's policy, above). Done in the two runs: 23 and 24. Item 25 had 23's cause. Items 26, 27 and 28 are met and not yet fixed.
+on host 1 of the second); 16 (every DeepSeek reading was taken outside the product); 22 (a task left ready
+offered `claim`: one per open, and one after Delivery released a task as stale when main moved). Item 18's cause was looked into (the read-only
+launch's policy, above). Done in the two runs: 23 and 24. Item 25 had 23's cause. Items 26, 27 and 28 are met.
 
 ## Left to run
 
@@ -625,8 +625,7 @@ launch's policy, above). Done in the two runs: 23 and 24. Item 25 had 23's cause
   that maker's reader inside the product, as one of Daoris's own readings, not by a reading taken outside it as in the
   three runs.
 - Item 11 is proved in real use (S4's second run: in host 2's record every reading ran on the builder's maker, and all
-  29 wide and 30 close reader sessions are marked fall-back). Item 21 is not proved yet; it is proved by whichever later
-  run first shows it. A copy's name is the
+  29 wide and 30 close reader sessions are marked fall-back). Item 21 is not proved yet. A copy's name is the
   open's and the claim's record sequences, unknown beforehand (neither run of S4's build so far met it: the first made
   `daoris/304-307` and its first copy was `daoris/309-321`, and in the second no copy's first name met a branch of the
   same name). Item 21 is proved by the first later run that shows a copy's first name met by a branch of that name:
