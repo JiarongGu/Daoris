@@ -228,9 +228,9 @@
         "tests/Daoris.Driver.Codex.Tests/"
       ],
       "ceiling": {
-        "production": 1227,
-        "tests": 1883,
-        "ratio": 1.54
+        "production": 1228,
+        "tests": 1907,
+        "ratio": 1.56
       }
     },
     {
