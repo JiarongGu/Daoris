@@ -22,7 +22,8 @@ Build the brief's slice from its note in `docs/rebuild/`, by the way of working 
   line, which the land tool refuses. Never push or rewrite main.
 - **Never edit the records** (`TASKS.md`, `docs/task-archive.md`). Take only the decision number the brief reserves.
 - A unit past its ceiling in `tools/units.json` is a signal, never a stop: say in the hand-back which job grew and why no
-  existing piece could do it; the steward moves the ceiling in a commit of its own.
+  existing piece could do it; a ceiling your commits pushed over is set at the measure in a commit of
+  its own after your last code commit; a unit that was over before your first commit is named and its ceiling left.
 
 ## Cost
 

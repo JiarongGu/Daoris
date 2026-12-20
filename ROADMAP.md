@@ -168,8 +168,8 @@ under a role with an "ask" cell until S10 compiles the person's rules into each 
 What a role starts from is a list in its settings, each source kept with its origin and hash: the role's own text, the
 project's instruction file, the person's environment (the host's own plus and minus names, with the record keeping the
 names and never the values), the person's tool servers, the maker's own settings and hooks, and later the books. A
-builder defaults to what direct use would load; a reviewer and a second designer default to the project's ground and
-not the author's path; every review and design is headed with its list. On Codex a free role runs in the person's own
+builder defaults to what direct use would load; a reviewer defaults to the project's ground and a second designer
+to the purpose alone (its brief), neither to the author's path; every review and design is headed with its list. On Codex a free role runs in the person's own
 mode, rules and sandbox. The reviewer's brief opens with the declaration's paths and the request as the builder last had
 it.
 
