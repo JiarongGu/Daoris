@@ -243,6 +243,7 @@ sealed class Rig : IAsyncDisposable
     public static string Machine(bool restricted = false, params (ActClass Class, string Cell)[] doors) => new JsonObject
     {
         ["version"] = 1,
+        ["roles"] = new JsonObject { ["builder"] = new JsonObject() },
         ["doors"] = new JsonObject(doors.Select(d => KeyValuePair.Create($"{d.Class}", (JsonNode?)new JsonObject { ["kind"] = RuntimeService.Own(d.Class), ["is"] = "own" })))
         {
             [Session.HandBack] = new JsonObject { ["kind"] = RuntimeProtocol.HandBack, ["is"] = "tool" },

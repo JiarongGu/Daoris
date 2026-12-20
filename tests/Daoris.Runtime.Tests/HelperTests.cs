@@ -59,6 +59,7 @@ public sealed class HelperTests
     const string Settings = """
         {
           "version": 1,
+          "roles": { "builder": {} },
           "doors": {
             "helper.start": { "kind": "act.helper.start@1", "is": "tool" },
             "hand_back": { "kind": "act.hand_back@1", "is": "tool" },

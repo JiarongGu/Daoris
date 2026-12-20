@@ -24,7 +24,7 @@ public sealed class RestartTests
     public async Task A_moved_helper_shows_the_hash_of_its_new_account_without_its_parents_queues()
     {
         var settings = $$"""
-            { "version": 1, "accounts": {{Rig.Accounts}}, "queues": { "build": "work.build@1" },
+            { "version": 1, "roles": { "builder": {} }, "accounts": {{Rig.Accounts}}, "queues": { "build": "work.build@1" },
               "doors": { "helper.start": { "kind": "act.helper.start@1", "is": "tool" } },
               "defaults": { "cast": { "provider": "scripted" }, "queues": { "build": true } } }
             """;
