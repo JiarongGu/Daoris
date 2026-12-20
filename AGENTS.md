@@ -3,12 +3,11 @@
 Daoris is where AI agents from many makers work for one person, and work together, on any of that person's projects (its
 purpose: `docs/purpose.md`). This repository is the product. Agents of more than one maker develop it, started outside
 Daoris. Daoris carried real changes first on scratch repositories: headless in M1.5 (note 10, a copy of this
-repository, built by Claude and read by Codex, with no window and no person) and through the console (note 52); on
+repository, built by Claude, read by Codex, no window, no person) and through the console (note 52); on
 2026-12-20 it landed one on this repository (note 55). It was
 rebuilt as an Agent OS from the core out, layer by layer (D4, D20, D21), and the rest of its work goes by the purpose's
 goals in `ROADMAP.md`'s order: `Daoris.Rebuild.slnx` holds the layers built and the doctrine command, and the last
 layer, the surface, ends with the run `ROADMAP.md` names.
-`src/Daoris.Doctrine/` is the doctrine command and holds its checks; `canon/` holds the entries it installs.
 
 Every change keeps these:
 
@@ -17,7 +16,7 @@ Every change keeps these:
 - Daoris supplies frameworks a workspace configures, never one way for every repository (D3).
 - Replacing one logic changes its module and its wiring alone.
 - A feature that uses a model says which tier actually ran.
-- Until it runs end to end, everything is plain text: only permissions are judged (the kernel's gate), and no other security
+- Until it runs end to end, everything is plain text: only permissions are judged (the kernel's gate); no other security
   question is considered. It runs end to end when `ROADMAP.md`'s sentence that ends the surface layer is met in full,
   a reader of another family included; note 52's runs, read by the builder's own maker, do not meet it.
 
@@ -58,12 +57,12 @@ Declared in `daoris.json`; look here before searching.
 ## This repository
 
 - Work follows `ROADMAP.md`'s order, one design note per slice in `docs/rebuild/`. A unit not yet rebuilt into its
-  layer stays in the tree outside the solution. New code lives in the projects of `Daoris.Rebuild.slnx`: production in
+  layer stays in the tree outside the solution. New code lives in `Daoris.Rebuild.slnx`'s projects: production in
   `src/`, tests and the test stub in `tests/` (D18). The old product is in the reference area, `local/reference/`
   (read-only, `INDEX.md`): never built on, never imported.
-- Change only this repository. What another needs is a request to whoever works there, with the evidence.
+- Change only this repository. What another needs is a request to whoever works there, with evidence.
 - Decide what you can, recording why, and ask the person only what is theirs: a question says what it is, what yes and
-  no each do, and where to look. Read the tree before acting on a note or a memory; report work you cannot finish as
+  no each do, and where to look. Read the tree before acting on a note or memory; report work you cannot finish as
   given up, with what you tried; your done ends your turn, not the work: a failed check or review comes back to you.
 - One way per job. Before adding code, find what already does a similar job and use it; if it cannot serve, say why in
   the change, and let the why place the new code: that piece grows, or the structure gains one level, never more than
@@ -73,24 +72,26 @@ Declared in `daoris.json`; look here before searching.
   made false. Write a decision only for a choice that rejected an alternative.
 - Use Node 26 and the .NET 10 SDK. Start worktrees with `node tools/worktree-setup.mjs`, including
   `npm ci` in `src/Daoris.Page` for the Windows desktop build (note 46).
-- Build changed projects with `dotnet build`. Use `node tools/rebuild-checks.ts --plan` to see which suites depend on
-  the changes and run those as you work (`dotnet test` or `node --test`). Before finishing, run
+- Build changed projects with `dotnet build`. `node tools/rebuild-checks.ts --plan` names the suites depending
+  on the changes; run those as you work (`dotnet test` or `node --test`). Before finishing, run
   `node tools/rebuild-checks.ts`. Add `--e2e` for window tests or `--all` at a step's end.
-  Checks include `daoris check` and run serially. Checks and fast-forward lands reuse green receipts for the same
+  Checks (including `daoris check`) run serially; they and fast-forward lands reuse green receipts for the same
   tree, base and tool version unless given `--recheck`.
-- The doctrine command is `daoris` (`src/Daoris.Doctrine`, C#; D6, D39). It writes no rules: it installs the help
-  entries (`.claude/skills/` and the block's "Read when") and runs the checks as `daoris check`, a check this repository
-  registers in `daoris.json`. After a change to `canon/` or `daoris.json`, build, then
-  `dotnet src/Daoris.Doctrine/bin/Debug/net10.0/daoris.dll apply` and commit what it writes. The block above,
-  `.claude/skills/` and `daoris.lock` are written by it, never by hand.
+- The doctrine command is `daoris` (`src/Daoris.Doctrine`, C#, with its checks; D6, D39). It writes no rules: it
+  installs `canon/`'s help entries (`.claude/skills/` and the block's "Read when") and runs the checks as
+  `daoris check`, which this repository registers in `daoris.json`. After a change to `canon/` or `daoris.json`,
+  build, then `dotnet src/Daoris.Doctrine/bin/Debug/net10.0/daoris.dll apply` and commit what it writes. The block
+  above, `.claude/skills/` and `daoris.lock` are its output, never hand-written.
 - Delivery lands ready tasks on `land` presses after checks and readings. If impossible, record `node tools/land.ts <branch> --push` from main checkout after both reviews as a step-in. Nothing else lands.
 - A unit's ceilings and test ratio in `tools/units.json` (tests grow with the code, never faster) prompt the
   one-way-per-job question and stop nothing (`docs/rebuild/00-loop-kit.md`). A slice that passes one sets it at the
-  measured numbers in a commit of its own naming the job that grew and why no existing piece could do it, never by
+  measured numbers in its own commit naming the job that grew and why no existing piece could do it, never by
   joining lines, trimming comments or cutting working code to fit.
 - No private names in tracked files or commit messages: machine paths, private repository, employer or customer names,
   credentials. `daoris check names` and the land tool look for them; report a committed leak at once (`leak-repair`).
-- Project facts live in the repository, never in an assistant's global memory. `local/` (ignored) holds private context
-  and session scratch, and the private-name list `daoris check` reads; `_fixtures/` is the tests' and tools' scratch, never OS temp.
+- Project facts live in the repository, never in an assistant's global memory. `local/` (ignored) holds the helper
+  launcher, the steward's records and memory, hooks, session scratch (briefs, reports), private context and the
+  private-name list `daoris check` reads. The steward's seat, a session the person opens with no brief from the steward
+  or Daoris, reads `local/scratch/steward/start.md` first. `_fixtures/` is the tests' and tools' scratch, never OS temp.
 
 Also read: `.codex/config.toml` when you configure Codex or its review fails.
