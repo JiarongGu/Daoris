@@ -453,7 +453,7 @@ Main `df395dd` to `49f0f42`. Four hosts ran on one fresh home, the record's vers
 3. Abandoned by Delivery at its review limit: piece 5 (task 46307). Its brief contradicted [D39](../decisions/D39.md)
    (a live layer of starter roles); Daoris's own readings caught it, and the third review round's builder rewrote D39.
 4. Not opened: pieces 3, 6, 7, 8 and 10.
-5. Item 21 was **not proved**. Before its first open the run made `daoris/304-307` at main, as this note asked, but the
+5. Item 21 was **not proved**. Before its first open the run made `daoris/304-307` at main, as the plan was, but the
    first open took task 309 and its claim 321, so the first copy was `daoris/309-321`. A copy's name is the open's and
    the claim's record sequences, unknown beforehand.
 
@@ -560,7 +560,7 @@ build's two runs. Each is placed against
 | 20 | Show what a session did once the host is gone: the watch carries only a session's latest words, and the provider's transcripts were read by hand | partly S8 | S8: "every running session shows signs of life"; goal 6 |
 | 21 | Keep a copy's branch name apart from the branches an earlier home left: a copy's branch is `daoris/{task}-{claim}`, a fresh home restarts the record's numbers, and the set-up only creates a branch, never picks another name, so every set-up of task 304 failed on the finish's kept branch | none, proved in S4 | Done on 2026-12-20 by `code/copy-branch` (`57cf017`): a copy takes the first branch name no branch holds, alone or with branches under it, `daoris/{task}-{claim}`, else `.2`, `.3` and so on, and leaves the existing branches as they were. Not yet proved in real use: neither of S4's first two runs met a copy's first name with a branch of the same name; whichever later run first shows it proves it |
 | 22 | Settle a task a failed set-up left behind, short of abandoning it: the stopped task stays ready and offers `claim` | S4 ([note 56](56-sustained-use.md#c-the-bound-piece-2)), S8 | S4 (piece 2): a stuck task has one reason, shown in one line, and keeps its copy (after failed set-ups, none: Copies returns that copy whole, set-up output included, and records the removal as `copies.removed`; piece 2 builds the refusal's naming of any copy or branch left behind); S8: "every unfinished task is held or waits on a named thing with a time". A stop still releases the task to ready by design (note 49) |
-| 23 | Return a copy that holds ignored files while the host runs: no consumer copy was ever returned, the 10 GB budget filled in about an hour, set-ups were refused and retried, claims answered `pressTimeout`, and a restart freed nothing; likely item 15's cause | none, done in S4's build | Done by `7ba3bb3` (the Copies fix, record version 32). Goal 8: agents work within the machine's resources. On host 2 of the second run no copy was removed by hand |
+| 23 | Return a copy that holds ignored files while the host runs: no consumer copy was ever returned, the 10 GB budget filled in about an hour, set-ups were refused and retried, claims answered `pressTimeout`, and a restart freed nothing; item 15's cause | none, done in S4's build | Done by `7ba3bb3` (the Copies fix, record version 32). Goal 8: agents work within the machine's resources. On host 2 of the second run no copy was removed by hand |
 | 24 | Land a generated file the task alone changed: Delivery's preparation took the line's entry for every declared generated path, reverted a regenerated `docs/decisions/README.md`, and the recheck went red | none | Done by `b634fb8`, met in the first run and landed by Delivery |
 | 25 | Give back a check copy: five writable check copies stayed held across a restart | none, done with item 23; note 56 does not list it | Goal 8, with item 15. On host 2 of the second run, with item 23's fix, every check copy was returned, so this had item 23's cause |
 | 26 | Keep the console's output bounded: each change event carries every row whole, briefs and findings included (588 MB in four hours with four tasks in the first run; 195 MB in two hours and a quarter in the second) | new | Goals 6 and 8: the person can look without the watch growing without bound |
@@ -592,13 +592,11 @@ Done in S3's close, with no run: 10, 11 and 21, and 16's code; 16's proof waits 
 
 Recurred in the two runs of S4's build: 1 (the registration by hand, once in the first run and twice in the second); 4
 (three claims answered `pressTimeout` while staffing went on); 5 (set-ups refused and retried while the budget was
-full); 7 (a redirect sent with the row's version was refused); 8 (four tasks ended at a try or review limit, each named in step 4 of the second run, which also names task 30523, the record's own first task, ended at the try limit and not counted here: in the first
-run, task 309 at Delivery's try limit, carried on by task 35990, and task 46307 at the review limit, not carried on, so
-piece 5 began again from main in the second run as task 310; in the second run, on host 1, tasks 304 and 11240 at the
-try limit, each carried on by a new task, 11240 and then 16307); 15 (about 109 copies removed by hand in the first run, about 40
-on host 1 of the second); 16 (every DeepSeek reading was taken outside the product); 22 (a task left ready
-offered `claim`: one per open, and one after Delivery released a task as stale when main moved). Item 18's cause was looked into (the read-only
-launch's policy, above). Done in the two runs: 23 and 24. Item 25 had 23's cause. Items 26, 27 and 28 are met.
+full); 7 (a redirect sent with the row's version was refused); 8 (four tasks ended at a try or review limit, each named in step 4 of the second run: in the first run, task 309,
+carried on by task 35990, and task 46307, not carried on, so piece 5 began again from main in the second run as task
+310; in the second run, on host 1, tasks 304 and 11240, each carried on by a new task, 11240 and then 16307); 15 (about
+109 copies removed by hand in the first run, about 40 on host 1 of the second); 16 (every DeepSeek reading was taken
+outside the product); 22. Item 18's cause was looked into (the read-only launch's policy, above). Done in the two runs: 23 and 24. Item 25 had 23's cause. Items 26, 27 and 28 are met.
 
 ## Left to run
 

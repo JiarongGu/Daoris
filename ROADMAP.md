@@ -161,7 +161,8 @@ under a role with an "ask" cell until S10 compiles the person's rules into each 
   turn; a builder whose turn ended with nothing handed back gets one word, then its holder is asked, with nobody
   watching; a task waiting on nothing shows as stuck with its reason in one line; a fresh home with two accounts of one
   maker signed in runs a first task with nothing typed but the request. Note 55's item 11 is proved in real use (S4's
-  second run); its item 21 is proved by whichever later run first shows it, as note 55 says; this proving run comes after the ten pieces.
+  second run); its item 21 is proved by whichever later run first shows it, as note 55 says; this proving run comes
+  after the ten pieces.
 
 ### S5. What a role starts from, and the reviewer's ground
 
