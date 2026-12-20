@@ -169,7 +169,9 @@ What the product could not do:
     made or what Copies carried in (record version 32; a home from an earlier build is purged, D2). Remaining case:
     a writer who builds in a task's copy and leaves ignored files beside the set-up's keeps that copy's return
     pending, as it should for files no one has judged, unless they are regenerable output (under node_modules, dist,
-    build, out, target and the rest CheckoutFiles skips). A .NET writer's `bin` and `obj` are
+    build, out, target and the rest CheckoutFiles skips), or are not seen: a writer's file in a set-up folder past
+    the 5000-file listing limit, and a writer's overwrite of a path that was brought (Copies matches a brought file
+    by its path). A .NET writer's `bin` and `obj` are
     not in that set, so a `dotnet build` in a task's copy still keeps it pending: a known gap.
 16. **Read with another maker.** Both readings that passed `4cd76d0` were on the builder's own maker, and the reading
     by another maker, taken outside the product, failed it. Nothing in the product could have taken that reading,
@@ -448,7 +450,7 @@ Items 1 to 16 are the first run's; 17 to 20 are the finish's; 21 and 22 are the 
 | 19 | Keep an agent from acting machine-wide: all three builders ran `dotnet build-server shutdown`, which stops every .NET build server on the machine | this repository's role text, then S10 | Done on branch `chore/build-servers-land-push` (`5af0d5b`): the builder role in [`repository-settings.json`](../repository-settings.json) now says to build and test with `--disable-build-servers` so no server outlives the builder, and no longer names the shutdown; `rebuild-checks.ts` passes the option too. If a role's denial should hold it, S10: "compiled into each maker's own permission format at launch" |
 | 20 | Show what a session did once the host is gone: the watch carries only a session's latest words, and the provider's transcripts were read by hand | partly S8 | S8: "every running session shows signs of life"; goal 6 |
 | 21 | Keep a copy's branch name apart from the branches an earlier home left: a copy's branch is `daoris/{task}-{claim}`, a fresh home restarts the record's numbers, and the set-up only creates a branch, never picks another name, so every set-up of task 304 failed on the finish's kept branch | none, proved in S4 | Done on 2026-12-20 by `code/copy-branch` (`57cf017`): a copy takes the first branch name no branch holds, alone or with branches under it, `daoris/{task}-{claim}`, else `.2`, `.3` and so on, and leaves the existing branches as they were. S4's first run proves it in real use |
-| 22 | Settle a task a failed set-up left behind, short of abandoning it: the stopped task stays ready and offers `claim` | S4 ([note 56](56-sustained-use.md#c-the-bound-piece-2)), S8 | S4 (piece 2): a stuck task has one reason, shown in one line, and keeps its copy (after failed set-ups, what the set-up left, named); S8: "every unfinished task is held or waits on a named thing with a time". A stop still releases the task to ready by design (note 49) |
+| 22 | Settle a task a failed set-up left behind, short of abandoning it: the stopped task stays ready and offers `claim` | S4 ([note 56](56-sustained-use.md#c-the-bound-piece-2)), S8 | S4 (piece 2): a stuck task has one reason, shown in one line, and keeps its copy (after failed set-ups, none: Copies returns that copy whole, set-up output included, and the refusal names what it removed); S8: "every unfinished task is held or waits on a named thing with a time". A stop still releases the task to ready by design (note 49) |
 
 Recurred in the finish: 1 (registered by hand again); 3 (worked around again in the account's text, with no press);
 9, widened (wide 2221's pass of `f7462da` left the task when its candidate was replaced, and was recovered only from

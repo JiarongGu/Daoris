@@ -276,9 +276,10 @@ return when that consumer ends, including at kernel restart. Reopening Copies al
 preserves live leases.
 
 Accept every return. Record and answer the release immediately. **Delete only what a
-verified save covers**, except two: the ignored files of a consumer's copy, which no one
-owns, and the ignored files Copies brought into a task's copy (what it carried in and
-what the declared set-up made), which are deleted without a save. Pending means Work and Delivery can release
+verified save covers**, except three: the ignored files of a consumer's copy, which no one
+owns, the ignored files Copies brought into a task's copy (what it carried in and
+what the declared set-up made), and the files of a copy that fails before it is held
+(below), which are all deleted without a save. Pending means Work and Delivery can release
 their claims and continue. Copies keeps the remaining files against its budget, records the reason and
 retries on another return or restart. Cleanup has its own deadline, including after a
 cancelled take. After a [proven landing](#land-after-all-pass), keep the proven tip in the occupant's
@@ -307,8 +308,8 @@ is not counted; the limit is each folder's own, never shared among them or with 
 fails before it is held is returned whole like a consumer's, because it is cleaned before
 it is marked task-owned and no writer has had it. A consumer's copy (a check,
 a reading, a proof) is returned whole with its ignored files, even a repository inside its
-ignored output (a populated submodule or a registration `modules` folder still keeps it
-pending): nothing in it is anyone's work.
+ignored output (a populated submodule, found at its tracked path in the index, or a
+`modules` folder in the copy's registration still keeps it pending): nothing in it is anyone's work.
 Record the report and save before moving the checkout aside. Recheck directory
 identity, registration in both directions and the lock reason. After the move, including
 any Windows hold, scan again and save any change. Verify the checkout and record

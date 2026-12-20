@@ -25,8 +25,8 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 - Copies now returns a check or reading copy. Before, the save kept a checkout pending for the ignored files at risk,
   and every consumer copy held the declared set-up's build output, so its cleanup stayed pending; in S4's first run
   21 copies held 11.9 GB against the 10 GB budget and every new copy was refused, and a host restart freed nothing. A
-  consumer's copy is now returned whole, except that a populated submodule or a registration `modules` folder in its
-  ignored output still keeps it pending. A task's copy still stays pending for an ignored file its writer made
+  consumer's copy is now returned whole, except that a populated submodule (found at its tracked path in the index) or a
+  `modules` folder in the copy's registration (`.git/worktrees/<id>/modules`) still keeps it pending. A task's copy still stays pending for an ignored file its writer made
   (regenerable output such as `node_modules` or `dist` is skipped; a writer's file in a folder past the 5000-file
   listing limit of its own is not seen), but not for the ignored files the set-up made or the files Copies carried in. The record is version 32: a task's copy
   records what was brought on its hand-out. A home from an earlier build is purged, as always (D2).

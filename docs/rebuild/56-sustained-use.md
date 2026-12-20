@@ -111,8 +111,9 @@ lost `dotnet restore`'s error that way.
 `claim` again with nothing to say why. A stuck task is not ready, and the board shows its reason in one line. "Used" means
 a copy a previous writer worked in, as `Staffing.cs` means it: it holds that writer's commits and files as it left
 them. It is kept because that work is in it, and the exits in decision I (a redirect, or a claim by the person) go on
-from it, not from a new copy. This is item 22's case too: a task stuck by failed set-ups has no used copy, and it
-keeps what the failed set-up left and names it (see above). Rejected: removing the copy when the task is stuck, which
+from it, not from a new copy. This is item 22's case too: a task stuck by failed set-ups has no used copy: Copies
+returns the copy that failed before it was held whole, the set-up's output included, and the refusal names what it
+removed (see above). Rejected: removing the copy when the task is stuck, which
 loses the work the person is to judge.
 
 **At the review limit Delivery answers blocked, not abandoned.** Today it answers abandoned
