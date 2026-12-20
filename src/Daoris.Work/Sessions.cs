@@ -53,6 +53,7 @@ public sealed partial class WorkService
             if (request is { Parent: null, Lease: { } lease })
             {
                 var root = Root(request.Session);
+                leases[request.Session] = lease;
                 // A fast turn can be on record ahead of task.claimed.
                 if (board.All.FirstOrDefault(t => t.Status == "staffing" && dispatch[t.Id].Copy?.Id == lease)?.Retrospective is { } source)
                     root.Review = new(source);

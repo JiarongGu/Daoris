@@ -52,7 +52,11 @@ public sealed partial class WorkService
     {
         var message = read.Message.Message;
         if (read.Receipt != 0) inbox.Enqueue((read, null));
-        else if (RepositoryMap.Watched.Contains(message.Kind)) map.Apply(message);
+        else if (RepositoryMap.Watched.Contains(message.Kind))
+        {
+            map.Apply(message);
+            if (!replay && message.Kind == ConfigurationService.Changed && StarterFact(message) is not null) inbox.Enqueue((read, null));
+        }
         else if (ReadingFact(read, replay)) return;
         else if (message.Kind is CopiesService.Take or Start)
         {
@@ -100,6 +104,7 @@ public sealed partial class WorkService
                 var (read, settle) = item;
                 using var attachment = read.Attachment;
                 if (settle is not null) await SettleAsync(settle);
+                else if (read.Receipt == 0 && read.Message.Message.Kind == ConfigurationService.Changed) await NoteStarterAsync(read.Message.Message);
                 else if (read.Receipt == 0) await DispatchAsync(read.Message.Message.Subject, read.Message.Seq);
                 else if (!read.Request) await NoticeAsync(read);
                 else

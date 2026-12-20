@@ -262,15 +262,15 @@ public sealed class ConfigurationService
             // No cast can be filled: said once, since the need stays while no account is ready; the role is refused as before.
             if (unfilledTold) return;
             unfilledTold = true;
-            await settings.TellStarterAsync(JsonSerializer.Serialize(new { @is = "starter", templates = copy.Copied, unfilled = copy.Unfilled, file = name,
-                reason = "no ready account is signed in to cast the templates from" })).ConfigureAwait(false);
+            await settings.TellStarterAsync(JsonSerializer.Serialize(new { @is = "starter", session = m.Subject, templates = copy.Copied, unfilled = copy.Unfilled, file = name,
+                reason ="no ready account is signed in to cast the templates from" })).ConfigureAwait(false);
             return;
         }
         unfilledTold = false;
         var (file, text) = SettingsFile.Replacing(settings.Services, copy.Text, name, Hashes.Of(disk!), disk);
         await settings.ExtendAsync(file, settings.Files.Where(f => f.Name != name && f.Scope.Depth <= file.Scope.Depth), closing.Token).ConfigureAwait(false);
         await settings.WriteAsync(name, text).ConfigureAwait(false);
-        var cause = JsonSerializer.Serialize(new { @is = "starter", templates = copy.Copied, unfilled = copy.Unfilled, file = name });
+        var cause = JsonSerializer.Serialize(new { @is = "starter", session = m.Subject, templates = copy.Copied, unfilled = copy.Unfilled, file = name });
         var held = kept is not null;
         // An earlier write's or grant's cause kept after a failed read is told with the next change in force; the copy is then told by its own record too.
         if (await ReloadAsync(cause).ConfigureAwait(false) && held) await settings.TellStarterAsync(cause).ConfigureAwait(false);
