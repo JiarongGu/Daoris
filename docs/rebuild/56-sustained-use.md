@@ -176,15 +176,19 @@ Starter roles ship as templates: a lead, a builder and a reviewer, each with ins
 starter role is taken automatically: the first time a task needs a role and no settings at any scope declare one,
 Daoris copies the three templates into the person's machine settings (`settings/machine.json`, under `roles`), writing
 each copy's cast from the signed-in accounts at that moment, and the record says so: `config.changed@1` carries the
-cause `starter`, naming the templates copied and the file. The record is that fact on the bus; no card on the board or
-note on a task shows it yet. From then on the roles are the person's, so a new build
-changes none and a later build's templates are never copied over them. Once copied, a role still not declared is
-refused as before. A repository, workspace or room that declares its own roles takes no copy, and neither does a
+cause `starter`, naming the templates copied and the file. The board's settings row shows it ("Starter roles lead,
+builder, reviewer copied into settings/machine.json.") until the next copy or refusal to copy replaces it. From then on
+the roles are the person's, so a new build changes none and a later build's templates are never copied over them. The
+copy is taken where no role is declared, even for a person whose `defaults.cast` already served an undeclared role: the
+copied roles then carry their own casts, and the person's file is theirs to edit. Once copied, a role still not
+declared is refused as before. A repository, workspace or room that declares its own roles takes no copy, and neither does a
 machine file that already declares roles on disk, whether or not they are in force yet.
 
 The cast is the first ready account signed in of the maker the template prefers (the reviewer prefers another maker
-than the builder's), else the first ready one; with no ready account nothing is copied, no cast is made up, and the
-record says so once: the same fact names the templates left `unfilled` and why. The
+than the builder's), else the first ready one; with no ready account, or no machine file yet, nothing is copied, no cast
+is made up, and the record says so once: the same fact names the templates left `unfilled` and why, and the settings
+row shows it. A copy whose write or read fails is not said, and the next prepare takes it again. If an earlier write's
+cause is still held for want of a read, the copy is told by its own record beside it (a race no test can aim at). The
 lead may split and wait: its copy declares Work's two doors, copied with their declarations, so a later build's change
 to those doors never reaches a lead already copied; they are refused to every other role by default. The builder and
 the reviewer hold only the two every role holds by build (`hand_back` and `status`, which are the OS's own calls, not a

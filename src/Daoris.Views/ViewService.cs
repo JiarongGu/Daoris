@@ -42,6 +42,7 @@ public sealed class ViewService : IDisposable
     Row? settings;
     string? revision;
     readonly HashSet<string> switchWarnings = [];
+    string? starterNote;
     OpenRequest? shown;
     Dictionary<string, Row> sent = [];
     TaskCompletionSource changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -283,6 +284,15 @@ public sealed class ViewService : IDisposable
                     switchWarnings.Clear();
                     switchWarnings.UnionWith(failures.Select(f => f.Reason));
                     receipts.Settings(read, body, failures);
+                    // The starter roles' copy (note 56 G) is told as a cause; the row keeps what it said until the next one.
+                    if (body.TryGetProperty("cause", out var cause) && cause.ValueKind == JsonValueKind.Object
+                        && cause.TryGetProperty("is", out var kind) && kind.GetString() == "starter")
+                    {
+                        string[] Names(string key) => cause.TryGetProperty(key, out var list) ? [.. list.EnumerateArray().Select(n => n.GetString()!)] : [];
+                        var file = cause.TryGetProperty("file", out var path) ? path.GetString() : null;
+                        starterNote = Names("templates") is { Length: > 0 } copied ? $"Starter roles {string.Join(", ", copied)} copied into {file}."
+                            : $"Starter roles {string.Join(", ", Names("unfilled"))} not copied: {(cause.TryGetProperty("reason", out var why) ? why.GetString() : "no cast can be filled")}.";
+                    }
                 }
                 else if (message.Attrs["switch"] is Value.Text("failed") && message.Text is { } warning)
                     switchWarnings.Add(warning);
@@ -290,9 +300,9 @@ public sealed class ViewService : IDisposable
                 if (current is null || current != revision || message.Kind != ConfigurationService.Loaded || settings?.Text is not null)
                 {
                     revision = current;
-                    var warnings = switchWarnings.Append(message.Text).OfType<string>().Distinct();
+                    var warnings = switchWarnings.Append(message.Text).Append(starterNote).OfType<string>().Distinct();
                     settings = new("settings", "settings", position, new("views.settings"), settings?.Since ?? at, at,
-                        new(read.Message.Seq, message.Re)) { Acts = ["read", "write"], Text = switchWarnings.Count == 0 ? message.Text : string.Join("\n", warnings) };
+                        new(read.Message.Seq, message.Re)) { Acts = ["read", "write"], Text = switchWarnings.Count == 0 && starterNote is null ? message.Text : string.Join("\n", warnings) };
                     if (shown is not null) changed.TrySetResult();
                 }
                 if (message.Kind == ConfigurationService.Rejected) return;

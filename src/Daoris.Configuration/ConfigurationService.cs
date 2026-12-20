@@ -184,10 +184,7 @@ public sealed class ConfigurationService
                                 if (taken.Request && taken.Message.Message.Kind == Kinds.Ask) asks.Add(AskAsync(taken));
                                 else
                                 {
-                                    await Quietly(ServeAsync(taken)).ConfigureAwait(false);
-                                    // Releasing a consumer or reusing it for the next attempt can retire stale rules.
-                                    if (settings.HasFailedSwitches && taken.Message.Message.Kind is Release or Prepare)
-                                        await Quietly(settings.TellChangedAsync("""{"is":"session"}""", sessions.Failures)).ConfigureAwait(false);
+                                    await ServedAsync(taken).ConfigureAwait(false);
                                 }
                             }
                             finally { state.Release(); }
@@ -243,12 +240,16 @@ public sealed class ConfigurationService
     {
         await Quietly(TakeStartersAsync(read.Message.Message)).ConfigureAwait(false);
         await state.WaitAsync().ConfigureAwait(false);
-        try
-        {
-            await Quietly(ServeAsync(read)).ConfigureAwait(false);
-            if (settings.HasFailedSwitches) await Quietly(settings.TellChangedAsync("""{"is":"session"}""", sessions.Failures)).ConfigureAwait(false);
-        }
+        try { await ServedAsync(read).ConfigureAwait(false); }
         finally { state.Release(); }
+    }
+
+    /// <summary>A read served, held under the state; releasing a consumer or reusing it for the next attempt can retire stale rules, which is then told.</summary>
+    async Task ServedAsync(Read read)
+    {
+        await Quietly(ServeAsync(read)).ConfigureAwait(false);
+        if (settings.HasFailedSwitches && read.Message.Message.Kind is Release or Prepare)
+            await Quietly(settings.TellChangedAsync("""{"is":"session"}""", sessions.Failures)).ConfigureAwait(false);
     }
 
     async Task TakeStartersAsync(Message m)

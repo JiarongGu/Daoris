@@ -25,7 +25,9 @@ static class Starters
     /// holds are declared beside it, from Work's own declarations, and refused by default so no other role gains them.</summary>
     public static (string? Text, string[] Copied, string[] Unfilled)? Copy(IReadOnlyList<SettingsFile> files, Place place, byte[]? disk)
     {
-        if (disk is null || files.FirstOrDefault(f => f.Scope == Scope.Machine && !f.Grants) is not { } machine) return null;
+        // A home with no machine file has no account signed in: the casts cannot be filled, and it is said as when the accounts are none ready.
+        if (disk is null) return (null, [], [.. Templates.Select(t => t.Key)]);
+        if (files.FirstOrDefault(f => f.Scope == Scope.Machine && !f.Grants) is not { } machine) return null;
         // The disk can be ahead of what is in force (an edit not read yet, a read that failed): roles already there are the person's, and are not replaced.
         if (JsonNode.Parse(SettingsFile.Content(disk)) is not JsonObject root || root["roles"] is JsonObject { Count: > 0 }) return null;
         var plain = Profile.Resolve(files, place, null, new Cast());

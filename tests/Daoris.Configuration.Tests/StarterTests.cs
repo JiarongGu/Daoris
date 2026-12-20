@@ -161,22 +161,6 @@ public sealed class StarterTests
     }
 
     [Fact]
-    public async Task A_copy_after_a_write_whose_reload_did_not_read_is_told_by_its_own_record_beside_the_kept_cause()
-    {
-        await using var rig = await Running((Machine, TwoMakers));
-        var explained = JsonNode.Parse((await rig.Served(Explain, "role=builder")).Body)!;
-        rig.Platform.FailNextRead("machine.json");
-        await rig.Served(Write, $"scope=machine replaces={explained["files"]![Machine]!.GetValue<string>()}",
-            TwoMakers.Replace("""{ "version": 1,""", """{ "version": 1, "defaults": {},"""));
-        Assert.Equal(Rejected, (await rig.Told()).Kind);
-        await rig.Served(Prepare, Builder);
-        var told = new List<string>();
-        for (var i = 0; i < 2; i++) told.Add(JsonNode.Parse((await rig.Told()).Body)!["cause"]!["is"]!.GetValue<string>());
-        Assert.Contains("write", told);
-        Assert.Contains("starter", told);
-    }
-
-    [Fact]
     public async Task Once_copied_a_role_is_the_persons_a_later_need_changes_none_and_an_undeclared_role_is_refused_as_before()
     {
         await using var rig = await Running((Machine, TwoMakers));

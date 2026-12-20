@@ -151,7 +151,7 @@ public sealed class SettingsTests
             new("msg.subject", Op.Eq, Value.Of("second")), new("now", Op.Eq, Value.Of(blocked.ToUnixTimeMilliseconds()))] };
         using var views = new ViewService(store.Broadcasts);
         await using var rig = await Rig.Open(store, """
-            {"version":1,"doors":{"post":{"kind":"act.post@1","is":"tool"}},"defaults":{"doors":{"post":"ask"}}}
+            {"version":1,"roles":{"builder":{}},"doors":{"post":{"kind":"act.post@1","is":"tool"}},"defaults":{"doors":{"post":"ask"}}}
             """, null, [], clock: clock, history: RestartTests.Follow(views.Watch)).WaitAsync(Patience.Token);
         await using var owner = await Writer(rig, "first");
         await using var other = await Writer(rig, "second");
