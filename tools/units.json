@@ -304,9 +304,9 @@
         "tests/Daoris.Land.Windows.Tests/"
       ],
       "ceiling": {
-        "production": 1648,
-        "tests": 1692,
-        "ratio": 1.03
+        "production": 1647,
+        "tests": 1716,
+        "ratio": 1.05
       }
     },
     {
