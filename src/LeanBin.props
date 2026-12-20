@@ -45,8 +45,11 @@
        the root is one folder, so two different sources never share a staged file, and the place is short (a copy lives at
        <home>/copies/<32 hex>/, and a plain git removes no path of 260 characters or more; staged files stay within 150 of the tree's
        root, which allows a copy root of 100). A file outside the cache is staged under `obj/lean-store/abs/` by its whole source path
-       with the colon removed: exact too, and long, but only a file with no package root has it. A truncation or a short hash was
-       rejected: two folders could then share a file. -->
+       with the colon removed (`abs/C/share/x.dll` for `C:\share\x.dll`), and a network path under `abs/unc/` (`abs/unc/C/share/x.dll`
+       for `\\C\share\x.dll`, which the colon rule alone would put in the same place): exact too, and long, but only a file with no
+       package root has it. A truncation or a short hash was rejected: two folders could then share a file.
+       `-p:DaorisLeanDryRun=true` names the staged files and swaps the lists but copies nothing: the lean test judges the names of
+       sources that are not on this machine with it. -->
   <PropertyGroup>
     <DaorisLeanStore>$(MSBuildThisFileDirectory)..\obj\lean-store\</DaorisLeanStore>
   </PropertyGroup>
@@ -68,13 +71,16 @@
       <_DaorisOffVolume>
         <Staged>$(DaorisLeanStore)abs\$([System.String]::Copy('%(FullPath)').Replace(':',''))</Staged>
       </_DaorisOffVolume>
+      <_DaorisOffVolume Condition="$([System.String]::Copy('%(FullPath)').StartsWith('\\'))">
+        <Staged>$(DaorisLeanStore)abs\unc\$([System.String]::Copy('%(FullPath)').Substring(2))</Staged>
+      </_DaorisOffVolume>
       <_DaorisOffVolume Condition="'$(NuGetPackageRoot)' != '' and $([System.String]::Copy('%(FullPath)').StartsWith('$(_DaorisPackageRoot)', System.StringComparison.OrdinalIgnoreCase))">
         <Staged>$(DaorisLeanStore)pkg\$([MSBuild]::MakeRelative('$(_DaorisPackageRoot)', '%(FullPath)'))</Staged>
       </_DaorisOffVolume>
       <_DaorisStaged Include="@(_DaorisOffVolume->'%(Staged)')" />
     </ItemGroup>
     <Copy SourceFiles="@(_DaorisOffVolume)" DestinationFiles="@(_DaorisStaged)" SkipUnchangedFiles="true"
-          Retries="$(CopyRetryCount)" RetryDelayMilliseconds="$(CopyRetryDelayMilliseconds)" Condition="'@(_DaorisOffVolume)' != ''" />
+          Retries="$(CopyRetryCount)" RetryDelayMilliseconds="$(CopyRetryDelayMilliseconds)" Condition="'$(DaorisLeanDryRun)' != 'true' and '@(_DaorisOffVolume)' != ''" />
     <ItemGroup>
       <ReferenceCopyLocalPaths Remove="@(_DaorisOffVolume)" />
       <!-- The SDK's publish lists the build's copy-local assets and, apart from them, ReferenceCopyLocalPaths: a file left in both
@@ -102,13 +108,16 @@
       <_DaorisCopiedOff>
         <Staged>$(DaorisLeanStore)abs\$([System.String]::Copy('%(FullPath)').Replace(':',''))</Staged>
       </_DaorisCopiedOff>
+      <_DaorisCopiedOff Condition="$([System.String]::Copy('%(FullPath)').StartsWith('\\'))">
+        <Staged>$(DaorisLeanStore)abs\unc\$([System.String]::Copy('%(FullPath)').Substring(2))</Staged>
+      </_DaorisCopiedOff>
       <_DaorisCopiedOff Condition="'$(NuGetPackageRoot)' != '' and $([System.String]::Copy('%(FullPath)').StartsWith('$(_DaorisPackageRoot)', System.StringComparison.OrdinalIgnoreCase))">
         <Staged>$(DaorisLeanStore)pkg\$([MSBuild]::MakeRelative('$(_DaorisPackageRoot)', '%(FullPath)'))</Staged>
       </_DaorisCopiedOff>
       <_DaorisCopiedStaged Include="@(_DaorisCopiedOff->'%(Staged)')" />
     </ItemGroup>
     <Copy SourceFiles="@(_DaorisCopiedOff)" DestinationFiles="@(_DaorisCopiedStaged)" SkipUnchangedFiles="true"
-          Retries="$(CopyRetryCount)" RetryDelayMilliseconds="$(CopyRetryDelayMilliseconds)" Condition="'@(_DaorisCopiedOff)' != ''" />
+          Retries="$(CopyRetryCount)" RetryDelayMilliseconds="$(CopyRetryDelayMilliseconds)" Condition="'$(DaorisLeanDryRun)' != 'true' and '@(_DaorisCopiedOff)' != ''" />
     <ItemGroup>
       <ContentWithTargetPath Remove="@(_DaorisCopiedForeign)" Condition="'%(_DaorisCopiedForeign.Kind)' == 'Content'" />
       <ContentWithTargetPath Remove="@(_DaorisCopiedOff)" Condition="'%(_DaorisCopiedOff.Kind)' == 'Content'" />
