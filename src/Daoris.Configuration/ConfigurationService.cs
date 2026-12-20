@@ -171,6 +171,8 @@ public sealed class ConfigurationService
                         if (await read.ConfigureAwait(false) is not { } taken) break;
                         if (taken.Request && taken.Message.Message.Kind is Write or ReadScope)
                             editor = EditAsync(editor, () => ServeAsync(taken));
+                        else if (taken.Request && taken.Message.Message.Kind == Prepare && WantsStarters(taken.Message.Message))
+                            editor = EditAsync(editor, () => PrepareWithStartersAsync(taken));
                         else
                         {
                             await state.WaitAsync().ConfigureAwait(false);
@@ -218,6 +220,39 @@ public sealed class ConfigurationService
                 await changes.DisposeAsync().ConfigureAwait(false);
             }
         }
+    }
+
+    /// <summary>Whether a prepare comes where no settings declare a role (note 56 G). A request that names no place is not one: its prepare is refused as it is.</summary>
+    bool WantsStarters(Message m)
+    {
+        try { return Starters.Needed(settings.Files, Sessions.Where(m).Place); }
+        catch (ArgumentException) { return false; }
+    }
+
+    /// <summary>A prepare where no settings declare a role: the starter templates copied into the machine file first, by the one writer, as a write is, then
+    /// `config.changed@1` told with the cause `starter`, naming the templates and the file; then the prepare served from the settings in force. A copy that
+    /// cannot be written leaves the prepare as it was, refused for want of a cast.</summary>
+    async Task PrepareWithStartersAsync(Read read)
+    {
+        await Quietly(TakeStartersAsync(read.Message.Message)).ConfigureAwait(false);
+        await state.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            await Quietly(ServeAsync(read)).ConfigureAwait(false);
+            if (settings.HasFailedSwitches) await Quietly(settings.TellChangedAsync("""{"is":"session"}""", sessions.Failures)).ConfigureAwait(false);
+        }
+        finally { state.Release(); }
+    }
+
+    async Task TakeStartersAsync(Message m)
+    {
+        var name = Scope.Machine.File(false);
+        var disk = await settings.OnDiskAsync(name).ConfigureAwait(false);
+        if (!Starters.Needed(settings.Files, Sessions.Where(m).Place) || Starters.Copy(settings.Files, Sessions.Where(m).Place, disk) is not { } copy) return;
+        var (file, text) = SettingsFile.Replacing(settings.Services, copy.Text, name, Hashes.Of(disk!), disk);
+        await settings.ExtendAsync(file, settings.Files.Where(f => f.Name != name && f.Scope.Depth <= file.Scope.Depth), closing.Token).ConfigureAwait(false);
+        await settings.WriteAsync(name, text).ConfigureAwait(false);
+        await ReloadAsync(JsonSerializer.Serialize(new { @is = "starter", templates = copy.Copied, file = name })).ConfigureAwait(false);
     }
 
     Task ServeAsync(Read read) => !read.Request ? handle.Acknowledge(read.Receipt)

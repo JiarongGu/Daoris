@@ -32,7 +32,7 @@ public sealed class ReloadTests
     public async Task Only_the_next_attempt_walks_the_edited_accounts(string? accounts, string? nextAccount, string? nextHome)
     {
         static string MachineWith(string? list, string mode) => $$$"""
-            { "version": 1, "defaults": { "cast": { "provider": "p" }, "env": { "MODE": "{{{mode}}}" } },
+            { "version": 1, "roles": { "builder": {} }, "defaults": { "cast": { "provider": "p" }, "env": { "MODE": "{{{mode}}}" } },
               "accounts": { {{{(list is null ? "" : $"\"p\": [{list}]")}}} } }
             """;
         await using var rig = await Running(MachineWith(Day + "," + Night, "before"));
@@ -73,7 +73,7 @@ public sealed class ReloadTests
     public async Task A_reload_keeps_the_requested_cast_when_rebuilding_the_reply_and_switching_the_rules(bool disable)
     {
         const string settings = """
-            { "version": 1, "defaults": { "cast": { "provider": "p", "model": "large" }, "harness": "full" },
+            { "version": 1, "roles": { "builder": {} }, "defaults": { "cast": { "provider": "p", "model": "large" }, "harness": "full" },
               "accounts": { "q": [{"name":"mine","env":{"HOME":"/mine"}}] } }
             """;
         await using var rig = await Running(settings);

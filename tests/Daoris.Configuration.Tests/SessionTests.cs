@@ -86,7 +86,7 @@ public sealed class SessionTests
     public async Task Prepare_walks_enabled_accounts_in_order_and_never_substitutes_for_an_unavailable_pin(string? pin, string except, string? chosen, bool automatic = false)
     {
         const string machine = """
-            { "version": 1, "accounts": { "p": [
+            { "version": 1, "roles": { "builder": {} }, "accounts": { "p": [
               { "name": "off", "env": {}, "enabled": false },
               { "name": "z", "env": { "HOME": "/z" } }, { "name": "a", "env": { "HOME": "/a" } }
             ] } }

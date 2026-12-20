@@ -71,7 +71,7 @@ public sealed class StarterTests
     [Fact]
     public async Task A_template_prefers_its_maker_else_any_ready_account_and_a_disabled_account_is_not_ready()
     {
-        const string onlyClaude = """{ "version": 1, "accounts": { "claude": [{"name":"off","enabled":false},{"name":"c2"}], "codex": [{"name":"x1","enabled":false}] } }""";
+        const string onlyClaude = """{ "version": 1, "accounts": { "claude": [{"name":"off","env":{},"enabled":false},{"name":"c2","env":{}}], "codex": [{"name":"x1","env":{},"enabled":false}] } }""";
         await using var rig = await Running((Machine, onlyClaude));
         await rig.Served(Prepare, Builder);
         var roles = JsonNode.Parse((await OnDisk(rig, Machine))!)!["roles"]!;
@@ -82,7 +82,7 @@ public sealed class StarterTests
     [Fact]
     public async Task With_no_ready_account_nothing_is_copied_and_the_role_is_refused_as_before()
     {
-        const string signedOut = """{ "version": 1, "accounts": { "claude": [{"name":"off","enabled":false}] } }""";
+        const string signedOut = """{ "version": 1, "accounts": { "claude": [{"name":"off","env":{},"enabled":false}] } }""";
         await using var rig = await Running((Machine, signedOut));
         var given = Given.FromBody((await rig.Served(Prepare, Builder)).Body);
         Assert.Null(given.Cast.Provider);

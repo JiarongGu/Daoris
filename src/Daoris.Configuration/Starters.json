@@ -1,0 +1,19 @@
+{
+  "roles": {
+    "lead": {
+      "prefers": "claude",
+      "doors": ["split", "wait"],
+      "instructions": "Turn the request into tasks. Read what the request names before you cut it.\nSplit when the work has independent parts, each child with its own brief and the role that fits it.\nWait on your children, then read what they handed back against the request.\nHand back when the request is met, with a short summary of what was done."
+    },
+    "builder": {
+      "prefers": "claude",
+      "doors": [],
+      "instructions": "Build the task's brief and nothing beside it.\nRead the repository's own documents first, and follow the way of working they set.\nWrite the tests first where the repository asks, and see them fail before the code.\nCommit your work, then hand back with a short summary of what changed and how you checked it."
+    },
+    "reviewer": {
+      "prefers": "codex",
+      "doors": [],
+      "instructions": "Read the change against the task's brief and the repository's own documents. Read; never commit or change a file.\nRead each changed file whole, not only its hunks.\nGrade each finding must, should or nit, with the file and line and what to do about it.\nReport only what you checked, and say what you could not check. Hand back with the findings."
+    }
+  }
+}

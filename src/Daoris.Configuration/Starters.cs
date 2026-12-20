@@ -1,0 +1,55 @@
+using System.Text.Json.Nodes;
+
+namespace Daoris.Configuration;
+
+/// <summary>The starter roles (note 56 G, D39 point 3): a lead, a builder and a reviewer, each a template of instructions and the doors it needs, with the
+/// maker it prefers. A template is never read as a setting. It is copied once into the person's machine file, its cast written from the accounts signed in
+/// then, and from then on the role is the person's: a new build changes none. The doors every role holds by build, `hand_back` and `status`, are not a
+/// template.</summary>
+static class Starters
+{
+    static readonly JsonObject Templates = Embedded("Starters.json")["roles"]!.AsObject(), WorkDoors = Embedded("WorkDoors.json")["doors"]!.AsObject();
+
+    static JsonNode Embedded(string name)
+    {
+        using var stream = typeof(Starters).Assembly.GetManifestResourceStream($"Daoris.Configuration.{name}")!;
+        return JsonNode.Parse(stream)!;
+    }
+
+    /// <summary>What a task at the place needs: no settings file there declares a role, a grants file's approvals being no declaration, and none is refused.</summary>
+    public static bool Needed(IReadOnlyList<SettingsFile> files, Place place) =>
+        place.Chain(files).All(f => f.Refusal is null && (f.Grants || f.Roles.Count == 0));
+
+    /// <summary>The machine file's text with the templates copied into it, and the names copied; none where no account is ready or the file is not there to
+    /// write into. A template's cast is the first ready account of the maker it prefers, else the first ready one, so none is made up. The doors a template
+    /// holds are declared beside it, from Work's own declarations, and refused by default so no other role gains them.</summary>
+    public static (string Text, string[] Copied)? Copy(IReadOnlyList<SettingsFile> files, Place place, byte[]? disk)
+    {
+        if (disk is null || files.FirstOrDefault(f => f.Scope == Scope.Machine && !f.Grants) is not { } machine) return null;
+        var plain = Profile.Resolve(files, place, null, new Cast());
+        var ready = machine.Accounts.SelectMany(p => p.Value.Where(a => a.Enabled && machine.Catalog?.Check(p.Key, plain.Effective(a), null)?.Refusal is null)
+            .Select(a => (Provider: p.Key, Account: a.Name))).ToList();
+        if (ready.Count == 0 || JsonNode.Parse(SettingsFile.Content(disk)) is not JsonObject root) return null;
+        var (roles, doors, refused) = (new JsonObject(), Within(root, "doors"), Within(Within(root, "defaults"), "doors"));
+        foreach (var (name, template) in Templates)
+        {
+            var prefers = template!["prefers"]!.GetValue<string>();
+            var cast = ready.Any(r => r.Provider == prefers) ? ready.First(r => r.Provider == prefers) : ready[0];
+            var role = new JsonObject { ["cast"] = new JsonObject { ["provider"] = cast.Provider, ["account"] = cast.Account } };
+            var held = template["doors"]!.AsArray().Select(d => d!.GetValue<string>()).ToList();
+            if (held.Count > 0) role["doors"] = new JsonObject();
+            foreach (var door in held)
+            {
+                role["doors"]![door] = "allow";
+                if (!doors.ContainsKey(door)) doors[door] = WorkDoors[door]!.DeepClone();
+                if (!refused.ContainsKey(door)) refused[door] = false;
+            }
+            role["instructions"] = template["instructions"]!.GetValue<string>();
+            roles[name] = role;
+        }
+        root["roles"] = roles;
+        return (SettingsEditor.Format(root), [.. Templates.Select(t => t.Key)]);
+    }
+
+    static JsonObject Within(JsonObject parent, string key) => parent[key] as JsonObject ?? (JsonObject)(parent[key] = new JsonObject());
+}

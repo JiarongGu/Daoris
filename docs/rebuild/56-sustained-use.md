@@ -172,12 +172,26 @@ piece does not touch it ([note 55](55-own-work.md#three-branches)).
 
 ## G. Starter roles (piece 5)
 
-Starter roles ship as templates: a lead, a builder and a reviewer, each with instructions and a cast from the signed-in
-accounts. The person's own settings win. The lead may split and wait. Today a role gets only `hand_back` and `status`
-([`BuiltIn.json`](../../src/Daoris.Configuration/BuiltIn.json):3-15), so no starter role could split.
+Starter roles ship as templates: a lead, a builder and a reviewer, each with instructions and the doors it needs. A
+starter role is taken automatically: the first time a task needs a role and no settings at any scope declare one,
+Daoris copies the three templates into the person's machine settings (`settings/machine.json`, under `roles`), writing
+each copy's cast from the signed-in accounts at that moment, and the record says so: `config.changed@1` carries the
+cause `starter`, naming the templates copied and the file. From then on the roles are the person's, so a new build
+changes none and a later build's templates are never copied over them. Once copied, a role still not declared is
+refused as before. A repository or workspace that declares its own roles takes no copy.
+
+The cast is the first ready account signed in of the maker the template prefers (the reviewer prefers another maker
+than the builder's), else the first ready one; with no ready account nothing is copied, and no cast is made up. The
+lead may split and wait: its copy declares Work's two doors, refused to every other role by default. The builder and
+the reviewer hold only the two every role holds by build (`hand_back` and `status`, which are the OS's own calls, not a
+template: [`BuiltIn.json`](../../src/Daoris.Configuration/BuiltIn.json):3-15). The code is
+[`Starters.cs`](../../src/Daoris.Configuration/Starters.cs), taken in
+[`ConfigurationService.cs`](../../src/Daoris.Configuration/ConfigurationService.cs)'s prepare through the settings
+writer a write uses, and the preview shows the copied values with the machine file as their origin.
 
 Why templates, not built-ins: a built-in is one fixed way for every repository, and a template is a start the person
-changes. With one maker's accounts the cast is of that maker, and the readings are fall-back (A).
+changes. Why taken by itself, not by a press: a fresh home takes a first task with nothing typed but the request (F).
+With one maker's accounts the cast is of that maker, and the readings are fall-back (A).
 
 ## H. A quiet writer (piece 6)
 

@@ -13,6 +13,11 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
   and by cause. The console reads it with the `record` press on a task or on `home`. Before, the count was kept by hand
   from the console's lines, and a claim carried no seat. Record version 33 adds the seat to a claim's staffing fact; a
   home an earlier build wrote is purged and an older build over a purged store is not supported (D2).
+- Daoris now ships three starter roles, a lead, a builder and a reviewer, as templates. The first time a task needs a
+  role and no settings at any scope declare one, they are copied into the person's `settings/machine.json` with a cast
+  from the signed-in accounts, and `config.changed@1` says so (cause `starter`, naming the templates and the file). A
+  repository or workspace that declares its own roles takes no copy; once copied, the roles are the person's and a new
+  build changes none. Before, no role shipped and a fresh home refused every first task for want of a cast.
 - Builders are now told, after their last code commit, to run `node tools/size-census.ts` and set every ceiling it
   marks OVER at the measured numbers, each ratio rounded up, in a commit of its own. In S4's first run, eight of the
   other maker's fourteen failing readings had a ceiling must: a ratio rounded down, or ceilings set before a later

@@ -87,7 +87,7 @@ public sealed class WriteTests
     public async Task Explain_keeps_the_pin_and_says_why_prepare_would_refuse_it(string cast, string why)
     {
         await using var rig = await Running((Machine, $$"""
-            { "version": 1, "defaults": { "cast": {{cast}} }, "accounts": { "p": [{ "name": "night", "env": {} }] } }
+            { "version": 1, "roles": { "builder": {} }, "defaults": { "cast": {{cast}} }, "accounts": { "p": [{ "name": "night", "env": {} }] } }
             """));
         var explained = await rig.Served(Explain, "role=builder");
         var prepared = await rig.Served(Prepare, "session=s attempt=1 role=builder");

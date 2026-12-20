@@ -4,6 +4,9 @@
   <Import Project="..\Rebuild.props" />
   <ItemGroup>
     <EmbeddedResource Include="BuiltIn.json" />
+    <EmbeddedResource Include="Starters.json" />
+    <!-- The declarations of Work's split and wait, which the lead's template holds: read from Work's own file, never written twice. -->
+    <EmbeddedResource Include="..\Daoris.Work\Doors.json" LogicalName="Daoris.Configuration.WorkDoors.json" />
     <InternalsVisibleTo Include="Daoris.Configuration.Tests" />
     <ProjectReference Include="..\Daoris.Runtime.Protocol\Daoris.Runtime.Protocol.csproj" />
     <ProjectReference Include="..\Daoris.Kernel\Daoris.Kernel.csproj" />
