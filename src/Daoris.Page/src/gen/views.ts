@@ -115,6 +115,7 @@ export interface CopyUsage {
 }
 
 export interface BoardPage {
+  counts?: BoardCounts;
   cursor?: string;
   entries: BoardEvent[];
   start: string;
@@ -287,6 +288,12 @@ export interface CopyReturn {
   save?: string;
 }
 
+export interface BoardCounts {
+  causes: Record<string, number>;
+  seats: Record<string, number>;
+  total: number;
+}
+
 export interface BoardEvent {
   at: string;
   author?: Words;
@@ -300,6 +307,7 @@ export interface BoardEvent {
   seq: number;
   session?: string;
   state: Words;
+  stepIn?: BoardStepIn;
   waitingFor?: BoardBlocker[];
 }
 
@@ -694,6 +702,12 @@ export interface TaskPin {
   merged: boolean;
   seq: number;
   tree: string;
+}
+
+export interface BoardStepIn {
+  cause: Words;
+  text?: string;
+  verb: Words;
 }
 
 export interface BoardBlocker {

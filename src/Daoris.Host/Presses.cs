@@ -19,7 +19,7 @@ static class Presses
         var text = press.Field("text");
         var attrs = Attrs.None;
         string kind, subject;
-        if (press.Row == "home" && press.Verb is "open" or "requirements" ||
+        if (press.Row == "home" && press.Verb is "open" or "requirements" or "record" ||
             press.Row.StartsWith("requirements/task/", StringComparison.Ordinal) && press.Verb == "requirements" ||
             press.Row.StartsWith("task/", StringComparison.Ordinal) && press.Row.Length > 5 &&
             (press.Verb is "claim" or "split" or "note" or "wait" or "record" or "retrospective" or "land" or "abandon"

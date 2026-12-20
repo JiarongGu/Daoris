@@ -19,9 +19,13 @@ public sealed record TaskHistory(long Seq, DateTimeOffset At, string Repository,
     public TaskPin? Pin { get; init; }
     public FixAttempt? Fix { get; init; }
     public string[]? WaitingFor { get; init; }
+    public StepIn? StepIn { get; init; }
+
+    public override (string Seat, string Cause)? Counted => StepIn is { } step && Seat is { } seat ? (seat, step.Cause) : null;
 
     public override bool Matches(string kind) => kind switch
     {
+        StepInCounts.Kind => StepIn is not null,
         "notes" => Note is not null,
         "findings" => Note?.Author == "service:delivery" || Checks?.Any(c =>
             c.Review?.Findings.Length > 0 || c.State is "failed" or "notRun") == true,
@@ -57,13 +61,14 @@ public sealed record TaskHistory(long Seq, DateTimeOffset At, string Repository,
             var changed = task.Requirements.Where((r, i) => !ReferenceEquals(r, before.Requirements[i])).ToArray();
             if (changed.Length > 0) checks = changed;
         }
+        var seat = note is null ? (message.Attrs["seat"] as Value.Text)?.V : note.Seat;
         return new(fact.Seq, fact.At, task.Repository, task.Id, task.Title, message.Kind, task.Status,
             task.Claim == 0 ? null : task.Claim, note?.Author ?? (message.Attrs["author"] as Value.Text)?.V,
             task.Holder ?? before?.Holder, note, task.Commit, checks,
             task.Landings != before?.Landings ? task.Landings.FirstOrDefault() : null,
             task.Delivery != before?.Delivery ? task.Delivery : null)
         {
-            Seat = note is null ? (message.Attrs["seat"] as Value.Text)?.V : note.Seat,
+            Seat = seat, StepIn = StepIn.Read(message, before, note, task, seat),
             Brief = opened ? task.Brief : null, Role = opened ? task.Role : null, Parent = task.Parent,
             Retrospective = opened ? task.Retrospective : null,
             Pin = task.Pin, Fix = task.Fix != before?.Fix ? task.Fix : null,

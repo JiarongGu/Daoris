@@ -63,6 +63,28 @@ public sealed record RecordQuery(string Repository,
 public abstract record RecordEntry(long Seq, DateTimeOffset At, string Repository, string Task)
 {
     public abstract bool Matches(string kind);
+
+    /// <summary>The seat and the cause of an entry that is a step-in, or null. The service counts these
+    /// for the kind <c>stepIns</c> and never reads what the cause says.</summary>
+    [JsonIgnore] public virtual (string Seat, string Cause)? Counted => null;
+}
+
+/// <summary>The count a page of step-ins carries: its own entries, by seat and by cause.</summary>
+public sealed record StepInCounts(int Total, SortedDictionary<string, int> Seats, SortedDictionary<string, int> Causes)
+{
+    public const string Kind = "stepIns";
+
+    public static StepInCounts Of(IEnumerable<RecordEntry> entries)
+    {
+        var counts = new StepInCounts(0, [], []);
+        foreach (var (seat, cause) in entries.Select(e => e.Counted).OfType<(string, string)>())
+        {
+            counts.Seats[seat] = counts.Seats.GetValueOrDefault(seat) + 1;
+            counts.Causes[cause] = counts.Causes.GetValueOrDefault(cause) + 1;
+            counts = counts with { Total = counts.Total + 1 };
+        }
+        return counts;
+    }
 }
 
 public sealed partial class RecordService
@@ -148,7 +170,8 @@ public sealed partial class RecordService
                 }
                 // Even the first page needs an address at this boundary for a return visit.
                 var start = FormattableString.Invariant($"{after}/{through}");
-                return JsonSerializer.Serialize(new { entries, start, cursor }, Wire);
+                var counts = query.Kind == StepInCounts.Kind ? StepInCounts.Of(entries) : null;
+                return JsonSerializer.Serialize(new { entries, start, cursor, counts }, Wire);
             }
         }
     }

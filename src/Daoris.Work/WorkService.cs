@@ -236,7 +236,7 @@ public sealed partial class WorkService
                 case "claim" when task.Settling:
                     throw HelpersBusy();
                 case "claim" when task.Claimable:
-                    await RecordAsync(new(Staffing, id) { Re = seq });
+                    await RecordAsync(new(Staffing, id) { Re = seq, Attrs = Services.Authored(Attrs.None, read) });
                     BeginClaim(id, read);
                     return;
                 default:

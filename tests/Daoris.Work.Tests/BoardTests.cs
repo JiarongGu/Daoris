@@ -1860,7 +1860,7 @@ public sealed class BoardTests : IAsyncLifetime
 
         var page = await Ask("record", new { repository = "lib", kind = "stepIns" });
         Assert.Equal([(task, "console", "open", "request", null), (task, "desktop", "note", "words", "the person's own"),
-            (task, "console", "claim", "unstaffed", null), (task, "desktop", "land", "readyToLand", null),
+            (task, "console", "claim", "unstaffed", null), (task, "desktop", "land", "readyToLand", "missing"),
             (elsewhere, "desktop", "open", "request", null)], StepIns(page));
         Assert.Equal(5, page.GetProperty("counts").GetProperty("total").GetInt32());
         Assert.Equal(new() { ["console"] = 2, ["desktop"] = 3 }, Counts(page, "seats"));

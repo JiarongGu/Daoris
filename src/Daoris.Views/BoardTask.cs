@@ -38,12 +38,22 @@ public sealed record BoardLanding(Words State, string Line, string Commit, strin
 
 public sealed record BoardEvent(long Seq, DateTimeOffset At, Words State, Words? Author, string? Session, BoardNote? Note,
     TaskPin? Pin, IReadOnlyList<BoardCheck>? Checks, BoardLanding? Landing, Words? Outcome,
-    IReadOnlyList<BoardBlocker>? WaitingFor, FixAttempt? Fix, long? Claim);
+    IReadOnlyList<BoardBlocker>? WaitingFor, FixAttempt? Fix, long? Claim)
+{
+    public BoardStepIn? StepIn { get; init; }
+}
+
+/// <summary>What a person's seat pressed, why the board showed it was needed, and the text the cause carries.</summary>
+public sealed record BoardStepIn(Words Verb, Words Cause, string? Text);
+
+/// <summary>A step-in page's own entries counted by seat and by cause.</summary>
+public sealed record BoardCounts(int Total, IReadOnlyDictionary<string, int> Seats, IReadOnlyDictionary<string, int> Causes);
 
 /// <summary>One answer from Records. Even an empty selection can have a continuation.</summary>
 public sealed record BoardPage(IReadOnlyList<BoardEvent> Entries, string Start, string? Cursor)
 {
-    sealed record Page(TaskHistory[] Entries, string Start, string? Cursor);
+    public BoardCounts? Counts { get; init; }
+    sealed record Page(TaskHistory[] Entries, string Start, string? Cursor, BoardCounts? Counts);
 
     public static BoardPage Read(string body)
     {
@@ -52,8 +62,9 @@ public sealed record BoardPage(IReadOnlyList<BoardEvent> Entries, string Start, 
             e.Author is null || e.Note is not null ? null : Words.Author(Entry.Message, e.Author, e.Seat), e.Session,
             e.Note is null ? null : BoardNote.Of(e.Note), e.Pin, e.Checks?.Select(BoardCheck.Of).ToArray(),
             e.Landing is null ? null : BoardLanding.Of(e.Landing), e.Delivery is null ? null : new($"views.record.{e.Delivery}"),
-            e.WaitingFor is null ? null : [.. Board.Waits(e.WaitingFor).Select(BoardBlocker.Of)], e.Fix, e.Claim))],
-            page.Start, page.Cursor);
+            e.WaitingFor is null ? null : [.. Board.Waits(e.WaitingFor).Select(BoardBlocker.Of)], e.Fix, e.Claim)
+            { StepIn = e.StepIn is { } step ? new(new($"views.stepIn.{step.Verb}"), new($"views.cause.{step.Cause}"), step.Text) : null })],
+            page.Start, page.Cursor) { Counts = page.Counts };
     }
 }
 
