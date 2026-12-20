@@ -234,6 +234,7 @@ public sealed class RunTests : IRunSink
     {
         var machine = new Replay(Tape()) { Attach = s => new(new BadInput(s.Input), s.Output, s.Error, s.Dispose) };
         var opening = Driver.Open(Start, this, machine, ct);
+        await machine.Armed.WaitAsync(ct);   // the program's stop handler is in place before the writer's grace can end the input and ask it to stop
         await AdvanceGrace();
         await End(await opening.WaitAsync(ct), machine, "write failed");
     }

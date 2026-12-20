@@ -311,11 +311,8 @@ public sealed class ContextTests
     static async Task ResumeAndWait(Rig rig, string id)
     {
         var resumed = await rig.Call(Resume, id);
-        var opened = false;   // the reopened run's record is the last the reads below need: a wait on the state alone can pass before it is written
-        await rig.Until(m =>
-        {
-            opened |= m.Seq > resumed.Reply!.Seq && Rig.Written(RunOpened, id)(m);
-            return opened && Rig.Became(id, SessionState.WaitingOnPerson)(m);
-        });
+        await rig.Until(m => m.Seq > resumed.Reply!.Seq && Rig.Became(id, SessionState.WaitingOnPerson)(m));
+        // The record is written before the session table folds it: a lookup through the session's inbox passes the fold.
+        await rig.Service.AttemptAsync(id).WaitAsync(Patience.Token);
     }
 }

@@ -37,6 +37,8 @@ sealed class Replay : Captures.Machine
     ExceptionDispatchInfo? failure;
     public string Tree { get; private set; } = "";
 
+    readonly TaskCompletionSource armed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    public Task Armed => armed.Task;
     public Task Launched => launched.Task;
     public Task Waiting => waiting.Task;
     public Action<ExceptionDispatchInfo>? Failed { get; set; }
@@ -136,6 +138,7 @@ sealed class Replay : Captures.Machine
             Assert.True(Guid.TryParseExact(Session, "D", out _));
             ids.Add(SessionArgument(recording.Arguments), Session);
             io.TakeStopSignal(() => Task.CompletedTask);
+            armed.TrySetResult();
             using var input = new StreamReader(io.Input, new UTF8Encoding(false, true), false, leaveOpen: true);
             var effects = recording.Effects.ToLookup(e => e.After, e => e.Act);
             foreach (var (index, line) in recording.Lines.Index())
