@@ -42,6 +42,10 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
     internal bool Plain => Repository.Length == 0;
     /// <summary>A part of plain work another role was handed: its reply goes back to the task that handed it out, unread on its own.</summary>
     internal bool Part => Plain && Parent is not null;
+    /// <summary>The fact that last handed a part of this plain work out. A turn that handed parts out ends as a yield,
+    /// never a result, whether the replies came before or after it.</summary>
+    internal long Handed { get; init; }
+    internal bool Yielding => Plain && Handed > Claim;
     public Draft? Draft { get; internal init; }
     // A person can refer to the wording of the last result even after the next writer has started.
     internal string? LastApproved { get; init; }
@@ -191,7 +195,7 @@ public sealed partial class Board
             {
                 Notes = task.Notes.Insert(0, note),
                 Paused = note.Action == "pause" || task.Paused && note.Action is not ("resume" or "stop"),
-                RestartWriter = note.Action == "pause" ? task.Holder is not null || task.Status == "staffing"
+                RestartWriter = note.Action == "pause" ? task.Holder is not null || task.Status == "staffing" || task.Yielding
                     : task.RestartWriter || note.Action == "redirect" && task.Plain && task.Paused && task.LastSession is not null,
                 Stopping = note.Stops || task.Stopping && note.Action != "resume",
                 RetryReason = note.Action == "staffing" ? note.Text : task.RetryReason,
@@ -220,7 +224,7 @@ public sealed partial class Board
             // submission can be dropped here. A racing acceptance is settled by its reply.
             DeliveryService.Cancelled => change.Text == "unsent" ? Stopped(task) with { Status = "ready" } : task,
             // A stop ends plain work outright, whether its writer or its reader was at work; resume starts it again.
-            Released when task.Stopping && (task.Status == "checking" || task.Plain) => Stopped(task) with { Holder = null, Status = "ready" },
+            Released when task.Stopping && (task.Status == "checking" || task.Plain && !(task.Paused && task.Yielding)) => Stopped(task) with { Holder = null, Status = "ready" },
             Released => task with { Holder = null, Status = task.WaitingFor.IsEmpty ? "ready" : "waiting",
                 // Its action keeps the reason out of the brief splits and analysis read; the next holder's start
                 // carries it within the notes bound, else only counts it.
@@ -286,7 +290,7 @@ public sealed partial class Board
         // A record question can select just the child.
         if (task.Parent is not { } id || !items.ContainsKey(id)) return task;
         if (opened)
-            items[id] = items[id] with { Children = items[id].Children.Add(task.Id) };
+            items[id] = items[id] with { Children = items[id].Children.Add(task.Id), Handed = task.Part ? version : items[id].Handed };
         // Every ancestor is a selectable subtree. A change below it invalidates
         // an earlier steering preview, even if the list of children is unchanged.
         while (true)

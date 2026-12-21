@@ -99,8 +99,10 @@ public sealed partial class WorkService
             {
                 if (task.Status == "abandoned") await RecordAsync(new(Returning, id) { Body = task.Status });
                 else if (task.Stopping) await RecordAsync(new(Released, id));
-                // Plain work that handed out parts ends its turn while they are out; the last to come back starts it again.
-                else if (task.Plain && !task.WaitingFor.IsEmpty) await RecordAsync(new(Released, id));
+                // A turn that handed parts out ends as a yield, whatever its hand_back says: the last part to come back
+                // starts the lead again, or this close does when every part came back first.
+                else if (task.Yielding) await CommitAsync(task is { WaitingFor.IsEmpty: true, Paused: false }
+                    ? [new(Released, id), new(Staffing, id) { Re = task.Claim, Text = "woken" }] : [new(Released, id)]);
                 else if (family.Close is not { Failed: null } closed)
                 {
                     if (task.Plain && Lost(family) && task.Notes.Count(n => n.Text == LostWriter) < LostWriters)

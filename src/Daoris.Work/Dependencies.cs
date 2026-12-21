@@ -88,6 +88,7 @@ public sealed partial class WorkService
         new(Waiting, id) { Body = JsonSerializer.Serialize(remaining, Wire) };
 
     const string Stale = "The request this part was handed out for has changed, so it was stopped; its lead starts again with the change.";
+    const string Ended = "The request this part was handed out for was stopped, so it was stopped too.";
 
     static Refusal HelpersBusy() => new("Wait for the helpers to finish.", "settling");
 
@@ -96,7 +97,8 @@ public sealed partial class WorkService
         var subtree = input.TryGetProperty("subtree", out var flag) && flag.GetBoolean();
         var note = new Note(Person, action == "redirect" ? input.GetProperty("text").GetString()! : "", action, Configuration.Services.Seat(read));
         var body = JsonSerializer.Serialize(note, Wire);
-        var targets = subtree ? board.Tree(task) : [task];
+        // A part answers its lead, not the person: the lead's own change or stop reaches it (Effects), never the person's words.
+        var targets = subtree ? board.Tree(task).Where(t => t == task || !t.Part) : [task];
         var changes = targets.Where(t => t.Accepts(action)).Select(t => new Message(Noted, t.Id) { Body = body }).ToArray();
         if (changes.Length == 0)
             throw action == "resume" && targets.Any(t => t.Paused && t.Settling)
@@ -133,12 +135,20 @@ public sealed partial class WorkService
                 || note.Action == "redirect" && !task.Paused && task.LastSession is not null &&
                     (task.Claimable || task.Plain && !task.Stopping && task.Status is "checking" or "done"))
                 yield return new(Staffing, task.Id) { Re = change.Re, Text = note.Action };
-            // The person's change makes the parts still out stale at their source: Work stops them, a change of the
-            // request and not another decision of the person's, and their late replies cannot answer it.
-            if (note.Action == "redirect" && note.Author == Person && task.Plain)
+            // The person's change makes the parts still out stale at their source, and a stop of the request (the person's,
+            // or Work's of a part that handed out parts of its own) ends them: Work stops them, a change of the request and
+            // not another decision of the person's, and their late replies cannot answer it.
+            if (task.Plain && (note.Action == "redirect" && note.Author == Person || note.Action == "stop"))
                 foreach (var part in task.Children.Select(c => board[c]).Where(c => c.Part && !c.Settled && !c.Stopping && c.ReturnTo is null))
-                    foreach (var effect in Effects(new(Noted, part.Id) { Re = change.Re, Body = JsonSerializer.Serialize(new Note(ServicePrefix + Member.Name, Stale, "stop"), Wire) }))
+                    foreach (var effect in Effects(new(Noted, part.Id) { Re = change.Re,
+                        Body = JsonSerializer.Serialize(new Note(ServicePrefix + Member.Name, note.Action == "stop" ? Ended : Stale, "stop"), Wire) }))
                         yield return effect;
+            // A lead that yielded holds no session a stop could end: the stop ends it here and its room goes back.
+            if (note.Action == "stop" && task is { Yielding: true, Holder: null, Status: "waiting" })
+            {
+                yield return new(Released, task.Id);
+                yield return new(Returning, task.Id) { Body = "ready" };
+            }
             var unsent = dispatch[task.Id].Owed is [var call] && !InFlight(call);
             if (note.Stops && task.Status == "checking" && !board[task.Id].Stopping)
                 yield return new(DeliveryService.Cancelled, task.Id) { Re = task.Claim, Text = unsent ? "unsent" : null };
@@ -166,9 +176,8 @@ public sealed partial class WorkService
             var left = waiter.WaitingFor.Remove(ended.Id);
             if (ended.Part && ended.Parent == waiter.Id)
             {
-                var reply = Reply(ended);
-                yield return new(Noted, waiter.Id) { Re = change.Re, Body = JsonSerializer.Serialize(reply, Wire) };
-                if (!waiter.Stopping && waiter.Holder is { } live) yield return Offer(waiter.Id, live, reply.Text);
+                // The reply waits for the lead's next start; a lead still up hands back first, whatever it heard.
+                yield return new(Noted, waiter.Id) { Re = change.Re, Body = JsonSerializer.Serialize(Reply(ended), Wire) };
             }
             // Abandoning a sibling before its turn can leave an earlier
             // predecessor outstanding. A named wait owes only the named tasks.
@@ -185,7 +194,7 @@ public sealed partial class WorkService
                 // Plain work that ended its turn while its parts were out starts again with their replies.
                 if (waiter is { Plain: true, Holder: null, Stopping: false, Paused: false } && waiter.LastSession is not null)
                     yield return new(Staffing, waiter.Id) { Re = change.Re ?? 0, Text = "woken" };
-                if (!waiter.Stopping && waiter.Holder is { } session)
+                if (!waiter.Stopping && !waiter.Plain && waiter.Holder is { } session)
                     yield return Offer(waiter.Id, session,
                         $"Task {ended.Id} ({ended.Title}) is {ended.Status}. All tasks you waited for have settled.");
             }

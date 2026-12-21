@@ -12,8 +12,9 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
   (`delegates`, each a role and the workspace it works in). The role that takes a plain request,
   `writer` unless you name another, sees those descriptions and hands parts out with `split`. Each
   part starts at once under its own role and workspace with only the words it was given. The lead
-  ends its turn while parts are out and starts again with each reply, who gave it and where, once
-  all are back, failed or stopped. The final result is read once by another agent with those
+  ends its turn once it has handed parts out, even when they answer before it does, and starts
+  again once with each reply, who gave it and where, when all are back, failed or stopped.
+  Stopping the request stops its parts too; pausing it holds the lead until you resume. The final result is read once by another agent with those
   replies in view. A change of direction stops the parts still out without counting as another
   of your decisions, and a late reply from one does not answer the changed request.
 - Ask for work in your own words. **New task** accepts a request and the material it refers to.

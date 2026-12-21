@@ -2531,4 +2531,121 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Contains("the driver could not sign in", again);
         Assert.Contains("17:45 蓝鲸厅集合", again);
     }
+
+    // The runtime commands a step sends, answered as carried out, whatever their order.
+    async Task<Message[]> Carried(int count)
+    {
+        var sent = new List<Message>();
+        for (var i = 0; i < count; i++)
+        {
+            var read = Assert.IsType<Read>(await runtime.ReadAsync(until));
+            sent.Add(read.Message.Message);
+            await Answer(runtime, read, new(CarriedOut, read.Message.Message.Subject));
+        }
+        return [.. sent];
+    }
+
+    async Task PartBack(string session, string? reply = null, string? failed = null)
+    {
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(session, reply, Failed: failed).ToMessage());
+        await Answer(copies, await Take(copies, CopiesService.Return), new("copies.done@1", session));
+    }
+
+    // Seen on a real run: the parts answered while the lead was still up, and the lead's hand_back, which only said it had
+    // handed the parts out, went to the reader as the result. A turn that handed parts out is never a draft, whenever the
+    // replies come; the lead starts again once, with every reply.
+    [Fact]
+    public async Task Replies_back_before_the_lead_yields_start_one_lead_with_them_and_the_yield_is_never_read()
+    {
+        var task = await OpenWork();
+        await Begin(await Room(), "lead");
+        await using var lead = await Lead("lead", "camp/events", "valley/rides");
+        await Delegated(task, lead);
+        await Delegate("d1");
+        await Delegate("d2");
+        await PartBack("d1", "17:45 蓝鲸厅集合，19:50 散场。");
+        await PartBack("d2", "20:05 连廊西口，云雀号。");
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("lead", "我已派工，在等回复。").ToMessage());
+        var again = await Begin(await Take(runtime, Start), "lead2");
+        Assert.Contains("17:45 蓝鲸厅集合", again);
+        Assert.Contains("20:05 连廊西口", again);
+        Assert.False((await Ask("status", new { task })).TryGetProperty("draft", out var draft) && draft.ValueKind != JsonValueKind.Null);
+        await Drafted("lead2", Notice, "r1");
+        Assert.Equal(5, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
+    }
+
+    // The same run's other half, with a single part: the person changes the request while the lead is still up, Work stops
+    // the part, its stale reply comes back, and the lead's yield still starts one lead with the change and no stale answer.
+    [Fact]
+    public async Task A_change_while_the_lead_is_up_stops_its_single_part_and_its_yield_starts_one_lead_with_the_change()
+    {
+        var task = await OpenWork();
+        await Begin(await Room(), "lead");
+        await using var lead = await Lead("lead", "camp/events");
+        var ids = await Ask("split", new { task, children = Delegations[..1] }, from: lead);
+        await Delegate("d1");
+        await Ask("redirect", new { task, text = Change }, seat: "desktop");
+        var sent = await Carried(2);
+        Assert.Equal([(Say, "lead"), (Stop, "d1")], sent.Select(m => (m.Kind, m.Subject)).Order());
+        Assert.DoesNotContain(sent, m => m.Kind == Say && m.Subject == "d1");
+        await PartBack("d1", "18:10 松塔门集合。");
+        Assert.Equal("abandoned", (await Ask("status", new { task = Id(ids[0]) })).GetProperty("status").GetString());
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("lead", "我已派工，在等回复。").ToMessage());
+        var again = await Begin(await Take(runtime, Start), "lead2");
+        Assert.Contains(Change, again);
+        Assert.DoesNotContain("18:10 松塔门集合", again);
+        await Drafted("lead2", Notice, "r1");
+        Assert.Equal(4, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
+    }
+
+    // The person's stop of the request is an ordinary stop: it reaches the parts still out though the lead has yielded,
+    // nothing starts again when they come back, and the lead's room goes back.
+    [Fact]
+    public async Task Stopping_a_request_whose_lead_yielded_stops_its_parts_and_starts_nothing_again()
+    {
+        var task = await OpenWork();
+        await Begin(await Room(), "lead");
+        await using var lead = await Lead("lead", "camp/events", "valley/rides");
+        var ids = await Delegated(task, lead);
+        await Delegate("d1");
+        await Delegate("d2");
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("lead", "已分头去问。").ToMessage());
+        await Ask("stop", new { task }, seat: "desktop");
+        Assert.Equal([(Stop, "d1"), (Stop, "d2")], (await Carried(2)).Select(m => (m.Kind, m.Subject)).Order());
+        // The lead's room goes back at once; it has no session left to end.
+        await Answer(copies, await Take(copies, CopiesService.Return), new("copies.done@1", "room"));
+        await PartBack("d1", "17:45 蓝鲸厅集合。");
+        await PartBack("d2");
+        foreach (var part in ids)
+            Assert.Equal("abandoned", (await Ask("status", new { task = part })).GetProperty("status").GetString());
+        var stopped = await Ask("status", new { task });
+        Assert.Equal(("ready", "stopped"), (stopped.GetProperty("status").GetString(), stopped.GetProperty("delivery").GetString()));
+        Assert.Equal(3, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
+    }
+
+    // A pause holds the lead, not the parts already at work: their replies wait for the resume, which starts the lead once.
+    [Fact]
+    public async Task A_paused_request_keeps_its_parts_replies_and_its_resume_starts_the_lead_with_them()
+    {
+        var task = await OpenWork();
+        await Begin(await Room(), "lead");
+        await using var lead = await Lead("lead", "camp/events", "valley/rides");
+        await Delegated(task, lead);
+        await Delegate("d1");
+        await Delegate("d2");
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("lead", "已分头去问。").ToMessage());
+        await Ask("pause", new { task }, seat: "desktop");
+        await PartBack("d1", "17:45 蓝鲸厅集合。");
+        await PartBack("d2", "20:05 连廊西口。");
+        // A restart keeps the held lead, its replies and what its resume owes.
+        await Detach();
+        await StartWork(bus.Attach(work.Consumer));
+        var held = await Ask("status", new { task });
+        Assert.Equal(("ready", null, true), (held.GetProperty("status").GetString(), held.GetProperty("holder").GetString(), held.GetProperty("paused").GetBoolean()));
+        await Ask("resume", new { task }, seat: "desktop");
+        var again = await Begin(await Take(runtime, Start), "lead2");
+        Assert.Contains("17:45 蓝鲸厅集合", again);
+        Assert.Contains("20:05 连廊西口", again);
+        Assert.Equal(4, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
+    }
 }
