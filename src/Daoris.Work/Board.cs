@@ -71,6 +71,8 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
     public ImmutableList<LandingProof> Landings { get; internal init; } = [];
     internal bool Settled => Holder is null && Status is "done" or "abandoned";
     internal bool Stopping { get; init; }
+    /// <summary>A project's request changed while Delivery checked the old one: that check can no longer finish it.</summary>
+    internal bool Redirecting { get; init; }
     internal long Claim { get; init; }
     internal string? ReturnTo { get; init; }
     [JsonIgnore] public long Version { get; internal init; }
@@ -158,6 +160,10 @@ public sealed partial class Board
                 return index < 0 ? task : task with { Requirements = task.Requirements.SetItem(index, result) };
             }
             if (task.Stopping && change.Body != "landed") return Stopped(task);
+            // A changed request is written again; only a landing, which cannot be taken back, still stands, with the change unmet.
+            if (task.Redirecting && change.Body != "landed") return Stopped(task) with { Delivery = "redirected", Redirecting = false };
+            if (task.Redirecting) task = task with { Redirecting = false, Notes = task.Notes.Insert(0, new("service:work",
+                "The change came after the result had landed, so it was not applied. Ask for it as a new request.")) };
             if (change.Body == "stale") task = task with { Previous = task.Pin ?? task.Previous, Pin = null, Requirements = [] };
             // Delivery names the requirements behind its findings. A landing
             // failure can request a fix even when every requirement passed.
@@ -180,12 +186,13 @@ public sealed partial class Board
                 RestartWriter = note.Action == "pause" ? task.Holder is not null || task.Status == "staffing" : task.RestartWriter,
                 Stopping = note.Stops || task.Stopping && note.Action != "resume",
                 RetryReason = note.Action == "staffing" ? note.Text : task.RetryReason,
+                Redirecting = task.Redirecting || note.Action == "redirect" && !task.Plain && task.Status == "checking" && !task.Stopping,
             };
         }
         return change.Kind switch
         {
             // Staffing ends any earlier holder's tenure: a writer lost to a restart is not a holder a stop could reach.
-            Staffing => task with { Status = "staffing", Holder = null, Draft = null, Stopping = false, Claim = change.Re!.Value, RetryReason = null,
+            Staffing => task with { Status = "staffing", Holder = null, Draft = null, Stopping = false, Redirecting = false, Claim = change.Re!.Value, RetryReason = null,
                 Delivery = task.Delivery == "fix" ? "fix" : null,
                 Previous = task.Pin ?? task.Previous, Pin = null, Requirements = [] },
             Claimed => task with { Holder = change.Body, LastSession = change.Body, Status = "working", RetryReason = null,

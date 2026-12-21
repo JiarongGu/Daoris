@@ -101,11 +101,16 @@ public sealed partial class WorkService
             if (note.Action == "resume" && task.RestartWriter && task.Claimable
                 || note.Action == "redirect" && (task.Claimable || task.Plain && task.Status is "checking" or "done") && task.LastSession is not null)
                 yield return new(Staffing, task.Id) { Re = change.Re, Text = note.Action };
+            var unsent = dispatch[task.Id].Owed is [var call] && !InFlight(call);
             if (note.Stops && task.Status == "checking" && !board[task.Id].Stopping)
-                yield return new(DeliveryService.Cancelled, task.Id)
-                {
-                    Re = task.Claim, Text = dispatch[task.Id].Owed is [var call] && !InFlight(call) ? "unsent" : null,
-                };
+                yield return new(DeliveryService.Cancelled, task.Id) { Re = task.Claim, Text = unsent ? "unsent" : null };
+            // A change while Delivery checks a project's old request withdraws that check by the stop's own path; the writer
+            // starts again with the change once Delivery has let go, at once if it never had the submission.
+            else if (task.Redirecting && !board[task.Id].Redirecting)
+            {
+                yield return new(DeliveryService.Cancelled, task.Id) { Re = task.Claim, Text = unsent ? "unsent" : null };
+                if (unsent) yield return new(Staffing, task.Id) { Re = change.Re, Text = "redirect" };
+            }
             if (task.Holder is not { } holder) yield break;
             // Runtime ends the root's helpers on Stop. A Say reaches just its
             // addressee, so offer the words to each live member separately.

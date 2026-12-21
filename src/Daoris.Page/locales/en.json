@@ -246,6 +246,7 @@
   "tasks.writer": "Written by",
   "tasks.changes": "Updates before this draft",
   "tasks.reading": "Another agent is reading it.",
+  "views.record.redirected": "Changed, written again",
   "views.record.stopped": "Stopped",
   "views.record.abandoned": "Abandoned",
   "views.task.paused": "Paused",

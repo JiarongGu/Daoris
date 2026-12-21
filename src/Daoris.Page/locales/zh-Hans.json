@@ -246,6 +246,7 @@
   "tasks.writer": "撰写者",
   "tasks.changes": "本稿交回前的修改次数",
   "tasks.reading": "另一位 Agent 正在核对。",
+  "views.record.redirected": "已改口，重新写",
   "views.record.stopped": "已停止",
   "views.record.abandoned": "已放弃",
   "views.task.paused": "已暂停",

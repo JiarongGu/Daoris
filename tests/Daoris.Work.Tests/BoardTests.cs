@@ -869,6 +869,39 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Equal(Changed, submission.GetProperty("brief").GetString());
     }
 
+    // A change while Delivery checks the old request ends that check: its late verdict cannot make the old result
+    // ready to land, and the writer starts again in the same checkout with the change. A landing already done stays done.
+    [Theory]
+    [InlineData("readyToLand")]
+    [InlineData("landed")]
+    public async Task A_project_redirect_while_delivery_checks_cancels_the_old_check_and_restarts_the_writer(string late)
+    {
+        var task = await Open();
+        var holder = await Staff(task, "used");
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
+        var proof = await Accept(task);
+        await Ask("redirect", new { task, text = "only the second paragraph" }, seat: "desktop");
+        // Delivery's watch reads the cancellation; the record holds it for the old claim.
+        Assert.Contains(store.Broadcasts(0, long.MaxValue), m => m.Kind == Daoris.Delivery.DeliveryService.Cancelled);
+        if (late == "landed")
+            await delivery.SendAdmittedAsync(new("delivery.landing@1", task) { Re = proof.Re,
+                Body = """{"state":"landed","line":"line","commit":"abc","head":"witness","tree":"checked","paths":[]}""" });
+        await delivery.SendAdmittedAsync(new("delivery.finished@1", task) { Re = proof.Re, Body = late });
+        if (late == "landed")
+        {
+            await Returned("used");
+            var done = await Ask("status", new { task });
+            Assert.Equal("done", done.GetProperty("status").GetString());
+            Assert.Contains("landed", done.GetProperty("notes")[0].GetProperty("text").GetString());
+            return;
+        }
+        var again = await StartIn("used", Brief + "\n\n[person]\nonly the second paragraph", later: true);
+        var restarted = await Ask("status", new { task });
+        Assert.Equal("staffing", restarted.GetProperty("status").GetString());
+        Assert.Equal(JsonValueKind.Null, restarted.GetProperty("delivery").ValueKind);
+        Assert.NotEqual(proof.Re, again.Message.Message.Re);
+    }
+
     [Fact]
     public async Task A_note_naming_another_repository_does_not_widen_the_affected_repositories()
     {
