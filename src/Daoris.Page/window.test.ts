@@ -12,7 +12,8 @@ import * as navigation from "./src/core/navigation.ts";
 import { castDraft, change } from "./src/core/settings.ts";
 import { setLanguage as searchLanguage } from "./src/core/translate.ts";
 import { Actions } from "./src/core/press.ts";
-import { typedRepository } from "./src/core/tasks.ts";
+import { steering, typedRepository } from "./src/core/tasks.ts";
+import { attach } from "./src/core/materials.ts";
 import { fixture } from "./src/gallery/rows.ts";
 import type { OpenRequest, PressReply, PressRequest, RoleCast, Row, WindowStatus } from "./src/gen/views.ts";
 
@@ -132,6 +133,60 @@ test("the person's words alone open plain work: nothing left empty is sent and n
   await store.tasks.open(1, true);
   assert.deepEqual(sent.map(s => s.verb), ["open"]);
   assert.deepEqual(JSON.parse(JSON.stringify(sent[0].payload)), { brief: "帮我写读书会通知" });
+});
+
+const file = (name: string, body: string | Uint8Array) => new File([body], name);
+
+test("picked files join the opening by name, an unreadable one is named instead of dropped, and only the unchanged draft is cleared", async () => {
+  const sent: unknown[] = [], replies: PromiseWithResolvers<PressReply>[] = [];
+  const store = new Store(async ({ place }) => ({ status, snapshot: { place, seq: 1, rows: [row("place/home", "home")] } }), f => f(), context,
+    async request => { sent.push(JSON.parse(JSON.stringify(request.payload))); const reply = Promise.withResolvers<PressReply>(); replies.push(reply); return reply.promise; });
+  await store.open({ place: "home" });
+  const { actions } = store;
+  actions.edit("home", { task: true, text: "Write the bulletin" });
+  await attach(actions, "home", [file("tide.csv", "day,high\n1,2.1\n"), file("note.txt", ""), file("bad.bin", new Uint8Array([0xff, 0xfe, 0x00]))]);
+  const markup = await render(store, "en");
+  for (const words of ["tide.csv", "note.txt", ui("materials.empty"), ui("materials.unreadable", { names: "bad.bin" })])
+    assert.ok(markup.includes(words), words);
+  const old = file("tide.csv", "old");
+  const pending = Promise.withResolvers<ArrayBuffer>();
+  old.arrayBuffer = () => pending.promise;
+  const earlier = attach(actions, "home", [old]);
+  await attach(actions, "home", [file("tide.csv", "day,high\n1,2.3\n")]);
+  pending.resolve(new TextEncoder().encode("old").buffer);
+  await earlier;
+  assert.deepEqual(actions.draft("home").materials, [{ name: "tide.csv", text: "day,high\n1,2.3\n" }, { name: "note.txt", text: "" }]);
+  assert.ok(!(await render(store, "en")).includes("bad.bin"), "a later pick reports only its own failures");
+  const first = store.tasks.open(1, true);
+  replies[0].resolve({ retryable: false, taskId: "7" });
+  await first;
+  assert.deepEqual(sent[0], { brief: "Write the bulletin", materials: [{ name: "tide.csv", text: "day,high\n1,2.3\n" }, { name: "note.txt", text: "" }] });
+  assert.equal(actions.draft("home").materials, undefined);
+  await attach(actions, "home", [file("tide.csv", "x")]);
+  actions.edit("home", { text: "Second" });
+  const second = store.tasks.open(2, true);
+  await attach(actions, "home", [file("late.txt", "y")]);
+  replies[1].resolve({ retryable: false, taskId: "8" });
+  await second;
+  assert.deepEqual(actions.draft("home").materials?.map(m => m.name), ["tide.csv", "late.txt"]);
+});
+
+test("a redirect names the current material it replaces and carries its words with the new text", async () => {
+  const materials = [{ name: "tide.csv", text: "day,high\n1,2.1\n", revision: 2 }, { name: "note.txt", text: "Moon", revision: 1 }];
+  const task = { repository: "", role: "editor", brief: "Bulletin", notes: [], lessons: [], revision: 3, materials,
+    result: { text: "High tide 2.1 m", writer: "5", changes: 0, reading: false } };
+  const rows = [row("sessions", "list"), row("place/home", "page"), row("board", "board", { children: ["task/1"] }),
+    row("task/1", "task", { text: "Tide bulletin", task, acts: ["redirect"] })];
+  const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows } }), f => f(), context);
+  await store.open({ place: "home" });
+  store.actions.edit("task/1", { kind: "redirect", tree: 3, text: "Use the new table" });
+  await attach(store.actions, "task/1", [file("tide.csv", "day,high\n1,2.4\n")]);
+  const markup = renderToStaticMarkup(createElement(Window, { store }));
+  assert.ok(markup.includes(ui("materials.replaces", { number: "2" })));
+  for (const words of ["Moon", ui("materials.revision", { number: "1" })]) assert.ok(markup.includes(words), words);
+  assert.ok(markup.includes(`download="Tide bulletin.txt"`) && markup.includes("data:text/plain;charset=utf-8," + encodeURIComponent("High tide 2.1 m")));
+  assert.deepEqual(JSON.parse(JSON.stringify(steering("redirect", store.actions.draft("task/1")))),
+    { text: "Use the new table", materials: [{ name: "tide.csv", text: "day,high\n1,2.4\n" }] });
 });
 
 for (const manual of ["absent", "pending", "answered"]) test("late Open on returning Home with a manual claim " + manual, async () => {

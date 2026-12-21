@@ -2859,6 +2859,107 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Equal(5, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
     }
 
+    // Files handed over with the request are kept as given beside the brief, each by its name: the writer and its reader get the
+    // current text, a change can bring a new version of one, which replaces it by name and leaves the others, and the record
+    // gives the same versions back after a restart. An empty file is a file.
+    const string Tides = "date,high\n12-23,06:40\n", NewTides = "date,high\n12-23,07:15\n";
+    static readonly object[] Given = [new { name = "tide.csv", text = Tides }, new { name = "note.txt", text = "" }];
+    static readonly object[] NewTable = [new { name = "tide.csv", text = NewTides }];
+
+    static (string?, string?, int)[] Materials(JsonElement task) => [.. task.GetProperty("materials").EnumerateArray()
+        .Select(m => (m.GetProperty("name").GetString(), m.GetProperty("text").GetString(), m.GetProperty("revision").GetInt32()))];
+
+    async Task<string> OpenWithMaterials() => (await Ask("open", new { title = "潮汐简讯", brief = Words, role = "writer", materials = Given },
+        seat: "desktop")).GetProperty("id").GetString()!;
+
+    [Fact]
+    public async Task Materials_go_whole_to_the_writer_and_its_reader_and_a_change_replaces_one_by_name_across_a_restart()
+    {
+        var task = await OpenWithMaterials();
+        var brief = await Begin(await Room(), "w1");
+        Assert.StartsWith(Words, brief);
+        Assert.Contains(Tides, brief);
+        Assert.Contains("note.txt", brief);
+        Assert.Contains(Tides, await Drafted("w1", Notice, "r1"));
+
+        await Ask("redirect", new { task, text = Change, materials = NewTable }, seat: "desktop");
+        Read[] both = [(await runtime.ReadAsync(until))!, (await runtime.ReadAsync(until))!];
+        var stop = both.Single(r => r.Message.Message.Kind == Stop);
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("r1", Passing).ToMessage());
+        await Answer(runtime, stop, new(CarriedOut, "r1"));
+        await ReaderBack("r1");
+        var again = await Begin(both.Single(r => r.Message.Message.Kind == Start), "w2");
+        Assert.Contains(NewTides, again);
+        Assert.DoesNotContain(Tides, again);
+        Assert.Contains("note.txt", again);
+
+        await Detach();
+        await StartWork(bus.Attach(work.Consumer));
+        var kept = await Ask("status", new { task });
+        Assert.Equal(Words, kept.GetProperty("brief").GetString());
+        Assert.Equal([("tide.csv", NewTides, 2), ("note.txt", "", 1)], Materials(kept));
+        await using var lead = await Lead("w2", Events);
+        var request = new { title = "Check", role = "events", workspace = "camp", brief = "Check the time.", materials = new[] { "tide.csv" } };
+        await Ask("split", new { task, children = new[] { request } }, from: lead);
+        var (asked, _) = await Delegate("station");
+        Assert.Contains("tide.csv, version 2", asked);
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("w2", "Waiting for confirmation.").ToMessage());
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("station", "07:15").ToMessage());
+        await Answer(copies, await Take(copies, CopiesService.Return), new("copies.done@1", "station"));
+        var back = await Begin(await Take(runtime, Start), "w3");
+        Assert.Contains("received tide.csv, version 2", back);
+        var reading = await Drafted("w3", Notice, "r2");
+        Assert.Contains("received tide.csv, version 2", reading);
+        Assert.Contains(NewTides, reading);
+        Assert.DoesNotContain(Tides, reading);
+    }
+
+    [Fact]
+    public async Task An_assignment_keeps_the_selected_version_and_a_child_on_the_line_can_choose_its_sources_too()
+    {
+        var task = Id(await Ask("open", new { repository = "lib", title = "Tables", brief = Words, role = "maker", materials = Given }));
+        await Ask("redirect", new { task, text = Change, materials = NewTable }, seat: "desktop");
+        var line = new { title = "Check", brief = "Read.", role = "maker", materials = new[] { "tide.csv", "tide.csv" } };
+        var parts = await Ask("split", new { task, children = new object[] {
+            new { line.title, line.brief, line.role, line.materials, workspace = "camp" },
+            line, new { line.title, line.brief, line.role }, new { line.title, line.brief, line.role, materials = Array.Empty<string>() }
+        } });
+        Assert.Equal([("tide.csv", NewTides, 2)], Materials(parts[0]));
+        Assert.Equal(Materials(parts[0]), Materials(parts[1]));
+        Assert.Equal(2, Materials(parts[2]).Length);
+        Assert.Empty(Materials(parts[3]));
+    }
+
+    // A lead hands a part only the files it names from its own task, by name; a name it does not have, or the same name twice in one
+    // batch, is refused and opens nothing. A change with a new version reaches the lead still in its turn, with the new text.
+    [Fact]
+    public async Task A_lead_hands_a_part_only_the_materials_it_names_and_a_change_reaches_the_writer_still_working()
+    {
+        var twice = await Ask("open", new { brief = Words, materials = new[] { Given[0], Given[0] } }, refused: true);
+        Assert.Contains("tide.csv", twice.GetString());
+        var task = await OpenWithMaterials();
+        await Begin(await Room(), "lead");
+        await using var lead = await Lead("lead", Events, Rides);
+        var openings = Openings();
+        object Named(params string[] materials) =>
+            new { title = "活动安排", brief = "雨天场几点在哪儿集合、几点散场？", role = "events", workspace = "camp", materials };
+        var unknown = await Ask("split", new { task, children = new[] { Named("潮汐.csv") } }, from: lead, refused: true);
+        Assert.Contains("潮汐.csv", unknown.GetString());
+        Assert.Equal(openings, Openings());
+        await Ask("split", new { task, children = new[] { Named("tide.csv"), Delegations[1] } }, from: lead);
+        var (named, _) = await Delegate("d1");
+        var (other, _) = await Delegate("d2");
+        Assert.Contains(Tides, named);
+        Assert.DoesNotContain("note.txt", named);
+        Assert.DoesNotContain(Words, named);
+        Assert.DoesNotContain(Tides, other);
+
+        await Ask("redirect", new { task, text = Change, materials = NewTable }, seat: "desktop");
+        var told = (await Carried(3)).Single(m => m.Kind == Say && m.Subject == "lead");
+        Assert.Contains(Change, told.Body);
+        Assert.Contains(NewTides, told.Body);
+    }
+
     // A change of direction makes the parts still out stale at their source: Work stops them, which is not another decision of the
     // person's, a late reply from one cannot answer the changed request, and the lead starts again with the change.
     [Fact]

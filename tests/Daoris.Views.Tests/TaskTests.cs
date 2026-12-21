@@ -29,6 +29,23 @@ public sealed class TaskTests
     }
 
     [Fact]
+    public void A_task_shows_the_current_version_of_each_material_and_a_change_replaces_only_the_one_it_names()
+    {
+        var (views, fold) = SnapshotTests.Watch();
+        fold(new("task.opened@1", "a") { Body = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            repository = "lib", folder = "/work", branch = "next", title = "Same", brief = "b", role = "a",
+            materials = new[] { new { name = "tide.csv", text = "v1" }, new { name = "note.txt", text = "" } },
+        }) });
+        views.Open(new("home"));
+        fold(new("task.noted@1", "a") { Body = System.Text.Json.JsonSerializer.Serialize(new
+            { author = "person", action = "redirect", text = "换表", materials = new[] { new { name = "tide.csv", text = "v2" } } }) });
+        var task = views.Paint()!.Upsert.Single(r => r.Id == "task/a").Task!;
+        Assert.Equal([("tide.csv", "v2", 2), ("note.txt", "", 1)], task.Materials.Select(m => (m.Name, m.Text, m.Revision)));
+        Assert.Equal("b", task.Brief);
+    }
+
+    [Fact]
     public void An_answer_in_the_writers_session_is_visible_on_the_task_immediately()
     {
         var (views, fold) = SnapshotTests.Watch();
