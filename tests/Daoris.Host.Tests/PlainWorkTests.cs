@@ -40,6 +40,8 @@ public sealed partial class LifetimeTests
     public async Task Plain_words_from_the_window_reach_a_writer_and_a_reader_of_another_maker_and_the_checked_result_comes_back()
     {
         var window = await TwoMakers();
+        // The writer reports progress on its own work, which has no repository.
+        alpha.Tools = [("status", new { status = "working" })];
         var opened = await Press(window, "home", "open", new { brief = Words });
         Assert.True(opened.Refusal is null, opened.Refusal?.Text);
         var row = "task/" + opened.TaskId;
@@ -52,6 +54,7 @@ public sealed partial class LifetimeTests
         Assert.StartsWith("session/", result.Writer);
         Assert.Equal(("beta", "beta-model", false), (result.Reader!.Provider, result.Reader.Model, result.Reader.Fallback));
 
+        Assert.Null(alpha.Refusal);
         var writer = Assert.Single(alpha.Starts);
         var reader = Assert.Single(beta.Starts);
         Assert.Contains(Words, Said(alpha));

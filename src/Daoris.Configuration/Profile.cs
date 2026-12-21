@@ -39,6 +39,10 @@ public sealed record Place(string? Workspace = null, string? Repository = null, 
     public static void RequireRepository(Consumer sender, string repository)
     {
         if (sender.Parent is null) return;
+        // Work with no repository is a session's own when its place names no repository either.
+        var repositories = Scope.Repository("-").Name[..^1];
+        if (repository.Length == 0 && (sender.Attrs["place"] is not Value.Texts own ||
+            !own.V.Any(s => s.StartsWith(repositories, StringComparison.Ordinal)))) return;
         if (sender.Attrs["place"] is not Value.Texts scopes || !scopes.V.Contains(Scope.Repository(repository).Name))
             throw new JsonException("Use your own repository.");
     }

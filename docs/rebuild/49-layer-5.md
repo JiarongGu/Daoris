@@ -30,7 +30,9 @@ The person's words and materials are enough. `open` with only a `brief` (from th
 field empty, or from an agent) is plain work: no repository, registration, branch, commit or checks. A title left out is
 the brief's first line; a role left out is `writer`. Opening it is the request, so it staffs at once: Copies gives it a
 room (above), and the writer starts there with the brief as given and the person's redirections in order, told to hand
-back the result itself. Its `hand_back` text is the draft (`result` on the task's row).
+back the result itself. Its `hand_back` text is the draft (`result` on the task's row). A session whose place names no
+repository can read and report on work with no repository (`status`, `record` without a repository); a session in a
+repository cannot reach it.
 
 Work then seats one reader in the same room, read-only, under the role `reader`, avoiding the writer's session: Runtime
 takes the role's casts in order and picks the first of another maker, else discloses a fall-back. The reader is given

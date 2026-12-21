@@ -15,7 +15,7 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
   shows the result, its writer, reader, maker, model and verdict. A stop ends plain work and gives the room back. After
   a restart a lost writer is started again and a lost reading re-seated, each at most twice and noted; before, the
   writer's lease ended and the work stood still. The built-in `status` description no longer tells every agent to
-  commit.
+  commit, and a plain writer's own `status` call is no longer refused as "Use your own repository".
 
 - Work needs no repository. A task opened without one is plain work: the request staffs it at once (no claim press)
   in a room of its own, the writer gets the person's words and materials as given with the redirections in order, and
