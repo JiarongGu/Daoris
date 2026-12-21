@@ -707,9 +707,11 @@ export interface TaskPin {
 }
 
 export interface BoardResult {
+  answers?: string;
   changes: number;
   findings?: string;
   reader?: BoardReader;
+  reading: boolean;
   text: string;
   verdict?: Words;
   writer: string;

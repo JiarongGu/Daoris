@@ -30,13 +30,13 @@ export function Board({ board, store }: { board: Row; store: Store }) {
     const children = row.children.filter(item);
     const holder = task.holder && rows.get(task.holder);
     const assigned = holder && cast(holder.evidence.resolved);
-    const words = [text, task.repository, task.role, task.branch, label(state), label(detail), assigned, holder && holder.text].join(" ").toLowerCase();
+    const words = [text, task.repository, task.workspace, task.role, task.branch, label(state), label(detail), assigned, holder && holder.text].join(" ").toLowerCase();
     if (!children.length && !terms.every(term => words.includes(term))) return false;
     const description = <Fold summary={<>
         {state && <Text tone="live">{say(state)}</Text>}
         {task.retrospective && <Text tone="strong">{say(task.retrospective)}</Text>}
         <Text tone="strong">{text}</Text>
-        <Text>{[task.repository, task.role].filter(Boolean).join(" · ")}</Text>
+        <Text>{[task.repository, task.workspace, task.role].filter(Boolean).join(" · ")}</Text>
         <Text tone="muted">{task.branch}</Text>
         {!task.holder && detail && <Text>{say(detail)}</Text>}
         {task.requirements && <Text tone="muted">{ui("tasks.total", { passed: String(task.passed), total: String(task.requirements.length) })}</Text>}

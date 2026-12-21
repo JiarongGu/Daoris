@@ -83,6 +83,18 @@ public sealed record BoardResult(string Text, string Writer, int Changes, BoardR
     internal static BoardResult Of(Draft d) => new(d.Text, d.Writer, d.Changes,
         d.Reader is null ? null : new(d.Reader, d.Ran?.Provider, d.Ran?.Model, d.Ran?.Effort, d.Ran?.Family, d.Ran?.Fallback ?? false),
         d.Verdict is null ? null : new($"views.review.{d.Verdict}"), d.Findings);
+
+    /// <summary>The request a part's reply goes back to; it is read there, with the whole result, never on its own.</summary>
+    public string? Answers { get; init; }
+    /// <summary>A reader is reading this result now: the lead's result in checking, not paused, with no reading back yet.</summary>
+    public bool Reading { get; init; }
+
+    internal static BoardResult Of(BoardItem task, Draft d)
+    {
+        var answers = task.Repository.Length == 0 && task.Parent is { } parent ? $"task/{parent}" : null;
+        return Of(d) with { Answers = answers,
+            Reading = answers is null && task is { Status: "checking", Paused: false, Delivery: null } && d.Reader is null };
+    }
 }
 
 public sealed record BoardTask(string Repository, string Role, string Brief, IReadOnlyList<BoardNote> Notes, Words? After,
@@ -131,6 +143,6 @@ public sealed record BoardTask(string Repository, string Role, string Brief, IRe
             Affected = task.Affected,
             Coverage = MapRows.Status(task.Coverage.Analysed, task.Coverage.Failure),
             CoverageFailure = task.Coverage.Failure,
-            Result = task.Draft is { } draft ? BoardResult.Of(draft) : null,
+            Result = task.Draft is { } draft ? BoardResult.Of(task, draft) : null,
         };
 }

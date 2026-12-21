@@ -193,4 +193,32 @@ public sealed class TaskTests
             Assert.Equivalent(row.Task, current.Task, strict: true);
         }
     }
+    // A part's reply goes back to the request that handed it out and is read only there, with the lead's whole result.
+    [Fact]
+    public void A_part_reply_names_its_place_and_request_and_only_the_lead_result_is_read()
+    {
+        var (views, fold) = SnapshotTests.Watch();
+        void Written(string id, string text)
+        {
+            fold(new("task.staffing@1", id) { Re = 7 });
+            fold(new("task.claimed@1", id) { Body = "42" });
+            fold(Checking(7, id: id, text: text));
+        }
+        fold(Open("lead", repository: ""));
+        fold(Open("ash", "lead", repository: "", workspace: "orchard"));
+        Written("ash", "20:05 连廊西口 云雀号");
+        fold(new("task.returning@1", "ash") { Body = "done" });
+        fold(new("task.returned@1", "ash"));
+        Written("lead", "两句话的通知");
+        var rows = views.Open(new("home")).Rows;
+        var part = rows.Single(r => r.Id == "task/ash").Task!;
+        Assert.Equal("orchard", part.Workspace);
+        Assert.Equal("task/lead", part.Result!.Answers);
+        Assert.False(part.Result.Reading);
+        var lead = rows.Single(r => r.Id == "task/lead").Task!;
+        Assert.Null(lead.Result!.Answers);
+        Assert.True(lead.Result.Reading);
+        fold(new("task.noted@1", "lead") { Body = """{"author":"person","text":"","action":"pause"}""" });
+        Assert.False(views.Paint()!.Upsert.Single(r => r.Id == "task/lead").Task!.Result!.Reading);
+    }
 }

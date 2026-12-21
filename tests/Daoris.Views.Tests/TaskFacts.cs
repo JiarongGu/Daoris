@@ -8,14 +8,15 @@ namespace Daoris.Views.Tests;
 static class TaskFacts
 {
     public static Message Open(string id = "a", string? parent = null, string? after = null, string repository = "lib",
-        string[]? waits = null, object? retrospective = null, string brief = "Change schema words") =>
+        string[]? waits = null, object? retrospective = null, string brief = "Change schema words", string? workspace = null) =>
         new("task.opened@1", id) { Body = JsonSerializer.Serialize(new
         {
             repository, folder = "/work", branch = "next", title = "Same", brief,
-            role = id, parent, after, waitingFor = waits ?? [], retrospective,
+            role = id, parent, after, waitingFor = waits ?? [], retrospective, workspace,
         }) };
 
-    public static Message Checking(long claim, DependencyCoverage coverage = default) => new("task.checking@1", "a") { Re = claim, Body = "42",
+    public static Message Checking(long claim, DependencyCoverage coverage = default, string id = "a", string? text = null) =>
+        new("task.checking@1", id) { Re = claim, Body = "42", Text = text,
         Attrs = Attrs.None.With("affected", Value.List(["lib"])).With("coverage", JsonSerializer.Serialize(coverage, Messages.Json)) };
 
     public static readonly object Run = new { name = "tests", run = "verify", minutes = 5 };
