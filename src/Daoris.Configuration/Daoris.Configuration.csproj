@@ -7,6 +7,7 @@
     <EmbeddedResource Include="Starters.json" />
     <!-- The declarations of Work's split and wait, which the lead's template holds: read from Work's own file, never written twice. -->
     <EmbeddedResource Include="..\Daoris.Work\Doors.json" LogicalName="Daoris.Configuration.WorkDoors.json" />
+    <EmbeddedResource Include="..\Daoris.Records\Doors.json" LogicalName="Daoris.Configuration.RecordDoors.json" />
     <InternalsVisibleTo Include="Daoris.Configuration.Tests" />
     <ProjectReference Include="..\Daoris.Runtime.Protocol\Daoris.Runtime.Protocol.csproj" />
     <ProjectReference Include="..\Daoris.Kernel\Daoris.Kernel.csproj" />

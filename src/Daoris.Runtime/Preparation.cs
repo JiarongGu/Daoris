@@ -71,6 +71,7 @@ public sealed partial class RuntimeService
             Lease = Text(m, "lease"), ReadOnly = Text(m, "readOnly") == "true", Avoid = m.Attrs["avoid"] is Value.Texts avoid ? avoid.V : [],
             FolderIdentity = directory?.Identity, Task = Text(m, "lease") is null ? null : m.Subject,
             ReaderDoors = m.Attrs["readerDoors"] is Value.Texts extra ? extra.V : [],
+            ReaderMay = m.Attrs["readerMay"] is Value.Texts may ? may.V : [],
         };
         // The managed tree includes setup, idle copies and trash, even with no writer.
         // Only Work can present a lease, and only for that exact checkout.

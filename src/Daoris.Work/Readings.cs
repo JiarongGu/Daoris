@@ -198,7 +198,9 @@ public sealed partial class WorkService
             }
         }
         var start = Attrs.None.With("role", request.Check.Role!).With("folder", seat.Room.Path).With("lease", seat.Room.Id)
-            .With("readOnly", "true").With("onLimit", Value.List(["stop"]));
+            .With("readOnly", "true").With("onLimit", Value.List(["stop"]))
+            // The project's past work, where the reader's role is allowed it; a reader without it still reads.
+            .With("readerMay", Value.List([Records.RecordService.Name]));
         if (!task.Plain) start = start.With("repository", task.Repository);
         if (task.Workspace is not null) start = start.With("workspace", task.Workspace);
         if (request.Avoid.Count > 0) start = start.With("avoid", Value.List(request.Avoid));

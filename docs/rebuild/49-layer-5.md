@@ -36,8 +36,9 @@ the brief's first line; a role left out is `writer`. Opening it is the request, 
 room (above), and the writer starts there with the brief as given and the person's redirections in order, told to hand
 back the result itself. Its `hand_back` text is the draft (`result` on the task's row). A writer can use
 `status` on the work it holds. A session cannot use another task's identity to report on that work.
-The person can read the task's history from the window or console. A session's `record` request
-requires a repository.
+The person can read a task's history from the window or console. With the
+[`record` tool](#reading-the-record) a writer or reader can look up
+[earlier work in the project](67-recall.md) without a repository.
 
 Work then seats one reader in a room of its own (never the writer's, whose notes and earlier drafts stay there), read-only,
 under the role `reader`, avoiding the writer's session: Runtime
@@ -566,7 +567,8 @@ Copies verifies the directory identity, lock, detached commit, index and working
 including untracked files. Send the patch, task, commits, role, scope, available program
 outcomes and verdict format. Each program updates the job's outcomes when its write
 succeeds. A reader need not wait for a subscription to catch up or for other checks
-to finish. The only offered door is `hand_back`. Its `result` is JSON
+to finish. A proof reader can use `hand_back` and, where its role permits it, `record`.
+The `result` of `hand_back` is JSON
 text such as `{"verdict":"fix","findings":"The retry drops the claim."}`. Require
 `pass` or `fix` and a findings string, nonblank for a fix. Unreadable JSON or invalid
 Unicode in either string makes the reading invalid.
@@ -753,19 +755,21 @@ Daoris manages. An agent in a full harness can run git itself.
 ## Reading the record
 
 Give a role the `record` declaration from [Records' doors](../../src/Daoris.Records/Doors.json)
-and select its permission cell in settings. Broadcast `act.record@1` the same way as a Work
-request. The kernel judges the caller. A session, including a helper, may query only the
-repository in its stamped `place`. The window may name any repository. The service validates
-the same schema offered to the agent. A bad query or a different repository gets a refusal.
+and select its permission cell in settings. The starter writer and reader have it.
+A session, including a helper, reads its own project according to the place stamped
+at launch. A role can consult the record without a repository. The window can
+select a project or read all ordinary tasks. The kernel judges the caller. The
+service validates the same schema offered to the agent.
 
 | Field | Selection |
 |---|---|
-| `repository` | Required logical repository name. |
-| `task` | Optional exact task id. Omit for the whole repository. |
+| `repository`, `workspace` | Optional project selection. Without a selection a session reads its own project. A window request without a repository reads ordinary tasks, optionally in one workspace. |
+| `task` | Optional exact task id. Omit for the whole selection. |
+| `about` | Match all the given words in an entry's title, request, note, files, draft or findings, ignoring case. Use the task id to read the surrounding events. |
 | `limit` | Optional page size from 1 through 64 entries. Defaults to 64. |
 | `cursor` | Omit initially. For each subsequent request, repeat the selection with the previous reply's cursor and a fresh request key. |
 | `from`, `until` | Optional ISO 8601 instants with an offset. Include `from` and exclude `until`. If both are present, the end must be later. |
-| `kind` | Omit for the whole history. `notes` includes steering and Delivery notes. `findings` includes review findings, failed or unrun checks and Delivery's reports. `requirements` selects the declared checks and their updates, `verdicts` the checks with a review, `landings` the landing attempts and proofs. |
+| `kind` | Omit for the whole history. `notes` includes steering and Delivery notes. `findings` includes review findings, failed or unrun checks and Delivery's reports. `requirements` selects the declared checks and their updates, `verdicts` the checks with a review, `landings` the landing attempts and proofs. `drafts` gives the successive hand-backs and readings. Check the subsequent changes before relying on an earlier pass. |
 
 The reply text is a JSON object. Its `entries` array follows admission order through the
 position before the **first** request. Each page gives a `start` cursor to read that page

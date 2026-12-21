@@ -53,16 +53,10 @@ public sealed partial class PluginService
             // The caller supplies arguments only. Resolve the program from the kernel's
             // sender stamp, including the helper's inherited role and place.
             var attrs = Attrs.None.With("role", role);
-            string repository = "";
-            foreach (var scope in scopes.V)
-            {
-                if (Scope.Of($"settings/{scope}.json") is not ({ } named, false)) throw new JsonException("Invalid place.");
-                var name = named.Name[(scope.IndexOf('/') + 1)..];
-                if (named == Scope.Repository(name)) attrs = attrs.With("repository", repository = name);
-                else if (named == Scope.Workspace(name)) attrs = attrs.With("workspace", name);
-                else if (named == Scope.Room(name)) attrs = attrs.With("room", name);
-                else throw new JsonException("Invalid scope.");
-            }
+            var place = Place.FromNames(scopes.V);
+            if (place.Repository is { } repo) attrs = attrs.With("repository", repo);
+            if (place.Workspace is { } workspace) attrs = attrs.With("workspace", workspace);
+            if (place.Room is { } room) attrs = attrs.With("room", room);
             var explained = await programs.RetryAsync(ConfigurationService.Explain, async () =>
             {
                 var answer = await Handle.CallAsync(new(ConfigurationService.Explain, session.V)
@@ -81,7 +75,7 @@ public sealed partial class PluginService
                 throw new JsonException("This tool is refused here.");
             var input = JsonElement.Parse(message.Body, new JsonDocumentOptions { AllowDuplicateProperties = false });
             door.ValidateInput(input);
-            var text = await RunProgramAsync(plugin, repository, read, input, ct);
+            var text = await RunProgramAsync(plugin, place.Repository ?? "", read, input, ct);
             reply = new(Done, message.Subject) { Text = text };
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }

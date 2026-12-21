@@ -414,10 +414,12 @@ The start's `avoid` names sessions in order; a session's maker is the family of 
 model it last ran. Take the first ready cast on none of their makers; failing that, the
 cast whose maker comes latest in that order, the first in cast order among equals, and
 record a fall-back. A session whose maker is unknown makes any reading a fall-back, since
-it cannot be shown avoided. Retry a proof vacancy under Work's deadline. Offer only `hand_back` to the
-proof reader. A [retrospective](49-layer-5.md#running-a-retrospective) also requires
-the role's `record` and `status` doors. Work lists these in `readerDoors` on the leased
-read-only start. A missing door or unavailable cast fails that attempt.
+it cannot be shown avoided. Retry a proof vacancy under Work's deadline. A reader
+needs `hand_back`. Work can also offer [project history](49-layer-5.md#reading-the-record)
+when the role has `record`. A [retrospective](49-layer-5.md#running-a-retrospective)
+requires both `record` and `status` in addition. Work lists its required and optional
+tools on the leased read-only start. A missing required tool or unavailable cast
+fails that attempt.
 Only a successful hand-back for the reader's current run and turn marks the act outcome.
 Work stops enforcing its deadline on that mark.
 The session close carries the reader's completion evidence from the same fold that

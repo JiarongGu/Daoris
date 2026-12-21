@@ -1,5 +1,6 @@
 import type { Row } from "../gen/views.ts";
 import type { Store } from "../core/store.ts";
+import { taskFilter } from "../core/navigation.ts";
 import { cast, label, say, ui } from "../core/translate.ts";
 import { Button } from "../atoms/button.tsx";
 import { Field } from "../atoms/field.tsx";
@@ -16,7 +17,7 @@ import { Impact } from "./dependencies.tsx";
 export function Board({ board, store }: { board: Row; store: Store }) {
   const { rows } = store.read(), { actions } = store;
   const filter = actions.draft("board");
-  const terms = filter.text.trim().toLowerCase().split(/\s+/);
+  const matches = filter.text.trim() && taskFilter(rows, filter.text);
   const items = new Map<string, { id: string; name: string; children: string[]; cells: React.ReactNode[] }>();
   function link(target: string) {
     if (target.startsWith("task/")) actions.edit("board", { text: "", key: target });
@@ -30,8 +31,7 @@ export function Board({ board, store }: { board: Row; store: Store }) {
     const children = row.children.filter(item);
     const holder = task.holder && rows.get(task.holder);
     const assigned = holder && cast(holder.evidence.resolved);
-    const words = [text, task.repository, task.workspace, task.role, task.branch, label(state), label(detail), assigned, holder && holder.text].join(" ").toLowerCase();
-    if (!children.length && !terms.every(term => words.includes(term))) return false;
+    if (!children.length && matches && !matches(row)) return false;
     const description = <Fold summary={<>
         {state && <Text tone="live">{say(state)}</Text>}
         {task.retrospective && <Text tone="strong">{say(task.retrospective)}</Text>}

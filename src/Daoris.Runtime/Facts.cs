@@ -36,6 +36,8 @@ public abstract record SessionFact(string Session)
         public string? Task { get; init; }
         public bool ReadOnly { get; init; }
         public ImmutableArray<string> ReaderDoors { get; init; } = [];
+        /// <summary>Doors a reader keeps where its role offers them, and goes on without where it does not.</summary>
+        public ImmutableArray<string> ReaderMay { get; init; } = [];
         /// <summary>The sessions whose makers a reader avoids, in order: the family of the model each last ran (D35).</summary>
         public ImmutableArray<string> Avoid { get; init; } = [];
     }

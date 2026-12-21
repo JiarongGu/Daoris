@@ -212,6 +212,7 @@ that is its instructions alone. The code is
 [`Starters.cs`](../../src/Daoris.Configuration/Starters.cs), taken in
 [`ConfigurationService.cs`](../../src/Daoris.Configuration/ConfigurationService.cs)'s prepare through the settings
 writer a write uses, and the preview shows the copied values with the machine file as their origin.
+The [starter writer and reader](67-recall.md) also receive the record tool for consulting earlier work.
 
 Why templates, not built-ins: a built-in is one fixed way for every repository, and a template is a start the person
 changes. Why taken by itself, not by a press: a fresh home takes a first task with nothing typed but the request (F).

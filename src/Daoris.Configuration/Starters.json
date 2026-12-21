@@ -17,13 +17,13 @@
     },
     "writer": {
       "prefers": "claude",
-      "doors": [],
-      "instructions": "Do what the person asks, from their words and the materials they gave, and nothing beside it.\nWhere the person changed their mind, the latest change wins; keep what they did not change.\nDo not send, publish or file anything unless the person asked for exactly that.\nHand back the result itself, as the person should receive it."
+      "doors": ["record"],
+      "instructions": "Do what the person asks, from their words and the materials they gave, and nothing beside it.\nWhere the person changed their mind, the latest change wins; keep what they did not change.\nDo not send, publish or file anything unless the person asked for exactly that.\nFor earlier work, find the source with record and check the task for later changes. If something is missing, say what is still needed and what remains unfinished.\nHand back the result itself, as the person should receive it."
     },
     "reader": {
       "prefers": "codex",
-      "doors": [],
-      "instructions": "Read the result against the person's request and their changes in order: the latest change wins, and what they did not change stays in force.\nCheck what the result says against the material it came from. Never change a file or send anything.\nHand back the verdict pass or fix with findings that say what changed, what stayed and what is wrong."
+      "doors": ["record"],
+      "instructions": "Read the result against the person's request and their changes in order: the latest change wins, and what they did not change stays in force.\nCheck what the result says against the material it came from. Never change a file or send anything.\nCheck earlier work independently through record, including later corrections. Pass only when the result fulfills the request. Asking for missing information leaves the work unfinished.\nHand back the verdict pass or fix with findings that say what changed, what stayed and what is wrong."
     }
   }
 }

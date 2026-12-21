@@ -27,6 +27,18 @@ export function readPosition(nav: SessionNavigation, view: {
   if (nav.seen < nav.position || nav.marked) return nav.position;
 }
 
+export function taskFilter(rows: Screen["rows"], query: string) {
+  const matches = matching(query);
+  return (row: Row) => {
+    const task = row.task;
+    if (!task) return matches(row.text, row.id);
+    const holder = task.holder ? rows.get(task.holder) : undefined;
+    return matches(row.text, row.id, task.repository, task.workspace, task.role, task.branch, label(row.state),
+      label(row.detail), holder && cast(holder.evidence.resolved), holder?.text, task.brief, task.result?.text,
+      ...task.notes.map(n => n.text), ...(task.materials ?? []).flatMap(m => [m.name, m.text]));
+  };
+}
+
 // Authored names have their own keys. A group called "active" must neither be
 // translated nor swallow the attention section. Keep record order inside a group.
 export function find(screen: Screen, query: string) {
@@ -63,7 +75,9 @@ export function find(screen: Screen, query: string) {
     if (matches(title, target)) links.push({ title, place, target });
   }
   if (terms) {
-    for (const row of rows.values()) if (row.kind === "task" && row.text) link(row.text, "home", row.id);
+    const matchesTask = taskFilter(rows, query);
+    for (const row of rows.values()) if (row.kind === "task" && row.text && matchesTask(row))
+      links.push({ title: [row.text, row.task?.workspace, row.task?.repository].filter(Boolean).join(" · "), place: "home", target: row.id });
     link(ui("views.home"), "home");
     link(ui("newSession"), "home", "brief");
     link(ui("tasks.new"), "home", "newTask");

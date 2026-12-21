@@ -37,8 +37,15 @@ public sealed record TaskHistory(long Seq, DateTimeOffset At, string Repository,
         "requirements" => Checks is not null,
         "verdicts" => Checks?.Any(c => c.Review is not null) == true || Draft?.Reader is not null,
         "landings" => Landing is not null,
+        "drafts" => Draft is not null,
         _ => false,
     };
+
+    // The project's words: what was asked, said, handed over and handed back. A session's private turns are never here.
+    public override bool Mentions(string word) => new[] { Title, Brief, Note?.Text, Draft?.Text, Draft?.Findings }
+        .Concat(Materials?.SelectMany(m => new[] { m.Name, m.Text }) ?? [])
+        .Concat(Note?.Materials?.SelectMany(m => new[] { m.Name, m.Text }) ?? [])
+        .Any(text => text?.Contains(word, StringComparison.OrdinalIgnoreCase) == true);
 
     public static Task<RecordService> OpenAsync(Handle handle, IStore record, TimeSpan lease, TimeProvider clock, CancellationToken until) =>
         RecordService.OpenAsync(handle, record, Watched, Project, lease, clock, until);
@@ -77,7 +84,7 @@ public sealed record TaskHistory(long Seq, DateTimeOffset At, string Repository,
             task.Landings != before?.Landings ? task.Landings.FirstOrDefault() : null,
             task.Delivery != before?.Delivery ? task.Delivery : null)
         {
-            Seat = seat, StepIn = StepIn.Read(message, before, note, task, seat),
+            Workspace = task.Workspace, Seat = seat, StepIn = StepIn.Read(message, before, note, task, seat),
             Brief = opened ? task.Brief : null, Materials = opened && !task.Materials.IsEmpty ? [.. task.Materials] : null,
             Role = opened ? task.Role : null, Parent = task.Parent,
             Retrospective = opened ? task.Retrospective : null,

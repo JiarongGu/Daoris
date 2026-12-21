@@ -18,6 +18,14 @@ public sealed record RecordQuery(string Repository,
     public string? Cursor { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? Limit { get; init; }
+    /// <summary>The project of work with no repository. Left out, a person reads all such work, a session its own place's.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Workspace { get; init; }
+    /// <summary>The project's own words, each of which an entry must carry: in its title, request, note, files or result.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? About { get; init; }
+
+    [JsonIgnore] internal string[] Words => About?.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries) ?? [];
 
     public static RecordQuery Read(JsonElement input)
     {
@@ -39,7 +47,7 @@ public sealed record RecordQuery(string Repository,
         if (from >= until) throw new JsonException("The start must precede the end.");
         return new(Word("repository") ?? "", Word("task"), from, until, Word("kind"))
         {
-            Cursor = Word("cursor"),
+            Cursor = Word("cursor"), Workspace = Word("workspace"), About = Word("about"),
             Limit = !input.TryGetProperty("limit", out var size) ? null :
                 size.TryGetInt32(out var limit) ? limit : throw new JsonException("Give a whole page size."),
         };
@@ -62,7 +70,14 @@ public sealed record RecordQuery(string Repository,
 /// the public account of an event, including which questions it can answer.</summary>
 public abstract record RecordEntry(long Seq, DateTimeOffset At, string Repository, string Task)
 {
+    /// <summary>The workspace the work is in, which keeps two projects without a repository apart.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Workspace { get; init; }
+
     public abstract bool Matches(string kind);
+
+    /// <summary>Whether the entry carries the word, in any case: the publisher says which of its texts are the project's.</summary>
+    public virtual bool Mentions(string word) => false;
 
     /// <summary>The seat and the cause of an entry that is a step-in, or null. The service counts these
     /// for the kind <c>stepIns</c> and never reads what the cause says.</summary>
@@ -130,6 +145,8 @@ public sealed partial class RecordService
             var apply = resume ? continuation!.Value.Apply : projection();
             continuation = null;
             var entries = new List<T>();
+            var words = query.Words;
+            var scoped = query.Workspace is not null || read.Sender!.Parent is not null;
             var now = clock.GetUtcNow();
             var renew = now + read.RenewAfter(now);
             // Bound both lock occupancy and the work between cursors, even
@@ -152,6 +169,7 @@ public sealed partial class RecordService
                     // A claim or opening before the interval can determine a later result.
                     // A person's message names the session. Only the projection knows which task it held.
                     if (apply(row) is not { } entry || pos <= after || entry.Repository != query.Repository ||
+                        scoped && query.Workspace != entry.Workspace || !words.All(entry.Mentions) ||
                         query.Task is not null && query.Task != entry.Task ||
                         entry.At < query.From || entry.At >= query.Until ||
                         query.Kind is not null && !entry.Matches(query.Kind)) continue;
@@ -178,6 +196,18 @@ public sealed partial class RecordService
         }
     }
 
+    static RecordQuery Within(Consumer sender, RecordQuery query)
+    {
+        if (sender.Parent is null) return query;
+        if (sender.Attrs["place"] is not Value.Texts scopes) throw new JsonException("Missing project.");
+        var place = Place.FromNames(scopes.V);
+        var repository = place.Repository ?? "";
+        if ((query.Repository.Length > 0 || query.Workspace is not null) && query.Repository != repository ||
+            query.Workspace is not null && query.Workspace != place.Workspace)
+            throw new JsonException("Read your own project's work.");
+        return query with { Repository = repository, Workspace = place.Workspace };
+    }
+
     public async Task RunAsync()
     {
         var handle = writes.Handle;
@@ -193,8 +223,7 @@ public sealed partial class RecordService
                     try
                     {
                         if (read.Group != Member.Name) throw new JsonException("Broadcast a record request.");
-                        var query = Parse(message.Body);
-                        Place.RequireRepository(read.Sender!, query.Repository);
+                        var query = Within(read.Sender!, Parse(message.Body));
                         reply = new(Done, message.Subject) { Text = await answer(query, read) };
                     }
                     catch (OperationCanceledException) when (read.Ended.IsCancellationRequested) { }

@@ -11,6 +11,10 @@ and a change to a program are all ordinary work.
 
 ## The order by goal
 
+**Eleventh, consult earlier work.** A [gallery volunteer](docs/rebuild/67-recall.md)
+needs details from an approved card. A new writer and a separate reader can find
+the source in the right project ([D52](docs/decisions/D52.md)).
+
 **Tenth, work from the originals.** A [club editor](docs/rebuild/66-materials.md) brings
 a tide table and a note. The team can share just the table with the station, replace
 the table and check the finished text against the current sources ([D51](docs/decisions/D51.md)).
@@ -75,6 +79,7 @@ previous run. A new design starts from the goals, with implementation choices ma
 | 8 | [Let the team take the first step](docs/rebuild/64-initiative.md) | Give the team the desired outcome. Leave the people, destinations, order and verification to the roles. Compare a draft, a publication and a request addressed directly to the site. | 1, 2, 3, 6, 10 |
 | 9 | [Give a new project a home](docs/rebuild/65-origin.md) | Start without a registered destination. Follow the first issue, a restart, an amendment to the same issue and a draft that needs no repository. | 1, 2, 3, 6, 7, 10, 11 |
 | 10 | [Work from the originals](docs/rebuild/66-materials.md) | Hand the station a table. Keep an editor's note with the club. Replace the table, restart and verify the source and text of the announcement. | 1, 3, 4, 6, 8, 10, 11 |
+| 11 | [Consult earlier work](docs/rebuild/67-recall.md) | Change a card, restart, switch makers and use the current wording for a new request. Distinguish a more recent card in another workspace. | 1, 3, 4, 5, 6, 10, 11 |
 
 The [meeting notice](docs/rebuild/63-across.md) brings the [route change](docs/rebuild/62-correction.md) and
 [repository delivery](docs/rebuild/55-own-work.md) into the same request.

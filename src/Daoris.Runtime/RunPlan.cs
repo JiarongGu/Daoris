@@ -63,7 +63,8 @@ public abstract record RunPlan
             if (!card.ReadOnly) harness = Harness.Restricted;
             // Only Work can start a leased reader. Intersect its list with the
             // role's offered doors. Proof readers need only the hand-back.
-            doors = doors.RemoveRange(doors.Keys.Where(name => name != Session.HandBack && !session.ReaderDoors.Contains(name)));
+            doors = doors.RemoveRange(doors.Keys.Where(name => name != Session.HandBack && !session.ReaderDoors.Contains(name)
+                && !session.ReaderMay.Contains(name)));
             if (summary is null && !doors.ContainsKey(Session.HandBack)) return new Failure("A reading needs hand_back.");
             if (summary is null && session.ReaderDoors.Any(name => !doors.ContainsKey(name)))
                 return new Failure("The role lacks a required reading door.");

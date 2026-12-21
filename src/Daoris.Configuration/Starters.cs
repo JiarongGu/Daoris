@@ -9,6 +9,7 @@ namespace Daoris.Configuration;
 static class Starters
 {
     static readonly JsonObject Templates = Embedded("Starters.json")["roles"]!.AsObject(), WorkDoors = Embedded("WorkDoors.json")["doors"]!.AsObject();
+    static readonly JsonObject RecordDoors = Embedded("RecordDoors.json")["doors"]!.AsObject();
 
     static JsonNode Embedded(string name)
     {
@@ -54,7 +55,7 @@ static class Starters
             foreach (var door in held)
             {
                 role["doors"]![door] = "allow";
-                if (!doors.ContainsKey(door)) doors[door] = WorkDoors[door]!.DeepClone();
+                if (!doors.ContainsKey(door)) doors[door] = (WorkDoors[door] ?? RecordDoors[door])!.DeepClone();
                 if (!refused.ContainsKey(door)) refused[door] = false;
             }
             role["instructions"] = template["instructions"]!.GetValue<string>();

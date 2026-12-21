@@ -36,11 +36,28 @@ public sealed record Place(string? Workspace = null, string? Repository = null, 
         return [.. files.Where(f => scopes.Contains(f.Scope)).OrderBy(f => scopes.IndexOf(f.Scope)).ThenBy(f => f.Grants)];
     }
 
+    public static Place FromNames(IEnumerable<string> names)
+    {
+        var place = new Place();
+        foreach (var name in names)
+        {
+            if (Scope.Of($"settings/{name}.json") is not ({ } scope, false)) throw new JsonException("Invalid place.");
+            var member = scope.Name[(name.IndexOf('/') + 1)..];
+            place = scope.Kind switch
+            {
+                ScopeKind.Repository => place with { Repository = member },
+                ScopeKind.Workspace => place with { Workspace = member },
+                ScopeKind.Room => place with { Room = member },
+                _ => throw new JsonException("Invalid scope."),
+            };
+        }
+        return place;
+    }
+
     public static void RequireRepository(Consumer sender, string repository)
     {
         if (sender.Parent is null) return;
-        // A place names repositories alone; work with no repository is a session's by its claim, which only Work knows.
-        if (repository.Length == 0) throw new JsonException("Work with no repository is reached only through its own claim.");
+        if (repository.Length == 0) throw new JsonException("Name your repository.");
         if (sender.Attrs["place"] is not Value.Texts scopes || !scopes.V.Contains(Scope.Repository(repository).Name))
             throw new JsonException("Use your own repository.");
     }

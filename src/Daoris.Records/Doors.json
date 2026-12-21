@@ -3,15 +3,17 @@
   "doors": {
     "record": {
       "kind": "act.record@1", "is": "tool",
-      "description": "Read task history in record order, of one repository's work or, with repository left out, of work with no repository. Narrow to a task, kind or interval. Times are ISO 8601 with offset, from inclusive and until exclusive. Read entries and repeat with the returned cursor while present, even on an empty page. Each page returns up to 64 entries. The kind stepIns lists each change a person's seat made to a task (the console or the window, never a session or a service), with its verb and its cause read from the board, and counts the page's entries by seat and by cause.",
+      "description": "Read the project's task history. Leave the project out for your own. Search using about (words in the title, brief, file, note, result or findings). Use kind drafts for successive results and verdicts. Follow a match by task without about or kind to check later changes, including a replacement after a pass. Read entries in order. Repeat the query with the returned cursor while present, even after an empty page. Up to 64 entries per page. Times are ISO 8601 with offset, from inclusive and until exclusive. The kind stepIns counts the person's interventions by seat and cause.",
       "input": {
         "type": "object", "additionalProperties": false,
         "properties": {
           "repository": { "type": "string", "minLength": 1 },
+          "workspace": { "type": "string", "minLength": 1 },
+          "about": { "type": "string", "minLength": 1 },
           "task": { "type": "string", "minLength": 1 },
           "limit": { "type": "integer", "minimum": 1, "maximum": 64 },
           "cursor": { "type": "string", "minLength": 1, "maxLength": 39 },
-          "kind": { "type": "string", "enum": ["notes", "findings", "requirements", "verdicts", "landings", "stepIns"] },
+          "kind": { "type": "string", "enum": ["notes", "findings", "requirements", "verdicts", "landings", "drafts", "stepIns"] },
           "from": { "type": "string" },
           "until": { "type": "string" }
         }

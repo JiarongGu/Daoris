@@ -204,7 +204,9 @@ permission system: Daoris sets no wall outside it (2026-12-19). Policy lives in 
 
 ## Store compatibility
 The record's version is `Version` in [`Store.cs`](../../src/Daoris.Kernel/Store.cs), moved here from note 46 on 2026-12-19
-and belongs to the record. Version 37 keeps the [original text](66-materials.md) supplied
+and belongs to the record. Version 38 records the tools available to a [reader](67-recall.md)
+when its role permits them, independently of the tools its job requires.
+Version 37 keeps the [original text](66-materials.md) supplied
 at opening and on a change of direction, including the selection sent with an assignment.
 Version 36 records a [request to create a project](65-origin.md)
 and its progress through local creation and registration before the first checkout.

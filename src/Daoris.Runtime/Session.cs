@@ -52,6 +52,7 @@ public sealed record Session(string Id)
     internal bool ReadOnly { get; private init; }
     internal ReaderCompletion? Reader { get; private init; }
     internal ImmutableArray<string> ReaderDoors { get; private init; } = [];
+    internal ImmutableArray<string> ReaderMay { get; private init; } = [];
     internal ImmutableArray<string> Avoid { get; private init; } = [];
     public Cast? Asked { get; init; }
     public LimitState Limits { get; init; } = new();
@@ -164,7 +165,7 @@ public sealed record Session(string Id)
         {
             Role = r.Role, Place = r.Place, Folder = r.Folder, Leased = r.Lease is not null, Asked = r.Asked, PendingBrief = r.Brief,
             Parent = r.Parent, RequestedAt = seq, Limits = new(r.OnLimit), ReadOnly = r.ReadOnly, Avoid = r.Avoid,
-            ReaderDoors = r.ReaderDoors, Lessons = r.Lessons,
+            ReaderDoors = r.ReaderDoors, ReaderMay = r.ReaderMay, Lessons = r.Lessons,
         },
         ({ } s, SessionFact.Requested { Parent: { } parent } r) =>
             s.Settled(parent.Act, new(s.NextNumber, Entry.ActResult, r.Session), ActEnd.Done, child: r.Session),

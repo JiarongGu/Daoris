@@ -7,6 +7,10 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- Find earlier work by the words in a request, a result or a file. In ordinary
+  projects, writers and readers with access to history can consult the original
+  work without asking for it again.
+
 - Attach text files to a request, change a file by name and see the versions in use.
   A colleague can receive just the sources they need. Save the result as a text file.
 
