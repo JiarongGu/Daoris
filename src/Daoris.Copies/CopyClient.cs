@@ -73,18 +73,21 @@ public sealed class CopyClient(Handle caller)
     public Task<CopyUsage> UsageAsync(DateTimeOffset by, CancellationToken until) =>
         Call<CopyUsage>(Request(CopiesService.Usage, "copies", new { }, null, by), until);
 
-    /// <summary>The same name and declaration find the same repository again, however much it holds by then.</summary>
-    public async Task<string> InitAsync(string repository, string declaration, DateTimeOffset by, CancellationToken until)
+    public static bool IsProjectName(string name) =>
+        name is not ("" or "." or "..") && name.IndexOfAny(['/', '\\', ':']) < 0 && !name.Any(char.IsControl);
+
+    /// <summary>Find or start the named repository in the requesting workspace.</summary>
+    public async Task<string> InitAsync(string workspace, string repository, string declaration, DateTimeOffset by, CancellationToken until)
     {
-        var answer = await caller.CallAsync(InitRequest(repository, declaration, by), cancel: until);
+        var answer = await caller.CallAsync(InitRequest(workspace, repository, declaration, by), cancel: until);
         answer.Attachment?.Dispose();
         if (answer.Reply?.Message is { Kind: CopiesService.Done, Text: { } folder }) return folder;
         until.ThrowIfCancellationRequested();
         throw new CopyRefusedException(answer.Reply?.Message.Text ?? answer.Reason ?? answer.Word ?? "Copies did not answer");
     }
 
-    public static Message InitRequest(string repository, string declaration, DateTimeOffset by) =>
-        new(CopiesService.Init, repository) { Request = true, Deadline = by, Body = declaration };
+    public static Message InitRequest(string workspace, string repository, string declaration, DateTimeOffset by) =>
+        new(CopiesService.Init, repository) { Request = true, Deadline = by, Text = workspace, Body = declaration };
 
     static Message Request(string kind, string subject, object body, string? key, DateTimeOffset by) => new(kind, subject)
     {

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Daoris.Configuration;
+using Daoris.Copies;
 using Daoris.Kernel;
 using Daoris.Delivery;
 using static Daoris.Runtime.Protocol.RuntimeProtocol;
@@ -54,7 +55,8 @@ public sealed partial class WorkService
             var projects = workspace is null ? null : Daoris.Configuration.Delegate.ProjectsTarget(workspace, role);
             var reaches = projects is not null && named.Contains(projects);
             var making = name is not null && repository is null;
-            if (making && !(create && reaches && Scope.IsName(name!))) throw Unregistered(name!, workspace, reaches, create);
+            if (making && !(create && reaches && Scope.IsName(name!) && CopyClient.IsProjectName(name!)))
+                throw Unregistered(name!, workspace, reaches, create);
             var to = To(role, workspace, name);
             var target = Daoris.Configuration.Delegate.Target(workspace, role, name)
                 ?? throw new Refusal($"No one can be handed work as {to}: a part names a role and a workspace's name, which holds no / or \\.", "delegates");

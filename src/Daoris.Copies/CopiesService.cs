@@ -129,7 +129,7 @@ public sealed partial class CopiesService
                         if (report.Pending is not null) cleanup = give.Id;
                     }
                     else if (message.Kind == Init)
-                        reply = new(Done, message.Subject) { Text = await projects.InitAsync(message.Subject, message.Body, ct) };
+                        reply = new(Done, message.Subject) { Text = await projects.InitAsync(message.Text, message.Subject, message.Body, ct) };
                     else if (message.Kind == Usage)
                     {
                         var usage = await UsageAsync(ct);

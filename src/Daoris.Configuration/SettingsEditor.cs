@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 namespace Daoris.Configuration;
 
 /// <summary>The part of a scope file Settings can replace. Keep the original sources on disk,
-/// including what outsideRules and plugin rules resolve against; the checkout (repositoryFolder) is a setting the person writes.</summary>
+/// including what outsideRules and plugin rules resolve against. Settings can edit repositoryFolder after registration.</summary>
 public static class SettingsEditor
 {
     static readonly JsonDocumentOptions strict = new() { AllowDuplicateProperties = false };
@@ -17,7 +17,7 @@ public static class SettingsEditor
 
     static IEnumerable<(JsonObject Parent, string? Plugin, string Key)> Sources(JsonObject root)
     {
-        // repositoryFolder is the person's to set (a registration); outsideRules stay read only, since they pull rules from outside Daoris's home.
+        // Keep outsideRules read only because they pull rules from outside the home.
         if (root.ContainsKey("outsideRules")) yield return (root, null, "outsideRules");
         if (root["plugins"] is JsonObject plugins)
             foreach (var (id, value) in plugins)

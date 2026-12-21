@@ -5,23 +5,26 @@ using Daoris.Hal.Protocol;
 namespace Daoris.Copies;
 
 /// <summary>A project's own lasting repository, outside the copies Copies takes back. Git alone records how far its
-/// making got: the same name and declaration continue or find it, and anything else already there is left alone.</summary>
+/// making got: the same workspace, name and declaration continue or find it, and anything else already there is left alone.</summary>
 sealed class Projects(Programs programs, RecordWrites writes, string root)
 {
     const string Declaration = "daoris.json", Main = "refs/heads/main";
 
-    public async Task<string> InitAsync(string name, string declaration, CancellationToken ct)
+    public async Task<string> InitAsync(string? workspace, string name, string declaration, CancellationToken ct)
     {
-        if (name is "" or "." or ".." || name.IndexOfAny(['/', '\\', ':']) >= 0 || name.Any(char.IsControl))
+        ArgumentException.ThrowIfNullOrEmpty(workspace);
+        if (!CopyClient.IsProjectName(name))
             throw new ArgumentException($"Expected a single repository name, not {name}");
         using (var parsed = JsonDocument.Parse(declaration))
             if (parsed.RootElement.ValueKind != JsonValueKind.Object) throw new ArgumentException("Expected daoris.json as a JSON object");
-        var folder = $"{root}/{name}";
+        // Workspace names are ordinal, even on a case-insensitive disk. Removing a registration leaves its history here.
+        var folder = $"{root}/{CopyFiles.Hash(workspace)}/{name}";
         var bytes = Encoding.UTF8.GetBytes(declaration);
         Programs.Check(await programs.Hal.CreateFolderAsync(folder, writes.Deadline, cancel: ct));
         using var files = await programs.OpenAsync(folder, ct, write: true);
         // Until its own .git exists, Git run in the folder would answer for a repository around it.
-        if (await files.StatAsync(".git") is not { } git)
+        var git = await files.StatAsync(".git");
+        if (git is null || git is { Folder: true, Link: false } && (await files.ListAsync(".git")).Count == 0)
         {
             await OnlyOursAsync(files, folder, bytes, ct);
             await programs.Git(folder, ct, "init", "--quiet", "-b", "main");

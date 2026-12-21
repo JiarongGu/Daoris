@@ -41,9 +41,10 @@ completion clears unread. Reading never resolves an ask. Ctrl+K finds sessions, 
 offered commands.
 
 **Home.** Outstanding decisions come first, earliest deadline first. Follow with a compact task tree across
+all work, Dependencies and the two status bar views, **Machine** and **Costs and limits**.
 Filter by title, repository, state, role or holder. Keep New session at hand.
 The [team can set up a local project](65-origin.md) when a request calls for one.
-(2026-12-19): the goals ask agents, not the person, to set a project up ([ROADMAP S6](../../ROADMAP.md#s6-the-door-for-a-wish)).
+This is why Home dropped its first-use checklist on 2026-12-19 ([ROADMAP S6](../../ROADMAP.md#s6-the-door-for-a-wish)).
 
 **Start.** For a task, give the request in words. For a direct session, choose a folder or registered
 repository, workspace or room, role, provider, model, effort

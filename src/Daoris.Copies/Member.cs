@@ -10,7 +10,7 @@ public sealed partial class CopiesService
     public const string Candidate = "copies.candidate@1", Inspect = "copies.inspect@1";
     public const string Browse = "copies.browse@1", Blob = "copies.blob@1";
     public const string Prepare = "copies.prepare@1", Landed = "copies.landed@1", Settled = "copies.settled@1";
-    /// <summary>Subject: a repository name. Body: the new repository's first daoris.json, as raw JSON text.
+    /// <summary>Subject: a repository name. Text: its workspace. Body: the new repository's first daoris.json, as raw JSON text.
     /// Done carries the repository's absolute folder as Text.</summary>
     public const string Init = "copies.init@1";
     const string Reserved = "copies.reserved@1", Held = "copies.held@1", Returning = "copies.returning@1",

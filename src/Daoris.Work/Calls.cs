@@ -26,7 +26,7 @@ public sealed partial class WorkService
         {
             CopiesService.Take => CopyClient.TakeRequest(new(task.Folder, Checkout(task), task.Branch, Detached: task.Retrospective is not null), by),
             CopiesService.Return => CopyClient.ReturnRequest(job.Copy!.Id, by),
-            CopiesService.Init => CopyClient.InitRequest(task.Repository, FirstDeclaration, by),
+            CopiesService.Init => CopyClient.InitRequest(task.Workspace!, task.Repository, FirstDeclaration, by),
             // Registered as a new file only: an empty hash replaces nothing, so a file already there is never overwritten.
             ConfigurationService.Write => new Message(call.Kind, task.Id)
             {

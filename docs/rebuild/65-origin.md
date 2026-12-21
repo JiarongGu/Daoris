@@ -72,7 +72,9 @@ Work checks the proposed assignments together and records each part, its start a
 lead's wait in the same commit. For a new repository it owes two things before the first
 checkout.
 
-1. Copies creates the repository under the local home's `projects/` directory. The first
+1. Copies creates the repository under the local home's `projects/` directory. A folder
+   keyed by the workspace name keeps histories apart, even on a disk that folds case.
+   Removing a registration leaves the publication in its original workspace. The first
    commit on `main` contains just the opening `daoris.json`. It asks for a reading by
    `reader` and selects [local delivery](49-layer-5.md#land-after-all-pass) with
    `{"land":"git:local","autoLand":true}`. After a pass, the checked version goes into
@@ -129,3 +131,8 @@ correction made three. We reopened the completed task, checked the actual text a
 verified ancestry across the amendment. No request to start the publication was sent
 again on that desktop. This was a console trial with configured roles. The outstanding
 [window run](../../ROADMAP.md) remains open.
+
+A later review found that removing a registration allowed the same name in a second
+workspace to pick up the first one's files. A Windows test reproduced this with
+`library` and `Library`. It now checks that the second publication starts empty and
+that the first one's history survives. The console trial above preceded this fix.
