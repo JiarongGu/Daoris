@@ -7,6 +7,16 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- Plain work runs through the real Host. The window's task form (or `open`) needs only the person's words: a title left
+  out is the first line, a role left out is `writer`, and empty fields are not sent. Copies now gives work without a
+  repository a room, a folder of its own with its identity recorded and no Git, deleted on return; before, the take
+  was refused and the task retried staffing for ever. The reader runs the role `reader`, not the writer's, so the
+  writer's instructions never reach it, and Runtime picks it from another maker in the role's casts. The task row
+  shows the result, its writer, reader, maker, model and verdict. A stop ends plain work and gives the room back. After
+  a restart a lost writer is started again and a lost reading re-seated, each at most twice and noted; before, the
+  writer's lease ended and the work stood still. The built-in `status` description no longer tells every agent to
+  commit.
+
 - Work needs no repository. A task opened without one is plain work: the request staffs it at once (no claim press)
   in a room of its own, the writer gets the person's words and materials as given with the redirections in order, and
   its hand_back result is the draft. Work then seats one reader, read-only and avoiding the writer's session, that sees

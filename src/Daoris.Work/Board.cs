@@ -25,6 +25,7 @@ public sealed record Draft(string Text, string Writer, int Changes)
     public string? Reader { get; internal init; }
     public string? Verdict { get; internal init; }
     public string? Findings { get; internal init; }
+    public Runtime.Protocol.ReaderCompletion? Ran { get; internal init; }
 }
 
 public sealed record BoardItem(string Repository, string Folder, string Branch, string Title, string Brief, string Role,
@@ -198,7 +199,8 @@ public sealed partial class Board
             // An accepted submission still owns the copy until Finished. Only an unsent
             // submission can be dropped here. A racing acceptance is settled by its reply.
             DeliveryService.Cancelled => change.Text == "unsent" ? Stopped(task) with { Status = "ready" } : task,
-            Released when task.Stopping && task.Status == "checking" => Stopped(task) with { Status = "ready" },
+            // A stop ends plain work outright, whether its writer or its reader was at work; resume starts it again.
+            Released when task.Stopping && (task.Status == "checking" || task.Plain) => Stopped(task) with { Holder = null, Status = "ready" },
             Released => task with { Holder = null, Status = task.WaitingFor.IsEmpty ? "ready" : "waiting",
                 // Its action keeps the reason out of the brief splits and analysis read; the next holder's start
                 // carries it within the notes bound, else only counts it.
@@ -219,7 +221,7 @@ public sealed partial class Board
         if (task.Stopping) return Stopped(task);
         var report = JsonSerializer.Deserialize<ReadReport>(change.Body, JsonSerializerOptions.Web)!;
         var verdict = DeliveryService.VerdictOf(report.Result);
-        var draft = task.Draft with { Reader = report.Session, Verdict = verdict?.Verdict, Findings = verdict?.Findings ?? report.Reason };
+        var draft = task.Draft with { Reader = report.Session, Ran = report.Reader, Verdict = verdict?.Verdict, Findings = verdict?.Findings ?? report.Reason };
         var passed = verdict?.Verdict == "pass";
         return task with { Draft = draft, Delivery = passed ? "done" : "person",
             Notes = passed ? task.Notes : task.Notes.Insert(0, new("service:work", verdict is { } fix

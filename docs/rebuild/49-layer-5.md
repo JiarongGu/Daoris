@@ -24,6 +24,29 @@ requirements and recent attributed notes. Page through [history](#reading-the-re
 admission order. Expand a check for its output or a
 reading for its verdict, findings, reader session and model.
 
+### Plain work
+
+The person's words and materials are enough. `open` with only a `brief` (from the window's task form with every other
+field empty, or from an agent) is plain work: no repository, registration, branch, commit or checks. A title left out is
+the brief's first line; a role left out is `writer`. Opening it is the request, so it staffs at once: Copies gives it a
+room (above), and the writer starts there with the brief as given and the person's redirections in order, told to hand
+back the result itself. Its `hand_back` text is the draft (`result` on the task's row).
+
+Work then seats one reader in the same room, read-only, under the role `reader`, avoiding the writer's session: Runtime
+takes the role's casts in order and picks the first of another maker, else discloses a fall-back. The reader is given
+the request, the changes in effect and the draft, never the writer's role instructions, notes or account of itself, and
+hands back `{"verdict": "pass"|"fix", "findings"}`. `writer` and `reader` are ordinary roles in the person's settings (a
+first-use home gets them as starters, the writer preferring Claude and the reader Codex, beside the project starters);
+a repository's roles (this one's `builder` and `reader`) apply only to work in that repository. A pass sets the outcome
+`done`, gives the room back and shows the text, its writer, the reader's session, maker, model and effort, and how many
+of the person's changes it answers. Anything else waits on the person with the findings or the reason it was not read.
+
+A redirect while the old draft is read stops that reader and restarts the writer with the change; only the verdict on the
+current claim counts, so a late verdict on the old draft passes nothing. A stop, while writing or reading, sets
+`stopped` and gives the room back; resume takes a new room. Runtime ends a leased session that was running when Daoris
+stopped, so after reopening Work starts a lost writer again in the same room with the same request, and seats a new
+reader for a lost reading, each at most twice and noted on the task; a further loss waits on the person with its reason.
+
 Every role is given `status` and `hand_back` before any settings file, as Configuration's
 [built-in doors](../../src/Daoris.Configuration/BuiltIn.json), so a writer can submit on a fresh
 home. A setting can refuse either (`"status": false`) or redeclare it
@@ -218,6 +241,7 @@ The ten requests take JSON bodies and answer `copies.done@1` with the result or
 
 | Request | Input | Result |
 |---|---|---|
+| `copies.take@1` from Work with an empty repository and branch | Task id | A [room](#plain-work): a folder of its own under `copies/`, its identity recorded, no Git. Returning it deletes that folder, bound to the identity |
 | `copies.take@1` | Main checkout in Hal's path form, task id, local source branch and optional `detached` | A locked worktree at the resolved tip, detached for reading or on a new `daoris/<task id>` branch for writing, or `daoris/<task id>.<n>` with the least free n from 2 when a branch holds that name or one under it |
 | `copies.candidate@1` | Main checkout, task id, task `branch` and destination `line` | Candidate commit and tree, destination head and the declaration read at that exact head, null when absent |
 | `copies.proof@1` | Same fields plus the full commit id on the named branch | A separate locked worktree detached at that commit. Returning it leaves the source branch alone |

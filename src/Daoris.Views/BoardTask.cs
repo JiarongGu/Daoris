@@ -68,6 +68,17 @@ public sealed record BoardPage(IReadOnlyList<BoardEvent> Entries, string Start, 
     }
 }
 
+/// <summary>Who read a result and what actually ran for them; a fall-back means no other maker was ready.</summary>
+public sealed record BoardReader(string Session, string? Provider, string? Model, string? Effort, string? Family, bool Fallback);
+
+/// <summary>Plain work's result as it came back: the text, its writer, how many of the person's changes it answered, and its reading.</summary>
+public sealed record BoardResult(string Text, string Writer, int Changes, BoardReader? Reader, Words? Verdict, string? Findings)
+{
+    internal static BoardResult Of(Draft d) => new(d.Text, $"session/{d.Writer}", d.Changes,
+        d.Reader is null ? null : new($"session/{d.Reader}", d.Ran?.Provider, d.Ran?.Model, d.Ran?.Effort, d.Ran?.Family, d.Ran?.Fallback ?? false),
+        d.Verdict is null ? null : new($"views.review.{d.Verdict}"), d.Findings);
+}
+
 public sealed record BoardTask(string Repository, string Role, string Brief, IReadOnlyList<BoardNote> Notes, Words? After,
     TaskPin? Pin, IReadOnlyList<BoardCheck>? Requirements, IReadOnlyList<BoardLanding>? Landings, Words? Retrospective)
 {
@@ -94,6 +105,7 @@ public sealed record BoardTask(string Repository, string Role, string Brief, IRe
     public required IReadOnlyList<string> Affected { get; init; }
     public required Words Coverage { get; init; }
     public string? CoverageFailure { get; init; }
+    public BoardResult? Result { get; init; }
 
     internal static BoardTask Of(BoardItem task, Words? after) =>
         new(task.Repository, task.Role, task.Brief, [.. task.Notes.Take(3).Select(BoardNote.Of)], after, task.Pin,
@@ -113,5 +125,6 @@ public sealed record BoardTask(string Repository, string Role, string Brief, IRe
             Affected = task.Affected,
             Coverage = MapRows.Status(task.Coverage.Analysed, task.Coverage.Failure),
             CoverageFailure = task.Coverage.Failure,
+            Result = task.Draft is { } draft ? BoardResult.Of(draft) : null,
         };
 }

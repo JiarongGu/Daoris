@@ -621,6 +621,7 @@ export interface BoardTask {
   proposal?: string;
   repository: string;
   requirements?: BoardCheck[];
+  result?: BoardResult;
   retrospective?: Words;
   retrospectives: string[];
   revision: number;
@@ -1042,6 +1043,15 @@ export interface BoardImpact {
   status: Words;
 }
 
+export interface BoardResult {
+  changes: number;
+  findings?: string;
+  reader?: BoardReader;
+  text: string;
+  verdict?: Words;
+  writer: string;
+}
+
 export interface Steer {
   action: string;
   count: number;
@@ -1217,6 +1227,15 @@ export interface ResetAccount {
   name?: string;
   turn: boolean;
   windows: (string | null)[];
+}
+
+export interface BoardReader {
+  effort?: string;
+  fallback: boolean;
+  family?: string;
+  model?: string;
+  provider?: string;
+  session: string;
 }
 
 export type ActEnd = "done" | "refused" | "cancelled";

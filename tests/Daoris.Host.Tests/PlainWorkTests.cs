@@ -1,0 +1,167 @@
+using System.Text;
+using Daoris.Configuration;
+using Daoris.Hal;
+using Daoris.Runtime;
+using Daoris.Runtime.Tests;
+using Daoris.Testing;
+using Xunit;
+
+namespace Daoris.Host.Tests;
+
+// One request in the person's words, through the Host's own window, Copies, Runtime and Work: no repository, role or title.
+// Two scripted makers stand in for the agents; everything between them is the product.
+public sealed partial class LifetimeTests
+{
+    const string Words = "帮我把这三条活动记录整理成一份周末读书会的通知。只给我看草稿。\n\n材料：\n1. 周六下午两点，一楼小厅。\n2. 搬到三楼阅览室。";
+    const string Change = "推迟半小时。改成两句话的群公告，别把内部记录写进去，也别发出去。";
+    const string Notice = "周六下午两点半，欢迎来三楼阅览室参加读书会。请带一本读过的书，或带一份手写摘录来分享。";
+    const string Pass = """{"verdict":"pass","findings":"时间、地点与改口一致，没有内部记录。"}""";
+
+    Scripted alpha = null!, beta = null!;
+
+    // The writer's maker is alpha; the person's settings name beta as the next cast, so a reader avoiding alpha gets beta.
+    async Task<HostWindow> TwoMakers(Task? readerStall = null)
+    {
+        var settings = home.Path / Scope.Machine.File(grants: false);
+        await files.WriteWholeAsync(settings, Encoding.UTF8.GetBytes("""
+            { "version": 1,
+              "defaults": { "cast": { "provider": "alpha", "next": [ { "provider": "beta" } ] } } }
+            """));
+        alpha = new("alpha", restrictable: true, model: "alpha-model") { HandBackText = () => Notice };
+        beta = new("beta", readerStall, restrictable: true, model: "beta-model") { HandBackText = () => Pass };
+        host = new(home, files, programs, load, [alpha, beta], policy, new(FakeClock.Lease, FakeClock.Lease, FakeClock.Lease), clock, FakeClock.Retry)
+            { Handed = new(new Dictionary<string, string> { ["PATH"] = "/tools", ["USERPROFILE"] = "/profile" }), OpenStore = path => new Record(this, path) };
+        return await Open();
+    }
+
+    static string Said(Scripted driver) => string.Join("\n", driver.Turns.Select(t => t.Input.Text));
+
+    [Fact]
+    public async Task Plain_words_from_the_window_reach_a_writer_and_a_reader_of_another_maker_and_the_checked_result_comes_back()
+    {
+        var window = await TwoMakers();
+        var opened = await Press(window, "home", "open", new { brief = Words });
+        Assert.True(opened.Refusal is null, opened.Refusal?.Text);
+        var row = "task/" + opened.TaskId;
+        var done = await Observe(window, rows => rows.SingleOrDefault(r => r.Id == row && r.Task?.Outcome?.Key == "views.record.done"));
+        var task = done.Task!;
+        Assert.Equal(Words, task.Brief);
+        Assert.Equal("", task.Repository);
+        var result = task.Result!;
+        Assert.Equal((Notice, "views.review.pass", 0), (result.Text, result.Verdict?.Key, result.Changes));
+        Assert.StartsWith("session/", result.Writer);
+        Assert.Equal(("beta", "beta-model", false), (result.Reader!.Provider, result.Reader.Model, result.Reader.Fallback));
+
+        var writer = Assert.Single(alpha.Starts);
+        var reader = Assert.Single(beta.Starts);
+        Assert.Contains(Words, Said(alpha));
+        Assert.DoesNotContain("commit", Said(alpha), StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("commit", string.Join("\n", writer.Doors.Values.Select(d => d.Description)), StringComparison.OrdinalIgnoreCase);
+        Assert.True(reader.ReadOnly);
+        Assert.Contains(Notice, Said(beta));
+        Assert.Contains(Words, Said(beta));
+        // Its history reads from the window without a repository: the words, the draft handed to the reader, the verdict.
+        // The room was given back: nothing is left under the managed copies.
+        await Written("copies.removed@1");
+        var returned = await Shown(window, row, t => t.Outcome?.Key == "views.record.done" && !t.Steering.Any());
+        var read = await Press(window, row, "record", new { limit = 64 }, version: returned.Task!.Revision);
+        Assert.True(read.Refusal is null, read.Refusal?.Words.Key + " " + read.Refusal?.Text);
+        Assert.Contains(read.History!.Entries, e => e.Outcome?.Key == "views.record.done");
+    }
+
+    Task<Views.Row> Shown(HostWindow window, string row, Func<Views.BoardTask, bool> seen) =>
+        Observe(window, rows => rows.SingleOrDefault(r => r.Id == row && r.Task is { } t && seen(t)));
+
+    [Fact]
+    public async Task A_change_while_the_old_draft_is_read_restarts_the_writer_and_survives_quitting_twice_without_repeating_work()
+    {
+        const string Old = "周六下午两点，三楼阅览室。";
+        var reading = new TaskCompletionSource();
+        var window = await TwoMakers(reading.Task);
+        alpha.HandBackText = () => alpha.Turns.Count > 1 ? Notice : Old;
+        var row = "task/" + (await Press(window, "home", "open", new { brief = Words })).TaskId;
+        var checking = await Shown(window, row, t => t.Result is { Text: Old, Reader: null });
+        await Until(window, () => beta.Turns.Count == 1);
+
+        // The person changes their mind while another maker reads the old draft.
+        Assert.Null((await Press(window, row, "redirect", new { text = Change }, version: checking.Task!.Revision)).Refusal);
+        await Until(window, () => beta.Turns.First().Token.IsCancellationRequested);
+        await Until(window, () => alpha.Turns.Count == 2);
+        Assert.Contains(Change, alpha.Turns.Last().Input.Text);
+        Assert.Contains(Words, alpha.Turns.Last().Input.Text);
+        await Shown(window, row, t => t.Result is { Text: Notice, Changes: 1 });
+        await Until(window, () => beta.Turns.Count == 2);
+        Assert.Contains(Change, beta.Turns.Last().Input.Text);
+        Assert.DoesNotContain(Old, beta.Turns.Last().Input.Text);
+
+        // Quit while the new draft is being read; the reading continues after reopening, once.
+        await Quit();
+        window = await Open();
+        reading.SetResult();
+        var done = await Shown(window, row, t => t.Outcome?.Key == "views.record.done");
+        Assert.Equal((Notice, 1, "views.review.pass"), (done.Task!.Result!.Text, done.Task.Result.Changes, done.Task.Result.Verdict?.Key));
+        Assert.Equal("beta", done.Task.Result.Reader!.Provider);
+        var (writers, readers) = (alpha.Starts.Count, beta.Starts.Count);
+        await Quit();
+        window = await Open();
+        await Shown(window, row, t => t.Outcome?.Key == "views.record.done");
+        Assert.Equal((writers, readers), (alpha.Starts.Count, beta.Starts.Count));
+    }
+
+    [Fact]
+    public async Task Stop_while_writing_stays_stopped_gives_the_room_back_and_starts_nothing_after_reopening()
+    {
+        var writing = new TaskCompletionSource();
+        var window = await TwoMakers();
+        alpha = new("alpha", writing.Task, restrictable: true, model: "alpha-model") { HandBackText = () => Notice };
+        host = new(home, files, programs, load, [alpha, beta], policy, new(FakeClock.Lease, FakeClock.Lease, FakeClock.Lease), clock, FakeClock.Retry)
+            { Handed = new(new Dictionary<string, string> { ["PATH"] = "/tools", ["USERPROFILE"] = "/profile" }), OpenStore = path => new Record(this, path) };
+        await Quit();
+        window = await Open();
+        var row = "task/" + (await Press(window, "home", "open", new { brief = Words })).TaskId;
+        await Until(window, () => alpha.Turns.Count == 1);
+        var working = await Shown(window, row, t => t.Holder is not null);
+        Assert.True((await Press(window, row, "stop", version: working.Task!.Revision)).Refusal is null);
+        await Shown(window, row, t => t.Outcome?.Key == "views.record.stopped");
+        await Written("copies.removed@1");
+        writing.SetResult();
+        await Quit();
+        window = await Open();
+        var stopped = await Shown(window, row, t => t.Outcome?.Key == "views.record.stopped");
+        Assert.Null(stopped.Task!.Result);
+        Assert.Equal((1, 0), (alpha.Starts.Count, beta.Starts.Count));
+    }
+
+    [Fact]
+    public async Task Quitting_while_the_writer_works_starts_it_again_after_reopening_and_the_reader_never_gets_the_writer_s_instructions()
+    {
+        const string Private = "Keep your working notes in notes.md and judge your own draft before handing back.";
+        var writing = new TaskCompletionSource();
+        await TwoMakers();
+        await Quit();
+        var settings = home.Path / Scope.Machine.File(grants: false);
+        await files.WriteWholeAsync(settings, Encoding.UTF8.GetBytes($$"""
+            { "version": 1,
+              "defaults": { "cast": { "provider": "alpha", "next": [ { "provider": "beta" } ] } },
+              "roles": { "writer": { "instructions": "{{Private}}" } } }
+            """));
+        alpha = new("alpha", writing.Task, restrictable: true, model: "alpha-model") { HandBackText = () => Notice };
+        host = new(home, files, programs, load, [alpha, beta], policy, new(FakeClock.Lease, FakeClock.Lease, FakeClock.Lease), clock, FakeClock.Retry)
+            { Handed = new(new Dictionary<string, string> { ["PATH"] = "/tools", ["USERPROFILE"] = "/profile" }), OpenStore = path => new Record(this, path) };
+        var window = await Open();
+        var row = "task/" + (await Press(window, "home", "open", new { brief = Words })).TaskId;
+        await Until(window, () => alpha.Turns.Count == 1);
+        await Quit();
+        window = await Open();
+        writing.SetResult();
+        var done = await Shown(window, row, t => t.Outcome?.Key == "views.record.done");
+        Assert.Equal((Notice, "beta"), (done.Task!.Result!.Text, done.Task.Result.Reader!.Provider));
+        Assert.Equal(2, alpha.Starts.Count);
+        Assert.Contains(alpha.Starts, s => s.Plain?.Contains(Private) == true || s.Window.Any(e => e.Text.Contains(Private)));
+        var reader = Assert.Single(beta.Starts);
+        Assert.DoesNotContain(Private, (reader.Plain ?? "") + string.Join("\n", reader.Window.Select(e => e.Text)) + Said(beta));
+    }
+
+    // Each driver step is followed by a fact the window shows, so a predicate on the drivers is read at each change.
+    Task Until(HostWindow window, Func<bool> seen) => Observe(window, rows => seen() ? rows : null);
+}

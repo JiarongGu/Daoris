@@ -37,7 +37,7 @@ public sealed record RecordQuery(string Repository,
         var from = Time("from");
         var until = Time("until");
         if (from >= until) throw new JsonException("The start must precede the end.");
-        return new(Word("repository")!, Word("task"), from, until, Word("kind"))
+        return new(Word("repository") ?? "", Word("task"), from, until, Word("kind"))
         {
             Cursor = Word("cursor"),
             Limit = !input.TryGetProperty("limit", out var size) ? null :

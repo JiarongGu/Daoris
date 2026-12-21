@@ -28,12 +28,12 @@ public sealed class StarterTests
         var told = await rig.Told();
         Assert.Equal(Changed, told.Kind);
         var cause = JsonNode.Parse(told.Body)!["cause"]!;
-        Assert.Equal(["lead", "builder", "reviewer"], cause["templates"]!.AsArray().Select(n => n!.GetValue<string>()));
+        Assert.Equal(["lead", "builder", "reviewer", "writer", "reader"], cause["templates"]!.AsArray().Select(n => n!.GetValue<string>()));
         Assert.Equal(Machine, cause["file"]!.GetValue<string>());
         Assert.Equal("s", cause["session"]!.GetValue<string>());   // the session that needed the role, whose task's notes say so
         var file = JsonNode.Parse((await OnDisk(rig, Machine))!)!;
         var roles = file["roles"]!.AsObject();
-        Assert.Equal(["builder", "lead", "reviewer"], roles.Select(r => r.Key).Order());
+        Assert.Equal(["builder", "lead", "reader", "reviewer", "writer"], roles.Select(r => r.Key).Order());
         Assert.Equal("codex", roles["reviewer"]!["cast"]!["provider"]!.GetValue<string>());
         Assert.Equal("x1", roles["reviewer"]!["cast"]!["account"]!.GetValue<string>());
         Assert.All(roles, r => Assert.False(string.IsNullOrWhiteSpace(r.Value!["instructions"]!.GetValue<string>())));
@@ -103,7 +103,7 @@ public sealed class StarterTests
     {
         await using var rig = await Rig.Open(await Rig.Holding([(Machine, Encoding.UTF8.GetBytes(TwoMakers))]), accounts: new SignedOut("c1", "x1"));
         await rig.Served(Prepare, Builder);
-        Assert.Equal(["lead", "builder", "reviewer"], JsonNode.Parse((await rig.Told()).Body)!["cause"]!["unfilled"]!.AsArray().Select(n => n!.GetValue<string>()));
+        Assert.Equal(["lead", "builder", "reviewer", "writer", "reader"], JsonNode.Parse((await rig.Told()).Body)!["cause"]!["unfilled"]!.AsArray().Select(n => n!.GetValue<string>()));
         Assert.Equal(TwoMakers, await OnDisk(rig, Machine));
     }
 
@@ -132,7 +132,7 @@ public sealed class StarterTests
         Assert.Equal("write", kept["cause"]!["is"]!.GetValue<string>());
         var starter = JsonNode.Parse((await rig.Told()).Body)!;
         Assert.Equal("starter", starter["cause"]!["is"]!.GetValue<string>());
-        Assert.Equal(["lead", "builder", "reviewer"], starter["cause"]!["templates"]!.AsArray().Select(n => n!.GetValue<string>()));
+        Assert.Equal(["lead", "builder", "reviewer", "writer", "reader"], starter["cause"]!["templates"]!.AsArray().Select(n => n!.GetValue<string>()));
         Assert.Empty(starter["changed"]!.AsObject());
     }
 
@@ -157,7 +157,7 @@ public sealed class StarterTests
         var cause = JsonNode.Parse(told.Body)!["cause"]!;
         Assert.Equal("starter", cause["is"]!.GetValue<string>());
         Assert.Empty(cause["templates"]!.AsArray());
-        Assert.Equal(["lead", "builder", "reviewer"], cause["unfilled"]!.AsArray().Select(n => n!.GetValue<string>()));
+        Assert.Equal(["lead", "builder", "reviewer", "writer", "reader"], cause["unfilled"]!.AsArray().Select(n => n!.GetValue<string>()));
         Assert.Contains("no ready account", cause["reason"]!.GetValue<string>());
         await rig.Served(Prepare, "session=t attempt=1 role=builder");
         await rig.Edit(Machine, signedOut.Replace("\"enabled\":false", "\"enabled\":true"));
@@ -213,7 +213,7 @@ public sealed class StarterTests
         await rig.Served(Prepare, Builder);
         var cause = JsonNode.Parse((await rig.Told()).Body)!["cause"]!;
         Assert.Equal("starter", cause["is"]!.GetValue<string>());
-        Assert.Equal(["lead", "builder", "reviewer"], cause["unfilled"]!.AsArray().Select(n => n!.GetValue<string>()));
+        Assert.Equal(["lead", "builder", "reviewer", "writer", "reader"], cause["unfilled"]!.AsArray().Select(n => n!.GetValue<string>()));
         Assert.Null(await OnDisk(rig, Machine));
     }
 

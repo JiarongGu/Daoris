@@ -204,6 +204,12 @@ public sealed partial class CopiesService
         if (read.Sender?.Ended is not null) throw new CopyRefusedException("The copy's holder has ended.");
         var message = read.Message.Message;
         var ask = JsonSerializer.Deserialize<Request>(message.Body, Wire);
+        var work = read.Sender is { Parent: null } sender && sender.Attrs["service"] is Value.Text("work");
+        if (message.Kind == Take && work && ask is { Repository.Length: 0, Branch.Length: 0, Commit: null, Task.Length: > 0 })
+        {
+            await CreateRoomAsync(read, ask, ct);
+            return;
+        }
         if (ask is not { Repository.Length: > 0, Task.Length: > 0, Branch.Length: > 0 } ||
             (message.Kind == Proof ? ask.Commit is null : ask.Commit is not null))
             throw new ArgumentException("Name a repository, task, branch and, for a proof, commit");
@@ -221,7 +227,7 @@ public sealed partial class CopiesService
             state = state with { Identity = identity };
             await RecordAsync(Reserved, state);
             var carried = await trees.PrepareAsync(copy, identity, ct);
-            var task = message.Kind == Take && read.Sender is { Parent: null } sender && sender.Attrs["service"] is Value.Text("work");
+            var task = message.Kind == Take && work;
             // Only a task's copy keeps its writer's ignored files, so only it needs the record of what was brought.
             if (task) state = state with { Brought = await CheckoutFiles.BroughtAsync(programs, copy, carried, ct) };
             await CheckBudgetAsync(ct);
@@ -235,6 +241,56 @@ public sealed partial class CopiesService
         {
             await CleanupAsync(id);
             throw;
+        }
+    }
+
+    // A room is a folder of its own for work with no repository: no branch, commit or save. Its result travels in the
+    // record, so returning it deletes the folder; the identity recorded at creation binds every step to that folder.
+    async Task CreateRoomAsync(Read read, Request ask, CancellationToken ct)
+    {
+        await CheckBudgetAsync(ct);
+        var began = writes.Clock.GetTimestamp();
+        var id = Guid.NewGuid().ToString("N");
+        var room = new CopyLease(id, "", ask.Task, $"{root}/{id}", null, "", "");
+        var state = new Occupant(room);
+        await RecordAsync(Reserved, state);
+        try
+        {
+            Programs.Check(await programs.Hal.CreateFolderAsync(room.Path, writes.Deadline, cancel: ct));
+            using (var files = await programs.OpenAsync(room.Path, ct))
+                state = state with { Identity = (await files.StatAsync(""))?.Identity ?? throw new IOException($"No folder at {room.Path}") };
+            ct.ThrowIfCancellationRequested();
+            await RecordAsync(Held, state with { Creation = writes.Clock.GetElapsedTime(began), TaskOwned = true }, read);
+        }
+        catch
+        {
+            await CleanupAsync(id);
+            throw;
+        }
+    }
+
+    async Task CleanupRoomAsync(string kind, Occupant state, CopyReturn result, CancellationToken ct)
+    {
+        var room = state.Copy;
+        var trash = Worktrees.Trash(room);
+        try
+        {
+            if (kind != Deleting && await trees.PresentAsync(room.Path, ct))
+            {
+                using (var files = await programs.OpenAsync(room.Path, ct))
+                    if ((await files.StatAsync(""))?.Identity is not { } identity || identity != state.Identity)
+                        throw new IOException($"A different folder is at {room.Path}");
+                Programs.Check(await programs.Hal.MoveAsync(room.Path, trash, writes.Deadline, cancel: ct));
+                await RecordAsync(Deleting, state);
+                kind = Deleting;
+            }
+            if (await trees.PresentAsync(trash, ct))
+                Programs.Check(await programs.Hal.DeleteAsync(trash, writes.Deadline, recursive: true, cancel: ct, identity: state.Identity));
+            await RecordAsync(Removed, state with { Return = result with { Pending = null } });
+        }
+        catch (Exception failure)
+        {
+            await RecordAsync(kind, state with { Return = result with { Pending = failure.Message } });
         }
     }
 
@@ -255,6 +311,11 @@ public sealed partial class CopiesService
         var (kind, state) = occupants[id];
         var copy = state.Copy;
         var result = state.Return ?? new CopyReturn(id, null, []);
+        if (copy.Repository.Length == 0)
+        {
+            await CleanupRoomAsync(kind, state, result, ct);
+            return;
+        }
         var trash = Worktrees.Trash(copy);
         try
         {

@@ -16,14 +16,17 @@ export function taskActions(actions: Actions) {
     const draft = actions.draft("home"), filter = actions.draft("board");
     // The folder and the branch are the repository's registration, which Work reads itself.
     const { title, text: brief, role, repository, workspace } = draft;
-    const payload = { title, brief, role, repository, workspace: workspace || undefined };
+    // Only the words are needed: a field left empty is left out, and without a repository the work starts itself.
+    const given = (value?: string) => value?.trim() || undefined;
+    const payload = { title: given(title), brief, role: given(role), repository: given(repository), workspace: given(workspace) };
+    const plain = !payload.repository;
     return actions.run("home", version, "open", payload, (reply, navigate) => {
       if (!reply.taskId) return;
       const row = "task/" + reply.taskId;
       if (navigate && filter === actions.draft("board")) actions.edit("board", { text: "", key: row });
       if (draft === actions.draft("home")) actions.edit("home", { title: "", text: "" });
       // The watch may already have offered a manual claim, even one awaiting only its session row.
-      if (staff && !actions.operation(row, "claim")) void run(row, version, "claim", {}, undefined, navigate);
+      if (staff && !plain && !actions.operation(row, "claim")) void run(row, version, "claim", {}, undefined, navigate);
     }, "independent", { navigate: true });
   }
 
@@ -47,7 +50,7 @@ export function taskActions(actions: Actions) {
       continue: records.get(row.id)?.cursor, refresh: undefined }[move ?? "open"];
     if (move && move !== "refresh" && !cursor) return;
     const place = cursor ? bookmark : undefined;
-    return actions.run(row.id, place?.revision ?? revision, "record", { repository, cursor, limit: place?.limit }, reply => {
+    return actions.run(row.id, place?.revision ?? revision, "record", { repository: repository || undefined, cursor, limit: place?.limit }, reply => {
       if (reply.history) records.set(row.id, reply.history);
     }, "independent");
   }

@@ -856,6 +856,19 @@ public sealed class BoardTests : IAsyncLifetime
         }) });
     }
 
+    // Project work keeps the person's change all the way to its check: the reviewer reads what the writer was asked.
+    [Fact]
+    public async Task A_project_redirect_reaches_the_submission_the_checks_read()
+    {
+        var task = await Open();
+        await Ask("redirect", new { task, text = "only the second paragraph" }, seat: "desktop");
+        const string Changed = Brief + "\n\n[person]\nonly the second paragraph";
+        var holder = await Staff(task, "used", brief: Changed);
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
+        var submission = JsonElement.Parse((await Accept(task)).Body);
+        Assert.Equal(Changed, submission.GetProperty("brief").GetString());
+    }
+
     [Fact]
     public async Task A_note_naming_another_repository_does_not_widen_the_affected_repositories()
     {

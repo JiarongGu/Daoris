@@ -25,7 +25,7 @@ public sealed partial class WorkService
         internal readonly CancellationTokenSource Stop = new();
         internal readonly CancellationTokenSource HandedBack = new();
         internal bool Returned => HandedBack.IsCancellationRequested;
-        internal readonly TaskCompletionSource<ReadReport> End = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal TaskCompletionSource<ReadReport> End { get; private set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal int Starts, Stops;
         internal bool Sent;
         internal string? Session;
@@ -33,8 +33,20 @@ public sealed partial class WorkService
 
         string? failure;
 
+        // A start retried after its reader was lost waits for a new session and its own end.
+        internal void Restart()
+        {
+            Starts++;
+            Sent = false;
+            Session = null;
+            failure = null;
+            if (End.Task.IsCompleted) End = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+
         internal void Observe(SessionFact fact)
         {
+            // A reader lost to a restart can still report; only the current reader's facts end this reading.
+            if (fact is not SessionFact.Requested && fact.Session != Session) return;
             switch (fact)
             {
                 case SessionFact.Requested start:
@@ -91,7 +103,11 @@ public sealed partial class WorkService
             case ReadRetry:
                 if (replay && readings.TryGetValue(m.Text!, out var retry))
                 {
-                    if (m.Body == Start) { retry.Starts++; retry.Sent = false; }
+                    if (m.Body == Start)
+                    {
+                        if (retry.Session is { } lost) sessions.Remove(lost);
+                        retry.Restart();
+                    }
                     else retry.Stops++;
                 }
                 return true;
@@ -125,12 +141,13 @@ public sealed partial class WorkService
             + "\nCall hand_back with result set to JSON text containing verdict (\"pass\" or \"fix\") and findings"
             + " (a string, required and nonblank for a fix). Do not change files and send nothing outside this room."
             + "\n\nRequest:\n" + StartBrief(task) + "\n\nResult:\n" + task.Draft!.Text;
-        var seat = readings[copy.Id] = new(task, task.Claim, new(new("plain", null, 0, task.Role), copy, brief,
+        var seat = readings[copy.Id] = new(task, task.Claim, new(new("plain", null, 0, ReaderRole), copy, brief,
             [task.Draft.Writer], writes.Clock.GetUtcNow() + ReaderTime), task.Draft.Writer);
         if (!replay) pending.Add(ReadAsync(seat));
     }
 
     static readonly TimeSpan ReaderTime = TimeSpan.FromHours(1);
+    const int LostReaders = 2;
 
     async Task ReadAsync(Reading seat)
     {
@@ -141,6 +158,8 @@ public sealed partial class WorkService
         using var until = CancellationTokenSource.CreateLinkedTokenSource(seat.Stop.Token, expiry.Token, closing.Token);
         var ct = until.Token;
         var session = seat.Session;
+        // A reader requested before this start of Work did not survive the restart with its folder lease.
+        var inherited = session is not null;
         var reason = "The reader did not hand back a verdict.";
         var start = Attrs.None.With("role", request.Check.Role!).With("folder", request.Copy.Path).With("lease", seat.Id)
             .With("readOnly", "true").With("onLimit", Value.List(["stop"]));
@@ -174,6 +193,15 @@ public sealed partial class WorkService
                     Expired: expiry.IsCancellationRequested);
         }
         if (report.Session != (session ?? "") || session == seat.Builder) report = new(session ?? "", null, "Wrong reader session.");
+        // Plain work seats one new reader for a reader lost to a restart; a second loss goes to the person with its reason.
+        if (task.Plain && inherited && DeliveryService.VerdictOf(report.Result) is null && !seat.Stop.IsCancellationRequested &&
+            !closing.IsCancellationRequested && seat.Starts < LostReaders)
+        {
+            await Publish(ReadRetry, Start);
+            seat.Restart();
+            await ReadAsync(seat);
+            return;
+        }
         await Publish(DeliveryService.ReadBack, JsonSerializer.Serialize(report, Wire));
 
         Task Publish(string kind, string body) => writes.RetryAsync(() => Handle.SendAdmittedAsync(

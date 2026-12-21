@@ -13,8 +13,7 @@ public sealed partial class WorkService
         internal readonly string Root = root;
         internal string? Task;
         internal long? Deferred;
-        internal bool Successful;
-        internal string? Result;
+        internal SessionFact.Closed? Close;
         internal Retrospective? Review;
         internal long? End;
     }
@@ -68,8 +67,7 @@ public sealed partial class WorkService
         if (family.Root == fact.Session)
         {
             if (family.End is not null || fact is not (SessionFact.Closed or SessionFact.Became { State: SessionState.Stopped })) return null;
-            family.Successful = fact is SessionFact.Closed { Failed: null };
-            family.Result = (fact as SessionFact.Closed)?.Result;
+            family.Close = fact as SessionFact.Closed;
             if (family.Review is { } review && fact is SessionFact.Closed { Failed: null } closed)
                 review.Proposal = closed.Result;
             family.End = pos;
@@ -96,16 +94,25 @@ public sealed partial class WorkService
         if (writers.TryGetValue(id, out var family))
         {
             if (family.End is null) return;
-            // The holder's successful close is its hand_back, and that alone submits.
+            // Only the holder's successful hand_back supplies a result.
             if (task.Holder == family.Root)
             {
                 if (task.Status == "abandoned") await RecordAsync(new(Returning, id) { Body = task.Status });
                 else if (task.Stopping) await RecordAsync(new(Released, id));
-                else if (!family.Successful) await RecordAsync(new(Released, id) { Text = Unsubmitted });
+                else if (family.Close is not { Failed: null } closed)
+                {
+                    if (task.Plain && Lost(family) && task.Notes.Count(n => n.Text == LostWriter) < LostWriters)
+                        await CommitAsync([new(Noted, id) { Body = JsonSerializer.Serialize(new Note("service:work", LostWriter), Wire) },
+                            new(Staffing, id) { Re = task.Claim, Text = "resume" }]);
+                    else await RecordAsync(new(Released, id)
+                    {
+                        Text = task.Plain ? family.Close?.Failed ?? "The agent stopped before returning a result." : Unsubmitted,
+                    });
+                }
                 else if (Unready(task, family) is { } why) await RecordAsync(new(Released, id) { Text = why });
-                else if (task.Plain) await RecordAsync(string.IsNullOrWhiteSpace(family.Result)
+                else if (task.Plain) await RecordAsync(string.IsNullOrWhiteSpace(closed.Result)
                     ? new(Released, id) { Text = "The writer called hand_back without a result, so nothing was read. Staff it again." }
-                    : CheckingTask(task, family.Root) with { Text = family.Result });
+                    : CheckingTask(task, family.Root) with { Text = closed.Result });
                 else if (task.Retrospective is null) await RecordAsync(CheckingTask(WithDependencies(task), family.Root));
                 else await HandOffAsync(task, family.Review!.Proposal!);
                 task = board.Find(id)!;
@@ -122,14 +129,24 @@ public sealed partial class WorkService
                 "landed" when task.Landings.FirstOrDefault()?.State == "landed" => new(Returning, id) { Body = "done" },
                 "readyToLand" or "person" => new(Changed, id) { Body = decision },
                 "done" when task.Plain => new(Returning, id) { Body = "done" },
+                "stopped" when task.Plain => new(Returning, id) { Body = "ready" },
                 "abandoned" => new(Returning, id) { Body = "abandoned" },
                 _ => new(Released, id),
             });
         }
+        // A stopped plain task gives its room back; a resume takes a new one.
+        else if (task is { Plain: true, Delivery: "stopped", Status: "ready" } && dispatch[id].Copy is not null)
+            await RecordAsync(new(Returning, id) { Body = "ready" });
         // The watch dispatches a new proof or return. If it passed while
         // helpers were writing, the last helper's close releases it here.
         else if (family?.Deferred is { } attempt) await DispatchAsync(id, attempt);
     }
+
+    // Runtime ends a leased session that was running when Daoris stopped. Plain work starts its writer again in the same
+    // room with the same words, a bounded number of times; each restart is on the task, and a further loss waits for the person.
+    const string LostWriter = "The writer was lost when Daoris restarted. It starts again with the same request.";
+    const int LostWriters = 2;
+    bool Lost(Family family) => long.TryParse(family.Root, out var requested) && requested <= Handle.AtOpen(new(Member.Name)).Through;
 
     const string Unsubmitted = "The writer's session ended without calling hand_back, so nothing was submitted. "
         + "Any commits stay in the task's checkout. Staff the task again to submit them.";

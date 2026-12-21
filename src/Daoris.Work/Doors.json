@@ -3,10 +3,10 @@
   "doors": {
     "open": {
       "kind": "act.open@1", "is": "tool",
-      "description": "Open a task. Give a title, a brief (the person's words and materials, kept as given) and the role to run. Without a repository it is plain work: it starts at once in a room of its own, its hand_back result is read by an agent of another maker, and the result comes back to the person. With a registered repository it is project work. The folder and the local source branch are the repository's registration (its folder and main line); one given must be the same. A workspace left out is the registration's.",
+      "description": "Open a piece of work from the person's words and materials, kept as given in brief. Without a repository it is plain work: it starts at once in a room of its own under the role named (the person's writer role when left out), its hand_back result is read by the person's reader role, on another maker where one is ready, and the result comes back to the person. A title left out is the first line of the brief. With a registered repository it is project work and names its role. The folder and the local source branch are the repository's registration (its folder and main line); one given must be the same. A workspace left out is the registration's.",
       "input": {
         "type": "object", "additionalProperties": false,
-        "required": ["title", "brief", "role"],
+        "required": ["brief"],
         "properties": {
           "workspace": { "type": "string", "minLength": 1 },
           "repository": { "type": "string", "minLength": 1 },

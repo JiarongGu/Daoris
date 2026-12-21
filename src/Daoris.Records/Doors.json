@@ -3,9 +3,9 @@
   "doors": {
     "record": {
       "kind": "act.record@1", "is": "tool",
-      "description": "Read task history in record order. Narrow to a task, kind or interval. Times are ISO 8601 with offset, from inclusive and until exclusive. Read entries and repeat with the returned cursor while present, even on an empty page. Each page returns up to 64 entries. The kind stepIns lists each change a person's seat made to a task (the console or the window, never a session or a service), with its verb and its cause read from the board, and counts the page's entries by seat and by cause.",
+      "description": "Read task history in record order, of one repository's work or, with repository left out, of work with no repository. Narrow to a task, kind or interval. Times are ISO 8601 with offset, from inclusive and until exclusive. Read entries and repeat with the returned cursor while present, even on an empty page. Each page returns up to 64 entries. The kind stepIns lists each change a person's seat made to a task (the console or the window, never a session or a service), with its verb and its cause read from the board, and counts the page's entries by seat and by cause.",
       "input": {
-        "type": "object", "additionalProperties": false, "required": ["repository"],
+        "type": "object", "additionalProperties": false,
         "properties": {
           "repository": { "type": "string", "minLength": 1 },
           "task": { "type": "string", "minLength": 1 },

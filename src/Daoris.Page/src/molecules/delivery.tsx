@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { BoardCheck, BoardLanding, BoardNote, FixAttempt, Row, TaskPin } from "../gen/views.ts";
+import type { BoardCheck, BoardLanding, BoardNote, BoardResult, FixAttempt, Row, TaskPin } from "../gen/views.ts";
 import type { Store } from "../core/store.ts";
 import type { HistoryMove } from "../core/tasks.ts";
 import { say, ui } from "../core/translate.ts";
@@ -165,6 +165,27 @@ function History({ row, link, store }: Props) {
   </Fold>;
 }
 
+// Plain work's result as it came back: the text itself first, then who wrote and who read it, and what actually ran.
+function Result({ result, link }: { result: BoardResult; link: Link }) {
+  const reader = result.reader;
+  return <Box edge="top" layout="stack" region="task-result">
+    <Text tone="strong">{ui("tasks.result")}{result.verdict && <> · {say(result.verdict)}</>}</Text>
+    <Paragraph lines>{result.text}</Paragraph>
+    <Facts items={[
+      [ui("tasks.writer"), <Session id={result.writer} link={link} />],
+      [ui("tasks.changes"), result.changes > 0 && result.changes],
+      [ui("views.review.reader"), reader && <Session id={reader.session} link={link} />],
+      [ui("actual"), reader && [reader.provider, reader.model].filter(Boolean).join(" · ")],
+      [ui("effort"), reader && (reader.effort ?? ui("views.unreported"))],
+      [ui("views.review.family"), reader?.family],
+    ]} />
+    {!reader && <Text tone="wait">{ui("tasks.reading")}</Text>}
+    {reader?.fallback && <Text tone="muted">{ui("views.review.fallback")}</Text>}
+    {result.findings && <><Text tone="strong">{ui("views.review.findings")}</Text>
+      <Paragraph lines>{result.findings}</Paragraph></>}
+  </Box>;
+}
+
 export function Delivery({ row, link, store }: Props) {
   const task = row.task!;
   return <>
@@ -174,6 +195,7 @@ export function Delivery({ row, link, store }: Props) {
     {task.fix && <Fix fix={task.fix} link={link} />}
     {task.pin && <Candidate pin={task.pin} />}
     {task.outcome && <Text tone="strong">{say(task.outcome)}</Text>}
+    {task.result && <Result result={task.result} link={link} />}
     {task.hold && <Text tone="wait">{say(task.hold)}</Text>}
     {task.requirements?.map((check, index) => <Check key={index} check={check} link={link} />)}
     {task.landings?.map((landing, index) => <Landing key={index} landing={landing} />)}

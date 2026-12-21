@@ -2,7 +2,7 @@ using System.Text.Json.Nodes;
 
 namespace Daoris.Configuration;
 
-/// <summary>The starter roles (note 56 G, D39 point 3): a lead, a builder and a reviewer, each a template of instructions and the doors it needs, with the
+/// <summary>The starter roles (note 56 G, D39 point 3): a lead, a builder and a reviewer for project work, and a writer and a reader for plain work (note 49), each a template of instructions and the doors it needs, with the
 /// maker it prefers. A template is never read as a setting. It is copied once into the person's machine file, its cast written from the accounts signed in
 /// then, and from then on the role is the person's: a new build changes none. The doors every role holds by build, `hand_back` and `status`, are not a
 /// template.</summary>

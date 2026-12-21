@@ -103,7 +103,7 @@ public sealed class ViewService : IDisposable
                 var task = row.Task!;
                 if (verb == "record")
                 {
-                    if (press.Field("repository") != task.Repository) return stale;
+                    if ((press.Field("repository") ?? "") != task.Repository) return stale;
                     var revision = press.Field("cursor") is null ? task.Revision : task.Bookmark?.Revision ?? task.Revision;
                     return version == revision ? null : "tasks.changed";
                 }

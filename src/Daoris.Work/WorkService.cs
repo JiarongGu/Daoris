@@ -198,7 +198,9 @@ public sealed partial class WorkService
         if (name == "open" && !input.TryGetProperty("repository", out _))
         {
             // Plain work: the request itself staffs it, in a room of its own.
-            var plain = input.Deserialize<BoardItem>(Wire)! with { Repository = "", Folder = "", Branch = "", Affected = [] };
+            var given = input.Deserialize<BoardItem>(Wire)!;
+            var plain = given with { Repository = "", Folder = "", Branch = "", Affected = [], Title = given.Title ?? TitleOf(given.Brief),
+                Role = given.Role ?? WriterRole };
             var opened = new Message(Opened, id) { Body = JsonSerializer.Serialize(plain, Wire) };
             await AnswerAsync(read, board.After(opened), opened, new(Staffing, id) { Text = "open" });
             return;
@@ -286,6 +288,15 @@ public sealed partial class WorkService
     }
 
     // An opened task's folder and branch are its repository's registration: the folder and the main line. One given must be the same.
+    /// <summary>The roles plain work runs when the person names none: settings the person owns, never a built-in team.</summary>
+    public const string WriterRole = "writer", ReaderRole = "reader";
+
+    static string TitleOf(string brief)
+    {
+        var line = brief.TrimStart().Split('\n', 2)[0].Trim();
+        return line.Length <= 60 ? line : line[..60] + "…";
+    }
+
     BoardItem Registered(JsonElement input)
     {
         var repository = input.GetProperty("repository").GetString()!;
@@ -298,7 +309,8 @@ public sealed partial class WorkService
         if (Given("branch") is { } branch && branch != registration.Line)
             throw new Refusal($"{repository} is registered with main line {registration.Line}, not {branch}. Leave the branch out or change the registration.");
         var item = input.Deserialize<BoardItem>(Wire)!;
-        return item with { Folder = registration.Folder, Branch = registration.Line, Workspace = item.Workspace ?? registration.Workspace };
+        if (item.Role is null) throw new Refusal($"Name the role to run in {repository}.");
+        return item with { Title = item.Title ?? TitleOf(item.Brief), Folder = registration.Folder, Branch = registration.Line, Workspace = item.Workspace ?? registration.Workspace };
     }
 
     Message Opening(string id, BoardItem item) => new(Opened, id)

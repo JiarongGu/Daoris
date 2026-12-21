@@ -117,6 +117,25 @@ test("a task's form shows no folder row, and a stale destination in the draft is
   assert.doesNotMatch(markup, /\/stale/);
 });
 
+test("the person's words alone open plain work: nothing left empty is sent and no claim follows", async () => {
+  const sent: { verb: string; payload: unknown }[] = [];
+  const home = row("place/home", "home");
+  const store = new Store(async ({ place }) => ({ status, snapshot: { place, seq: 1, rows: [home] } }), f => f(), context, async request => {
+    sent.push({ verb: request.verb, payload: request.payload });
+    return { retryable: false, taskId: "42" };
+  });
+  await store.open({ place: "home" });
+  store.actions.edit("home", { task: true, title: " ", role: "", repository: "", text: "帮我写读书会通知" });
+  const markup = renderToStaticMarkup(createElement(Window, { store }));
+  assert.ok(markup.includes(ui("brief")) && markup.includes(ui("tasks.openStaff")));
+  assert.ok(!markup.includes(ui("tasks.inherits")), "ordinary requests have no branch requirements");
+  assert.ok(!markup.includes(">" + ui("press.open") + "<"), "the two buttons would do the same thing");
+  assert.ok(markup.indexOf(ui("brief")) < markup.indexOf(ui("tasks.title")));
+  await store.tasks.open(1, true);
+  assert.deepEqual(sent.map(s => s.verb), ["open"]);
+  assert.deepEqual(JSON.parse(JSON.stringify(sent[0].payload)), { brief: "帮我写读书会通知" });
+});
+
 for (const manual of ["absent", "pending", "answered"]) test("late Open on returning Home with a manual claim " + manual, async () => {
   const opened = Promise.withResolvers<PressReply>(), claimed = Promise.withResolvers<PressReply>();
   const places: string[] = [], claims: string[] = [];
@@ -129,6 +148,8 @@ for (const manual of ["absent", "pending", "answered"]) test("late Open on retur
     return claimed.promise;
   });
   await store.open({ place: "home" });
+  // Project work is staffed by a claim; plain work starts itself.
+  store.actions.edit("home", { task: true, repository: "lib" });
   const opening = store.tasks.open(1, true);
   await store.open({ place: "settings" });
   await store.open({ place: "home" });
