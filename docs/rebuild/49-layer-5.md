@@ -678,7 +678,8 @@ With it the proof runs the checks in its copy, and its green run replaces that r
 reuses the proof's run. The land runs the checks itself when neither receipt matches, as when the branch changes a tool
 (not its tests) or the carried file, since the land takes the version from the main checkout. The builder's receipt
 stays for the land to reuse when the proof writes none because its copy was dirty at the start or the end, or its tree
-changed during the run. Without a merge base, or with an empty diff, no run writes a receipt and the land runs the checks.
+changed during the run. An empty diff cannot certify a selection. A full run covers the selection for its merge
+base, including a fast-forward land. Without a merge base there is no receipt.
 If `--push` fails after main moved, the tool exits nonzero with "landed locally, push failed"; Delivery then asks Copies whether main holds the
 candidate, finds it does, and records the landing as `landed` with that diagnostic. It does not retry the push, so a person pushes by hand.
 

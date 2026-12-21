@@ -116,10 +116,10 @@ export function selection(options: Options, projects: string[], changed: string[
 const projectsOf = (dir: string) => [...readFileSync(join(dir, slnx), "utf8").matchAll(/<Project\s+Path="([^"]+)"/g)].map((m) => repoPath(m[1]));
 
 /** Capture the base with the diff that selects suites, including uncommitted files and both names of a rename.
- *  A failed diff runs every ordinary suite but cannot certify a base. Reserve "all" for an explicit --all. */
+ *  A failed diff runs every ordinary suite but cannot certify a base. */
 function changes(dir: string, options: Options) {
-  if (options.all) return { base: "all", files: null };
   const base = mergeBase(dir);
+  if (options.all) return { base, files: null };
   if (!base) return { base: null, files: null };
   const git = (...args: string[]) => spawnSync("git", ["-c", "core.quotePath=false", ...args], { cwd: dir, encoding: "utf8", timeout: 60_000 });
   const said = [git("diff", "--name-only", "-z", "--no-renames", base), git("ls-files", "-z", "--others", "--exclude-standard")];
@@ -248,7 +248,7 @@ export function check(dir: string, stepTimeoutMs = 300_000, options: Options = {
 export function runWithReceipt(dir: string, run?: () => CheckResult, options: Options = {}): CheckResult {
   const tree = treeOf(dir), clean = isClean(dir);
   const { base, files } = changes(dir, options);
-  const key = clean && base ? { tree, base, version: checksVersion(dir) } : null;
+  const key = clean && base ? { tree, base, version: checksVersion(dir), all: options.all } : null;
   if (key && !options.recheck && !options.e2e) {
     const receipt = findReceipt(dir, key);
     if (receipt) {

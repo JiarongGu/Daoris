@@ -135,13 +135,15 @@ dead holder's pid for another program. In that case the lock waits out its bound
 
 A green run that began and ended on a clean worktree with the same tree writes a receipt in
 `daoris-checks/receipts/<tree hash>.json` in the common Git directory. The receipt records the tree, the merge
-base used for the diff (`all` for `--all`), the checks' version, time, branch and each step's time. The version
+base used for the diff, whether this was a full run, the checks' version, time, branch and each step's time. The version
 hashes the tools and carried files, so a new private name forces a run. The writer renames a complete file into
-place. An unreadable receipt counts as none. An empty or unavailable diff yields no receipt.
+place. An unreadable receipt counts as none. A selective run needs a nonempty diff to write a receipt.
+A full run needs only the merge base to identify the comparison, even on a clean main.
 
 The check and a fast-forward land reuse a receipt only for the same tree, version and base. The base matters
 because moving `main` can expose a deletion relative to the new base even when the branch tree stays identical.
-`--recheck` forces a fresh run. An explicit `--e2e` also runs fresh because the default selection omits windows.
+A green `--all` covers the ordinary checks and a fast-forward land from that base. A selective run cannot
+satisfy `--all`. `--recheck` forces a fresh run. An explicit `--e2e` also runs fresh because the default selection omits windows.
 Orca's index covers profile locks and has no equivalent for check receipts.
 
 ## `tools/land.ts <branch>`

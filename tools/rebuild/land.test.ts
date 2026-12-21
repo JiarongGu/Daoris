@@ -309,10 +309,12 @@ const result = (ok: boolean) => ({ ok, wall: 1, ran: ["build"], times: [{ name: 
 const key = (dir: string, version = checksVersion(dir)) => ({ tree: treeOf(dir), base: git(dir, "merge-base", "main", "HEAD"), version });
 const made = (tree: string, version?: string) => writeReceipt(tree, key(tree, version), result(true).times);
 
-test("a clean run with no changes leaves no receipt for the same tree on a later branch", () => {
+test("with no changes only a full run can certify the tree", () => {
   const { tree } = scratch();
   runWithReceipt(tree, () => result(true));
   assert.equal(existsSync(receiptFile(tree, treeOf(tree))), false);
+  runWithReceipt(tree, () => result(true), { all: true });
+  assert.ok(runWithReceipt(tree, () => result(false), { all: true }).ok);
 });
 
 test("a check reuses its merge base's receipt but an explicit window run or recheck still runs", () => {

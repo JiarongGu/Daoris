@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { join, resolve } from "node:path";
 import { carriedFiles } from "./worktree-setup.mjs";
 
-type ReceiptKey = { tree: string; base: string; version: string };
+type ReceiptKey = { tree: string; base: string; version: string; all?: boolean };
 export type Receipt = ReceiptKey & { madeAt: string; branch: string; steps: { name: string; ms: number }[] };
 
 const git = (dir: string, ...args: string[]) => spawnSync("git", args, { cwd: dir, encoding: "utf8", timeout: 30_000 }).stdout.trim();
@@ -32,11 +32,11 @@ export const mergeBase = (dir: string) => git(dir, "merge-base", "main", "HEAD")
 export const isClean = (dir: string) => git(dir, "status", "--porcelain") === "";
 
 /** Only the tree and base used to select the run can be certified. Main may have advanced in the meantime. */
-export function writeReceipt(dir: string, { tree, base, version }: ReceiptKey, steps: Receipt["steps"]): string | null {
+export function writeReceipt(dir: string, { tree, base, version, all = false }: ReceiptKey, steps: Receipt["steps"]): string | null {
   if (!base || !isClean(dir) || treeOf(dir) !== tree) return null;
   const file = receiptFile(dir, tree);
   mkdirSync(join(home(dir), "receipts"), { recursive: true });
-  const receipt: Receipt = { tree, base, version, madeAt: new Date().toISOString(), branch: git(dir, "rev-parse", "--abbrev-ref", "HEAD"), steps };
+  const receipt: Receipt = { tree, base, version, all, madeAt: new Date().toISOString(), branch: git(dir, "rev-parse", "--abbrev-ref", "HEAD"), steps };
   const part = `${file}.${process.pid}.tmp`;   // written whole, then put in place: a reader never sees half
   writeFileSync(part, JSON.stringify(receipt, null, 2));
   renameSync(part, file);
@@ -45,11 +45,11 @@ export function writeReceipt(dir: string, { tree, base, version }: ReceiptKey, s
 
 export const receiptFile = (dir: string, tree: string) => join(home(dir), "receipts", `${tree}.json`);
 
-/** The same tree can select different suites from different merge bases. Only --all uses the literal base "all". */
-export function findReceipt(dir: string, { tree, base, version }: ReceiptKey): Receipt | null {
+/** A full run covers every selection from its base. A selection cannot certify a full run. */
+export function findReceipt(dir: string, { tree, base, version, all }: ReceiptKey): Receipt | null {
   try {
     const r: Receipt = JSON.parse(readFileSync(receiptFile(dir, tree), "utf8"));
-    return base && r.tree === tree && r.base === base && r.version === version ? r : null;
+    return base && r.tree === tree && r.base === base && r.version === version && (!all || r.all) ? r : null;
   } catch { return null; }
 }
 
