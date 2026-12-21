@@ -244,7 +244,7 @@ the driver's receipt or the next turn's input by entry number. A close before de
 the seat. The next start gets the replies and changes.
 A part's reply identifies its latest direction and carries the number of
 changes the lead's request had when the part answered. One answered under fewer changes than the lead
-now has is marked as given before the latest change, whenever its room came back. A change, or a stop, of the request
+now has is marked as given before the latest change, whenever its room came back. Changing, stopping or abandoning the request
 stops the parts still out, those that yielded with parts of their own included. Pausing a part keeps its room if it
 has one. Its lead still waits for its answer. Resume starts the part again. Stopping a part on its own wakes its lead
 when all replies are in. The person or an authorised lead can change one outstanding part directly.

@@ -3427,6 +3427,7 @@ public sealed class BoardTests : IAsyncLifetime
     [InlineData("readyToLand")]
     [InlineData("checking")]
     [InlineData("blocked")]
+    [InlineData("abandon")]
     [InlineData("pause")]
     public async Task A_plain_request_has_its_page_changed_in_the_site_and_goes_on_with_only_what_landed(string at)
     {
@@ -3478,6 +3479,12 @@ public sealed class BoardTests : IAsyncLifetime
             var resumed = (await Take(runtime, Start)).Message.Message;
             Assert.Equal(("builder", "/agent-home/copies/page"), (((Value.Text)resumed.Attrs["role"]!).V, ((Value.Text)resumed.Attrs["folder"]!).V));
             Assert.Contains(Hours, resumed.Body);
+            return;
+        }
+        if (at == "abandon")
+        {
+            await Ask("status", new { task, status = "abandoned" }, seat: "desktop");
+            Assert.Single(store.Broadcasts(0, long.MaxValue), m => m.Kind == Daoris.Delivery.DeliveryService.Cancelled);
             return;
         }
         if (at is "land" or "late")

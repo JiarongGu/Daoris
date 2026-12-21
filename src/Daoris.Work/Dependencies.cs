@@ -150,9 +150,22 @@ public sealed partial class WorkService
     static Message Offer(string task, string session, string? text = null) =>
         new(Offered, task) { Body = session, Text = text };
 
+    // When a request ends or changes, cancel only the work still owed to it. A nested assignment
+    // receives the same stop as any other, including cancellation of checks already under way.
+    IEnumerable<Message> WithdrawParts(BoardItem task, Message change, string reason)
+    {
+        var stop = JsonSerializer.Serialize(new Note(ServicePrefix + Member.Name, reason, "stop"), Wire);
+        foreach (var part in task.Children.Select(c => board[c]).Where(c => c.Part && !c.Settled && (!c.Stopping || c.Paused) && c.ReturnTo is null))
+            foreach (var effect in Effects(new(Noted, part.Id) { Re = change.Re, Body = stop }))
+                yield return effect;
+    }
+
     IEnumerable<Message> Effects(Message change)
     {
         yield return change;
+        if (change is { Kind: Changed or Returning, Body: "abandoned" })
+            foreach (var effect in WithdrawParts(board[change.Subject], change, Ended))
+                yield return effect;
         if (change.Kind == Claimed)
         {
             var before = board[change.Subject];
@@ -176,14 +189,9 @@ public sealed partial class WorkService
                 || note.Action == "redirect" && !task.Paused && task.LastSession is not null &&
                     (task.Claimable || task.Plain && !task.Stopping && task.Status is "checking" or "done"))
                 yield return new(Staffing, task.Id) { Re = change.Re, Text = note.Action };
-            // A change of the request (the person's, or a lead's of a part it handed out) makes the parts still out stale at their
-            // source, and a stop of the request (the person's, a lead's, or Work's of a part that handed out parts of its own) ends
-            // them: Work stops them, a change of the request and not another decision of the person's, and their late replies cannot answer it.
             if (note.Action is "redirect" or "stop")
-                foreach (var part in task.Children.Select(c => board[c]).Where(c => c.Part && !c.Settled && (!c.Stopping || c.Paused) && c.ReturnTo is null))
-                    foreach (var effect in Effects(new(Noted, part.Id) { Re = change.Re,
-                        Body = JsonSerializer.Serialize(new Note(ServicePrefix + Member.Name, note.Action == "stop" ? Ended : Stale, "stop"), Wire) }))
-                        yield return effect;
+                foreach (var effect in WithdrawParts(task, change, note.Action == "stop" ? Ended : Stale))
+                    yield return effect;
             // No live session can finish a yielded plain lead: its room goes back. A part with no session comes back once the stop
             // is on record (SettleAsync); a project's checkout stays with its task.
             if (note.Action == "stop" && task is { Plain: true, Part: false, Yielding: true, Holder: null, Status: "waiting" or "ready" }
