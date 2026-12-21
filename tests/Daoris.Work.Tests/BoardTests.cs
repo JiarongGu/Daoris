@@ -2246,13 +2246,16 @@ public sealed class BoardTests : IAsyncLifetime
     [InlineData(false, false)]
     public async Task A_role_allowed_to_revise_once_corrects_a_read_fix_itself_and_never_loops(bool allowed, bool secondPasses)
     {
+        await StartRecords();
+        // The reason for a correction is part of the assignment, even when it exceeds the notes budget.
         const string Findings = "地点写错了：应是三楼阅览室。";
+        var findings = (secondPasses ? new string('a', 9000) : "") + Findings;
         const string First = "周六下午两点，一楼小厅。\n请带一本读过的书。";
         var task = await OpenWork();
         await Begin(await Room(), "w1");
         await runtime.SendAdmittedAsync(new SessionFact.Opened("w1", 1, "writer", new(), null, 0) { ReviseOnce = allowed }.ToMessage());
         await Drafted("w1", First, "r1");
-        await runtime.SendAdmittedAsync(new SessionFact.Closed("r1", $$"""{"verdict":"fix","findings":"{{Findings}}"}""", Reader: Clean).ToMessage());
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("r1", $$"""{"verdict":"fix","findings":"{{findings}}"}""", Reader: Clean).ToMessage());
         await ReaderBack("r1");
         if (!allowed)
         {
@@ -2263,8 +2266,10 @@ public sealed class BoardTests : IAsyncLifetime
         }
         var again = await Begin(await Take(runtime, Start), "w2");
         Assert.Contains(Words, again);
-        Assert.Contains(Findings, again);
+        Assert.Contains(findings, again);
         Assert.Contains(First, again);
+        var verdicts = await Ask("record", new { task, kind = "verdicts" });
+        Assert.Equal("revise", Assert.Single(verdicts.GetProperty("entries").EnumerateArray()).GetProperty("delivery").GetString());
         // Another attempt or a restart of the reviser cannot give it a second revision of the same request.
         await runtime.SendAdmittedAsync(new SessionFact.Opened("w2", 1, "writer", new(), null, 0) { ReviseOnce = true }.ToMessage());
         var reread = await Drafted("w2", Notice, "r2");

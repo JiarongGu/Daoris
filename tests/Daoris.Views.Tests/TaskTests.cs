@@ -205,6 +205,8 @@ public sealed class TaskTests
             fold(Checking(7, id: id, text: text));
         }
         fold(Open("lead", repository: ""));
+        // The repository form promises ordering and dependencies. A plain request delegates through its role.
+        Assert.DoesNotContain("split", views.Open(new("home")).Rows.Single(r => r.Id == "task/lead").Acts);
         fold(Open("ash", "lead", repository: "", workspace: "orchard"));
         Written("ash", "20:05 连廊西口 云雀号");
         fold(new("task.returning@1", "ash") { Body = "done" });

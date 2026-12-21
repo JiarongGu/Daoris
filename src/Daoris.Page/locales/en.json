@@ -241,6 +241,7 @@
   "views.record.landed": "Landed",
   "views.record.readyToLand": "Ready to land",
   "views.record.person": "Needs your decision",
+  "views.record.revise": "Returned for revision",
   "views.record.done": "Done",
   "tasks.reply": "Reply",
   "tasks.repliesTo": "Goes back to",

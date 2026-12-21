@@ -54,7 +54,7 @@ public sealed partial class WorkService
     }
 
     // Only a writer's start carries the draft it revises; its reader reads the corrected result against the request alone.
-    const string RevisingLine = "[Your result as the reader read it. Correct it once against the reader's findings below, then hand back the whole result.]";
+    const string RevisingLine = "[Correct this draft using the reader's findings below, then hand back the whole result.]";
 
     const string FixLine = "\n\nFix the failed checks below in this checkout, then submit the fix again.";
 
@@ -69,6 +69,7 @@ public sealed partial class WorkService
         var kept = new List<string>();
         var size = 0;
         var others = task.Notes.Where(n => !string.IsNullOrWhiteSpace(n.Text) && n.Action is not ("redirect" or Replied)
+            && !(task.Revising is not null && n.Author == ServicePrefix + Member.Name && n.Action == "ready")
             && !(task.Delivery == "fix" && n.Action is null)
             && !(n.Author == ServicePrefix + Member.Name && n.Action is null or "staffing")).ToList();
         foreach (var n in others)
@@ -84,7 +85,10 @@ public sealed partial class WorkService
         }
         var left = others.Count - kept.Count;
         kept.Reverse();
-        return StartBrief(task) + (task.Revising is { } read ? $"\n\n{RevisingLine}\n{read.Text}" : "") + (left == 0 ? "" : $"\n\n[{left} earlier {(left == 1 ? "note" : "notes")} left out]") + string.Concat(kept);
+        var revision = task.Revising is { } read
+            ? $"\n\n{RevisingLine}\n{read.Text}\n\n[Reader's findings]\n{read.Findings}" : "";
+        return StartBrief(task) + revision
+            + (left == 0 ? "" : $"\n\n[{left} earlier {(left == 1 ? "note" : "notes")} left out]") + string.Concat(kept);
     }
 
     // Only Work replays leases and calls. A retry takes its brief from the

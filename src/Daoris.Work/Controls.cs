@@ -48,7 +48,7 @@ public sealed partial class Board
         if (task.CanLand) yield return "land";
         if (task.CanAbandon) yield return "abandon";
         if (task.Claimable) yield return "claim";
-        if (task.Editable)
+        if (task.Editable && !task.Plain)
         {
             yield return "split";
             if (Targets(task).Count > 0) yield return "wait";

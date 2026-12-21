@@ -106,7 +106,6 @@ public sealed partial class Board
     // A helper can outlive its parent. Keep its root until its own close, including
     // helpers started before the writer's claim made it onto the board.
     readonly Dictionary<string, string> helpers = [];
-    readonly HashSet<string> revisers = [];
     internal string RootOf(string session) => helpers.GetValueOrDefault(session, session);
     internal IEnumerable<string> Helpers(string root) => helpers.Where(h => h.Value == root).Select(h => h.Key);
 
@@ -114,9 +113,6 @@ public sealed partial class Board
     {
         if (fact is SessionFact.Requested { Parent: { } parent })
             helpers.Add(fact.Session, RootOf(parent.Session));
-        // The latest attempt Runtime opened decides: the grant is the one the running session resolved, not a later edit.
-        if (fact is SessionFact.Opened { ReviseOnce: true } granted) revisers.Add(granted.Session);
-        else if (fact is SessionFact.Opened opened) revisers.Remove(opened.Session);
         if (fact is not SessionFact.Closed || !helpers.Remove(fact.Session, out var root) || helpers.ContainsValue(root))
             return null;
         var released = All.FirstOrDefault(t => t.Settling && t.LastSession == root);
@@ -227,7 +223,7 @@ public sealed partial class Board
             Changed => task with { Status = change.Body, WaitingFor = [] },
             Checking => task with { Holder = null, Status = "checking", Delivery = null,
                 Draft = task.Plain ? new Draft(change.Text!, change.Body, task.Notes.Count(n => n.Action == "redirect" && n.Author == Runtime.Protocol.RuntimeProtocol.Person))
-                    { Revise = revisers.Contains(change.Body) } : null, Revising = null,
+                    { Revise = change.Attrs["reviseOnce"] is Value.Text { V: "true" } } : null, Revising = null,
                 Affected = ((Value.Texts)change.Attrs["affected"]!).V,
                 Coverage = JsonSerializer.Deserialize<DependencyCoverage>(((Value.Text)change.Attrs["coverage"]!).V, JsonSerializerOptions.Web),
                 Claim = change.Re ?? task.Claim, Expected = task.CanLand ? task.Commit : null, Stopping = false,

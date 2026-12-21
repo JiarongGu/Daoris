@@ -241,6 +241,7 @@
   "views.record.landed": "已合入",
   "views.record.readyToLand": "可以合入",
   "views.record.person": "需要你决定",
+  "views.record.revise": "已交回修订",
   "views.record.done": "已完成",
   "tasks.reply": "答复",
   "tasks.repliesTo": "交回给",

@@ -14,6 +14,7 @@ public sealed partial class WorkService
         internal string? Task;
         internal long? Deferred;
         internal SessionFact.Closed? Close;
+        internal bool ReviseOnce;
         internal Retrospective? Review;
         internal long? End;
     }
@@ -66,6 +67,7 @@ public sealed partial class WorkService
         if (!families.TryGetValue(owner, out var family)) return null;
         if (family.Root == fact.Session)
         {
+            if (fact is SessionFact.Opened opened) family.ReviseOnce = opened.ReviseOnce;
             if (family.End is not null || fact is not (SessionFact.Closed or SessionFact.Became { State: SessionState.Stopped })) return null;
             family.Close = fact as SessionFact.Closed;
             if (family.Review is { } review && fact is SessionFact.Closed { Failed: null } closed)
@@ -117,7 +119,13 @@ public sealed partial class WorkService
                 else if (task.Plain && string.IsNullOrWhiteSpace(closed.Result)) await CommitAsync(
                     [new(Released, id) { Text = "The writer called hand_back without a result, so nothing was read. Staff it again." }, .. Abandoned(task)]);
                 // A part's reply goes straight back to the task that handed it out; the whole result is read once, there.
-                else if (task.Plain) await CommitAsync([CheckingTask(task, family.Root) with { Text = closed.Result }, .. Answered(task)]);
+                else if (task.Plain)
+                {
+                    // Record the grant with this draft. History and the live board must make the same decision.
+                    var draft = CheckingTask(task, family.Root) with { Text = closed.Result };
+                    if (family.ReviseOnce) draft = draft with { Attrs = draft.Attrs.With("reviseOnce", "true") };
+                    await CommitAsync([draft, .. Answered(task)]);
+                }
                 else if (task.Retrospective is null) await RecordAsync(CheckingTask(WithDependencies(task), family.Root));
                 else await HandOffAsync(task, family.Review!.Proposal!);
                 task = board.Find(id)!;
