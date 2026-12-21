@@ -52,6 +52,7 @@ below lists every current note, by subject. The order of the work is `../ROADMAP
 |`rebuild/57-renewal.md`|One request across agents, with an amendment, independent judgement and recovery outside a repository (D42)
 |`rebuild/58-team.md`|How a lead asks other projects for help and brings the answers back (D43)
 |`rebuild/59-handover.md`|How agents pass unfinished work across makers and keep answers with the request (D44)
+|`rebuild/60-continuity.md`|Who continues interrupted work, how accounts share demand and how quiet work becomes visible (D45)
 
 ## The rebuild's old notes (history)
 

@@ -21,7 +21,7 @@ sealed class ConsoleLayout(Catalogue catalogue)
         foreach (var row in rows)
         {
             yield return Join(row.Id, $"@{row.Task?.Revision ?? row.Navigation?.Position ?? row.Version}", catalogue.Say(row.Words), row.Text, row.Latest,
-                row.State is { } state ? catalogue.Say(state) : null, row.Detail is { } why ? catalogue.Say(why) : null,
+                row.State is { } state ? catalogue.Say(state) : null, row.Detail is { } why ? catalogue.Say(why) : null, row.Quiet?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
                 row.Task?.Hold is { } hold ? catalogue.Say(hold) : null,
                 row.Terminal?.Operation, row.Acts.Count == 0 ? null : $"[{string.Join(' ', row.Acts)}]");
             if (row.Navigation is { Marked: { } mark } nav)

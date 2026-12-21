@@ -46,6 +46,8 @@ public sealed record Session(string Id)
     public Place Place { get; init; } = new();
     public string Folder { get; private init; } = "";
     internal bool Leased { get; private init; }
+    internal sealed record Handover(Cast To, string Input, ImmutableArray<Cast> Worked);
+    internal Handover? Handed { get; init; }
     internal bool ReadOnly { get; private init; }
     internal ReaderCompletion? Reader { get; private init; }
     internal ImmutableArray<string> ReaderDoors { get; private init; } = [];
@@ -185,7 +187,7 @@ public sealed record Session(string Id)
             // An early question stays held while the brief takes its turn.
             TakenQuestion = s.QuestionQueued || s.Continuing || s.Limits.Wait is not null
                 || s.EntryAt(t.Input).Kind == Entry.Reset ? s.TakenQuestion : null,
-            Limits = s.Limits.Start(s.EntryAt(t.Input).Kind == Entry.Reset),
+            Limits = s.Limits.Start(s.EntryAt(t.Input).Kind == Entry.Reset || s.Turn == 0),
         },
         ({ } s, SessionFact.TurnRan r) => s.Observe(s.Refine(r.Ran, r.FullTier)),
         ({ } s, SessionFact.Filled f) => s.Summarising ? s : s with
@@ -200,6 +202,7 @@ public sealed record Session(string Id)
         ({ } s, SessionFact.Moved move) => s with
         {
             Limits = s.Limits.Move(move), Asked = move.Pinned ? move.To : move.To with { Account = null }, Resume = null,
+            Handed = move.Back is not null || move.ByPerson ? null : s.Handed,
         },
         ({ } s, SessionFact.LimitChanged change) => s with { Limits = s.Limits with { OnLimit = change.OnLimit } },
         ({ } s, SessionFact.Used or SessionFact.AccountUsed or SessionFact.Malformed or SessionFact.Reported) => s,
@@ -402,6 +405,10 @@ public sealed record Session(string Id)
         {
             Entries = before < 0 ? Entries.Add(entry) : Entries.Insert(before, entry),
             HeldByPerson = HeldByPerson && !entry.FromPerson,
+            // Only a committed agent move supplies this input. Its call alone never transfers responsibility.
+            Handed = entry.Kind == Entry.Continue && Limits.Moving is { ByAgent: true } move
+                ? new(move.To, entry.Text, [.. Handed?.Worked ?? [], .. Runs.Where(r => r.Summary is null).Select(r => r.Cast).Distinct()])
+                : Handed,
         };
         return (entry.Kind, turn) switch
         {
@@ -414,6 +421,9 @@ public sealed record Session(string Id)
             (Entry.Message, not null) => next.Settle(entry.N, null),
             (Entry.Brief, _) => next with { Waiting = Waiting.Insert(0, entry.N), PendingBrief = null },
             (Entry.Message or Entry.Question or Entry.Answer, null) => next with { Waiting = Waiting.Add(entry.N) },
+            // A wait recorded before any turn has nothing to continue: its wake ends the wait and the brief is the probe.
+            (Entry.Reset, _) when Run == 0 => next with { Limits = Limits.Start(true) },
+            (Entry.Continue, _) when Run == 0 && Limits.Moving is not null => next,
             (Entry.Continue or Entry.Reset, _) => next with { Waiting = Waiting.Insert(0, entry.N) },
             _ => next with
             {

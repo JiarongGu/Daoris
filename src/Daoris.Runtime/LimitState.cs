@@ -59,7 +59,7 @@ public sealed record LimitState(ImmutableArray<LimitStep>? OnLimit = null)
     internal LimitState Waiting(SessionFact.Waiting wait, long seq) => this with
     {
         Wait = wait, WaitSequence = seq, UnknownReset = wait.Probe,
-        ProbeScope = AccountScope.Of(wait.OnReset?.To.Provider ?? Run?.Provider!, wait.Account, wait.AccountId),
+        ProbeScope = AccountScope.Of(wait.OnReset?.To.Provider ?? wait.Provider ?? Run?.Provider!, wait.Account, wait.AccountId),
     };
 
     public AccountScope Observed(SessionFact.TurnEnded end)

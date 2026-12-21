@@ -78,6 +78,8 @@ public sealed record Row(string Id, string Kind, long Version, Words Words, Date
     public Words? Detail { get; init; }
     public Words? Wait { get; init; }
     public DateTimeOffset? Until { get; init; }
+    /// <summary>The last real progress of a working session that has been silent since, waiting on nothing.</summary>
+    public DateTimeOffset? Quiet { get; init; }
     public IReadOnlyList<string> Acts { get; init; } = [];
     public IReadOnlyList<PendingInput>? Queue { get; init; }
     public SessionFact.Waiting? Limit { get; init; }

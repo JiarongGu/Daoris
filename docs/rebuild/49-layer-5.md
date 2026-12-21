@@ -60,12 +60,23 @@ the same request, written and read again in a new room, and its history keeps ea
 A redirect during a reading stops that reader and restarts the writer with the change. Only the verdict on the
 current claim counts. Stopping during writing, reading or the start of a replacement writer sets
 `stopped` and gives the room back. A later claim takes a new room.
-Runtime ends a leased session that was running when Daoris stopped, so after reopening Work starts a lost writer again in
-the same room with the same request and seats a new reader for a lost reading, each at most twice.
-The task shows the replacement. An earlier failure stays a failure. A further loss, two identical
-refusals to start an automatic writer or an explicit refusal of a reader or its room leaves the reason
-on the task. The draft remains available. A change while paused waits for a resume, including
-while the old reader is stopping. After approval, both the new writer and the reader get the
+When the host restarts, Runtime ends unfinished leased sessions. Work waits for the writer
+and its helpers to finish. It can then replace a lost writer in the same room or checkout,
+keeping the request, notes and any commits. The new submission still goes through the project's
+checks. A lost reader of plain work gets another reading. Each replacement is automatic at most
+twice. A stop or pause still holds and a failure recorded before the interruption stays a failure.
+
+For a replacement, Work gives Runtime the previous writer's session number. [Runtime](41-runtime.md)
+knows whether an agent handed this work on and which model took it up. The note stays with the
+writers. A second restart can follow the same transfer. The person's request, answers and the
+independent reader's brief remain separate from that note.
+
+The task shows the replacement or the reason work could not continue. This includes another
+lost writer after the bound, two identical refusals of an automatic start and a refused reader
+or room. Two identical start refusals also answer a manual claim. A failed send or a lapse
+of the service deadline can still retry while the claim lasts. The draft remains available.
+A change while paused waits for a resume, including while the old reader is stopping.
+After approval, both the new writer and the reader get the
 previously approved text for reference. The writer's private notes stay in its room.
 If three attempts to return a reader's room go unconfirmed, the task cannot count as done
 and its findings identify the room.
@@ -118,7 +129,8 @@ even if Work replays the writer's end before taking the note.
   task `checking` without a holder. Its start text ends with that instruction and the `status`
   door's description says it too. A `hand_back` before every child settles or while the task
   waits submits nothing and releases the task with a `service:work` note saying why. A writer
-  whose session ends any other way, unless the person stopped the task, releases it with a note
+  whose session ends any other way, unless the person stopped the task or a restart
+  [took it](#plain-work) within the bound, releases it with a note
   saying nothing was submitted and any commits stay in the checkout. The note's action `ready`
   keeps it on the board and out of the brief that splits and dependency analysis read. The next
   holder's start carries it like any other note with words, within the bound: if the newer notes

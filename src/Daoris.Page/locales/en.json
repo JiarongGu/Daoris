@@ -367,6 +367,7 @@
   "views.earlierHome": "An earlier build wrote this Daoris home. You must purge the home before opening it with this build.",
   "views.quitting": "The window is quitting.",
   "views.state.Queued": "Waiting for room",
+  "views.quiet": "No recent progress",
   "views.room.memory": "Waiting for room behind {behind} · {available} MiB available, {need} MiB needed",
   "views.room.processors": "Waiting for room behind {behind} · {available} processors idle, {need} needed",
   "views.state.Starting": "Starting",

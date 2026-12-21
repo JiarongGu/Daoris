@@ -20,8 +20,18 @@ static class HandOffs
     internal static HashSet<(string?, string?)> Worked(Session s, Cast? current, Func<Cast, Card?> describe)
     {
         var worked = s.Runs.Where(r => r.Summary is null).Select(r => r.Cast).ToList();
+        if (s.Handed is { } earlier) worked.AddRange(earlier.Worked);
         if (current is not null) worked.Add(current);
         return [.. worked.Select(cast => Used(cast, describe(cast)))];
+    }
+
+    // Reapply today's role, including its account and effort. Yesterday's resolved account grants no pin.
+    internal static Cast? Recipient(Cast target, Given role, Func<Cast, Card?> describe)
+    {
+        bool Same(Cast cast) => describe(cast) is { } card && Used(cast, card) == Used(target, card);
+        if (Same(role.Cast)) return null;
+        return role.Next.Select(c => role.Pinned ? Casting.Bind(role.Cast, c) : c)
+            .FirstOrDefault(c => c is not null && Same(c));
     }
 
     /// <summary>The role's next casts a hand-over may name: with a driver, never one that has worked on the session.</summary>

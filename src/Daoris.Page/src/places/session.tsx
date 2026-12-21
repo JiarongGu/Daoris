@@ -52,7 +52,9 @@ export function Session({ session, rows, store }: { session: Row; rows: Readonly
         </Box>
         <Box region="byline">
           <Text tone="muted">{session.folder}</Text><Text tone="muted">{cast(e.resolved, e.missingProvider)}</Text>
-          {session.detail && <Text tone="muted">{say(session.detail)}</Text>}{session.until && <Time iso={session.until} />}<Age iso={session.at} />
+          {session.detail && <Text tone={session.quiet ? "attention" : "muted"}>{say(session.detail)}</Text>}
+          {session.until && <Time iso={session.until} />}{session.quiet && <Time iso={session.quiet} />}
+          <Age iso={session.quiet ?? session.at} />
         </Box>
         {assigned && <Box layout="toolbar">
           <Button onClick={async () => {

@@ -11,7 +11,11 @@ and a change to a program are all ordinary work.
 
 ## The order by goal
 
-**Now, let agents hand over unfinished work without going in circles.** In the
+**Now, keep many kinds of work going.** In the [birdwatching example](docs/rebuild/60-continuity.md)
+one writer hands on a meeting phrase while another prepares a shopping list. The host stops.
+Both requests need to continue with their own work intact ([D45](docs/decisions/D45.md)).
+
+**Third, let agents hand over unfinished work without going in circles.** In the
 [plant exchange example](docs/rebuild/59-handover.md), the person asks for an announcement
 and answers one question. The agents find the missing information, decide who continues
 and bring back a checked result ([D44](docs/decisions/D44.md)).
@@ -38,7 +42,7 @@ previous run. A new design starts from the goals, with implementation choices ma
 | 1 | [Carry one request across agents](docs/rebuild/57-renewal.md) | The changed request survives a handoff and a restart. An independent check of the old draft cannot finish the new request. The result returns to the person. | 1, 2, 3, 4, 6, 8 |
 | 2 | [Let a team organise its own work](docs/rebuild/58-team.md) | Give a lead a request that needs help across two projects. It seeks help, delegates, responds to a change of direction and brings the results together without the person assigning each part. | 1, 2, 6, 10 |
 | 3 | [Let agents hand work on without going in circles](docs/rebuild/59-handover.md) | A question reaches the person or a colleague who can answer it. The answer travels with the work within its scope. The agents change hands and finish without repeating a question or passing the work back and forth. Compare each maker's actual settings with direct use. | 1, 2, 3, 4, 6, 7, 9 |
-| 4 | Keep many kinds of work going | Move unfinished work voluntarily and at a limit. Recover after interruption, show a silent stall and share the machine without losing work or exceeding a limit. | 1, 4, 8, 10 |
+| 4 | [Keep many kinds of work going](docs/rebuild/60-continuity.md) | Move unfinished work voluntarily and at a limit. Recover after interruption, show a silent stall and share the machine without losing work or exceeding a limit. | 1, 4, 8, 10 |
 | 5 | Learn, correct and remember | Find the source of a repeated mistake. Correct it and show what the next agent actually received, what changed across projects and which decisions still hold after months of use. | 3, 5, 9, 11 |
 
 The first responsibility already includes steering, stopping, permission decisions, independence and

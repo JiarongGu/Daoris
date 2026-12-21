@@ -90,6 +90,15 @@ public sealed partial class RuntimeService
             await AnswerAsync(read, Refusal(m, Protocol.RuntimeProtocol.LeaseEnded)).ConfigureAwait(false);
             return;
         }
+        // Work identifies the lost writer. Runtime alone knows which move actually happened, and which model can
+        // continue it under the current role. Readers and fresh assignments always start from their own brief.
+        if (start is { Lease: not null, ReadOnly: false } && Text(m, "previous") is { } previous
+            && Table().TryGetValue(previous, out var writer) && writer.Close?.Fact.Failed == Protocol.RuntimeProtocol.LeaseEnded
+            && names.Equals(writer.Folder, folder) && writer.Role == start.Role && writer.Handed is { } handed)
+        {
+            var (role, _) = await ExplainAsync(Session.Fold(null, start), null, null, stop.Token).ConfigureAwait(false);
+            start = start with { Previous = previous, Asked = role is null ? null : HandOffs.Recipient(handed.To, role, Describe) };
+        }
         var step = Machine.On(null, null, start).Following(read.Message.Seq);
         var reply = new Message(Started, id) { Attrs = Attrs.None.With("session", id) };
         try
@@ -140,7 +149,7 @@ public sealed partial class RuntimeService
     async Task PrepareAsync(string id, Life life, Do.Prepare p, bool forCommand = false)
     {
         var session = Table()[id];
-        (Given? Given, Handle? Agent, string? Why, long? Prepare, bool Fallback) opened;
+        (Given? Given, Handle? Agent, string? Why, long? Prepare, bool Fallback, (SessionFact.Waiting Wait, bool Waits)? Spent) opened;
         if (session.Parent is { } parent && life.Agent is null)
         {
             var (helper, stopped) = await life.PrepareAsync(p, ct => OpenHelperAsync(id, parent, p.Asked, ct, life.InHand?.Verb is Verb.Resume),
@@ -154,7 +163,7 @@ public sealed partial class RuntimeService
                 if (life.InHand?.Verb is not Verb.Resume) return;
                 helper.Why = "the open was stopped";
             }
-            opened = (helper.Given, helper.Agent, helper.Why, null, false);
+            opened = (helper.Given, helper.Agent, helper.Why, null, false, null);
         }
         else
         {
@@ -202,7 +211,8 @@ public sealed partial class RuntimeService
             Hashes = opened.Prepare is null ? null : new(given.ProfileHash, given.GivenHash, given.Revision),
             Resolved = given.Cast, Fallback = opened.Fallback, ReviseOnce = given.ReviseOnce,
         };
-        await StepAsync(id, life, new Input.Prepared(attempt, session.PendingBrief is null ? null : pin)).ConfigureAwait(false);
+        await StepAsync(id, life, new Input.Prepared(attempt, session.PendingBrief is null ? null : pin, opened.Spent?.Wait, opened.Spent?.Waits ?? true))
+            .ConfigureAwait(false);
     }
 
     async Task<(Given? Given, Handle? Agent, string? Why)> OpenHelperAsync(string id, Parent parent, Cast? asked, CancellationToken opening, bool resume)
@@ -238,13 +248,15 @@ public sealed partial class RuntimeService
     }
 
     // A move reuses the consumer so a held take and the helper tree stay attached.
-    async Task<(Given? Given, Handle? Agent, string? Why, long? Prepare, bool Fallback)> PrepareAttemptAsync(Session session, Life life, Do.Prepare p, Handle? reuse)
+    async Task<(Given? Given, Handle? Agent, string? Why, long? Prepare, bool Fallback, (SessionFact.Waiting, bool)? Spent)> PrepareAttemptAsync(
+        Session session, Life life, Do.Prepare p, Handle? reuse)
     {
         var id = session.Id;
         var selected = session.Selected;
         Answer prepared = null!;
         bool fallback = false;
         string? vacancy = null;
+        (SessionFact.Waiting, bool)? held = null;
         var given = await AssignAsync(id, async ct =>
         {
             if (session.ReadOnly && selected is null)
@@ -254,18 +266,58 @@ public sealed partial class RuntimeService
                 selected = (reader.Cast, reader.Pinned);
                 fallback = choice.Fallback;
             }
-            prepared = await Configured(ConfigurationService.Prepare, id, p.Attempt, p.Role, p.Place, ct, selected?.Cast ?? p.Asked,
-                session.Limits.Moving?.Except ?? [], reuse?.Consumer, session.Parent is not null, selected is { Pinned: false, Cast.Account: not null }).ConfigureAwait(false);
-            return prepared.Reply?.Message is { Kind: ConfigurationService.Prepared } reply ? Given.FromBody(reply.Body) : null;
+            var cast = selected?.Cast ?? p.Asked;
+            var automatic = selected is { Pinned: false, Cast.Account: not null };
+            ImmutableArray<string> except = session.Limits.Moving?.Except ?? [];
+            Task<Answer> Prepare(Cast? asked, ImmutableArray<string> excluded, bool chosen) => Configured(ConfigurationService.Prepare, id, p.Attempt,
+                p.Role, p.Place, ct, asked, excluded, reuse?.Consumer, session.Parent is not null, chosen);
+            bool Ready() => prepared.Reply?.Message.Kind == ConfigurationService.Prepared;
+            // Every attempt rechecks the latest record. An automatic choice leaves a spent account when another is ready.
+            var spent = await SpentAsync(session, cast, ct).ConfigureAwait(false);
+            ImmutableArray<string> names = [.. spent.Select(a => a.Account)];
+            var avoided = automatic && names.Contains(cast!.Account!) ? cast with { Account = null } : cast;
+            prepared = await Prepare(avoided, [.. except.Union(names)], automatic && avoided == cast).ConfigureAwait(false);
+            if (spent.IsEmpty || Ready() || prepared.Word == Kinds.Ended)
+                return Ready() ? Given.FromBody(prepared.Reply!.Message.Body) : null;
+            // None is ready. The account that frees first, or the pin, is known spent: onLimit decides on it before anything
+            // is prepared or admitted. A person's resume, an existing wait, a move and a settling reopen go on as chosen.
+            AccountUsage.Reset? Known(Cast c) => spent.FirstOrDefault(a => a.Reset.Last.Provider == c.Provider && a.Account == c.Account).Reset;
+            var decides = session.Limits.Wait is null && session.Limits.Moving is null && !session.Inactive && life.InHand?.Verb is not Verb.Resume;
+            (Cast? Cast, ImmutableArray<string> Except, bool Automatic) target = (automatic ? cast! with { Account = null } : cast, [.. except.Union(names.Skip(1))], false);
+            var (looked, _) = decides ? await ExplainAsync(session, target.Cast, target.Except, ct).ConfigureAwait(false) : default;
+            if (looked is not null && Known(looked.Cast) is { } first)
+            {
+                var plan = MovePlan.Choose(session, looked.Cast, first.Next, session.Limits.OnLimit ?? looked.OnLimit, looked, clock.GetUtcNow(), policy.Reserve, Describe);
+                if ((plan as MovePlan.Decision ?? await ResolveAsync(session, plan, ct).ConfigureAwait(false)) is { Move: { } move, Earlier: null })
+                    target = (move.To, move.Except, !move.Pinned && move.To.Account is not null);
+            }
+            prepared = await Prepare(target.Cast, target.Except, target.Automatic).ConfigureAwait(false);
+            if (!Ready() && prepared.Word != Kinds.Ended) prepared = await Prepare(cast, except, automatic).ConfigureAwait(false);
+            if (!Ready()) return null;
+            var chosen = Given.FromBody(prepared.Reply!.Message.Body);
+            if (decides && Known(chosen.Cast) is { } reset)
+                held = (reset.Waiting(id) with { Provider = chosen.Cast.Provider }, Machine.Waits(session.Limits.OnLimit ?? chosen.OnLimit));
+            return chosen;
         }, g => g?.Cast, life.Token, resume: life.InHand?.Verb is Verb.Resume).ConfigureAwait(false);
         if (given is null)
         {
-            if (vacancy is not null) return (null, null, vacancy, null, false);
+            if (vacancy is not null) return (null, null, vacancy, null, false, null);
             if (prepared.Word == Kinds.Ended) life.Token.ThrowIfCancellationRequested();
-            return (null, null, prepared.Reply?.Message.Text ?? Machine.Why(prepared), null, false);
+            return (null, null, prepared.Reply?.Message.Text ?? Machine.Why(prepared), null, false, null);
         }
         var agent = reuse ?? await attach(given.Consumer!.Value, life.Token).ConfigureAwait(false);
-        return (session.Parent is null ? given : life.Given!.WithCastFrom(given), agent, null, prepared.Seq, fallback);
+        return (session.Parent is null ? given : life.Given!.WithCastFrom(given), agent, null, prepared.Seq, fallback, held);
+    }
+
+    // The accounts on the attempt's provider that the latest record shows spent now, the one that frees first first.
+    // Only then is an unnamed provider looked up, so an ordinary start with nothing spent asks configuration once.
+    async Task<ImmutableArray<(string Account, AccountUsage.Reset Reset)>> SpentAsync(Session session, Cast? cast, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        var spent = AccountsAt(session).Where(a => a.Key.Account is not null && a.Value.Limit?.Next > now).ToArray();
+        if (spent.Length == 0) return [];
+        var provider = cast?.Provider ?? (await ExplainAsync(session, null, null, ct).ConfigureAwait(false)).Choice?.Cast.Provider;
+        return [.. spent.Where(a => a.Key.Provider == provider).OrderBy(a => a.Value.Limit!.Next).Select(a => (a.Key.Account!, a.Value.Limit!))];
     }
 
     static Message ResumeTake(string id, WorkItem work) =>

@@ -116,12 +116,14 @@ public sealed partial class WorkService
                     ? [new(Released, id), new(Staffing, id) { Re = task.Claim, Text = "woken" }] : [new(Released, id)]);
                 else if (family.Close is not { Failed: null } closed)
                 {
-                    if (task.Plain && Lost(family) && task.Notes.Count(n => n.Text == LostWriter) < LostWriters)
+                    var lost = Lost(family) ? task.Notes.Count(n => n.Text == LostWriter) : -1;
+                    if (lost is >= 0 and < LostWriters)
                         await CommitAsync([new(Noted, id) { Body = JsonSerializer.Serialize(new Note("service:work", LostWriter), Wire) },
-                            new(Staffing, id) { Re = task.Claim, Text = "resume" }]);
+                            new(Staffing, id) { Re = task.Claim, Text = "resume", Body = family.Root }]);
                     else await CommitAsync([new(Released, id)
                     {
-                        Text = task.Plain ? family.Close?.Failed ?? "The agent stopped before returning a result." : Unsubmitted,
+                        Text = lost >= 0 ? LostAgain + (task.Plain ? "" : Kept)
+                            : task.Plain ? family.Close?.Failed ?? "The agent stopped before returning a result." : Unsubmitted,
                     }, .. Abandoned(task)]);
                 }
                 else if (Unready(task, family) is { } why) await CommitAsync([new(Released, id) { Text = why }, .. Abandoned(task)]);
@@ -175,15 +177,18 @@ public sealed partial class WorkService
         : [new(dispatch[task.Id].Copy is null ? Changed : Returning, task.Id) { Body = "abandoned" }];
     static Message[] Answered(BoardItem task) => task.Part ? [new(Returning, task.Id) { Body = "done" }] : [];
 
-    // Runtime ends a leased session that was running when Daoris stopped. Plain work starts its writer again in the same
-    // room with the same words, a bounded number of times; each restart is on the task, and a further loss waits for the person.
+    // Runtime ends a leased session that was running when Daoris stopped. Its close is the proof that writer is gone, so the
+    // next writer starts by itself in the same room or checkout, with the same request and what the last one left there, a
+    // bounded number of times: each restart is on the task, and a further loss waits for the person saying where the work is.
+    // A stop or pause the person gave first still holds (the task is stopping), and a project's submission is checked as ever.
     const string LostWriter = "The writer was lost when Daoris restarted. It starts again with the same request.";
+    const string LostAgain = "The writer was lost when Daoris restarted again, so it was not started another time.";
     const int LostWriters = 2;
     // Only Runtime's own end of the lease at restart is a loss; a writer that failed before Daoris stopped keeps its failure.
     static bool Lost(Family family) => family.Close?.Failed == Runtime.Protocol.RuntimeProtocol.LeaseEnded;
 
-    const string Unsubmitted = "The writer's session ended without calling hand_back, so nothing was submitted. "
-        + "Any commits stay in the task's checkout. Staff the task again to submit them.";
+    const string Kept = " Any commits stay in the task's checkout. Staff the task again to submit them.";
+    const string Unsubmitted = "The writer's session ended without calling hand_back, so nothing was submitted." + Kept;
 
     // What a hand_back cannot submit yet. Each reason stays on the task.
     string? Unready(BoardItem task, Family family) =>

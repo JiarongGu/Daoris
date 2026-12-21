@@ -105,6 +105,8 @@ public sealed partial class WorkService
     sealed record Dispatch(CopyLease? Copy = null, bool Fresh = false, bool Automatic = false, string? Builder = null, long Verdict = 0)
     {
         internal ImmutableList<Call> Owed { get; init; } = [];
+        // Only an interrupted writer gives a successor a previous session to continue.
+        internal string? Previous { get; init; }
 
         internal Dispatch After(BoardItem task, Message change, long seq)
         {
@@ -118,7 +120,10 @@ public sealed partial class WorkService
             return change.Kind switch
             {
                 Staffing => new(Copy, Copy is null, change.Text is "open" or "fix" or "retrospective" or "proposal" or "resume" or "redirect" or "woken" or "revise")
-                    { Owed = [Copy is null ? new(seq, CopiesService.Take) : StartCall()] },
+                    {
+                        Owed = [Copy is null ? new(seq, CopiesService.Take) : StartCall()],
+                        Previous = change.Text == "resume" ? change.Body : null,
+                    },
                 Copied => this with { Copy = JsonSerializer.Deserialize<CopyLease>(change.Body, Wire), Owed = [StartCall()] },
                 // Plain work is read by Work's own reading seat, never proved.
                 Checking => new(Copy, Builder: change.Body) { Owed = task.Plain ? [] : [new(seq, DeliveryService.Prove)] },

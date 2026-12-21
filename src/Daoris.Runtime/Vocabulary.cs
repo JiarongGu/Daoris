@@ -30,7 +30,9 @@ public abstract record Verb
 /// <summary>Events the session receives alongside verbs and run reports.</summary>
 public abstract record Input
 {
-    public sealed record Prepared(SessionFact.Opened Opened, string? Instructions = null) : Input;
+    /// <summary>A prepared attempt. <paramref name="Spent"/> is its account's known limit, already passed through onLimit:
+    /// the attempt waits for that reset or, with <paramref name="Waits"/> false, stops before admission.</summary>
+    public sealed record Prepared(SessionFact.Opened Opened, string? Instructions = null, SessionFact.Waiting? Spent = null, bool Waits = true) : Input;
     public sealed record Unprepared(string Why) : Input;
     public sealed record Admission(int Attempt, bool Given) : Input;
     public sealed record Failed(string Why) : Input;

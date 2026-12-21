@@ -40,7 +40,8 @@ public sealed partial class RuntimeService
         }
         if (input is Verb.ChangeLimit change && Machine.Refusal(s, change) is null)
         {
-            var choice = await ChooseAsync(s, life, change.Steps, clock.GetUtcNow(), s.Limits.Reset.Next).ConfigureAwait(false);
+            var beat = s.Limits.Current is null ? s.LimitWait!.Next : s.Limits.Reset.Next;
+            var choice = await ChooseAsync(s, life, change.Steps, clock.GetUtcNow(), beat).ConfigureAwait(false);
             return (s, new Input.LimitDecided(change, choice, change.Steps));
         }
         // An agent's hand-over is decided as its turn ends, on the person's plan, among the casts that have not worked on it.
@@ -82,7 +83,8 @@ public sealed partial class RuntimeService
     Task<MovePlan.Decision> ChooseAsync(Session s, Life life, ImmutableArray<LimitStep> steps, DateTimeOffset now, DateTimeOffset beat,
         Given? given = null, string? handover = null)
     {
-        var plan = MovePlan.Choose(s, s.Runs[^1].Cast, beat, steps, given ?? life.Given!, now, policy.Reserve,
+        var role = given ?? life.Given!;
+        var plan = MovePlan.Choose(s, s.LastWork?.Cast ?? role.Cast, beat, steps, role, now, policy.Reserve,
             Describe, handover);
         return plan is MovePlan.Decision done ? Task.FromResult(done)
             : AssignAsync(s.Id, ct => ResolveAsync(s, plan, ct), decision => decision.Move?.To, life.Token);
@@ -110,7 +112,7 @@ public sealed partial class RuntimeService
     Task<bool> CommitResetAsync(Session s, Machine.Step step, Func<Machine.Step, CancellationToken, Task<bool>> commit, CancellationToken ct) =>
         SerializedAsync(resetting.GetOrAdd(s.Limits.ProbeScope, static _ => new(1, 1)), async until =>
         {
-            Machine.Step Decide() { lock (gate) return table.Reset(s, step); }
+            Machine.Step Decide() { var now = clock.GetUtcNow(); lock (gate) return table.Reset(s, step, now); }
             var chosen = s.LimitWait?.OnReset is null ? Decide()
                 : await AssignAsync(s.Id, _ => Task.FromResult(Decide()), choice => choice.Written.OfType<SessionFact.Moved>().SingleOrDefault()?.To, until)
                     .ConfigureAwait(false);

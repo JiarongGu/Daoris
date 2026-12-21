@@ -149,7 +149,7 @@ public sealed partial class WorkService
         }
         if (call.Staffing && Cancelled(task))
             await UnstaffedAsync(task);
-        else await RetryAsync(task, call, reply?.Text ?? reply?.Kind ?? outcome.Error!);
+        else await RetryAsync(task, call, reply?.Text ?? reply?.Kind ?? outcome.Error!, refused: reply?.Kind == Refused);
     }
 
     // Validate before committing. Work needs the same lease on replay.
@@ -165,12 +165,15 @@ public sealed partial class WorkService
 
     // Back off even when the send itself fails. A stop removes the obligation,
     // so a late timer cannot recreate a cancelled call.
-    async Task RetryAsync(BoardItem task, Call call, string error)
+    async Task RetryAsync(BoardItem task, Call call, string error, bool refused = false)
     {
         var retry = new Message(Retrying, task.Id) { Re = call.Id };
         // Work's own staffing tries again once for a reason it has not met; the same reason twice is the person's to answer.
+        // A claim the person holds is answered the same way when the service itself refused twice for one reason; a lapse or a
+        // failed send is a wait, retried for as long as the claim lasts.
         if (call.Staffing && dispatch[task.Id].Automatic && task.RetryReason == error)
             await CommitAsync([new(Released, task.Id) { Text = $"The agent could not start: {error}" }, .. Abandoned(task)]);
+        else if (call.Staffing && refused && task.RetryReason == error) await UnstaffedAsync(task, $"The agent could not start: {error}");
         else if (call.Staffing && task.RetryReason != error)
         {
             var note = new Note(ServicePrefix + Member.Name, error, "staffing");

@@ -29,6 +29,8 @@ public abstract record SessionFact(string Session)
     {
         /// <summary>Work's copy id. The session loses access at stop or kernel shutdown.</summary>
         public string? Lease { get; init; }
+        /// <summary>The writer whose accepted handover continues in this replacement session.</summary>
+        public string? Previous { get; init; }
         public string? FolderIdentity { get; init; }
         public string? Task { get; init; }
         public bool ReadOnly { get; init; }
@@ -91,6 +93,8 @@ public abstract record SessionFact(string Session)
     public sealed record Waiting(string Session, string? Account, DateTimeOffset? Until, bool Probe, int Attempt, DateTimeOffset Next) : SessionFact(Session)
     {
         public string? AccountId { get; init; }
+        /// <summary>Set only on a wait recorded before any run of the session, which has no run to name it.</summary>
+        public string? Provider { get; init; }
         public string Reason => "limit";
         public Moved? OnReset { get; init; }
     }

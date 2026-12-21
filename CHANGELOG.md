@@ -7,6 +7,11 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- A restart can pick up an agent's handover and put a project writer back in the same checkout.
+  The existing checks still apply. New work takes known account limits into account.
+  After ten minutes without progress or an identified wait, a session and its task show the
+  silence. The session stays active and the notice clears when work moves again.
+
 - An agent can hand unfinished work to a different model in the same conversation. Give the role a
   `hand_over` tool and a `cast.next` list. It passes on its progress and what remains. A model that
   already worked on the conversation cannot receive an automatic handover back, even on another account.

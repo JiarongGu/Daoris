@@ -56,6 +56,7 @@ public sealed partial class WorkService
         var copy = dispatch[task.Id].Copy!;
         var attrs = Attrs.None.With("role", task.Role).With("folder", copy.Path).With("lease", copy.Id);
         if (task.Workspace is not null) attrs = attrs.With("workspace", task.Workspace);
+        if (dispatch[task.Id].Previous is { Length: > 0 } previous) attrs = attrs.With("previous", previous);
         if (task.Plain) return new(Start, task.Id) { Re = task.Claim, Body = call.Text + "\n\n" + (task.Part ? PartSubmission : PlainSubmission), Attrs = attrs };
         attrs = attrs.With("repository", task.Repository);
         if (task.Retrospective is not null)
@@ -79,7 +80,7 @@ public sealed partial class WorkService
 
     // A take that won the race with cancellation still owes its checkout.
     // A checkout used by a previous writer stays on the task.
-    async Task UnstaffedAsync(BoardItem task)
+    async Task UnstaffedAsync(BoardItem task, string why = "The claim was stopped.")
     {
         // Plain work's room is its task's alone: a withdrawn start ends it as a stop does and gives the room back.
         // A part that never started comes back to the task that handed it out, as one that failed does.
@@ -92,7 +93,7 @@ public sealed partial class WorkService
         if (claims.Remove(task.Id, out var claim))
         {
             claim.Stop();
-            await RefuseAsync(claim.Read, "The claim was stopped.");
+            await RefuseAsync(claim.Read, why);
         }
     }
 }

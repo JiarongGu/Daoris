@@ -115,8 +115,14 @@ yield with evidence that the turn ran clears the observed provider and account. 
 driver omits the account, the run's cast supplies it. `turn.usage` and `account.usage` remain on
 the bus. Quota warnings alone exclude nothing.
 
-Only automatic `account` and `agent` choices skip accounts still spent at the time under
-consideration. Ordinary starts, retries and recovery can use them. A limited summary charges
+Automatic `account` and `agent` choices skip accounts still spent at the time under
+consideration. Preparation checks that provider's configured accounts again on start, retry,
+recovery, wake and move. An automatic choice can leave a spent account for a ready one.
+A pin keeps its account. With none ready, an ordinary new start tries its role's permitted
+alternatives, then waits for capacity or stops as configured. This consumes no run. When it
+can start, its first turn still carries the original request, even after a policy change.
+An explicit resume, an existing probe, a committed move or a reopen to settle outstanding
+work can still attempt the chosen account. A limited summary charges
 its own account. Keep the entries and queued input and try work. Skip further summaries on
 that account until its summary limit clears or its next probe or reset arrives.
 
@@ -160,7 +166,9 @@ The [session table](../../src/Daoris.Runtime/SessionTable.cs) folds each probe a
 and decides whom to wake. The work turn must run on the waiting provider and account.
 A confirmed uninterrupted yield on that scope wakes the idle waiters, including those
 with a later timer. Another limit on that scope gives them the same new delay. Each keeps
-its own destination. A waiter with an open door takes the committed answer as soon as
+its own destination. A limit on that scope committed after the wait by a session that was
+not probing also counts. If it ends later than the wake, the wake waits again until then
+without starting a turn. A waiter with an open door takes the committed answer as soon as
 it becomes idle. It also rechecks an overdue wait then, even if the previous probe
 stopped, failed or ran on a different scope and supplied no answer.
 A summary cannot answer a work probe.

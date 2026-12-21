@@ -38,6 +38,9 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
     AttemptHashes? hashes;
     (Row Row, Words? Wait)? painted;
     bool covered;
+    // The last real progress the record shows; readings of usage and fill are not progress.
+    DateTimeOffset progress;
+    bool quiet;
 
     public readonly LinkedListNode<string> Link = new(start.Session);
     public Session Current => latest.Session;
@@ -56,6 +59,7 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
         var session = Session.FoldStatus(latest.Session, fact, seq);
         Navigation = Navigation.Observe(read);
         latest = (session, Math.Max(version, latest.Version + 1), at, new(seq, re));
+        if (fact is not (SessionFact.Used or SessionFact.AccountUsed or SessionFact.Filled)) (progress, quiet) = (at, false);
         if (fact is SessionFact.Opened opened) (hashes, resolved) = (opened.Hashes, opened.Resolved);
         if (fact is SessionFact.Closed closed) close = closed;
         if (fact is SessionFact.TurnStarted) lastTurn = null;
@@ -83,6 +87,24 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
         Refresh();
     }
 
+    // Working and waiting on nothing: no act or colleague in flight, no question, no limit or exit.
+    // Every other wait already names its reason, and an ended session is never quiet.
+    static bool Unexplained(Session s) => s.State is SessionState.Starting or SessionState.Working or SessionState.Acting
+        && s.Open.IsEmpty && s.Questions.IsEmpty && !s.ExitWait && s.LimitWait is null;
+
+    /// <summary>When the silence would begin to show, while it is unexplained and not yet showing.</summary>
+    public DateTimeOffset? QuietDue => !quiet && Unexplained(latest.Session) ? progress + ViewService.QuietAfter : null;
+
+    /// <summary>Show or clear the silence at this time. True when the row changed.</summary>
+    public bool Tick(DateTimeOffset now)
+    {
+        var next = Unexplained(latest.Session) && now - progress >= ViewService.QuietAfter;
+        if (next == quiet) return false;
+        quiet = next;
+        Refresh();
+        return true;
+    }
+
     void Refresh()
     {
         latest.Version++;
@@ -91,6 +113,7 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
 
     Words? Wait(Session session, SessionFact.Waiting? limit)
     {
+        if (quiet && Unexplained(session)) return Quiet;
         if (session.ExitWait) return Words.ExitWait;
         if (limit is not null) return Words.Waiting(limit);
         if (session.State is not (SessionState.WaitingOnPerson or SessionState.Queued)) return null;
@@ -98,6 +121,8 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
             return new($"views.state.{session.State}");
         return Room(room);
     }
+
+    static readonly Words Quiet = new("views.quiet");
 
     internal static Words Room(RoomWait room)
     {
@@ -136,6 +161,7 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
             },
             Detail = reason ?? new($"views.state.{session.State}"),
             Until = wait?.Next,
+            Quiet = quiet && Unexplained(session) ? progress : null,
             Limit = wait,
             Queue = [.. PendingInput.States(session).Select(input =>
             {

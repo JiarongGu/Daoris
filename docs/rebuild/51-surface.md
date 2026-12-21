@@ -290,11 +290,14 @@ uses the same sidebar and transcript as the desktop.
 | Groups | Pinned comes first in every grouping. Each session appears once, newest activity first within a group. A live ask brings an unpinned session to Needs you in the attention grouping. A raw folder stands for a missing repository. Unnamed sessions share Ungrouped. Group headings collapse their rows. Search shows all matching rows. |
 | Row options | A labelled button beside the title opens the controls by pointer or keyboard. Escape closes them. Clear and save a name to remove it. A display name leaves the brief intact. Muting removes the session from the caption's live unread count. Its unread mark and outstanding asks stay visible. |
 | States | Show replay until the first list, keep the last picture during recovery, distinguish no matches from no sessions and keep the existing refusal, retry and discard controls. Use Field and Choice, Button at the compact size and Box treatments. Reduced motion uses the existing zero duration. |
+| Quiet work | After ten minutes (`ViewService.QuietAfter`) without signs of progress, a session starting or working with no outstanding act, helper, question, limit, exit or room wait shows “No recent progress”. The session time points to its last progress. Usage and context readings do not reset the clock. The session stays active with its usual commands and its task shows the same reason. Fresh progress clears the notice. Ending a session clears it too. |
 
 Take the row's last words, metadata, grouping and on-screen reading from
 [Orca](../entries/orca-index.md#sessions-feeds-and-in-chat-switching). Keep the options visible
 to keyboard users. Daoris follows sessions across copies, so each session owns its preferences and
 its own unread position. A helper remains a session in its own right.
+
+**The watch on quiet work.** One timer in [Views](../../src/Daoris.Views/ViewService.cs), set on the window's time provider for the earliest session that would turn quiet, marks those rows changed, so an open window, a console `watch` and a session's task hear of it without a new message or a refresh. It writes nothing and starts no process. The time comes from the record, so a restarted window shows the same silence at once. The console prints the time of the last progress after the words.
 
 **Replay.** Either seat publishes keyed `window.navigation@1` facts through the same press
 dispatcher. [Views](../../src/Daoris.Views/Navigation.cs) folds them in the same watch as session facts.

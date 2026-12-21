@@ -8,7 +8,7 @@ public sealed record AccountUsage
     public sealed record Reset(DateTimeOffset? Until, DateTimeOffset Next, Limit Last)
     {
         internal SessionFact.Waiting Waiting(string id, SessionFact.Moved? move = null) =>
-            new(id, Last.Account, Until, Until is null, Last.Attempts, Next) { OnReset = move, AccountId = Last.AccountId };
+            new(id, Last.Account, Until, Until is null, Last.Attempts, Next) { OnReset = move, Provider = Last.Provider, AccountId = Last.AccountId };
     }
     public Reset? Limit { get; init; }
     public DateTimeOffset? LimitedUntil => Limit?.Until ?? Limit?.Next;
@@ -54,8 +54,12 @@ public sealed record SessionTable
         internal Input.Reset? Read(Session s) => Wait == s.Limits.WaitSequence ? new(s.Run, s.Turn, "continue") : null;
     }
 
-    internal Machine.Step Reset(Session s, Machine.Step step)
+    internal Machine.Step Reset(Session s, Machine.Step step, DateTimeOffset now)
     {
+        // Another session can spend the scope after this wait was recorded. Wait for that newer limit if it ends later.
+        if (ProbeAnswer(s) is null && Accounts.GetValueOrDefault(s.Limits.ProbeScope) is { Limit: { } newer } usage
+            && usage.Sequence > s.Limits.WaitSequence && newer.Next > now && newer.Next > s.LimitWait!.Next)
+            return new([newer.Waiting(s.Id, s.LimitWait!.OnReset) with { Re = usage.Sequence }], []);
         if (ProbeAnswer(s) is not { } answer)
             return Probes.Any(id => Sessions[id].Limits.ProbeScope == s.Limits.ProbeScope) ? Machine.Nothing : step;
         if (answer.Limit is { } retry)
@@ -98,6 +102,8 @@ public sealed record SessionTable
         var before = sessions.GetValueOrDefault(fact.Session);
         if (fact is SessionFact.TurnEnded { Reason: "limited" }) before = BeforeEnd(before!);
         var session = Session.Fold(before, fact, seq);
+        if (fact is SessionFact.Requested { Previous: { } previous } && sessions[previous].Handed is { } handed)
+            session = session with { Handed = handed, PendingBrief = session.PendingBrief + "\n\n" + handed.Input };
         return this with
         {
             Sessions = sessions.SetItem(fact.Session, session),

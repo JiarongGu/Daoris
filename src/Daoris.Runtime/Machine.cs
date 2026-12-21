@@ -282,14 +282,16 @@ public static partial class Machine
             new SessionFact.Entered(s.Id, new(1, Entry.Instructions, prepared.Instructions ?? "")),
             new SessionFact.Entered(s.Id, new(2, Entry.Brief, brief))] : [opened];
         if (moving) return new([.. facts], [new Do.Admit()]);
+        if (prepared.Spent is not null && !prepared.Waits) return LimitStop(s, facts);
+        if (prepared.Spent is not null) facts = [.. facts, prepared.Spent];
         foreach (var fact in facts) s = Session.Fold(s, fact);
         var settling = s.Inactive && held is not Verb.Resume;
-        var state = settling ? s.State : s.Listening ? WaitingOnPerson : s.QueuedAt == 0 ? Starting : Queued;
+        var state = settling ? s.State : s.Listening || prepared.Spent is not null ? WaitingOnPerson : s.QueuedAt == 0 ? Starting : Queued;
         return Write(s, facts, state,
             [.. Answered(held is Verb.Resume), .. s.PendingActs.OrderBy(a => a.Seq).Select(a => new Do.Publish(a.Intent)),
                 .. settling ? [] : s.Questions.Select(q => q.Value.Key is { } key
                     ? (Do)new Do.Send(new(q.Key, new Message(RuntimeProtocol.WorkAsk, s.Id) { Key = key })) : new Do.Ask(q.Key)),
-                .. s.Listening || s.Busy ? [] : new Do[] { new Do.Admit() }]);
+                .. s.Listening || s.Busy || prepared.Spent is not null ? [] : new Do[] { new Do.Admit() }]);
     }
 
     static Step ContinueIfNeeded(Session s, bool interrupted, Step step)

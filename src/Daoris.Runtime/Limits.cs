@@ -6,7 +6,7 @@ namespace Daoris.Runtime;
 
 public static partial class Machine
 {
-    static bool Waits(ImmutableArray<LimitStep> steps) => steps.IsDefault ||
+    internal static bool Waits(ImmutableArray<LimitStep> steps) => steps.IsDefault ||
         steps.FirstOrDefault(step => step is LimitStep.Wait or LimitStep.Stop) == LimitStep.Wait;
 
     static Step AtLimit(Session s, SessionFact[] facts, Do[] then, MovePlan.Decision? choice, ImmutableArray<LimitStep> steps)
@@ -22,7 +22,7 @@ public static partial class Machine
     static Step ChangeLimit(Session s, Verb.ChangeLimit change, MovePlan.Decision? choice)
     {
         var step = choice?.Move is { } move ? Move(s, move, [], [new Do.Answer()])
-            : Waits(change.Steps) ? new Step([choice?.Earlier ?? s.Limits.Reset.Waiting(s.Id)], [new Do.Answer()])
+            : Waits(change.Steps) ? new Step([choice?.Earlier ?? (s.Limits.Current is null ? s.LimitWait! : s.Limits.Reset.Waiting(s.Id))], [new Do.Answer()])
             : s.Parent is not null ? LimitStop(s, [])
             : Asked(s, new Verb.Stop(), false, true);
         return step.VerbAnswer is Do.Refuse ? step : step with { Written = step.Written.Insert(0, new SessionFact.LimitChanged(s.Id, change.Steps)) };

@@ -21,13 +21,13 @@ function SessionItem({ row, display, current, visit }: Listing & { current: bool
     <Button variant="ghost" full aria-current={current ? "page" : undefined}
       onClick={() => visit(row.id)} title={[title, latest, meta, folder].filter(Boolean).join("\n")}>
       <Box as="span" region="session-item">
-        <Text tone="title">{title}</Text><Time brief iso={row.at} />
+        <Text tone="title">{title}</Text><Time brief iso={row.quiet ?? row.at} />
         {latest && <Box as="span" region="session-preview"><Text tone="preview">{latest}</Text></Box>}
         <Box as="span" region="session-meta"><Text tone="preview">{meta}</Text></Box>
         <Box as="span" region="session-detail">
           {unread && <Text tone="live">● {unread}</Text>}
           {muted && <Text tone="faint">{muted}</Text>}
-          <Text tone={row.section === "needsYou" ? "attention" : "state"}>{detail}</Text>
+          <Text tone={row.section === "needsYou" || row.quiet ? "attention" : "state"}>{detail}</Text>
         </Box>
       </Box>
     </Button>

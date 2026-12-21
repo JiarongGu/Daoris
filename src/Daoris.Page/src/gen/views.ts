@@ -226,6 +226,7 @@ export interface Row {
   navigation?: SessionNavigation;
   providers?: ProviderView[];
   queue?: PendingInput[];
+  quiet?: string;
   receipt?: PermissionReceipt;
   repository?: Repository;
   section?: SessionSection;
@@ -539,6 +540,7 @@ export interface Waiting {
   next: string;
   onReset?: Moved;
   probe: boolean;
+  provider?: string;
   reason: string;
   session: string;
   until?: string;
@@ -969,6 +971,7 @@ export interface Requested {
   onLimit?: LimitStep[];
   parent?: Parent;
   place: Place;
+  previous?: string;
   readOnly: boolean;
   readerDoors: string[];
   role: string;

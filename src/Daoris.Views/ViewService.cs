@@ -55,6 +55,13 @@ public sealed class ViewService : IDisposable
     readonly TimeProvider time;
     bool closed;
 
+    /// <summary>How long a working session waiting on nothing stays silent before its row says so.</summary>
+    public static readonly TimeSpan QuietAfter = TimeSpan.FromMinutes(10);
+    // One timer for the earliest session that would turn quiet. It writes nothing and stops nothing:
+    // the record's own times say when progress last came, so a restart replays the same silence.
+    ITimer? quietTimer;
+    DateTimeOffset? quietDue;
+
     public ViewService(Broadcasts record, TimeProvider? clock = null)
     {
         time = clock ?? TimeProvider.System;
@@ -190,6 +197,7 @@ public sealed class ViewService : IDisposable
         {
             closed = true;
             accounts.Dispose();
+            quietTimer?.Dispose();
         }
     }
 
@@ -243,7 +251,42 @@ public sealed class ViewService : IDisposable
         {
             position = through;
             ready.SetResult(through);
+            Sweep();
         }
+    }
+
+    void Quieted()
+    {
+        lock (gate)
+        {
+            if (closed) return;
+            quietDue = null;
+            Sweep();
+        }
+    }
+
+    void Sweep()
+    {
+        var now = time.GetUtcNow();
+        var flipped = false;
+        foreach (var header in headers.Values)
+            if (header.Tick(now))
+            {
+                dirty.Add(header);
+                flipped = true;
+            }
+        quietDue = null;
+        foreach (var header in headers.Values) Schedule(header.QuietDue);
+        if (flipped && shown is not null) changed.TrySetResult();
+    }
+
+    void Schedule(DateTimeOffset? due)
+    {
+        if (due is null || quietDue <= due) return;
+        quietDue = due;
+        quietTimer ??= time.CreateTimer(_ => Quieted(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        var wait = (due.Value - time.GetUtcNow()).TotalMilliseconds;
+        quietTimer.Change(TimeSpan.FromMilliseconds(Math.Clamp(wait, 1, int.MaxValue)), Timeout.InfiniteTimeSpan);
     }
 
     void Apply(Read read)
@@ -339,6 +382,8 @@ public sealed class ViewService : IDisposable
                     if (cards.ContainsKey(id)) header.Cover(true);
                 }
                 header.Observe(observation);
+                header.Tick(time.GetUtcNow());
+                Schedule(header.QuietDue);
                 dirty.Add(header);
                 if (recent.First != header.Link)
                 {
