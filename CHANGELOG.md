@@ -9,7 +9,8 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 - Close Daoris while a writer waits for your reply on an ordinary task. Come
   back to the same question and answer it there. The team can finish the work
-  and check it without asking you again.
+  and check it without asking you again. When a writer is waiting for a colleague,
+  the session list shows that wait under Active.
 
 - Find earlier work by the words in a request, a result or a file. In ordinary
   projects, writers and readers with access to history can consult the original

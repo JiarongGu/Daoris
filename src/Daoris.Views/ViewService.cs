@@ -434,7 +434,12 @@ public sealed class ViewService : IDisposable
         var prior = tasks.GetValueOrDefault(id);
         if (prior is null && task.Retrospective?.Task is { } source)
             retrospectives[source] = [id, .. retrospectives.GetValueOrDefault(source) ?? []];
-        if (task.Holder is { } session) assignments[$"session/{session}"] = id;
+        if (task.Holder is { } session)
+        {
+            assignments[$"session/{session}"] = id;
+            if (headers.TryGetValue(session, out var header) && header.WaitForTasks(!task.WaitingFor.IsEmpty))
+                dirty.Add(header);
+        }
         string Name(string key) => $"{board[key].Title} (#{key})";
         PutTask(new(id, "task", position, new("views.board"), prior?.Since ?? at, at, new(fact.Seq, fact.Message.Re))
         {

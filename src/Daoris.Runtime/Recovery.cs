@@ -30,6 +30,9 @@ public static partial class Machine
 
     // Copies keeps the task's folder and Work keeps its holder. After a completed turn, that writer
     // can wait for the next message without a run. Work still replaces interrupted writers and readers.
-    static bool Waits(Session s, bool interrupted) => !interrupted && !s.ReadOnly && s.Parent is null && s.Listening && s.Idle
-        && !s.HasChildren && s.Waiting.IsEmpty && s.TakenQuestion is null && s.Limits.Wait is null;
+    static bool Waits(Session s, bool interrupted) => !interrupted && !s.ReadOnly && s.Parent is null
+        && s.EndReason == "yielded" && s.Listening && s.Idle && !s.HasChildren && s.Waiting.IsEmpty
+        && s.TakenQuestion is null && s.Questions.IsEmpty && s.Limits.Wait is null
+        // Losing the run can settle an outstanding steer as unconfirmed. Work has the person's words for the next writer.
+        && !s.Offers.Values.Any(offer => offer.Outcome == OfferOutcome.Unconfirmed);
 }

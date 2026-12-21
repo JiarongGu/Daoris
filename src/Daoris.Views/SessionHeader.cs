@@ -38,6 +38,19 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
     AttemptHashes? hashes;
     (Row Row, Words? Wait)? painted;
     bool covered;
+    bool waitingForTasks;
+    bool replyInTransit;
+
+    public bool WaitForTasks(bool value)
+    {
+        if (waitingForTasks == value) return false;
+        waitingForTasks = value;
+        if (Current.State != SessionState.WaitingOnPerson) return false;
+        // Work records the wake before it sends the replies. Keep this wait on the team until the session moves.
+        replyInTransit = !value;
+        Refresh();
+        return true;
+    }
     // The last real progress the record shows; readings of usage and fill are not progress.
     DateTimeOffset progress;
     bool quiet;
@@ -57,6 +70,7 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
     {
         var (fact, version, seq, re, at) = read;
         var session = Session.FoldStatus(latest.Session, fact, seq);
+        if (session.State != SessionState.WaitingOnPerson) replyInTransit = false;
         Navigation = Navigation.Observe(read);
         latest = (session, Math.Max(version, latest.Version + 1), at, new(seq, re));
         if (fact is not (SessionFact.Used or SessionFact.AccountUsed or SessionFact.Filled)) (progress, quiet) = (at, false);
@@ -139,6 +153,8 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
         var (session, version, at, source) = latest;
         var wait = session.ExitWait ? null : session.LimitWait;
         var reason = Wait(session, wait);
+        var team = session.State == SessionState.WaitingOnPerson && wait is null && !session.ExitWait
+            && (waitingForTasks || replyInTransit || !session.Questions.IsEmpty);
         var evidence = source with
         {
             Request = start, Close = close, Why = session.Why, Waiting = session.Limits.Wait,
@@ -155,11 +171,11 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
             Latest = session.Entries.FindLast(e => e.Reference is null)?.Text,
             Section = session.State switch
             {
-                SessionState.WaitingOnPerson when wait is null && !session.ExitWait => SessionSection.NeedsYou,
+                SessionState.WaitingOnPerson when wait is null && !session.ExitWait && !team => SessionSection.NeedsYou,
                 SessionState.Done or SessionState.Failed or SessionState.Stopped => SessionSection.Earlier,
                 _ => SessionSection.Active,
             },
-            Detail = reason ?? new($"views.state.{session.State}"),
+            Detail = team ? new("views.state.WaitingOnTeam") : reason ?? new($"views.state.{session.State}"),
             Until = wait?.Next,
             Quiet = quiet && Unexplained(session) ? progress : null,
             Limit = wait,
@@ -169,7 +185,7 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
                 return new PendingInput(entry.N, entry.Text, Words.Author(entry.Kind, entry.From, entry.Seat), input.State);
             })],
             Acts = [.. SessionActs.Offered(session, covered)],
-        }, reason);
+        }, team ? null : reason);
     }
 
     public IEnumerable<BoardBlocker> Blockers(IEnumerable<long> asks)

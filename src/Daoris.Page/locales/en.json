@@ -407,6 +407,7 @@
   "views.state.Working": "Working",
   "views.state.Acting": "Performing an action",
   "views.state.WaitingOnPerson": "Waiting for you",
+  "views.state.WaitingOnTeam": "Waiting for the team",
   "views.state.Done": "Done",
   "views.state.Failed": "Failed",
   "views.state.Stopping": "Stopping",

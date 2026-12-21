@@ -71,7 +71,9 @@ Only `session.state` changes its state. `Resident` separately says whether it ho
    Stop ends the session's access, so Resume is refused. A new kernel refuses stale leased
    starts. A task keeps its copy. A writer who has finished a turn and is
    [waiting for the person](68-unfinished.md) can keep its place in that copy
-   without a running model. Other unfinished leased sessions fail at restart.
+   without a running model. A failure, an unanswered agent question or an
+   unconfirmed message still needs recovery. Other unfinished leased sessions
+   fail at restart.
    For an interrupted writer [Work](49-layer-5.md) can send a fresh start naming the lost
    writer in `previous`. Runtime follows a completed agent transfer in that room. The move's
    continuation entry supplies the handover. Models that already worked stay out of voluntary

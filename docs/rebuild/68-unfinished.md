@@ -96,3 +96,34 @@ illustrations and dimensions. Reader 732 asked for those assumptions to
 be removed. Writer 861 kept the missing signature and explained the format.
 Reader 952 passed the revision. This took 53.5 seconds, with no question to
 the person and no need to supply a name.
+
+## Who owes the next message?
+
+A review found three ways a writer could appear idle while still owing
+work. A failed or overflowing turn can end in the same state as a question.
+Losing a run can leave a mid-turn message unconfirmed. A question sent to
+another agent can still be open. Regression cases reproduced all three.
+The existing replacement path handles these interruptions. In particular
+it carries the person's words from the task to the replacement.
+
+We also reopened [the bird club](66-materials.md) while the station was
+reading the tide table. The original lead waited, took the station's reply
+and delivered the right notice. Its session showed **Waiting for you**
+while its task already named the station as the party responsible.
+The session list now takes that information from the board. It shows
+**Waiting for the team** under Active. A pending question to another
+agent also belongs there. A permission decision still has its own card.
+
+In one follow-up run the lead handed back early and a replacement finished
+the notice. To exercise the live wait, the stand-in set the lead's role
+to end its turn and keep the conversation open until the station replied.
+On task 151, session 169 showed the team wait on both sides of a restart.
+The station's interrupted session 232 gave way to 355. Its reply went to
+169. Reader 577 passed the 08:45 notice for 石帆渡. One delegation, no
+person's reply, 32.8 seconds including the restart. The lead used Claude
+Sonnet 5.5 and the station and reader used GPT-6.3 Astra high.
+
+The console recorded a 67 ms gap between the board clearing the wait and
+the session starting. A regression test caught a premature request for
+the person's attention in that interval. The team indication now covers
+the handoff until the session moves.

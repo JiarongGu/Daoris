@@ -407,6 +407,7 @@
   "views.state.Working": "工作中",
   "views.state.Acting": "正在执行操作",
   "views.state.WaitingOnPerson": "等待你回复",
+  "views.state.WaitingOnTeam": "等待同事回复",
   "views.state.Done": "已完成",
   "views.state.Failed": "失败",
   "views.state.Stopping": "正在停止",
