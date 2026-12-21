@@ -41,14 +41,16 @@ completion clears unread. Reading never resolves an ask. Ctrl+K finds sessions, 
 offered commands.
 
 **Home.** Outstanding decisions come first, earliest deadline first. Follow with a compact task tree across
-every repository, Dependencies and the two status bar views, **Machine** and **Costs and limits**.
-Filter by repository, state, role or holder. Keep New session at hand. A first-use checklist is dropped
+all work, Dependencies and the two status bar views, **Machine** and **Costs and limits**.
+Filter by title, repository, state, role or holder. Keep New session at hand. A first-use checklist is dropped
 (2026-12-19): the goals ask agents, not the person, to set a project up ([ROADMAP S6](../../ROADMAP.md#s6-the-door-for-a-wish)).
 
-**Start.** Choose a folder or registered repository, workspace or room, role, provider, model, effort
+**Start.** For a task, give the request in words. For a direct session, choose a folder or registered
+repository, workspace or room, role, provider, model, effort
 and automatic or pinned account. Preview through `config.explain@1` and driver cards. Automatic selection
 is provisional until Runtime reserves the account. Session calls `session.start@1`. Open task calls Work's
-`act.open@1`. Open and staff follows with `act.claim@1`. Keep an opened task available if staffing fails. The front desk is
+`act.open@1`. Start work follows with `act.claim@1` only for a registered repository.
+Keep an opened task available if staffing fails. The front desk is
 wanted and not built (2026-12-19): a standing role at the door ([ROADMAP S6](../../ROADMAP.md#s6-the-door-for-a-wish)) that
 will use the same composer.
 
@@ -400,8 +402,10 @@ opens the saved grant for revocation.
 ### Task controls (slice 5)
 
 From Home choose **New task**. Write the request and its material in the first field and choose
-**Open and staff**. The [ordinary request](57-renewal.md) starts immediately. The task row
-shows the result, who wrote it, who read it and the judgement. Expand **Task settings (optional)**
+**Start work**. The [ordinary request](57-renewal.md) starts immediately. The task row
+shows the result, who wrote it, who read it and the judgement. The writer's last turn and the
+reader's report give the models and effort shown beside their sessions. An unreported value stays
+unreported even when the person asked for a specific model or effort. Expand **Task settings (optional)**
 to name a title, workspace, repository or role. Role suggestions come from the loaded settings.
 
 For a change to a repository, select or name the registered repository and give the role.
@@ -414,11 +418,11 @@ Delivery reads the declaration again when checking a submission.
 
 | Piece | Behaviour |
 |---|---|
-| Open and staff | A request without a repository starts on open. For a repository, Open task leaves the task ready. Open and staff uses a separate claim key and visits the new session when it reaches the watch. Choosing another place cancels that navigation. A refused claim leaves the task and the reason on the board. Staff each child from its own row. |
+| Start work | A request without a repository starts on open. For a repository, Open task leaves the task ready. Start work uses a separate claim key and visits the new session when it reaches the watch. Choosing another place cancels that navigation. A refused claim leaves the task and the reason on the board. Staff each child from its own row. |
 | Treegrid | Follow Work's root and split order. Filter by title, repository, state, role or holder and keep the ancestors of each match. Up and Down move by visible row, Home and End go to the ends. Left collapses children or visits the parent. Right expands or enters the first child. Enter toggles details. Tab reaches links and compact actions. Leave composing keys and field navigation alone. Use the shared reduced-motion timing. |
 | Links | Show the destination, checks passed and total, predecessor, holder and resolved cast. Follow a blocker to its task, decision or session. Ctrl+K and the session's board link reveal the row even under a collapsed parent or filter. A released session retains its task link. A failed start keeps its explanation beside the role. |
 | Split and wait | Add or remove children in the desired order. Choose independent or ordered siblings. Each child may also wait for existing tasks. A cyclic split keeps the whole draft and creates no children. For an existing task select named waits or leave the list empty for all direct children. A wake removes the satisfied blockers. |
-| Steer | Choose Pause, Resume, Stop task or Re-brief. Stop task carries its own label because a session's Stop only ends that session, which for a writer releases the task. Review the effect and choose one task or the subtree with the affected count before Confirm. Escape cancels and returns focus. A changed tree invalidates the preview. A race leaves the winning notes and the current state visible. Choose Re-brief again to refresh the preview while keeping the words and scope. |
+| Steer | Choose Pause, Resume, Stop task or Update request. Stop task carries its own label because a session's Stop only ends that session, which for a writer releases the task. Review the effect and choose one task or the subtree with the affected count before Confirm. Escape cancels and returns focus. A changed tree invalidates the preview. A race leaves the winning notes and the current state visible. Choose Update request again to refresh the preview while keeping the words and scope. |
 | Recovery | During replay and refresh keep the last picture. Distinguish an empty board, no matches, a pending act, a refusal and an uncertain reply. Retry with the original operation id. Keep the draft on refusal. |
 
 The [board](../../src/Daoris.Work/Controls.cs) supplies available acts and the same wait targets

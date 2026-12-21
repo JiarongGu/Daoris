@@ -32,6 +32,7 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
 {
     (Session Session, long Version, DateTimeOffset At, Evidence Evidence) latest;
     SessionFact.Closed? close;
+    Report.Ran? lastTurn;
     Cast? resolved;
     AttemptHashes? hashes;
     (Row Row, Words? Wait)? painted;
@@ -56,6 +57,8 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
         latest = (session, Math.Max(version, latest.Version + 1), at, new(seq, re));
         if (fact is SessionFact.Opened opened) (hashes, resolved) = (opened.Hashes, opened.Resolved);
         if (fact is SessionFact.Closed closed) close = closed;
+        if (fact is SessionFact.TurnStarted) lastTurn = null;
+        if (fact is SessionFact.TurnEnded ended) lastTurn = ended.Ran;
         if (fact is SessionFact.RunOpened { Summary: null } run) resolved = run.Cast;
         if (fact is SessionFact.Moved move) resolved = move.To;
         painted = null;
@@ -113,6 +116,8 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
         var evidence = source with
         {
             Request = start, Close = close, Why = session.Why, Waiting = session.Limits.Wait,
+            // A result links to a closed session. Its last turn may differ from the requested cast.
+            Ran = close is null ? null : lastTurn,
             Requested = session.Asked, AttemptNumber = session.Attempt,
             Resolved = resolved, ProfileHash = hashes?.ProfileHash, GivenHash = hashes?.GivenHash,
             Opening = session.Resident ? session.Runs[^1] : null,

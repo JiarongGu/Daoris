@@ -480,6 +480,27 @@ public sealed class SnapshotTests
     }
 
     [Fact]
+    public void Home_shows_the_writers_final_report_even_after_close_without_opening_its_transcript()
+    {
+        var (views, fold) = Watch();
+        void Send(SessionFact fact) => fold(fact.ToMessage());
+        Send(new Requested("s", "writer", new(), "room", "draft", new("p", "requested", "high")));
+        Send(new Entered("s", new(1, Entry.Brief, "draft")));
+        Send(new RunOpened("s", 1, new("p"), null, Opening.Cold, Seeding.Native, [], 100, 0));
+        Send(new TurnStarted("s", 1, 1, 1));
+        Send(new TurnEnded("s", 1, 1, new(1, "p", null, "previous", "low"), "yielded"));
+        Send(new Entered("s", new(2, Entry.Message, "later", From: RuntimeProtocol.Person)));
+        Send(new TurnStarted("s", 1, 2, 2));
+        Send(new TurnEnded("s", 1, 2, new(2, "p", null, "actual", null), "yielded"));
+        Send(new RunClosed("s", 1, "finished", RunCause.Runtime));
+        Send(new Closed("s", "announcement"));
+        Send(new Became("s", SessionState.Done));
+        var report = views.Open(new("home")).Rows.Single(r => r.Id == "session/s").Evidence.Ran;
+        Assert.Equal("actual", report?.Model);
+        Assert.Null(report!.Effort);
+    }
+
+    [Fact]
     public void The_run_shows_its_models_fill_through_close_and_replay()
     {
         var (views, fold) = Watch();

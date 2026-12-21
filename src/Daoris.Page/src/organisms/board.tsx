@@ -36,11 +36,11 @@ export function Board({ board, store }: { board: Row; store: Store }) {
         {state && <Text tone="live">{say(state)}</Text>}
         {task.retrospective && <Text tone="strong">{say(task.retrospective)}</Text>}
         <Text tone="strong">{text}</Text>
-        <Text>{task.repository} · {task.role}</Text>
+        <Text>{[task.repository, task.role].filter(Boolean).join(" · ")}</Text>
         <Text tone="muted">{task.branch}</Text>
         {!task.holder && detail && <Text>{say(detail)}</Text>}
         {task.requirements && <Text tone="muted">{ui("tasks.total", { passed: String(task.passed), total: String(task.requirements.length) })}</Text>}
-        {task.notes[0]?.action && <Text tone="strong">{say(task.notes[0].action)}</Text>}
+        {!task.outcome && task.notes[0]?.action && <Text tone="strong">{say(task.notes[0].action)}</Text>}
         {task.notes.length > 0 && <Text tone="caption">{ui("notes")} {task.noteCount}</Text>}
       </>}>
         <Box layout="stack" padding="start" tone="accent">

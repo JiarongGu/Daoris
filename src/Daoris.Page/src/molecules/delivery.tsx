@@ -158,7 +158,7 @@ function History({ row, link, store }: Props) {
           {event.pin && event.checks && <Candidate pin={event.pin} />}
           {event.checks?.map((check, index) => <Check key={index} check={check} link={link} />)}
           {event.landing && <Landing landing={event.landing} />}
-          {event.result && <Result result={event.result} link={link} reading={false} />}
+          {event.result && <Result result={event.result} store={store} link={link} reading={false} />}
           {event.note && <Note note={event.note} />}
         </Box>,
       }))} /> : <Text tone="muted">{ui("tasks.emptyPage")}</Text>)}
@@ -167,14 +167,17 @@ function History({ row, link, store }: Props) {
 }
 
 // Plain work's result as it came back: the text itself first, then who wrote and who read it, and what actually ran.
-function Result({ result, link, reading }: { result: BoardResult; link: Link; reading: boolean }) {
+function Result({ result, store, link, reading }: { result: BoardResult; store: Store; link: Link; reading: boolean }) {
+  const writer = store.read().rows.get("session/" + result.writer)?.evidence.ran;
   const reader = result.reader;
   return <Box edge="top" layout="stack" region="task-result">
     <Text tone="strong">{ui("tasks.result")}{result.verdict && <> · {say(result.verdict)}</>}</Text>
     <Paragraph lines>{result.text}</Paragraph>
     <Facts items={[
-      [ui("tasks.writer"), <Session id={result.writer} link={link} />],
       [ui("tasks.changes"), result.changes > 0 && result.changes],
+      [ui("tasks.writer"), <Session id={result.writer} link={link} />],
+      [ui("actual"), writer ? [writer.provider, writer.model ?? ui("views.unreported")].join(" · ") : ui("views.unreported")],
+      [ui("effort"), writer?.effort ?? ui("views.unreported")],
       [ui("views.review.reader"), reader && <Session id={reader.session} link={link} />],
       [ui("actual"), reader && [reader.provider, reader.model].filter(Boolean).join(" · ")],
       [ui("effort"), reader && (reader.effort ?? ui("views.unreported"))],
@@ -196,7 +199,7 @@ export function Delivery({ row, link, store }: Props) {
     {task.fix && <Fix fix={task.fix} link={link} />}
     {task.pin && <Candidate pin={task.pin} />}
     {task.outcome && <Text tone="strong">{say(task.outcome)}</Text>}
-    {task.result && <Result result={task.result} link={link} reading={!task.outcome} />}
+    {task.result && <Result result={task.result} store={store} link={link} reading={!task.outcome} />}
     {task.hold && <Text tone="wait">{say(task.hold)}</Text>}
     {task.requirements?.map((check, index) => <Check key={index} check={check} link={link} />)}
     {task.landings?.map((landing, index) => <Landing key={index} landing={landing} />)}
