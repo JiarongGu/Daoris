@@ -14,6 +14,8 @@ public sealed partial class WorkService
     sealed record Call(long Id, string Kind, string? Session = null, string? Text = null, int Notes = 0, bool Retried = false)
     {
         internal long? Answers { get; init; }
+        /// <summary>A start's lessons, pinned at the fact that made the call, as its brief is: a lesson recorded later is the next start's.</summary>
+        internal string? Lessons { get; init; }
         internal string Key => FormattableString.Invariant($"work/{Id}");
         internal bool Staffing => Kind is CopiesService.Take or Start;
     }
@@ -108,9 +110,10 @@ public sealed partial class WorkService
         // Only an interrupted writer gives a successor a previous session to continue.
         internal string? Previous { get; init; }
 
-        internal Dispatch After(BoardItem task, Message change, long seq)
+        internal Dispatch After(BoardItem task, Message change, long seq, Board board)
         {
-            Call StartCall() => new(seq, Start, Text: task.LastSession is null ? StartBrief(task) : LaterStartBrief(task), Notes: task.Notes.Count);
+            Call StartCall() => new(seq, Start, Text: task.LastSession is null ? StartBrief(task) : LaterStartBrief(task), Notes: task.Notes.Count)
+                { Lessons = board.Pinned(task) };
             if (change.Kind == Retrying)
             {
                 var prior = Owed.Single(c => c.Id == change.Re);

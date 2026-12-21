@@ -13,6 +13,7 @@ static class SessionContext
         return JsonSerializer.Serialize(new
         {
             Entries = window.Items.Select(Describe),
+            session.Lessons,
             window.Fill,
             Limit = last is null ? null : session.LimitFor(last.Cast, reserve, describe(last.Cast)),
             session.Live,

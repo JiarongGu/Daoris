@@ -5,7 +5,7 @@ import { Button } from "../atoms/button.tsx";
 import { Field } from "../atoms/field.tsx";
 import { Icon } from "../atoms/icon.tsx";
 import { Treegrid } from "../atoms/treegrid.tsx";
-import { Requirements, TaskActions } from "../molecules/task.tsx";
+import { Lessons, Requirements, TaskActions } from "../molecules/task.tsx";
 import { Box } from "../atoms/box.tsx";
 import { Heading, Paragraph, Text } from "../atoms/text.tsx";
 import { Time } from "../atoms/time.tsx";
@@ -56,6 +56,7 @@ export function Board({ board, store }: { board: Row; store: Store }) {
           {task.repository && !task.pin && <Requirements store={store} row={"requirements/" + id} destination={task} />}
           {task.repository && task.coverage && <Impact row={row} turn={store.dependencyPage} />}
           <Delivery row={row} link={link} store={store} />
+          <Lessons row={row} link={link} store={store} />
         </Box>
       </Fold>;
     const links = <Box layout="toolbar">

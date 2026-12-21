@@ -21,6 +21,10 @@ export type Draft = {
   key?: string;
   scope?: string;
   replaces?: string;
+  /** A lesson's reason, who it is for, and whether the edit ends the one it replaces. */
+  why?: string;
+  audience?: "project" | "role";
+  withdraw?: boolean;
   revision?: string;
   source?: string;
   path?: string[];

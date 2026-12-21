@@ -237,6 +237,9 @@ public sealed partial class WorkService
                 case "land" when author == Person && task.CanLand:
                     change = CheckingTask(WithDependencies(task), task.LastSession!) with { Re = seq };
                     break;
+                case "learn":
+                    await LearnAsync(read, task, input, author, session);
+                    return;
                 case "note":
                     change = new(Noted, id) { Body = JsonSerializer.Serialize(new Note(author, Field("text"), Seat: Services.Seat(read)), Wire) };
                     break;

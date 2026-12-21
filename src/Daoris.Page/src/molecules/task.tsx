@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
-import type { Row } from "../gen/views.ts";
+import type { BoardLesson, Row } from "../gen/views.ts";
 import type { Store } from "../core/store.ts";
 import type { Draft } from "../core/press.ts";
 import type { Destination } from "../core/tasks.ts";
@@ -9,7 +9,8 @@ import { Button } from "../atoms/button.tsx";
 import { Choice, Field } from "../atoms/field.tsx";
 import { Paragraph, Text } from "../atoms/text.tsx";
 import { Feedback, OperationFeedback } from "./press.tsx";
-import { Fold } from "./facts.tsx";
+import { Time } from "../atoms/time.tsx";
+import { Facts, Fold } from "./facts.tsx";
 
 export function RoleField({ store, value, edit, submit }: {
   store: Store; value?: string; edit: (role: string) => void; submit?: () => void;
@@ -94,6 +95,59 @@ function WaitFor({ store, row, names = [], choose, existing }: {
   </>;
 }
 
+// One form records, replaces and withdraws: a replacement keeps the old entry's audience, a withdrawal only says why.
+function Learn({ row, draft, edit }: { row: Row; draft: Draft; edit: Edit }) {
+  const old = draft.replaces ? row.task!.lessons.find(l => l.id === draft.replaces) : undefined;
+  return <>
+    {old && <Text tone="muted">{ui(draft.withdraw ? "tasks.lesson.withdraw" : "tasks.lesson.replace")} · {old.text}</Text>}
+    {!old && <Choice label={ui("tasks.lesson.audience")} options={["project", "role"]} value={draft.audience ?? "project"}
+      display={key => say({ key: "views.lesson." + key }) + (key === "role" ? " · " + row.task!.role : "")}
+      edit={audience => edit({ audience: audience as Draft["audience"] })} />}
+    {!draft.withdraw && <Field multiline label={ui("tasks.lesson.text")} value={draft.text} edit={text => edit({ text })} />}
+    <Field label={ui("tasks.lesson.why")} value={draft.why} edit={why => edit({ why })} />
+  </>;
+}
+
+// What this task's scope has learned, newest first. In force means future sessions receive it;
+// the sessions named already opened with it, and nothing recorded here changes what they were given.
+export function Lessons({ row, link, store }: { row: Row; link: (target: string) => void; store: Store }) {
+  const { lessons, role } = row.task!;
+  const { rows } = store.read();
+  const start = (lesson: BoardLesson, withdraw: boolean) =>
+    store.actions.edit(row.id, { kind: "learn", text: withdraw ? "" : lesson.text, why: "", replaces: lesson.id, withdraw,
+      audience: lesson.role ? "role" : "project", tree: undefined });
+  return <Fold summary={<><Text tone="strong">{ui("tasks.lessons")}</Text>
+    <Text tone="caption">{lessons.filter(l => l.state.key === "views.lesson.inForce").length}/{lessons.length}</Text></>}>
+    <Box layout="stack" region="lessons">
+      {!lessons.length && <Text tone="muted">{ui("tasks.lesson.empty")}</Text>}
+      {lessons.map(lesson => {
+        const live = lesson.state.key === "views.lesson.inForce";
+        return <Box key={lesson.id} layout="stack" edge="top">
+          <Box layout="toolbar">
+            <Text tone={live ? "strong" : "muted"}>#{lesson.id} · {say(lesson.state)}</Text>
+            <Text>{say(lesson.audience)}{lesson.role && lesson.role !== role ? " · " + lesson.role : ""}</Text>
+            <Text tone="muted"><Time iso={lesson.at} /> · {say(lesson.author)}</Text>
+          </Box>
+          {lesson.text && <Paragraph lines>{lesson.text}</Paragraph>}
+          <Facts items={[
+            [ui("tasks.lesson.why"), lesson.why],
+            [ui("tasks.lesson.source"), <Button variant="ghost" onClick={() => link(lesson.source)}>{rows.get(lesson.source)?.text ?? lesson.source}</Button>],
+            [ui("tasks.lesson.replaces"), lesson.replaces && "#" + lesson.replaces],
+            [ui("tasks.lesson.replacedBy"), lesson.replacedBy && "#" + lesson.replacedBy],
+            [ui("tasks.lesson.past"), lesson.sessions.length > 0 && <Box layout="toolbar">{lesson.sessions.map(s =>
+              <Button key={s} variant="ghost" onClick={() => link(s)}>{ui("views.entry.session", { name: s.slice(8) })}</Button>)}</Box>],
+          ]} />
+          {live && <Box layout="toolbar">
+            <Text tone="caption">{ui("tasks.lesson.future")}</Text>
+            <Button onClick={() => start(lesson, false)}>{ui("tasks.lesson.replace")}</Button>
+            <Button onClick={() => start(lesson, true)}>{ui("tasks.lesson.withdraw")}</Button>
+          </Box>}
+        </Box>;
+      })}
+    </Box>
+  </Fold>;
+}
+
 // A session also has Stop. Name the task so the two read as different acts.
 const steerLabel = (action: string) => action === "stop" ? ui("tasks.stop") : pressLabel(action);
 
@@ -126,12 +180,15 @@ export function TaskActions({ row, store }: { row: Row; store: Store }) {
     }
     const child = { title: "", brief: "", role: task!.role };
     edit({ kind: action, tree: preview ? task!.revision : undefined, subtree: offer && !offer.single, title: "", role: "",
-      parts: action === "split" ? [child, child] : undefined, text: "", tasks: [], ordered: false });
+      parts: action === "split" ? [child, child] : undefined, text: "", tasks: [], ordered: false,
+      why: "", audience: "project", replaces: undefined, withdraw: false });
   }
   function confirm(action: string) {
     const payload = action === "split" ? { children: draft.parts, ordered: draft.ordered }
       : action === "retrospective" ? { repository: task!.repository, title: draft.title, role: draft.role }
       : action === "wait" ? { tasks: draft.tasks?.length ? draft.tasks : undefined }
+      : action === "learn" ? { audience: draft.audience ?? "project", text: draft.withdraw ? undefined : draft.text,
+        why: draft.why, replaces: draft.replaces, withdraw: draft.withdraw || undefined }
       : { subtree: draft.subtree, text: action === "redirect" || action === "note" ? draft.text : undefined };
     const filter = actions.draft("board");
     void store.tasks.run(id, draft.tree ?? row.version, action, payload, reply => {
@@ -161,11 +218,13 @@ export function TaskActions({ row, store }: { row: Row; store: Store }) {
         {name === "land" && <Text>{task!.repository} · {task!.branch} · {task!.pin?.commit}</Text>}
         {name === "split" && <Split store={store} draft={draft} row={row} edit={edit} />}
         {name === "wait" && <WaitFor store={store} row={row} existing names={draft.tasks} choose={tasks => edit({ tasks })} />}
+        {name === "learn" && <Learn row={row} draft={draft} edit={edit} />}
       </>}
       {(name === "redirect" || name === "note") && <Field multiline label={pressLabel(name)} value={draft.text} edit={text => edit({ text })} />}
       <Box layout="actions" data-confirm="">
-        <Button variant={name === "stop" || name === "abandon" ? "danger" : "primary"}
-          disabled={stale || actions.busy(id, name) || name === "retrospective" && (!draft.title?.trim() || !draft.role?.trim())}
+        <Button variant={name === "stop" || name === "abandon" || draft.withdraw ? "danger" : "primary"}
+          disabled={stale || actions.busy(id, name) || name === "retrospective" && (!draft.title?.trim() || !draft.role?.trim())
+            || name === "learn" && (!draft.why?.trim() || !draft.withdraw && !draft.text?.trim())}
           onClick={() => confirm(name)}>{ui("tasks.confirm")}</Button>
         <Button onClick={close}>{pressLabel("cancel")}</Button>
       </Box>

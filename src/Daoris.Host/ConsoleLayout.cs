@@ -27,6 +27,14 @@ sealed class ConsoleLayout(Catalogue catalogue)
             if (row.Navigation is { Marked: { } mark } nav)
                 yield return $$"""  press {{row.Id}} seen @{{nav.Position}} {"mark":{{mark}}}""";
             if (row.Receipt is { } receipt) yield return Detail(receipt);
+            // The window's lesson list, newest first. An entry in force says how to replace or withdraw it.
+            foreach (var lesson in row.Task?.Lessons ?? [])
+                yield return Join($"  lesson/{lesson.Id}", catalogue.Say(lesson.State), catalogue.Say(lesson.Audience), lesson.Role,
+                    lesson.Text.Length == 0 ? null : $"\"{lesson.Text}\"", $"({lesson.Why})", catalogue.Say(lesson.Author), lesson.Source,
+                    lesson.At.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+                    lesson.Replaces is { } old ? $"→ lesson/{old}" : null,
+                    lesson.Sessions.Count == 0 ? null : $"{catalogue["views.lesson.used"]} {string.Join(' ', lesson.Sessions)}",
+                    lesson.State.Key == "views.lesson.inForce" ? $$"""[press {{row.Id}} learn {"replaces":"{{lesson.Id}}","why":…}]""" : null);
             foreach (var provider in row.Providers ?? [])
             {
                 if (provider.Accounts.Count == 0) yield return Join("  " + provider.Provider, catalogue["accounts.empty"]);

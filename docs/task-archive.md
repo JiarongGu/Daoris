@@ -5,6 +5,7 @@ the per-task record. Entries preserve their original wording so the archive stay
 
 Rows finished before the rebuild (D4) are in the reference area's copy of this file (`local/reference/docs/task-archive.md`).
 
+- **Learn across assignments (2026-12-21).** [The nature columns](rebuild/61-learning.md) follow a standing convention and a writer's practice across different makers. Each revision has a source. An independent reader sees the shared grounds for judgement. A correction or withdrawal changes later assignments.
 - **Several requests continue after interruption (2026-12-21).** The [birdwatching invitation and shopping list](rebuild/60-continuity.md) both survived the loss of their writers. One answer, one confirmation and one transfer sufficed. Separate sessions checked both results.
 - **Agents hand on unfinished work (2026-12-21).** In the [plant exchange](rebuild/59-handover.md) a writer asked another project for the schedule, heard back in the same session and handed the work to a different maker. The editor finished with the person's one answer. Another session checked it.
 - **A team organises its work (2026-12-21).** In the [stargazing example](rebuild/58-team.md) a lead found two projects that could help and handled a change of direction. A role can take one correction back for a fresh reading.

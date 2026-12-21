@@ -90,6 +90,8 @@ public sealed partial class RuntimeService
             await AnswerAsync(read, Refusal(m, Protocol.RuntimeProtocol.LeaseEnded)).ConfigureAwait(false);
             return;
         }
+        if (start.Lease is not null && Text(m, "lessons") is { } lessons)
+            start = start with { Lessons = JsonSerializer.Deserialize<ImmutableArray<Lesson>>(lessons, SessionFact.Wire) };
         // Work identifies the lost writer. Runtime alone knows which move actually happened, and which model can
         // continue it under the current role. Readers and fresh assignments always start from their own brief.
         if (start is { Lease: not null, ReadOnly: false } && Text(m, "previous") is { } previous
@@ -192,7 +194,8 @@ public sealed partial class RuntimeService
         var agent = life.Agent = opened.Agent!;
         var given = opened.Given!;
         // A helper takes its first pin from its parent's record. Later preparations use its own.
-        var pin = session.Instructions ?? (session.Parent is { } owner ? Table()[owner.Session].Instructions : given.Instructions);
+        var pin = session.Instructions ?? (session.Parent is { } owner ? Table()[owner.Session].Instructions
+            : Lesson.Include(given.Instructions, session.Lessons));
         given = given with { Instructions = pin };
         life.Given = given;
         if (life.Work is null && p.Work is { } entered)

@@ -17,13 +17,15 @@ public sealed partial class WorkService
     /// <summary>The room a plain reading took for its reader, apart from the writer's.</summary>
     internal const string ReadRoom = "task.readRoom@1";
     internal const string Checking = "task.checking@1";
+    /// <summary>One lesson recorded from a task (<see cref="Runtime.Lesson"/>), its subject the task it came from.</summary>
+    public const string Learned = "task.learned@1";
 
     internal static readonly string[] Transitions = [Opened, Staffing, Claimed, Noted, Changed, Released, Returning,
         Returned, Waiting, Woken, Checking, DeliveryService.Cancelled];
     static readonly string[] DispatchFacts = [Copied, Offered, Cleared, Retrying];
 
     public static Service Member { get; } = new("work",
-        [.. Transitions, .. DispatchFacts, DeliveryService.ReadBack, ReadRetry, ReadRoom],
-        [.. new[] { "open", "requirements", "board", "claim", "status", "note", "split", "wait", "pause", "resume", "stop", "redirect", "retrospective", "land" }
+        [.. Transitions, .. DispatchFacts, DeliveryService.ReadBack, ReadRetry, ReadRoom, Learned],
+        [.. new[] { "open", "requirements", "board", "claim", "status", "note", "split", "wait", "pause", "resume", "stop", "redirect", "retrospective", "land", "learn" }
             .Select(RuntimeProtocol.Act)], [Due]);
 }

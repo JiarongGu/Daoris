@@ -97,6 +97,33 @@ public sealed record BoardResult(string Text, string Writer, int Changes, BoardR
     }
 }
 
+/// <summary>One edit to what this task's scope has learned: the project's shared ground (Role null) or this task's role's own habit.
+/// Sessions are the ones whose driver received the pin at an opening.
+/// A withdrawal is its own entry naming the one it ends.</summary>
+public sealed record BoardLesson(string Id, Words Audience, string? Role, string Source, Words Author, string Text, string Why,
+    DateTimeOffset At, Words State, string? Replaces, string? ReplacedBy, IReadOnlyList<string> Sessions)
+{
+    /// <summary>Newest first: the scope's whole history for the task's writer, since an in-force entry can only be read beside what it ended.</summary>
+    internal static BoardLesson[] For(BoardItem task, IReadOnlyList<Lesson> all, IReadOnlyDictionary<string, string[]> used)
+    {
+        var scope = all.Where(l => l.Workspace == task.Workspace && l.Repository == task.Repository &&
+            (l.Role is null || l.Role == task.Role)).ToArray();
+        var after = scope.Where(l => l.Replaces is not null).GroupBy(l => l.Replaces!).ToDictionary(g => g.Key, g => g.Last());
+        return [.. scope.Reverse().Select(l =>
+        {
+            var next = after.GetValueOrDefault(l.Id);
+            var state = l.Withdrawn ? "withdrawal" : next is null ? "inForce" : next.Withdrawn ? "withdrawn" : "replaced";
+            return new BoardLesson(l.Id, new(l.Role is null ? "views.lesson.project" : "views.lesson.role"), l.Role, $"task/{l.Task}",
+                Words.Author(Entry.Message, l.Author, l.Seat), l.Text, l.Why, l.At, new($"views.lesson.{state}"), l.Replaces, next?.Id,
+                used.GetValueOrDefault(l.Id) ?? []);
+        })];
+    }
+
+    internal static bool Same(IReadOnlyList<BoardLesson> a, IReadOnlyList<BoardLesson> b) =>
+        a == b || a.Count == b.Count && a.Zip(b).All(p => p.First.Id == p.Second.Id &&
+            p.First.ReplacedBy == p.Second.ReplacedBy && p.First.Sessions == p.Second.Sessions);
+}
+
 public sealed record BoardTask(string Repository, string Role, string Brief, IReadOnlyList<BoardNote> Notes, Words? After,
     TaskPin? Pin, IReadOnlyList<BoardCheck>? Requirements, IReadOnlyList<BoardLanding>? Landings, Words? Retrospective)
 {
@@ -124,6 +151,7 @@ public sealed record BoardTask(string Repository, string Role, string Brief, IRe
     public required Words Coverage { get; init; }
     public string? CoverageFailure { get; init; }
     public BoardResult? Result { get; init; }
+    public IReadOnlyList<BoardLesson> Lessons { get; init; } = [];
 
     internal static BoardTask Of(BoardItem task, Words? after) =>
         new(task.Repository, task.Role, task.Brief, [.. task.Notes.Take(3).Select(BoardNote.Of)], after, task.Pin,

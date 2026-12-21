@@ -38,7 +38,7 @@ public sealed partial class WorkService
         if (change.Kind == Staffing)
             foreach (var reader in readings.Values.Where(r => r.Task.Id == change.Subject)) reader.Stop.Cancel();
         if (transition && task.Version != version) return;
-        dispatch[task.Id] = change.Kind == Opened ? new() : dispatch[task.Id].After(task, change, version);
+        dispatch[task.Id] = change.Kind == Opened ? new() : dispatch[task.Id].After(task, change, version, board);
         if (change.Kind == Claimed)
         {
             // Replay can span several writers before recovery settles the last one.

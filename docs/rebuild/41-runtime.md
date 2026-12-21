@@ -90,8 +90,10 @@ Only `session.state` changes its state. `Resident` separately says whether it ho
    its parent has no such request. A helper move takes the new cast, pin and environment
    from the reply. Its opening records the effective profile and given hashes after the
    runtime combines these with the helper's retained settings. Only the first successful
-   `Prepared` writes the pins. Entry 1 holds the role's `Given.Instructions` verbatim
-   or an empty string, and entry 2 holds the task brief. Earlier inputs start at 3.
+   `Prepared` writes the pins. Entry 1 holds the role's instructions followed by the
+   [lessons](61-learning.md) Work selected for this start, or an empty string if neither
+   was supplied. The request records each lesson's version, source and text. Entry 2 holds
+   the task brief. Earlier inputs start at 3.
    The fold puts both pins ahead of them and queues the brief first. If preparation
    fails, early messages keep their numbers even though entries 1 and 2 are absent.
    `EntryAt` looks up sparse entries by number. A helper takes

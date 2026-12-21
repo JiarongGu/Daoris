@@ -25,6 +25,9 @@ public sealed partial class WorkService
         internal readonly string? Builder = builder;
         internal readonly long Claim = claim;
         internal readonly ReadingRequest Request = request;
+        /// <summary>The project's guidance pinned when the reading was asked for, never a role's practice; its start, however
+        /// late or often retried, hands this snapshot.</summary>
+        internal string? Lessons { get; init; }
         internal readonly CancellationTokenSource Stop = new();
         internal readonly CancellationTokenSource HandedBack = new();
         internal bool Returned => HandedBack.IsCancellationRequested;
@@ -90,7 +93,7 @@ public sealed partial class WorkService
                 var request = JsonSerializer.Deserialize<ReadingRequest>(m.Body, Wire)!;
                 var task = board[m.Subject];
                 var job = dispatch[task.Id];
-                var seat = readings[request.Copy.Id] = new(task, m.Re!.Value, request, job.Builder);
+                var seat = readings[request.Copy.Id] = new(task, m.Re!.Value, request, job.Builder) { Lessons = board.Pinned(task, reader: true) };
                 if (task.Status != "checking" || task.Stopping || task.Claim != seat.Claim || job.Copy is null || job.Copy.Id == seat.Id ||
                     task.Commit != request.Copy.Commit || request.Copy.Branch is not null ||
                     !task.Requirements.Any(r => r.Check == request.Check && r.State == "running") ||
@@ -165,7 +168,7 @@ public sealed partial class WorkService
                 + "\n[Recorded notes in order]\n" + string.Join("\n", notes))
             + "\n\nResult:\n" + draft.Text;
         var seat = readings[copy.Id] = new(task, task.Claim, new(new("plain", null, 0, ReaderRole), copy, brief,
-            [draft.Writer], writes.Clock.GetUtcNow() + ReaderTime), draft.Writer);
+            [draft.Writer], writes.Clock.GetUtcNow() + ReaderTime), draft.Writer) { Lessons = board.Pinned(task, reader: true) };
         if (!replay) pending.Add(ReadAsync(seat));
     }
 
@@ -199,6 +202,7 @@ public sealed partial class WorkService
         if (!task.Plain) start = start.With("repository", task.Repository);
         if (task.Workspace is not null) start = start.With("workspace", task.Workspace);
         if (request.Avoid.Count > 0) start = start.With("avoid", Value.List(request.Avoid));
+        if (seat.Lessons is { } lessons) start = start.With("lessons", lessons);
         try
         {
             if (session is null)

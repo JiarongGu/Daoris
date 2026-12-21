@@ -7,6 +7,10 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- A project can carry guidance across tasks and models. A role can keep a working method
+  without teaching it to the independent reader. Open a task to see the source and use of
+  each version, correct it or withdraw it. The `learn` tool can be granted separately.
+
 - A restart can pick up an agent's handover and put a project writer back in the same checkout.
   The existing checks still apply. New work takes known account limits into account.
   After ten minutes without progress or an identified wait, a session and its task show the

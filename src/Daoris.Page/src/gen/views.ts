@@ -614,6 +614,7 @@ export interface BoardTask {
   holder?: string;
   impact?: BoardImpact;
   landings?: BoardLanding[];
+  lessons: BoardLesson[];
   noteCount: number;
   notes: BoardNote[];
   outcome?: Words;
@@ -968,6 +969,7 @@ export interface Requested {
   folder: string;
   folderIdentity?: string;
   lease?: string;
+  lessons: Lesson[];
   onLimit?: LimitStep[];
   parent?: Parent;
   place: Place;
@@ -1060,6 +1062,21 @@ export interface BoardImpact {
   page: number;
   pages: number;
   status: Words;
+}
+
+export interface BoardLesson {
+  at: string;
+  audience: Words;
+  author: Words;
+  id: string;
+  replacedBy?: string;
+  replaces?: string;
+  role?: string;
+  sessions: string[];
+  source: string;
+  state: Words;
+  text: string;
+  why: string;
 }
 
 export interface Steer {
@@ -1214,6 +1231,21 @@ export interface Quota {
   status: string;
   utilization?: number;
   window?: string;
+}
+
+export interface Lesson {
+  at: string;
+  author: string;
+  id: string;
+  replaces?: string;
+  repository: string;
+  role?: string;
+  seat?: string;
+  task: string;
+  text: string;
+  why: string;
+  withdrawn: boolean;
+  workspace?: string;
 }
 
 export interface Parent {

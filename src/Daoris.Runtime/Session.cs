@@ -145,6 +145,7 @@ public sealed record Session(string Id)
     public string? Result { get; init; }
     public string? Why { get; init; }
     internal string? PendingBrief { get; init; }
+    public ImmutableArray<Lesson> Lessons { get; private init; } = [];
     internal string? Instructions { get; private init; }
     // Reserve 1 and 2 until the first prepare supplies the instructions.
     internal int NextNumber => Entries.IsEmpty ? (PendingBrief is null ? 1 : 3) : Entries[^1].N + 1;
@@ -163,7 +164,7 @@ public sealed record Session(string Id)
         {
             Role = r.Role, Place = r.Place, Folder = r.Folder, Leased = r.Lease is not null, Asked = r.Asked, PendingBrief = r.Brief,
             Parent = r.Parent, RequestedAt = seq, Limits = new(r.OnLimit), ReadOnly = r.ReadOnly, Avoid = r.Avoid,
-            ReaderDoors = r.ReaderDoors,
+            ReaderDoors = r.ReaderDoors, Lessons = r.Lessons,
         },
         ({ } s, SessionFact.Requested { Parent: { } parent } r) =>
             s.Settled(parent.Act, new(s.NextNumber, Entry.ActResult, r.Session), ActEnd.Done, child: r.Session),

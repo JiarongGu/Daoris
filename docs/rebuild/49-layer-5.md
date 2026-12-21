@@ -38,7 +38,8 @@ requires a repository.
 Work then seats one reader in a room of its own (never the writer's, whose notes and earlier drafts stay there), read-only,
 under the role `reader`, avoiding the writer's session: Runtime
 takes the role's casts in order and picks the first of another maker, else discloses a fall-back. The reader is given
-the request, the changes in effect and the draft. For a claim about recording notes, Work confirms the
+the request, the changes in effect, the draft and any shared [project guidance](61-learning.md).
+For a claim about recording notes, Work confirms the
 current writer's actual note entries whose entire text already appears in the original request or the draft,
 in the order recorded. The writer's role instructions, other notes and process stay in its room. The reader
 hands back `{"verdict": "pass"|"fix", "findings"}`. `writer` and `reader` are ordinary roles in the person's settings (a
@@ -171,6 +172,9 @@ even if the caller withdrew. An unused copy's return leaves the task ready. A ne
 kernel ends unfinished leased sessions and refuses stale starts.
 
 Put standing repository and role instructions in the [settings block](39-configuration.md#the-settings).
+The separate [learn tool](61-learning.md) carries experience across assignments. A task note stays
+on its own task. Work selects current lessons for the project and the writing role at start.
+Readers receive only the project guidance. Runtime pins those versions outside the brief.
 At start Work sends the task's brief followed by later directions in the order received, with what the person said to
 the task's writer in its own session as an ordinary message. Work and the window fold such a message (`context.entry@1`
 of kind `message` from the person to the session that holds the task) onto that task as the person's note naming the
@@ -778,7 +782,8 @@ fresh session and checkout. Its brief names the retrospective and asks the write
 the proposal in documents, rules or the backlog. Only the writer submits a commit to
 Delivery for the destination's checks, role readings and Land. The repository's checks
 and reviewers judge the patch. Notes and findings stay facts in the record.
-There is no knowledge store or embedding. Daoris and the memory product never call each other
+[Lessons](61-learning.md) use the same work record. Repository facts remain in reviewed documents.
+Daoris and the memory product never call each other
 ([D9](../decisions/D9.md)).
 
 ## Plugins and Map

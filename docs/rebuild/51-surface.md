@@ -99,7 +99,9 @@ totals and destination. Expand in split order. Views folds the board from Work's
 Use the offered `claim`, `note`, `split`, `wait`, `pause`, `resume`, `redirect` and `stop` controls,
 including ordered siblings and explicit subtree selection. Only `abandon` sends Work a status
 change, with the displayed task revision.
-Link each blocker and holding session.
+Link each blocker and holding session. A task, even after return, also shows the project's
+[guidance and the role's experience](61-learning.md), with the source and use of each version.
+Add a lesson, replace it or withdraw it for subsequent assignments.
 
 **Delivery.** Show checks in declaration order, scoped readings, actual family and fallback, verdicts,
 findings, program output, fix attempts, candidate, checked tree, destination head and landing proof.

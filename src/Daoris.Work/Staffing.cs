@@ -57,6 +57,7 @@ public sealed partial class WorkService
         var attrs = Attrs.None.With("role", task.Role).With("folder", copy.Path).With("lease", copy.Id);
         if (task.Workspace is not null) attrs = attrs.With("workspace", task.Workspace);
         if (dispatch[task.Id].Previous is { Length: > 0 } previous) attrs = attrs.With("previous", previous);
+        if (call.Lessons is { } lessons) attrs = attrs.With("lessons", lessons);
         if (task.Plain) return new(Start, task.Id) { Re = task.Claim, Body = call.Text + "\n\n" + (task.Part ? PartSubmission : PlainSubmission), Attrs = attrs };
         attrs = attrs.With("repository", task.Repository);
         if (task.Retrospective is not null)

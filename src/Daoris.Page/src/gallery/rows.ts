@@ -41,7 +41,7 @@ function row(id: string, kind: string, fields: Partial<Row> = {}): Row {
   return { id, kind, words: { key: "views." + kind }, version: 1, children: [], acts: [], at, since: at, evidence: { seq: 9 }, ...fields };
 }
 function session(session: string, brief: string, latest: string, section: SessionSection, state: string): Row {
-  const request = { session, role: "reviewer", brief, folder: "/work/garden", place: { names: [] }, readOnly: false, readerDoors: [], avoid: [] };
+  const request = { session, role: "reviewer", lessons: [], brief, folder: "/work/garden", place: { names: [] }, readOnly: false, readerDoors: [], avoid: [] };
   return row("session/" + session, "session", {
     text: brief, latest, folder: request.folder, section, detail: { key: "views.state." + state },
     evidence: { seq: 14, request, resolved: orchard, attemptNumber: 1, profileHash: "e8c101", givenHash: "c615d7" },
@@ -292,7 +292,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
       rows.push({ ...edge, id: "map/reverse", text: "garden", dependency: { ...edge.dependency!, id: "map/reverse" } });
     }
     if (!selected && (state === "board" || state.startsWith("task-"))) {
-      const task = { repository: "garden", role: "reviewer", notes: [], branch: "main", folder: "/work/garden",
+      const task = { repository: "garden", role: "reviewer", lessons: [], notes: [], branch: "main", folder: "/work/garden",
         affected: ["garden"], coverage: { key: "map.pending" }, retrospectives: [], noteCount: 0,
         revision: 18, passed: 0, steering: [], blockers: [], targets: [] };
       const splitting = state === "task-split";

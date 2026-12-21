@@ -357,6 +357,7 @@ public sealed class ViewService : IDisposable
             }
             if (Board.Watched.Contains(read.Message.Message.Kind))
             {
+                if (message.Kind == WorkService.Learned) lessonRows.Clear();
                 ApplyTask(read.Message, board.Fold(message, read.Message.Seq));
                 if (shown is not null) changed.TrySetResult();
                 return;
@@ -395,6 +396,8 @@ public sealed class ViewService : IDisposable
                     transcript!.Apply(observation);
             }
             Update(fact.Session);
+            if (fact is SessionFact.RunOpened run && run.Sent.Any(span => span.First == 1))
+                Received(headers[fact.Session].Current);
             if (fact is SessionFact.Used or SessionFact.TurnEnded)
                 usage.Apply(headers[fact.Session].Current, observation);
             if (fact is SessionFact.AccountUsed or SessionFact.TurnEnded)
@@ -473,6 +476,31 @@ public sealed class ViewService : IDisposable
             .Concat(header is not null && item.Holder is not null ? header.Blockers(receipts.OpenFor(header.Current.Id)) : []).ToArray();
     }
 
+    readonly Dictionary<string, string[]> recipients = [];
+    readonly Dictionary<(string? Workspace, string Repository, string Role), BoardLesson[]> lessonRows = [];
+
+    // A preparation can sit in the queue and never reach a driver. Entry 1 is the pin.
+    void Received(Session session)
+    {
+        var id = $"session/{session.Id}";
+        foreach (var lesson in session.Lessons)
+        {
+            var sent = recipients.GetValueOrDefault(lesson.Id) ?? [];
+            if (sent.Contains(id)) continue;
+            recipients[lesson.Id] = [.. sent, id];
+            lessonRows.Clear();
+        }
+    }
+
+    IReadOnlyList<BoardLesson> Lessons(BoardItem item)
+    {
+        if (board.Lessons.Count == 0) return [];
+        var key = (item.Workspace, item.Repository, item.Role);
+        if (!lessonRows.TryGetValue(key, out var result))
+            lessonRows[key] = result = BoardLesson.For(item, board.Lessons, recipients);
+        return result;
+    }
+
     Row WithControls(Row row)
     {
         var item = board[row.Id[5..]];
@@ -482,13 +510,15 @@ public sealed class ViewService : IDisposable
         var reviews = retrospectives.GetValueOrDefault(item.Id) ?? task.Retrospectives;
         var proposal = item.Retrospective is null ? null : tasks.GetValueOrDefault($"task/{WorkService.ProposalId(item)}")?.Id;
         var impact = map.Impact(item, task.Impact);
-        string[] actions = [.. board.Actions(item), .. task.Steering.Select(s => s.Action)];
+        string[] actions = [.. board.Actions(item), "learn", .. task.Steering.Select(s => s.Action)];
+        var lessons = Lessons(item);
         if (task.Retrospectives == reviews && task.Proposal == proposal && impact == task.Impact && row.Acts.SequenceEqual(actions) &&
-            task.Blockers.SequenceEqual(blockers) && task.Targets.SequenceEqual(targets)) return row;
+            task.Blockers.SequenceEqual(blockers) && task.Targets.SequenceEqual(targets) &&
+            BoardLesson.Same(lessons, task.Lessons)) return row;
         return PutTask(row with
         {
             Version = TaskVersion(row.Id), Task = task with
-                { Blockers = blockers, Targets = targets, Proposal = proposal, Retrospectives = reviews, Impact = impact },
+                { Blockers = blockers, Targets = targets, Proposal = proposal, Retrospectives = reviews, Impact = impact, Lessons = lessons },
             Acts = actions,
         });
     }

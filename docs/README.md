@@ -53,6 +53,7 @@ below lists every current note, by subject. The order of the work is `../ROADMAP
 |`rebuild/58-team.md`|How a lead asks other projects for help and brings the answers back (D43)
 |`rebuild/59-handover.md`|How agents pass unfinished work across makers and keep answers with the request (D44)
 |`rebuild/60-continuity.md`|Who continues interrupted work, how accounts share demand and how quiet work becomes visible (D45)
+|`rebuild/61-learning.md`|How one assignment teaches another, who receives each version and how to correct it (D46)
 
 ## The rebuild's old notes (history)
 

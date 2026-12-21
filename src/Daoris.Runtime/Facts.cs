@@ -27,6 +27,7 @@ public abstract record SessionFact(string Session)
     public sealed record Requested(string Session, string Role, Place Place, [property: JsonRequired] string Folder,
         string Brief, Cast? Asked, Parent? Parent = null, ImmutableArray<LimitStep>? OnLimit = null) : SessionFact(Session)
     {
+        public ImmutableArray<Lesson> Lessons { get; init; } = [];
         /// <summary>Work's copy id. The session loses access at stop or kernel shutdown.</summary>
         public string? Lease { get; init; }
         /// <summary>The writer whose accepted handover continues in this replacement session.</summary>

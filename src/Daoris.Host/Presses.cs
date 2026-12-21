@@ -22,7 +22,7 @@ static class Presses
         if (press.Row == "home" && press.Verb is "open" or "requirements" or "record" ||
             press.Row.StartsWith("requirements/task/", StringComparison.Ordinal) && press.Verb == "requirements" ||
             press.Row.StartsWith("task/", StringComparison.Ordinal) && press.Row.Length > 5 &&
-            (press.Verb is "claim" or "split" or "note" or "wait" or "record" or "retrospective" or "land" or "abandon"
+            (press.Verb is "claim" or "split" or "note" or "wait" or "record" or "retrospective" or "land" or "abandon" or "learn"
                 || Board.Steering.Contains(press.Verb)))
         {
             var input = press.Verb is not ("land" or "abandon") && press.Payload is { ValueKind: JsonValueKind.Object } fields

@@ -35,7 +35,8 @@ public static partial class Machine
         {
             if (s.Inactive) return Settled(s, held, Outcome(s, act, ActEnd.Refused, "the parent has stopped or ended"), [], recovery);
             var helper = Helper.Read(open.Intent.Input);
-            var start = new SessionFact.Requested(text, s.Role, s.Place, s.Folder, helper.Brief, helper.Cast, new(s.Id, act), s.Limits.OnLimit);
+            var start = new SessionFact.Requested(text, s.Role, s.Place, s.Folder, helper.Brief, helper.Cast, new(s.Id, act), s.Limits.OnLimit)
+                { Lessons = s.Lessons };
             return Settled(s, held, start, then, recovery);
         }
         long? question = end == ActEnd.Done && open.Intent.Door == Session.Ask ? answer.Seq : null;

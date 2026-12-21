@@ -38,6 +38,8 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
     string? Workspace = null, string? Parent = null, string? After = null, RecordQuery? Retrospective = null)
 {
     public bool Paused { get; internal init; }
+    /// <summary>Who opened the request: its brief is the person's own words only when the person did.</summary>
+    internal string? Opener { get; init; }
     internal bool RestartWriter { get; init; }
     public string? LastSession { get; internal init; }
     internal string? RetryReason { get; init; }
@@ -101,8 +103,44 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
 public sealed partial class Board
 {
     public static IReadOnlySet<string> Watched { get; } = new HashSet<string>(Transitions)
-        { ReadRetry, DeliveryService.ReadBack, DeliveryService.Pinned, DeliveryService.Checked, DeliveryService.Landing, DeliveryService.Finished };
+        { ReadRetry, Learned, DeliveryService.ReadBack, DeliveryService.Pinned, DeliveryService.Checked, DeliveryService.Landing, DeliveryService.Finished };
     readonly Dictionary<string, BoardItem> items = [];
+    readonly List<Lesson> lessons = [];
+    readonly HashSet<string> superseded = [];
+
+    /// <summary>Every lesson recorded, in the order recorded: additions, replacements and withdrawals alike.</summary>
+    public IReadOnlyList<Lesson> Lessons => lessons;
+
+    /// <summary>Not replaced by a later lesson and not itself a withdrawal.</summary>
+    internal bool InEffect(Lesson lesson) => !lesson.Withdrawn && !superseded.Contains(lesson.Id);
+
+    /// <summary>The lessons in effect for one audience of one place: its workspace and repository exactly, project guidance
+    /// (Role null) or one role's practice.</summary>
+    internal IEnumerable<Lesson> InEffect(string? workspace, string repository, string? role) =>
+        lessons.Where(l => l.Workspace == workspace && l.Repository == repository && l.Role == role && InEffect(l));
+
+    /// <summary>What a session starting on this task is handed from earlier work, oldest first: the project's guidance of
+    /// its place, and for its writer the practice of its role, never for a reader. Guidance an agent quoted from the person
+    /// carries the source Work checked in place of the agent's own reason.</summary>
+    public IEnumerable<Lesson> LessonsFor(BoardItem task, bool reader = false) =>
+        lessons.Where(l => l.Workspace == task.Workspace && l.Repository == task.Repository
+                && (l.Role is null || !reader && l.Role == task.Role) && InEffect(l))
+            .Select(ForAssignment);
+
+    internal static Lesson ForAssignment(Lesson lesson) =>
+        lesson.Role is null && lesson.Author != Runtime.Protocol.RuntimeProtocol.Person ? lesson with { Why = Quoted(lesson) } : lesson;
+
+    internal static string Quoted(Lesson lesson) =>
+        $"The person's own words in task {lesson.Task}, quoted exactly by {lesson.Author} and checked by Work.";
+
+    /// <summary>The snapshot a start pins, or null when there is nothing to hand.</summary>
+    internal string? Pinned(BoardItem task, bool reader = false) =>
+        LessonsFor(task, reader).ToArray() is { Length: > 0 } given ? JsonSerializer.Serialize(given, JsonSerializerOptions.Web) : null;
+
+    /// <summary>The person's own words in this request: the brief when the person opened it, and what the person said on it.</summary>
+    internal static bool PersonSaid(BoardItem task, string text) =>
+        task.Opener == Runtime.Protocol.RuntimeProtocol.Person && task.Brief.Contains(text, StringComparison.Ordinal)
+        || task.Notes.Any(n => n.Author == Runtime.Protocol.RuntimeProtocol.Person && n.Text.Contains(text, StringComparison.Ordinal));
     public IEnumerable<BoardItem> Roots => items.Values.Where(t => t.Parent is null).OrderByDescending(t => t.Version);
     public BoardItem this[string id] => items[id];
     internal IEnumerable<BoardItem> All => items.Values;
@@ -152,11 +190,13 @@ public sealed partial class Board
         var id = change.Subject;
         if (change.Kind == Opened)
         {
-            var opened = Read<BoardItem>() with { Id = id };
+            var opened = Read<BoardItem>() with { Id = id, Opener = (change.Attrs["author"] as Value.Text)?.V };
             var waits = opened.After is { } prior ? opened.WaitingFor.Insert(0, prior) : opened.WaitingFor;
             return waits.IsEmpty ? opened : opened with { Status = "waiting", WaitingFor = waits };
         }
         var task = items[id];
+        // A lesson is the place's, not a change of the task it came from.
+        if (change.Kind == Learned) return task;
         if (change.Kind == ReadRetry)
             return change.Body == LostReader && task.Plain && change.Re == task.Claim && task.Status == "checking" && !task.Stopping
                 ? task with { Notes = task.Notes.Insert(0, new("service:work", "A replacement reader was requested after the restart.")) }
@@ -297,6 +337,13 @@ public sealed partial class Board
 
     public BoardItem Fold(Message change, long version)
     {
+        if (change.Kind == Learned)
+        {
+            var lesson = JsonSerializer.Deserialize<Lesson>(change.Body, JsonSerializerOptions.Web)!;
+            lessons.Add(lesson);
+            if (lesson.Replaces is { } old) superseded.Add(old);
+            return items[change.Subject];
+        }
         var next = After(change, version);
         // A single Resume or redirect can fund several starts. Delivery keys its jobs
         // by claim alone, so each writer needs its own staffing fact's sequence.
