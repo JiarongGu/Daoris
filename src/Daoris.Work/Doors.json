@@ -97,7 +97,7 @@
     },
     "wait": {
       "kind": "act.wait@1", "is": "tool",
-      "description": "Wait for all current children or list task ids on the same board. Omit task for your own claim. Yield after a waiting reply. Work sends a message when all settle.",
+      "description": "Wait for all current children or list task ids on the same board. Omit task for your own claim. Yield after a waiting reply. Work sends a message when all settle. Plain work cannot wait: its split already waits for its parts.",
       "input": {
         "type": "object", "additionalProperties": false,
         "properties": {

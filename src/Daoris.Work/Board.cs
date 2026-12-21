@@ -62,7 +62,9 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
     {
         "pause" => !Paused && Status != "abandoned",
         "resume" => Paused && !Settling && Holder is null && Status is not ("staffing" or "checking"),
-        "stop" or "redirect" => true,
+        "stop" => true,
+        // A part's direction is its request's: the person changes it at the lead, for every part at once.
+        "redirect" => !Part,
         _ => false,
     });
     public string Id { get; internal init; } = "";
@@ -222,7 +224,7 @@ public sealed partial class Board
             Woken => task with { Status = task.Holder is null ? "ready" : "working", WaitingFor = [] },
             Changed => task with { Status = change.Body, WaitingFor = [] },
             Checking => task with { Holder = null, Status = "checking", Delivery = null,
-                Draft = task.Plain ? new Draft(change.Text!, change.Body, task.Notes.Count(n => n.Action == "redirect" && n.Author == Runtime.Protocol.RuntimeProtocol.Person))
+                Draft = task.Plain ? new Draft(change.Text!, change.Body, Changes(task.Part ? items[task.Parent!] : task))
                     { Revise = change.Attrs["reviseOnce"] is Value.Text { V: "true" } } : null, Revising = null,
                 Affected = ((Value.Texts)change.Attrs["affected"]!).V,
                 Coverage = JsonSerializer.Deserialize<DependencyCoverage>(((Value.Text)change.Attrs["coverage"]!).V, JsonSerializerOptions.Web),
@@ -268,6 +270,9 @@ public sealed partial class Board
             Notes = passed ? task.Notes : task.Notes.Insert(0, new("service:work", miss is null
                 ? $"The reader asked for changes: {verdict.Findings}" : $"The draft was not read: {miss}", "ready")) };
     }
+
+    /// <summary>The person's changes to a request: the version a draft, or a part's answer to it, was written under.</summary>
+    internal static int Changes(BoardItem task) => task.Notes.Count(n => n.Action == "redirect" && n.Author == Runtime.Protocol.RuntimeProtocol.Person);
 
     static BoardItem Stopped(BoardItem task) => task with
     {

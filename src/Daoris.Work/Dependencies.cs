@@ -9,6 +9,8 @@ public sealed partial class WorkService
 {
     Task SplitAsync(Read read, BoardItem parent, JsonElement input)
     {
+        // A stop on record ends the request though its session is still going: nothing it sends starts more work.
+        if (parent.Stopping) throw new Refusal("The task is being stopped; nothing more is handed out.", "stopping");
         if (parent.Plain) return DelegateAsync(read, parent, input);
         var ordered = input.TryGetProperty("ordered", out var flag) && flag.GetBoolean();
         var branch = dispatch[parent.Id].Copy?.Branch ?? parent.Branch;
@@ -33,7 +35,7 @@ public sealed partial class WorkService
     }
 
     // Plain work hands its parts out: each to a role at a place the sender's setting names (Configuration carries it on the
-    // session as `delegates`, `<workspace>/<role>`), started at once with only its own words; the parent waits for every part.
+    // session as `delegates`, each its Delegate.Target, which a part's target is compared by), started at once with only its own words; the parent waits for every part.
     Task DelegateAsync(Read read, BoardItem parent, JsonElement input)
     {
         if (input.TryGetProperty("ordered", out _)) throw new Refusal("Parts of plain work are handed out together; leave ordered out.");
@@ -46,7 +48,9 @@ public sealed partial class WorkService
             if (part.TryGetProperty("tasks", out _)) throw new Refusal("A part cannot wait on other tasks; hand it out when it can start.");
             var workspace = part.TryGetProperty("workspace", out _) ? Field("workspace") : parent.Workspace;
             var role = Field("role");
-            if (allowed is not null && !allowed.Contains($"{workspace}/{role}"))
+            var target = Daoris.Configuration.Delegate.Target(workspace, role)
+                ?? throw new Refusal($"No one can be handed work as {role} in {workspace}: a part names a role and a workspace's name, which holds no / or \\.", "delegates");
+            if (allowed is not null && !allowed.Contains(target))
                 throw new Refusal($"Your role's setting does not let you hand work to {role}" + (workspace is null ? "." : $" in {workspace}.")
                     + (allowed.Count == 0 ? " It names no one." : $" It names: {string.Join(", ", allowed)}."), "delegates");
             var id = FormattableString.Invariant($"{read.Message.Seq}.{changes.Count / 2 + 1}");
@@ -63,6 +67,8 @@ public sealed partial class WorkService
 
     Task WaitAsync(Read read, BoardItem task, JsonElement input)
     {
+        // Plain work waits on the parts it hands out, which split already waits for; another request is not its to wait on.
+        if (task.Plain) throw new Refusal("Plain work waits only for the parts it hands out, and split already waits for them.");
         var ids = input.TryGetProperty("tasks", out var names) ? Names(names) : task.Children.ToArray();
         if (ids.Length == 0) throw new Refusal("Name tasks or split this task first.");
         var remaining = Outstanding(task, ids);
@@ -142,11 +148,12 @@ public sealed partial class WorkService
                     foreach (var effect in Effects(new(Noted, part.Id) { Re = change.Re,
                         Body = JsonSerializer.Serialize(new Note(ServicePrefix + Member.Name, note.Action == "stop" ? Ended : Stale, "stop"), Wire) }))
                         yield return effect;
-            // A lead that yielded holds no session a stop could end: the stop ends it here and its room goes back.
-            if (note.Action == "stop" && task is { Yielding: true, Holder: null, Status: "waiting" })
+            // A lead that yielded holds no session a stop could end, whether still waiting or woken while paused: the stop ends
+            // it here and its room goes back. A part that yielded comes back stopped to the task that handed it out.
+            if (note.Action == "stop" && task is { Yielding: true, Holder: null, Status: "waiting" or "ready" } && dispatch[task.Id].Copy is not null)
             {
                 yield return new(Released, task.Id);
-                yield return new(Returning, task.Id) { Body = "ready" };
+                yield return new(Returning, task.Id) { Body = task.Part ? "abandoned" : "ready" };
             }
             var unsent = dispatch[task.Id].Owed is [var call] && !InFlight(call);
             if (note.Stops && task.Status == "checking" && !board[task.Id].Stopping)
@@ -176,7 +183,7 @@ public sealed partial class WorkService
             if (ended.Part && ended.Parent == waiter.Id)
             {
                 // The reply waits for the lead's next start; a lead still up hands back first, whatever it heard.
-                yield return new(Noted, waiter.Id) { Re = change.Re, Body = JsonSerializer.Serialize(Reply(ended), Wire) };
+                yield return new(Noted, waiter.Id) { Re = change.Re, Body = JsonSerializer.Serialize(Reply(ended, waiter), Wire) };
             }
             // Abandoning a sibling before its turn can leave an earlier
             // predecessor outstanding. A named wait owes only the named tasks.

@@ -31,16 +31,17 @@ public sealed partial class WorkService
             + (task.LastApproved is { } text ? $"\n\n[Previously approved result, for reference]\n{text}" : "")
             + string.Concat(task.Notes.Select((n, at) => (n, at)).Reverse().Where(p => p.n.Action is "redirect" or Replied ||
                 task.Delivery == "fix" && p.n.Action is null)
-            .Select(p => Render(p.n.Action == Replied && latest >= 0 && p.at > latest ? p.n with { Text = p.n.Text + Earlier } : p.n)));
+            .Select(p => Render(p.n.Action == Replied && latest >= 0 && p.at > latest && !p.n.Text.EndsWith(Earlier) ? p.n with { Text = p.n.Text + Earlier } : p.n)));
     }
 
     internal const string Replied = "reply";
     const string Earlier = "\n(This reply was given before the latest change.)";
 
-    // A part's reply as its parent's note: which role at which place, the session that ran it, and what came back.
-    static Note Reply(BoardItem part) => new(ServicePrefix + Member.Name, $"Task {part.Id} ({part.Title}): {part.Role}"
+    // A part's reply as its parent's note: which role at which place, the session that ran it, and what came back. An answer
+    // written under fewer of the person's changes than its lead now has is the old request's, whenever its room came back.
+    static Note Reply(BoardItem part, BoardItem lead) => new(ServicePrefix + Member.Name, $"Task {part.Id} ({part.Title}): {part.Role}"
         + (part.Workspace is { } place ? $" in {place}" : "") + (part.LastSession is { } run ? $", run by {run}" : "")
-        + (part is { Status: "done", Draft: { } draft } ? $", replied:\n{draft.Text}"
+        + (part is { Status: "done", Draft: { } draft } ? $", replied:\n{draft.Text}" + (draft.Changes < Board.Changes(lead) ? Earlier : "")
             : $", came back {part.Status}" + (part.Notes.FirstOrDefault(n => n.Text.Length > 0) is { } why ? $": {why.Text}" : ".")), Replied);
 
     // The one writer of a note into a brief; a room cuts an over-long note at a safe point with a mark.

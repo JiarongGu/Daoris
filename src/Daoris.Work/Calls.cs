@@ -169,7 +169,7 @@ public sealed partial class WorkService
         var retry = new Message(Retrying, task.Id) { Re = call.Id };
         // Work's own staffing tries again once for a reason it has not met; the same reason twice is the person's to answer.
         if (call.Staffing && dispatch[task.Id].Automatic && task.RetryReason == error)
-            await RecordAsync(new(Released, task.Id) { Text = $"The agent could not start: {error}" });
+            await CommitAsync([new(Released, task.Id) { Text = $"The agent could not start: {error}" }, .. Abandoned(task)]);
         else if (call.Staffing && task.RetryReason != error)
         {
             var note = new Note(ServicePrefix + Member.Name, error, "staffing");

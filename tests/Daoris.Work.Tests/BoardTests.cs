@@ -2699,4 +2699,161 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Contains("20:05 连廊西口", again);
         Assert.Equal(4, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
     }
+
+    async Task ReturnRoom()
+    {
+        var back = await Take(copies, CopiesService.Return);
+        await Answer(copies, back, new("copies.done@1", back.Message.Message.Subject));
+    }
+
+    // A part Work cannot start, with a room or without one, comes back to its lead as a failure with the reason;
+    // the lead is never left waiting on a part that sits ready for no one.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_part_that_cannot_start_comes_back_failed_and_wakes_its_lead(bool hasRoom)
+    {
+        const string Why = "No cast is ready for the role events.";
+        var task = await OpenWork();
+        await Begin(await Room(), "lead");
+        await using var lead = await Lead("lead", "camp/events");
+        var ids = await Ask("split", new { task, children = Delegations[..1] }, from: lead);
+        var part = Id(ids[0]);
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("lead", "已分头去问。").ToMessage());
+        if (hasRoom)
+        {
+            var take = await Take(copies, CopiesService.Take);
+            var request = JsonSerializer.Deserialize<CopyRequest>(take.Message.Message.Body, Wire)!;
+            await Answer(copies, take, new("copies.done@1", request.Task)
+                { Body = JsonSerializer.Serialize(new CopyLease("d1", "", request.Task, "/agent-home/copies/d1", null, "", ""), Wire) });
+            await Answer(runtime, await Take(runtime, Start), new(Refused, part) { Text = Why });
+            await Retry();
+            await Answer(runtime, await Take(runtime, Start), new(Refused, part) { Text = Why });
+            await ReturnRoom();
+        }
+        else
+        {
+            await Answer(copies, await Take(copies, CopiesService.Take), new(Refused, part) { Text = Why });
+            await Retry();
+            await Answer(copies, await Take(copies, CopiesService.Take), new(Refused, part) { Text = Why });
+        }
+        var again = await Begin(await Take(runtime, Start), "lead2");
+        Assert.Contains(Why, again);
+        Assert.Equal("abandoned", (await Ask("status", new { task = part })).GetProperty("status").GetString());
+    }
+
+    // A part that handed out parts of its own and yielded is stopped by the change of the request as any part is: it comes back
+    // stopped to its lead, which starts again with the change once everything below it is back.
+    [Fact]
+    public async Task A_change_reaches_through_a_part_that_yielded_and_its_lead_starts_again()
+    {
+        var task = await OpenWork();
+        await Begin(await Room(), "lead");
+        await using var lead = await Lead("lead", "camp/events");
+        var ids = await Ask("split", new { task, children = Delegations[..1] }, from: lead);
+        await Delegate("d1");
+        await using var middle = await Lead("d1", "valley/rides");
+        var below = await Ask("split", new { task = Id(ids[0]), children = Delegations[1..] }, from: middle);
+        await Delegate("c1");
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("d1", "已转交接驳。").ToMessage());
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("lead", "已分头去问。").ToMessage());
+        await Ask("redirect", new { task, text = Change }, seat: "desktop");
+        Assert.Equal([(Stop, "c1")], (await Carried(1)).Select(m => (m.Kind, m.Subject)));
+        await ReturnRoom();
+        await PartBack("c1", "20:40 石桥南站，鹭羽号。");
+        var again = await Begin(await Take(runtime, Start), "lead2");
+        Assert.Contains(Change, again);
+        Assert.DoesNotContain("鹭羽号", again);
+        Assert.Equal("abandoned", (await Ask("status", new { task = Id(below[0]) })).GetProperty("status").GetString());
+        Assert.Equal("abandoned", (await Ask("status", new { task = Id(ids[0]) })).GetProperty("status").GetString());
+    }
+
+    // A stop after a pause ends a lead whose parts all came back while it was held: it is stopped and its room goes back.
+    [Fact]
+    public async Task Stopping_a_paused_lead_after_its_parts_came_back_stops_it_and_gives_its_room_back()
+    {
+        var task = await OpenWork();
+        await Begin(await Room(), "lead");
+        await using var lead = await Lead("lead", "camp/events");
+        await Ask("split", new { task, children = Delegations[..1] }, from: lead);
+        await Delegate("d1");
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("lead", "已分头去问。").ToMessage());
+        await Ask("pause", new { task }, seat: "desktop");
+        await PartBack("d1", "17:45 蓝鲸厅集合。");
+        await Ask("stop", new { task }, seat: "desktop");
+        await ReturnRoom();
+        var stopped = await Ask("status", new { task });
+        Assert.Equal(("ready", "stopped", false), (stopped.GetProperty("status").GetString(), stopped.GetProperty("delivery").GetString(),
+            stopped.GetProperty("paused").GetBoolean()));
+        Assert.Equal(2, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
+    }
+
+    // A stop is on record before the lead's session has ended: what the lead still sends cannot hand out more work.
+    [Fact]
+    public async Task A_lead_being_stopped_cannot_hand_out_parts()
+    {
+        var task = await OpenWork();
+        await Begin(await Room(), "lead");
+        await using var lead = await Lead("lead", "camp/events");
+        await Ask("stop", new { task }, seat: "desktop");
+        await Take(runtime, Stop);
+        await Ask("split", new { task, children = Delegations[..1] }, from: lead, refused: true);
+        Assert.Single(store.Broadcasts(0, long.MaxValue), m => m.Kind == "task.opened@1");
+    }
+
+    // A reply given for the old request stays the old request's even when its room comes back after the change.
+    [Fact]
+    public async Task A_reply_given_before_a_change_is_marked_though_its_room_came_back_after_it()
+    {
+        var task = await OpenWork();
+        await Begin(await Room(), "lead");
+        await using var lead = await Lead("lead", "camp/events", "valley/rides");
+        await Delegated(task, lead);
+        await Delegate("d1");
+        await Delegate("d2");
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("lead", "已分头去问。").ToMessage());
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("d1", "18:10 松塔门集合。").ToMessage());
+        var held = await Take(copies, CopiesService.Return);
+        await Ask("redirect", new { task, text = Change }, seat: "desktop");
+        Assert.Equal([(Stop, "d2")], (await Carried(1)).Select(m => (m.Kind, m.Subject)));
+        await Answer(copies, held, new("copies.done@1", "d1"));
+        await PartBack("d2");
+        var again = await Begin(await Take(runtime, Start), "lead2");
+        Assert.Contains(Change, again);
+        Assert.Contains("18:10 松塔门集合。\n(This reply was given before the latest change.)", again);
+    }
+
+    // The person keeps the board: a part at work can be stopped on its own and its lead still wakes, but the request's
+    // direction changes at the lead, for every part at once, never at one part.
+    [Fact]
+    public async Task A_part_can_be_stopped_on_its_own_and_wakes_its_lead_but_its_direction_changes_only_at_the_lead()
+    {
+        var task = await OpenWork();
+        await Begin(await Room(), "lead");
+        await using var lead = await Lead("lead", "camp/events", "valley/rides");
+        var ids = await Delegated(task, lead);
+        await Delegate("d1");
+        await Delegate("d2");
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("lead", "已分头去问。").ToMessage());
+        await Ask("redirect", new { task = ids[0], text = Change }, seat: "desktop", refused: true);
+        await Ask("stop", new { task = ids[0] }, seat: "desktop");
+        Assert.Equal([(Stop, "d1")], (await Carried(1)).Select(m => (m.Kind, m.Subject)));
+        await PartBack("d1");
+        await PartBack("d2", "20:05 连廊西口，云雀号。");
+        var again = await Begin(await Take(runtime, Start), "lead2");
+        Assert.Contains("came back abandoned", again);
+        Assert.Contains("20:05 连廊西口", again);
+    }
+
+    // Plain work waits only on the parts it hands out; another request on the board is not its to wait for.
+    [Fact]
+    public async Task Plain_work_cannot_wait_on_another_request()
+    {
+        var task = await OpenWork();
+        await Begin(await Room(), "lead");
+        await using var lead = await Lead("lead", "camp/events");
+        var other = await OpenWork();
+        await Ask("wait", new { task, tasks = new[] { other } }, from: lead, refused: true);
+        Assert.Equal("working", (await Ask("status", new { task })).GetProperty("status").GetString());
+    }
 }

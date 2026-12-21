@@ -115,7 +115,7 @@ public sealed partial class WorkService
                         Text = task.Plain ? family.Close?.Failed ?? "The agent stopped before returning a result." : Unsubmitted,
                     }, .. Abandoned(task)]);
                 }
-                else if (Unready(task, family) is { } why) await RecordAsync(new(Released, id) { Text = why });
+                else if (Unready(task, family) is { } why) await CommitAsync([new(Released, id) { Text = why }, .. Abandoned(task)]);
                 else if (task.Plain && string.IsNullOrWhiteSpace(closed.Result)) await CommitAsync(
                     [new(Released, id) { Text = "The writer called hand_back without a result, so nothing was read. Staff it again." }, .. Abandoned(task)]);
                 // A part's reply goes straight back to the task that handed it out; the whole result is read once, there.
@@ -157,8 +157,10 @@ public sealed partial class WorkService
         else if (family?.Deferred is { } attempt) await DispatchAsync(id, attempt);
     }
 
-    // A part that cannot answer is not left for the person to restart: it comes back to the task that handed it out.
-    static Message[] Abandoned(BoardItem task) => task.Part ? [new(Returning, task.Id) { Body = "abandoned" }] : [];
+    // A part that cannot answer is not left for the person to restart: it comes back to the task that handed it out, giving its
+    // room back when it took one.
+    Message[] Abandoned(BoardItem task) => !task.Part ? []
+        : [new(dispatch[task.Id].Copy is null ? Changed : Returning, task.Id) { Body = "abandoned" }];
     static Message[] Answered(BoardItem task) => task.Part ? [new(Returning, task.Id) { Body = "done" }] : [];
 
     // Runtime ends a leased session that was running when Daoris stopped. Plain work starts its writer again in the same

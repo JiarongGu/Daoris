@@ -96,7 +96,7 @@ only through its own claim. The window can reach every board.
 | `act.status@1` | `task` and optional `status` | Read the task, or report `working` or `abandoned`. Sessions report on their own live claim. Abandonment is final for the holder. The person can also abandon a ready or waiting task without a holder. |
 | `act.note@1` | `task` and `text` | Append the words verbatim. Configuration's [service identities](../../src/Daoris.Configuration/Services.cs) identify the author from the kernel's sender stamp. |
 | `act.split@1` | `task`, nonempty `children` array of objects with `title`, `brief`, `role` and optional `tasks` to wait for, optional `ordered` boolean | Create the children together and return them in input order. Claim each separately. |
-| `act.wait@1` | `task` and optional nonempty array `tasks` of ids | Wait for the named tasks on the same board or, by default, all current direct children. Return the task immediately. |
+| `act.wait@1` | `task` and optional nonempty array `tasks` of ids | Wait for the named tasks on the same board or, by default, all current direct children. Return the task immediately. Plain work cannot wait. |
 | `act.pause@1` | `task` and optional `subtree` boolean | Stop the work and hold it against new claims and edits. |
 | `act.resume@1` | `task` and optional `subtree` boolean | Lift the pause and start fresh sessions for interrupted writers whose tasks are ready. |
 | `act.stop@1` | `task` and optional `subtree` boolean | Request a stop for each selected writer and cancel pending starts, checks and landings. Release any pause. Return the affected tasks. |
@@ -189,7 +189,8 @@ holder runner, panel and review policy have no remaining job here.
 
 ### Splits, waits and steering
 
-Split or wait on an unpaused ready or working task. Sessions can do so only on their own claim.
+Split or wait on an unpaused ready or working task that is not being stopped. Sessions can do so only on their own claim.
+A project's task splits as follows; plain work delegates, below.
 Each child gets the parent's repository, workspace and main checkout. Its source line
 is the parent's copy branch at split time, or the parent's source branch if it has no
 copy yet. Copies resolves that branch at first staffing. Commit work the child needs
@@ -204,6 +205,20 @@ next one waiting on the earlier unfinished work. Both kinds of wait use the
 would close a cycle through an ordered sibling is refused. A child can also name existing
 tasks on the board when splitting. Include the parent's obligation to finish its children
 in the cycle check. Refuse the entire split if any proposed dependency leads back to the parent.
+
+Plain work (no repository) delegates instead (note 58). Each child is a part for a role at a workspace the sender's setting
+names in `delegates`, the sender's own workspace when left out. A part gets only its own brief, its own room and an
+automatic start at once; `ordered` and a part's `tasks` are refused, and the lead waits for every part. Plain work
+cannot `wait`: its split already waits for its parts, and another request is not its to wait on. A turn that handed parts
+out ends as a yield, never a draft. A part's `hand_back` is its reply, unread on its own. Every other way a part ends
+comes back to the lead as `abandoned` with its reason: a failed or unready session, a start or room Work's staffing
+could not get twice for the same reason, a stop. The room goes back first when it had one. The last part back wakes the
+lead, which starts again in its room with each reply, its role, workspace and session. A reply carries the number of
+the person's changes the lead's request had when the part answered. One answered under fewer changes than the lead
+now has is marked as given before the latest change, whenever its room came back. A change, or a stop, of the request
+stops the parts still out, those that yielded with parts of their own included. The person can stop a part on its own,
+and its lead still wakes; a part's direction changes only at its lead, for every part at once. A stop of a lead that
+yielded, still waiting or woken while paused, ends it at once and gives its room back.
 
 A task settles when it is unheld and finally `done` or `abandoned`. A report, a
 failed attempt or a copy still returning cannot wake its dependents. A wait on
