@@ -2740,6 +2740,11 @@ public sealed class BoardTests : IAsyncLifetime
         var again = await Begin(await Take(runtime, Start), "lead2");
         Assert.Contains(Why, again);
         Assert.Equal("abandoned", (await Ask("status", new { task = part })).GetProperty("status").GetString());
+        await Drafted("lead2", "活动安排待确认。", "r1");
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("r1", Passing, Reader: Clean).ToMessage());
+        await ReaderBack("r1");
+        await ReturnRoom();
+        Assert.Equal("done", (await Ask("status", new { task })).GetProperty("status").GetString());
     }
 
     // A part that handed out parts of its own and yielded is stopped by the change of the request as any part is: it comes back
