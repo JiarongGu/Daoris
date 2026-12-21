@@ -108,7 +108,7 @@
     },
     "pause": {
       "kind": "act.pause@1", "is": "tool",
-      "description": "For the person. Stop work and hold the task against new claims until resumed. Include descendants if subtree is true.",
+      "description": "For the person, or a lead on a task split from the one it holds (the note names its session). Stop work and hold the task against new claims until resumed. Include descendants if subtree is true.",
       "input": {
         "type": "object", "additionalProperties": false, "required": ["task"],
         "properties": { "task": { "type": "string", "minLength": 1 }, "subtree": { "type": "boolean" } }
@@ -116,7 +116,7 @@
     },
     "resume": {
       "kind": "act.resume@1", "is": "tool",
-      "description": "For the person. Release paused tasks and staff interrupted writers again when ready. Include descendants if subtree is true.",
+      "description": "For the person, or a lead on a task split from the one it holds (the note names its session). Release paused tasks and staff interrupted writers again when ready. Include descendants if subtree is true.",
       "input": {
         "type": "object", "additionalProperties": false, "required": ["task"],
         "properties": { "task": { "type": "string", "minLength": 1 }, "subtree": { "type": "boolean" } }
@@ -124,7 +124,7 @@
     },
     "stop": {
       "kind": "act.stop@1", "is": "tool",
-      "description": "For the person. Stop work and pending starts on a task, including its descendants if subtree is true. Keep used copies and return unused ones.",
+      "description": "For the person, or a lead on a task split from the one it holds (the note names its session). Stop work and pending starts on a task, including its descendants if subtree is true. Keep used copies and return unused ones.",
       "input": {
         "type": "object", "additionalProperties": false, "required": ["task"],
         "properties": { "task": { "type": "string", "minLength": 1 }, "subtree": { "type": "boolean" } }
@@ -132,7 +132,7 @@
     },
     "redirect": {
       "kind": "act.redirect@1", "is": "tool",
-      "description": "For the person. Send new directions to the task's sessions and keep them whole for later starts, which also carry the task's other notes within a bound. Staff a writer again with them when its last writer left the task ready, ready to land or with the person, and it is neither paused nor waiting for helpers. Include descendants if subtree is true.",
+      "description": "For the person, or a lead on a task split from the one it holds, a part it handed out included (the note names its session). Send new directions to the task's sessions and keep them whole for later starts, which also carry the task's other notes within a bound. Staff a writer again with them when its last writer left the task ready, ready to land or with the person, and it is neither paused nor waiting for helpers. Include descendants if subtree is true.",
       "input": {
         "type": "object", "additionalProperties": false, "required": ["task", "text"],
         "properties": {
@@ -144,7 +144,7 @@
     },
     "learn": {
       "kind": "act.learn@1", "is": "tool",
-      "description": "Record a lesson for future assignments in this workspace and repository. Only the writer holding the task may use this tool. Omit task for your own claim. Choose audience role for practice shared only with later writers in this role. Choose project for a standing instruction quoted exactly from the person's request for writers and readers. Give a reason in why. Only the person can change project guidance or what they recorded. For your role's practice, replaces names the current id to correct. Use withdraw with replaces and no text to retire it. If full, replace or withdraw first.",
+      "description": "Record a lesson for future assignments in this workspace and repository, from the task you hold. Omit task for your own claim. Choose audience role for practice shared only with later writers in this role. Choose project to share with future writers and readers here. Exact quotations from the person's request carry their source. Other words are your own experience. Give a reason in why. To correct a lesson in effect here, whoever recorded it, name its current id in replaces; a role's practice only from that role. Use withdraw with replaces and no text to retire it.",
       "input": {
         "type": "object", "additionalProperties": false, "required": ["why"],
         "properties": {

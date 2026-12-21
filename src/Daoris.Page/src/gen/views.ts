@@ -1237,6 +1237,7 @@ export interface Lesson {
   at: string;
   author: string;
   id: string;
+  personSaid: boolean;
   replaces?: string;
   repository: string;
   role?: string;

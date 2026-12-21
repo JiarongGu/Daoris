@@ -8,9 +8,14 @@ public sealed record Lesson(string Id, string Task, string? Workspace, string Re
 {
     public string? Seat { get; init; }
 
+    /// <summary>The person's own words: the person recorded them, or Work found them verbatim in what the person said in
+    /// <see cref="Task"/>. Anything else is the experience of the agent that recorded it, under its name.</summary>
+    public bool PersonSaid { get; init; }
+
     public string AsInstruction()
     {
-        var scope = Role is null ? "Project guidance" : $"Practice for {Role}";
+        var scope = PersonSaid ? Role is null ? "Project guidance" : $"Practice for {Role}"
+            : $"Agent experience for {Role ?? "the project"}";
         return $"{scope} #{Id} (task {Task}, {Author})\n{Text}\nReason: {Why}";
     }
 

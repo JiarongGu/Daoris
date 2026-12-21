@@ -20,7 +20,7 @@ public sealed partial class WorkService
             if (board.Find(task) is not { Settled: true } root || root.Repository != source.Repository)
                 throw new Refusal("Name a settled task on this board.");
             // A finished child's source branch can disappear when its parent lands.
-            while (root.Parent is { } parent) root = board[parent];
+            root = board.Lineage(root).Last();
             (folder, branch, workspace) = (root.Folder, root.Branch, root.Workspace);
         }
         else if (source.From is null || source.Until is null || folder is null || branch is null)

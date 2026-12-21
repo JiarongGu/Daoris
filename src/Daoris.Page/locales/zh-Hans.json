@@ -208,7 +208,6 @@
   "press.learn": "记入经验",
   "tasks.effect.learn": "从下次分派给对应职责时生效。已经分派的工作沿用当时的版本。",
   "tasks.done.learn": "已保存。已分派的工作不受影响。",
-  "tasks.full": "记录空间不足。请先缩短、替换或撤回一条内容。",
   "tasks.lessons": "项目约定与角色经验",
   "tasks.lesson.empty": "还没有适用的约定或经验。",
   "tasks.lesson.audience": "适用于",

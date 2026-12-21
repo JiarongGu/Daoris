@@ -13,7 +13,7 @@ public sealed partial class WorkService
     // Only a recorded failure gives it a new key.
     sealed record Call(long Id, string Kind, string? Session = null, string? Text = null, int Notes = 0, bool Retried = false)
     {
-        internal long? Answers { get; init; }
+        internal bool Replies { get; init; }
         /// <summary>A start's lessons, pinned at the fact that made the call, as its brief is: a lesson recorded later is the next start's.</summary>
         internal string? Lessons { get; init; }
         internal string Key => FormattableString.Invariant($"work/{Id}");
@@ -35,7 +35,7 @@ public sealed partial class WorkService
 
     static string BriefNotes(BoardItem task, bool repliesOnly = false)
     {
-        var latest = task.Notes.FindIndex(n => n.Action == "redirect" && n.Author == Person);
+        var latest = task.Notes.FindIndex(n => n.Action == "redirect");
         return string.Concat(task.Notes.Select((n, at) => (n, at)).Reverse().Where(p => p.n.Action == Replied ||
                 !repliesOnly && (p.n.Action == "redirect" || Said(p.n) || task.Delivery == "fix" && p.n.Action is null))
             .Select(p => Render(p.n.Action == Replied && latest >= 0 && p.at > latest && !p.n.Text.EndsWith(Earlier) ? p.n with { Text = p.n.Text + Earlier } : p.n)));
@@ -48,8 +48,8 @@ public sealed partial class WorkService
     const string Earlier = "\n(This reply was given before the latest change.)";
 
     // A part's reply as its parent's note: which role at which place, the session that ran it, and what came back. An answer
-    // written under fewer of the person's changes than its lead now has is the old request's, whenever its room came back.
-    static Note Reply(BoardItem part, BoardItem lead) => new(ServicePrefix + Member.Name, $"Task {part.Id} ({part.Title}): {part.Role}"
+    // written under fewer changes than its lead now has is the old request's, whenever its room came back.
+    static Note Reply(BoardItem part, BoardItem lead) => new(ServicePrefix + Member.Name, $"Task {part.Id} ({part.Notes.FirstOrDefault(n => n.Action == "redirect")?.Text ?? part.Title}): {part.Role}"
         + (part.Workspace is { } place ? $" in {place}" : "") + (part.LastSession is { } run ? $", run by {run}" : "")
         + (part is { Status: "done", Draft: { } draft } ? $", replied:\n{draft.Text}" + (draft.Changes < Board.Changes(lead) ? Earlier : "")
             : $", came back {part.Status}" + (part.Notes.FirstOrDefault(n => n.Text.Length > 0 && !Said(n)) is { } why ? $": {why.Text}" : ".")), Replied);
@@ -137,7 +137,7 @@ public sealed partial class WorkService
                 Claimed or Released => new(Copy),
                 DeliveryService.Cancelled when change.Text == "unsent" => new(Copy),
                 Noted when task.Notes[0].Stops => this with { Owed = Owed.RemoveAll(c => c.Session is not null) },
-                Offered => this with { Owed = Owed.Add(new(seq, change.Text is null ? Stop : Say, change.Body, change.Text) { Answers = change.Re }) },
+                Offered => this with { Owed = Owed.Add(new(seq, change.Text is null ? Stop : Say, change.Body, change.Text) { Replies = change.Re is not null }) },
                 Cleared => this with { Owed = Owed.RemoveAll(c => c.Id == change.Re) },
                 _ => this,
             };

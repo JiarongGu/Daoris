@@ -48,23 +48,22 @@ window or console. The following is a writer's call in the first column.
 {"audience":"project","text":"本栏目每份预告的最后一行固定写「风过白桦」。","why":"The editor explicitly asked for this on every notice."}
 ```
 
-- `project` reaches writers and independent readers in the same workspace and repository.
-  An agent can add only a verbatim excerpt of a request the person opened or a message the
-  person left on that task. On a split, the part the person wrote is eligible. Inherited
-  parent text cannot become the person's words through that split. Read-only retrospectives
-  get project guidance only. Work checks the excerpt against the original and supplies its
-  source in place of the agent's reason. The original reason remains in the history for
-  inspection. Only the person can change project guidance.
-- `role` goes to later writers in that role in the same place. A method can include the
-  agent's own judgement. A later holder with permission can correct or withdraw a method
-  an agent recorded there. Only the person can change an entry made by the person.
+- `project` reaches writers and independent readers in the same workspace and repository,
+  including readers of a retrospective.
+- `role` goes to later writers in that role in the same place. The role's private methods
+  stay out of independent readings.
 
-The writer or person names the current id in `replaces`, gives a reason and supplies either
-new text for the same audience (which can be omitted) or `withdraw` set to true without text.
-Work refuses a stale edit. One text may occupy 1,000 characters and a reason 300. Each audience has room for 4,000
-characters of instructions including labels and separators, measured in UTF-16 code units.
-A full audience refuses the addition and explains how to make room. No older instruction
-silently falls out. The limits bound what travels, not the history of changes.
+[Note 62](62-correction.md) extends who can contribute and correct an entry. Work attributes
+an agent's experience to its session. For words quoted verbatim from the person's request or
+a message the person left on that task, Work supplies the source in place of the agent's
+reason. The original reason remains in the history. On a split only the part the person
+wrote can supply that attribution. An agent's own directions stay under its name.
+
+A holder with permission or the person names the current id in `replaces`, gives a reason
+and supplies new text for the same audience or `withdraw` set to true without text. This
+works whoever made the earlier record. A role's practice is changed from that role.
+A stale edit cannot supersede a newer one. Runtime measures the assembled instructions
+against the context available to the selected model. Work imposes no character budget.
 
 ## Following a correction
 

@@ -71,12 +71,12 @@ public sealed partial class WorkService
 
     // A hand-off moves the work on. The same words to the same role at the same place, compared as written, are the same
     // request: handed back up the chain they came by they only come round again, and handed out again once answered they
-    // only bring back that answer, unless the person has spoken on the request since. Other words, roles or places go out.
+    // only bring back that answer, unless the person spoke or the request changed since. Other words, roles or places go out.
     string? Unmoved(BoardItem parent, string? workspace, string role, string brief)
     {
         var to = role + (workspace is null ? "" : $" in {workspace}");
         bool sameWords = false, samePlace = false;
-        for (var up = parent; up is not null; up = up.Parent is { } id ? board[id] : null)
+        foreach (var up in board.Lineage(parent))
         {
             sameWords |= brief == up.Brief;
             samePlace |= up.Role == role && up.Workspace == workspace;
@@ -90,7 +90,7 @@ public sealed partial class WorkService
             if (!earlier.Settled && (!earlier.Stopping || earlier.Paused))
                 return $"Task {earlier.Id} ({earlier.Title}) already has this request out with {to}; its answer comes back to you. Nothing was handed out.";
             var answer = parent.Notes.FindIndex(n => n.Action == Replied && n.Text.StartsWith($"Task {earlier.Id} (", StringComparison.Ordinal));
-            if (earlier.Status == "done" && answer >= 0 && !parent.Notes.Take(answer).Any(n => n.Author == Person && n.Action is null or "redirect"))
+            if (earlier.Status == "done" && answer >= 0 && !parent.Notes.Take(answer).Any(n => n.Action == "redirect" || n.Author == Person && n.Action is null))
                 return $"Task {earlier.Id} ({earlier.Title}) already answered this request from {to}, and its answer is in your brief; "
                     + "nothing was handed out. Use that answer, or ask something else or do it another way.";
         }
@@ -132,10 +132,11 @@ public sealed partial class WorkService
 
     static Refusal HelpersBusy() => new("Wait for the helpers to finish.", "settling");
 
-    Task SteerAsync(Read read, BoardItem task, string action, JsonElement input)
+    // One path for every steer: signed by whoever gave it, the person or a lead's session, whose words are never the person's.
+    Task SteerAsync(Read read, BoardItem task, string action, JsonElement input, string author)
     {
         var subtree = input.TryGetProperty("subtree", out var flag) && flag.GetBoolean();
-        var note = new Note(Person, action == "redirect" ? input.GetProperty("text").GetString()! : "", action, Configuration.Services.Seat(read));
+        var note = new Note(author, action == "redirect" ? input.GetProperty("text").GetString()! : "", action, Configuration.Services.Seat(read));
         var body = JsonSerializer.Serialize(note, Wire);
         var targets = subtree ? board.SteeringTargets(task) : [task];
         var changes = targets.Where(t => t.Accepts(action)).Select(t => new Message(Noted, t.Id) { Body = body }).ToArray();
@@ -174,10 +175,10 @@ public sealed partial class WorkService
                 || note.Action == "redirect" && !task.Paused && task.LastSession is not null &&
                     (task.Claimable || task.Plain && !task.Stopping && task.Status is "checking" or "done"))
                 yield return new(Staffing, task.Id) { Re = change.Re, Text = note.Action };
-            // The person's change makes the parts still out stale at their source, and a stop of the request (the person's,
-            // or Work's of a part that handed out parts of its own) ends them: Work stops them, a change of the request and
-            // not another decision of the person's, and their late replies cannot answer it.
-            if (task.Plain && (note.Action == "redirect" && note.Author == Person || note.Action == "stop"))
+            // A change of the request (the person's, or a lead's of a part it handed out) makes the parts still out stale at their
+            // source, and a stop of the request (the person's, a lead's, or Work's of a part that handed out parts of its own) ends
+            // them: Work stops them, a change of the request and not another decision of the person's, and their late replies cannot answer it.
+            if (task.Plain && note.Action is "redirect" or "stop")
                 foreach (var part in task.Children.Select(c => board[c]).Where(c => c.Part && !c.Settled && (!c.Stopping || c.Paused) && c.ReturnTo is null))
                     foreach (var effect in Effects(new(Noted, part.Id) { Re = change.Re,
                         Body = JsonSerializer.Serialize(new Note(ServicePrefix + Member.Name, note.Action == "stop" ? Ended : Stale, "stop"), Wire) }))

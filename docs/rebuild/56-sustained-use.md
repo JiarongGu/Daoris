@@ -239,13 +239,12 @@ here. Why Daoris's own hand: a person's press for every child is the step-in S4 
 The piece starts with a short design pass on how Git behaves when a line checked out in the parent's locked copy is
 moved. The result is recorded in this note before code.
 
-**The holder of a task steers what it split:** pause, stop, redirect, abandon. Today only the person steers
-([`WorkService.cs`](../../src/Daoris.Work/WorkService.cs):211-213), and a note's author is the person
-(`Dependencies.cs`:66). The note names the session as author. Why: a lead that cannot stop a child it made cannot
-direct it (goal 1).
+**The holder of a task steers what it split.** [Note 62](62-correction.md) gives the holder
+the use of pause, resume, stop and redirect on descendants through its role's tools. The note
+names the session as author. A lead needs to be able to direct what it handed out (goal 1).
 
-**A stuck task's exits.** The person and an ancestor's holder may redirect, pause, stop or abandon it. The person may
-claim it.
+**A stuck task's exits.** The person and an authorised ancestor's holder may redirect, pause or stop it.
+The person may also claim or abandon it. The built-in status tool confers no power to abandon a different task.
 
 ## J. The goal check (piece 8)
 

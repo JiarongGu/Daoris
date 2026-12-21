@@ -7,6 +7,10 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- An authorised writer can correct a previous writer's guidance. A lead can pause, resume,
+  stop or redirect work it delegated when its role allows that action. The record distinguishes
+  the agent's contribution from the person's own words.
+
 - A project can carry guidance across tasks and models. A role can keep a working method
   without teaching it to the independent reader. Open a task to see the source and use of
   each version, correct it or withdraw it. The `learn` tool can be granted separately.

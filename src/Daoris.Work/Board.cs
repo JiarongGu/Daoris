@@ -21,7 +21,7 @@ public sealed record Note(string Author, string Text, string? Action = null, str
 public sealed record TaskPin(long Seq, string Commit, string Tree, string Head, bool Merged, string? Command, string? Hold);
 public sealed record FixAttempt(TaskPin Before, IReadOnlyList<Check> Checks, string? Session = null, TaskPin? Submitted = null);
 
-/// <summary>Plain work's result as one reader read it: the writer's hand_back text, the person's changes in effect when it
+/// <summary>Plain work's result as one reader read it: the writer's hand_back text, the changes in effect when it
 /// was written, and the reader's verdict. A verdict is folded only for the claim it read.</summary>
 public sealed record Draft(string Text, string Writer, int Changes)
 {
@@ -68,8 +68,7 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
         "pause" => !Paused && Status != "abandoned",
         "resume" => Paused && !Settling && Holder is null && Status is not ("staffing" or "checking"),
         "stop" => true,
-        // A part's direction is its request's: the person changes it at the lead, for every part at once.
-        "redirect" => !Part,
+        "redirect" => true,
         _ => false,
     });
     public string Id { get; internal init; } = "";
@@ -114,24 +113,14 @@ public sealed partial class Board
     /// <summary>Not replaced by a later lesson and not itself a withdrawal.</summary>
     internal bool InEffect(Lesson lesson) => !lesson.Withdrawn && !superseded.Contains(lesson.Id);
 
-    /// <summary>The lessons in effect for one audience of one place: its workspace and repository exactly, project guidance
-    /// (Role null) or one role's practice.</summary>
-    internal IEnumerable<Lesson> InEffect(string? workspace, string repository, string? role) =>
-        lessons.Where(l => l.Workspace == workspace && l.Repository == repository && l.Role == role && InEffect(l));
-
-    /// <summary>What a session starting on this task is handed from earlier work, oldest first: the project's guidance of
-    /// its place, and for its writer the practice of its role, never for a reader. Guidance an agent quoted from the person
-    /// carries the source Work checked in place of the agent's own reason.</summary>
+    /// <summary>Every assignment gets shared project lessons. Only the role's own writers get its private practice.
+    /// A quotation cites the person's words without presenting the agent's account of why as the person's.</summary>
     public IEnumerable<Lesson> LessonsFor(BoardItem task, bool reader = false) =>
-        lessons.Where(l => l.Workspace == task.Workspace && l.Repository == task.Repository
-                && (l.Role is null || !reader && task.Retrospective is null && l.Role == task.Role) && InEffect(l))
-            .Select(ForAssignment);
-
-    internal static Lesson ForAssignment(Lesson lesson) =>
-        lesson.Role is null && lesson.Author != Runtime.Protocol.RuntimeProtocol.Person ? lesson with { Why = Quoted(lesson) } : lesson;
-
-    internal static string Quoted(Lesson lesson) =>
-        $"The person's own words in task {lesson.Task}, quoted exactly by {lesson.Author} and checked by Work.";
+        lessons.Where(l => l.Workspace == task.Workspace && l.Repository == task.Repository && InEffect(l)
+                && (l.Role is null || !reader && task.Retrospective is null && l.Role == task.Role))
+            .Select(l => l.PersonSaid && l.Author != Runtime.Protocol.RuntimeProtocol.Person
+                ? l with { Why = $"The person's own words in task {l.Task}, quoted exactly by {l.Author} and checked by Work." }
+                : l);
 
     /// <summary>The snapshot a start pins, or null when there is nothing to hand.</summary>
     internal string? Pinned(BoardItem task, bool reader = false) =>
@@ -169,6 +158,12 @@ public sealed partial class Board
             return null;
         var released = All.FirstOrDefault(t => t.Settling && t.LastSession == root);
         return released is null ? null : Update(released with { Settling = false }, version);
+    }
+
+    internal IEnumerable<BoardItem> Lineage(BoardItem task)
+    {
+        for (BoardItem? current = task; current is not null; current = current.Parent is { } id ? Find(id) : null)
+            yield return current;
     }
 
     internal IEnumerable<BoardItem> Tree(BoardItem root)
@@ -326,8 +321,8 @@ public sealed partial class Board
                 ? $"The reader asked for changes: {verdict.Findings}" : $"The draft was not read: {miss}", "ready")) };
     }
 
-    /// <summary>The person's changes to a request: the version a draft, or a part's answer to it, was written under.</summary>
-    internal static int Changes(BoardItem task) => task.Notes.Count(n => n.Action == "redirect" && n.Author == Runtime.Protocol.RuntimeProtocol.Person);
+    /// <summary>The changes to a request in effect when a draft or a part's answer was written.</summary>
+    internal static int Changes(BoardItem task) => task.Notes.Count(n => n.Action == "redirect");
 
     static BoardItem Stopped(BoardItem task) => task with
     {
@@ -335,7 +330,7 @@ public sealed partial class Board
         Landings = !task.Landings.IsEmpty && task.Landings[0].State is "waiting" or "running"
             ? task.Landings.SetItem(0, task.Landings[0] with { State = "stopped" }) : task.Landings,
         Requirements = [.. task.Requirements.Select(r => r.State is "running" or "pending"
-            ? r with { State = "notRun", Reason = "Stopped by the person.", Interrupted = true } : r)],
+            ? r with { State = "notRun", Reason = "Stopped.", Interrupted = true } : r)],
     };
 
     public BoardItem Fold(Message change, long version)
@@ -372,12 +367,8 @@ public sealed partial class Board
             items[id] = items[id] with { Children = items[id].Children.Add(task.Id), Handed = task.Part ? version : items[id].Handed };
         // Every ancestor is a selectable subtree. A change below it invalidates
         // an earlier steering preview, even if the list of children is unchanged.
-        while (true)
-        {
-            items[id] = items[id] with { Version = version };
-            if (items[id].Parent is not { } parent) break;
-            id = parent;
-        }
+        foreach (var ancestor in Lineage(items[id]))
+            items[ancestor.Id] = ancestor with { Version = version };
         return task;
     }
 }

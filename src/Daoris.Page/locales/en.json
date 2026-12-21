@@ -208,7 +208,6 @@
   "press.learn": "Record a lesson",
   "tasks.effect.learn": "Applies to new assignments for this audience. Earlier assignments keep the version they received.",
   "tasks.done.learn": "Saved. Earlier assignments are unchanged.",
-  "tasks.full": "There is no room for this lesson. Shorten, replace or withdraw one first.",
   "tasks.lessons": "Project guidance and role practice",
   "tasks.lesson.empty": "No lessons apply here yet.",
   "tasks.lesson.audience": "Applies to",

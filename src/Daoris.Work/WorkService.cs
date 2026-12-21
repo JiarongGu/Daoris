@@ -36,7 +36,8 @@ public sealed partial class WorkService
                 // The attempt a writer opened at carries its role's reviseOnce.
                 Runtime.Protocol.RuntimeProtocol.Opened,
                 // What the person says in a writer's session goes on the task it holds (Board.Observe).
-                Runtime.Protocol.RuntimeProtocol.Entered, Runtime.Protocol.RuntimeProtocol.TurnStarted], fromStart: true, until), until);
+                Runtime.Protocol.RuntimeProtocol.Entered, Runtime.Protocol.RuntimeProtocol.TurnStarted, Runtime.Protocol.RuntimeProtocol.Taken],
+                fromStart: true, until), until);
         while (await handle.ReadThroughAsync(watch, service.historyThrough).WaitAsync(until) is { } read)
             service.Apply(read, replay: true);
         service.attempts.Clear();
@@ -214,9 +215,11 @@ public sealed partial class WorkService
         {
             id = input.TryGetProperty("task", out _) ? Field("task") : own?.Task ?? throw new Refusal("Name a task.");
             var task = board.Find(id) ?? throw new Refusal($"No task {id}.");
+            // A lead steers what it split, through its own live claim (its helpers act for it).
+            var lead = Board.Steering.Contains(name) && board.Leads(own?.Root, task);
             // A project's sessions are bound by their place; plain work, with no repository to name, by the session's own claim.
             if (!task.Plain) Place.RequireRepository(read.Sender!, task.Repository);
-            else if (session is not null && own?.Task != task.Id) throw new Refusal("Use your own work.");
+            else if (session is not null && own?.Task != task.Id && !lead) throw new Refusal("Use your own work.");
             if ((name is "land" or "status" || Board.Steering.Contains(name)) && message.Attrs["tree"] is Value.Text seen &&
                 seen.V != task.Version.ToString(System.Globalization.CultureInfo.InvariantCulture))
                 throw new Refusal("The task tree changed. Review the current outcome.", "changed");
@@ -231,8 +234,8 @@ public sealed partial class WorkService
                     await WaitAsync(read, task, input);
                     return;
                 case "pause" or "resume" or "stop" or "redirect":
-                    if (author != Person) throw new Refusal("Only the person can steer a task.");
-                    await SteerAsync(read, task, name, input);
+                    if (author != Person && !lead) throw new Refusal("Only the person, or the holder of a task this one was split from, can steer it.");
+                    await SteerAsync(read, task, name, input, author);
                     return;
                 case "land" when author == Person && task.CanLand:
                     change = CheckingTask(WithDependencies(task), task.LastSession!) with { Re = seq };

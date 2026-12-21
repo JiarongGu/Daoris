@@ -114,7 +114,7 @@ only through its own claim. The window can reach every board.
 | `act.pause@1` | `task` and optional `subtree` boolean | Stop the work and hold it against new claims and edits. |
 | `act.resume@1` | `task` and optional `subtree` boolean | Lift the pause and start fresh sessions for interrupted writers whose tasks are ready. |
 | `act.stop@1` | `task` and optional `subtree` boolean | Request a stop for each selected writer and cancel pending starts, checks and landings. Release any pause. Return the affected tasks. |
-| `act.redirect@1` | `task`, `text` and optional `subtree` boolean | Offer the person's words to the selected sessions and keep them whole for later starts, which also carry the task's other notes within a bound. Start a writer again for each selected task its last writer left ready, ready to land or with the person, unless paused or settling. Return the affected tasks. |
+| `act.redirect@1` | `task`, `text` and optional `subtree` boolean | Offer the caller's words to the selected sessions and keep them whole for later starts, which also carry the task's other notes within a bound. Start a writer again for each selected task its last writer left ready, ready to land or with the person, unless paused or settling. Return the affected tasks. |
 
 On `status`, `note`, `split` and `wait`, writers and helpers can omit `task` for their own claim.
 `status({})` therefore finds the task even when another one has the same brief.
@@ -239,16 +239,17 @@ out ends as a yield, never a draft. A part's `hand_back` is its reply, unread on
 comes back to the lead as `abandoned` with its reason: a failed or unready session, a start or room Work's staffing
 could not get twice for the same reason, a stop. The room goes back first when it had one. The last part back wakes the
 lead with each reply, its role, workspace and session. A lead that closed starts again in its room.
-Work offers a lead still holding the task the replies in its own session. The offer specifies
-`delivery=next` so even a driver with mid-turn steering queues the replies for a new turn. Only a turn started on
-that message can turn this batch into a result in place. Work matches the message to its offer by
-operation key and the turn to its input by entry number. If the lead closes before that happens,
-its close still yields the seat and the next start gets the replies. A reply carries the number of
-the person's changes the lead's request had when the part answered. One answered under fewer changes than the lead
+Work sends a live holder the replies to its assignments with `delivery=next`. A direct change
+can also reach a running turn. Work matches the message to its offer by operation key, then
+the driver's receipt or the next turn's input by entry number. A close before delivery yields
+the seat. The next start gets the replies and changes.
+A part's reply identifies its latest direction and carries the number of
+changes the lead's request had when the part answered. One answered under fewer changes than the lead
 now has is marked as given before the latest change, whenever its room came back. A change, or a stop, of the request
 stops the parts still out, those that yielded with parts of their own included. Pausing a part keeps its room if it
 has one. Its lead still waits for its answer. Resume starts the part again. Stopping a part on its own wakes its lead
-when all replies are in. A part's direction changes only at its lead, for every part at once. A stop of a lead that
+when all replies are in. The person or an authorised lead can change one outstanding part directly.
+Changing the lead's request instead affects every part. A stop of a lead that
 yielded, still waiting or woken while paused, ends it at once and gives its room back.
 
 A hand-off moves the work on, or the split is refused (`unmoved`), opening nothing, and the refusal says what to do
@@ -256,9 +257,8 @@ instead. A request is its words as written to a role at a workspace. The same re
 list also refuses the whole list. Nothing judges two wordings alike. A part cannot
 hand the words it was given, or the words of any task up its chain, to a role at a place up that chain: it would only
 come round again. It answers with what it has or asks that role something else; the same words can go to a role
-elsewhere. A paused part still owns its request. A lead cannot hand out again a request still out, nor one a part already answered, unless the person has
-spoken on the lead's request since that answer (a note, a message in its session or a change): the answer is in its
-brief, to use or to do another way.
+elsewhere. A paused part still owns its request. A lead cannot hand out the same request while it
+is out. Once answered, it can go out again if the person speaks on the task or someone redirects it.
 
 A task settles when it is unheld and finally `done` or `abandoned`. A report, a
 failed attempt or a copy still returning cannot wake its dependents. A wait on
@@ -270,11 +270,12 @@ and records an offer for a live holder unless that holder is stopping. An unheld
 waiter becomes ready, a held one returns to working. Retrying the offer or replaying
 the board cannot create another wake.
 
-Only the person can pause, resume, stop or redirect. Each selects one task unless `subtree: true`
+The person can pause, resume, stop or redirect. The [holder of an ancestor](62-correction.md)
+can use whichever of these tools its role permits. Each selects one task unless `subtree: true`
 includes its current descendants. Skip tasks already settled or returning. The window sends the
 previewed task's latest subtree sequence as the `tree` attribute. Check it on Work's single reader
 before committing the batch. A competing steer based on the same picture gets a refusal. Home
-credits the person on the steering notes. Work sends [`session.stop@1`](41-runtime.md#the-persons-verbs)
+credits the caller on the steering notes. Work sends [`session.stop@1`](41-runtime.md#the-persons-verbs)
 to each selected root session, whose runtime ends the helpers. Stopping preserves
 the task, its dependencies and any used copy. The stop withdraws outstanding offers,
 takes and starts in the same commit. If the checkout already arrived, return it unused.

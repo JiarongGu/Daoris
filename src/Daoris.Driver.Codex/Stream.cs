@@ -206,7 +206,7 @@ public sealed partial class Codec
                     reports.Add(new Thought(Current.Number, string.Join('\n', parts.EnumerateArray().Select(x => x.GetString() ?? throw new JsonException()))));
                 break;
             case "contextCompaction": if (!start) Compacted(); break;
-            case "hookPrompt" or "mcpToolCall": throw new Broken("unexpected hook or MCP tool");
+            case "hookPrompt": throw new Broken("unexpected hook");
             case "plan":
                 if (!start) reports.Add(new Progress(Current.Number, [new(item.Text("text"))]));
                 break;

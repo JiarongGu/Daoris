@@ -248,7 +248,9 @@ An `error` with `willRetry: true` ends nothing. Never replay the item summaries 
 does not know gives `Malformed` and changes nothing, whatever thread or turn it names and even
 in a read-only launch (note 56, K); a request of one is answered once with an error (-32601). An approval
 request the schema names still ends a read-only launch, listed or not. An item
-of a kind the codec does not know is an act of class `other`, as `sleep` is. Contradictory item
+of a kind the codec does not know is an act of class `other`, as `sleep` is. A reported
+`mcpToolCall` also follows this path. Codex itself can [list resources](62-correction.md)
+with no configured server. Contradictory item
 ids give `Malformed`. Drop late notifications of a known method for ended turns and answer their requests with
 an error; a late one of an unknown method is `Malformed` as any other. A foreign thread, unsolicited turn or conflicting turn id on a known method gives
 `Malformed` and ends the run, even when two reroutes disagree before the start reply.

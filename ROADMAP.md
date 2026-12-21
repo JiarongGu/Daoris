@@ -11,7 +11,11 @@ and a change to a program are all ordinary work.
 
 ## The order by goal
 
-**Now, learn and correct mistakes across assignments.** In [two nature columns](docs/rebuild/61-learning.md)
+**Now, let colleagues correct work.** In [the renamed column](docs/rebuild/62-correction.md)
+a writer corrects what its predecessor recorded. A lead can intervene in delegated work.
+The roles decide when a change should go to the person ([D47](docs/decisions/D47.md)).
+
+**Fifth, learn and correct mistakes across assignments.** In [two nature columns](docs/rebuild/61-learning.md)
 the next writer comes from a different maker. It needs to retain the first column's convention
 without applying it to the second. A reader judges the result without inheriting the writer's
 private habits. A correction must leave the earlier work explainable ([D46](docs/decisions/D46.md)).
@@ -49,6 +53,12 @@ previous run. A new design starts from the goals, with implementation choices ma
 | 3 | [Let agents hand work on without going in circles](docs/rebuild/59-handover.md) | A question reaches the person or a colleague who can answer it. The answer travels with the work within its scope. The agents change hands and finish without repeating a question or passing the work back and forth. Compare each maker's actual settings with direct use. | 1, 2, 3, 4, 6, 7, 9 |
 | 4 | [Keep many kinds of work going](docs/rebuild/60-continuity.md) | Move unfinished work voluntarily and at a limit. Recover after interruption, show a silent stall and share the machine without losing work or exceeding a limit. | 1, 4, 8, 10 |
 | 5 | [Learn, correct and remember](docs/rebuild/61-learning.md) | Find the source of a repeated mistake. Correct it and show what the next agent actually received, what changed across projects and which decisions still hold after months of use. | 3, 5, 9, 11 |
+| 6 | [Let colleagues correct work](docs/rebuild/62-correction.md) | Correct a standing instruction across makers and change a delegated assignment. Trace the author, the affected work and any intervention the person chose to require. | 1, 2, 5, 6, 7, 9 |
+| 7 | Carry a single request across kinds of project | A request needs both a colleague's answer and a change to a repository. Follow one delegation, change of direction and independent judgement across that boundary. Apply the repository's requirements to the change it receives. | 1, 2, 3, 6, 10 |
+
+The [route change](docs/rebuild/62-correction.md) and the [repository run](docs/rebuild/55-own-work.md)
+exercise two different ways of delegating and accepting work. Neither establishes that the same
+team can carry a request across that boundary. This is the next test of the whole system.
 
 The first responsibility already includes steering, stopping, permission decisions, independence and
 recovery where they affect one request. Later work extends their reach. An agent's role and the person's

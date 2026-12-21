@@ -31,6 +31,9 @@ public sealed partial class Board
     // A lead is responsible for its assignments. Work carries the effects of a change to them.
     internal IEnumerable<BoardItem> SteeringTargets(BoardItem task) => task.Plain ? [task] : Tree(task);
 
+    internal bool Leads(string? session, BoardItem task) =>
+        session is not null && Lineage(task).Skip(1).Any(ancestor => ancestor.Holder == session);
+
     public IEnumerable<Steer> Choices(BoardItem task)
     {
         foreach (var action in Steering)
