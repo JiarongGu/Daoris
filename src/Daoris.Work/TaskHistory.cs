@@ -39,7 +39,10 @@ public sealed record TaskHistory(long Seq, DateTimeOffset At, string Repository,
     };
 
     public static Task<RecordService> OpenAsync(Handle handle, IStore record, TimeSpan lease, TimeProvider clock, CancellationToken until) =>
-        RecordService.OpenAsync(handle, record, Board.Watched, Project, lease, clock, until);
+        RecordService.OpenAsync(handle, record, Watched, Project, lease, clock, until);
+
+    // The board's changes and what the person said in a writer's session, which the board keeps on the task as a note.
+    static readonly IReadOnlySet<string> Watched = new HashSet<string>(Board.Watched) { Runtime.Protocol.RuntimeProtocol.Entered };
 
     static Func<Stored, TaskHistory?> Project()
     {
@@ -50,9 +53,10 @@ public sealed record TaskHistory(long Seq, DateTimeOffset At, string Repository,
     public static TaskHistory? Apply(Board board, Stored fact)
     {
         var message = fact.Message;
-        var before = board.Find(message.Subject);
-        var task = board.Fold(message, fact.Seq);
-        if (ReferenceEquals(before, task)) return null;
+        var said = message.Kind == Runtime.Protocol.RuntimeProtocol.Entered ? Runtime.SessionFact.Read(message) : null;
+        var before = said is null ? board.Find(message.Subject) : board.Holding(said.Session);
+        var task = said is null ? board.Fold(message, fact.Seq) : board.Observe(said, fact.Seq);
+        if (task is null || ReferenceEquals(before, task)) return null;
         var opened = message.Kind == Opened;
         var note = task.Notes.Count > (before?.Notes.Count ?? 0) ? task.Notes[0] : null;
         // Stopping can finish pending checks and a landing in the settlement fact

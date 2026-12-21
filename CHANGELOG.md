@@ -7,6 +7,15 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- An agent can hand unfinished work to a different model in the same conversation. Give the role a
+  `hand_over` tool and a `cast.next` list. It passes on its progress and what remains. A model that
+  already worked on the conversation cannot receive an automatic handover back, even on another account.
+  You can also hand over a waiting conversation yourself. The conversation shows who requested
+  the change and which models ran.
+- Your answer follows a request when another writer takes it up. An agent gets a colleague's reply
+  even if it stayed in its session. The team declines an unchanged assignment sent straight back or
+  sent twice to the same place. A reader can verify the order of notes the writer says it recorded.
+
 - Let a role correct its own result once when the reader asks for changes. Set `reviseOnce` to
   `true` on the role (it is off by default). When another agent reads a plain result and asks for
   changes, the same role gets the findings and the whole draft and corrects it, and a new reader
@@ -18,8 +27,8 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
   (`delegates`, each a role and the workspace it works in). The role that takes a plain request,
   `writer` unless you name another, sees those descriptions and hands parts out with `split`. Each
   part starts at once under its own role and workspace with only the words it was given. The lead
-  ends its turn once it has handed parts out, even when they answer before it does, and starts
-  again once with each reply, who gave it and where, when all are back, failed or stopped.
+  receives each reply, who gave it and where, when all are back, failed or stopped. It can
+  continue in the same session or pick up the replies in a new one.
   Stopping the request stops its parts too; pausing it holds the lead until you resume. The final result is read once by another agent with those
   replies in view. A change of direction stops the parts still out without counting as another
   of your decisions, and a late reply from one does not answer the changed request.

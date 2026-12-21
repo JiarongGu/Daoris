@@ -65,7 +65,7 @@ export function Session({ session, rows, store }: { session: Row; rows: Readonly
           <Evidence row={session} />
           {e.request && <Context key={store.read().status?.stream} session={e.request.session} store={store} />}
         </Fold>
-        <Feedback actions={store.actions} row={session.id} names={["stop", "resume"]} />
+        <Feedback actions={store.actions} row={session.id} names={["stop", "resume", "move"]} />
       </Box>
     </Box>
     <Transcript entries={entries} detail={page?.detail} store={store} session={session} />

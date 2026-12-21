@@ -13,6 +13,7 @@ public sealed partial class WorkService
     // Only a recorded failure gives it a new key.
     sealed record Call(long Id, string Kind, string? Session = null, string? Text = null, int Notes = 0, bool Retried = false)
     {
+        internal long? Answers { get; init; }
         internal string Key => FormattableString.Invariant($"work/{Id}");
         internal bool Staffing => Kind is CopiesService.Take or Start;
     }
@@ -21,20 +22,27 @@ public sealed partial class WorkService
 
     static string Checkout(BoardItem task) => FormattableString.Invariant($"{task.Id}-{task.Claim}");
 
-    // The brief of a task's first start, also read by splits and by dependency analysis: the brief, its redirections, the fix
-    // line and, in a fix, the notes. It is the prefix of every later start, which adds the other notes after it.
+    // The brief of a task's first start, also read by splits, by dependency analysis and by every reader: the brief, its
+    // redirections, what the person said in its writer's session, the fix line and, in a fix, the notes. It is the prefix of
+    // every later start, which adds the other notes after it, so the person is not asked again.
     // Plain work also carries each part's reply in order with the changes, one given before the latest change marked as such.
-    public static string StartBrief(BoardItem task)
+    public static string StartBrief(BoardItem task) =>
+        task.Brief + (task.Delivery == "fix" ? FixLine : "")
+            + (task.LastApproved is { } text ? $"\n\n[Previously approved result, for reference]\n{text}" : "")
+            + BriefNotes(task);
+
+    static string BriefNotes(BoardItem task, bool repliesOnly = false)
     {
         var latest = task.Notes.FindIndex(n => n.Action == "redirect" && n.Author == Person);
-        return task.Brief + (task.Delivery == "fix" ? FixLine : "")
-            + (task.LastApproved is { } text ? $"\n\n[Previously approved result, for reference]\n{text}" : "")
-            + string.Concat(task.Notes.Select((n, at) => (n, at)).Reverse().Where(p => p.n.Action is "redirect" or Replied ||
-                task.Delivery == "fix" && p.n.Action is null)
+        return string.Concat(task.Notes.Select((n, at) => (n, at)).Reverse().Where(p => p.n.Action == Replied ||
+                !repliesOnly && (p.n.Action == "redirect" || Said(p.n) || task.Delivery == "fix" && p.n.Action is null))
             .Select(p => Render(p.n.Action == Replied && latest >= 0 && p.at > latest && !p.n.Text.EndsWith(Earlier) ? p.n with { Text = p.n.Text + Earlier } : p.n)));
     }
 
     internal const string Replied = "reply";
+    // What the person said to the task's writer in its session: neither a change of its request nor a steer. A note the person
+    // writes on the board stays with the other notes a later start carries.
+    internal static bool Said(Note n) => n.Session is not null && n.Author == Person;
     const string Earlier = "\n(This reply was given before the latest change.)";
 
     // A part's reply as its parent's note: which role at which place, the session that ran it, and what came back. An answer
@@ -42,7 +50,7 @@ public sealed partial class WorkService
     static Note Reply(BoardItem part, BoardItem lead) => new(ServicePrefix + Member.Name, $"Task {part.Id} ({part.Title}): {part.Role}"
         + (part.Workspace is { } place ? $" in {place}" : "") + (part.LastSession is { } run ? $", run by {run}" : "")
         + (part is { Status: "done", Draft: { } draft } ? $", replied:\n{draft.Text}" + (draft.Changes < Board.Changes(lead) ? Earlier : "")
-            : $", came back {part.Status}" + (part.Notes.FirstOrDefault(n => n.Text.Length > 0) is { } why ? $": {why.Text}" : ".")), Replied);
+            : $", came back {part.Status}" + (part.Notes.FirstOrDefault(n => n.Text.Length > 0 && !Said(n)) is { } why ? $": {why.Text}" : ".")), Replied);
 
     // The one writer of a note into a brief; a room cuts an over-long note at a safe point with a mark.
     static string Render(Note n, int room = int.MaxValue)
@@ -69,7 +77,7 @@ public sealed partial class WorkService
     {
         var kept = new List<string>();
         var size = 0;
-        var others = task.Notes.Where(n => !string.IsNullOrWhiteSpace(n.Text) && n.Action is not ("redirect" or Replied)
+        var others = task.Notes.Where(n => !string.IsNullOrWhiteSpace(n.Text) && n.Action is not ("redirect" or Replied) && !Said(n)
             && !(task.Revising is not null && n.Author == ServicePrefix + Member.Name && n.Action == "ready")
             && !(task.Delivery == "fix" && n.Action is null)
             && !(n.Author == ServicePrefix + Member.Name && n.Action is null or "staffing")).ToList();
@@ -120,7 +128,7 @@ public sealed partial class WorkService
                 Claimed or Released => new(Copy),
                 DeliveryService.Cancelled when change.Text == "unsent" => new(Copy),
                 Noted when task.Notes[0].Stops => this with { Owed = Owed.RemoveAll(c => c.Session is not null) },
-                Offered => this with { Owed = Owed.Add(new(seq, change.Text is null ? Stop : Say, change.Body, change.Text)) },
+                Offered => this with { Owed = Owed.Add(new(seq, change.Text is null ? Stop : Say, change.Body, change.Text) { Answers = change.Re }) },
                 Cleared => this with { Owed = Owed.RemoveAll(c => c.Id == change.Re) },
                 _ => this,
             };

@@ -152,12 +152,20 @@ public sealed partial class WorkService
     void Seat(BoardItem task, bool replay)
     {
         var copy = dispatch[task.Id].Copy!;
+        var draft = task.Draft!;
+        // Confirm the writer's recorded actions in order, without introducing any of its private working notes.
+        var notes = task.Notes.Reverse().Where(n => n.Author == SessionPrefix + draft.Writer && n.Action is null
+            && (task.Brief.Contains(n.Text, StringComparison.Ordinal) || draft.Text.Contains(n.Text, StringComparison.Ordinal)))
+            .Select(n => n.Text).ToArray();
         var brief = "Read the result below against the request and the changes the person made, oldest first; the last change wins."
             + "\nCall hand_back with result set to JSON text containing verdict (\"pass\" or \"fix\") and findings"
             + " (a string, required and nonblank for a fix). Do not change files and send nothing outside this room."
-            + "\n\nRequest:\n" + StartBrief(task) + "\n\nResult:\n" + task.Draft!.Text;
+            + "\n\nRequest:\n" + StartBrief(task)
+            + (notes.Length == 0 ? "" : "\n\nThe task record confirms these note calls by this writer, quoted in the request or result."
+                + "\n[Recorded notes in order]\n" + string.Join("\n", notes))
+            + "\n\nResult:\n" + draft.Text;
         var seat = readings[copy.Id] = new(task, task.Claim, new(new("plain", null, 0, ReaderRole), copy, brief,
-            [task.Draft.Writer], writes.Clock.GetUtcNow() + ReaderTime), task.Draft.Writer);
+            [draft.Writer], writes.Clock.GetUtcNow() + ReaderTime), draft.Writer);
         if (!replay) pending.Add(ReadAsync(seat));
     }
 

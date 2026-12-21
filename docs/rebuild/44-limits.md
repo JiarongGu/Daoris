@@ -122,7 +122,8 @@ that account until its summary limit clears or its next probe or reset arrives.
 
 `LimitState` on the session keeps the pending report, turn history, override, wait and
 destination. A move records `from`, `to`, the reason (`account` or `agent`), pin status
-and exclusions. Close the old run, then prepare the next attempt and open cold from the
+and exclusions, and whether the person (`byPerson`) or the agent through `hand_over` (`byAgent`,
+[note 41](41-runtime.md)) asked for it; a move at a limit has neither. Close the old run, then prepare the next attempt and open cold from the
 same entries. `Preparation.cs` reuses the live consumer so its children and calls survive.
 Configuration replaces its provider and account attributes.
 

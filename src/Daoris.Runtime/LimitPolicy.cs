@@ -33,22 +33,57 @@ public sealed partial class RuntimeService
             if (!s.Summarising && !s.Inactive && s.Result is null)
             {
                 var steps = s.Limits.OnLimit ?? life.Given!.OnLimit;
-                var choice = await ChooseAsync(Session.Fold(s, end), life, steps, end.LimitedAt.GetValueOrDefault()).ConfigureAwait(false);
+                var at = Session.Fold(s, end);
+                var choice = await ChooseAsync(at, life, steps, end.LimitedAt.GetValueOrDefault(), at.Limits.Reset.Next).ConfigureAwait(false);
                 return (s, new Input.LimitDecided(input, choice, steps));
             }
         }
         if (input is Verb.ChangeLimit change && Machine.Refusal(s, change) is null)
         {
-            var choice = await ChooseAsync(s, life, change.Steps, clock.GetUtcNow()).ConfigureAwait(false);
+            var choice = await ChooseAsync(s, life, change.Steps, clock.GetUtcNow(), s.Limits.Reset.Next).ConfigureAwait(false);
             return (s, new Input.LimitDecided(change, choice, change.Steps));
         }
+        // An agent's hand-over is decided as its turn ends, on the person's plan, among the casts that have not worked on it.
+        if (input is Input.FromRun { What: SessionFact.TurnEnded { Reason: "yielded" } ended } && s.Turning
+            && !s.Summarising && !s.Inactive && s.Result is null && HandOffs.Made(s, ended) is { } handover)
+            return (s, new Input.LimitDecided(input, await HandOverAsync(s, life, handover).ConfigureAwait(false)));
+        if (input is Verb.Move move && Machine.Refusal(s, move) is null)
+            return (s, new Input.LimitDecided(move, await HandOverAsync(s, life).ConfigureAwait(false)));
         return (s, input);
     }
 
-    Task<MovePlan.Decision> ChooseAsync(Session s, Life life, ImmutableArray<LimitStep> steps, DateTimeOffset now)
+    // The person's hand-over takes the next cast of the role that can run now: nothing waits for a reset,
+    // and an account at its limit stays excluded. A reading keeps away from the makers its start avoided.
+    async Task<MovePlan.Decision> HandOverAsync(Session s, Life life, string? handover = null)
     {
-        var plan = MovePlan.Choose(s, s.Runs[^1].Cast, s.Limits.Reset, steps, life.Given!, now, policy.Reserve,
-            Describe);
+        var given = life.Given;
+        if (given is null)
+        {
+            // An idle session need not reattach to a consumer on restart.
+            var (role, error) = await ExplainAsync(s, s.Asked, null, life.Token).ConfigureAwait(false);
+            if (role is null) return new(null, null, [error ?? "the role is unavailable"]);
+            given = role;
+        }
+        var avoided = s.Avoid.Select(MakerOf).OfType<string>().ToHashSet();
+        string? Maker(Cast cast) => Describe(cast) is { } card && card.Resolve(cast.Model) is { } model ? card.FamilyOf(model.Name) : null;
+        var kept = avoided.Count == 0 ? given.Next : [.. given.Next.Where(c => Maker(c) is not { } maker || !avoided.Contains(maker))];
+        string[] avoiding = [.. given.Next.Except(kept).Select(c => $"{c.Provider} is a maker this reading avoids")];
+        if (handover is not null)
+        {
+            var left = HandOffs.Left(s, given, s.Runs[^1].Cast, Describe);
+            kept = [.. kept.Where(left.Contains)];
+        }
+        var now = clock.GetUtcNow();
+        var choice = await ChooseAsync(s, life, [LimitStep.Agent], now, now, given with { Next = kept }, handover).ConfigureAwait(false);
+        return choice.Move is { } chosen ? choice with { Move = handover is not null ? chosen with { ByAgent = true } : chosen with { ByPerson = true } }
+            : choice with { Passed = [.. avoiding, .. choice.Passed.IsDefault ? [] : choice.Passed] };
+    }
+
+    Task<MovePlan.Decision> ChooseAsync(Session s, Life life, ImmutableArray<LimitStep> steps, DateTimeOffset now, DateTimeOffset beat,
+        Given? given = null, string? handover = null)
+    {
+        var plan = MovePlan.Choose(s, s.Runs[^1].Cast, beat, steps, given ?? life.Given!, now, policy.Reserve,
+            Describe, handover);
         return plan is MovePlan.Decision done ? Task.FromResult(done)
             : AssignAsync(s.Id, ct => ResolveAsync(s, plan, ct), decision => decision.Move?.To, life.Token);
     }
@@ -57,12 +92,12 @@ public sealed partial class RuntimeService
     {
         while (plan is MovePlan.Candidate candidate)
         {
-            plan = candidate.Check(AccountsAt(s, s.Limits.Reset));
+            plan = candidate.Check(AccountsAt(s, s.Limits.Current is null ? null : s.Limits.Reset));
             while (plan is MovePlan.Explain check)
             {
-                var (choice, _) = await ExplainAsync(s, check.Cast, check.Except, ct).ConfigureAwait(false);
+                var (choice, why) = await ExplainAsync(s, check.Cast, check.Except, ct).ConfigureAwait(false);
                 ct.ThrowIfCancellationRequested();
-                plan = check.Answer(choice);
+                plan = check.Answer(choice, why);
             }
         }
         return (MovePlan.Decision)plan;

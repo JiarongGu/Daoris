@@ -14,12 +14,16 @@ public abstract record Verb
     public sealed record Say(string Text, string From, string? OperationId = null) : Verb
     {
         public string From { get; } = Entry.RequireSender(From);
+        /// <summary>Queue a reply that needs its own turn even on a driver that supports steering.</summary>
+        public bool NextTurn { get; init; }
         /// <summary>The seat a root say came through (note 53), beside its author.</summary>
         public string? Seat { get; init; }
     }
     public sealed record Interrupt : Verb;
     public sealed record Stop : Verb;
     public sealed record Resume : Verb;
+    /// <summary>The person hands the session's work to the next cast its role allows (note 41).</summary>
+    public sealed record Move : Verb;
     public sealed record ChangeLimit(ImmutableArray<LimitStep> Steps) : Verb;
 }
 
@@ -75,5 +79,9 @@ public abstract record Do
     public sealed record ReturnOffer(DateTimeOffset? Wake) : Do;
     public sealed record Reply(string Kind, string Body = "") : Do;
     public sealed record Answer : Do;
-    public sealed record Refuse(string Why, string? Holder = null, bool Settling = false) : Do;
+    public sealed record Refuse(string Why, string? Holder = null, bool Settling = false) : Do
+    {
+        /// <summary>Why a hand-over was refused, for the window to say: `none`, no other cast in the role's next; `unavailable`, none can run now.</summary>
+        public string? Move { get; init; }
+    }
 }

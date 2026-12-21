@@ -38,7 +38,9 @@ requires a repository.
 Work then seats one reader in a room of its own (never the writer's, whose notes and earlier drafts stay there), read-only,
 under the role `reader`, avoiding the writer's session: Runtime
 takes the role's casts in order and picks the first of another maker, else discloses a fall-back. The reader is given
-the request, the changes in effect and the draft, never the writer's role instructions, notes or account of itself, and
+the request, the changes in effect and the draft. For a claim about recording notes, Work confirms the
+current writer's actual note entries whose entire text already appears in the original request or the draft,
+in the order recorded. The writer's role instructions, other notes and process stay in its room. The reader
 hands back `{"verdict": "pass"|"fix", "findings"}`. `writer` and `reader` are ordinary roles in the person's settings (a
 first-use home gets them as starters, the writer preferring Claude and the reader Codex, beside the project starters);
 a repository's roles (this one's `builder` and `reader`) apply only to work in that repository. A pass sets the outcome
@@ -157,7 +159,14 @@ even if the caller withdrew. An unused copy's return leaves the task ready. A ne
 kernel ends unfinished leased sessions and refuses stale starts.
 
 Put standing repository and role instructions in the [settings block](39-configuration.md#the-settings).
-At start Work sends the task's brief followed by later directions in the order received.
+At start Work sends the task's brief followed by later directions in the order received, with what the person said to
+the task's writer in its own session as an ordinary message. Work and the window fold such a message (`context.entry@1`
+of kind `message` from the person to the session that holds the task) onto that task as the person's note naming the
+session, and its history records it, so whoever writes or reads the request next has it and the person is not asked
+again. It is not a change of the request: parts out are not made stale by it. Work's own words to a session (a
+redirection among them) are already on the task and are not folded again, and what the person tells a part in the
+part's session, or a reader, stays with that part or reading. A message sent before the claim is on record, or to a
+session no task holds, stays in that session alone.
 In a fix it also sends the notes, including Delivery's findings. That is the start brief; splits and
 dependency analysis, at every start and at submission, read it alone, from the task as the board holds it
 when they run, so a retried start includes directions that arrived since the call was recorded (a retried
@@ -213,13 +222,27 @@ cannot `wait`: its split already waits for its parts, and another request is not
 out ends as a yield, never a draft. A part's `hand_back` is its reply, unread on its own. Every other way a part ends
 comes back to the lead as `abandoned` with its reason: a failed or unready session, a start or room Work's staffing
 could not get twice for the same reason, a stop. The room goes back first when it had one. The last part back wakes the
-lead, which starts again in its room with each reply, its role, workspace and session. A reply carries the number of
+lead with each reply, its role, workspace and session. A lead that closed starts again in its room.
+Work offers a lead still holding the task the replies in its own session. The offer specifies
+`delivery=next` so even a driver with mid-turn steering queues the replies for a new turn. Only a turn started on
+that message can turn this batch into a result in place. Work matches the message to its offer by
+operation key and the turn to its input by entry number. If the lead closes before that happens,
+its close still yields the seat and the next start gets the replies. A reply carries the number of
 the person's changes the lead's request had when the part answered. One answered under fewer changes than the lead
 now has is marked as given before the latest change, whenever its room came back. A change, or a stop, of the request
 stops the parts still out, those that yielded with parts of their own included. Pausing a part keeps its room if it
 has one. Its lead still waits for its answer. Resume starts the part again. Stopping a part on its own wakes its lead
 when all replies are in. A part's direction changes only at its lead, for every part at once. A stop of a lead that
 yielded, still waiting or woken while paused, ends it at once and gives its room back.
+
+A hand-off moves the work on, or the split is refused (`unmoved`), opening nothing, and the refusal says what to do
+instead. A request is its words as written to a role at a workspace. The same request twice in one
+list also refuses the whole list. Nothing judges two wordings alike. A part cannot
+hand the words it was given, or the words of any task up its chain, to a role at a place up that chain: it would only
+come round again. It answers with what it has or asks that role something else; the same words can go to a role
+elsewhere. A paused part still owns its request. A lead cannot hand out again a request still out, nor one a part already answered, unless the person has
+spoken on the lead's request since that answer (a note, a message in its session or a change): the answer is in its
+brief, to use or to do another way.
 
 A task settles when it is unheld and finally `done` or `abandoned`. A report, a
 failed attempt or a copy still returning cannot wake its dependents. A wait on

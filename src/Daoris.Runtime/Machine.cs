@@ -107,7 +107,8 @@ public static partial class Machine
     {
         (null, SessionFact.Requested start) => new([start], []),
         ({ } at, Input.Prepared p) => Prepared(at, held, p),
-        ({ } at, Input.Unprepared u) => held is Verb.Resume ? Refused($"it is not prepared: {u.Why}") : Fail(at, held, $"it is not prepared: {u.Why}"),
+        ({ } at, Input.Unprepared u) => held is Verb.Resume ? Refused($"it is not prepared: {u.Why}")
+            : at.Limits.Moving is { } handed && (handed.ByPerson || handed.ByAgent) ? GoBack(at, handed, u.Why) : Fail(at, held, $"it is not prepared: {u.Why}"),
         (null, _) => input is Verb ? Refused("it names no session of the runtime's") : Nothing,
         ({ } at, Verb verb) => Asked(at, verb, midTurn, attached, decision?.Choice),
         ({ } at, Input.Park p) => p.Matches(at)
@@ -167,9 +168,14 @@ public static partial class Machine
         (Stopping or Stopped, Verb.Resume) => DoorOpen(s) ? "a door of its last attempt is still open" : null,
         (_, Verb.Resume) => "it is not stopped",
         (Stopped or Stopping, _) => "it is stopped",
-        (_, Verb.Stop or Verb.Say) when s.Result is not null => "it has already handed back",
-        (_, Verb.Stop or Verb.Interrupt or Verb.Say) when HandingBack(s) => "it is handing back",
+        (_, Verb.Stop or Verb.Say or Verb.Move) when s.Result is not null => "it has already handed back",
+        (_, Verb.Stop or Verb.Interrupt or Verb.Say or Verb.Move) when HandingBack(s) => "it is handing back",
         (_, Verb.Interrupt) when !s.Turning => "no turn of it is running",
+        (_, Verb.Move) when s.Turning => "a turn of it is running: interrupt it first",
+        (_, Verb.Move) when !s.Idle => "it is not waiting for you",
+        // A parked header retains the run number but no resident run to inspect.
+        (_, Verb.Move) when s.Run == 0 && s.LastWork is null => "no agent has worked on it yet",
+        (_, Verb.Move) when !s.Resident && s.OwnsRun => "its last run is still closing",
         (_, Verb.ChangeLimit) when s.Limits.Wait is null => "it is not waiting at a limit",
         (_, Verb.ChangeLimit) when !s.Listening => "its wait already accepted a wake",
         _ => null,
@@ -185,9 +191,10 @@ public static partial class Machine
             Verb.Resume when s.State == Stopped && s.Parent is null && s.HasChildren => new([], [Settling(s.Id)]),
             Verb.Resume => s.State == Stopping ? Nothing : new([], [Prepare(s)]),
             Verb.ChangeLimit change => ChangeLimit(s, change, choice),
+            Verb.Move => HandOver(s, choice),
             Verb.Say say => Then(s, verb, new SessionFact.Entered(s.Id,
                 new(s.NextNumber, Entry.Message, say.Text, From: say.From) { OperationId = say.OperationId, Seat = say.Seat },
-                midTurn && s.Turning && !s.Summarising ? s.Turn : null), attached),
+                midTurn && !say.NextTurn && s.Turning && !s.Summarising ? s.Turn : null), attached),
             Verb.Interrupt => new([], [new Do.Interrupt(s.Turn)]),
             Verb.Stop => Moved(s, Stopped),
             _ => throw new ArgumentException($"{verb} is no verb", nameof(verb)),
@@ -223,6 +230,11 @@ public static partial class Machine
         Do[] answering = held is Verb.Interrupt && fact is SessionFact.TurnEnded ? [new Do.Answer()] : [];
         return (s.State, fact) switch
         {
+            // An explicit handover precedes a helper's implicit return of the last line.
+            (Working or Acting, SessionFact.TurnEnded { InterruptedBy: null, Reason: "yielded" } over) when after.Result is null && decision?.Choice is { } plan
+                && HandOffs.Made(after, over) is { } handed => plan.Move is { ByAgent: true } move
+                    ? Move(after, move, [.. facts], answering, HandOffs.Continue(move.From, handed))
+                    : KeepWork(after, plan, [.. facts], answering, budget),
             (_, SessionFact.TurnEnded) or (WaitingOnPerson, SessionFact.Taken or SessionFact.Unconfirmed) when HandBack(after) is { } close =>
                 HandedBack(after, held, [.. facts], close),
             (Stopped or Stopping, SessionFact.TurnEnded) => new(facts, [new Do.Close()]),

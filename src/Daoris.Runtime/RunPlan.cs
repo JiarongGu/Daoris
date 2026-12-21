@@ -172,7 +172,7 @@ public sealed partial class RuntimeService
         }
         var (driver, card) = opening.Summary is null ? life.Provider : Provider(given.Cast);
         var plan = RunPlan.Unavailable(given, card) is { } error ? new RunPlan.Failure(error)
-            : RunPlan.Decide(session, card!, given, policy.Reserve, opening);
+            : RunPlan.Decide(session, card!, HandOffs.Offering(session, given, Describe), policy.Reserve, opening);
         if (plan is RunPlan.Seed { Opened: { Summary: not null, Cast: var cast } }
             && Accounts.GetValueOrDefault(AccountScope.Of(cast.Provider!, cast.Account, given.AccountId))?.Limit is { Last.Summary: true } reset
             && reset.Next > clock.GetUtcNow())

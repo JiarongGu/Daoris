@@ -42,6 +42,7 @@ public sealed partial class WorkService
         IReadOnlyList<string>? allowed = read.Sender!.Parent is null ? null : read.Sender.Attrs["delegates"] is Value.Texts texts ? texts.V : [];
         var changes = new List<Message>();
         var ids = new List<string>();
+        var requests = new HashSet<(string Target, string Brief)>();
         foreach (var part in input.GetProperty("children").EnumerateArray())
         {
             string Field(string name) => part.GetProperty(name).GetString()!;
@@ -53,14 +54,46 @@ public sealed partial class WorkService
             if (allowed is not null && !allowed.Contains(target))
                 throw new Refusal($"Your role's setting does not let you hand work to {role}" + (workspace is null ? "." : $" in {workspace}.")
                     + (allowed.Count == 0 ? " It names no one." : $" It names: {string.Join(", ", allowed)}."), "delegates");
+            var brief = Field("brief");
+            if (!requests.Add((target, brief)))
+                throw new Refusal($"This list gives {target} the same request twice. Nothing was handed out. Send it once.", "unmoved");
+            if (Unmoved(parent, workspace, role, brief) is { } why) throw new Refusal(why, "unmoved");
             var id = FormattableString.Invariant($"{read.Message.Seq}.{changes.Count / 2 + 1}");
-            var child = new BoardItem("", "", "", Field("title"), Field("brief"), role, workspace, parent.Id);
+            var child = new BoardItem("", "", "", Field("title"), brief, role, workspace, parent.Id);
             changes.Add(new(Opened, id) { Body = JsonSerializer.Serialize(child, Wire) });
             changes.Add(new(Staffing, id) { Text = "open" });
             ids.Add(id);
         }
         changes.Add(WaitFor(parent.Id, [.. parent.WaitingFor, .. ids]));
         return AnswerAsync(read, changes.Where(c => c.Kind == Opened).Select(board.After), [.. changes]);
+    }
+
+    // A hand-off moves the work on. The same words to the same role at the same place, compared as written, are the same
+    // request: handed back up the chain they came by they only come round again, and handed out again once answered they
+    // only bring back that answer, unless the person has spoken on the request since. Other words, roles or places go out.
+    string? Unmoved(BoardItem parent, string? workspace, string role, string brief)
+    {
+        var to = role + (workspace is null ? "" : $" in {workspace}");
+        bool sameWords = false, samePlace = false;
+        for (var up = parent; up is not null; up = up.Parent is { } id ? board[id] : null)
+        {
+            sameWords |= brief == up.Brief;
+            samePlace |= up.Role == role && up.Workspace == workspace;
+        }
+        if (sameWords && samePlace)
+            return $"Handing {to} this request word for word sends it back up the chain it came by, where it would only come round "
+                + "again; nothing was handed out. Answer it with what you have, or ask a narrower question.";
+        foreach (var earlier in parent.Children.Select(c => board[c]))
+        {
+            if (!earlier.Part || earlier.Role != role || earlier.Workspace != workspace || earlier.Brief != brief) continue;
+            if (!earlier.Settled && (!earlier.Stopping || earlier.Paused))
+                return $"Task {earlier.Id} ({earlier.Title}) already has this request out with {to}; its answer comes back to you. Nothing was handed out.";
+            var answer = parent.Notes.FindIndex(n => n.Action == Replied && n.Text.StartsWith($"Task {earlier.Id} (", StringComparison.Ordinal));
+            if (earlier.Status == "done" && answer >= 0 && !parent.Notes.Take(answer).Any(n => n.Author == Person && n.Action is null or "redirect"))
+                return $"Task {earlier.Id} ({earlier.Title}) already answered this request from {to}, and its answer is in your brief; "
+                    + "nothing was handed out. Use that answer, or ask something else or do it another way.";
+        }
+        return null;
     }
 
     static string[] Names(JsonElement names) => names.EnumerateArray().Select(t => t.GetString()!).Distinct().ToArray();
@@ -182,8 +215,16 @@ public sealed partial class WorkService
             var left = waiter.WaitingFor.Remove(ended.Id);
             if (ended.Part && ended.Parent == waiter.Id)
             {
-                // The reply waits for the lead's next start; a lead still up hands back first, whatever it heard.
-                yield return new(Noted, waiter.Id) { Re = change.Re, Body = JsonSerializer.Serialize(Reply(ended, waiter), Wire) };
+                var reply = Reply(ended, waiter);
+                yield return new(Noted, waiter.Id) { Re = change.Re, Body = JsonSerializer.Serialize(reply, Wire) };
+                // A lead can still be in its session, waiting for an answer. Deliver the replies together.
+                // Only a turn that starts from this offer can finish in place (Sessions.cs).
+                if (left.IsEmpty && !waiter.Stopping && !waiter.Paused && waiter.Holder is { } lead)
+                {
+                    var replies = BriefNotes(waiter with { Notes = waiter.Notes.Insert(0, reply) }, repliesOnly: true);
+                    yield return Offer(waiter.Id, lead, "All your parts have returned. Continue the request with their replies."
+                        + replies) with { Re = waiter.Handed };
+                }
             }
             // Abandoning a sibling before its turn can leave an earlier
             // predecessor outstanding. A named wait owes only the named tasks.

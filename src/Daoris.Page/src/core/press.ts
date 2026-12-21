@@ -44,7 +44,7 @@ export type Operation = {
 };
 
 export const definite = (reply?: PressReply) => !!reply && !(reply.refusal && reply.retryable);
-export const waitsForHost = (verb: string) => ["folder", "stop", "interrupt", "resume"].includes(verb);
+export const waitsForHost = (verb: string) => ["folder", "stop", "interrupt", "resume", "move"].includes(verb);
 export const sessionEdits = ["pin", "unpin", "mute", "unmute", "unread", "seen", "rename", "group"];
 
 // A dialog may still be open, or its reply may have been lost. The host

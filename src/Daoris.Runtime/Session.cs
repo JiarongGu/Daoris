@@ -26,6 +26,8 @@ public sealed record Session(string Id)
     public const string HandBack = RuntimeProtocol.HandBackDoor;
     public const string Ask = RuntimeProtocol.AskDoor;
     public const string HelperStart = RuntimeProtocol.HelperDoor;
+    /// <summary>The door by which an agent leaves the session's unfinished work to another cast of its role (<see cref="HandOffs"/>).</summary>
+    public const string HandOver = RuntimeProtocol.HandOverDoor;
 
     public Parent? Parent { get; init; }
     internal long RequestedAt { get; init; }

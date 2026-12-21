@@ -50,6 +50,8 @@ below lists every current note, by subject. The order of the work is `../ROADMAP
 |`rebuild/55-own-work.md`|This repository's own work through the console (S3), three runs, the third landed, and S4's build so far, three runs: their step-ins and the next build list placed against the steps
 |`rebuild/56-sustained-use.md`|The earlier S4 attempt, including the bounds, staffing and landing cases
 |`rebuild/57-renewal.md`|One request across agents, with an amendment, independent judgement and recovery outside a repository (D42)
+|`rebuild/58-team.md`|How a lead asks other projects for help and brings the answers back (D43)
+|`rebuild/59-handover.md`|How agents pass unfinished work across makers and keep answers with the request (D44)
 
 ## The rebuild's old notes (history)
 

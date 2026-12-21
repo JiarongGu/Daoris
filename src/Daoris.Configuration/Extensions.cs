@@ -100,7 +100,7 @@ public sealed partial record SettingsFile
                     var door = Declaration(value, key, doors + ".");
                     if (door.Is is DoorIs.Own or DoorIs.Plugin || Glob.Wild(door.Kind) || door.Kind != RuntimeProtocol.Act(name)
                         || name.StartsWith("own.", StringComparison.Ordinal) || name.StartsWith("plugin.", StringComparison.Ordinal)
-                        || name is RuntimeProtocol.AskDoor or RuntimeProtocol.HelperDoor || Profile.BuiltInDoors.ContainsKey(name))
+                        || name is RuntimeProtocol.AskDoor or RuntimeProtocol.HelperDoor or RuntimeProtocol.HandOverDoor || Profile.BuiltInDoors.ContainsKey(name))
                         throw Refused(key, "a new, exact tool action without a reserved name");
                     Add(name, door, key);
                 }

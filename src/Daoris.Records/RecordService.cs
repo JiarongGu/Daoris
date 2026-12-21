@@ -149,9 +149,10 @@ public sealed partial class RecordService
                     read.Ended.ThrowIfCancellationRequested();
                     if (!kinds.Contains(kind)) continue;
                     var row = store.Get(seq)!;
-                    if (query.Task is not null && query.Task != row.Message.Subject) continue;
                     // A claim or opening before the interval can determine a later result.
+                    // A person's message names the session. Only the projection knows which task it held.
                     if (apply(row) is not { } entry || pos <= after || entry.Repository != query.Repository ||
+                        query.Task is not null && query.Task != entry.Task ||
                         entry.At < query.From || entry.At >= query.Until ||
                         query.Kind is not null && !entry.Matches(query.Kind)) continue;
                     entries.Add(entry);

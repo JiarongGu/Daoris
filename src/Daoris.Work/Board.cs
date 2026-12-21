@@ -12,6 +12,9 @@ namespace Daoris.Work;
 /// <summary>A seat names the channel of a root note (note 53), never another author.</summary>
 public sealed record Note(string Author, string Text, string? Action = null, string? Seat = null)
 {
+    /// <summary>The writer's session the person said this in, as an ordinary message there, rather than on the board.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Session { get; init; }
     internal bool Stops => Action is "stop" or "pause";
 }
 
@@ -111,8 +114,17 @@ public sealed partial class Board
     internal string RootOf(string session) => helpers.GetValueOrDefault(session, session);
     internal IEnumerable<string> Helpers(string root) => helpers.Where(h => h.Value == root).Select(h => h.Key);
 
+    // The task a session holds as its writer; never a helper's, a reader's or a part's lead.
+    internal BoardItem? Holding(string session) => All.FirstOrDefault(t => t.Holder == session);
+
+    /// <summary>Folds what Work and the window both read from a session: a helper's root, the release of a lead's folder, and
+    /// what the person said to a writer in its own session, which goes on the task it holds as the person's words (Work's own
+    /// words to the session, a redirect's among them, are already on the task as what they are).</summary>
     public BoardItem? Observe(SessionFact fact, long version)
     {
+        if (fact is SessionFact.Entered { Entry: { Kind: Entry.Message, From: Runtime.Protocol.RuntimeProtocol.Person } said })
+            return Holding(fact.Session) is { } held
+                ? Update(held with { Notes = held.Notes.Insert(0, new(said.From, said.Text, Seat: said.Seat) { Session = fact.Session }) }, version) : null;
         if (fact is SessionFact.Requested { Parent: { } parent })
             helpers.Add(fact.Session, RootOf(parent.Session));
         if (fact is not SessionFact.Closed || !helpers.Remove(fact.Session, out var root) || helpers.ContainsValue(root))

@@ -12,6 +12,9 @@ sealed class SessionRows
     readonly Dictionary<long, string> questions = [];
     string? stream;
     Session? current;
+    // What last actually ran, and the move still waiting to learn what runs after it.
+    Report.Ran? ran;
+    (string Id, string From)? moving;
     public SessionOutputs Outputs { get; } = new();
 
     public int Count => order.Count;
@@ -29,6 +32,12 @@ sealed class SessionRows
             yield return row.Id == stream ? row with { Text = string.Concat(current!.Fragments) } : row;
         }
     }
+
+    // The maker and model as run when reported, else as cast: "claude · claude-opus-5-5".
+    static string Model(Report.Ran? ran, Daoris.Configuration.Cast? cast) =>
+        string.Join(" · ", new[] { ran?.Provider ?? cast?.Provider, ran?.Model ?? cast?.Model }.Where(s => !string.IsNullOrWhiteSpace(s)));
+
+    static Words Moving(string key, string from, string to) => new(key, new Dictionary<string, string> { ["from"] = from, ["to"] = to });
 
     public void Apply(Observation read)
     {
@@ -69,6 +78,15 @@ sealed class SessionRows
         {
             var measured = Run(session.Run);
             Put(measured with { Evidence = measured.Evidence with { Fill = session.Measurement } });
+        }
+
+        // The first report after a move names who took the work over; later turns change only their own rows.
+        void Ran(Report.Ran observed)
+        {
+            ran = observed;
+            if (moving is not { } move || !rows.TryGetValue(move.Id, out var row)) return;
+            moving = null;
+            Put(Touch(row) with { Detail = Moving("views.move.ran", move.From, Model(observed, null)) });
         }
 
         void EntryRow(Entry entry, Evidence? source = null)
@@ -127,8 +145,9 @@ sealed class SessionRows
                 });
                 break;
             case F.TurnRan observed:
-                var ran = Turn(observed.Turn);
-                Put(ran with { Detail = Words.Reported(session.Ran), Evidence = ran.Evidence with { Ran = session.Ran } });
+                var reported = Turn(observed.Turn);
+                Put(reported with { Detail = Words.Reported(session.Ran), Evidence = reported.Evidence with { Ran = session.Ran } });
+                Ran(observed.Ran);
                 break;
             case F.Used used:
                 var usage = Turn(used.Turn);
@@ -143,6 +162,7 @@ sealed class SessionRows
                     Detail = Words.Reported(end.Ran),
                     Evidence = resultOfTurn,
                 });
+                if (end.Ran is { } last) Ran(last);
                 break;
             case F.Streamed:
                 var fragment = New(stream ??= $"{id}/stream/{seq}", "stream");
@@ -189,7 +209,18 @@ sealed class SessionRows
                 Put(Limit("waiting") with { Wait = Words.Waiting(waiting), Until = waiting.Next, Evidence = evidence with { Waiting = waiting } });
                 break;
             case F.Moved move:
-                Put(Limit("move") with { Evidence = evidence with { Move = move } });
+                // A hand-over that could not be prepared returns to the cast it left, saying why.
+                var from = Model(ran, move.From);
+                var moved = Limit(move.Back is not null ? "back" : move.ByPerson ? "handover" : move.ByAgent ? "agent" : "move") with
+                {
+                    Detail = move.Back is { } why ? new("views.move.back", new Dictionary<string, string> { ["why"] = why, ["to"] = Model(null, move.To) })
+                        : Moving("views.move.opening", from, Model(null, move.To)),
+                    Evidence = evidence with { Move = move },
+                };
+                if (move.Back is not null && moving is { } attempt && rows.TryGetValue(attempt.Id, out var original))
+                    moved = moved with { Id = original.Id, Since = original.Since };
+                Put(moved);
+                moving = move.Back is null ? (moved.Id, from) : null;
                 break;
             case F.LimitChanged policy:
                 Put(Limit("policy") with { Evidence = evidence with { Policy = policy } });

@@ -127,7 +127,10 @@ static class Presses
             ? new(Refusal: new(new("views.folderSettling", new Dictionary<string, string> { ["session"] = root.V })))
             : message.Attrs["holder"] is Value.Text holder
             ? new(Refusal: new(new("views.folderHeld", new Dictionary<string, string> { ["session"] = holder.V })))
-            : new(Refusal: new(new(verb == "send" ? "views.messageRefused" : "views.denied"), message.Text)),
+            : message.Attrs["move"] is Value.Text move
+            ? new(Refusal: new(new(move.V == "none" ? "views.moveNone" : "views.moveUnavailable"),
+                move.V == "none" ? null : message.Text))
+            : new(Refusal: new(new(verb switch { "send" => "views.messageRefused", "move" => "views.moveRefused", _ => "views.denied" }), message.Text)),
     };
 
     static PressReply TaskResult(Message message, string verb)

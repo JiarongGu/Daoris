@@ -23,7 +23,7 @@ export const states = [...homes, "navigation", "settings", "settings-conflict", 
   "settings-permissions", "settings-grants", "settings-history",
   "session", "turns", "stream", "queued", "refused", "exit", "stopped",
   "inspect-file", "inspect-changes", "inspect-terminal", "inspect-plan", "inspect-artifacts", "inspect-preview", "inspect-changed",
-  "hand-back", "hand-back-allowed", "hand-back-refused",
+  "hand-back", "hand-back-allowed", "hand-back-refused", "hand-over",
   "ask", "pending", "receipt", "denied", "reduced", "late", "expired", "limit", "probe", "evidence", "history", "restart", "retry"];
 
 /// One fixture in one frame, beside `gallery.html`.

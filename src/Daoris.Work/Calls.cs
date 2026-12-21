@@ -30,6 +30,7 @@ public sealed partial class WorkService
                 Body = JsonSerializer.Serialize(new Submission(task.Repository, task.Folder, job.Copy!.Branch!, task.Branch,
                     job.Builder!, job.Copy.Id, StartBrief(task), task.Affected, task.Coverage, task.Expected), Wire) },
             Start => StartRequest(task.Plain ? task : WithDependencies(task), call),
+            Say when call.Answers is not null => new Message(Say, call.Session!) { Body = call.Text!, Attrs = Attrs.None.With("delivery", "next") },
             _ => new Message(call.Kind, call.Session!) { Body = call.Text ?? "" },
         };
         return request with { Request = true, Key = call.Key, Deadline = by };

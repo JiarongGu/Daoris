@@ -182,6 +182,11 @@ sessions refuse verbs. Stopping and stopped sessions can offer only Resume.
   next input. Only the runtime supplies a reset or continuation.
 - **Change limit policy** (`Verb.ChangeLimit`, `session.limit@1`) replaces
   [the order of steps](44-limits.md#what-to-do-at-a-limit).
+- **Hand over** (`Verb.Move`, `session.move@1`) gives a waiting conversation to another cast
+  in the role's `next`. The runtime reports why a move cannot proceed. The current agent keeps
+  the work in that case. The header keeps the action after parking. An idle conversation
+  with no live consumer after restart looks up the role again before choosing.
+  [Note 59](59-handover.md) also covers the agent's own initiative.
 
 ### Acts and children
 
@@ -217,6 +222,27 @@ inherits place, folder, harness and doors, serves no role queues and can take di
 own `session.requested` keeps the inherited folder across moves and restarts. It starts
 with a separate pin for the same role instructions and a brief of its own.
 [Note 44](44-limits.md#which-account-runs) covers its account.
+
+`HandOffs.cs` serves `hand_over`, the agent's own hand-over of unfinished work. A role offers it
+only by declaring the door (`act.hand_over@1`, a tool); its one argument `text` says what the
+agent did and what is left, and must not be blank. A run is offered the door only while one of
+the role's `cast.next` casts has not worked on the session: a cast counts as its provider and
+resolved model, any account, and every work run of the session counts, plus the cast about to
+run. So the receiver can finish but never hand back (no A→B→A), across new runs and resumes.
+`DoorAsync` answers a call while such a cast is left, telling the agent to end its turn, and
+refuses it once otherwise, telling the agent to finish the work itself. When the calling turn
+ends normally, `LimitPolicy` chooses with the person's hand-over plan (`HandOverAsync`: the
+role's `next` in order, account checks, maker avoidance), restricted to the casts left; the
+machine then takes the same `Move` as a limit or the person, recorded as `session.moved` with
+`byAgent`. The receiver opens cold on the same entries, so it sees the person's words and the
+tool outputs; its next input is `continue` with the hand-over text, which carries even where a
+provider cannot replay another's tool calls. An interrupted, limited or stopped turn makes no
+hand-over. A cast that cannot be prepared returns the work, once, to the cast it left.
+If no cast can take it at turn end, the sender gets the reason and continues on its own.
+The choice tests the conversation and actual next input including the full handover note
+against each candidate's window. An accepted handover precedes a helper's implicit return
+of its last line. A cast whose handover was accepted cannot offer it again in this session, even if the move
+fell through. The accepted call and the run it came from supply this evidence on replay.
 
 `Completion.cs` lets a helper yield its last completed text when no work, offer, question,
 door or child remains. A person's stop or interrupt during a turn holds that return until a
@@ -456,7 +482,7 @@ old result and advances the artifact revision.
 
 The runtime joins the start-at-commit group `runtime` before replay. It accepts concurrent
 requests so a held verb cannot block a hand-back. Facts name the session as subject. Kinds
-use `@1`. The planned `session.move` and `runtime.drain` currently receive a refusal.
+use `@1`. The planned `runtime.drain` currently receives a refusal.
 
 | Kinds | Made by | Read by |
 |---|---|---|

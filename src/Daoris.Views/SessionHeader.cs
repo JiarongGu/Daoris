@@ -15,6 +15,7 @@ public static class SessionActs
         ("interrupt", new Verb.Interrupt(), RuntimeProtocol.Interrupt),
         ("stop", new Verb.Stop(), RuntimeProtocol.Stop),
         ("resume", new Verb.Resume(), RuntimeProtocol.Resume),
+        ("move", new Verb.Move(), RuntimeProtocol.Move),
     ];
 
     public static string? Kind(string name) => all.FirstOrDefault(s => s.Name == name).Kind;

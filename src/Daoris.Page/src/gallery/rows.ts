@@ -220,6 +220,17 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
       if (omitted > 0) transcript.splice(0, omitted, row("earlier", "earlier",
         { words: { key: "views.earlier", args: { number: String(omitted) } } }));
     }
+    if (selected === active && state === "hand-over") {
+      // The person handed the waiting conversation to the role's next maker; the first report names who took over.
+      active.acts = ["send", "stop", "move"];
+      active.section = "needsYou";
+      active.detail = { key: "views.state.WaitingOnPerson" };
+      active.evidence.resolved = { provider: "codex", model: "Spring", effort: "high" };
+      transcript.push(row("handover", "limit", { words: { key: "views.limit.handover" },
+        detail: { key: "views.move.ran", args: { from: "Orchard · Summer", to: "codex · Spring" } },
+        evidence: { seq: 30, move: { session, from: resolved, to: active.evidence.resolved, why: "agent", pinned: false, except: [], byPerson: true } } }),
+        entry("text", "April matches March; the autumn dates stand.", 9));
+    }
     if (state === "ask") active.acts = status.asks.length ? ["stop"] : ["send", "interrupt", "stop"];
     const rows = [row("sessions", "list", { groupBy, children: sessions.map(s => s.id) }), ...sessions, ...transcript,
       row("place/" + place, "page", { children: transcript.map(r => r.id),

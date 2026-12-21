@@ -124,8 +124,9 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   An unknown keyword, including any reference, or an invalid value refuses the file
   with a sentence naming the door's `input` and the offending part of the schema.
   Each occurrence of a field in an argument object must satisfy its schema.
-  The runtime defines the argument shapes of `ask`, `helper.start` and `hand_back`
-  and the settings reader refuses an `input` override on those names.
+  The runtime defines the argument shapes of `ask`, `helper.start`, `hand_over` and `hand_back`
+  and the settings reader refuses an `input` override on those names. `hand_over` is offered
+  only to a role that declares it, and only while a `cast.next` cast is left ([note 41](41-runtime.md)).
   The runtime publishes an offered door as
   `act.<name>@1` using its whole name. The file reader requires a tool, MCP or plugin
   declaration to match that kind exactly or by glob. An `own` rule governs messages the

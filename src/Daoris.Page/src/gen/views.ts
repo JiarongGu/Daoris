@@ -908,6 +908,9 @@ export interface ActIntended {
 }
 
 export interface Moved {
+  back?: string;
+  byAgent?: boolean;
+  byPerson?: boolean;
   except: string[];
   from: Cast;
   pinned: boolean;

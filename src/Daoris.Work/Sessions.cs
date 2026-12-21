@@ -17,6 +17,8 @@ public sealed partial class WorkService
         internal bool ReviseOnce;
         internal Retrospective? Review;
         internal long? End;
+        internal (int Entry, long Handed)? Replies;
+        internal long Received;
     }
 
     readonly Dictionary<string, Family> families = [];
@@ -68,6 +70,14 @@ public sealed partial class WorkService
         if (family.Root == fact.Session)
         {
             if (fact is SessionFact.Opened opened) family.ReviseOnce = opened.ReviseOnce;
+            // A hand_back already in flight remains a yield. Only a new turn reading our offer
+            // can produce the result, and only for the batch of parts that offer answers.
+            if (fact is SessionFact.Entered { Entry: { Kind: Entry.Message, OperationId: { } key } input }
+                && family.Task is { } id && input.From == Runtime.Protocol.RuntimeProtocol.ServicePrefix + Member.Name
+                && dispatch[id].Owed.Find(c => c.Key == key)?.Answers is { } batch)
+                family.Replies = (input.N, batch);
+            if (fact is SessionFact.TurnStarted turn && family.Replies is { } replies && turn.Input == replies.Entry)
+                family.Received = replies.Handed;
             if (family.End is not null || fact is not (SessionFact.Closed or SessionFact.Became { State: SessionState.Stopped })) return null;
             family.Close = fact as SessionFact.Closed;
             if (family.Review is { } review && fact is SessionFact.Closed { Failed: null } closed)
@@ -101,9 +111,8 @@ public sealed partial class WorkService
             {
                 if (task.Status == "abandoned") await RecordAsync(new(Returning, id) { Body = task.Status });
                 else if (task.Stopping) await RecordAsync(new(Released, id));
-                // A turn that handed parts out ends as a yield, whatever its hand_back says: the last part to come back
-                // starts the lead again, or this close does when every part came back first.
-                else if (task.Yielding) await CommitAsync(task is { WaitingFor.IsEmpty: true, Paused: false }
+                // Without a turn on the replies the close is a yield, even if every part came back first.
+                else if (task.Yielding && family.Received != task.Handed) await CommitAsync(task is { WaitingFor.IsEmpty: true, Paused: false }
                     ? [new(Released, id), new(Staffing, id) { Re = task.Claim, Text = "woken" }] : [new(Released, id)]);
                 else if (family.Close is not { Failed: null } closed)
                 {

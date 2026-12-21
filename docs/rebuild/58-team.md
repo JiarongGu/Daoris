@@ -119,8 +119,9 @@ this route to another role merely by guessing its name.
 ### Letting the agent decide at `1cb2e4c`
 
 Work remembers whether a turn handed out any part of the request. The end of that turn yields
-the seat even if every answer has already arrived. The later of the yield and the last answer
-restarts the coordinator. A stop on the whole request stops the outstanding parts as well.
+the seat even if every answer has already arrived. The later of the close and the last answer
+restarts the coordinator. [Note 59](59-handover.md) also covers a coordinator that stays in
+its session and starts another turn on the replies. A stop on the whole request stops the outstanding parts as well.
 
 - In a fresh home the stand-in gave the request and changed it once, with no other assignment
   or intervention. At 4.3 seconds the agent asked `ivy` and `ash`. At 4.8 seconds the request

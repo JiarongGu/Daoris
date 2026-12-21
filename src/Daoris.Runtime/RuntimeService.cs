@@ -254,11 +254,13 @@ public sealed partial class RuntimeService
                                 m.Kind == Start ? StartAsync(read, steps) : AskAsync(read, new Verb.ChangeLimit(steps)),
                             Start or ChangeLimit => AnswerAsync(read, Refusal(m, "onLimit needs a nonempty list of limit steps")),
                             Context => AnswerAsync(read, ContextOf(m)),
-                            Say => AskAsync(read, new Verb.Say(m.Body, Services.From(read.Sender!), m.Key) { Seat = Services.Seat(read) }),
+                            Say => AskAsync(read, new Verb.Say(m.Body, Services.From(read.Sender!), m.Key)
+                                { Seat = Services.Seat(read), NextTurn = m.Attrs["delivery"] is Value.Text { V: "next" } }),
                             Stop => AskAsync(read, new Verb.Stop()),
                             Interrupt => AskAsync(read, new Verb.Interrupt()),
+                            Move => AskAsync(read, new Verb.Move()),
                             Resume => AskAsync(read, new Verb.Resume()),
-                            _ when m.Kind == HandBack || m.Kind == Ask || m.Kind == HelperStart => DoorAsync(read),
+                            _ when m.Kind == HandBack || m.Kind == Ask || m.Kind == HelperStart || m.Kind == HandOver => DoorAsync(read),
                             _ => AnswerAsync(read, Refusal(m, "the runtime does not serve it yet")),
                         }).ConfigureAwait(false);
                 }
@@ -337,9 +339,14 @@ public sealed partial class RuntimeService
         {
             if (m.Kind == Ask) RunDoor.Ask.ReadInput(JsonElement.Parse(m.Body));
             if (m.Kind == HelperStart) RunDoor.HelperStart.ReadInput(JsonElement.Parse(m.Body));
+            if (m.Kind == HandOver) RunDoor.HandOver.ReadInput(JsonElement.Parse(m.Body));
         }
         catch (JsonException error) { return AnswerAsync(read, Refusal(m, error.Message)); }
-        var result = m.Kind == HandBack ? "handed back" : read.Message.Seq.ToString(CultureInfo.InvariantCulture);
+        // A hand-over is taken only while a cast is left to take the work; refused once otherwise, saying to finish.
+        if (m.Kind == HandOver && (!living.TryGetValue(m.Subject, out var life) || life.Given is not { } given
+            || !HandOffs.CanOffer(session!, given, session!.Runs.LastOrDefault()?.Cast ?? given.Cast, Describe)))
+            return AnswerAsync(read, Refusal(m, HandOffs.None(session!.Role)));
+        var result = m.Kind == HandBack ? "handed back" : m.Kind == HandOver ? HandOffs.Taken : read.Message.Seq.ToString(CultureInfo.InvariantCulture);
         return AnswerAsync(read, new Message(Done, m.Subject) { Text = result });
     }
 
@@ -518,5 +525,6 @@ public sealed partial class RuntimeService
 
     static Message Refusal(Message request, Do.Refuse denied) => denied.Holder is { } holder
         ? new(Refused, request.Subject) { Text = denied.Why, Attrs = Attrs.None.With(denied.Settling ? "settling" : "holder", holder) }
+        : denied.Move is { } move ? Refusal(request, denied.Why) with { Attrs = Attrs.None.With("move", move) }
         : Refusal(request, denied.Why);
 }

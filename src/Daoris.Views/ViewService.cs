@@ -314,7 +314,7 @@ public sealed class ViewService : IDisposable
             }
             if (Board.Watched.Contains(read.Message.Message.Kind))
             {
-                ApplyTask(read.Message);
+                ApplyTask(read.Message, board.Fold(message, read.Message.Seq));
                 if (shown is not null) changed.TrySetResult();
                 return;
             }
@@ -325,7 +325,11 @@ public sealed class ViewService : IDisposable
                 return;
             }
             var fact = SessionFact.Read(read.Message.Message);
-            if (board.Observe(fact, read.Message.Seq) is { } released) RefreshControls(released);
+            if (board.Observe(fact, read.Message.Seq) is { } observedTask)
+            {
+                if (fact is SessionFact.Entered) ApplyTask(read.Message, observedTask);
+                else RefreshControls(observedTask);
+            }
             var observation = new Observation(fact, position, read.Message.Seq, read.Message.Message.Re, at);
             void Update(string id)
             {
@@ -375,9 +379,8 @@ public sealed class ViewService : IDisposable
         }
     }
 
-    void ApplyTask(Stored fact)
+    void ApplyTask(Stored fact, BoardItem task)
     {
-        var task = board.Fold(fact.Message, fact.Seq);
         if (task.Version != fact.Seq) return;
         var id = $"task/{task.Id}";
         var prior = tasks.GetValueOrDefault(id);

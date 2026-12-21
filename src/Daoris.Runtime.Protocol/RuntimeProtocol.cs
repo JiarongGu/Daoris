@@ -27,6 +27,9 @@ public static class RuntimeProtocol
     /// A competing Start or Resume names the writing session in holder. A Resume waiting for its own tree names it in settling.</summary>
     public const string Say = "session.say@1", Interrupt = "session.interrupt@1", Stop = "session.stop@1", Resume = "session.resume@1",
         CarriedOut = "runtime.done@1";
+    /// <summary>The person's hand-over, an empty body: the session's unfinished work goes on, where it is, with the next different cast
+    /// its role's `next` allows that can run now. Refused with the reason when none can, and the session goes on as it was.</summary>
+    public const string Move = "session.move@1";
     public const string Requested = "session.requested@1", Opened = "session.opened@1", Entered = "context.entry@1",
         RunWaiting = "run.waiting@1", RunOpening = "run.opening@1", RunOpened = "run.opened@1", TurnStarted = "turn.started@1",
         ActIntent = "act.intent@1", ActOutcome = "act.outcome@1", ActCutOff = "act.cutoff@1", TurnEnded = "turn.ended@1", Closed = "session.closed@1", RunClosed = "run.closed@1",
@@ -47,14 +50,16 @@ public static class RuntimeProtocol
     /// <summary>The request a session's consumer publishes for an act on one of Daoris's doors, by the door's name.</summary>
     public static string Act(string door) => $"act.{door}@1";
 
-    public const string HandBackDoor = "hand_back", AskDoor = "ask", HelperDoor = "helper.start";
+    public const string HandBackDoor = "hand_back", AskDoor = "ask", HelperDoor = "helper.start", HandOverDoor = "hand_over";
     public static readonly string HandBack = Act(HandBackDoor);
     public static readonly string Ask = Act(AskDoor);
     public static readonly string HelperStart = Act(HelperDoor);
+    /// <summary>An agent's own hand-over of its unfinished work to another cast its role allows (note 41).</summary>
+    public static readonly string HandOver = Act(HandOverDoor);
 
     /// <summary>The runtime's taking group and the kinds a role queue must leave to it.</summary>
     public static ImmutableArray<string> Served { get; } =
-        [Start, Resume, Stop, Interrupt, Say, ChangeLimit, "session.move@1", Context, "runtime.drain@1", HandBack, Ask, HelperStart];
+        [Start, Resume, Stop, Interrupt, Say, ChangeLimit, Move, Context, "runtime.drain@1", HandBack, Ask, HelperStart, HandOver];
 
     /// <summary>Broadcasts with a session decoder. A mismatch prevents runtime replay.</summary>
     public static ImmutableArray<string> Facts { get; } = [

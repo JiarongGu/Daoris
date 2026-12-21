@@ -94,7 +94,17 @@ public abstract record SessionFact(string Session)
         public string Reason => "limit";
         public Moved? OnReset { get; init; }
     }
-    public sealed record Moved(string Session, Cast From, Cast To, LimitStep Why, bool Pinned, ImmutableArray<string> Except) : SessionFact(Session);
+    /// <summary>The session's work goes on with another cast at a limit or by the person's or agent's request (note 41).
+    /// A hand-over whose new cast could not be prepared goes back to the cast it left, saying why.</summary>
+    public sealed record Moved(string Session, Cast From, Cast To, LimitStep Why, bool Pinned, ImmutableArray<string> Except) : SessionFact(Session)
+    {
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool ByPerson { get; init; }
+        /// <summary>The agent at work asked for it with hand_over (note 41): neither the person nor a limit.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool ByAgent { get; init; }
+        public string? Back { get; init; }
+    }
     public sealed record LimitChanged(string Session, ImmutableArray<LimitStep> OnLimit) : SessionFact(Session);
     public sealed record Malformed(string Session, int Run, int Turn, string Raw) : SessionFact(Session);
     /// <summary>An act's intent: the act the run proposed, by its own id, of its class, on a door where it is a door's, with its input, and whether Daoris

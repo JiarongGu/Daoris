@@ -1,8 +1,8 @@
 # Daoris (道衍) — open work
 
 The platform was built from the microkernel out (D4, D20, D21). This board records each unit's state.
-`ROADMAP.md` gives the order for redesigning complete responsibilities (D42). Work starts with
-[one request across agents](docs/rebuild/57-renewal.md). Record each completed delivery in `docs/task-archive.md`.
+`ROADMAP.md` gives the order for redesigning complete responsibilities (D42).
+The [task archive](docs/task-archive.md) links each completed delivery to the run that demonstrated it.
 
 The 318 rows open before the rebuild, and the rows parked in `docs/backlog-parked.md`, were retired together at
 `f9ceb68f54:TASKS.md` (in the pre-rebuild archive bundle; the history now starts after it): each repaired a module a unit replaces. A fact one of them still holds goes into that unit's harvest

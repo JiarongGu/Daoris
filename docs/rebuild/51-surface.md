@@ -56,9 +56,20 @@ will use the same composer.
 
 **Conversation.** Stream text, reported thoughts, compact tool sentences and expandable evidence.
 Link helpers, questions, answers, task updates and delivery attempts in place. Distinguish requested,
-resolved and observed tiers. Keep `session.context`, `say`, `interrupt`, `stop`, `resume`, delivery
+resolved and observed tiers. Keep `session.context`, `say`, `interrupt`, `stop`, `resume`, `move`, delivery
 receipts and the queue. At a limit show exclusions, destination, reset and probe times. Send wakes
 the wait. `session.limit` changes the order while waiting.
+
+**Hand-over.** While the conversation waits for the person, the header offers Hand over (`move`,
+`session.move@1` with the session as subject), offered exactly when `Machine.Refusal` accepts the verb, as
+for interrupt. The runtime picks the next different cast the role's `next` allows; the window does not
+judge candidates. The refusal distinguishes a role with no alternative from one whose alternatives are
+unavailable. The conversation keeps one row per move. It says whether the agent handed over the work,
+the person asked for a handover or a usage limit caused the switch. A failed preparation names the
+reason for returning on the same row that showed the pending move. Each successful move shows
+the maker and model the last turn reported before the move,
+then, once the new run reports, the model that actually took over (cast names stand in only until a
+report arrives).
 
 **Decisions.** Every place exposes live asks, even during recovery. In the affected session the
 [card](https://github.com/stablyai/orca/blob/94436098b37/src/renderer/src/components/native-chat/prompts/NativeChatApprovalCard.tsx)
@@ -212,14 +223,14 @@ outcome and reason. After a timeout or retryable refusal repeat the same press w
 original id, version and payload.
 Omit the id for a new press. Reusing a bound id for a different action gives a refusal.
 The `home load` and `home impact` reads check existing bindings and leave their own ids free.
-You can answer a permission card or run another command while waiting. Stop, Interrupt
-and Resume wait for Host to settle the run. Quit or end of input detaches these waits.
+You can answer a permission card or run another command while waiting. Stop, Interrupt,
+Resume and Move wait for Host to settle the run. Quit or end of input detaches these waits.
 You can retrieve a committed result with the same press on the next seat. Ordinary calls
 have a 30-second reply bound.
 
 | Job | Commands and inputs |
 |---|---|
-| Sessions | Use the row's offered acts, including `send`, `interrupt`, `stop` and `resume`. Press `pin`, `rename`, `mute` or `group` on that row. Use `press sessions groupBy text=role` for grouping. |
+| Sessions | Use the row's offered acts, including `send`, `interrupt`, `stop`, `resume` and `move` (hand over). Press `pin`, `rename`, `mute` or `group` on that row. Use `press sessions groupBy text=role` for grouping. |
 | Settings and permissions | `press settings read scope=machine permissionRole=builder`. Send `write` with the scope, original `hash` as `replaces`, `revision` and new `text`. For a row edit include `source` and a `path` array. Read receipts with `evidence settings`. |
 | Accounts | `press accounts inspect` checks unread accounts. Give `login` or `refresh` a provider and account. Follow the prompt on the watch. For `cancel` include the displayed `operation`. Use `casting` with the scope and draft `value`. |
 | Tasks | `press home open brief="Draft a two-sentence invitation for Saturday's book club"` starts work immediately. For a repository change use `press home open repository=lib title=Repair role=builder brief="Fix the test"`, then `claim` on the returned task row. Use its acts for notes, splits, waits, steering and retrospectives. Pass the shown task revision as `@version` for steering, abandonment, history and landing. |

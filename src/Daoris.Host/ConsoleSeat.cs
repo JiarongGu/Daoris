@@ -151,7 +151,7 @@ sealed class ConsoleSeat
                     var call = feed.PressAsync(press, () => Task.FromResult(path));
                     // These calls can outlive the seat. Detach only the wait,
                     // leaving a committed operation available to the next seat.
-                    data = press.Verb is "stop" or "interrupt" or "resume"
+                    data = press.Verb is "stop" or "interrupt" or "resume" or "move"
                         ? await call.WaitAsync(detach)
                         : await call.WaitAsync(press.Verb == "folder" ? Timeout.InfiniteTimeSpan : timeout, stop);
                     break;

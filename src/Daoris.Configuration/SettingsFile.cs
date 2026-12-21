@@ -393,7 +393,7 @@ public sealed partial record SettingsFile(Scope Scope, bool Grants, Block Defaul
             if (keys.TryGetValue("description", out var description))
                 door = door with { Description = Text(description, Join(at, "description"), "a text") };
             if (!keys.TryGetValue("input", out var input)) return door;
-            if (name is RuntimeProtocol.HandBackDoor or RuntimeProtocol.HelperDoor or RuntimeProtocol.AskDoor)
+            if (name is RuntimeProtocol.HandBackDoor or RuntimeProtocol.HelperDoor or RuntimeProtocol.AskDoor or RuntimeProtocol.HandOverDoor)
                 throw Refused($"it holds {at}.input", "the runtime's fixed argument schema for this door");
             try { return door with { Input = input }; }
             catch (JsonException error) { throw Refused($"{at}.input: {error.Message}", "a JSON schema for an argument object"); }
