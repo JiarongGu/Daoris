@@ -29,7 +29,8 @@ public sealed partial class WorkService
         internal readonly CancellationTokenSource HandedBack = new();
         internal bool Returned => HandedBack.IsCancellationRequested;
         internal TaskCompletionSource<ReadReport> End { get; private set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        internal int Starts, Stops;
+        // Starts keys each start attempt; Lost counts only readers a restart took, which alone earn another reader.
+        internal int Starts, Stops, Lost;
         internal bool Sent;
         internal string? Session;
         internal string Id => Request.Copy.Id;
@@ -114,10 +115,11 @@ public sealed partial class WorkService
             case ReadRetry:
                 if (replay && readings.TryGetValue(m.Text!, out var retry))
                 {
-                    if (m.Body == Start)
+                    if (m.Body is Start or LostReader)
                     {
                         if (retry.Session is { } lost) sessions.Remove(lost);
                         retry.Restart();
+                        if (m.Body == LostReader) retry.Lost++;
                     }
                     else retry.Stops++;
                 }
@@ -161,6 +163,7 @@ public sealed partial class WorkService
 
     static readonly TimeSpan ReaderTime = TimeSpan.FromHours(1);
     const int LostReaders = 2;
+    const string LostReader = "lost";
 
     async Task ReadAsync(Reading seat)
     {
@@ -218,10 +221,11 @@ public sealed partial class WorkService
         // Plain work seats one new reader for a reader lost to a restart; a second loss goes to the person with its reason.
         if (task.Plain && inherited && DeliveryService.Judge(report, s => s != seat.Builder, null).Miss is not null &&
             !seat.Stop.IsCancellationRequested &&
-            !closing.IsCancellationRequested && seat.Starts < LostReaders)
+            !closing.IsCancellationRequested && seat.Lost < LostReaders)
         {
-            await Publish(ReadRetry, Start);
+            await Publish(ReadRetry, LostReader);
             seat.Restart();
+            seat.Lost++;
             await ReadAsync(seat);
             return;
         }

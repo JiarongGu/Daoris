@@ -289,7 +289,6 @@ public sealed partial class WorkService
             Coverage = report is null ? default : new(report.Coverage.Analysed, report.Coverage.Failure) };
     }
 
-    // An opened task's folder and branch are its repository's registration: the folder and the main line. One given must be the same.
     /// <summary>The roles plain work runs when the person names none: settings the person owns, never a built-in team.</summary>
     public const string WriterRole = "writer", ReaderRole = "reader";
 
@@ -299,6 +298,7 @@ public sealed partial class WorkService
         return line.Length <= 60 ? line : line[..60] + "…";
     }
 
+    // An opened task's folder and branch are its repository's registration: the folder and the main line. One given must be the same.
     BoardItem Registered(JsonElement input)
     {
         var repository = input.GetProperty("repository").GetString()!;

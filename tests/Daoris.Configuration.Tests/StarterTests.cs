@@ -20,7 +20,7 @@ public sealed class StarterTests
         await rig.Files.ReadAsync(FilePath.Parse(Rig.Home) / name) is { } bytes ? Encoding.UTF8.GetString(bytes) : null;
 
     [Fact]
-    public async Task The_first_need_of_a_role_copies_the_three_templates_into_the_machine_file_with_a_cast_from_the_signed_in_accounts_and_says_so()
+    public async Task The_first_need_of_a_role_copies_the_five_templates_into_the_machine_file_with_a_cast_from_the_signed_in_accounts_and_says_so()
     {
         await using var rig = await Running((Machine, TwoMakers));
         var given = Given.FromBody((await rig.Served(Prepare, Builder)).Body);

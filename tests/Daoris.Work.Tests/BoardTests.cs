@@ -2136,6 +2136,37 @@ public sealed class BoardTests : IAsyncLifetime
 
     const string Passing = """{"verdict":"pass","findings":""}""";
 
+    // Work folds a reading after the room goes back; the status follows within a few of its turns.
+    async Task<JsonElement> Settles(string task, string status)
+    {
+        var held = await Ask("status", new { task });
+        for (var i = 0; held.GetProperty("status").GetString() != status && i < 100; i++)
+        {
+            await Task.Delay(10);
+            held = await Ask("status", new { task });
+        }
+        Assert.Equal(status, held.GetProperty("status").GetString());
+        return held;
+    }
+
+    // A reader's findings reach the next writer: the person asks for another try without copying them into a change.
+    [Fact]
+    public async Task A_reader_s_findings_reach_the_writer_who_tries_again_in_the_same_room()
+    {
+        const string Findings = "地点写错了：应是三楼阅览室。";
+        var task = await OpenWork();
+        await Begin(await Room(), "w1");
+        await Drafted("w1", "周六下午两点，一楼小厅。", "r1");
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("r1", $$"""{"verdict":"fix","findings":"{{Findings}}"}""", Reader: Clean).ToMessage());
+        await ReaderBack("r1");
+        await Settles(task, "person");
+        var claiming = Ask("claim", new { task }, seat: "desktop");
+        var again = await Begin(await Take(runtime, Start), "w2");
+        await claiming;
+        Assert.Contains(Words, again);
+        Assert.Contains(Findings, again);
+    }
+
     // Plain work has no repository to put in a place: its own writer reports on it, another plain session cannot reach it.
     [Fact]
     public async Task A_plain_writer_reports_on_its_own_work_and_another_plain_session_cannot_reach_it()
@@ -2217,13 +2248,7 @@ public sealed class BoardTests : IAsyncLifetime
         };
         await runtime.SendAdmittedAsync(new SessionFact.Closed("r1", Passing, flaw == "failed" ? "the driver failed" : null, ran).ToMessage());
         await ReaderBack("r1");
-        var held = await Ask("status", new { task });
-        for (var i = 0; held.GetProperty("status").GetString() != "person" && i < 50; i++)
-        {
-            await Task.Delay(20);
-            held = await Ask("status", new { task });
-        }
-        Assert.Equal("person", held.GetProperty("status").GetString());
+        var held = await Settles(task, "person");
         var draft = held.GetProperty("draft");
         Assert.Equal(JsonValueKind.Null, draft.GetProperty("verdict").ValueKind);
         Assert.Contains(why, draft.GetProperty("findings").GetString());

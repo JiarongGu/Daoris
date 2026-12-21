@@ -233,12 +233,14 @@ public sealed partial class Board
         // The same evidence a project's reading needs, less the proof copy: no earlier reader, only the writer to avoid.
         var writer = task.Draft.Writer;
         var (verdict, _, miss) = DeliveryService.Judge(report, s => !string.IsNullOrWhiteSpace(s) && s != writer, null);
-        var draft = task.Draft with { Reader = report.Session, Ran = report.Reader, Verdict = miss is null ? verdict.Verdict : null,
+        // A reader that never started has no session to show.
+        var draft = task.Draft with { Reader = report.Session.Length == 0 ? null : report.Session, Ran = report.Reader, Verdict = miss is null ? verdict.Verdict : null,
             Findings = miss ?? verdict.Findings };
         var passed = miss is null && verdict.Verdict == "pass";
         return task with { Draft = draft, Delivery = passed ? "done" : "person",
+            // Its action carries the findings into the next writer's start, so no one has to copy them into a change.
             Notes = passed ? task.Notes : task.Notes.Insert(0, new("service:work", miss is null
-                ? $"The reader asked for changes: {verdict.Findings}" : $"The draft was not read: {miss}")) };
+                ? $"The reader asked for changes: {verdict.Findings}" : $"The draft was not read: {miss}", "ready")) };
     }
 
     static BoardItem Stopped(BoardItem task) => task with

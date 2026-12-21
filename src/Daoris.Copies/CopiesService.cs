@@ -259,6 +259,8 @@ public sealed partial class CopiesService
             Programs.Check(await programs.Hal.CreateFolderAsync(room.Path, writes.Deadline, cancel: ct));
             using (var files = await programs.OpenAsync(room.Path, ct))
                 state = state with { Identity = (await files.StatAsync(""))?.Identity ?? throw new IOException($"No folder at {room.Path}") };
+            // Recorded before anything else can fail, so a cancelled or interrupted creation is still cleaned up by its identity.
+            await RecordAsync(Reserved, state);
             ct.ThrowIfCancellationRequested();
             await RecordAsync(Held, state with { Creation = writes.Clock.GetElapsedTime(began), TaskOwned = true }, read);
         }
