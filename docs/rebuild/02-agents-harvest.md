@@ -1,6 +1,28 @@
 # Harvest sheet: unit 2, Agents (facts the old code holds; read at commit 184be7b30c, 2026-12-01)
 
-> **History (2026-12-19).** The facts read out of the old Agents code for the makers; that code is not in the solution. Current truth: [note 42](42-claude-driver.md) and [note 45](45-codex-driver.md); facts found only here stay here until a driver note takes them.
+> **History.** Read the original unit at `184be7b30c` and the last unbuilt version at `2d6452c`. The live adapters are described in [note 42](42-claude-driver.md) and [note 45](45-codex-driver.md).
+
+## Remaining evidence from the last version
+
+Use `git show 2d6452c:src/Daoris.Drivers/<file>` for the exact source and
+`git ls-tree -r 2d6452c tests/Daoris.Drivers.Tests` for the tests and recordings. Both trees retired together.
+The runtime, provider drivers and captures already serve live sessions. These observations concern the work
+still open in [the earlier plan](../../ROADMAP.md#evidence-from-the-earlier-plan).
+
+- **Receiving a wish (S6).** In `Assistant.cs`, the same request linked several assignments. Each ending named
+  the session, cause, closing words and any landed line and tip. A refresh delivered an ending once and a
+  fresh assistant did not claim the work of an earlier one. Today the request and its children carry that
+  relationship. The five steps in `GetStarted.cs` assumed everyone had a repository.
+- **Watching accounts (S8).** `AccountRows.cs` coalesced refreshes, distinguished an explicit refresh from
+  opening a page and kept a failed inquiry from hiding other accounts. `SignInGuard.cs` observed a provider
+  clearing its own sign-in during a read. A later successful sign-in had to win. See `SignInGuardTests.cs`,
+  `AccountRowsTests.cs` and `FailureTableTests.cs` for the circumstances. Keep a provider's reported reset
+  distinct from an unknown one. The window already reads account facts through the host.
+- **Other providers and installation (S11).** In `ToolchainUpdater.cs` installation and rollback both tried
+  initialization without a model turn before changing the selected program. A running process still needed
+  its version. `Providers/Gemini/` and `GeminiTests.cs` describe CLI 0.72.1 only. Its ACP authentication,
+  tools and resumption differed from Claude's. It supplied neither a remaining balance nor a reset time on
+  a limit. Check a current capture before relying on any of those observations.
 
 Paths: A = docs/areas/agents-and-harnesses.md (rule no.), P = src/Daoris.Desktop/Daoris.Desktop.Driver/Agents/Providers, T = .../Agents/Transports, F = docs/FIX-LOG.md. Recorded sentences carry a date and an agent version; keep that habit.
 
@@ -83,7 +105,7 @@ Paths: A = docs/areas/agents-and-harnesses.md (rule no.), P = src/Daoris.Desktop
 - Today's account retry: a start retried thousands of times in a day; an off account could not be switched on again. ask-accounts2.md
 
 ## Recorded, 2026-12-01 (claude-agent-acp 0.109.1 with Claude Code 2.1.333; codex-acp 2.9.0 with codex-cli 0.171.0; both under the machine's own sign-in)
-Fixtures: `tests/Daoris.Drivers.Tests/Recordings/<adapter>-<version>.json` (account names, emails, organisation and ids cut; the Claude `agent` persona option cut). Each row below is a table test through the stub's replay, or the real set.
+Fixtures: `2d6452c:tests/Daoris.Drivers.Tests/Recordings/<adapter>-<version>.json` (account names, emails, organisation and ids cut; the Claude `agent` persona option cut). Each row below is a table test through the stub's replay, or the real set.
 - Both adapters answer `initialize` with `agentCapabilities.auth.status` and `agentCapabilities.sessionCapabilities.resume`, `loadSession: true`. `auth/status` (any params) answers `{state: "authenticated", accounts: [{label, active, email, organization}]}` or `{state: "unauthenticated"}`; it needs `initialize` first.
 - Claude `authMethods` is an empty list. Its `session/new` succeeds with an empty config home (signed out); the refusal comes from `session/prompt`: error code -32000, message `Authentication required`. A guessed "session/new refuses" would have read a signed-out Claude as signed in.
 - Codex `authMethods` is `[{id: "api-key", name, description, _meta: {"api-key": {provider}}}, {id: "chat-gpt", name, description}]`: the first entry is the pay-per-use one, so the method asked for is the first without `_meta["api-key"]`. Its `session/new` with an empty home is refused: -32000, `Authentication required`.

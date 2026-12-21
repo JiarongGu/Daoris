@@ -47,11 +47,12 @@ public sealed partial class LifetimeTests
         var window = await TwoMakers(new TaskCompletionSource().Task, """
             { "version": 1,
               "defaults": { "cast": { "provider": "alpha" } },
-              "doors": { "split": { "kind": "act.split@1", "is": "tool" } },
+              "doors": { "split": { "kind": "act.split@1", "is": "tool", "input": { "type": "object" } } },
               "roles": { "writer": { "doors": { "split": "allow" }, "delegates": [ { "role": "editor", "repository": "lib" } ] } } }
             """);
         alpha.Tools = [("split", new { children = new[] { new { title = "Route", brief = "Move to the hall", role = "editor", repository = "lib" } } })];
         var lead = await Press(window, "home", "open", new { workspace = "club", brief = "Change the meeting place on the site." });
+        Assert.Null(lead.Refusal);
         var row = await Observe(window, rows => rows.SingleOrDefault(r => r.Task?.Role == "editor"));
         Assert.Equal(("web", "lib", "main", "task/" + lead.TaskId),
             (row.Task!.Workspace, row.Task.Repository, row.Task.Branch, row.Task.Answers));

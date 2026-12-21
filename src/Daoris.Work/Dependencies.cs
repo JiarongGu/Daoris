@@ -7,90 +7,90 @@ namespace Daoris.Work;
 
 public sealed partial class WorkService
 {
+    // One way to hand work on. A child of a project's task that names neither a workspace nor a repository stays on the parent's
+    // line: the parent's brief and directions before its own words, the parent's copy branch, its own claim, waits and order. Every
+    // other child, and every child of plain work, is a part: a role at a place the sender's setting names (Configuration carries it
+    // on the session as `delegates`, each a Delegate.Target, which the part's target is compared by), in a room or in a checkout of
+    // a repository as registered, started at once with only its own words. The parent waits for every part, whatever its kind.
     Task SplitAsync(Read read, BoardItem parent, JsonElement input)
     {
         // A stop on record ends the request though its session is still going: nothing it sends starts more work.
         if (parent.Stopping) throw new Refusal("The task is being stopped; nothing more is handed out.", "stopping");
-        if (parent.Plain) return DelegateAsync(read, parent, input);
+        var children = input.GetProperty("children").EnumerateArray().ToArray();
+        bool IsPart(JsonElement child) => parent.Plain || child.TryGetProperty("workspace", out _) || child.TryGetProperty("repository", out _);
         var ordered = input.TryGetProperty("ordered", out var flag) && flag.GetBoolean();
-        var branch = dispatch[parent.Id].Copy?.Branch ?? parent.Branch;
-        var brief = StartBrief(parent);
-        var changes = new List<Message>();
-        string? after = null;
-        foreach (var part in input.GetProperty("children").EnumerateArray())
-        {
-            string Field(string name) => part.GetProperty(name).GetString()!;
-            if (part.TryGetProperty("workspace", out _)) throw new Refusal("A project's children stay on its line; leave the workspace out.");
-            var child = new BoardItem(parent.Repository, parent.Folder, branch, Field("title"),
-                brief + "\n\n" + Field("brief"), Field("role"), parent.Workspace, parent.Id, after);
-            // The parent will depend on this child. Validate every edge before
-            // committing any opening, including dependencies through other trees.
-            if (part.TryGetProperty("tasks", out var tasks))
-                child = child with { WaitingFor = [.. Outstanding(parent, Names(tasks))] };
-            var id = FormattableString.Invariant($"{read.Message.Seq}.{changes.Count + 1}");
-            // The inherited brief may contain another agent's words. Only this part came from the caller.
-            changes.Add(Opening(id, child) with { Attrs = Attrs.None.With("partBrief", Field("brief")) });
-            if (ordered) after = id;
-        }
-        return AnswerAsync(read, changes.Select(board.After), [.. changes]);
-    }
-
-    // Plain work hands its parts out: each to a role at a place the sender's setting names (Configuration carries it on the
-    // session as `delegates`, each its Delegate.Target, which a part's target is compared by), started at once with only its own words; the parent waits for every part.
-    Task DelegateAsync(Read read, BoardItem parent, JsonElement input)
-    {
-        if (input.TryGetProperty("ordered", out _)) throw new Refusal("Parts of plain work are handed out together; leave ordered out.");
+        if (ordered && children.Any(IsPart)) throw new Refusal("Parts are handed out together; leave ordered out.");
         IReadOnlyList<string>? allowed = read.Sender!.Parent is null ? null : read.Sender.Attrs["delegates"] is Value.Texts texts ? texts.V : [];
+        var branch = dispatch[parent.Id].Copy?.Branch ?? parent.Branch;
         var changes = new List<Message>();
-        var ids = new List<string>();
+        var parts = new List<string>();
         var requests = new HashSet<(string Target, string Brief)>();
-        foreach (var part in input.GetProperty("children").EnumerateArray())
+        string? after = null;
+        foreach (var (child, at) in children.Select((c, i) => (c, i + 1)))
         {
-            string Field(string name) => part.GetProperty(name).GetString()!;
-            if (part.TryGetProperty("tasks", out _)) throw new Refusal("A part cannot wait on other tasks; hand it out when it can start.");
-            var workspace = part.TryGetProperty("workspace", out _) ? Field("workspace") : parent.Workspace;
-            var role = Field("role");
-            var target = Daoris.Configuration.Delegate.Target(workspace, role)
-                ?? throw new Refusal($"No one can be handed work as {role} in {workspace}: a part names a role and a workspace's name, which holds no / or \\.", "delegates");
+            string Field(string name) => child.GetProperty(name).GetString()!;
+            var (id, title, brief, role) = (FormattableString.Invariant($"{read.Message.Seq}.{at}"), Field("title"), Field("brief"), Field("role"));
+            if (!IsPart(child))
+            {
+                var line = new BoardItem(parent.Repository, parent.Folder, branch, title, StartBrief(parent) + "\n\n" + brief, role,
+                    parent.Workspace, parent.Id, after);
+                // The parent will depend on this child. Validate every edge before
+                // committing any opening, including dependencies through other trees.
+                if (child.TryGetProperty("tasks", out var tasks)) line = line with { WaitingFor = [.. Outstanding(parent, Names(tasks))] };
+                // The inherited brief may contain another agent's words. Only this child's came from the caller.
+                changes.Add(Opening(id, line) with { Attrs = Attrs.None.With("partBrief", brief) });
+                if (ordered) after = id;
+                continue;
+            }
+            if (child.TryGetProperty("tasks", out _)) throw new Refusal("A part cannot wait on other tasks; hand it out when it can start.");
+            var repository = child.TryGetProperty("repository", out _) ? Registration(Field("repository")) : null;
+            var workspace = child.TryGetProperty("workspace", out _) ? Field("workspace") : repository is null ? parent.Workspace : repository.Workspace;
+            var to = To(role, workspace, repository?.Name);
+            var target = Daoris.Configuration.Delegate.Target(workspace, role, repository?.Name)
+                ?? throw new Refusal($"No one can be handed work as {to}: a part names a role and a workspace's name, which holds no / or \\.", "delegates");
             if (allowed is not null && !allowed.Contains(target))
-                throw new Refusal($"Your role's setting does not let you hand work to {role}" + (workspace is null ? "." : $" in {workspace}.")
+                throw new Refusal($"Your role's setting does not let you hand work to {to}."
                     + (allowed.Count == 0 ? " It names no one." : $" It names: {string.Join(", ", allowed)}."), "delegates");
-            var brief = Field("brief");
             if (!requests.Add((target, brief)))
-                throw new Refusal($"This list gives {target} the same request twice. Nothing was handed out. Send it once.", "unmoved");
-            if (Unmoved(parent, workspace, role, brief) is { } why) throw new Refusal(why, "unmoved");
-            var id = FormattableString.Invariant($"{read.Message.Seq}.{changes.Count / 2 + 1}");
-            var child = new BoardItem("", "", "", Field("title"), brief, role, workspace, parent.Id);
-            changes.Add(new(Opened, id) { Body = JsonSerializer.Serialize(child, Wire) });
+                throw new Refusal($"This list gives {to} the same request twice. Nothing was handed out. Send it once.", "unmoved");
+            if (Unmoved(parent, workspace, role, repository?.Name ?? "", brief) is { } why) throw new Refusal(why, "unmoved");
+            var part = new BoardItem(repository?.Name ?? "", repository?.Folder ?? "", repository?.Line ?? "", title, brief, role, workspace, parent.Id)
+                { Part = true };
+            changes.Add(repository is null ? new(Opened, id) { Body = JsonSerializer.Serialize(part, Wire) } : Opening(id, part));
             changes.Add(new(Staffing, id) { Text = "open" });
-            ids.Add(id);
+            parts.Add(id);
         }
-        changes.Add(WaitFor(parent.Id, [.. parent.WaitingFor, .. ids]));
+        if (parts.Count > 0) changes.Add(WaitFor(parent.Id, [.. parent.WaitingFor, .. parts]));
         return AnswerAsync(read, changes.Where(c => c.Kind == Opened).Select(board.After), [.. changes]);
     }
+
+    static string To(string role, string? workspace, string? repository) =>
+        role + (repository is null or "" ? "" : $" of {repository}") + (workspace is null ? "" : $" in {workspace}");
 
     // A hand-off moves the work on. The same words to the same role at the same place, compared as written, are the same
     // request: handed back up the chain they came by they only come round again, and handed out again once answered they
     // only bring back that answer, unless the person spoke or the request changed since. Other words, roles or places go out.
-    string? Unmoved(BoardItem parent, string? workspace, string role, string brief)
+    string? Unmoved(BoardItem parent, string? workspace, string role, string repository, string brief)
     {
-        var to = role + (workspace is null ? "" : $" in {workspace}");
+        var to = To(role, workspace, repository);
         bool sameWords = false, samePlace = false;
         foreach (var up in board.Lineage(parent))
         {
             sameWords |= brief == up.Request;
-            samePlace |= up.Role == role && up.Workspace == workspace;
+            samePlace |= up.Role == role && up.Workspace == workspace && up.Repository == repository;
         }
         if (sameWords && samePlace)
             return $"Handing {to} this request word for word sends it back up the chain it came by, where it would only come round "
                 + "again; nothing was handed out. Answer it with what you have, or ask a narrower question.";
         foreach (var earlier in parent.Children.Select(c => board[c]))
         {
-            if (!earlier.Part || earlier.Role != role || earlier.Workspace != workspace || earlier.Request != brief) continue;
+            if (!earlier.Part || earlier.Role != role || earlier.Workspace != workspace || earlier.Repository != repository || earlier.Request != brief)
+                continue;
             if (!earlier.Settled && (!earlier.Stopping || earlier.Paused))
                 return $"Task {earlier.Id} ({earlier.Title}) already has this request out with {to}; its answer comes back to you. Nothing was handed out.";
             var answer = parent.Notes.FindIndex(n => n.Action == Replied && n.Text.StartsWith($"Task {earlier.Id} (", StringComparison.Ordinal));
-            if (earlier.Status == "done" && answer >= 0 && !parent.Notes.Take(answer).Any(n => n.Action == "redirect" || n.Author == Person && n.Action is null))
+            if (earlier.Status == "done" && !earlier.Notes.Contains(Note.TooLate) && answer >= 0 &&
+                !parent.Notes.Take(answer).Any(n => n.Action == "redirect" || n.Author == Person && n.Action is null))
                 return $"Task {earlier.Id} ({earlier.Title}) already answered this request from {to}, and its answer is in your brief; "
                     + "nothing was handed out. Use that answer, or ask something else or do it another way.";
         }
@@ -103,7 +103,8 @@ public sealed partial class WorkService
     {
         // Plain work waits on the parts it hands out, which split already waits for; another request is not its to wait on.
         if (task.Plain) throw new Refusal("Plain work waits only for the parts it hands out, and split already waits for them.");
-        var ids = input.TryGetProperty("tasks", out var names) ? Names(names) : task.Children.ToArray();
+        // Its parts are already waited for; by default it waits for the children on its line.
+        var ids = input.TryGetProperty("tasks", out var names) ? Names(names) : task.Children.Where(c => !board[c].Part).ToArray();
         if (ids.Length == 0) throw new Refusal("Name tasks or split this task first.");
         var remaining = Outstanding(task, ids);
         if (remaining.Length == 0) return AnswerAsync(read, task);
@@ -178,17 +179,18 @@ public sealed partial class WorkService
             // A change of the request (the person's, or a lead's of a part it handed out) makes the parts still out stale at their
             // source, and a stop of the request (the person's, a lead's, or Work's of a part that handed out parts of its own) ends
             // them: Work stops them, a change of the request and not another decision of the person's, and their late replies cannot answer it.
-            if (task.Plain && note.Action is "redirect" or "stop")
+            if (note.Action is "redirect" or "stop")
                 foreach (var part in task.Children.Select(c => board[c]).Where(c => c.Part && !c.Settled && (!c.Stopping || c.Paused) && c.ReturnTo is null))
                     foreach (var effect in Effects(new(Noted, part.Id) { Re = change.Re,
                         Body = JsonSerializer.Serialize(new Note(ServicePrefix + Member.Name, note.Action == "stop" ? Ended : Stale, "stop"), Wire) }))
                         yield return effect;
-            // No live session can finish a yielded lead or a paused part. Let the return wake its lead.
-            if (note.Action == "stop" && task is { Holder: null, Status: "waiting" or "ready" } &&
-                (task.Yielding || task.Part) && dispatch[task.Id].Copy is not null)
+            // No live session can finish a yielded plain lead: its room goes back. A part with no session comes back once the stop
+            // is on record (SettleAsync); a project's checkout stays with its task.
+            if (note.Action == "stop" && task is { Plain: true, Part: false, Yielding: true, Holder: null, Status: "waiting" or "ready" }
+                && dispatch[task.Id].Copy is not null)
             {
                 yield return new(Released, task.Id);
-                yield return new(Returning, task.Id) { Body = task.Part ? "abandoned" : "ready" };
+                yield return new(Returning, task.Id) { Body = "ready" };
             }
             var unsent = dispatch[task.Id].Owed is [var call] && !InFlight(call);
             if (note.Stops && task.Status == "checking" && !board[task.Id].Stopping)
@@ -215,18 +217,12 @@ public sealed partial class WorkService
         foreach (var waiter in board.All.Where(t => t.WaitingFor.Contains(ended.Id)))
         {
             var left = waiter.WaitingFor.Remove(ended.Id);
+            var replied = waiter;
             if (ended.Part && ended.Parent == waiter.Id)
             {
                 var reply = Reply(ended, waiter);
+                replied = waiter with { Notes = waiter.Notes.Insert(0, reply) };
                 yield return new(Noted, waiter.Id) { Re = change.Re, Body = JsonSerializer.Serialize(reply, Wire) };
-                // A lead can still be in its session, waiting for an answer. Deliver the replies together.
-                // Only a turn that starts from this offer can finish in place (Sessions.cs).
-                if (left.IsEmpty && !waiter.Stopping && !waiter.Paused && waiter.Holder is { } lead)
-                {
-                    var replies = BriefNotes(waiter with { Notes = waiter.Notes.Insert(0, reply) }, repliesOnly: true);
-                    yield return Offer(waiter.Id, lead, "All your parts have returned. Continue the request with their replies."
-                        + replies) with { Re = waiter.Handed };
-                }
             }
             // Abandoning a sibling before its turn can leave an earlier
             // predecessor outstanding. A named wait owes only the named tasks.
@@ -240,10 +236,16 @@ public sealed partial class WorkService
             else
             {
                 yield return new(Woken, waiter.Id) { Body = ended.Id };
-                // Plain work that ended its turn while its parts were out starts again with their replies.
-                if (waiter is { Plain: true, Holder: null, Stopping: false, Paused: false } && waiter.LastSession is not null)
+                if (waiter.Stopping) continue;
+                // A lead that handed parts out goes on with their replies, together: in its session while it is still there (only a
+                // turn that starts from this offer can finish in place, Sessions.cs), else in a new one in the same room or checkout.
+                if (waiter is { Yielding: true, Holder: { } lead, Paused: false })
+                    yield return Offer(waiter.Id, lead, "All your parts have returned. Continue the request with their replies."
+                        + BriefNotes(replied, repliesOnly: true)) with { Re = waiter.Handed };
+                else if (waiter is { Yielding: true, Holder: null, Paused: false, LastSession: not null })
                     yield return new(Staffing, waiter.Id) { Re = change.Re ?? 0, Text = "woken" };
-                if (!waiter.Stopping && !waiter.Plain && waiter.Holder is { } session)
+                // Work on its line it waited for wakes a live holder with word of the last one.
+                else if (waiter is { Yielding: false, Holder: { } session })
                     yield return Offer(waiter.Id, session,
                         $"Task {ended.Id} ({ended.Title}) is {ended.Status}. All tasks you waited for have settled.");
             }

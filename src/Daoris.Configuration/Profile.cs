@@ -63,13 +63,7 @@ public sealed class AccountSettings(IReadOnlyList<SettingsFile> files)
         return accounts.Where(a => a.Enabled && except?.Contains(a.Name) != true && cast.OnAccount(a.Name) is not null);
     }
 
-    public Place At(string scope, string? workspace) => At(Scope.Of(Scope.Named(scope))!.Value.Scope, workspace);
-
-    internal Place At(Scope selected, string? workspace)
-    {
-        var registration = files.FirstOrDefault(f => f.Scope == selected && !f.Grants)?.Registration;
-        return selected.At(workspace ?? registration?.Workspace);
-    }
+    public Place At(string scope, string? workspace) => Scope.Of(Scope.Named(scope))!.Value.Scope.At(files, workspace);
 
     public IEnumerable<(string Provider, Account Account)> Resolve(Place place, string? role)
     {
@@ -123,7 +117,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
     public int AskSeconds { get; init; } = DefaultAskSeconds;
     public string? Instructions { get; init; }
     public string? Description { get; init; }
-    /// <summary>Whom the role may hand work to, each at a named workspace or none.</summary>
+    /// <summary>Whom the role may hand work to, each at the workspace it works at, named or none, and in its repository where it names one.</summary>
     public ImmutableArray<Delegate> Delegates { get; init; } = [];
     /// <summary>Whether a reader's fix of this role's result goes back to it once before the person sees it. Off by default.</summary>
     public bool ReviseOnce { get; init; }
@@ -194,7 +188,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
             if (block.Harness is { } h) { harness = h; Set("harness"); }
             if (block.Instructions is { } words) { instructions = words; Set("instructions"); }
             if (block.Description is { } duty) { description = duty; Set("description"); }
-            if (block.Delegates is { } team) { delegates = [.. team.Select(d => d with { Workspace = d.Workspace ?? place.Workspace })]; Set("delegates"); }
+            if (block.Delegates is { } team) { delegates = [.. team.Select(d => Receiving(files, place, d))]; Set("delegates"); }
             if (block.ReviseOnce is { } revise) { reviseOnce = revise; Set("reviseOnce"); }
             if (block.AskSeconds is { } seconds) { askSeconds = seconds; Set("askSeconds"); }
             foreach (var (door, setting) in block.Doors)
@@ -321,18 +315,28 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
             && doors.All(door => resolved[door].Cell == Cell.Allow))];
     }
 
+    // A delegate works at the workspace it names; else one in a repository works at the registration's, where Work opens its task, and any
+    // other at the delegator's.
+    static Delegate Receiving(IEnumerable<SettingsFile> files, Place sender, Delegate d) => d with
+    {
+        Workspace = d.Repository is { } repository ? Scope.Repository(repository).At(files, d.Workspace).Workspace
+            : d.Workspace ?? sender.Workspace,
+    };
+
     // A delegator reads each delegate's description where it works, never the delegate's instructions.
     static string? Team(IEnumerable<SettingsFile> files, string? instructions, ImmutableArray<Delegate> delegates)
     {
         if (delegates.IsEmpty) return instructions;
         var lines = delegates.Select(d =>
         {
-            var duty = new Place(d.Workspace is { Length: > 0 } w ? w : null).Chain(files)
+            var duty = new Place(d.Workspace, d.Repository).Chain(files)
                 .SelectMany(f => Blocks(f, d.Role)).Select(b => b.Block.Description).LastOrDefault(t => t is not null);
-            return $"- {d.Role}" + (d.Workspace is { Length: > 0 } place ? $" in {place}" : "") + $": {duty ?? "(no description)"}";
+            return $"- {d.Role}" + (d.Workspace is { } place ? $" in {place}" : "") + (d.Repository is { } repository ? $" on repository {repository}" : "")
+                + $": {duty ?? "(no description)"}";
         });
         return (string.IsNullOrEmpty(instructions) ? "" : instructions + "\n\n")
-            + "You may hand parts of the work to these roles with split, naming each one's role and workspace; each works from its own setting:\n"
+            + "You may hand parts of the work to these roles with split, naming each one's role and workspace, and its repository where it has one;"
+            + " each works from its own setting:\n"
             + string.Join("\n", lines);
     }
 

@@ -58,7 +58,7 @@
     },
     "board": {
       "kind": "act.board@1", "is": "tool",
-      "description": "List the repository's trees, most recently changed first. Each parent precedes its children in split order. Includes waits, holder, notes, candidate commit, requirements, landing proofs and delivery outcome.",
+      "description": "List the work in the repository, most recently changed first: its trees and the parts handed to it. Each parent precedes the children on its line in split order; a part sent elsewhere is not listed here. Includes waits, holder, notes, candidate commit, requirements, landing proofs and delivery outcome.",
       "input": {
         "type": "object", "additionalProperties": false, "required": ["repository"],
         "properties": { "repository": { "type": "string", "minLength": 1 } }
@@ -74,7 +74,7 @@
     },
     "split": {
       "kind": "act.split@1", "is": "tool",
-      "description": "Create children on this task's line. Omit task for your own claim. On a project's task each brief keeps the parent's words, a child's tasks can also name existing tasks to wait for, and children are claimed separately; set ordered to make each wait for the previous sibling. On plain work (no repository) each child is a part handed to a role your setting lets you delegate to, in its workspace (yours when left out): it starts at once with only its own brief, and this task waits for every part. Then end your turn with hand_back; you start again with each reply, who gave it and where, once all have come back, failed or been stopped.",
+      "description": "Hand parts of this task on. Omit task for your own claim. A child that names a workspace or a repository, and every child of plain work (no repository), is a part handed to a role your setting lets you delegate to: in that workspace (yours when left out) or that registered repository (at its registration's workspace when left out). It starts at once with only its own brief, and this task waits for every part. A part in a repository is checked and landed by that repository's own requirements, and its summary comes back with the landing only once the change has landed. Then end your turn with hand_back; you start again with each reply, who gave it and where, once all have come back, failed or been stopped. On a project's task a child that names neither stays on this task's line: its brief keeps the parent's words, its tasks can also name existing tasks to wait for, it is claimed separately, and ordered makes each wait for the previous sibling.",
       "input": {
         "type": "object", "additionalProperties": false, "required": ["children"],
         "properties": {
@@ -88,6 +88,7 @@
                 "brief": { "type": "string", "minLength": 1 },
                 "role": { "type": "string", "minLength": 1 },
                 "workspace": { "type": "string", "minLength": 1 },
+                "repository": { "type": "string", "minLength": 1 },
                 "tasks": { "type": "array", "items": { "type": "string", "minLength": 1 } }
               }
             }
@@ -97,7 +98,7 @@
     },
     "wait": {
       "kind": "act.wait@1", "is": "tool",
-      "description": "Wait for all current children or list task ids on the same board. Omit task for your own claim. Yield after a waiting reply. Work sends a message when all settle. Plain work cannot wait: its split already waits for its parts.",
+      "description": "Wait for all current children on this task's line or list task ids on the same board. Omit task for your own claim. Yield after a waiting reply. Work sends a message when all settle. Parts handed out are already waited for, so plain work cannot wait.",
       "input": {
         "type": "object", "additionalProperties": false,
         "properties": {

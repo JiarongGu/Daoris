@@ -142,6 +142,7 @@ public sealed partial class WorkService
                 return;
             case DeliveryService.Prove when task.Stopping:
                 await RecordAsync(new(Released, task.Id));
+                await SettleAsync(task.Id);
                 return;
             case Say or Stop when reply is { Kind: CarriedOut } && reply.Subject == call.Session:
                 await RecordAsync(new(Cleared, task.Id) { Re = call.Id, Body = "delivered" });

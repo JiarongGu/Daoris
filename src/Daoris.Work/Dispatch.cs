@@ -48,12 +48,16 @@ public sealed partial class WorkService
     internal static bool Said(Note n) => n.Session is not null && n.Author == Person;
     const string Earlier = "\n(This reply was given before the latest change.)";
 
-    // A part's reply as its parent's note: which role at which place, the session that ran it, and what came back. An answer
-    // written under fewer changes than its lead now has is the old request's, whenever its room came back.
+    // A part's reply as its parent's note: which role at which place, the session that ran it, and what came back; from a
+    // repository, only once its change has landed, and with that landing. An answer written under fewer changes than its lead
+    // now has is the old request's, whenever its room came back.
     static Note Reply(BoardItem part, BoardItem lead) => new(ServicePrefix + Member.Name,
-        $"Task {part.Id} ({(part.Direction is { } change ? $"{change.Text} — {change.Author}" : part.Title)}): {part.Role}"
-        + (part.Workspace is { } place ? $" in {place}" : "") + (part.LastSession is { } run ? $", run by {run}" : "")
-        + (part is { Status: "done", Draft: { } draft } ? $", replied:\n{draft.Text}" + (draft.Changes < Board.Changes(lead) ? Earlier : "")
+        $"Task {part.Id} ({(part.Direction is { } change ? $"{change.Text} — {change.Author}" : part.Title)}): "
+        + To(part.Role, part.Workspace, part.Repository) + (part.LastSession is { } run ? $", run by {run}" : "")
+        + (part is { Status: "done", Draft: { } draft } ? $", replied:\n{draft.Text}"
+                + (part.Landings.FirstOrDefault() is { State: "landed" } landed ? $"\nLanded on {landed.Line} as {landed.Commit}." : "")
+                + (part.Notes.Contains(Note.TooLate) ? "\n" + Note.TooLate.Text : "")
+                + (draft.Changes < Board.Changes(lead) ? Earlier : "")
             : $", came back {part.Status}" + (part.Notes.FirstOrDefault(n => n.Text.Length > 0 && !Said(n)) is { } why ? $": {why.Text}" : ".")), Replied);
 
     // The one writer of a note into a brief; a room cuts an over-long note at a safe point with a mark.

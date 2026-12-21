@@ -271,24 +271,6 @@
       }
     },
     {
-      "id": "drivers",
-      "references": [
-        "kernel",
-        "hal"
-      ],
-      "paths": [
-        "src/Daoris.Drivers/"
-      ],
-      "tests": [
-        "tests/Daoris.Drivers.Tests/"
-      ],
-      "ceiling": {
-        "production": 5415,
-        "tests": 5645,
-        "ratio": 1.05
-      }
-    },
-    {
       "id": "copies",
       "references": [
         "kernel",

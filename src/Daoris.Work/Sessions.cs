@@ -40,7 +40,8 @@ public sealed partial class WorkService
             foreach (var reader in readings.Values.Where(r => r.Task.Id == change.Subject)) reader.Stop.Cancel();
         if (transition && task.Version != version) return;
         dispatch[task.Id] = change.Kind == Opened ? new() : dispatch[task.Id].After(task, change, version, board);
-        if (change.Kind == Offered && task.Plain && change.Body == task.Holder && change.Text is not null)
+        // Words the holder must read before its turn can count: the replies to the parts it handed out, and any change of plain work.
+        if (change.Kind == Offered && (task.Plain || change.Re is not null) && change.Body == task.Holder && change.Text is not null)
         {
             var holder = Root(change.Body);
             holder.Pending.Add(version, null);
@@ -134,10 +135,11 @@ public sealed partial class WorkService
                     if (lost is >= 0 and < LostWriters)
                         await CommitAsync([new(Noted, id) { Body = JsonSerializer.Serialize(new Note("service:work", LostWriter), Wire) },
                             new(Staffing, id) { Re = task.Claim, Text = "resume", Body = family.Root }]);
+                    // A part comes back with the reason; another task waits with what was kept for its next writer.
                     else await CommitAsync([new(Released, id)
                     {
-                        Text = lost >= 0 ? LostAgain + (task.Plain ? "" : Kept)
-                            : task.Plain ? family.Close?.Failed ?? "The agent stopped before returning a result." : Unsubmitted,
+                        Text = lost >= 0 ? LostAgain + (task.Plain || task.Part ? "" : Kept)
+                            : task.Plain || task.Part ? family.Close?.Failed ?? "The agent stopped before returning a result." : Unsubmitted,
                     }, .. Abandoned(task)]);
                 }
                 else if (Unready(task, family) is { } why) await CommitAsync([new(Released, id) { Text = why }, .. Abandoned(task)]);
@@ -151,7 +153,9 @@ public sealed partial class WorkService
                     if (family.ReviseOnce) draft = draft with { Attrs = draft.Attrs.With("reviseOnce", "true") };
                     await CommitAsync([draft, .. Answered(task)]);
                 }
-                else if (task.Retrospective is null) await RecordAsync(CheckingTask(WithDependencies(task), family.Root));
+                // A part's summary goes back with what its repository accepted; the branch is what is checked.
+                else if (task.Retrospective is null)
+                    await RecordAsync(CheckingTask(WithDependencies(task), family.Root) with { Text = task.Part ? closed.Result ?? "" : null });
                 else await HandOffAsync(task, family.Review!.Proposal!);
                 task = board.Find(id)!;
             }
@@ -169,17 +173,23 @@ public sealed partial class WorkService
                 "landed" when task.Landings.FirstOrDefault()?.State == "landed" => new(Returning, id) { Body = "done" },
                 "readyToLand" or "person" => new(Changed, id) { Body = decision },
                 "done" when task.Plain => new(Returning, id) { Body = "done" },
+                // A paused part keeps its checkout for its resume; a stopped one comes back to its lead.
+                "stopped" when task.Part => task.Paused ? new(Released, id) : new(Returning, id) { Body = "abandoned" },
                 "stopped" when task.Plain => new(Returning, id) { Body = "ready" },
                 "abandoned" => new(Returning, id) { Body = "abandoned" },
+                // When the site cannot check this submission, give the reason back to its lead. Copies keeps the unlanded branch.
+                "blocked" or "stale" when task.Part => new(Returning, id) { Body = "abandoned" },
                 _ => new(Released, id),
             });
         }
-        // A part paused before its first room has no return to wake its lead. Settle it here, including on replay.
-        else if (task is { Part: true, Stopping: true, Paused: false, Status: "ready" } && dispatch[id].Copy is null)
+        // A part stopped with no session at work (released, never started, yielded, or waiting on the person) comes back to its lead,
+        // giving back any room or checkout it had. Settle it here, including on replay.
+        else if (task is { Part: true, Stopping: true, Paused: false, Holder: null, Settling: false }
+            && task.Status is "ready" or "waiting" or "readyToLand" or "person")
             await CommitAsync(Abandoned(task));
         // A stopped plain task gives its room back; a resume takes a new one.
-        else if (task is { Plain: true, Delivery: "stopped", Status: "ready" } && dispatch[id].Copy is not null)
-            await RecordAsync(new(Returning, id) { Body = task.Part ? "abandoned" : "ready" });
+        else if (task is { Plain: true, Part: false, Delivery: "stopped", Status: "ready" } && dispatch[id].Copy is not null)
+            await RecordAsync(new(Returning, id) { Body = "ready" });
         // The watch dispatches a new proof or return. If it passed while
         // helpers were writing, the last helper's close releases it here.
         else if (family?.Deferred is { } attempt) await DispatchAsync(id, attempt);

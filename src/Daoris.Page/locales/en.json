@@ -268,6 +268,7 @@
   "views.record.revise": "Returned for revision",
   "views.record.done": "Done",
   "tasks.reply": "Reply",
+  "tasks.submission": "Submission summary",
   "tasks.repliesTo": "Goes back to",
   "tasks.readWithRequest": "The reader checks this reply together with the result of the original request.",
   "views.task.reply": "Reply",

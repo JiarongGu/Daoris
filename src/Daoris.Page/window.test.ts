@@ -1289,7 +1289,8 @@ for (const lang of ["en", "zh-Hans"]) {
     const rows = [row("sessions", "list"), row("place/home", "page"),
       row("board", "board", { children: ["task/2", "task/1", "task/3", "task/4"] }),
       row("task/1", "task", { text: "Water", state: { key: "views.task.ready" }, task: { ...task, notes: [] } }),
-      row("task/3", "task", { text: "Mulch", state: { key: "views.task.returning" }, task: { ...task, answers: "task/2", notes: [] } }),
+      row("task/3", "task", { text: "Mulch", state: { key: "views.task.returning" },
+        task: { ...task, answers: "task/2", notes: [], result: { text: "Page changed", writer: "42", changes: 0 } } }),
       row("task/4", "task", { text: "Weed", state: { key: "views.task.abandoned" }, task: { ...task, notes: [] } }),
       row("task/2", "task", { text: "Prune", state: { key: "views.task.working" }, detail: by("51"), task })];
     const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows } }), f => f(), context);
@@ -1298,6 +1299,8 @@ for (const lang of ["en", "zh-Hans"]) {
     assert.match(home, zh ? /进行中.*Prune.*会话 51.*会话 42.*latest.*会话 39.*first frost.*待领取.*Water/s
       : /In progress.*Prune.*Session 51.*Session 42.*latest.*Session 39.*first frost.*Ready.*Water/s);
     assert.match(home, zh ? /正在归还.*Mulch.*已放弃.*Weed/s : /Returning.*Mulch.*Abandoned.*Weed/s);
+    assert.ok(home.includes(zh ? "提交说明" : "Submission summary"));
+    assert.ok(!home.includes(zh ? "把这份答复" : "checks this reply"));
     for (const word of [task.repository, task.role, task.brief, "#87", "Keep the roots damp", "Last frost", zh ? "交回给" : "Goes back to"])
       assert.ok(home.includes(word), word);
     assert.match(home, zh ? /已交给.*会话 51/s : /Already given to.*Session 51/s);

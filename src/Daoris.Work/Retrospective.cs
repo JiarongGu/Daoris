@@ -19,13 +19,13 @@ public sealed partial class WorkService
                 throw new Refusal("A task supplies its own destination. Omit the interval and checkout fields.");
             if (board.Find(task) is not { Settled: true } root || root.Repository != source.Repository)
                 throw new Refusal("Name a settled task on this board.");
-            // A finished child's source branch can disappear when its parent lands.
-            root = board.Lineage(root).Last();
+            // A finished child's source branch can disappear when its parent lands; the line's head works on the registration's.
+            root = board.Head(root);
             (folder, branch, workspace) = (root.Folder, root.Branch, root.Workspace);
         }
         else if (source.From is null || source.Until is null || folder is null || branch is null)
             throw new Refusal("Give a task or both ends of an interval, a main folder and a branch.");
-        else if (read.Sender!.Parent is not null && !board.Roots.Any(t => t.Repository == source.Repository &&
+        else if (read.Sender!.Parent is not null && !board.Heads(source.Repository).Any(t =>
             t.Folder == folder && t.Branch == branch && t.Workspace == workspace))
             throw new Refusal("Use a destination already on your repository's board.");
 

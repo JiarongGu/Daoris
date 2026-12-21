@@ -1,6 +1,6 @@
 # Wave 1, the pilot: unit 2 (Agents) with the kernel's first slice
 
-> **History (2026-12-19).** The old Agents unit (ACP transport, accounts, inquiry, toolchain), whose code (`src/Daoris.Drivers`) is not in the solution. Current truth: [note 41](41-runtime.md), [note 42](42-claude-driver.md) and [note 45](45-codex-driver.md).
+> **History (2026-12-19).** The old Agents unit (ACP transport, accounts, inquiry, toolchain), archived at `2d6452c:src/Daoris.Drivers`. Current truth: [note 41](41-runtime.md), [note 42](42-claude-driver.md) and [note 45](45-codex-driver.md).
 
 Agents runs another maker's agent as a process under one of root’s accounts, records what it says and what happens
 to it as facts, and says which tier ran. The code in the tree still holds parts this note no longer describes; they go when its layer is rebuilt.

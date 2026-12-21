@@ -7,6 +7,10 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- A lead can ask a colleague in another project to answer a question or update a repository.
+  The board links the assignment back to its request from the start. A website change follows
+  the website's delivery requirements before the lead reports it as published.
+
 - An authorised writer can correct a previous writer's guidance. A lead can pause, resume,
   stop or redirect work it delegated when its role allows that action. The record distinguishes
   the agent's contribution from the person's own words.

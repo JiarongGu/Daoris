@@ -8,11 +8,11 @@ namespace Daoris.Views.Tests;
 static class TaskFacts
 {
     public static Message Open(string id = "a", string? parent = null, string? after = null, string repository = "lib",
-        string[]? waits = null, object? retrospective = null, string brief = "Change schema words", string? workspace = null) =>
+        string[]? waits = null, object? retrospective = null, string brief = "Change schema words", string? workspace = null, bool part = false) =>
         new("task.opened@1", id) { Body = JsonSerializer.Serialize(new
         {
             repository, folder = "/work", branch = "next", title = "Same", brief,
-            role = id, parent, after, waitingFor = waits ?? [], retrospective, workspace,
+            role = id, parent, after, waitingFor = waits ?? [], retrospective, workspace, part,
         }) };
 
     public static Message Checking(long claim, DependencyCoverage coverage = default, string id = "a", string? text = null) =>

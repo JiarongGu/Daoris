@@ -28,8 +28,9 @@ public sealed partial class Board
         return targets[task.Id] = [.. All.Where(t => t.Repository == task.Repository && !excluded.Contains(t.Id)).Select(t => t.Id)];
     }
 
-    // A lead is responsible for its assignments. Work carries the effects of a change to them.
-    internal IEnumerable<BoardItem> SteeringTargets(BoardItem task) => task.Plain ? [task] : Tree(task);
+    // A subtree is the task's line. The parts it handed out answer to it: a change or stop of its request reaches them through
+    // Work, and one can be steered on its own.
+    internal IEnumerable<BoardItem> SteeringTargets(BoardItem task) => Line(task);
 
     internal bool Leads(string? session, BoardItem task) =>
         session is not null && Lineage(task).Skip(1).Any(ancestor => ancestor.Holder == session);

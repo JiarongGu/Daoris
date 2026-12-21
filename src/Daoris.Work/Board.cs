@@ -16,13 +16,15 @@ public sealed record Note(string Author, string Text, string? Action = null, str
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Session { get; init; }
     internal bool Stops => Action is "stop" or "pause";
+    internal static readonly Note TooLate = new("service:work",
+        "The change came after the result had landed, so it was not applied. Ask for it as a new request.");
 }
 
 public sealed record TaskPin(long Seq, string Commit, string Tree, string Head, bool Merged, string? Command, string? Hold);
 public sealed record FixAttempt(TaskPin Before, IReadOnlyList<Check> Checks, string? Session = null, TaskPin? Submitted = null);
 
-/// <summary>Plain work's result as one reader read it: the writer's hand_back text, the changes in effect when it
-/// was written, and the reader's verdict. A verdict is folded only for the claim it read.</summary>
+/// <summary>The writer's hand_back text and the changes in effect when it was written. Plain results carry the
+/// reader's verdict. A repository assignment carries its summary alongside the line's delivery evidence.</summary>
 public sealed record Draft(string Text, string Writer, int Changes)
 {
     // Included so the record's history reads a draft back as Work wrote it.
@@ -47,14 +49,16 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
     public string DisplayState => Paused ? "paused" : Status;
     /// <summary>Work with no repository: no registration, copy history or checks, only a room, a writer and a reader.</summary>
     internal bool Plain => Repository.Length == 0;
-    /// <summary>A part of plain work another role was handed: its reply goes back to the task that handed it out, unread on its own.</summary>
-    internal bool Part => Plain && Parent is not null;
+    /// <summary>Work its parent handed to a role at a place: it starts at once with only its own words, works where it was sent
+    /// (a room, or a checkout of a registered repository under that repository's checks and landing) and owes its result to the
+    /// parent. A child that is not a part shares its parent's line.</summary>
+    [JsonInclude] public bool Part { get; internal init; }
     internal Note? Direction => Notes.FirstOrDefault(n => n.Action == "redirect");
     internal string Request => Direction?.Text ?? Brief;
-    /// <summary>The fact that last handed a part of this plain work out. A turn that handed parts out ends as a yield,
+    /// <summary>The fact that last handed a part of this work out. A turn that handed parts out ends as a yield,
     /// never a result, whether the replies came before or after it.</summary>
     internal long Handed { get; init; }
-    internal bool Yielding => Plain && Handed > Claim;
+    internal bool Yielding => Handed > Claim;
     public Draft? Draft { get; internal init; }
     /// <summary>The draft a read fix sent back to its role, carried whole into the reviser's start; the changes it was read
     /// under have had their one revision, whoever writes next and however often Daoris restarts.</summary>
@@ -168,16 +172,24 @@ public sealed partial class Board
             yield return current;
     }
 
-    internal IEnumerable<BoardItem> Tree(BoardItem root)
+    /// <summary>A task and the children on its line, each parent before its children in split order. A part works at its own
+    /// place and heads a line of its own there.</summary>
+    internal IEnumerable<BoardItem> Line(BoardItem head)
     {
         var next = new Stack<BoardItem>();
-        next.Push(root);
+        next.Push(head);
         while (next.TryPop(out var task))
         {
             yield return task;
-            foreach (var child in task.Children.Reverse()) next.Push(items[child]);
+            foreach (var child in task.Children.Reverse().Select(c => items[c]).Where(c => !c.Part)) next.Push(child);
         }
     }
+
+    /// <summary>The heads of the lines that work in a repository, most recently changed first: its roots and the parts handed to it.</summary>
+    internal IEnumerable<BoardItem> Heads(string repository) =>
+        items.Values.Where(t => t.Repository == repository && (t.Parent is null || t.Part)).OrderByDescending(t => t.Version);
+
+    internal BoardItem Head(BoardItem task) => Lineage(task).First(t => t.Parent is null || t.Part);
 
     internal BoardItem After(Message change) => After(change, 0);
 
@@ -189,7 +201,7 @@ public sealed partial class Board
         {
             var opened = Read<BoardItem>() with { Id = id };
             if (opened.Retrospective is null && (change.Attrs["author"] as Value.Text)?.V == Runtime.Protocol.RuntimeProtocol.Person)
-                opened = opened with { PersonBrief = opened.Parent is null || opened.Plain
+                opened = opened with { PersonBrief = opened.Parent is null || opened.Part
                     ? opened.Brief : (change.Attrs["partBrief"] as Value.Text)?.V };
             var waits = opened.After is { } prior ? opened.WaitingFor.Insert(0, prior) : opened.WaitingFor;
             return waits.IsEmpty ? opened : opened with { Status = "waiting", WaitingFor = waits };
@@ -234,8 +246,7 @@ public sealed partial class Board
             if (task.Stopping && change.Body != "landed") return Stopped(task);
             // A changed request is written again; only a landing, which cannot be taken back, still stands, with the change unmet.
             if (task.Redirecting && change.Body != "landed") return Stopped(task) with { Delivery = "redirected", Redirecting = false };
-            if (task.Redirecting) task = task with { Redirecting = false, Notes = task.Notes.Insert(0, new("service:work",
-                "The change came after the result had landed, so it was not applied. Ask for it as a new request.")) };
+            if (task.Redirecting) task = task with { Redirecting = false, Notes = task.Notes.Insert(0, Note.TooLate) };
             if (change.Body == "stale") task = task with { Previous = task.Pin ?? task.Previous, Pin = null, Requirements = [] };
             // Delivery names the requirements behind its findings. A landing
             // failure can request a fix even when every requirement passed.
@@ -255,7 +266,9 @@ public sealed partial class Board
             {
                 Notes = task.Notes.Insert(0, note),
                 Paused = note.Action == "pause" || task.Paused && note.Action is not ("resume" or "stop"),
+                // No one claims a part: one paused while its submission was checked goes on, written again, once resumed.
                 RestartWriter = note.Action == "pause" ? task.Holder is not null || task.Status == "staffing" || task.Yielding
+                        || task.Part && task.Status == "checking"
                     : task.RestartWriter || note.Action == "redirect" && task.Plain && task.Paused && task.LastSession is not null,
                 Stopping = note.Stops || task.Stopping && note.Action != "resume",
                 RetryReason = note.Action == "staffing" ? note.Text : task.RetryReason,
@@ -275,9 +288,11 @@ public sealed partial class Board
             Waiting => task with { Status = "waiting", WaitingFor = Read<ImmutableList<string>>() },
             Woken => task with { Status = task.Holder is null ? "ready" : "working", WaitingFor = [] },
             Changed => task with { Status = change.Body, WaitingFor = [] },
+            // What a writer handed back: plain work's result, or a part's summary of the change it submitted, which a landing
+            // press resubmits unchanged.
             Checking => task with { Holder = null, Status = "checking", Delivery = null,
-                Draft = task.Plain ? new Draft(change.Text!, change.Body, Changes(task.Part ? items[task.Parent!] : task))
-                    { Revise = change.Attrs["reviseOnce"] is Value.Text { V: "true" } } : null, Revising = null,
+                Draft = change.Text is { } text ? new Draft(text, change.Body, Changes(task.Part ? items[task.Parent!] : task))
+                    { Revise = change.Attrs["reviseOnce"] is Value.Text { V: "true" } } : task.Draft, Revising = null,
                 Affected = ((Value.Texts)change.Attrs["affected"]!).V,
                 Coverage = JsonSerializer.Deserialize<DependencyCoverage>(((Value.Text)change.Attrs["coverage"]!).V, JsonSerializerOptions.Web),
                 Claim = change.Re ?? task.Claim, Expected = task.CanLand ? task.Commit : null, Stopping = false,

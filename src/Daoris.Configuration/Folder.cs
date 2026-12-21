@@ -25,7 +25,7 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
     {
         var bytes = await OnDiskAsync(name).ConfigureAwait(false);
         var scope = Scope.Of(name)!.Value.Scope;
-        var place = new AccountSettings(Files).At(scope, workspace);
+        var place = scope.At(Files, workspace);
         var chain = place.Chain(Files);
         var sources = chain.Where(f => f.Refusal is null).ToDictionary(f => f.Name,
             f => JsonElement.Parse(inForce[f.Name].Text.TrimStart('\uFEFF')));

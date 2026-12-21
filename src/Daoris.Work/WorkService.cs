@@ -195,8 +195,8 @@ public sealed partial class WorkService
         }
         if (name == "board")
         {
-            var repository = Field("repository");
-            await AnswerAsync(read, board.Roots.Where(t => t.Repository == repository).SelectMany(board.Tree));
+            // What works in the repository, parts handed to it included; a part sent elsewhere answers to its lead, not to this board.
+            await AnswerAsync(read, board.Heads(Field("repository")).SelectMany(board.Line));
             return;
         }
         Message change;
@@ -215,11 +215,11 @@ public sealed partial class WorkService
         {
             id = input.TryGetProperty("task", out _) ? Field("task") : own?.Task ?? throw new Refusal("Name a task.");
             var task = board.Find(id) ?? throw new Refusal($"No task {id}.");
-            // A lead steers what it split, through its own live claim (its helpers act for it).
+            // A lead steers what it split or handed out, wherever that works, through its own live claim (its helpers act for it).
             var lead = Board.Steering.Contains(name) && board.Leads(own?.Root, task);
-            // A project's sessions are bound by their place; plain work, with no repository to name, by the session's own claim.
-            if (!task.Plain) Place.RequireRepository(read.Sender!, task.Repository);
-            else if (session is not null && own?.Task != task.Id && !lead) throw new Refusal("Use your own work.");
+            // Otherwise a project's sessions are bound by their place; plain work, with no repository to name, by the session's own claim.
+            if (!lead && !task.Plain) Place.RequireRepository(read.Sender!, task.Repository);
+            else if (!lead && session is not null && own?.Task != task.Id) throw new Refusal("Use your own work.");
             if ((name is "land" or "status" || Board.Steering.Contains(name)) && message.Attrs["tree"] is Value.Text seen &&
                 seen.V != task.Version.ToString(System.Globalization.CultureInfo.InvariantCulture))
                 throw new Refusal("The task tree changed. Review the current outcome.", "changed");
@@ -227,7 +227,8 @@ public sealed partial class WorkService
             {
                 case "split" or "wait" when session is not null && (task.Holder is null || task.Holder != own?.Root):
                     throw new Refusal("Use your own live claim.");
-                case "split" when task.Editable || task is { Plain: true, Paused: false, Status: "waiting", Holder: not null }:
+                // A lead still in the turn that handed parts out can hand out more.
+                case "split" when task.Editable || task is { Paused: false, Status: "waiting", Holder: not null, Yielding: true }:
                     await SplitAsync(read, task, input);
                     return;
                 case "wait" when task.Editable:
@@ -308,13 +309,15 @@ public sealed partial class WorkService
         return line.Length <= 60 ? line : line[..60] + "…";
     }
 
+    // Where work in a repository is done: the person's registration of it, its folder, main line and workspace.
+    Repository Registration(string repository) => map.Repositories.Contains(repository) ? map.Registration(repository)
+        : throw new Refusal($"{repository} is not a registered repository. Register it in Settings (its repositoryFolder) first.");
+
     // An opened task's folder and branch are its repository's registration: the folder and the main line. One given must be the same.
     BoardItem Registered(JsonElement input)
     {
         var repository = input.GetProperty("repository").GetString()!;
-        if (!map.Repositories.Contains(repository))
-            throw new Refusal($"{repository} is not a registered repository. Register it in Settings (its repositoryFolder) first.");
-        var registration = map.Registration(repository);
+        var registration = Registration(repository);
         string? Given(string key) => input.TryGetProperty(key, out var value) ? value.GetString() : null;
         if (Given("folder") is { } folder && !string.Equals(folder.TrimEnd('/'), registration.Folder.TrimEnd('/'), StringComparison.OrdinalIgnoreCase))
             throw new Refusal($"{repository} is registered at {registration.Folder}, not {folder}. Leave the folder out or change the registration.");
@@ -371,7 +374,7 @@ public sealed partial class WorkService
         foreach (var id in stopped)
             if (board[id].Status == "staffing" && !InFlight(dispatch[id].Owed.Single()))
                 await UnstaffedAsync(board[id]);
-            else if (board[id] is { Part: true, Status: "ready" }) await SettleAsync(id);
+            else if (board[id] is { Part: true, Holder: null, Status: "ready" or "waiting" or "readyToLand" or "person" }) await SettleAsync(id);
             else if (dispatch[id].Owed is [{ Kind: DeliveryService.Prove } proof])
             {
                 // The keyed request has ended. Collect its recorded answer even if

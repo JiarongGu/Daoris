@@ -602,6 +602,7 @@ export type SessionSection = "needsYou" | "active" | "earlier";
 export interface BoardTask {
   affected: string[];
   after?: Words;
+  answers?: string;
   blockers: BoardBlocker[];
   bookmark?: HistoryBookmark;
   branch: string;
@@ -710,7 +711,6 @@ export interface TaskPin {
 }
 
 export interface BoardResult {
-  answers?: string;
   changes: number;
   findings?: string;
   reader?: BoardReader;

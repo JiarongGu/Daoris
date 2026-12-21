@@ -70,15 +70,13 @@ actors. The kernel gives each consumer an id and records its parent and attribut
     string clears inherited instructions.
   - `description` says in a sentence what the role does for others. A delegator reads it; the role's
     `instructions` stay its own session's.
-  - `delegates` lists whom the role may hand parts of plain work to, each `{ "role": ..., "workspace": ... }`,
-    the workspace being the delegator's own when left out. A narrower block replaces the list whole.
-    A `workspace` must be a name a workspace can bear (nonempty, without `/` or `\`, not ending `.grants`);
-    any other is refused where the file is read. The session's consumer carries the list as `delegates`, each
-    target written `Delegate.Target`: the workspace's name, `/`, then the role (nothing before the `/` for no
-    workspace). Since the workspace's name holds no `/`, the first `/` parts the two whatever the role holds, so
-    `events/lead` in `garden` is never `lead` in `garden/events`. Work's `split` writes a part's target the same
-    way and refuses one with no target text (a workspace name none can bear, or no role) before comparing it.
-    The delegator's instructions end with each delegate's description. The default is empty.
+  - `delegates` lists the roles that can take assignments. Each entry names a `role` and optionally a
+    `workspace`, a `repository` or both. An omitted workspace comes from the named repository's registration
+    or, for ordinary assignments, the sender. Both place names follow the existing scope name rules.
+    A narrower block replaces the whole list. The default is empty.
+    Configuration resolves each description at the receiving place. The sender sees the duty and target,
+    never the recipient's private instructions. The session and Work use the same `Delegate.Target`
+    to compare the complete place and role. A slash in a role name cannot change its place.
   - `reviseOnce` (a boolean, `false` by default) lets the role take a reader's `fix` of its plain result
     back once before the person sees it ([note 49](49-layer-5.md)). It is resolved for each attempt like
     any other key: Runtime records the value the running session opened with on `session.opened@1` as

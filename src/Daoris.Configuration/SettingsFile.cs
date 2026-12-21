@@ -55,14 +55,16 @@ public sealed record GeneralSettings(string Language = "system", string Theme = 
 
 public enum LimitStep { Account, Agent, Wait, Stop }
 
-/// <summary>Whom a role may hand work to: a role at a workspace, none naming the delegator's own place.</summary>
-public sealed record Delegate(string Role, string? Workspace = null)
+/// <summary>Whom a role may hand work to: a role at a workspace, in a repository or not.</summary>
+public sealed record Delegate(string Role, string? Workspace = null, string? Repository = null)
 {
-    /// <summary>The one text a delegator's consumer carries for a target and Work compares a part's target with: the workspace's name, `/`, then
-    /// the role (the empty name for no workspace). A workspace's name never holds `/` (<see cref="Scope.IsName"/>), so the first `/` parts the two
-    /// whatever the role holds; a workspace no scope can bear, or no role, has no target text at all.</summary>
-    public static string? Target(string? workspace, string role) =>
-        role.Length > 0 && (workspace is null || Scope.IsName(workspace)) ? $"{workspace}/{role}" : null;
+    /// <summary>The one text a delegator's consumer carries for a target and Work compares a part's target with: the workspace's name, then `\` and
+    /// the repository's name where it has one, then `/` and the role (the empty name for no workspace). Neither name holds `/` or `\`
+    /// (<see cref="Scope.IsName"/>), so the first `/` parts the place from the role whatever the role holds, and a `\` before it is there only for a
+    /// repository; a workspace or repository no scope can bear, or no role, has no target text at all.</summary>
+    public static string? Target(string? workspace, string role, string? repository = null) =>
+        role.Length > 0 && (workspace is null || Scope.IsName(workspace)) && (repository is null || Scope.IsName(repository))
+            ? repository is null ? $"{workspace}/{role}" : $"{workspace}\\{repository}/{role}" : null;
 }
 
 public sealed record CompactionSettings(int? Threshold = null, int? Retain = null, Cast? Cast = null);
@@ -76,7 +78,8 @@ public sealed record Block(Harness? Harness, ImmutableSortedDictionary<string, D
     public bool Automatic { get; init; }
     /// <summary>The role's duty as others may read it, apart from its own instructions.</summary>
     public string? Description { get; init; }
-    /// <summary>The roles this one may hand parts of its work to, each at its workspace (the delegator's own when left out).</summary>
+    /// <summary>The roles this one may hand parts of its work to, each at its workspace and in its repository where it names one; a workspace left
+    /// out is the repository's registration's, or the delegator's own for no repository.</summary>
     public ImmutableArray<Delegate>? Delegates { get; init; }
     /// <summary>Whether a reader's fix of the role's result goes back to it once (D43).</summary>
     public bool? ReviseOnce { get; init; }
@@ -142,10 +145,11 @@ public sealed record Scope
 
     internal static string Stem(string file) => file[(Folder.Length + 1)..^Json.Length];
 
-    internal Place At(string? workspace) => Kind switch
+    internal Place At(IEnumerable<SettingsFile> files, string? workspace) => Kind switch
     {
         ScopeKind.Workspace => new(member),
-        ScopeKind.Repository => new(workspace, Repository: member),
+        ScopeKind.Repository => new(workspace ?? files.FirstOrDefault(f => f.Scope == this && !f.Grants)?.Registration?.Workspace,
+            Repository: member),
         ScopeKind.Room => new(workspace, Room: member),
         _ => new(),
     };
@@ -336,13 +340,17 @@ public sealed partial record SettingsFile(Scope Scope, bool Grants, Block Defaul
                     ReviseOnce = keys.TryGetValue("reviseOnce", out var revise) ? One(Booleans, revise, Join(at, "reviseOnce")) : null,
                     Delegates = keys.TryGetValue("delegates", out var team) ? List(team, Join(at, "delegates"), (v, path) =>
                     {
-                        var named = Fields(v, path, ["role", "workspace"]);
+                        var named = Fields(v, path, ["role", "workspace", "repository"]);
                         string? Named(string key) => named.TryGetValue(key, out var n) ? Text(n, $"{path}.{key}", "a nonempty text") is { Length: > 0 } t ? t
                             : throw Refused($"{path}.{key} is empty", "a nonempty text") : null;
-                        var workspace = Named("workspace");
-                        if (workspace is not null && !Scope.IsName(workspace))
-                            throw Refused($"{path}.workspace is \"{workspace}\"", "a workspace's name, without / or \\ and not ending .grants");
-                        return new Delegate(Named("role") ?? throw Refused($"{path}.role is missing", "a text"), workspace);
+                        string? ScopeName(string key)
+                        {
+                            var name = Named(key);
+                            return name is null || Scope.IsName(name) ? name
+                                : throw Refused($"{path}.{key} is \"{name}\"", $"a {key}'s name, without / or \\ and not ending .grants");
+                        }
+                        var (workspace, repository) = (ScopeName("workspace"), ScopeName("repository"));
+                        return new Delegate(Named("role") ?? throw Refused($"{path}.role is missing", "a text"), workspace, repository);
                     }) : null };
         }
 

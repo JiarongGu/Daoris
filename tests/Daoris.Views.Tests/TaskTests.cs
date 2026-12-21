@@ -212,10 +212,7 @@ public sealed class TaskTests
     {
         var (views, fold) = SnapshotTests.Watch();
         fold(Open("notice", repository: "", workspace: "club"));
-        fold(new("task.opened@1", "page") { Body = """
-            {"repository":"site","workspace":"web","folder":"/site","branch":"main","title":"Route",
-             "brief":"Update the meeting point","role":"editor","parent":"notice","part":true}
-            """ });
+        fold(Open("page", "notice", repository: "site", workspace: "web", part: true));
         fold(Open("copy", "page", repository: "site", workspace: "web"));
         var rows = views.Open(new("home")).Rows;
         var page = rows.Single(r => r.Id == "task/page").Task!;
@@ -237,7 +234,7 @@ public sealed class TaskTests
         fold(Open("lead", repository: ""));
         // The repository form promises ordering and dependencies. A plain request delegates through its role.
         Assert.DoesNotContain("split", views.Open(new("home")).Rows.Single(r => r.Id == "task/lead").Acts);
-        fold(Open("ash", "lead", repository: "", workspace: "orchard"));
+        fold(Open("ash", "lead", repository: "", workspace: "orchard", part: true));
         Written("ash", "20:05 连廊西口 云雀号");
         fold(new("task.returning@1", "ash") { Body = "done" });
         fold(new("task.returned@1", "ash"));

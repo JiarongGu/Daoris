@@ -1,6 +1,6 @@
 # The assistant, slice B: a role whose tools act and whose asks follow settings
 
-> **History (2026-12-19).** The old assistant (front desk) slice, whose code (`src/Daoris.Drivers`) is not in the solution. Current truth: none built; see `ROADMAP.md`.
+> **History (2026-12-19).** The old assistant (front desk) slice, archived at `2d6452c:src/Daoris.Drivers`. See [the harvest](02-agents-harvest.md#remaining-evidence-from-the-last-version).
 
 Root: the Daoris assistant is root-like, "in the same state as the steward", and the model is the builders' ask mode:
 whatever has no permission yet asks, and the answers (once, or always) grow the rules. Today's front desk (`13-window.md`,

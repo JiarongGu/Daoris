@@ -158,7 +158,7 @@ function History({ row, link, store }: Props) {
           {event.pin && event.checks && <Candidate pin={event.pin} />}
           {event.checks?.map((check, index) => <Check key={index} check={check} link={link} />)}
           {event.landing && <Landing landing={event.landing} />}
-          {event.result && <Result result={event.result} store={store} link={link} />}
+          {event.result && <Result result={event.result} row={row} store={store} link={link} />}
           {event.note && <Note note={event.note} />}
         </Box>,
       }))} /> : <Text tone="muted">{ui("tasks.emptyPage")}</Text>)}
@@ -168,15 +168,15 @@ function History({ row, link, store }: Props) {
 
 // Plain work's result as it came back: the text itself first, then who wrote and who read it, and what actually ran.
 // A part's reply names the request it goes back to; only that request's whole result is read.
-function Result({ result, store, link }: { result: BoardResult; store: Store; link: Link }) {
+function Result({ result, row, store, link }: Props & { result: BoardResult }) {
+  const reply = row.task?.answers && !row.task.repository;
+  const title = row.task?.repository ? "tasks.submission" : reply ? "tasks.reply" : "tasks.result";
   const writer = store.read().rows.get("session/" + result.writer)?.evidence.ran;
   const reader = result.reader;
   return <Box edge="top" layout="stack" region="task-result">
-    <Text tone="strong">{ui(result.answers ? "tasks.reply" : "tasks.result")}{result.verdict && <> · {say(result.verdict)}</>}</Text>
+    <Text tone="strong">{ui(title)}{result.verdict && <> · {say(result.verdict)}</>}</Text>
     <Paragraph lines>{result.text}</Paragraph>
     <Facts items={[
-      [ui("tasks.repliesTo"), result.answers && <Button variant="ghost" onClick={() => link(result.answers!)}>
-        {store.read().rows.get(result.answers)?.text ?? result.answers}</Button>],
       [ui("tasks.changes"), result.changes > 0 && result.changes],
       [ui("tasks.writer"), <Session id={result.writer} link={link} />],
       [ui("actual"), writer ? [writer.provider, writer.model ?? ui("views.unreported")].join(" · ") : ui("views.unreported")],
@@ -187,7 +187,7 @@ function Result({ result, store, link }: { result: BoardResult; store: Store; li
       [ui("views.review.family"), reader?.family],
     ]} />
     {result.reading && <Text tone="wait">{ui("tasks.reading")}</Text>}
-    {result.answers && <Text tone="muted">{ui("tasks.readWithRequest")}</Text>}
+    {reply && <Text tone="muted">{ui("tasks.readWithRequest")}</Text>}
     {reader?.fallback && <Text tone="muted">{ui("views.review.fallback")}</Text>}
     {result.findings && <><Text tone="strong">{ui("views.review.findings")}</Text>
       <Paragraph lines>{result.findings}</Paragraph></>}
@@ -197,13 +197,16 @@ function Result({ result, store, link }: { result: BoardResult; store: Store; li
 export function Delivery({ row, link, store }: Props) {
   const task = row.task!;
   return <>
+    {task.answers && <Button variant="ghost" onClick={() => link(task.answers!)}>
+      {ui("tasks.repliesTo")} · {store.read().rows.get(task.answers)?.text ?? task.answers}
+    </Button>}
     {task.previous && <Fold summary={<>
       <Text tone="warning">{ui("tasks.replaced")}</Text><Text>{task.previous.tree}</Text>
     </>}><Candidate pin={task.previous} /></Fold>}
     {task.fix && <Fix fix={task.fix} link={link} />}
     {task.pin && <Candidate pin={task.pin} />}
     {task.outcome && <Text tone="strong">{say(task.outcome)}</Text>}
-    {task.result && <Result result={task.result} store={store} link={link} />}
+    {task.result && <Result result={task.result} row={row} store={store} link={link} />}
     {task.hold && <Text tone="wait">{say(task.hold)}</Text>}
     {task.requirements?.map((check, index) => <Check key={index} check={check} link={link} />)}
     {task.landings?.map((landing, index) => <Landing key={index} landing={landing} />)}

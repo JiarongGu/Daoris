@@ -96,21 +96,21 @@ the agent. Work checks the same schema on the bus. Broadcast the request with a 
 a fresh key per operation and the JSON object as the body. Retry with the same key.
 `act.done@1` carries the resulting task or list as JSON in the reply text.
 `runtime.refused@1` gives the reason. Work checks the repository named by the request
-or the task against the session's stamped `place`; plain work, with no repository to name, is reachable from a session
-only through its own claim. The window can reach every board.
+or the task against the session's stamped `place`. A session can act on its own ordinary task.
+A lead with a steering tool can direct work it assigned across projects. The window can reach every board.
 
 | Door | Arguments | Result |
 |---|---|---|
 | `act.requirements@1` | `repository`, `folder`, `branch` | Preview the committed destination head and Delivery's checks at that head for the person. |
 | `act.open@1` | A registered `repository`, `title`, `brief`, `role` and optional `workspace`; an optional `folder` or `branch` must equal the registration's folder or main line | A ready task, its folder and source branch the registration's, and its workspace the one given or else the registration's. An unregistered repository is refused with words that say to register it; a folder or branch that differs is refused naming the registration. Its id is the opening request's sequence as text. Equal titles are independent. |
 | `act.retrospective@1` | `repository`, `title`, `role` and either a settled `task` or an interval and checkout [as below](#running-a-retrospective) | A read-only task already in `staffing`. Its `retrospective` field is the source query. |
-| `act.board@1` | `repository` | That repository's trees as one list. Each task gives its `parent`, `children`, predecessor `after`, outstanding `waitingFor`, status, holder, notes, candidate `commit`, `requirements`, `landings` and `delivery` outcome. |
+| `act.board@1` | `repository` | The lines working in that repository, including assignments received from elsewhere. Each task gives its `parent`, `part`, `children`, predecessor `after`, outstanding `waitingFor`, status, holder, notes, candidate `commit`, `requirements`, `landings` and `delivery` outcome. |
 | `act.claim@1` | `task` id | Starts the task's role in its copy. The new session holds the task. Claim a task in `readyToLand` or `person` again to revise or resubmit it. |
 | `act.land@1` | `task` id | A person may resubmit the checked tip of a held `readyToLand` copy to Delivery, which lands it once ready even with `autoLand` false. Work checks the revision displayed by the window and starts a fresh claim. |
 | `act.status@1` | `task` and optional `status` | Read the task, or report `working` or `abandoned`. Sessions report on their own live claim. Abandonment is final for the holder. The person can also abandon a ready or waiting task without a holder. |
 | `act.note@1` | `task` and `text` | Append the words verbatim. Configuration's [service identities](../../src/Daoris.Configuration/Services.cs) identify the author from the kernel's sender stamp. |
-| `act.split@1` | `task`, nonempty `children` array of objects with `title`, `brief`, `role` and optional `tasks` to wait for, optional `ordered` boolean | Create the children together and return them in input order. Claim each separately. |
-| `act.wait@1` | `task` and optional nonempty array `tasks` of ids | Wait for the named tasks on the same board or, by default, all current direct children. Return the task immediately. Plain work cannot wait. |
+| `act.split@1` | `task`, nonempty `children` with `title`, `brief`, `role` and optional `workspace` or `repository`. On the same line, optional `tasks` and `ordered` | Open children together in input order. Start delegated colleagues automatically. Claim same-line branches separately. |
+| `act.wait@1` | `task` and optional nonempty array `tasks` of ids | Wait for the named tasks on the same board or, by default, direct children on this line. Return the task immediately. Plain work cannot wait. |
 | `act.pause@1` | `task` and optional `subtree` boolean | Stop the work and hold it against new claims and edits. |
 | `act.resume@1` | `task` and optional `subtree` boolean | Lift the pause and start fresh sessions for interrupted writers whose tasks are ready. |
 | `act.stop@1` | `task` and optional `subtree` boolean | Request a stop for each selected writer and cancel pending starts, checks and landings. Release any pause. Return the affected tasks. |
@@ -215,7 +215,8 @@ holder runner, panel and review policy have no remaining job here.
 ### Splits, waits and steering
 
 Split or wait on an unpaused ready or working task that is not being stopped. Sessions can do so only on their own claim.
-A project's task splits as follows; plain work delegates, below.
+On a repository task, children without an explicit workspace or repository share the same line.
+Other assignments go to a colleague as described below.
 Each child gets the parent's repository, workspace and main checkout. Its source line
 is the parent's copy branch at split time, or the parent's source branch if it has no
 copy yet. Copies resolves that branch at first staffing. Commit work the child needs
@@ -231,14 +232,12 @@ would close a cycle through an ordered sibling is refused. A child can also name
 tasks on the board when splitting. Include the parent's obligation to finish its children
 in the cycle check. Refuse the entire split if any proposed dependency leads back to the parent.
 
-Plain work (no repository) delegates instead (note 58). Each child is a part for a role at a workspace the sender's setting
-names in `delegates`, the sender's own workspace when left out. A part gets only its own brief, its own room and an
-automatic start at once; `ordered` and a part's `tasks` are refused, and the lead waits for every part. Plain work
-cannot `wait`: its split already waits for its parts, and another request is not its to wait on. A turn that handed parts
-out ends as a yield, never a draft. A part's `hand_back` is its reply, unread on its own. Every other way a part ends
-comes back to the lead as `abandoned` with its reason: a failed or unready session, a start or room Work's staffing
-could not get twice for the same reason, a stop. The room goes back first when it had one. The last part back wakes the
-lead with each reply, its role, workspace and session. A lead that closed starts again in its room.
+A [delegation](63-across.md) sends a colleague a brief under the receiving project's settings.
+The target combines role, workspace and optional repository as described in [configuration](39-configuration.md).
+It starts automatically. The lead waits for its assignments and can yield the seat while they run.
+An ordinary reply goes back to the lead and is checked with the whole result. A repository assignment keeps
+its own copy, checks and landing requirements. Its outcome goes back to the same lead. A failure or stop
+also has to release the wait. The last return lets the lead continue with the evidence from each colleague.
 Work sends a live holder the replies to its assignments with `delivery=next`. A direct change
 can also reach a running turn. Work matches the message to its offer by operation key, then
 the driver's receipt or the next turn's input by entry number. A close before delivery yields
@@ -253,7 +252,7 @@ Changing the lead's request instead affects every part. A stop of a lead that
 yielded, still waiting or woken while paused, ends it at once and gives its room back.
 
 A hand-off moves the work on, or the split is refused (`unmoved`), opening nothing, and the refusal says what to do
-instead. A request is its current words to a role at a workspace. After a redirect this is the
+instead. A request is its current words to a role in a workspace and optional repository. After a redirect this is the
 latest direction. The same request twice in one
 list also refuses the whole list. Nothing judges two wordings alike. A part cannot
 hand the words it was given, or the words of any task up its chain, to a role at a place up that chain: it would only
@@ -273,7 +272,8 @@ the board cannot create another wake.
 
 The person can pause, resume, stop or redirect. The [holder of an ancestor](62-correction.md)
 can use whichever of these tools its role permits. Each selects one task unless `subtree: true`
-includes its current descendants. Skip tasks already settled or returning. The window sends the
+includes its current descendants on the same line. A lead can steer a delegated part directly.
+Skip tasks already settled or returning. The window sends the
 previewed task's latest subtree sequence as the `tree` attribute. Check it on Work's single reader
 before committing the batch. A competing steer based on the same picture gets a refusal. Home
 credits the caller on the steering notes. Work sends [`session.stop@1`](41-runtime.md#the-persons-verbs)
@@ -761,7 +761,7 @@ board alone loses earlier checks on the next candidate. Home reads those changes
 Give the caller Work's `retrospective` door. Choose a role with `record`, `status` and
 `hand_back` that can commit a documents change when staffed as a writer. For example,
 `{"repository":"garden","task":"17","role":"editor","title":"Document the calendar fix"}`
-uses the root task's main checkout, workspace and source line. The named task must be
+uses the main checkout, workspace and source branch of the head of that line. The named task must be
 settled, including the return of any copy. A child may have started from a branch that has
 since been retired. For a period, replace `task` with both `from` and `until`, the main
 `folder` and source `branch`, and optionally `workspace`. A session must use a destination

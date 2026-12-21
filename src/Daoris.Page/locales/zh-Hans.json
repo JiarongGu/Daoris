@@ -268,6 +268,7 @@
   "views.record.revise": "已交回修订",
   "views.record.done": "已完成",
   "tasks.reply": "答复",
+  "tasks.submission": "提交说明",
   "tasks.repliesTo": "交回给",
   "tasks.readWithRequest": "核对者会把这份答复和原请求的最终结果一起核对。",
   "views.task.reply": "答复",
