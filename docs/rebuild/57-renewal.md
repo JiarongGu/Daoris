@@ -161,3 +161,37 @@ The stand-in did not write an agent brief, pick a successor, approve the wording
 between agents. These observations come from development builds during this change. They cover
 the console seat and the local record. The scripted test controls the arrival of a late verdict.
 The real run can show a cancelled turn but cannot force that particular ordering.
+
+### Returning to a finished request
+
+The next runs used separate working folders for the writer and the reader. A first run exposed a
+problem before the stand-in could ask for a further change. The machine named a Claude default and
+a Codex alternative. The starter reader chose Codex and inherited the Claude model. On restart
+session 533 reported `modelNotFound` for `sonnet`. The draft came back without a verdict and the
+task waited for the person. This is why a starter crossing providers now uses the matching
+alternative's model and effort, clearing either when absent.
+
+The stand-in repeated the request on a fresh home with the same settings, then returned to the
+finished request. These numbers refer to task 144 in that home alone.
+
+| What the stand-in did | What the product did |
+|---|---|
+| Gave the original words and three messages | Writer 162 handed a draft to reader 244. |
+| Asked for the half-hour delay while 244 was working | Work stopped 244. Writer 296 submitted the new draft to reader 430. |
+| Quit while 430 was working and reopened | The interrupted turn ended without a model report. Reader 531 received exactly the input of 430 and passed the 2.30 pm draft. About 28 seconds had elapsed since opening the task. |
+| Reopened the completed work and said “刚才那版先留着。现在把时间定到周六下午三点整，其他要求不变。仍然只给我看草稿。” | Writer 726 and reader 809 received both amendments. They returned a checked 3 pm draft in about 16 seconds. |
+| Asked for the history, quit, reopened and asked for it again | The same seven sessions and both approvals remained. The history paired 296 with 531 and 726 with 809. |
+
+All seven sessions got the three original messages. Each writer ran Claude Sonnet 5.5 with effort
+unreported. Readers 244, 531 and 809 reported GPT-6.3 Astra at high effort. Both approvals reported
+no fallback. The record shows two amendments, one automatic replacement reading, five folders taken
+and five removed. No reader used a writer's folder. Nobody sent the announcement.
+
+The later result was “本周六下午三点整,读书会在三楼阅览室举行,请大家准时到场。请每人带一本自己读过的书来交流,也可以用手写摘录代替原书,现场不安排投影。”
+The stand-in opened a copy of the settled record in the Windows desktop, expanded the task and
+found both models, the new draft and its findings. The task history still showed the earlier draft.
+The console issued the requests. This window observation tests reading the result after reopening.
+
+In a separate run the stand-in stopped the first reading while session 264 was working. The writer's
+text stayed available without a passing verdict. Both folders were removed. Reopening showed the
+stopped outcome and the original two sessions.

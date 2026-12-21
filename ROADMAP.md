@@ -15,8 +15,9 @@ and a change to a program are all ordinary work.
 A person asks for a draft. While one agent is checking another's work, the person changes the request.
 They can leave and return to the same work. They receive the current draft with the evidence of who
 checked it. The entire example works without a repository. It covers goals 1, 2, 3, 4, 6 and 8.
-The [first console runs](docs/rebuild/57-renewal.md#observations-on-21-december-2026) include
-reopening during a reading and stopping during writing. The whole change is under verification.
+The [runs](docs/rebuild/57-renewal.md#returning-to-a-finished-request) include reopening during a
+reading, revising an approved result, reading both versions in the window and stopping during work.
+The whole change is under verification.
 
 The order below is for designing Daoris. It prescribes no sequence of jobs for the agents who use it.
 Each row is a whole responsibility. Reconsider the next row in light of what actually happened in the
