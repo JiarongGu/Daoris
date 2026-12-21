@@ -323,6 +323,14 @@ public sealed class LimitTests
         var answer = seq;
         Fold(new SessionFact.TurnEnded("work", 1, 1, new(1, "p", null, "m", null), "yielded"));
         Assert.Equal(answer, table.ProbeAnswer(table.Sessions["waiting"])?.Sequence);
+
+        // The older answer cannot override a more recent limit while a waiter was busy.
+        Fold(new SessionFact.Became("waiting", SessionState.WaitingOnPerson));
+        Fold(new SessionFact.TurnEnded("work", 1, 2, null, "limited") { LimitedAt = DateTimeOffset.UnixEpoch.AddMinutes(10) });
+        var waiting = table.Sessions["waiting"];
+        var wake = Machine.On(waiting, null, new Input.Reset(1, waiting.Turn, "continue"));
+        var step = table.Reset(waiting, wake, DateTimeOffset.UnixEpoch.AddMinutes(15));
+        Assert.Equal(seq, Assert.IsType<SessionFact.Waiting>(Assert.Single(step.Written)).Re);
     }
 
     [Fact]
@@ -550,8 +558,8 @@ public sealed class LimitTests
         .Replace("\"roles\": {", $$""" "roles": { "builder": { "onLimit": {{steps}} {{(next is null ? "" : $", \"cast\": {{ \"next\": {next} }}")}} },""")
         .Replace("{ \"name\": \"spare\", \"env\": { \"WORK_HOME\": \"/spare\" } }", OnlyDay);
 
-    [Fact]
-    public async Task A_new_start_on_a_known_spent_account_waits_without_a_run_and_its_wake_runs_the_brief_once()
+    [Theory, ClassData(typeof(Both))]
+    public async Task A_new_start_on_a_known_spent_account_waits_without_a_run_and_its_wake_runs_the_brief_once(bool message)
     {
         await using var rig = await Rig.Open(OnLimit("""["account", "wait"]"""), drivers: builder);
         var id = await rig.Running();
@@ -567,10 +575,17 @@ public sealed class LimitTests
         await rig.Until(Rig.Became(other, SessionState.WaitingOnPerson));
         // The person may change the plan before this session has ever had a run.
         await Change(rig, other, "wait");
-        rig.Clock.Now = reset.AddSeconds(5);
+        if (message) await rig.Call(Say, other, "one more thing");
+        else rig.Clock.Now = reset.AddSeconds(5);
         await rig.Ran(other, 1);
         Assert.Equal(2, builder.Starts.Count);
         Assert.Equal(("day", "other work"), (builder.Starts.Last().Cast.Account, builder.Turns.Last().Input.Text));
+        if (message)
+        {
+            builder.Current.End("yielded");
+            await rig.Ran(other, 2);
+            Assert.Equal("one more thing", builder.Turns.Last().Input.Text);
+        }
         Assert.Single(rig.Record(), Rig.Written(RunOpened, other).Invoke);
     }
 
@@ -589,6 +604,49 @@ public sealed class LimitTests
         Assert.Equal(CarriedOut, (await rig.Call(Resume, other)).Reply?.Message.Kind);
         await rig.Ran(other, 1);
         Assert.Equal("other work", builder.Turns.Last().Input.Text);
+    }
+
+    [Fact]
+    public async Task A_message_that_reopens_a_parked_session_is_itself_a_wake_even_if_the_account_is_spent()
+    {
+        await using var first = await Rig.Open(OnLimit("""["wait"]"""), drivers: builder);
+        var id = await first.Running();
+        builder.Current.End("yielded");
+        await Park(first, id);
+        await using var rig = await first.Restart();
+        var other = await rig.Running("other");
+        Limit(builder, rig.Clock.Now.AddHours(1));
+        await Decision(rig, other, Waiting);
+        await rig.Call(Say, id, "ready");
+        var wake = (await rig.Until(m => m.Message.Subject == id && (m.Message.Kind == Waiting
+            || m.Message.Kind == TurnRan && Rig.Body(m)["turn"]!.GetValue<int>() == 2)))[^1];
+        Assert.Equal(TurnRan, wake.Message.Kind);
+        Assert.Equal("ready", builder.Turns.Last().Input.Text);
+    }
+
+    [Fact]
+    public async Task A_new_start_waits_for_the_earliest_reset_its_role_can_use()
+    {
+        var settings = OnLimit("""["agent", "wait"]""", """[{ "provider": "second" }]""");
+        await using var rig = await Rig.Open(settings, null, builder, reviewer);
+        var early = rig.Clock.Now.AddMinutes(10);
+        var (reader, _) = await rig.Start("review", role: "reviewer");
+        await rig.Ran(reader, 1);
+        Limit(reviewer, early);
+        await Decision(rig, reader, Waiting);
+        await rig.Call(Stop, reader);
+        var id = await rig.Running();
+        Limit(builder, early.AddHours(1));
+        await Decision(rig, id, Waiting);
+        await rig.Call(Stop, id);
+        var (other, _) = await rig.Start("other work");
+        var due = early.AddSeconds(5);
+        var wait = Rig.Body(await Decision(rig, other, Waiting));
+        Assert.Equal(due, wait["next"]!.GetValue<DateTimeOffset>());
+        rig.Clock.Now = due;
+        await rig.Ran(other, 1);
+        Assert.Single(builder.Starts);
+        Assert.Equal(("night", "other work"), (reviewer.Starts.Last().Cast.Account, reviewer.Turns.Last().Input.Text));
     }
 
     [Theory]

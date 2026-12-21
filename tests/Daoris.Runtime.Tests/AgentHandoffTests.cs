@@ -184,6 +184,26 @@ public sealed class AgentHandoffTests
     }
 
     [Fact]
+    public void A_replacement_remembers_every_writer_including_a_limit_move_after_the_handover()
+    {
+        var table = new SessionTable(StringComparer.Ordinal);
+        var seq = 0;
+        void Fold(SessionFact fact) => table = table.Fold(fact, ++seq);
+        Cast from = new("a"), next = new("b"), spare = new("c");
+        void Run(int n, Cast cast) => Fold(new SessionFact.RunOpened("s", n, cast, null, Opening.Cold, Seeding.Native, [], 100, 0));
+        Fold(new SessionFact.Requested("s", "builder", new(), "/work", "build", null));
+        Run(1, from);
+        Fold(new SessionFact.Moved("s", from, next, LimitStep.Agent, false, []) { ByAgent = true });
+        Fold(new SessionFact.Entered("s", new(1, Entry.Continue, "half done")));
+        Run(2, next);
+        Fold(new SessionFact.Moved("s", next, spare, LimitStep.Agent, false, []));
+        Run(3, spare);
+        Fold(new SessionFact.Requested("replacement", "builder", new(), "/work", "build", null) { Previous = "s" });
+        var worked = HandOffs.Worked(table.Sessions["replacement"], next, _ => null);
+        Assert.True(worked.SetEquals([("a", null), ("b", null), ("c", null)]));
+    }
+
+    [Fact]
     public void Cast_used_is_provider_and_model_whatever_the_account()
     {
         Cast a = new("scripted", "m", "day"), b = new("scripted", "m", "spare"), c = new("second", "m");
