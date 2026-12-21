@@ -337,15 +337,19 @@ test("main advancing during a run changes the selection even on the same fast-fo
   assert.equal(runWithReceipt(tree, () => result(false)).ok, false);
 });
 
-test("--all has its own base and cannot exchange receipts with a change-based run", () => {
+test("a full run covers the ordinary selection and the fast-forward, never the other way round", () => {
   const { main, tree } = scratch();
   commit(tree, "tools/land.ts", "change", "tool" + trailer);
   made(tree);
   assert.equal(runWithReceipt(tree, () => result(false), { all: true }).ok, false);
   runWithReceipt(tree, () => result(true), { all: true });
-  assert.equal(JSON.parse(readFileSync(receiptFile(tree, treeOf(tree)), "utf8")).base, "all");
-  assert.match(land("rw/x", { main, checks: red }).message, /checks are red/);
-  assert.equal(runWithReceipt(tree, () => result(false)).ok, false);
+  const fail = () => result(false);
+  assert.ok(runWithReceipt(tree, fail, { all: true }).ok);
+  assert.ok(runWithReceipt(tree, fail).ok);
+  assert.equal(runWithReceipt(tree, fail, { all: true, recheck: true }).ok, false);
+  const landed = land("rw/x", { main, checks: red });
+  assert.ok(landed.ok, landed.message);
+  assert.match(landed.message, /reused the receipt/);
 });
 
 test("a green receipt on a fast-forward tree is reused: the checks do not run, and the message says when it was made", () => {
