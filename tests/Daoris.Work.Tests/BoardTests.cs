@@ -31,6 +31,7 @@ public sealed class BoardTests : IAsyncLifetime
         internal bool RollBackTake;
         internal bool FaultReturn;
         internal long? LateReply;
+        internal readonly TaskCompletionSource<string> FirstSettlement = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public override bool IsTransient(Exception failure) => failure is Busy || base.IsTransient(failure);
         public override void Commit(Changes changes)
         {
@@ -45,6 +46,9 @@ public sealed class BoardTests : IAsyncLifetime
                 throw new Busy();
             }
             base.Commit(changes);
+            foreach (var row in changes.Messages)
+                if (row.Message.Kind is "task.status@1" or "task.released@1" or "task.returned@1")
+                    FirstSettlement.TrySetResult(row.Message.Subject);
             if (changes.Decisions.Any(d => d.Outcome == "late")) LateReply = changes.Messages.First().Message.Re;
         }
     }
@@ -2206,15 +2210,11 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Equal(JsonValueKind.Null, draft.GetProperty("verdict").ValueKind);
     }
 
-    // Work folds a reading after the room goes back; the status follows within a few of its turns.
+    // The room's return can be answered before Work publishes the task's new status.
     async Task<JsonElement> Settles(string task, string status)
     {
+        Assert.Equal(task, await store.FirstSettlement.Task.WaitAsync(until));
         var held = await Ask("status", new { task });
-        for (var i = 0; held.GetProperty("status").GetString() != status && i < 100; i++)
-        {
-            await Task.Delay(10);
-            held = await Ask("status", new { task });
-        }
         Assert.Equal(status, held.GetProperty("status").GetString());
         return held;
     }
