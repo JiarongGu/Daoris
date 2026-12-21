@@ -1141,6 +1141,8 @@ public sealed class BoardTests : IAsyncLifetime
         const string text = "只问雨天场";
         await Ask("redirect", new { task = ids[0], text }, from: lead);
         Assert.Equal(text, (await Command(Say, "d1")).Body);
+        var rain = new { task, children = new[] { new { title = "新安排", brief = text, role = "events", workspace = "camp" } } };
+        await Ask("split", rain, from: lead, refused: true);
         var note = (await Ask("status", new { task = ids[0] })).GetProperty("notes")[0];
         Assert.Equal(("session:lead", "redirect"), (note.GetProperty("author").GetString(), note.GetProperty("action").GetString()));
         await Ask("stop", new { task = ids[1] }, from: lead);
@@ -1155,8 +1157,11 @@ public sealed class BoardTests : IAsyncLifetime
         await PartBack("rain", "雨天去石洞。");
         var final = await Begin(await Take(runtime, Start), "lead2");
         Assert.Contains("雨天去石洞", final);
-        Assert.Contains(text, final);
+        Assert.Contains(text + " — session:lead", final);
         Assert.DoesNotContain("鹭岛", final);
+        await using var next = await Lead("lead2", "camp/events");
+        await Ask("split", rain, from: next, refused: true);
+        await Ask("split", new { task, children = new[] { Delegations[0] } }, from: next);
     }
 
     [Fact]
@@ -2996,10 +3001,10 @@ public sealed class BoardTests : IAsyncLifetime
         await ReturnRoom();
     }
 
-    async Task Receive(Read call)
+    async Task Receive(Read call, int entry = 5)
     {
         var message = call.Message.Message;
-        await runtime.SendAdmittedAsync(new SessionFact.Entered(message.Subject, new(5, Entry.Message, message.Body,
+        await runtime.SendAdmittedAsync(new SessionFact.Entered(message.Subject, new(entry, Entry.Message, message.Body,
             From: "service:work") { OperationId = message.Key }).ToMessage());
         await Answer(runtime, call, new(CarriedOut, message.Subject));
     }
@@ -3061,8 +3066,13 @@ public sealed class BoardTests : IAsyncLifetime
         await Delegate("d2");
         await PartBack("d1", "17:45 蓝鲸厅集合，19:50 散场。");
         await PartBack("d2", "20:05 连廊西口，云雀号。");
-        Assert.Equal(Say, Assert.Single(await Carried(1)).Kind);
+        await Receive(await Take(runtime, Say));
+        // The driver takes a newer direction live while the replies still await their turn.
+        await Ask("redirect", new { task, text = Change }, seat: "desktop");
+        await Receive(await Take(runtime, Say), 6);
+        await runtime.SendAdmittedAsync(new SessionFact.Taken("lead", 6).ToMessage());
         await runtime.SendAdmittedAsync(new SessionFact.Closed("lead", "我已派工，在等回复。").ToMessage());
+        Assert.Equal("staffing", (await Ask("status", new { task })).GetProperty("status").GetString());
         var again = await Begin(await Take(runtime, Start), "lead2");
         Assert.Contains("17:45 蓝鲸厅集合", again);
         Assert.Contains("20:05 连廊西口", again);

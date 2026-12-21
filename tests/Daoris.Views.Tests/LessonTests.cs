@@ -48,6 +48,11 @@ public sealed class LessonTests
         Assert.Equal(("13", "12"), (lessons[1].ReplacedBy, lessons[0].Replaces));
         var other = views.Open(new("home")).Rows.Single(r => r.Id == "task/b").Task!.Lessons;
         Assert.Equal("views.lesson.role", other.Single(l => l.Id == "11").Audience.Key);
+
+        fold(Learned(Lesson("14", "b", "A useful convention", "Our experience", author: "session:42")));
+        fold(Learned(Lesson("15", "b", "The deadline", "From the request", author: "session:42") with { PersonSaid = true }));
+        var shared = views.Open(new("home")).Rows.Single(r => r.Id == "task/a").Task!.Lessons;
+        Assert.Equal(["views.lesson.quoted", "views.lesson.shared"], shared.Take(2).Select(l => l.Audience.Key));
     }
 
     [Fact]
