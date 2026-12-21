@@ -187,6 +187,49 @@ public sealed partial class LifetimeTests
         Assert.All(alpha.Starts, w => Assert.NotEqual(w.Folder, reader.Folder));
     }
 
+    [Fact]
+    public async Task Reopening_mid_handover_keeps_the_recipient_and_the_note_without_repeating_the_first_agents_work()
+    {
+        const string Note = "Use the meeting phrase 海棠雀鸣. The leader is already confirmed.";
+        var settings = home.Path / Scope.Machine.File(grants: false);
+        await files.WriteWholeAsync(settings, Encoding.UTF8.GetBytes("""
+            { "version": 1,
+              "doors": { "hand_over": { "kind": "act.hand_over@1", "is": "tool" } },
+              "roles": { "writer": { "doors": { "hand_over": "allow" } } },
+              "defaults": { "cast": { "provider": "alpha", "next": [ { "provider": "beta" }, { "provider": "alpha" } ] } } }
+            """));
+        var writing = new TaskCompletionSource();
+        alpha = new("alpha", handsBack: false, model: "alpha-model") { Tools = [("hand_over", new { text = Note })] };
+        beta = new("beta", writing.Task, model: "beta-model");
+        host = new(home, files, programs, load, [alpha, beta], policy, new(FakeClock.Lease, FakeClock.Lease, FakeClock.Lease), clock, FakeClock.Retry)
+            { Handed = new(new Dictionary<string, string> { ["PATH"] = "/tools", ["USERPROFILE"] = "/profile" }), OpenStore = path => new Record(this, path) };
+        var window = await Open();
+        var opened = await Press(window, "home", "open", new { brief = "Write a birdwatching invitation with a meeting phrase." });
+        Assert.Null(opened.Refusal);
+        await Until(window, () => beta.Turns.Count == 1);
+        Assert.Contains(Note, beta.Turns.Single().Input.Text);
+        await Quit();
+
+        window = await Open();
+        await Until(window, () => alpha.Turns.Count > 1 || beta.Turns.Count > 1);
+        Assert.Single(alpha.Turns);
+        Assert.Contains(Note, beta.Turns.Last().Input.Text);
+        Assert.Equal(beta.Starts.First().Folder, beta.Starts.Last().Folder);
+        Assert.DoesNotContain(Session.HandOver, beta.Starts.Last().Doors.Keys);
+
+        // The role changes before another restart. Only the current role can select a model.
+        await Quit();
+        await files.WriteWholeAsync(settings, Encoding.UTF8.GetBytes("""
+            { "version": 1, "defaults": { "cast": { "provider": "alpha" } } }
+            """));
+        alpha.Tools = [];
+        alpha.BeforeTurn = writing.Task;
+        window = await Open();
+        await Until(window, () => alpha.Turns.Count > 1 || beta.Turns.Count > 2);
+        Assert.Equal(2, alpha.Turns.Count);
+        Assert.Contains(Note, alpha.Turns.Last().Input.Text);
+    }
+
     // Each driver step is followed by a fact the window shows, so a predicate on the drivers is read at each change.
     Task Until(HostWindow window, Func<bool> seen) => Observe(window, rows => seen() ? rows : null);
 }

@@ -2434,6 +2434,91 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Equal(("ready", "stopped"), (stopped.GetProperty("status").GetString(), stopped.GetProperty("delivery").GetString()));
     }
 
+    // A project's writer that Runtime ended at restart: Work starts the next one itself in the same checkout, never a new take.
+    async Task<string> Lost(string task, string session, string lease)
+    {
+        await Detach();
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(session, Failed: LeaseEnded).ToMessage());
+        await StartWork(bus.Attach(work.Consumer));
+        var start = await StartIn(lease, later: true);
+        var m = start.Message.Message;
+        Assert.Equal(lease, (m.Attrs["lease"] as Value.Text)?.V);
+        Assert.Equal(session, (m.Attrs["previous"] as Value.Text)?.V);
+        Assert.Equal(("staffing", null), Held(await Ask("status", new { task })));
+        var next = $"s-{start.Message.Seq}";
+        await runtime.SendAdmittedAsync(new SessionFact.Requested(next, "maker", new(), $"/agent-home/copies/{lease}", m.Body, null)
+            { Lease = lease }.ToMessage());
+        await Answer(runtime, start, new(Started, next) { Attrs = Attrs.None.With("session", next) });
+        return next;
+    }
+
+    [Fact]
+    public async Task A_project_writer_lost_to_a_restart_goes_on_in_the_same_checkout_and_its_submission_is_still_checked()
+    {
+        var task = await Open();
+        var first = await Staff(task, "one");
+        var next = await Lost(task, first, "one");
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(next, "Added average.").ToMessage());
+        await Unheld(task, "checking");
+        await Pass(task);
+        await Returned("one");
+        await Unheld(task, "done");
+        Assert.Equal(1, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == CopiesService.Take));
+    }
+
+    // The same loss twice is enough: a third waits on the person, saying where the work is, and nothing starts again.
+    [Fact]
+    public async Task A_project_writer_lost_a_third_time_waits_for_the_person_with_its_commits_in_the_checkout()
+    {
+        var task = await Open();
+        var id = await Staff(task, "one");
+        for (var i = 0; i < 2; i++) id = await Lost(task, id, "one");
+        await Detach();
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(id, Failed: LeaseEnded).ToMessage());
+        await StartWork(bus.Attach(work.Consumer));
+        await Unheld(task, "ready");
+        var note = (await Ask("status", new { task })).GetProperty("notes")[0].GetProperty("text").GetString();
+        Assert.Contains("restart", note);
+        Assert.Contains("checkout", note);
+        clock.Now += FakeClock.Retry * 4;
+        await Ask("status", new { task });
+        Assert.Equal(3, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
+    }
+
+    // A stop the person gave before Daoris quit still holds after it: the lost writer is not started again.
+    [Fact]
+    public async Task A_project_writer_stopped_before_a_restart_stays_stopped_after_it()
+    {
+        var task = await Open();
+        var id = await Staff(task, "one");
+        await Ask("stop", new { task }, seat: "desktop");
+        await Detach();
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(id, Failed: LeaseEnded).ToMessage());
+        await StartWork(bus.Attach(work.Consumer));
+        await Unheld(task, "ready");
+        clock.Now += FakeClock.Retry * 4;
+        await Ask("status", new { task });
+        Assert.Equal(1, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
+    }
+
+    // A start the person claimed that Runtime refuses twice for the same reason answers the claim with it, instead of
+    // trying again for as long as the claim lasts.
+    [Fact]
+    public async Task A_claimed_start_refused_twice_for_the_same_reason_answers_the_claim_and_is_not_retried()
+    {
+        const string Why = "No cast is ready for the role maker.";
+        var task = await Open();
+        var staffing = Ask("claim", new { task }, refused: true);
+        await HandOff(await Take(copies, CopiesService.Take), "one");
+        await Answer(runtime, await StartIn("one"), new(Refused, task) { Text = Why });
+        await Retry();
+        await Answer(runtime, await Take(runtime, Start), new(Refused, task) { Text = Why });
+        Assert.Contains(Why, (await staffing).GetString());
+        clock.Now += FakeClock.Retry * 4;
+        await Ask("status", new { task });
+        Assert.Equal(2, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
+    }
+
     // A team, from settings alone: the lead's role names whom it may hand parts to and where they work. Nothing below
     // names a team in production; the roles and places are this test's.
     const string Camp = "掌握活动的集合、地点和结束安排。", Valley = "掌握接驳时刻、上客位置和班名。";

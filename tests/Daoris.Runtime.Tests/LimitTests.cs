@@ -126,12 +126,15 @@ public sealed class LimitTests
     {
         await using var rig = await Rig.Open(Accounts, drivers: builder);
         var id = await rig.Running();
-        Limit(builder, rig.Clock.Now.AddMinutes(10));
+        var reset = rig.Clock.Now.AddMinutes(10);
+        Limit(builder, reset);
         var spare = await rig.Ran(id, 2);
-        Limit(builder, rig.Clock.Now.AddHours(1));
+        Limit(builder, reset.AddMinutes(50));
         await Decision(rig, id, Waiting, spare.Seq);
+        await Park(rig, id);
         rig.Store.FailOnce(Moved, new Rig.Recorded.Busy());
-        Assert.True(rig.Service.LifeOf(id)!.Post(new Input.Reset(2, 2, "continue")));
+        // Both accounts are available when the other start competes with the pending move.
+        rig.Clock.Now = reset.AddMinutes(51);
         await rig.Clock.UntilWaiting(rig.Clock.Now + rig.Backoff, Patience.Token);
         await rig.Running("other");
         var chosen = builder.Starts.Last().Cast.Account;
@@ -464,7 +467,7 @@ public sealed class LimitTests
     }
 
     [Fact]
-    public async Task A_wait_only_change_replaces_the_earlier_account_reset_and_new_starts_ignore_spending()
+    public async Task A_wait_only_change_replaces_the_earlier_account_reset_and_a_new_start_waits_for_spent_accounts()
     {
         await using var rig = await Rig.Open(Accounts, drivers: builder);
         var id = await rig.Running();
@@ -475,10 +478,13 @@ public sealed class LimitTests
         Limit(builder, early.AddHours(1));
         var wait = Rig.Body(await Decision(rig, id, Waiting, rig.Record().Single(Rig.Written(Moved, id)).Seq));
         Assert.Equal(early, wait["until"]!.GetValue<DateTimeOffset>());
-        var other = await rig.Running("other");
-        Assert.Equal("day", builder.Starts.Last().Cast.Account);
-        builder.Current.End("yielded");
-        await rig.Until(Rig.Became(other, SessionState.WaitingOnPerson));
+        // Both accounts are known spent: the new start waits for day's reset instead of trying it again.
+        var (other, _) = await rig.Start("other");
+        var held = Rig.Body(await Decision(rig, other, Waiting));
+        Assert.Equal(("day", early), (held["account"]!.ToString(), held["until"]!.GetValue<DateTimeOffset>()));
+        Assert.Equal(2, builder.Starts.Count);
+        Assert.DoesNotContain(rig.Record(), m => Rig.Written(RunOpened, other)(m));
+        Assert.Equal(CarriedOut, (await rig.Call(Stop, other)).Reply?.Message.Kind);
         var due = early.AddSeconds(5);
         await Change(rig, id, "wait");
         var changed = Assert.Single(rig.Store.Commits, c => c.Messages.Any(Rig.Written(LimitChanged, id)));
@@ -498,6 +504,121 @@ public sealed class LimitTests
         Assert.Equal(due, (await rig.Ran(id, 3)).At);
         Assert.Equal(("spare", Entry.Reset), (builder.Starts.Last().Cast.Account, builder.Turns.Last().Input.Kind));
         Assert.Single(rig.Record(), m => Rig.Written(Reset, id)(m) && m.Message.About == Consumer(rig, id) && m.Message.Due == due);
+    }
+
+    [Fact]
+    public async Task A_new_start_skips_the_account_another_session_found_spent_while_one_is_ready()
+    {
+        await using var rig = await Rig.Open(Accounts, drivers: builder);
+        var id = await rig.Running();
+        Limit(builder, rig.Clock.Now.AddHours(1));
+        var moved = Rig.Body(await Decision(rig, id, Moved));
+        Assert.Equal("spare", moved["to"]!["account"]!.ToString());
+        await rig.Ran(id, 2);
+        // The fewest live sessions would pick day; the latest record says day is spent.
+        await rig.Running("other");
+        Assert.Equal("spare", builder.Starts.Last().Cast.Account);
+    }
+
+    [Fact]
+    public async Task A_wake_rewaits_when_another_session_spent_its_account_after_the_wait()
+    {
+        await using var rig = await Rig.Open(OnLimit("""["wait"]"""), drivers: builder);
+        var id = await rig.Running();
+        var original = builder.Current;
+        // Both had started before either reported a limit. A fresh start would already wait.
+        var other = await rig.Running("other");
+        var first = rig.Clock.Now.AddMinutes(30);
+        original.Report(new Report.LimitHit(Resets: first));
+        original.End("limited");
+        await Decision(rig, id, Waiting);
+        var later = first.AddHours(1);
+        Limit(builder, later);
+        await Decision(rig, other, Waiting);
+        var before = rig.Record()[^1].Seq;
+        await Park(rig, id);
+        rig.Clock.Now = first.AddSeconds(5);
+        var next = (await rig.Until(m => m.Message.Subject == id && m.Seq > before && m.Message.Kind is Waiting or Opened))[^1];
+        Assert.Equal(Waiting, next.Message.Kind);
+        Assert.Equal(later, Rig.Body(next)["until"]!.GetValue<DateTimeOffset>());
+        Assert.Equal(2, builder.Turns.Count);
+    }
+
+    const string OnlyDay = "{ \"name\": \"spare\", \"enabled\": false, \"env\": {} }";
+
+    static string OnLimit(string steps, string? next = null) => Accounts
+        .Replace("\"roles\": {", $$""" "roles": { "builder": { "onLimit": {{steps}} {{(next is null ? "" : $", \"cast\": {{ \"next\": {next} }}")}} },""")
+        .Replace("{ \"name\": \"spare\", \"env\": { \"WORK_HOME\": \"/spare\" } }", OnlyDay);
+
+    [Fact]
+    public async Task A_new_start_on_a_known_spent_account_waits_without_a_run_and_its_wake_runs_the_brief_once()
+    {
+        await using var rig = await Rig.Open(OnLimit("""["account", "wait"]"""), drivers: builder);
+        var id = await rig.Running();
+        var reset = rig.Clock.Now.AddMinutes(30);
+        Limit(builder, reset);
+        await Decision(rig, id, Waiting);
+        await rig.Call(Stop, id);
+        var (other, _) = await rig.Start("other work");
+        var held = Rig.Body(await Decision(rig, other, Waiting));
+        Assert.Equal(("day", reset, false), (held["account"]!.ToString(), held["until"]!.GetValue<DateTimeOffset>(), held["probe"]!.GetValue<bool>()));
+        Assert.Single(builder.Starts);
+        Assert.DoesNotContain(rig.Record(), m => Rig.Written(RunOpened, other)(m) || Rig.Written(Moved, other)(m));
+        await rig.Until(Rig.Became(other, SessionState.WaitingOnPerson));
+        // The person may change the plan before this session has ever had a run.
+        await Change(rig, other, "wait");
+        rig.Clock.Now = reset.AddSeconds(5);
+        await rig.Ran(other, 1);
+        Assert.Equal(2, builder.Starts.Count);
+        Assert.Equal(("day", "other work"), (builder.Starts.Last().Cast.Account, builder.Turns.Last().Input.Text));
+        Assert.Single(rig.Record(), Rig.Written(RunOpened, other).Invoke);
+    }
+
+    [Fact]
+    public async Task A_new_start_on_a_known_spent_account_stops_resumably_when_the_role_says_stop()
+    {
+        await using var rig = await Rig.Open(OnLimit("""["account", "stop"]"""), drivers: builder);
+        var id = await rig.Running();
+        Limit(builder, rig.Clock.Now.AddMinutes(30));
+        await rig.Until(Rig.Became(id, SessionState.Stopped));
+        var (other, _) = await rig.Start("other work");
+        await rig.Until(Rig.Became(other, SessionState.Stopped));
+        Assert.Single(builder.Starts);
+        Assert.DoesNotContain(rig.Record(), m => Rig.Written(RunOpened, other)(m) || Rig.Written(Waiting, other)(m));
+        rig.Clock.Now = rig.Clock.Now.AddMinutes(31);
+        Assert.Equal(CarriedOut, (await rig.Call(Resume, other)).Reply?.Message.Kind);
+        await rig.Ran(other, 1);
+        Assert.Equal("other work", builder.Turns.Last().Input.Text);
+    }
+
+    [Theory]
+    [InlineData("night", false)]
+    [InlineData("day", false)]
+    [InlineData("night", true)]
+    public async Task A_new_start_whose_accounts_are_spent_takes_the_next_cast_the_role_allows(string account, bool change)
+    {
+        var steps = change ? """["wait"]""" : """["agent", "wait"]""";
+        var settings = OnLimit(steps, """[{ "provider": "second" }]""").Replace("\"night\"", $"\"{account}\"");
+        await using var rig = await Rig.Open(settings, null, builder, reviewer);
+        var id = await rig.Running();
+        Limit(builder, rig.Clock.Now.AddMinutes(30));
+        await Decision(rig, id, change ? Waiting : Moved);
+        if (!change) await rig.Ran(id, 2);
+        await rig.Call(Stop, id);
+        var (other, _) = await rig.Start("other work");
+        if (change)
+        {
+            await rig.Until(Rig.Became(other, SessionState.WaitingOnPerson));
+            await Change(rig, other, "agent", "wait");
+        }
+        else
+        {
+            var first = (await rig.Until(m => m.Message.Subject == other && m.Message.Kind is RunOpened or Waiting))[^1];
+            Assert.Equal(RunOpened, first.Message.Kind);
+        }
+        await rig.Ran(other, 1);
+        Assert.Single(builder.Starts);
+        Assert.Equal((account, "other work"), (reviewer.Starts.Last().Cast.Account, reviewer.Turns.Last().Input.Text));
     }
 
     [Theory]
@@ -715,6 +836,8 @@ public sealed class LimitTests
         var prior = await rig.Running("prior");
         builder.Current.End("limited");
         await rig.Until(Rig.Became(prior, SessionState.Stopped));
+        // Re-use the same account at its first permitted probe. Before that time a new start avoids it.
+        rig.Clock.Now += TimeSpan.FromMinutes(15);
         var start = rig.Starting("build");
         var id = (await rig.Window.CallAsync(start with { Attrs = start.Attrs.With("onLimit", Value.List("wait")) }).WaitAsync(Patience.Token)).Reply!.Message.Subject;
         await rig.Ran(id, 1);

@@ -147,6 +147,22 @@ public sealed partial class LifetimeTests
     }
 
     [Fact]
+    public void A_console_watch_says_a_session_is_quiet_and_since_when_in_each_language()
+    {
+        var progress = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+        var row = new Row("session/s", "session", 4, new("views.session"), progress, progress, new(4))
+            { Detail = new("views.quiet"), Quiet = progress, Acts = ["stop"] };
+        foreach (var language in new[] { "en", "zh-Hans" })
+        {
+            var catalogue = new Catalogue(language);
+            var printed = new ConsoleLayout(catalogue).Print("change", new WindowChange(1, new(1, [row], [])), null);
+            Assert.Contains(catalogue["views.quiet"], printed);
+            Assert.NotEqual("views.quiet", catalogue["views.quiet"]);
+            Assert.Contains("2026-12-01T09:00:00.0000000+00:00", printed);
+        }
+    }
+
+    [Fact]
     public async Task Console_prints_the_seen_command_with_the_navigation_position_and_manual_mark()
     {
         var (window, _, row) = await InteractiveSession();

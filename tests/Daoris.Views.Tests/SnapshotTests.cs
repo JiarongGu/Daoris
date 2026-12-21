@@ -276,13 +276,15 @@ public sealed class SnapshotTests
 
     internal static (ViewService Views, Action<Message> Fold) Watch(FakeClock? clock = null, History? history = null)
     {
+        // A record's times and the window's clock agree, so no session reads as silent since year one.
+        clock ??= new FakeClock();
         var record = new List<(long Pos, Stored Message)>();
         var views = new ViewService((_, _, through) => record.Where(row => row.Pos <= through), clock);
         views.Watch.CaughtUp(0);
         long pos = 0;
         void Fold(Message message)
         {
-            var stored = new Stored(++pos, null, clock?.Now ?? default, message);
+            var stored = new Stored(++pos, null, clock.Now, message);
             record.Add((pos, stored));
             history?.Apply(stored);
             if (views.Watch.Kinds.Contains(message.Kind))
@@ -612,7 +614,7 @@ public sealed class SnapshotTests
         await using var kernel = Microkernel.Open(store, clock, Host.Wiring.Core.Charter, FakeClock.Retry, FakeClock.Lease);
         await using var runtime = kernel.Attach(kernel.Members[2]);
         await using var window = kernel.Attach(kernel.Members[3]);
-        var views = new ViewService(store.Broadcasts);
+        var views = new ViewService(store.Broadcasts, clock);
         var act = new ActId(1, 1, "same");
         var ask = new Cast("provider", "requested", "low");
         SessionFact[] facts = [
