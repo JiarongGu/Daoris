@@ -46,6 +46,26 @@ public sealed class TaskTests
     }
 
     [Fact]
+    public void Waiting_for_a_colleague_needs_no_reply_from_the_person()
+    {
+        var (views, fold) = SnapshotTests.Watch();
+        fold(Open("lead"));
+        fold(Open("station", "lead"));
+        fold(new SessionFact.Requested("42", "writer", new(), "/work", "notice", null).ToMessage());
+        fold(new("task.claimed@1", "lead") { Body = "42" });
+        fold(new("task.waiting@1", "lead") { Body = """["station"]""" });
+        fold(new SessionFact.Became("42", SessionState.WaitingOnPerson).ToMessage());
+        var waiting = views.Open(new("home")).Rows.Single(r => r.Id == "session/42");
+        Assert.Equal(SessionSection.Active, waiting.Section);
+        Assert.NotEqual("views.state.WaitingOnPerson", waiting.Detail?.Key);
+
+        fold(new("task.woken@1", "lead") { Body = "station" });
+        var awake = views.Paint()!.Upsert.Single(r => r.Id == waiting.Id);
+        Assert.Equal(SessionSection.NeedsYou, awake.Section);
+        Assert.True(awake.Version > waiting.Version);
+    }
+
+    [Fact]
     public void An_answer_in_the_writers_session_is_visible_on_the_task_immediately()
     {
         var (views, fold) = SnapshotTests.Watch();

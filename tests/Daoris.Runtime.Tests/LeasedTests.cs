@@ -50,6 +50,29 @@ public sealed class LeasedTests
         await rig.Start("sibling", folder: "/agent-home/copies-extra");
     }
 
+    [Theory]
+    [InlineData("providerFailed")]
+    [InlineData("overflow")]
+    [InlineData("unconfirmed")]
+    [InlineData("asking")]
+    public void A_wait_after_failure_or_with_an_unsettled_exchange_still_returns_to_work(string cause)
+    {
+        var s = Session.Fold(null, new SessionFact.Requested("w", "writer", new(), "/copies/c", "card", null) { Lease = "c" });
+        s = Session.Fold(s, new SessionFact.Entered("w", new(1, Entry.Brief, "card")));
+        s = Session.Fold(s, new SessionFact.TurnStarted("w", 1, 1, 1));
+        if (cause == "unconfirmed")
+            s = Session.Fold(s, new SessionFact.Entered("w", new(2, Entry.Message, "new name", From: Person), 1));
+        if (cause == "asking")
+            s = s with { Questions = s.Questions.Add(7, new("which name?", DateTimeOffset.MaxValue, "editor", null)) };
+        var reason = cause is "asking" or "unconfirmed" ? "yielded" : cause;
+        s = Session.Fold(s, new SessionFact.TurnEnded("w", 1, 1, new(1, "p", null, null, null), reason));
+        if (cause == "unconfirmed") s = Session.Fold(s, new SessionFact.Unconfirmed("w", 2));
+        s = Session.Fold(s, new SessionFact.Became("w", SessionState.WaitingOnPerson));
+
+        var recovered = Machine.Recover(s, new Dictionary<string, Session>(), boot: 1);
+        Assert.Contains(recovered.Written, f => f is SessionFact.Closed { Failed: LeaseEnded });
+    }
+
     [Fact]
     public async Task A_folder_lease_ends_at_stop_even_for_an_idle_writer()
     {
