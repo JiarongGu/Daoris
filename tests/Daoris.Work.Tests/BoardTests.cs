@@ -407,6 +407,19 @@ public sealed class BoardTests : IAsyncLifetime
 
     static string Id(JsonElement task) => task.GetProperty("id").GetString()!;
 
+    [Fact]
+    public async Task Splitting_an_agents_project_does_not_turn_its_brief_into_the_persons_words()
+    {
+        await using var lead = await Agent("lead");
+        var task = Id(await Ask("open", new { repository = "lib", title = "Repair", brief = "Guess", role = "maker" }, from: lead));
+        var part = (await Ask("split", new { task, children = Parts }, seat: "desktop"))[1];
+        var child = Id(part);
+        var holder = await Staff(child, "used", brief: part.GetProperty("brief").GetString()!);
+        await using var writer = await Agent(holder);
+        await Ask("learn", new { task = child, audience = "project", text = "Guess", why = "Inherited" }, from: writer, refused: true);
+        await Ask("learn", new { task = child, audience = "project", text = "Sum", why = "Requested" }, from: writer);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -676,10 +689,12 @@ public sealed class BoardTests : IAsyncLifetime
     public async Task An_untaken_start_retries_in_the_same_copy_and_delivers_new_directions()
     {
         var task = await Open();
+        var pinned = await Ask("learn", new { task, audience = "project", text = "As assigned", why = "First" }, seat: "desktop");
         await window.DeclareAndJoinAsync("starts", [Start], fromStart: true, until);
         var claim = Claim(task);
         await HandOff(await Take(copies, CopiesService.Take), "one");
         var missed = (await Take(window, Start)).Message.Message;
+        await Ask("learn", new { task, audience = "project", text = "For the next job", why = "Revised", replaces = Id(pinned) }, seat: "desktop");
         await Ask("redirect", new { task, text = "first change" });
         clock.Now = missed.Deadline!.Value;
         var retry = Retry();
@@ -687,6 +702,7 @@ public sealed class BoardTests : IAsyncLifetime
         await retry;
         var start = await StartIn("one", Brief + "\n\n[person]\nfirst change");
         Assert.NotEqual(missed.Key, start.Message.Message.Key);
+        Assert.Equal("As assigned", Assert.Single(Lessons(start)).Text);
         await Ask("redirect", new { task, text = "new direction" });
         await Answer(runtime, start, new(Started, "writer"));
         Assert.Equal(Done, (await claim).Reply?.Message.Kind);
@@ -1108,12 +1124,15 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task A_retrospectives_helper_stays_read_only_on_the_source_after_the_holder_closes()
     {
-        var task = await Open();
+        var task = Id(await Ask("open", new { repository = "lib", title = "Write", brief = Brief, role = "editor" }));
+        await Ask("learn", new { task, audience = "project", text = "Keep dates", why = "Requested" }, seat: "desktop");
+        await Ask("learn", new { task, audience = "role", text = "Draft twice", why = "Practice" }, seat: "desktop");
         await Ask("status", new { task, status = "abandoned" });
         var opened = await Ask("retrospective", new { repository = "lib", task, title = "Review", role = "editor" });
         var brief = opened.GetProperty("brief").GetString()!;
         await HandOff(await Take(copies, CopiesService.Take), "review");
         var start = await StartIn("review", brief, "editor");
+        Assert.Equal("Keep dates", Assert.Single(Lessons(start)).Text);
         const string folder = "/agent-home/copies/review";
         await runtime.SendAdmittedAsync(new SessionFact.Requested("writer", "editor", new(), folder, brief, null)
             { Lease = "review" }.ToMessage());
@@ -2202,7 +2221,7 @@ public sealed class BoardTests : IAsyncLifetime
         var person = await Ask("learn", new { task, audience = "project", text = Sign, why = "人定的。" }, seat: "desktop");
         await Ask("learn", new { task, withdraw = true, replaces = Id(person), why = "多余。" }, from: writer, refused: true);
         await Ask("learn", new { task, withdraw = true, replaces = Id(quoted), why = "不喜欢。" }, from: writer, refused: true);
-        await Ask("learn", new { task, audience = "role", text = Practice, why = "补上要带的东西。", replaces = Id(first) }, from: writer);
+        await Ask("learn", new { task, text = Practice, why = "补上要带的东西。", replaces = Id(first) }, from: writer);
         await Ask("learn", new { task, audience = "role", text = "z", why = "z", replaces = Id(first) }, from: writer, refused: true);
 
         await runtime.SendAdmittedAsync(new SessionFact.Closed("w1", Notice).ToMessage());

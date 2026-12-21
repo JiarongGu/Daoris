@@ -1279,7 +1279,11 @@ for (const lang of ["en", "zh-Hans"]) {
 
   test(lang + " Home follows board order, translates claims and credits notes without translating the work", async () => {
     const by = (name: string) => ({ key: "views.entry.session", args: { name } });
-    const task = { repository: "garden-tools", role: "grower", brief: "Keep {dates} 原样", notes: [
+    const task = { repository: "garden-tools", role: "grower", brief: "Keep {dates} 原样", lessons: [{
+      id: "87", author: by("39"), source: "task/1", state: { key: "views.lesson.inForce" },
+      audience: { key: "views.lesson.project" }, text: "Keep the roots damp", why: "Last frost",
+      at: "2026-01-01T00:00:00Z", sessions: ["session/51"],
+    }], notes: [
       { author: by("42"), text: "latest" }, { author: by("39"), text: "first frost" },
     ] };
     const rows = [row("sessions", "list"), row("place/home", "page"),
@@ -1294,11 +1298,13 @@ for (const lang of ["en", "zh-Hans"]) {
     assert.match(home, zh ? /进行中.*Prune.*会话 51.*会话 42.*latest.*会话 39.*first frost.*待领取.*Water/s
       : /In progress.*Prune.*Session 51.*Session 42.*latest.*Session 39.*first frost.*Ready.*Water/s);
     assert.match(home, zh ? /正在归还.*Mulch.*已放弃.*Weed/s : /Returning.*Mulch.*Abandoned.*Weed/s);
-    for (const word of [task.repository, task.role, task.brief]) assert.ok(home.includes(word), word);
+    for (const word of [task.repository, task.role, task.brief, "#87", "Keep the roots damp", "Last frost"])
+      assert.ok(home.includes(word), word);
+    assert.match(home, zh ? /已交给.*会话 51/s : /Already given to.*Session 51/s);
   });
 
   test(lang + " Home names the candidate and translates requirement states around verbatim evidence", async () => {
-    const task = { repository: "garden", role: "grower", brief: "Grow", notes: [], pin: { commit: "a1bc23d4", tree: "test-tree" },
+    const task = { repository: "garden", role: "grower", brief: "Grow", notes: [], lessons: [], pin: { commit: "a1bc23d4", tree: "test-tree" },
       landings: ["unknown", "notLanded", "landed"].map((state, i) => ({
         state: { key: "views.land." + state }, line: "release", commit: "change" + i, head: "tip" + i,
         tree: "tree" + i, paths: i === 0 ? ["conflict <1>"] : [],
@@ -1329,7 +1335,7 @@ for (const lang of ["en", "zh-Hans"]) {
 
   test(lang + " a retrospective keeps earlier review evidence beside the current task", async () => {
     const at = "2026-12-01T10:00:00Z";
-    const task = { repository: "garden", role: "editor", brief: "Preserve the dates", notes: [],
+    const task = { repository: "garden", role: "editor", brief: "Preserve the dates", notes: [], lessons: [],
       retrospective: { key: "views.record.retrospective" }, pin: { seq: 12, commit: "current" } };
     const entries = [
         { seq: 9, at, state: { key: "views.task.waiting" }, waitingFor: [{ target: "task/b", words: { key: "tasks.wait.task" } }] },
@@ -1353,7 +1359,7 @@ for (const lang of ["en", "zh-Hans"]) {
   });
 
   test(lang + " Home nests waiting children in served order and credits steering in their own words", async () => {
-    const task = { repository: "garden", role: "grower", brief: "Grow", notes: [] };
+    const task = { repository: "garden", role: "grower", brief: "Grow", notes: [], lessons: [] };
     const notes = ["redirect", "stop"].map((action, index) => ({ author: { key: "views.entry.message" },
       action: { key: "views.task." + action }, text: index ? "" : "Keep {dates} 原样" }));
     const rows = [row("sessions", "list"), row("place/home", "page"), row("board", "board", { children: ["a"] }),
@@ -1373,7 +1379,7 @@ for (const lang of ["en", "zh-Hans"]) {
   });
 
   test(lang + " a task's Stop reads as stopping the task, apart from a session's Stop", async () => {
-    const task = { repository: "garden", role: "grower", brief: "Grow", notes: [] };
+    const task = { repository: "garden", role: "grower", brief: "Grow", notes: [], lessons: [] };
     const rows = [row("sessions", "list"), row("place/home", "page"), row("board", "board", { children: ["a"] }),
       row("a", "task", { text: "Garden", task, acts: ["pause", "stop"] })];
     const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows } }), f => f(), context);
