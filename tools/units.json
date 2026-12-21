@@ -373,9 +373,9 @@
         "tests/Daoris.Work.Tests/"
       ],
       "ceiling": {
-        "production": 2464,
-        "tests": 3901,
-        "ratio": 1.59
+        "production": 2478,
+        "tests": 3911,
+        "ratio": 1.58
       }
     },
     {
@@ -478,8 +478,8 @@
         "tests/Daoris.Views.Tests/"
       ],
       "ceiling": {
-        "production": 2386,
-        "tests": 2713,
+        "production": 2389,
+        "tests": 2718,
         "ratio": 1.14
       }
     },
