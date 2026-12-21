@@ -60,9 +60,13 @@ public sealed class TaskTests
         Assert.NotEqual("views.state.WaitingOnPerson", waiting.Detail?.Key);
 
         fold(new("task.woken@1", "lead") { Body = "station" });
-        var awake = views.Paint()!.Upsert.Single(r => r.Id == waiting.Id);
-        Assert.Equal(SessionSection.NeedsYou, awake.Section);
-        Assert.True(awake.Version > waiting.Version);
+        // Work owes the writer a wake. The person has nothing to do while the reply is in transit.
+        Assert.DoesNotContain(views.Paint()!.Upsert, r => r.Id == waiting.Id && r.Section == SessionSection.NeedsYou);
+        fold(new SessionFact.Became("42", SessionState.Working).ToMessage());
+        fold(new SessionFact.Became("42", SessionState.WaitingOnPerson).ToMessage());
+        var next = views.Paint()!.Upsert.Single(r => r.Id == waiting.Id);
+        Assert.Equal(SessionSection.NeedsYou, next.Section);
+        Assert.True(next.Version > waiting.Version);
     }
 
     [Fact]
