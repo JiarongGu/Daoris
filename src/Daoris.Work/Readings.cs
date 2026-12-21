@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Daoris.Copies;
 using Daoris.Delivery;
 using Daoris.Kernel;
 using Daoris.Runtime;
@@ -8,11 +9,13 @@ namespace Daoris.Work;
 
 public sealed partial class WorkService
 {
-    static readonly string[] ReaderFacts = [DeliveryService.Reading, DeliveryService.ReadBack, ReadRetry,
+    static readonly string[] ReaderFacts = [DeliveryService.Reading, DeliveryService.ReadBack, ReadRetry, ReadRoom,
         Requested, Closed, Became, ActIntent, ActOutcome];
 
     readonly Dictionary<string, Reading> readings = [];
     readonly Dictionary<string, Reading> sessions = [];
+    // A plain reader's own room, by its lease, so its start finds the reading it serves.
+    readonly Dictionary<string, Reading> rooms = [];
     readonly CancellationTokenSource closing = new();
 
     // The watch can see the close before the start reply reaches the worker.
@@ -30,6 +33,9 @@ public sealed partial class WorkService
         internal bool Sent;
         internal string? Session;
         internal string Id => Request.Copy.Id;
+        /// <summary>Where the reader works: a project's proof copy, or plain work's room of the reader's own.</summary>
+        internal CopyLease Room = request.Copy;
+        internal bool OwnRoom => Room != Request.Copy;
 
         string? failure;
 
@@ -53,7 +59,7 @@ public sealed partial class WorkService
                     Session = start.Session;
                     if (!start.ReadOnly || start.Parent is not null || start.Role != Request.Check.Role ||
                         !start.Avoid.SequenceEqual(Request.Avoid) ||
-                        start.Folder != Request.Copy.Path || (start.Place.Repository ?? "") != Task.Repository ||
+                        start.Folder != Room.Path || (start.Place.Repository ?? "") != Task.Repository ||
                         start.Place.Workspace != Task.Workspace || start.Brief != Request.Brief ||
                         Session == Builder) failure = "Wrong reader or proof.";
                     break;
@@ -94,12 +100,17 @@ public sealed partial class WorkService
                 if (readings.TryGetValue(m.Text!, out var done) && done.Claim == m.Re)
                 {
                     readings.Remove(m.Text!);
+                    rooms.Remove(done.Room.Id);
                     if (done.Session is not null) sessions.Remove(done.Session);
                     done.Stop.Dispose();
                     done.HandedBack.Dispose();
                 }
                 // Plain work's verdict is a board fact; a project's is Delivery's.
                 return !board[m.Subject].Plain;
+            case ReadRoom:
+                if (readings.TryGetValue(m.Text!, out var roomed) && roomed.Claim == m.Re)
+                    rooms[(roomed.Room = JsonSerializer.Deserialize<CopyLease>(m.Body, Wire)!).Id] = roomed;
+                return true;
             case ReadRetry:
                 if (replay && readings.TryGetValue(m.Text!, out var retry))
                 {
@@ -117,9 +128,10 @@ public sealed partial class WorkService
                 return false;
             case Requested:
                 var start = (SessionFact.Requested)SessionFact.Read(m);
-                if (start.Lease is null || !readings.TryGetValue(start.Lease, out var assigned)) return false;
-                // Plain work's writer and reader share its room; only a read-only start is the reader.
-                if (assigned.Task.Plain && !start.ReadOnly) return false;
+                if (start.Lease is null || !(rooms.TryGetValue(start.Lease, out var assigned) || readings.TryGetValue(start.Lease, out assigned)))
+                    return false;
+                // The writer's own room names its reading too, until the reader has its own; only a read-only start is the reader.
+                if (assigned.Task.Plain && (!start.ReadOnly || start.Lease != assigned.Room.Id)) return false;
                 sessions[start.Session] = assigned;
                 assigned.Observe(start);
                 return true;
@@ -133,7 +145,8 @@ public sealed partial class WorkService
         }
     }
 
-    // Plain work's reader gets the request and the result, never the writer's process or its account of itself.
+    // Plain work's reader gets the request and the result, never the writer's process, room or account of itself: it reads
+    // in a room of its own, empty but for what it is given in the brief.
     void Seat(BoardItem task, bool replay)
     {
         var copy = dispatch[task.Id].Copy!;
@@ -161,12 +174,21 @@ public sealed partial class WorkService
         // A reader requested before this start of Work did not survive the restart with its folder lease.
         var inherited = session is not null;
         var reason = "The reader did not hand back a verdict.";
-        var start = Attrs.None.With("role", request.Check.Role!).With("folder", request.Copy.Path).With("lease", seat.Id)
+        ReadReport report;
+        if (task.Plain && !seat.OwnRoom)
+        {
+            try { await RoomAsync(); }
+            catch (OperationCanceledException) when (!closing.IsCancellationRequested)
+            {
+                await Publish(DeliveryService.ReadBack, JsonSerializer.Serialize(new ReadReport("", null, $"The reader had no room. {reason}"), Wire));
+                return;
+            }
+        }
+        var start = Attrs.None.With("role", request.Check.Role!).With("folder", seat.Room.Path).With("lease", seat.Room.Id)
             .With("readOnly", "true").With("onLimit", Value.List(["stop"]));
         if (!task.Plain) start = start.With("repository", task.Repository);
         if (task.Workspace is not null) start = start.With("workspace", task.Workspace);
         if (request.Avoid.Count > 0) start = start.With("avoid", Value.List(request.Avoid));
-        ReadReport report;
         try
         {
             if (session is null)
@@ -203,7 +225,55 @@ public sealed partial class WorkService
             await ReadAsync(seat);
             return;
         }
+        // The reader's room goes back before its verdict is folded, so a done task holds no room.
+        if (seat.OwnRoom) await GiveBackAsync();
         await Publish(DeliveryService.ReadBack, JsonSerializer.Serialize(report, Wire));
+
+        // Keyed by the reading and its claim, so a restart collects the same room rather than taking another.
+        async Task RoomAsync()
+        {
+            for (var attempt = 0; ; attempt++)
+            {
+                ct.ThrowIfCancellationRequested();
+                try
+                {
+                    var answer = await Handle.CallAsync(CopyClient.TakeRequest(new("", $"{Checkout(task)}-reader", ""), writes.Deadline) with
+                    {
+                        Request = true, Key = $"reading/{seat.Id}/{seat.Claim}/room/{attempt}", Deadline = writes.Deadline,
+                    }, cancel: ct);
+                    answer.Attachment?.Dispose();
+                    if (answer.Reply?.Message is { Kind: CopiesService.Done } done &&
+                        JsonSerializer.Deserialize<CopyLease>(done.Body, Wire) is { Id.Length: > 0, Path.Length: > 0 } room)
+                    {
+                        await Publish(ReadRoom, JsonSerializer.Serialize(room, Wire));
+                        seat.Room = room;
+                        rooms[room.Id] = seat;
+                        return;
+                    }
+                    reason = answer.Reply?.Message.Text ?? answer.Reason ?? answer.Word ?? "No room.";
+                }
+                catch (Exception e) when (e is not (ObjectDisposedException or OperationCanceledException)) { reason = e.Message; }
+                await Task.Delay(writes.Backoff, writes.Clock, ct);
+            }
+        }
+
+        async Task GiveBackAsync()
+        {
+            for (var attempt = 0; attempt < 3 && !closing.IsCancellationRequested; attempt++)
+            {
+                try
+                {
+                    var answer = await Handle.CallAsync(CopyClient.ReturnRequest(seat.Room.Id, writes.Deadline) with
+                    {
+                        Request = true, Key = $"reading/{seat.Id}/{seat.Claim}/return/{attempt}", Deadline = writes.Deadline,
+                    }, cancel: closing.Token);
+                    answer.Attachment?.Dispose();
+                    if (answer.Reply?.Message.Kind == CopiesService.Done) return;
+                }
+                catch (Exception e) when (e is not (ObjectDisposedException or OperationCanceledException)) { }
+                await Task.Delay(writes.Backoff, writes.Clock, closing.Token);
+            }
+        }
 
         Task Publish(string kind, string body) => writes.RetryAsync(() => Handle.SendAdmittedAsync(
             new(kind, task.Id) { Re = seat.Claim, Text = seat.Id, Body = body }), closing.Token);

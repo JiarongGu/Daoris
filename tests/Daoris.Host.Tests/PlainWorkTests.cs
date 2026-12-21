@@ -68,7 +68,7 @@ public sealed partial class LifetimeTests
         // The room was given back: nothing is left under the managed copies.
         await Written("copies.removed@1");
         // Done offers one thing to change: the request itself. A repository's checks and retrospective are not offered.
-        var returned = await Shown(window, row, t => t.Outcome?.Key == "views.record.done");
+        var returned = await Shown(window, row, t => t.Outcome?.Key == "views.record.done" && t.Steering.Any());
         Assert.Equal(["redirect"], returned.Task!.Steering.Select(s => s.Action));
         Assert.DoesNotContain("retrospective", returned.Acts);
 
@@ -182,6 +182,8 @@ public sealed partial class LifetimeTests
         Assert.Contains(alpha.Starts, s => s.Plain?.Contains(Private) == true || s.Window.Any(e => e.Text.Contains(Private)));
         var reader = Assert.Single(beta.Starts);
         Assert.DoesNotContain(Private, (reader.Plain ?? "") + string.Join("\n", reader.Window.Select(e => e.Text)) + Said(beta));
+        // Nor the writer's room: the reader reads in a room of its own, so notes the writer kept there are out of its reach.
+        Assert.All(alpha.Starts, w => Assert.NotEqual(w.Folder, reader.Folder));
     }
 
     // Each driver step is followed by a fact the window shows, so a predicate on the drivers is read at each change.

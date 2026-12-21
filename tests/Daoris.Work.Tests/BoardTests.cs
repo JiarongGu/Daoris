@@ -2045,15 +2045,31 @@ public sealed class BoardTests : IAsyncLifetime
         return await Take(runtime, Start);
     }
 
+    // A reader's room is its own, named here by its session: never the writer's room or anything the writer left in it.
+    async Task<Read> ReaderRoom(string lease)
+    {
+        var take = await Take(copies, CopiesService.Take);
+        var request = JsonSerializer.Deserialize<CopyRequest>(take.Message.Message.Body, Wire)!;
+        Assert.Equal("", request.Repository);
+        Assert.EndsWith("-reader", request.Task);
+        var copy = new CopyLease(lease, "", request.Task, $"/agent-home/copies/{lease}", null, "", "");
+        await Answer(copies, take, new("copies.done@1", request.Task) { Body = JsonSerializer.Serialize(copy, Wire) });
+        return await Take(runtime, Start);
+    }
+
+    // The reader's room goes back before its verdict decides the task.
+    async Task ReaderBack(string lease) => await Answer(copies, await Take(copies, CopiesService.Return), new("copies.done@1", lease));
+
     async Task<string> Begin(Read start, string session, bool reader = false)
     {
         var m = start.Message.Message;
+        var lease = reader ? session : "room";
         Assert.Equal(reader ? "true" : null, (m.Attrs["readOnly"] as Value.Text)?.V);
         Assert.Null(m.Attrs["repository"]);
-        Assert.Equal(("/agent-home/copies/room", "room"), ((m.Attrs["folder"] as Value.Text)?.V, (m.Attrs["lease"] as Value.Text)?.V));
+        Assert.Equal(($"/agent-home/copies/{lease}", lease), ((m.Attrs["folder"] as Value.Text)?.V, (m.Attrs["lease"] as Value.Text)?.V));
         var avoid = m.Attrs["avoid"] is Value.Texts texts ? texts.V : [];
-        await runtime.SendAdmittedAsync(new SessionFact.Requested(session, (m.Attrs["role"] as Value.Text)!.V, new(), "/agent-home/copies/room",
-            m.Body, null) { Lease = "room", ReadOnly = reader, Avoid = avoid }.ToMessage());
+        await runtime.SendAdmittedAsync(new SessionFact.Requested(session, (m.Attrs["role"] as Value.Text)!.V, new(), $"/agent-home/copies/{lease}",
+            m.Body, null) { Lease = lease, ReadOnly = reader, Avoid = avoid }.ToMessage());
         await Answer(runtime, start, new(Started, session) { Attrs = Attrs.None.With("session", session) });
         return m.Body;
     }
@@ -2063,7 +2079,7 @@ public sealed class BoardTests : IAsyncLifetime
     async Task<string> Drafted(string writer, string text, string reader)
     {
         await runtime.SendAdmittedAsync(new SessionFact.Closed(writer, text).ToMessage());
-        var read = await Take(runtime, Start);
+        var read = await ReaderRoom(reader);
         Assert.Equal([writer], ((Value.Texts)read.Message.Message.Attrs["avoid"]!).V.ToArray());
         var asked = await Begin(read, reader, reader: true);
         Assert.Contains(Words, asked);
@@ -2093,6 +2109,7 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Equal("r1", stop.Message.Message.Subject);
         await runtime.SendAdmittedAsync(new SessionFact.Closed("r1", """{"verdict":"pass","findings":""}""").ToMessage());
         await Answer(runtime, stop, new(CarriedOut, "r1"));
+        await ReaderBack("r1");
         var again = await Begin(both.Single(r => r.Message.Message.Kind == Start), "w2");
         Assert.Contains(Words, again);
         Assert.Contains(Change, again);
@@ -2104,6 +2121,7 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Contains(Change, reading);
         Assert.DoesNotContain("两点，三楼", reading);
         await runtime.SendAdmittedAsync(new SessionFact.Closed("r2", """{"verdict":"pass","findings":"清楚，无内部记录。"}""", Reader: Clean).ToMessage());
+        await ReaderBack("r2");
         var giveBack = await Take(copies, CopiesService.Return);
         await Answer(copies, giveBack, new("copies.done@1", "room"));
 
@@ -2153,6 +2171,7 @@ public sealed class BoardTests : IAsyncLifetime
         await Begin(await Room(), "w1");
         await Drafted("w1", First, "r1");
         await runtime.SendAdmittedAsync(new SessionFact.Closed("r1", """{"verdict":"pass","findings":"一致。"}""", Reader: Clean).ToMessage());
+        await ReaderBack("r1");
         await Answer(copies, await Take(copies, CopiesService.Return), new("copies.done@1", "room"));
         Assert.Equal("done", (await Ask("status", new { task })).GetProperty("status").GetString());
 
@@ -2163,6 +2182,7 @@ public sealed class BoardTests : IAsyncLifetime
         var reading = await Drafted("w2", Notice, "r2");
         Assert.Contains(Later, reading);
         await runtime.SendAdmittedAsync(new SessionFact.Closed("r2", """{"verdict":"pass","findings":"改口已体现。"}""", Reader: Clean).ToMessage());
+        await ReaderBack("r2");
         await Answer(copies, await Take(copies, CopiesService.Return), new("copies.done@1", "room"));
         var done = await Ask("status", new { task });
         Assert.Equal(("done", 1), (done.GetProperty("status").GetString(), done.GetProperty("draft").GetProperty("changes").GetInt32()));
@@ -2196,6 +2216,7 @@ public sealed class BoardTests : IAsyncLifetime
             _ => Clean,
         };
         await runtime.SendAdmittedAsync(new SessionFact.Closed("r1", Passing, flaw == "failed" ? "the driver failed" : null, ran).ToMessage());
+        await ReaderBack("r1");
         var held = await Ask("status", new { task });
         for (var i = 0; held.GetProperty("status").GetString() != "person" && i < 50; i++)
         {

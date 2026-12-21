@@ -14,6 +14,8 @@ public sealed partial class WorkService
         Released = "task.released@1", Returning = "task.returning@1", Returned = "task.returned@1";
     const string Due = "work.due@1";
     internal const string ReadRetry = "task.readRetry@1";
+    /// <summary>The room a plain reading took for its reader, apart from the writer's.</summary>
+    internal const string ReadRoom = "task.readRoom@1";
     internal const string Checking = "task.checking@1";
 
     internal static readonly string[] Transitions = [Opened, Staffing, Claimed, Noted, Changed, Released, Returning,
@@ -21,7 +23,7 @@ public sealed partial class WorkService
     static readonly string[] DispatchFacts = [Copied, Offered, Cleared, Retrying];
 
     public static Service Member { get; } = new("work",
-        [.. Transitions, .. DispatchFacts, DeliveryService.ReadBack, ReadRetry],
+        [.. Transitions, .. DispatchFacts, DeliveryService.ReadBack, ReadRetry, ReadRoom],
         [.. new[] { "open", "requirements", "board", "claim", "status", "note", "split", "wait", "pause", "resume", "stop", "redirect", "retrospective", "land" }
             .Select(RuntimeProtocol.Act)], [Due]);
 }
