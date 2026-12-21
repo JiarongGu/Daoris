@@ -32,12 +32,16 @@ public sealed class SystemProcessesTests : ProcessesChecks, IDisposable
         await using var inner = outer.OpenGroup();
         var around = outer.Cap(new Caps(Processors: 4));
         inner.Cap(new Caps(Processors: 0.5));
-        var started = inner.Start(new StartSpec(Stub, ["print ready; hang"], Least, Paths.FromSystem(scratch.Path)));
+        var started = inner.Start(new StartSpec(Stub, ["print ready; readline; exit 0"], Least, Paths.FromSystem(scratch.Path)));
         await using var tree = Assert.IsType<StartResult.Started>(started).Tree;
         Assert.Equal("ready", await Line(tree.Output));
         using var program = System.Diagnostics.Process.GetProcessById(tree.Id);
         Check(4, around);
         Check(0.5, outer.Cap(new Caps(Processors: 0.5)));
+        // The rate checks need a live member. Let it finish before disposing two nested, capped jobs.
+        await tree.Input.WriteAsync("go\n"u8.ToArray());
+        await tree.Input.FlushAsync();
+        Assert.Equal(new Exit(ExitKind.Finished, 0), await tree.Exited.WaitAsync(Bound));
 
         // A hard cap guarantees no minimum under contention. Read both actual rates from Windows
         // while the same program runs in both jobs. The program's own job is a third, uncapped one.
