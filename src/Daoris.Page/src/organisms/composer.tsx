@@ -48,6 +48,12 @@ export function NewSession({ page, store }: { page: Row; store: Store }) {
   const opening = actions.busy("home", "open");
   const { folder, preview: check, start } = startControls(name => command(actions, "home", page.version, name));
   const preview = actions.operation("home", "preview")?.reply?.preview;
+  const project = draft.repository?.trim();
+  const brief = <Field multiline label={ui("brief")} value={draft.text} edit={text => actions.edit("home", { text })} submit={draft.task ? undefined : start.submit} />;
+  const rolePicker = <Box region="role-picker">
+    <RoleField store={store} value={draft.role} edit={role => actions.edit("home", { role })} submit={check.submit} />
+    {check.button}
+  </Box>;
   return <Box as="section" edge="section" layout="stack">
     <Box layout="toolbar">
       <Button variant={!draft.task ? "primary" : "default"} onClick={() => actions.edit("home", { task: false })}>{ui("newSession")}</Button>
@@ -55,25 +61,27 @@ export function NewSession({ page, store }: { page: Row; store: Store }) {
         onClick={() => actions.edit("home", { task: true, room: undefined, ...destination(draft.repository?.trim() ?? "") })}>{ui("tasks.new")}</Button>
     </Box>
     {draft.task && <>
-      <Field label={ui("tasks.title")} value={draft.title} edit={title => actions.edit("home", { title })} />
-      {!!repos.length && <Choice label={ui("tasks.registered")} value={selected?.name ?? ""}
-        options={["", ...repos.map(r => r.name)]} display={name => name || ui("tasks.custom")}
-        edit={repository => actions.edit("home", typedRepository(repos, repository))} />}
-      <Box layout="toolbar">
-        <Field label={ui("repository")} value={draft.repository} edit={repository => actions.edit("home", typedRepository(repos, repository, draft.workspace))} />
-        <Field label={ui("workspace")} value={draft.workspace} edit={workspace => actions.edit("home", { workspace })} />
-      </Box>
+      {brief}
+      <Fold summary={[ui("tasks.options"), draft.title, draft.workspace, project, draft.role].filter(Boolean).join(" · ")}>
+        <Field label={ui("tasks.title")} value={draft.title} edit={title => actions.edit("home", { title })} />
+        {!!repos.length && <Choice label={ui("tasks.registered")} value={selected?.name ?? ""}
+          options={["", ...repos.map(r => r.name)]} display={name => name || ui("tasks.custom")}
+          edit={repository => actions.edit("home", typedRepository(repos, repository))} />}
+        <Box layout="toolbar">
+          <Field label={ui("repository")} value={draft.repository} edit={repository => actions.edit("home", typedRepository(repos, repository, draft.workspace))} />
+          <Field label={ui("workspace")} value={draft.workspace} edit={workspace => actions.edit("home", { workspace })} />
+        </Box>
+        {rolePicker}
+      </Fold>
+      {project && <Requirements row="home" store={store} destination={draft} />}
     </>}
     {/* A task keeps folder and branch in the draft for the requirements preview only; open takes them from the registration. */}
     {!draft.task && <Box layout="split">
       <Box layout="grow"><Text tone="soft">{ui("folder")}</Text> <Text tone="strong">{draft.folder}</Text></Box>
       {folder.button}
     </Box>}
-    <Box region="role-picker">
-      <RoleField store={store} value={draft.role} edit={role => actions.edit("home", { role })} submit={check.submit} />
-      {check.button}
-    </Box>
-    {draft.task ? <Requirements row="home" store={store} destination={draft} /> : <Fold summary={ui("scopes")}>
+    {!draft.task && rolePicker}
+    {!draft.task && <Fold summary={ui("scopes")}>
       <Box layout="toolbar">
         {(["workspace", "repository", "room"] as const).map(key =>
           <Field key={key} label={ui(key)} value={draft[key]} edit={text => actions.edit("home", { [key]: text })} />)}
@@ -81,10 +89,10 @@ export function NewSession({ page, store }: { page: Row; store: Store }) {
     </Fold>}
     {preview && <Preview preview={preview} />}
     <Feedback actions={actions} row="home" names={["folder", "preview"]} />
-    <Field multiline label={ui("brief")} value={draft.text} edit={text => actions.edit("home", { text })} submit={draft.task ? undefined : start.submit} />
+    {!draft.task && brief}
     <Affected store={store} />
     {draft.task ? <Box layout="actions">
-      <Button disabled={opening} onClick={() => void store.tasks.open(page.version, false)}>{ui("press.open")}</Button>
+      {project && <Button disabled={opening} onClick={() => void store.tasks.open(page.version, false)}>{ui("press.open")}</Button>}
       <Button disabled={opening} variant="primary" onClick={() => void store.tasks.open(page.version, true)}>{ui("tasks.openStaff")}</Button>
     </Box> : <Box layout="split">
       <Text tone="caption">{ui("newLine")}</Text>{start.button}

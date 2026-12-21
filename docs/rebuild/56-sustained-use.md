@@ -177,22 +177,21 @@ Piece 4 left `AGENTS.md`'s landing line unchanged ([note 55](55-own-work.md#thre
 
 ## G. Starter roles (piece 5)
 
-Starter roles ship as templates: a lead, a builder and a reviewer, each with instructions and the doors it needs. A
-starter role is taken automatically: the first time a task needs a role and no settings at any scope declare one,
-Daoris copies the three templates into the person's machine settings (`settings/machine.json`, under `roles`), writing
+Starter roles ship as templates. The original lead, builder and reviewer are joined by the writer and
+reader for [ordinary work](57-renewal.md). Each has its own instructions and doors.
+The first time a task needs a role and no settings at any scope declare one,
+Daoris copies the templates into the person's machine settings (`settings/machine.json`, under `roles`), writing
 each copy's cast from the signed-in accounts at that moment, and the record says so: `config.changed@1` carries the
 cause `starter`, naming the templates copied, the file and the session that needed the role. The task that session
-works shows it in its notes, where the board's task reads it (a note from `service:work`: "Starter roles copied into
-settings/machine.json: lead, builder, reviewer. They are yours now; a new build changes none."): Work finds the task by the
-copy the session was started in, and a session that works no task of the board's leaves no note. The settings row in
-Settings shows it too ("Starter roles lead, builder, reviewer copied into settings/machine.json.") until the next copy or
-refusal to copy replaces it. From then on
+works shows the names in a note from `service:work`. Work finds the task by the folder the session
+started in. A session that works no task on the board leaves no note. Settings shows the same
+information until the next copy or refusal replaces it. From then on
 the roles are the person's, so a new build changes none and a later build's templates are never copied over them. The
 copy is taken where no role is declared, even for a person whose `defaults.cast` already served an undeclared role: the
 copied roles then carry their own casts, and the person's file is theirs to edit. Once copied, a role still not
 declared is refused as before, while any role is declared. Nothing records that the templates were taken: a prepare that
 finds no role declared at any scope copies them, so a person who deletes every role (or writes `"roles": {}`) gets the
-three again, and once any role is declared none is copied. A repository, workspace or room that declares its own roles takes no copy, and neither does a
+templates again, and once any role is declared none is copied. A repository, workspace or room that declares its own roles takes no copy, and neither does a
 machine file that already declares roles on disk, whether or not they are in force yet.
 
 The cast is the first ready account signed in of the maker the template prefers (the reviewer prefers another maker
