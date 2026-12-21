@@ -195,3 +195,16 @@ The console issued the requests. This window observation tests reading the resul
 In a separate run the stand-in stopped the first reading while session 264 was working. The writer's
 text stayed available without a passing verdict. Both folders were removed. Reopening showed the
 stopped outcome and the original two sessions.
+
+### Keeping the approved wording
+
+A history available to the person alone did not let the next agents keep an approved sentence
+word for word. A repeat in another fresh home used the same initial material, delay and restart.
+After the first approval the stand-in asked “请逐字保留上一版的第一句话（含标点）。第二句直接换成‘请带一本读过的书或一份手写摘录。’不要加引号。仍然只给我看草稿，别发出去。”
+Both the new writer (754, Claude Sonnet 5.5, effort unreported) and the new reader (856, GPT-6.3
+Astra, high effort) received the approved wording. The person could see that a replacement reader
+had been requested on restart. The stand-in compared the two sentences literally after reopening.
+The first, including punctuation, was unchanged. The second was exactly the supplied replacement.
+Both approvals remained in the history.
+
+> 本周六的读书会推迟半小时，改为下午 2:30 开始，地点在三楼阅览室。请带一本读过的书或一份手写摘录。

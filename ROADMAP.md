@@ -17,7 +17,8 @@ They can leave and return to the same work. They receive the current draft with 
 checked it. The entire example works without a repository. It covers goals 1, 2, 3, 4, 6 and 8.
 The [runs](docs/rebuild/57-renewal.md#returning-to-a-finished-request) include reopening during a
 reading, revising an approved result, reading both versions in the window and stopping during work.
-The whole change is under verification.
+The [wording check](docs/rebuild/57-renewal.md#keeping-the-approved-wording) also exercised
+a follow-up that depended on the exact text of the approved result.
 
 The order below is for designing Daoris. It prescribes no sequence of jobs for the agents who use it.
 Each row is a whole responsibility. Reconsider the next row in light of what actually happened in the
