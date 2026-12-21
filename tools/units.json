@@ -192,9 +192,9 @@
         "tests/Daoris.Runtime.Tests/"
       ],
       "ceiling": {
-        "production": 6196,
-        "tests": 8464,
-        "ratio": 1.37
+        "production": 6208,
+        "tests": 8542,
+        "ratio": 1.38
       }
     },
     {
