@@ -97,8 +97,7 @@ public sealed partial class WorkService
         var subtree = input.TryGetProperty("subtree", out var flag) && flag.GetBoolean();
         var note = new Note(Person, action == "redirect" ? input.GetProperty("text").GetString()! : "", action, Configuration.Services.Seat(read));
         var body = JsonSerializer.Serialize(note, Wire);
-        // A part answers its lead, not the person: the lead's own change or stop reaches it (Effects), never the person's words.
-        var targets = subtree ? board.Tree(task).Where(t => t == task || !t.Part) : [task];
+        var targets = subtree ? board.SteeringTargets(task) : [task];
         var changes = targets.Where(t => t.Accepts(action)).Select(t => new Message(Noted, t.Id) { Body = body }).ToArray();
         if (changes.Length == 0)
             throw action == "resume" && targets.Any(t => t.Paused && t.Settling)

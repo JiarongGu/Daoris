@@ -28,11 +28,14 @@ public sealed partial class Board
         return targets[task.Id] = [.. All.Where(t => t.Repository == task.Repository && !excluded.Contains(t.Id)).Select(t => t.Id)];
     }
 
+    // A lead is responsible for its assignments. Work carries the effects of a change to them.
+    internal IEnumerable<BoardItem> SteeringTargets(BoardItem task) => task.Plain ? [task] : Tree(task);
+
     public IEnumerable<Steer> Choices(BoardItem task)
     {
         foreach (var action in Steering)
         {
-            var count = Tree(task).Count(t => t.Accepts(action));
+            var count = SteeringTargets(task).Count(t => t.Accepts(action));
             if (count > 0) yield return new(action, task.Accepts(action), count);
         }
     }

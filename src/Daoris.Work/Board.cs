@@ -51,8 +51,8 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
     internal string? LastApproved { get; init; }
     internal bool Editable => !Paused && Status is "ready" or "working";
     internal bool Claimable => !Paused && !Settling && Status is "ready" or "readyToLand" or "person";
-    // Plain work that came back done is still the same request: the person can change it, and it is written and read again.
-    internal bool Accepts(string action) => ReturnTo is null && (Settled ? action == "redirect" && Plain && Status == "done" : action switch
+    // Reopen the person's request. Once a part has answered, its lead is no longer waiting for another reply.
+    internal bool Accepts(string action) => ReturnTo is null && (Settled ? action == "redirect" && Plain && !Part && Status == "done" : action switch
     {
         "pause" => !Paused && Status != "abandoned",
         "resume" => Paused && !Settling && Holder is null && Status is not ("staffing" or "checking"),

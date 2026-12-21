@@ -215,7 +215,10 @@ public sealed class TaskTests
         Assert.Equal("orchard", part.Workspace);
         Assert.Equal("task/lead", part.Result!.Answers);
         Assert.False(part.Result.Reading);
+        // The answer is already with the lead. Changing it here would start a session with no one waiting for it.
+        Assert.DoesNotContain(part.Steering, choice => choice.Action == "redirect");
         var lead = rows.Single(r => r.Id == "task/lead").Task!;
+        Assert.Equal(1, lead.Steering.Single(choice => choice.Action == "redirect").Count);
         Assert.Null(lead.Result!.Answers);
         Assert.True(lead.Result.Reading);
         fold(new("task.noted@1", "lead") { Body = """{"author":"person","text":"","action":"pause"}""" });

@@ -244,7 +244,7 @@
   "views.record.done": "已完成",
   "tasks.reply": "答复",
   "tasks.repliesTo": "交回给",
-  "tasks.readWithRequest": "不单独核对：随它交回的请求的总结果一并核对。",
+  "tasks.readWithRequest": "核对者会把这份答复和原请求的最终结果一起核对。",
   "views.task.reply": "答复",
   "tasks.result": "结果",
   "tasks.writer": "撰写者",

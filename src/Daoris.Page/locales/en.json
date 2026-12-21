@@ -244,7 +244,7 @@
   "views.record.done": "Done",
   "tasks.reply": "Reply",
   "tasks.repliesTo": "Goes back to",
-  "tasks.readWithRequest": "Not read on its own: it is read with the whole result of the request it goes back to.",
+  "tasks.readWithRequest": "The reader checks this reply together with the result of the original request.",
   "views.task.reply": "Reply",
   "tasks.result": "Result",
   "tasks.writer": "Written by",
