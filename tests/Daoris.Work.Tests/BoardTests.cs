@@ -1132,7 +1132,7 @@ public sealed class BoardTests : IAsyncLifetime
     {
         var task = await OpenWork();
         await Begin(await Room(), "lead");
-        await using var lead = await Lead("lead", "camp/events", "valley/rides");
+        await using var lead = await Lead("lead", Events, Rides);
         var ids = await Delegated(task, lead);
         await Delegate("d1");
         await Delegate("d2");
@@ -1159,7 +1159,7 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Contains("雨天去石洞", final);
         Assert.Contains(text + " — session:lead", final);
         Assert.DoesNotContain("鹭岛", final);
-        await using var next = await Lead("lead2", "camp/events");
+        await using var next = await Lead("lead2", Events);
         await Ask("split", rain, from: next, refused: true);
         await Ask("split", new { task, children = new[] { Delegations[0] } }, from: next);
     }
@@ -2730,10 +2730,17 @@ public sealed class BoardTests : IAsyncLifetime
         new { title = "接驳安排", brief = "雨天场散场后在哪儿搭哪班接驳车？", role = "rides", workspace = "valley" },
     ];
 
-    async Task<Handle> Lead(string id, params string[] delegates)
+    // Whom a role's setting lets it hand work to, as Configuration writes it on the session: never spelled here.
+    static string Target(string? workspace, string role, string? repository = null) =>
+        Daoris.Configuration.Delegate.Target(workspace, role, repository)!;
+    static readonly string Events = Target("camp", "events"), Rides = Target("valley", "rides");
+
+    Task<Handle> Lead(string id, params string[] delegates) => Seated(id, [], delegates);
+
+    async Task<Handle> Seated(string id, string[] place, string[] delegates)
     {
         var child = await runtime.SendAdmittedAsync(ConfigurationService.OpenConsumer("writer", Attrs.None.With("session", id)
-            .With("place", Value.List([])).With("delegates", Value.List(delegates))));
+            .With("place", Value.List(place)).With("delegates", Value.List(delegates))));
         return bus.Attach(child.Made!.Value);
     }
 
@@ -2761,8 +2768,8 @@ public sealed class BoardTests : IAsyncLifetime
         await StartRecords();
         var task = await OpenWork();
         await Begin(await Room(), "lead");
-        await using var lead = await Lead("lead", "camp/events", "valley/rides");
-        await using var narrow = await Lead("lead", "camp/events");
+        await using var lead = await Lead("lead", Events, Rides);
+        await using var narrow = await Lead("lead", Events);
         // The lead's setting bounds what it may hand out; a refused split opens nothing.
         await Ask("split", new { task, children = Delegations }, from: narrow, refused: true);
         var ids = await Delegated(task, lead);
@@ -2822,7 +2829,7 @@ public sealed class BoardTests : IAsyncLifetime
     {
         var task = await OpenWork();
         await Begin(await Room(), "lead");
-        await using var lead = await Lead("lead", "camp/events", "valley/rides");
+        await using var lead = await Lead("lead", Events, Rides);
         var ids = await Delegated(task, lead);
         await Delegate("d1");
         await Delegate("d2");
@@ -2865,7 +2872,7 @@ public sealed class BoardTests : IAsyncLifetime
         await StartRecords();
         var task = await OpenWork();
         await Begin(await Room(), "lead");
-        await using var lead = await Lead("lead", "camp/events");
+        await using var lead = await Lead("lead", Events);
         // The person answers a question the writer asked, so its claim is on record first.
         while (Held(await Ask("status", new { task })).Item2 != "lead") await Task.Yield();
         await runtime.SendAdmittedAsync(new SessionFact.Entered("lead", new(3, Entry.Message, Said, From: Person) { Seat = "desktop" }).ToMessage());
@@ -2903,10 +2910,10 @@ public sealed class BoardTests : IAsyncLifetime
     {
         var task = await OpenWork();
         await Begin(await Room(), "lead");
-        await using var lead = await Lead("lead", "camp/events");
+        await using var lead = await Lead("lead", Events);
         await Ask("split", new { task, children = new[] { Delegations[0] } }, from: lead);
         var (first, _) = await Delegate("d1");
-        await using var d1 = await Lead("d1", "valley/rides", "camp/events");
+        await using var d1 = await Lead("d1", Rides, Events);
         var part = (await Ask("status", new { status = "working" }, from: d1)).GetProperty("id").GetString()!;
         // Handed back where it came from, the same words would only come round again.
         var why = await Ask("split", new { task = part, children = new[] { Delegations[0] } }, from: d1, refused: true);
@@ -2914,7 +2921,7 @@ public sealed class BoardTests : IAsyncLifetime
         var asked = new { title = "接驳", brief = "雨天场散场后几点有车？", role = "rides", workspace = "valley" };
         await Ask("split", new { task = part, children = new[] { asked } }, from: d1);
         await Delegate("d2");
-        await using var d2 = await Lead("d2", "camp/events", "camp/food");
+        await using var d2 = await Lead("d2", Events, Target("camp", "food"));
         var next = (await Ask("status", new { status = "working" }, from: d2)).GetProperty("id").GetString()!;
         var openings = Openings();
         await Ask("split", new { task = next, children = new[] { asked with { role = "events", workspace = "camp" } } }, from: d2, refused: true);
@@ -2924,7 +2931,7 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Equal(openings + 2, Openings());
         await Delegate("d3");
         await Delegate("d4");
-        await using var d3 = await Lead("d3", "camp/events");
+        await using var d3 = await Lead("d3", Events);
         // The middle request is neither the sender's own brief nor the destination's.
         await Ask("split", new { children = new[] { asked with { role = "events", workspace = "camp" } } }, from: d3, refused: true);
         Assert.Equal(openings + 2, Openings());
@@ -2937,7 +2944,7 @@ public sealed class BoardTests : IAsyncLifetime
     {
         var task = await OpenWork();
         await Begin(await Room(), "lead");
-        await using var lead = await Lead("lead", "camp/events", "valley/events");
+        await using var lead = await Lead("lead", Events, Target("valley", "events"));
         var before = Openings();
         await Ask("split", new { task, children = new[] { Delegations[0], Delegations[0] } }, from: lead, refused: true);
         Assert.Equal(before, Openings());
@@ -2947,7 +2954,7 @@ public sealed class BoardTests : IAsyncLifetime
         await runtime.SendAdmittedAsync(new SessionFact.Closed("d1", "17:45 蓝鲸厅集合。").ToMessage());
         await Answer(copies, await Take(copies, CopiesService.Return), new("copies.done@1", "d1"));
         await Begin(await Take(runtime, Start), "lead2");
-        await using var lead2 = await Lead("lead2", "camp/events", "valley/events");
+        await using var lead2 = await Lead("lead2", Events, Target("valley", "events"));
 
         var openings = Openings();
         var why = await Ask("split", new { task, children = new[] { Delegations[0] } }, from: lead2, refused: true);
@@ -2968,7 +2975,7 @@ public sealed class BoardTests : IAsyncLifetime
     {
         var task = await OpenWork();
         await Begin(await Room(), "lead");
-        await using var lead = await Lead("lead", "camp/events", "valley/rides");
+        await using var lead = await Lead("lead", Events, Rides);
         await Delegated(task, lead);
         await Delegate("d1");
         await Delegate("d2");
@@ -3014,7 +3021,7 @@ public sealed class BoardTests : IAsyncLifetime
     {
         var task = await OpenWork();
         await Begin(await Room(), "lead");
-        await using var lead = await Lead("lead", "camp/events");
+        await using var lead = await Lead("lead", Events);
         foreach (var text in new[] { "分拣种子", "我的备忘", "分装纸袋" })
             await Ask("note", new { task, text }, from: lead);
         await Ask("note", new { task, text = "清点工具" }, seat: "desktop");
@@ -3029,7 +3036,7 @@ public sealed class BoardTests : IAsyncLifetime
     {
         var task = await OpenWork();
         await Begin(await Room(), "lead");
-        await using var lead = await Lead("lead", "camp/events", "valley/rides");
+        await using var lead = await Lead("lead", Events, Rides);
         await Delegated(task, lead);
         await Delegate("d1");
         await Delegate("d2");
@@ -3060,7 +3067,7 @@ public sealed class BoardTests : IAsyncLifetime
     {
         var task = await OpenWork();
         await Begin(await Room(), "lead");
-        await using var lead = await Lead("lead", "camp/events", "valley/rides");
+        await using var lead = await Lead("lead", Events, Rides);
         await Delegated(task, lead);
         await Delegate("d1");
         await Delegate("d2");
@@ -3088,7 +3095,7 @@ public sealed class BoardTests : IAsyncLifetime
     {
         var task = await OpenWork();
         await Begin(await Room(), "lead");
-        await using var lead = await Lead("lead", "camp/events");
+        await using var lead = await Lead("lead", Events);
         var ids = await Ask("split", new { task, children = Delegations[..1] }, from: lead);
         await Delegate("d1");
         await Ask("redirect", new { task, text = Change }, seat: "desktop");
@@ -3113,7 +3120,7 @@ public sealed class BoardTests : IAsyncLifetime
     {
         var task = await OpenWork();
         await Begin(await Room(), "lead");
-        await using var lead = await Lead("lead", "camp/events", "valley/rides");
+        await using var lead = await Lead("lead", Events, Rides);
         var ids = await Delegated(task, lead);
         await Delegate("d1");
         await Delegate("d2");
@@ -3137,7 +3144,7 @@ public sealed class BoardTests : IAsyncLifetime
     {
         var task = await OpenWork();
         await Begin(await Room(), "lead");
-        await using var lead = await Lead("lead", "camp/events", "valley/rides");
+        await using var lead = await Lead("lead", Events, Rides);
         await Delegated(task, lead);
         await Delegate("d1");
         await Delegate("d2");
@@ -3173,7 +3180,7 @@ public sealed class BoardTests : IAsyncLifetime
         const string Why = "No cast is ready for the role events.";
         var task = await OpenWork();
         await Begin(await Room(), "lead");
-        await using var lead = await Lead("lead", "camp/events");
+        await using var lead = await Lead("lead", Events);
         var ids = await Ask("split", new { task, children = Delegations[..1] }, from: lead);
         var part = Id(ids[0]);
         await runtime.SendAdmittedAsync(new SessionFact.Closed("lead", "已分头去问。").ToMessage());
@@ -3211,10 +3218,10 @@ public sealed class BoardTests : IAsyncLifetime
     {
         var task = await OpenWork();
         await Begin(await Room(), "lead");
-        await using var lead = await Lead("lead", "camp/events");
+        await using var lead = await Lead("lead", Events);
         var ids = await Ask("split", new { task, children = Delegations[..1] }, from: lead);
         await Delegate("d1");
-        await using var middle = await Lead("d1", "valley/rides");
+        await using var middle = await Lead("d1", Rides);
         var below = await Ask("split", new { task = Id(ids[0]), children = Delegations[1..] }, from: middle);
         await Delegate("c1");
         await runtime.SendAdmittedAsync(new SessionFact.Closed("d1", "已转交接驳。").ToMessage());
@@ -3236,7 +3243,7 @@ public sealed class BoardTests : IAsyncLifetime
     {
         var task = await OpenWork();
         await Begin(await Room(), "lead");
-        await using var lead = await Lead("lead", "camp/events");
+        await using var lead = await Lead("lead", Events);
         await Ask("split", new { task, children = Delegations[..1] }, from: lead);
         await Delegate("d1");
         await runtime.SendAdmittedAsync(new SessionFact.Closed("lead", "已分头去问。").ToMessage());
@@ -3256,7 +3263,7 @@ public sealed class BoardTests : IAsyncLifetime
     {
         var task = await OpenWork();
         await Begin(await Room(), "lead");
-        await using var lead = await Lead("lead", "camp/events");
+        await using var lead = await Lead("lead", Events);
         await Ask("stop", new { task }, seat: "desktop");
         await Take(runtime, Stop);
         await Ask("split", new { task, children = Delegations[..1] }, from: lead, refused: true);
@@ -3269,7 +3276,7 @@ public sealed class BoardTests : IAsyncLifetime
     {
         var task = await OpenWork();
         await Begin(await Room(), "lead");
-        await using var lead = await Lead("lead", "camp/events", "valley/rides");
+        await using var lead = await Lead("lead", Events, Rides);
         await Delegated(task, lead);
         await Delegate("d1");
         await Delegate("d2");
@@ -3290,7 +3297,7 @@ public sealed class BoardTests : IAsyncLifetime
     {
         var task = await OpenWork();
         await Begin(await Room(), "lead");
-        await using var lead = await Lead("lead", "camp/events");
+        await using var lead = await Lead("lead", Events);
         var parts = await Ask("split", new { task, children = Delegations[..1] }, from: lead);
         var part = Id(parts[0]);
         var take = await Take(copies, CopiesService.Take);
@@ -3311,7 +3318,7 @@ public sealed class BoardTests : IAsyncLifetime
     {
         var task = await OpenWork();
         await Begin(await Room(), "lead");
-        await using var lead = await Lead("lead", "camp/events", "valley/rides");
+        await using var lead = await Lead("lead", Events, Rides);
         var ids = await Delegated(task, lead);
         await Delegate("d1");
         await Delegate("d2");
@@ -3347,7 +3354,7 @@ public sealed class BoardTests : IAsyncLifetime
     {
         var task = await OpenWork();
         await Begin(await Room(), "lead");
-        await using var lead = await Lead("lead", "camp/events", "valley/rides");
+        await using var lead = await Lead("lead", Events, Rides);
         var ids = await Delegated(task, lead);
         await Delegate("d1");
         await Delegate("d2");
@@ -3376,9 +3383,167 @@ public sealed class BoardTests : IAsyncLifetime
     {
         var task = await OpenWork();
         await Begin(await Room(), "lead");
-        await using var lead = await Lead("lead", "camp/events");
+        await using var lead = await Lead("lead", Events);
         var other = await OpenWork();
         await Ask("wait", new { task, tasks = new[] { other } }, from: lead, refused: true);
         Assert.Equal("working", (await Ask("status", new { task })).GetProperty("status").GetString());
+    }
+
+    // One request across kinds of project. The site is a registered repository in a workspace of its own; the events group has
+    // only a room. Whoever leads, a part works where it is sent, under that place's role and requirements, and what comes back
+    // to the lead is what that work actually produced.
+    const string Page = "把活动页的雨天集合地点改成蓝鲸厅，写明 19:50 散场。";
+    const string Built = "活动页已改：雨天在蓝鲸厅集合，19:50 散场。";
+    const string Hours = "散场时间以活动组为准，先不写。";
+    static readonly object Site = new { title = "雨天路线页", brief = Page, role = "builder", repository = "site" };
+
+    async Task RegisterSite() => await config.SendAdmittedAsync(new(ConfigurationService.Loaded, "settings")
+    {
+        Body = JsonSerializer.Serialize(new { repositories = new[] { new Repository("lib", "/work", "line", null),
+            new Repository("site", "/work/site", "main", "web") } }, Wire),
+    });
+
+    // The site's part starts at once in a checkout of the site's registration, as its builder, with the words it was handed.
+    async Task<string> SiteBuilder(string lease, string session)
+    {
+        var take = await Take(copies, CopiesService.Take);
+        var request = JsonSerializer.Deserialize<CopyRequest>(take.Message.Message.Body, Wire)!;
+        Assert.Equal(("/work/site", "main", false), (request.Repository, request.Branch, request.Detached));
+        await Answer(copies, take, new("copies.done@1", request.Task) { Body = JsonSerializer.Serialize(
+            new CopyLease(lease, "/work/site", request.Task, $"/agent-home/copies/{lease}", $"daoris/{request.Task}", "main", "tip"), Wire) });
+        var start = await Take(runtime, Start);
+        var m = start.Message.Message;
+        Assert.Equal(["builder", "site", "web", $"/agent-home/copies/{lease}"],
+            new[] { "role", "repository", "workspace", "folder" }.Select(k => (m.Attrs[k] as Value.Text)?.V));
+        await runtime.SendAdmittedAsync(new SessionFact.Requested(session, "builder", new("web", "site"), $"/agent-home/copies/{lease}",
+            m.Body, null) { Lease = lease }.ToMessage());
+        await Answer(runtime, start, new(Started, session) { Attrs = Attrs.None.With("session", session) });
+        return m.Body;
+    }
+
+    [Theory]
+    [InlineData("land")]
+    [InlineData("readyToLand")]
+    [InlineData("checking")]
+    public async Task A_plain_request_has_its_page_changed_in_the_site_and_goes_on_with_only_what_landed(string at)
+    {
+        await RegisterSite();
+        var task = await OpenWork();
+        await Begin(await Room(), "lead");
+        // The setting names the site's builder; that role in that workspace with no repository is someone else.
+        await using var narrow = await Lead("lead", Target("web", "builder"));
+        await Ask("split", new { task, children = new[] { Site } }, from: narrow, refused: true);
+        await using var lead = await Lead("lead", Target("web", "builder", "site"));
+        var part = Id((await Ask("split", new { task, children = new[] { Site } }, from: lead))[0]);
+        var brief = await SiteBuilder("page", "b1");
+        Assert.StartsWith(Page, brief);
+        Assert.DoesNotContain(Words, brief);
+        Assert.Contains(WorkService.Submission, brief);
+        // The lead steers the change it handed out, though its own place holds no repository.
+        await Ask("redirect", new { task = part, text = Hours }, from: lead);
+        Assert.Equal(Hours, (await Command(Say, "b1")).Body);
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("lead", "已请网站改页。").ToMessage());
+
+        // The site's checks read what its builder was asked, and the lead waits for what they and the site's landing decide.
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("b1", Built).ToMessage());
+        var proof = await Accept(part);
+        var read = JsonElement.Parse(proof.Body).GetProperty("brief").GetString()!;
+        Assert.Contains(Page, read);
+        Assert.Contains(Hours, read);
+        if (at != "checking")
+        {
+            await delivery.SendAdmittedAsync(new("delivery.candidate@1", part) { Re = proof.Re,
+                Body = """{"commit":"c0ffee","tree":"checked","head":"base","checks":[]}""" });
+            await delivery.SendAdmittedAsync(new("delivery.finished@1", part) { Re = proof.Re, Body = "readyToLand" });
+            Assert.Equal("readyToLand", (await Ask("status", new { task = part })).GetProperty("status").GetString());
+        }
+        await Detach();
+        await StartWork(bus.Attach(work.Consumer));
+        Assert.Equal(("waiting", null), Held(await Ask("status", new { task })));
+        if (at == "land")
+        {
+            await Ask("land", new { task = part }, seat: "desktop");
+            var landing = await Accept(part);
+            await delivery.SendAdmittedAsync(new("delivery.landing@1", part) { Re = landing.Re,
+                Body = """{"state":"landed","line":"main","commit":"c0ffee","head":"witness","tree":"checked","paths":[]}""" });
+            await delivery.SendAdmittedAsync(new("delivery.finished@1", part) { Re = landing.Re, Body = "landed" });
+        }
+        else
+        {
+            // A change of the request makes the page change stale wherever it stands: it comes back unlanded, never left waiting.
+            await Ask("redirect", new { task, text = Change }, seat: "desktop");
+            if (at == "checking") await delivery.SendAdmittedAsync(new("delivery.finished@1", part) { Re = proof.Re, Body = "stopped" });
+        }
+        await Returned("page");
+        var again = await Begin(await Take(runtime, Start), "lead2");
+        Assert.Contains(Words, again);
+        if (at != "land")
+        {
+            Assert.Contains(Change, again);
+            Assert.Contains("came back abandoned", again);
+            Assert.DoesNotContain(Built, again);
+            return;
+        }
+        foreach (var said in (string[])[Built, "c0ffee", "builder", "site", "b1", Hours]) Assert.Contains(said, again);
+        var reading = await Drafted("lead2", Notice, "r1");
+        Assert.Contains(Built, reading);
+        Assert.Contains("c0ffee", reading);
+        Assert.Equal(4, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
+    }
+
+    [Theory]
+    [InlineData("pause")]
+    [InlineData("redirect")]
+    public async Task A_project_writer_asks_a_colleague_with_no_repository_and_goes_on_in_its_checkout_with_the_answer(string step)
+    {
+        const string Moved = "只改雨天那一段。";
+        var task = await Open();
+        var holder = await Staff(task, "site");
+        await using var lead = await Seated(holder, [Scope.Repository("lib").Name], [Events]);
+        var part = Id((await Ask("split", new { task, children = Delegations[..1] }, from: lead))[0]);
+        // A repository's board lists the work done there; the colleague's part answers the lead and is not on it.
+        Assert.Equal([task], (await Ask("board", new { repository = "lib" })).EnumerateArray().Select(Id));
+        var (brief, _) = await Delegate("d1");
+        Assert.StartsWith("雨天场几点", brief);
+        Assert.DoesNotContain(Brief, brief);
+        // The turn ends while the answer is out: the seat is yielded, nothing is submitted and no reason is held against it.
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(holder, "等活动组回话。").ToMessage());
+        await Detach();
+        await StartWork(bus.Attach(work.Consumer));
+        var yielded = await Ask("status", new { task });
+        Assert.Equal(("waiting", null), Held(yielded));
+        Assert.Empty(yielded.GetProperty("notes").EnumerateArray());
+        await Ask(step, step == "pause" ? new { task } : (object)new { task, text = Moved }, seat: "desktop");
+        if (step == "pause")
+        {
+            // A pause holds the writer, not the colleague: the answer comes back and waits for the resume, which starts one writer.
+            await PartBack("d1", "17:45 蓝鲸厅集合，雨天走连廊。");
+            Assert.True((await Ask("status", new { task })).GetProperty("paused").GetBoolean());
+            await Ask("resume", new { task }, seat: "desktop");
+        }
+        else
+        {
+            // A change of the writer's request stops the question still out; its late answer does not count.
+            await Command(Stop, "d1");
+            await PartBack("d1", "18:10 松塔门集合。");
+            Assert.Equal("abandoned", (await Ask("status", new { task = part })).GetProperty("status").GetString());
+        }
+        // The next writer goes on in the same checkout, with no new take.
+        var again = await StartIn("site", Brief, later: true);
+        var told = again.Message.Message.Body;
+        if (step == "pause") foreach (var said in (string[])["17:45 蓝鲸厅集合", "events in camp", "d1"]) Assert.Contains(said, told);
+        else
+        {
+            Assert.Contains(Moved, told);
+            Assert.DoesNotContain("松塔门", told);
+        }
+        await runtime.SendAdmittedAsync(new SessionFact.Requested("w2", "maker", new(), "/agent-home/copies/site", told, null)
+            { Lease = "site" }.ToMessage());
+        await Answer(runtime, again, new(Started, "w2") { Attrs = Attrs.None.With("session", "w2") });
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("w2", "活动页按雨天路线改好了。").ToMessage());
+        // The project's checks read the colleague's answer with the request it served.
+        var read = JsonElement.Parse((await Accept(task)).Body).GetProperty("brief").GetString()!;
+        Assert.Contains(step == "pause" ? "17:45 蓝鲸厅集合" : Moved, read);
+        Assert.Equal(3, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
     }
 }

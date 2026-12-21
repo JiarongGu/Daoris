@@ -37,6 +37,28 @@ public sealed partial class LifetimeTests
     static string Said(Scripted driver) => string.Join("\n", driver.Turns.Select(t => t.Input.Text));
 
     [Fact]
+    public async Task The_site_assignment_opens_on_the_editors_registered_line_and_keeps_the_original_request()
+    {
+        var site = home.Path / Scope.Repository("lib").File(grants: false);
+        await files.WriteWholeAsync(site, Encoding.UTF8.GetBytes("""
+            { "version": 1, "repositoryFolder": "/work", "workspace": "web", "mainLine": "main",
+              "roles": { "editor": { "description": "Publish the page", "cast": { "provider": "beta" } } } }
+            """));
+        var window = await TwoMakers(new TaskCompletionSource().Task, """
+            { "version": 1,
+              "defaults": { "cast": { "provider": "alpha" } },
+              "doors": { "split": { "kind": "act.split@1", "is": "tool" } },
+              "roles": { "writer": { "doors": { "split": "allow" }, "delegates": [ { "role": "editor", "repository": "lib" } ] } } }
+            """);
+        alpha.Tools = [("split", new { children = new[] { new { title = "Route", brief = "Move to the hall", role = "editor", repository = "lib" } } })];
+        var lead = await Press(window, "home", "open", new { workspace = "club", brief = "Change the meeting place on the site." });
+        var row = await Observe(window, rows => rows.SingleOrDefault(r => r.Task?.Role == "editor"));
+        Assert.Equal(("web", "lib", "main", "task/" + lead.TaskId),
+            (row.Task!.Workspace, row.Task.Repository, row.Task.Branch, row.Task.Answers));
+        Assert.Equal("Move to the hall", row.Task.Brief);
+    }
+
+    [Fact]
     public async Task One_approval_lets_a_colleague_correct_guidance_and_the_reader_receives_the_edit()
     {
         const string before = "Sign 苇间.", after = "Sign 松枝.";

@@ -207,6 +207,22 @@ public sealed class TaskTests
             Assert.Equivalent(row.Task, current.Task, strict: true);
         }
     }
+    [Fact]
+    public void A_delegated_site_change_links_back_to_the_request_before_work_starts_but_a_local_dependency_does_not()
+    {
+        var (views, fold) = SnapshotTests.Watch();
+        fold(Open("notice", repository: "", workspace: "club"));
+        fold(new("task.opened@1", "page") { Body = """
+            {"repository":"site","workspace":"web","folder":"/site","branch":"main","title":"Route",
+             "brief":"Update the meeting point","role":"editor","parent":"notice","part":true}
+            """ });
+        fold(Open("copy", "page", repository: "site", workspace: "web"));
+        var rows = views.Open(new("home")).Rows;
+        var page = rows.Single(r => r.Id == "task/page").Task!;
+        Assert.Equal(("web", "site", "task/notice"), (page.Workspace, page.Repository, page.Answers));
+        Assert.Null(rows.Single(r => r.Id == "task/copy").Task!.Answers);
+    }
+
     // A part's reply goes back to the request that handed it out and is read only there, with the lead's whole result.
     [Fact]
     public void A_part_reply_names_its_place_and_request_and_only_the_lead_result_is_read()
@@ -229,14 +245,14 @@ public sealed class TaskTests
         var rows = views.Open(new("home")).Rows;
         var part = rows.Single(r => r.Id == "task/ash").Task!;
         Assert.Equal("orchard", part.Workspace);
-        Assert.Equal("task/lead", part.Result!.Answers);
-        Assert.False(part.Result.Reading);
+        Assert.Equal("task/lead", part.Answers);
+        Assert.False(part.Result!.Reading);
         // The answer is already with the lead. Changing it here would start a session with no one waiting for it.
         Assert.DoesNotContain(part.Steering, choice => choice.Action == "redirect");
         var lead = rows.Single(r => r.Id == "task/lead").Task!;
         Assert.Equal(1, lead.Steering.Single(choice => choice.Action == "redirect").Count);
-        Assert.Null(lead.Result!.Answers);
-        Assert.True(lead.Result.Reading);
+        Assert.Null(lead.Answers);
+        Assert.True(lead.Result!.Reading);
         fold(new("task.noted@1", "lead") { Body = """{"author":"person","text":"","action":"pause"}""" });
         Assert.False(views.Paint()!.Upsert.Single(r => r.Id == "task/lead").Task!.Result!.Reading);
     }

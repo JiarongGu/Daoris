@@ -233,8 +233,8 @@ public sealed class SettingsTests
     }
 
     // A delegate's target is one text only because a workspace's name never holds `/`: the first `/` parts the workspace from the role,
-    // whatever the role holds. So a setting naming no workspace's name is refused where it is read, and a part's target that names none
-    // has no text to be compared with, so it can never stand for a target the setting allowed.
+    // whatever the role holds, and a `\` before it marks a repository's name. So a setting naming no workspace's or repository's name is refused
+    // where it is read, and a part's target that names none has no text to be compared with, so it can never stand for a target the setting allowed.
     [Fact]
     public void A_delegate_s_target_is_its_workspace_s_name_then_its_role_and_a_name_no_workspace_bears_is_refused()
     {
@@ -256,7 +256,49 @@ public sealed class SettingsTests
             var refused = Assert.Throws<FormatException>(() => SettingsFile.Read(Host.Wiring.Core, Text(
                 $$""" "roles": { "writer": { "delegates": [ { "role": "lead", "workspace": "{{named}}" } ] } } """), Scope.Machine));
             Assert.Contains("roles.writer.delegates[0].workspace", refused.Message);
+            Assert.Null(Delegate.Target("garden", "lead", named));
+            refused = Assert.Throws<FormatException>(() => SettingsFile.Read(Host.Wiring.Core, Text(
+                $$""" "roles": { "writer": { "delegates": [ { "role": "lead", "repository": "{{named}}" } ] } } """), Scope.Machine));
+            Assert.Contains("roles.writer.delegates[0].repository", refused.Message);
         }
+        // A repository's target is never a workspace's, nor another repository's, even where a role holds `/` or `\`.
+        (string? Workspace, string Role, string? Repository)[] targets =
+        [
+            (null, "lead", null), ("garden", "lead", null), ("garden", "events/lead", null), ("garden", "lead", "events"), ("garden", "events", "lead"),
+            (null, "lead", "garden"), (null, "garden/lead", null), ("garden", "lead", "garden"), ("garden", "\\events/lead", null), (null, "garden\\events/lead", null),
+        ];
+        Assert.Equal(targets.Length, targets.Select(t => Delegate.Target(t.Workspace, t.Role, t.Repository)).OfType<string>().Distinct().Count());
+        Assert.Equal(Delegate.Target("garden", "lead"), Delegate.Target("garden", "lead", null));
+    }
+
+    // A role can hand work into a repository as well as to a workspace. The delegate names the repository; it works at the workspace it names,
+    // else at the repository's registration's (Work opens it there), never the delegator's. The delegator reads the role's duty where the
+    // receiver works, the repository's file included, and its session carries the target Work compares a repository part with.
+    [Fact]
+    public void A_delegate_in_a_repository_works_at_its_registration_s_workspace_and_its_duty_is_read_where_it_works()
+    {
+        var machine = SettingsFile.Read(Host.Wiring.Core, Text(
+            """ "roles": { "lead": { "delegates": [ { "role": "builder", "repository": "garden" }, { "role": "builder", "repository": "garden", "workspace": "camp" }, { "role": "events" } ] } } """),
+            Scope.Machine);
+        var garden = SettingsFile.Read(Host.Wiring.Core, Text(""" "repositoryFolder": "/work/garden", "workspace": "orchard" """,
+            """ "roles": { "builder": { "description": "Updates the site's pages.", "instructions": "private build steps" } } """), Scope.Repository("garden"));
+        var camp = SettingsFile.Read(Host.Wiring.Core, Text(""" "roles": { "events": { "description": "Confirms the rain route." } } """), Scope.Workspace("camp"));
+        var profile = Profile.Resolve([machine, garden, camp], new("camp"), "lead");
+
+        Assert.Equal([new Delegate("builder", "orchard", "garden"), new Delegate("builder", "camp", "garden"), new Delegate("events", "camp")],
+            profile.Delegates.ToArray());
+        var lines = profile.Instructions!.Split('\n');
+        Assert.Contains(lines, l => l.Contains("orchard") && l.Contains("garden") && l.Contains("Updates the site's pages."));
+        Assert.Contains(lines, l => l.Contains("camp") && l.Contains("garden") && l.Contains("Updates the site's pages."));
+        Assert.Contains(lines, l => l.Contains("events in camp") && !l.Contains("garden") && l.Contains("Confirms the rain route."));
+        Assert.DoesNotContain("private build steps", profile.Instructions);
+        var attrs = Given.Of(1, profile, "r").ConsumerAttrs("agent", "s", new("camp"));
+        Assert.Equal([Delegate.Target("orchard", "builder", "garden")!, Delegate.Target("camp", "builder", "garden")!, Delegate.Target("camp", "events")!],
+            ((Daoris.Kernel.Value.Texts)attrs["delegates"]!).V.ToArray());
+
+        // An unregistered repository has no registration to say its workspace, so its delegate works at the unnamed one, as Work's open would.
+        var unregistered = Profile.Resolve([machine, camp], new("camp"), "lead");
+        Assert.Equal(new Delegate("builder", null, "garden"), unregistered.Delegates[0]);
     }
 
     // Whether a role may take a reader's fix back once is its own setting, off by default, kept with its origin and carried in the
