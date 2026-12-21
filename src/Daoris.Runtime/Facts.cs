@@ -28,7 +28,7 @@ public abstract record SessionFact(string Session)
         string Brief, Cast? Asked, Parent? Parent = null, ImmutableArray<LimitStep>? OnLimit = null) : SessionFact(Session)
     {
         public ImmutableArray<Lesson> Lessons { get; init; } = [];
-        /// <summary>Work's copy id. The session loses access at stop or kernel shutdown.</summary>
+        /// <summary>Work's copy id. A stop ends access. Only a writer quietly waiting for input keeps it across kernel restarts.</summary>
         public string? Lease { get; init; }
         /// <summary>The writer whose accepted handover continues in this replacement session.</summary>
         public string? Previous { get; init; }

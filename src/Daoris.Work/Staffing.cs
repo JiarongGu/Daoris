@@ -21,6 +21,9 @@ public sealed partial class WorkService
         + "hand_back ends this session and submits the branch for checks. Nothing is submitted until you call it.";
 
     public const string PlainSubmission = "When the result is ready, call hand_back with the result itself as its text. "
+        + "If the work needs something only the person can give and the request, its materials and this room do not hold it, "
+        + "ask for it here and end your turn: the answer comes back to you in this session. Do not hand back an account of what is "
+        + "missing in place of the result, unless the request asks for one. "
         + "Another agent, of another maker when one is ready, reads it against the request before it reaches the person. "
         + "Send nothing outside this room.";
 

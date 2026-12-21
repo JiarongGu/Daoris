@@ -153,7 +153,8 @@ they are true now.
 
 ## E. A restart
 
-A leased session fails at a restart ([`Recovery.cs`](../../src/Daoris.Runtime/Recovery.cs):22-23). Its close carries
+The S4 design ended every leased session at restart. See [note 68](68-unfinished.md)
+for the later change for writers waiting for the person. An interrupted writer's close carries
 the restart as its cause, and the cause does not count (C). Piece 3 staffs a new writer in the kept copy, given the
 task's notes.
 

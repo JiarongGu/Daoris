@@ -5,6 +5,7 @@ the per-task record. Entries preserve their original wording so the archive stay
 
 Rows finished before the rebuild (D4) are in the reference area's copy of this file (`local/reference/docs/task-archive.md`).
 
+- **Answer once (2026-12-22).** [The postcard](rebuild/68-unfinished.md) follows one question across restarts to a signed card and an independent reading.
 - **Consult earlier work (2026-12-22).** [The gallery volunteer](rebuild/67-recall.md) asks a new team to use an approved card from another task.
 - **Work from the originals (2026-12-22).** [The tide table](rebuild/66-materials.md) follows a file shared with a colleague, its replacement and the finished text.
 - **A project for the first issue (2026-12-22).** [The bulletin](rebuild/65-origin.md) follows a team opening a local archive on demand and using it again for a correction.

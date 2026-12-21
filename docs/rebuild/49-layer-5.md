@@ -67,7 +67,12 @@ the same request, written and read again in a new room, and its history keeps ea
 A redirect during a reading stops that reader and restarts the writer with the change. Only the verdict on the
 current claim counts. Stopping during writing, reading or the start of a replacement writer sets
 `stopped` and gives the room back. A later claim takes a new room.
-When the host restarts, Runtime ends unfinished leased sessions. Work waits for the writer
+When the host restarts, a writer who has finished a turn and is simply waiting
+for the person can [stay with the task](68-unfinished.md). The task keeps its
+room and its writer. Sending a reply there continues the conversation and adds
+the person's words to the brief the independent reader will receive.
+
+For an interrupted session whose lease ends, Work waits for the writer
 and its helpers to finish. It can then replace a lost writer in the same room or checkout,
 keeping the request, notes and any commits. The new submission still goes through the project's
 checks. A lost reader of plain work gets another reading. Each replacement is automatic at most
@@ -175,7 +180,7 @@ Commit a change with its answer. Replay rejoins an outstanding call by its recor
 key so an accepted request keeps its answer. An interrupted caller's claim can recover a take
 or start already sent. It cannot initiate a new one. A committed start owns the task
 even if the caller withdrew. An unused copy's return leaves the task ready. A new
-kernel ends unfinished leased sessions and refuses stale starts.
+kernel refuses stale starts. [Runtime](41-runtime.md) decides which sessions can keep waiting.
 
 Put standing repository and role instructions in the [settings block](39-configuration.md#the-settings).
 The separate [learn tool](61-learning.md) carries experience across assignments. A task note stays

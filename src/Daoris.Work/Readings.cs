@@ -161,6 +161,8 @@ public sealed partial class WorkService
             && (task.Brief.Contains(n.Text, StringComparison.Ordinal) || draft.Text.Contains(n.Text, StringComparison.Ordinal)))
             .Select(n => n.Text).ToArray();
         var brief = "Read the result below against the request and the changes the person made, oldest first; the last change wins."
+            + " Judge whether it is what the request asked for: a result that only says what is missing, even what only the person can give,"
+            + " is a fix unless the request asked for such an account."
             + "\nCall hand_back with result set to JSON text containing verdict (\"pass\" or \"fix\") and findings"
             + " (a string, required and nonblank for a fix). Do not change files and send nothing outside this room."
             + "\n\nRequest:\n" + StartBrief(task)
