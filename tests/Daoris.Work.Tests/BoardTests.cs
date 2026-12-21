@@ -408,6 +408,25 @@ public sealed class BoardTests : IAsyncLifetime
     static string Id(JsonElement task) => task.GetProperty("id").GetString()!;
 
     [Fact]
+    public async Task Project_search_finds_a_reference_that_only_the_review_mentions()
+    {
+        await StartRecords();
+        var task = await Open();
+        var holder = await Staff(task, "used");
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
+        var proof = await Accept(task);
+        var check = new { name = "reading", role = "reader", minutes = 1 };
+        await delivery.SendAdmittedAsync(new("delivery.candidate@1", task) { Re = proof.Re,
+            Body = JsonSerializer.Serialize(new { commit = "abc", tree = "tree", head = "tip", checks = new[] { check } }) });
+        var review = new Delivery.Review("12", "p", "m", null, "other", false, "abc", "patch", "pass", "北馆标记 JR-471", null);
+        await delivery.SendAdmittedAsync(new("delivery.check@1", task) { Re = proof.Re,
+            Body = JsonSerializer.Serialize(new { commit = "abc", tree = "tree", check, state = "passed", review }, Wire) });
+        var page = await Ask("record", new { repository = "lib", kind = "findings", about = "jr-471" });
+        var match = Assert.Single(page.GetProperty("entries").EnumerateArray());
+        Assert.Equal(task, match.GetProperty("task").GetString());
+    }
+
+    [Fact]
     public async Task Splitting_an_agents_project_does_not_turn_its_brief_into_the_persons_words()
     {
         await using var lead = await Agent("lead");

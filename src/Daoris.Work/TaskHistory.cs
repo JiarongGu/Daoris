@@ -43,6 +43,7 @@ public sealed record TaskHistory(long Seq, DateTimeOffset At, string Repository,
 
     // The project's words: what was asked, said, handed over and handed back. A session's private turns are never here.
     public override bool Mentions(string word) => new[] { Title, Brief, Note?.Text, Draft?.Text, Draft?.Findings }
+        .Concat(Checks?.SelectMany(c => new[] { c.Review?.Findings, c.Reason }) ?? [])
         .Concat(Materials?.SelectMany(m => new[] { m.Name, m.Text }) ?? [])
         .Concat(Note?.Materials?.SelectMany(m => new[] { m.Name, m.Text }) ?? [])
         .Any(text => text?.Contains(word, StringComparison.OrdinalIgnoreCase) == true);
