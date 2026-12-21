@@ -2,14 +2,14 @@
 
 > **History (2026-12-19).** The old Agents unit (ACP transport, accounts, inquiry, toolchain), archived at `2d6452c:src/Daoris.Drivers`. Current truth: [note 41](41-runtime.md), [note 42](42-claude-driver.md) and [note 45](45-codex-driver.md).
 
-Agents runs another maker's agent as a process under one of root’s accounts, records what it says and what happens
-to it as facts, and says which tier ran. The code in the tree still holds parts this note no longer describes; they go when its layer is rebuilt.
-`tools/units.json` holds the current ceilings. The M1 pass began at 3,500 production and 2,800 test lines. The test
-ceiling grew by 10 lines for a served tool's typed fields (`Field` in `05-lines.md`, *Daoris's own tools*) and by 8
-for naming who commits in a builder's launch environment. The kernel slice counts toward the kernel's ceilings.
-Builders read this note and its harvest sheet, `02-agents-harvest.md`. They leave the old desktop code alone.
+This note describes the pilot as it stood before the rebuild. Paths and counts below refer to that version.
+The pilot ran another maker's agent as a process under one of root’s accounts, recorded what it said and what
+happened to it, and identified the tier that ran. The initial M1 ceilings were 3,500 production and 2,800 test lines.
+The test ceiling grew by 10 lines for a served tool's typed fields (`Field` in `05-lines.md`, *Daoris's own tools*)
+and by 8 for naming who commits in a builder's launch environment. The kernel slice counted toward the kernel's
+ceilings. [The harvest](02-agents-harvest.md) records what passed to the rebuilt layers.
 
-## Projects
+## Projects in the archive
 
 - `src/Daoris.Kernel/` and `tests/Daoris.Kernel.Tests/`: this slice's store, processes and clock (the processes' real side
   is in `src/Daoris.Hal/`).
@@ -141,8 +141,8 @@ is unit 6's (the request's `AskPermission`). This unit reports facts and never d
   install, the `codex-acp` package is still what is installed and updated, its ACP handshake checking an install, and where the CLI comes from); and
   Gemini CLI, the first provider built as one driver (design 44), signed in by a key the owner pastes. The OpenAI-compatible
   kind (DeepSeek) is not shipped: it returns as a driver born from a recording.
-- **Gemini CLI** (`gemini-cli`): everything of it is in `src/Daoris.Drivers/Providers/Gemini/` (adapter, ACP dialect, key check, takeover);
-  nothing outside names it but the registration line in `AgentAdapter` and the catalogues. The npm package `@google/gemini-cli` pinned at
+- **Gemini CLI** (`gemini-cli`) lived in `src/Daoris.Drivers/Providers/Gemini/` (adapter, ACP dialect, key check, takeover).
+  Only the registration line in `AgentAdapter` and the catalogues named it outside that folder. The npm package `@google/gemini-cli` pinned at
   0.72.1 (`AgentAdapter.Pin`: an update takes it, another version named is refused before anything installs), run under Node as
   `gemini --acp`. **Its key**: pasted on the provider's row (the row's one Sign in is the form's send) with the model
   to check it with, or again on a keyed account's card (the card's form: a key given replaces the account's, left empty the one it has is

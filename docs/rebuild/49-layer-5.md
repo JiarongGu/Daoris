@@ -241,7 +241,8 @@ also has to release the wait. The last return lets the lead continue with the ev
 Work sends a live holder the replies to its assignments with `delivery=next`. A direct change
 can also reach a running turn. Work matches the message to its offer by operation key, then
 the driver's receipt or the next turn's input by entry number. A close before delivery yields
-the seat. The next start gets the replies and changes.
+the seat. This applies to a repository assignment too. The next start gets the replies and
+changes once the previous writer's helpers have left the room or checkout.
 A part's reply identifies its latest direction and carries the number of
 changes the lead's request had when the part answered. One answered under fewer changes than the lead
 now has is marked as given before the latest change, whenever its room came back. Changing, stopping or abandoning the request
@@ -259,6 +260,7 @@ hand the words it was given, or the words of any task up its chain, to a role at
 come round again. It answers with what it has or asks that role something else; the same words can go to a role
 elsewhere. A paused part still owns its request. A lead cannot hand out the same request while it
 is out. Once answered, it can go out again if the person speaks on the task or someone redirects it.
+An assignment that landed without its latest direction still owes that change. The lead can send it again.
 
 A task settles when it is unheld and finally `done` or `abandoned`. A report, a
 failed attempt or a copy still returning cannot wake its dependents. A wait on
@@ -546,7 +548,9 @@ An explicit list belongs only on a role and must contain distinct nonblank scope
 [Delivery](../../src/Daoris.Delivery/Readings.cs) takes a detached proof per reading.
 Copies verifies the directory identity, lock, detached commit, index and working tree,
 including untracked files. Send the patch, task, commits, role, scope, available program
-outcomes and verdict format. The only offered door is `hand_back`. Its `result` is JSON
+outcomes and verdict format. Each program updates the job's outcomes when its write
+succeeds. A reader need not wait for a subscription to catch up or for other checks
+to finish. The only offered door is `hand_back`. Its `result` is JSON
 text such as `{"verdict":"fix","findings":"The retry drops the claim."}`. Require
 `pass` or `fix` and a findings string, nonblank for a fix. Unreadable JSON or invalid
 Unicode in either string makes the reading invalid.
@@ -692,10 +696,11 @@ head. The [repository tool](00-loop-kit.md#toolslandts-branch) uses the local op
 destination lock, merged checks and admission to run the landing command. Show its progress,
 destination, checked tree and proof in Home. Copies reports whether ancestry or equivalent
 content proved a landing. Commit the running fact before launch.
-On replay settle the old group and ask for proof without launching again. Stop cancels
-queued work, admission, the command and outstanding calls. Wait for the command group
-to end and any withdrawn preparation to settle before recording the stop and releasing
-the destination. A stopped task keeps its copy.
+Stop cancels queued work, admission, preparation and the command. Wait for the command
+group to end and any withdrawn preparation to settle. Once the command could have run,
+even after a stop or restart, hold the destination through proof and recording. Never
+launch again on replay. A proven landing stands. Otherwise a stopped job retains its
+copy and the proof says whether the change is absent or the result is unknown.
 
 After the declared command runs, even on a nonzero exit, [Copies](../../src/Daoris.Copies/Land/Land.cs) proves the result
 by ancestry first. For a squash or replay it uses the content comparison from Orca's

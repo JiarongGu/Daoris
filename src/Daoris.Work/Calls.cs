@@ -49,6 +49,13 @@ public sealed partial class WorkService
             return;
         }
         var prior = replay ? interrupted.GetValueOrDefault(id) : null;
+        // The folder is not free until the last writer's helpers have gone; their close starts the next writer, as it sends a
+        // deferred return or proof.
+        if (call.Kind == Start && prior is null && task.Settling && writers.TryGetValue(id, out var leaving))
+        {
+            leaving.Deferred = attempt;
+            return;
+        }
         if (call.Staffing && prior is null && Cancelled(task))
         {
             await UnstaffedAsync(task);

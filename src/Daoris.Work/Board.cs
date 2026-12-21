@@ -17,7 +17,7 @@ public sealed record Note(string Author, string Text, string? Action = null, str
     public string? Session { get; init; }
     internal bool Stops => Action is "stop" or "pause";
     internal static readonly Note TooLate = new("service:work",
-        "The change came after the result had landed, so it was not applied. Ask for it as a new request.");
+        "The earlier version landed. The latest change was not applied.");
 }
 
 public sealed record TaskPin(long Seq, string Commit, string Tree, string Head, bool Merged, string? Command, string? Hold);
@@ -269,7 +269,7 @@ public sealed partial class Board
                 // No one claims a part: one paused while its submission was checked goes on, written again, once resumed.
                 RestartWriter = note.Action == "pause" ? task.Holder is not null || task.Status == "staffing" || task.Yielding
                         || task.Part && task.Status == "checking"
-                    : task.RestartWriter || note.Action == "redirect" && task.Plain && task.Paused && task.LastSession is not null,
+                    : task.RestartWriter || note.Action == "redirect" && (task.Plain || task.Part) && task.Paused && task.LastSession is not null,
                 Stopping = note.Stops || task.Stopping && note.Action != "resume",
                 RetryReason = note.Action == "staffing" ? note.Text : task.RetryReason,
                 Redirecting = !note.Stops && (task.Redirecting || note.Action == "redirect" && !task.Plain && task.Status == "checking" && !task.Stopping),

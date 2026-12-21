@@ -76,6 +76,11 @@ public sealed partial class DeliveryService
         // the commit it saw, so a pressed pin is never disabled and names no hold.
         internal bool Disabled(Declaration rules) => rules.Disabled && Source.Expected is null;
 
+        internal void RecordProgram(Requirement result)
+        {
+            if (result.Check.Run is not null) Programs[result.Check.Name] = result;
+        }
+
         internal void Pin(Candidate candidate, long seq)
         {
             Candidate = candidate;
@@ -203,8 +208,8 @@ public sealed partial class DeliveryService
                 {
                     if (result.State == "pending") job.Proofs[result.Check.Key] = new(row.Seq, result.Round);
                     else job.Proofs[result.Check.Key].Result = result;
+                    job.RecordProgram(result);
                 }
-                if (result.Check.Run is not null) job.Programs[result.Check.Name] = result;
                 if (result.CarriedTo is null && result.State is "passed" or "failed" && !result.Interrupted && !job.Stop.IsCancellationRequested)
                     evidence[KeyOf(id, result, result.Review?.Revision, result.Review?.Patch)] = result;
                 break;

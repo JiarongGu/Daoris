@@ -49,11 +49,16 @@ If checks cannot run or the submission is stale, the lead gets the failure inste
 left waiting for someone to clear it. Copies retains the unlanded branch. A check that asks
 for fixes still sends the work to its writer under the project's settings.
 
-A redirect can cross a landing already under way. The assignment records both the commit
-that really landed and the change that missed it. Its reply carries that warning to the
-lead and reader. Asking for that outstanding change again is valid. The Work tests cover
-these cases, pausing during checks, changing the request at the landing decision and
-reopening with work still out.
+A writer who hands back before receiving a change continues in the same checkout with
+the correction. Its old submission never goes to checks. An answer arriving as the last
+helper exits waits for the checkout to be free. A change while a checked assignment is
+paused sends it back to the writer on resume.
+
+A redirect can cross a landing already under way. Stopping a command cannot undo a
+change to the site. [Delivery](49-layer-5.md#land-after-all-pass) still asks what reached
+the line. Whether the lead's request or just the assignment changed, the reply carries
+the actual commit and warns that it missed the change. The lead can assign that
+correction within the same request.
 
 ## Removing the parallel implementation
 
@@ -84,3 +89,17 @@ and format explicit for writer and reader and allowed the reader to return a dra
 revision. The Monday reply was one sentence and the reader checked that it contained
 no delivery notes. The product imposes no format on other projects. These are console
 runs on a disposable site. They leave the earlier full desktop run open.
+
+Two further trials tested a correction rather than a clean pass. Given the Monday
+page as evidence and a draft that said 钟楼, the reader returned the draft with the
+wrong place identified. The writer corrected it to 东亭 and the next reading passed.
+
+A second local site kept its landing command open for 45 seconds after moving main.
+A change to the assignment during that interval stopped the command. The lead saw
+the real 北门 publication at `6beb09b` and the missed 南门 correction. It also repeated
+an unnecessary instruction to open a new request. Work now reports only what happened.
+With the role responsible for carrying corrections through, the next run changed
+Wednesday's 西门 notice to 南门 after the first update to main. The lead sent the
+outstanding change to the editor on the same request. Both `43c0bdb` and `3c4db84`
+remained in order, and the reader confirmed the final wording and commit. The run
+took 109 seconds including the second command's full delay.

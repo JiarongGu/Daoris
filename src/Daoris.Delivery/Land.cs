@@ -177,9 +177,23 @@ public sealed partial class DeliveryService
                 }
                 var check = new Check("delivery.land", command, 30);
                 await Waiting("admission");
-                var result = await RunProgramAsync(job, source.Folder, new(candidate.Commit, candidate.Tree, check, "pending"),
-                    ct, Launch, [.. check.Arguments(), source.Branch, "--expected-candidate", candidate.Commit,
-                        "--expected-tree", candidate.Tree, "--expected-head", line, "--line", source.Line], token);
+                Requirement result;
+                try
+                {
+                    result = await RunProgramAsync(job, source.Folder, new(candidate.Commit, candidate.Tree, check, "pending"),
+                        ct, Launch, [.. check.Arguments(), source.Branch, "--expected-candidate", candidate.Commit,
+                            "--expected-tree", candidate.Tree, "--expected-head", line, "--line", source.Line], token);
+                }
+                catch (OperationCanceledException) when (started && job.Stop.IsCancellationRequested && !closing.IsCancellationRequested)
+                {
+                    await Witness("Stopped during landing.");
+                    return;
+                }
+                if (started)
+                {
+                    await Witness(result.Reason is null ? null : $"{result.Reason}\n{result.Output}".TrimEnd());
+                    return;
+                }
                 ct.ThrowIfCancellationRequested();
                 if (moved is not null)
                 {
@@ -187,22 +201,22 @@ public sealed partial class DeliveryService
                     await StaleAsync(job, moved, ct);
                     return;
                 }
-                if (started) await Witness(result.Reason is null ? null : $"{result.Reason}\n{result.Output}".TrimEnd());
-                else await Finish(Fact("unknown", reason: result.Reason));
+                await Finish(Fact("unknown", reason: result.Reason));
                 return;
 
-                Task<LandResult> Prepare() => Call(CopiesService.Prepare, $"{job.PinSequence}/{round}/{line}", line,
+                Task<LandResult> Prepare() => Call(CopiesService.Prepare, $"{job.PinSequence}/{round}/{line}", line, ct,
                     (key, token) => copies.PrepareAsync(source.Lease, candidate.Commit, line, rules, key, writes.Deadline, token));
             }
             await Finish(Fact("unknown", reason: "The task or destination moved during landing."));
         }
         await LandHeldAsync();
 
-        Task<LandResult> Call(string kind, string phase, string line, Func<string, CancellationToken, Task<LandResult>> send) =>
+        Task<LandResult> Call(string kind, string phase, string line, CancellationToken until,
+            Func<string, CancellationToken, Task<LandResult>> send) =>
             OwedAsync(job, $"{kind}/{phase}", async n =>
             {
                 job.LandCall = $"{kind}/{phase}/{n}";
-                var reply = await send($"{phase}/{n}", ct);
+                var reply = await send($"{phase}/{n}", until);
                 job.LandCall = null;
                 var valid = reply is { Head.Length: > 0, Paths: not null } && reply.State switch
                 {
@@ -214,25 +228,27 @@ public sealed partial class DeliveryService
                     _ => false,
                 };
                 return valid ? reply : throw new CopyRefusedException("Incomplete landing evidence.");
-            }, ct, n => $"{kind}/{phase}/{n}");
+            }, until, n => $"{kind}/{phase}/{n}");
 
         async Task Witness(string? diagnostic)
         {
-            var proof = await Call(CopiesService.Landed, $"{job.PinSequence}", candidate.Head,
+            // Stopping the command cannot undo a change to the line. Keep the lock through proof and recording.
+            var proof = await Call(CopiesService.Landed, $"{job.PinSequence}", candidate.Head, closing.Token,
                 (key, token) => copies.LandedAsync(source.Lease, candidate.Commit, candidate.Head, key, writes.Deadline, token));
-            await Finish(Fact(proof.State, proof, diagnostic));
+            await Finish(Fact(proof.State, proof, diagnostic), witnessed: true);
         }
 
         LandingProof Fact(string state, LandResult? result = null, string? reason = null) =>
             new(state, source.Line, candidate.Commit, result?.Head ?? candidate.Head, candidate.Tree,
                 result?.Paths ?? [], string.Join('\n', new[] { result?.Reason, reason }.Where(s => s is not null)), result?.Proof);
 
-        Task Finish(LandingProof fact)
+        Task Finish(LandingProof fact, bool witnessed = false)
         {
-            var outcome = fact.State is "landed" or "person" ? fact.State : job.Attempt < candidate.Tries ? "fix" : "blocked";
+            var outcome = fact.State is "landed" or "person" ? fact.State :
+                witnessed && job.Stop.IsCancellationRequested ? "stopped" : job.Attempt < candidate.Tries ? "fix" : "blocked";
             var notes = outcome == "landed" ? null :
                 $"Landing {fact.Commit} on {fact.Line} at {fact.Head}: {fact.State}\n{fact.Reason}\n{string.Join('\n', fact.Paths)}".TrimEnd();
-            return ConcludeAsync(job, fact, outcome, notes, ct);
+            return ConcludeAsync(job, fact, outcome, notes, witnessed ? closing.Token : ct);
         }
     }
 }

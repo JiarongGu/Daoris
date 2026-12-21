@@ -3424,6 +3424,8 @@ public sealed class BoardTests : IAsyncLifetime
     [Theory]
     [InlineData("land")]
     [InlineData("late")]
+    [InlineData("crossed")]
+    [InlineData("pausedLanding")]
     [InlineData("readyToLand")]
     [InlineData("checking")]
     [InlineData("blocked")]
@@ -3445,7 +3447,10 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Contains(WorkService.Submission, brief);
         // The lead steers the change it handed out, though its own place holds no repository.
         await Ask("redirect", new { task = part, text = Hours }, from: lead);
-        Assert.Equal(Hours, (await Command(Say, "b1")).Body);
+        var say = await Take(runtime, Say);
+        Assert.Equal(Hours, say.Message.Message.Body);
+        await Receive(say);
+        await runtime.SendAdmittedAsync(new SessionFact.Taken("b1", 5).ToMessage());
         await runtime.SendAdmittedAsync(new SessionFact.Closed("lead", "已请网站改页。").ToMessage());
 
         // The site's checks read what its builder was asked, and the lead waits for what they and the site's landing decide.
@@ -3455,30 +3460,33 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Contains(Page, read);
         Assert.Contains(Hours, read);
         const string Unchecked = "The checks could not run at the site's head.";
-        if (at is "land" or "late" or "readyToLand")
+        if (at is "land" or "late" or "crossed" or "readyToLand" or "pausedLanding")
         {
             await delivery.SendAdmittedAsync(new("delivery.candidate@1", part) { Re = proof.Re,
                 Body = """{"commit":"c0ffee","tree":"checked","head":"base","checks":[]}""" });
             await delivery.SendAdmittedAsync(new("delivery.finished@1", part) { Re = proof.Re, Body = "readyToLand" });
             Assert.Equal("readyToLand", (await Ask("status", new { task = part })).GetProperty("status").GetString());
         }
-        if (at == "pause")
+        if (at is "pause" or "pausedLanding")
         {
             await Ask("pause", new { task = part }, seat: "desktop");
-            await delivery.SendAdmittedAsync(new("delivery.finished@1", part) { Re = proof.Re, Body = "stopped" });
+            if (at == "pausedLanding") await Ask("redirect", new { task = part, text = Change }, seat: "desktop");
+            else await delivery.SendAdmittedAsync(new("delivery.finished@1", part) { Re = proof.Re, Body = "stopped" });
         }
         await Detach();
         await StartWork(bus.Attach(work.Consumer));
         Assert.Equal(("waiting", null), Held(await Ask("status", new { task })));
-        if (at == "pause")
+        if (at is "pause" or "pausedLanding")
         {
-            // Paused during its checks, the part keeps its checkout and goes on when resumed: no one else would claim it.
+            // An interrupted check or a changed request needs its writer on resume, even after a restart.
             var held = await Ask("status", new { task = part });
-            Assert.Equal(("ready", true), (held.GetProperty("status").GetString(), held.GetProperty("paused").GetBoolean()));
+            Assert.True(held.GetProperty("paused").GetBoolean());
+            Assert.Equal(at == "pause" ? "ready" : "readyToLand", held.GetProperty("status").GetString());
             await Ask("resume", new { task = part }, seat: "desktop");
+            Assert.Equal("staffing", (await Ask("status", new { task = part })).GetProperty("status").GetString());
             var resumed = (await Take(runtime, Start)).Message.Message;
             Assert.Equal(("builder", "/agent-home/copies/page"), (((Value.Text)resumed.Attrs["role"]!).V, ((Value.Text)resumed.Attrs["folder"]!).V));
-            Assert.Contains(Hours, resumed.Body);
+            Assert.Contains(at == "pause" ? Hours : Change, resumed.Body);
             return;
         }
         if (at == "abandon")
@@ -3487,12 +3495,13 @@ public sealed class BoardTests : IAsyncLifetime
             Assert.Single(store.Broadcasts(0, long.MaxValue), m => m.Kind == Daoris.Delivery.DeliveryService.Cancelled);
             return;
         }
-        if (at is "land" or "late")
+        if (at is "land" or "late" or "crossed")
         {
             await Ask("land", new { task = part }, seat: "desktop");
             var landing = await Accept(part);
-            // The landing is already irreversible when a correction arrives for just the page.
+            // The landing is already irreversible when a correction arrives for just the page, or for the whole request.
             if (at == "late") await Ask("redirect", new { task = part, text = Change }, seat: "desktop");
+            if (at == "crossed") await Ask("redirect", new { task, text = Change }, seat: "desktop");
             await delivery.SendAdmittedAsync(new("delivery.landing@1", part) { Re = landing.Re,
                 Body = """{"state":"landed","line":"main","commit":"c0ffee","head":"witness","tree":"checked","paths":[]}""" });
             await delivery.SendAdmittedAsync(new("delivery.finished@1", part) { Re = landing.Re, Body = "landed" });
@@ -3511,7 +3520,7 @@ public sealed class BoardTests : IAsyncLifetime
         await Returned("page");
         var again = await Begin(await Take(runtime, Start), "lead2");
         Assert.Contains(Words, again);
-        if (at is not ("land" or "late"))
+        if (at is not ("land" or "late" or "crossed"))
         {
             Assert.Contains(at == "blocked" ? Unchecked : Change, again);
             Assert.Contains("came back abandoned", again);
@@ -3519,11 +3528,68 @@ public sealed class BoardTests : IAsyncLifetime
             return;
         }
         foreach (var said in (string[])[Built, "c0ffee", "builder", "site", "b1", at == "late" ? Change : Hours]) Assert.Contains(said, again);
-        if (at == "late") Assert.Contains("not applied", again);
+        if (at is "late" or "crossed")
+        {
+            Assert.Contains(Change, again);
+            Assert.Contains("not applied", again);
+            Assert.DoesNotContain("as a new request", again);
+        }
+        if (at == "crossed") Assert.Contains("before the latest change", again);
         var reading = await Drafted("lead2", Notice, "r1");
         Assert.Contains(Built, reading);
         Assert.Contains("c0ffee", reading);
         Assert.Equal(4, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
+    }
+
+    // The editor hands back the old page while the change is still on its way: nothing is submitted, and it writes again with the change.
+    [Fact]
+    public async Task A_site_part_that_hands_back_before_reading_its_change_writes_again_instead_of_submitting()
+    {
+        await RegisterSite();
+        var task = await OpenWork();
+        await Begin(await Room(), "lead");
+        await using var lead = await Lead("lead", Target("web", "builder", "site"));
+        var part = Id((await Ask("split", new { task, children = new[] { Site } }, from: lead))[0]);
+        await SiteBuilder("page", "b1");
+        await Ask("redirect", new { task = part, text = Hours }, from: lead);
+        await Command(Say, "b1");
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("b1", Built).ToMessage());
+        var again = (await Take(runtime, Start)).Message.Message;
+        Assert.Equal("/agent-home/copies/page", ((Value.Text)again.Attrs["folder"]!).V);
+        Assert.Contains(Hours, again.Body);
+        Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), m => m.Kind == Daoris.Delivery.DeliveryService.Prove);
+    }
+
+    // The answer comes back while the writer's helper is still leaving its checkout: the writer goes on once the helper is gone.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_project_writer_goes_on_with_an_answer_only_after_its_helper_has_left(bool answeredFirst)
+    {
+        var task = await Open();
+        var holder = await Staff(task, "site");
+        await using var lead = await Seated(holder, [Scope.Repository("lib").Name], [Events]);
+        await Ask("split", new { task, children = Delegations[..1] }, from: lead);
+        await Delegate("d1");
+        await runtime.SendAdmittedAsync(new SessionFact.Requested("helper", "maker", new(), "/agent-home/copies/site", "help", null,
+            new(holder, new(1, 1, "help"))).ToMessage());
+        if (answeredFirst)
+        {
+            await PartBack("d1", "17:45 蓝鲸厅集合。");
+            await Take(runtime, Say);
+            await runtime.SendAdmittedAsync(new SessionFact.Closed(holder, "等活动组回话。").ToMessage());
+        }
+        else
+        {
+            await runtime.SendAdmittedAsync(new SessionFact.Closed(holder, "等活动组回话。").ToMessage());
+            await PartBack("d1", "17:45 蓝鲸厅集合。");
+        }
+        Assert.Equal("staffing", (await Ask("status", new { task })).GetProperty("status").GetString());
+        // The second read is served after the dispatch the first one overtook.
+        await Ask("status", new { task });
+        Assert.Equal(2, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("helper").ToMessage());
+        Assert.Contains("17:45 蓝鲸厅集合", (await StartIn("site", Brief, later: true)).Message.Message.Body);
     }
 
     [Theory]

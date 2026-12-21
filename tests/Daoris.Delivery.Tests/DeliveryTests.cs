@@ -308,7 +308,7 @@ public sealed class DeliveryTests : IAsyncLifetime
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task A_stop_while_detached_withdraws_the_recorded_landing_call(bool proving)
+    public async Task A_stop_while_detached_withdraws_preparation_but_keeps_the_landing_proof(bool proving)
     {
         files.CreateFolder(FilePath.Parse("/work"));
         programs.Register("ship", (_, _) => Task.FromResult(0));
@@ -323,14 +323,22 @@ public sealed class DeliveryTests : IAsyncLifetime
         await delivery.DisposeAsync();
         await serving.WaitAsync(Until);
         await work.SendAdmittedAsync(new("task.cancelled@1", "1") { Re = 11 });
+        if (proving) await Answer(call, new LandResult("landed", "abc", "abc", "tree", []));
         await Start(kernel.Attach(delivery.Consumer));
-        if (!proving) await SettlePreparation();
-        Assert.Equal("stopped", (await Fact()).Body);
-        Assert.True(call.Ended.IsCancellationRequested);
+        if (!proving)
+        {
+            await SettlePreparation();
+            Assert.True(call.Ended.IsCancellationRequested);
+        }
+        Assert.Equal(proving ? "landed" : "stopped", (await Fact()).Body);
+        Assert.Equal(proving ? 1 : 0, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == HalProtocol.Start));
     }
 
-    [Fact]
-    public async Task A_stop_ends_the_command_and_keeps_the_task_checkout()
+    [Theory]
+    [InlineData("landed")]
+    [InlineData("notLanded")]
+    [InlineData("unknown")]
+    public async Task Stopping_a_running_command_still_reports_what_reached_the_line(string state)
     {
         files.CreateFolder(FilePath.Parse("/work"));
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -346,9 +354,13 @@ public sealed class DeliveryTests : IAsyncLifetime
         await Pin(Auto);
         await started.Task.WaitAsync(Until);
         await work.SendAdmittedAsync(new("task.cancelled@1", "1") { Re = 11 });
-        Assert.Equal("stopped", (await Fact()).Body);
+        var witness = await BeforeFinish(CopiesService.Landed);
         Assert.Equal(0, programs.Alive);
-        Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), m => m.Kind is CopiesService.Return or CopiesService.Landed);
+        await Answer(witness, new LandResult(state, "actual", "abc", "tree", []));
+        Assert.Equal(state == "landed" ? "landed" : "stopped", (await Fact()).Body);
+        var last = store.Broadcasts(0, long.MaxValue).Last(m => m.Kind == DeliveryService.Landing);
+        Assert.Equal(state, JsonElement.Parse(store.Get(last.Seq)!.Message.Body).GetProperty("state").GetString());
+        Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), m => m.Kind == CopiesService.Return);
     }
     async Task Prepared(string state = "ready", string head = "line-tip", string commit = "abc", string tree = "tree")
     {
@@ -356,15 +368,17 @@ public sealed class DeliveryTests : IAsyncLifetime
         await Answer(request, new { state, head, commit, tree, paths = new[] { "a b" } });
     }
 
-    async Task SettlePreparation()
+    async Task SettlePreparation() => await Answer(await BeforeFinish(CopiesService.Settled), new { });
+
+    async Task<Read> BeforeFinish(string kind)
     {
-        var settled = Take("copies.settled@1");
+        var settled = Take(kind);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(Until);
         var premature = observe.ReadAsync(stop.Token);
         Assert.Same(settled, await Task.WhenAny((Task)settled, premature).WaitAsync(Until));
         stop.Cancel();
         Assert.Null(await premature);
-        await Answer(await settled, new { });
+        return await settled;
     }
 
     [Theory]

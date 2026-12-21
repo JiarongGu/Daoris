@@ -7,8 +7,9 @@ namespace Daoris.Delivery;
 
 public sealed partial class DeliveryService
 {
-    Task<Sent> RecordAsync(Job job, string kind, object body, string? text = null, CancellationToken? until = null) =>
-        writes.RetryAsync(() =>
+    async Task<Sent> RecordAsync(Job job, string kind, object body, string? text = null, CancellationToken? until = null)
+    {
+        var sent = await writes.RetryAsync(() =>
         {
             until?.ThrowIfCancellationRequested();
             return Handle.SendAdmittedAsync(new(kind, job.Id)
@@ -16,6 +17,10 @@ public sealed partial class DeliveryService
                 Re = job.Claim, Text = text, Body = body is string words ? words : JsonSerializer.Serialize(body, Wire),
             });
         }, until ?? closing.Token);
+        // A reader may start before the watch catches up to this write.
+        if (body is Requirement result) job.RecordProgram(result);
+        return sent;
+    }
 
     // A retry gets a fresh key only after the preceding call failed. The same sequence
     // of keys rejoins outstanding takes and their answers after a reader replacement.

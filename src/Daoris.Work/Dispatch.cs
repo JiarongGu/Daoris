@@ -55,8 +55,10 @@ public sealed partial class WorkService
         $"Task {part.Id} ({(part.Direction is { } change ? $"{change.Text} — {change.Author}" : part.Title)}): "
         + To(part.Role, part.Workspace, part.Repository) + (part.LastSession is { } run ? $", run by {run}" : "")
         + (part is { Status: "done", Draft: { } draft } ? $", replied:\n{draft.Text}"
-                + (part.Landings.FirstOrDefault() is { State: "landed" } landed ? $"\nLanded on {landed.Line} as {landed.Commit}." : "")
-                + (part.Notes.Contains(Note.TooLate) ? "\n" + Note.TooLate.Text : "")
+                + (part.Landings.FirstOrDefault() is { State: "landed" } landed
+                    ? $"\nLanded on {landed.Line} as {landed.Commit}."
+                        + (part.Notes.Contains(Note.TooLate) || draft.Changes < Board.Changes(lead) ? "\n" + Note.TooLate.Text : "")
+                    : "")
                 + (draft.Changes < Board.Changes(lead) ? Earlier : "")
             : $", came back {part.Status}" + (part.Notes.FirstOrDefault(n => n.Text.Length > 0 && !Said(n)) is { } why ? $": {why.Text}" : ".")), Replied);
 

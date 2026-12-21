@@ -40,8 +40,9 @@ public sealed partial class WorkService
             foreach (var reader in readings.Values.Where(r => r.Task.Id == change.Subject)) reader.Stop.Cancel();
         if (transition && task.Version != version) return;
         dispatch[task.Id] = change.Kind == Opened ? new() : dispatch[task.Id].After(task, change, version, board);
-        // Words the holder must read before its turn can count: the replies to the parts it handed out, and any change of plain work.
-        if (change.Kind == Offered && (task.Plain || change.Re is not null) && change.Body == task.Holder && change.Text is not null)
+        // Words the holder must read before its turn can count: the replies to the parts it handed out, and any change of plain
+        // work or of a part, whose submission otherwise goes on to its project unread.
+        if (change.Kind == Offered && (task.Plain || task.Part || change.Re is not null) && change.Body == task.Holder && change.Text is not null)
         {
             var holder = Root(change.Body);
             holder.Pending.Add(version, null);
