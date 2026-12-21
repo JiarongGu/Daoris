@@ -38,8 +38,8 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
     string? Workspace = null, string? Parent = null, string? After = null, RecordQuery? Retrospective = null)
 {
     public bool Paused { get; internal init; }
-    /// <summary>Who opened the request: its brief is the person's own words only when the person did.</summary>
-    internal string? Opener { get; init; }
+    /// <summary>Only the words the person supplied at opening, apart from inherited or generated context.</summary>
+    internal string? PersonBrief { get; init; }
     internal bool RestartWriter { get; init; }
     public string? LastSession { get; internal init; }
     internal string? RetryReason { get; init; }
@@ -124,7 +124,7 @@ public sealed partial class Board
     /// carries the source Work checked in place of the agent's own reason.</summary>
     public IEnumerable<Lesson> LessonsFor(BoardItem task, bool reader = false) =>
         lessons.Where(l => l.Workspace == task.Workspace && l.Repository == task.Repository
-                && (l.Role is null || !reader && l.Role == task.Role) && InEffect(l))
+                && (l.Role is null || !reader && task.Retrospective is null && l.Role == task.Role) && InEffect(l))
             .Select(ForAssignment);
 
     internal static Lesson ForAssignment(Lesson lesson) =>
@@ -139,7 +139,7 @@ public sealed partial class Board
 
     /// <summary>The person's own words in this request: the brief when the person opened it, and what the person said on it.</summary>
     internal static bool PersonSaid(BoardItem task, string text) =>
-        task.Opener == Runtime.Protocol.RuntimeProtocol.Person && task.Brief.Contains(text, StringComparison.Ordinal)
+        task.PersonBrief?.Contains(text, StringComparison.Ordinal) == true
         || task.Notes.Any(n => n.Author == Runtime.Protocol.RuntimeProtocol.Person && n.Text.Contains(text, StringComparison.Ordinal));
     public IEnumerable<BoardItem> Roots => items.Values.Where(t => t.Parent is null).OrderByDescending(t => t.Version);
     public BoardItem this[string id] => items[id];
@@ -190,7 +190,10 @@ public sealed partial class Board
         var id = change.Subject;
         if (change.Kind == Opened)
         {
-            var opened = Read<BoardItem>() with { Id = id, Opener = (change.Attrs["author"] as Value.Text)?.V };
+            var opened = Read<BoardItem>() with { Id = id };
+            if (opened.Retrospective is null && (change.Attrs["author"] as Value.Text)?.V == Runtime.Protocol.RuntimeProtocol.Person)
+                opened = opened with { PersonBrief = opened.Parent is null || opened.Plain
+                    ? opened.Brief : (change.Attrs["partBrief"] as Value.Text)?.V };
             var waits = opened.After is { } prior ? opened.WaitingFor.Insert(0, prior) : opened.WaitingFor;
             return waits.IsEmpty ? opened : opened with { Status = "waiting", WaitingFor = waits };
         }

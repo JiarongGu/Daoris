@@ -50,7 +50,9 @@ window or console. The following is a writer's call in the first column.
 
 - `project` reaches writers and independent readers in the same workspace and repository.
   An agent can add only a verbatim excerpt of a request the person opened or a message the
-  person left on that task. Work checks the excerpt against the original and supplies its
+  person left on that task. On a split, the part the person wrote is eligible. Inherited
+  parent text cannot become the person's words through that split. Read-only retrospectives
+  get project guidance only. Work checks the excerpt against the original and supplies its
   source in place of the agent's reason. The original reason remains in the history for
   inspection. Only the person can change project guidance.
 - `role` goes to later writers in that role in the same place. A method can include the
@@ -58,8 +60,8 @@ window or console. The following is a writer's call in the first column.
   an agent recorded there. Only the person can change an entry made by the person.
 
 The writer or person names the current id in `replaces`, gives a reason and supplies either
-new text for the same audience or `withdraw` set to true without text. Work refuses a stale
-edit. One text may occupy 1,000 characters and a reason 300. Each audience has room for 4,000
+new text for the same audience (which can be omitted) or `withdraw` set to true without text.
+Work refuses a stale edit. One text may occupy 1,000 characters and a reason 300. Each audience has room for 4,000
 characters of instructions including labels and separators, measured in UTF-16 code units.
 A full audience refuses the addition and explains how to make room. No older instruction
 silently falls out. The limits bound what travels, not the history of changes.
@@ -72,6 +74,9 @@ reader can therefore get a correction made since the writer started. Runtime rec
 and contents with the request and keeps them with the role instructions, apart from the
 current brief. The current request can override guidance. Helpers inherit their parent's
 instructions. Reopening a session does not substitute today's versions for yesterday's.
+An existing repository verdict may still be reused for the same candidate and reading inputs
+under Delivery's usual conditions. A correction alone neither invalidates that verdict nor
+schedules a new reading. A newly assigned reader receives the corrected guidance.
 
 Open a task on the board to see the applicable history, who contributed each revision, the
 source task, its reason and the sessions sent that version. A session appears there when its
@@ -95,6 +100,10 @@ new settings contained the signature or method. The recorded models were Claude 
 | Other column, identical request | GPT 753, none | Claude 902, none | No signature | 19.5 s |
 | First column after correction and restart | GPT 1127, 1052 | Claude 1257, 1052 | 山雀来信 | 12.5 s |
 
+The stand-in configured the machine and two workspaces, inspected the accounts, changed
+the machine settings once to exchange roles, opened four requests and made two corrections.
+No question went back to the person. No fix or retry was needed in these four requests.
+The four requests took 70.3 seconds from the first opening to the last verdict, including restarts and edits.
 All four readings passed. The first writer recorded the editor's words as 216 and a method
 of checking each line backwards as 223. The console replaced 216 with 1052 and withdrew 223
 in 1055. The final reader cited 1052. The instruction entries, the runs carrying them and

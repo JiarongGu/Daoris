@@ -28,7 +28,8 @@ public sealed partial class WorkService
             if (part.TryGetProperty("tasks", out var tasks))
                 child = child with { WaitingFor = [.. Outstanding(parent, Names(tasks))] };
             var id = FormattableString.Invariant($"{read.Message.Seq}.{changes.Count + 1}");
-            changes.Add(Opening(id, child));
+            // The inherited brief may contain another agent's words. Only this part came from the caller.
+            changes.Add(Opening(id, child) with { Attrs = Attrs.None.With("partBrief", Field("brief")) });
             if (ordered) after = id;
         }
         return AnswerAsync(read, changes.Select(board.After), [.. changes]);

@@ -47,6 +47,7 @@ public sealed partial class WorkService
             {
                 "role" => task.Role,
                 "project" => null,
+                null when old is not null => old.Role,
                 _ => throw new Refusal("Say whether the lesson is for the project or for the role."),
             };
             if (old is not null && old.Role != role) throw new Refusal("A replacement keeps the audience of the lesson it replaces.");

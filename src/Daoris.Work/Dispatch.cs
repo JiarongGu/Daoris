@@ -112,12 +112,13 @@ public sealed partial class WorkService
 
         internal Dispatch After(BoardItem task, Message change, long seq, Board board)
         {
-            Call StartCall() => new(seq, Start, Text: task.LastSession is null ? StartBrief(task) : LaterStartBrief(task), Notes: task.Notes.Count)
-                { Lessons = board.Pinned(task) };
+            // A retry takes new directions for this job, but keeps the original selection, including an empty one.
+            Call StartCall(Call? retry = null) => new(seq, Start, Text: task.LastSession is null ? StartBrief(task) : LaterStartBrief(task), Notes: task.Notes.Count)
+                { Lessons = retry is null ? board.Pinned(task) : retry.Lessons };
             if (change.Kind == Retrying)
             {
                 var prior = Owed.Single(c => c.Id == change.Re);
-                var next = prior.Kind == Start ? StartCall() : prior with { Id = seq, Retried = true };
+                var next = prior.Kind == Start ? StartCall(prior) : prior with { Id = seq, Retried = true };
                 return this with { Owed = Owed.Replace(prior, next) };
             }
             return change.Kind switch
