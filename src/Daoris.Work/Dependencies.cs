@@ -225,7 +225,7 @@ public sealed partial class WorkService
             {
                 var later = before.Notes.Take(before.Notes.Count - dispatch[before.Id].Owed.Single().Notes);
                 foreach (var redirect in later.Reverse().Where(n => n.Action == "redirect"))
-                    yield return Offer(before.Id, change.Body, Directed(before, redirect));
+                    yield return Offer(before.Id, change.Body, Directed(redirect));
             }
         }
         if (change.Kind == Noted)
@@ -265,9 +265,9 @@ public sealed partial class WorkService
             if (note.Stops) yield return Offer(task.Id, holder);
             else if (note.Action == "redirect" && !task.Stopping)
             {
-                yield return Offer(task.Id, holder, Directed(task, note));
+                yield return Offer(task.Id, holder, Directed(note));
                 foreach (var session in board.Helpers(holder))
-                    yield return Offer(task.Id, session, Directed(task, note));
+                    yield return Offer(task.Id, session, Directed(note));
             }
         }
         if (change.Kind is not (Changed or Returned) || board.After(change) is not { Settled: true } ended) yield break;

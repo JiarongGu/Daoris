@@ -239,7 +239,9 @@ in the cycle check. Refuse the entire split if any proposed dependency leads bac
 
 A [delegation](63-across.md) sends a colleague a brief under the receiving project's settings.
 A lead may name specific materials from its task in that assignment. Work takes them as
-they stand at the handoff. A reply names the files and versions the colleague received.
+they stand at the handoff. Each later direction carries its own versions, including
+when several arrive before the colleague starts. A reply names the versions used
+in the returned draft, even if another change came while that draft was landing.
 Within a shared line, children inherit the originals unless the lead selects a subset
 or supplies an empty list. A change to the lead still follows the usual redirection rules.
 The target combines role, workspace and optional repository as described in [configuration](39-configuration.md).
@@ -264,12 +266,13 @@ Changing the lead's request instead affects every part. A stop of a lead that
 yielded, still waiting or woken while paused, ends it at once and gives its room back.
 
 A hand-off moves the work on, or the split is refused (`unmoved`), opening nothing, and the refusal says what to do
-instead. A request is its current words to a role in a workspace and optional repository. After a redirect this is the
-latest direction. The same request twice in one
-list also refuses the whole list. Nothing judges two wordings alike. A part cannot
-hand the words it was given, or the words of any task up its chain, to a role at a place up that chain: it would only
-come round again. It answers with what it has or asks that role something else; the same words can go to a role
-elsewhere. A paused part still owns its request. A lead cannot hand out the same request while it
+instead. A request has words and named files for a role in a workspace and optional repository.
+After a redirect the latest direction supplies the words. Work compares the words, file names
+and file contents exactly, regardless of file order. Different material can change the answer
+even if the question stays the same. Repeating a request within a list refuses the whole list.
+A part cannot send its own question and files, or those of an ancestor, to a role at a place
+up that chain. It can answer from what it has, ask something else or ask a role elsewhere.
+A paused part still owns its request. A lead cannot hand out the same request while it
 is out. Once answered, it can go out again if the person speaks on the task or someone redirects it.
 An assignment that landed without its latest direction still owes that change. The lead can send it again.
 

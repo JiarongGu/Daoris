@@ -67,4 +67,4 @@ read it before relying on the decision.
 | D48 | live | ROADMAP, rebuild/63-across, rebuild/64-initiative | An assignment names who owes the result and where the work happens |
 | D49 | live | ROADMAP, rebuild/64-initiative | Start the request in the action that opens it |
 | D50 | live | ROADMAP, rebuild/49-layer-5, rebuild/65-origin | A role can take on a new publication in its workspace |
-| D51 | live | ROADMAP, rebuild/66-materials | # D51 — Original text travels with the work |
+| D51 | live | ROADMAP, rebuild/66-materials | Original text travels with the work |

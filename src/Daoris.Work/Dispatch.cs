@@ -45,9 +45,8 @@ public sealed partial class WorkService
     static string Files(IEnumerable<Material> materials) => string.Concat(materials.Select(m =>
         $"\n\n[Material {Source(m)}{(m.From is { } from ? $", from {from}" : "")}]\n{m.Text}\n[End of material {m.Name}]"));
 
-    // A change's words with the new versions it brought, as the task now has them, for a session already working.
-    static string Directed(BoardItem task, Note change) => change.Text
-        + (change.Materials is { } given ? Files(task.Materials.Where(m => given.Any(g => g.Name == m.Name))) : "");
+    // A change's words with the versions it brought, as its note settled them, for a session already working.
+    static string Directed(Note change) => change.Text + Files(change.Materials ?? []);
 
     static string BriefNotes(BoardItem task, bool repliesOnly = false)
     {
@@ -67,17 +66,23 @@ public sealed partial class WorkService
     // A part's reply as its parent's note: which role at which place, the session that ran it, and what came back; from a
     // repository, only once its change has landed, and with that landing. An answer written under fewer changes than its lead
     // now has is the old request's, whenever its room came back.
-    static Note Reply(BoardItem part, BoardItem lead) => new(ServicePrefix + Member.Name,
-        $"Task {part.Id} ({(part.Direction is { } change ? $"{change.Text} — {change.Author}" : part.Title)}): "
-        + To(part.Role, part.Workspace, part.Repository) + (part.LastSession is { } run ? $", run by {run}" : "")
-        + (part.Materials.IsEmpty ? "" : $", received {string.Join("; ", part.Materials.Select(Source))}")
-        + (part is { Status: "done", Draft: { } draft } ? $", replied:\n{draft.Text}"
-                + (part.Landings.FirstOrDefault() is { State: "landed" } landed
-                    ? $"\nLanded on {landed.Line} as {landed.Commit}."
-                        + (part.Notes.Contains(Note.TooLate) || draft.Changes < Board.Changes(lead) ? "\n" + Note.TooLate.Text : "")
-                    : "")
-                + (draft.Changes < Board.Changes(lead) ? Earlier : "")
-            : $", came back {part.Status}" + (part.Notes.FirstOrDefault(n => n.Text.Length > 0 && !Said(n)) is { } why ? $": {why.Text}" : ".")), Replied);
+    static Note Reply(BoardItem part, BoardItem lead)
+    {
+        // A correction may have reached the task after the submitted draft was on its way.
+        var draft = part.Status == "done" ? part.Draft : null;
+        var received = draft?.Materials ?? part.Materials;
+        return new(ServicePrefix + Member.Name,
+            $"Task {part.Id} ({(part.Direction is { } change ? $"{change.Text} — {change.Author}" : part.Title)}): "
+            + To(part.Role, part.Workspace, part.Repository) + (part.LastSession is { } run ? $", run by {run}" : "")
+            + (received.IsEmpty ? "" : $", received {string.Join("; ", received.Select(Source))}")
+            + (draft is not null ? $", replied:\n{draft.Text}"
+                    + (part.Landings.FirstOrDefault() is { State: "landed" } landed
+                        ? $"\nLanded on {landed.Line} as {landed.Commit}."
+                            + (part.Notes.Contains(Note.TooLate) || draft.Changes < Board.Changes(lead) ? "\n" + Note.TooLate.Text : "")
+                        : "")
+                    + (draft.Changes < Board.Changes(lead) ? Earlier : "")
+                : $", came back {part.Status}" + (part.Notes.FirstOrDefault(n => n.Text.Length > 0 && !Said(n)) is { } why ? $": {why.Text}" : ".")), Replied);
+    }
 
     // The one writer of a note into a brief; a room cuts an over-long note at a safe point with a mark.
     static string Render(Note n, int room = int.MaxValue)

@@ -58,6 +58,8 @@ public sealed record Draft(string Text, string Writer, int Changes)
     [JsonInclude] public Runtime.Protocol.ReaderCompletion? Ran { get; internal init; }
     /// <summary>The writer's session was opened with its role's reviseOnce: a read fix of this draft can go back to the role once.</summary>
     internal bool Revise { get; init; }
+    /// <summary>The files in their versions when it was written, which a part's reply names as received.</summary>
+    internal ImmutableList<Material> Materials { get; init; } = [];
 }
 
 public sealed record BoardItem(string Repository, string Folder, string Branch, string Title, string Brief, string Role,
@@ -292,6 +294,9 @@ public sealed partial class Board
         if (change.Kind == Noted)
         {
             var note = Read<Note>();
+            var materials = note.Materials is { } given ? Material.Replaced(task.Materials, given, note.Author) : task.Materials;
+            // A change's versions are settled as it is made: its note keeps them for a session it reaches later, the record and its brief.
+            if (note.Materials is { } brought) note = note with { Materials = [.. brought.Select(b => materials.Find(m => m.Name == b.Name)!)] };
             return task with
             {
                 Notes = task.Notes.Insert(0, note),
@@ -304,7 +309,7 @@ public sealed partial class Board
                 RetryReason = note.Action == "staffing" ? note.Text : task.RetryReason,
                 Redirecting = !note.Stops && (task.Redirecting || note.Action == "redirect" && !task.Plain && task.Status == "checking" && !task.Stopping),
                 Revising = note.Action == "redirect" ? null : task.Revising,
-                Materials = note.Materials is { } given ? Material.Replaced(task.Materials, given, note.Author) : task.Materials,
+                Materials = materials,
             };
         }
         return change.Kind switch
@@ -323,7 +328,7 @@ public sealed partial class Board
             // press resubmits unchanged.
             Checking => task with { Holder = null, Status = "checking", Delivery = null,
                 Draft = change.Text is { } text ? new Draft(text, change.Body, Changes(task.Part ? items[task.Parent!] : task))
-                    { Revise = change.Attrs["reviseOnce"] is Value.Text { V: "true" } } : task.Draft, Revising = null,
+                    { Revise = change.Attrs["reviseOnce"] is Value.Text { V: "true" }, Materials = task.Materials } : task.Draft, Revising = null,
                 Affected = ((Value.Texts)change.Attrs["affected"]!).V,
                 Coverage = JsonSerializer.Deserialize<DependencyCoverage>(((Value.Text)change.Attrs["coverage"]!).V, JsonSerializerOptions.Web),
                 Claim = change.Re ?? task.Claim, Expected = task.CanLand ? task.Commit : null, Stopping = false,
