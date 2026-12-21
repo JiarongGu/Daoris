@@ -51,7 +51,8 @@ public sealed partial class LifetimeTests
         Assert.Equal("", task.Repository);
         var result = task.Result!;
         Assert.Equal((Notice, "views.review.pass", 0), (result.Text, result.Verdict?.Key, result.Changes));
-        Assert.StartsWith("session/", result.Writer);
+        // Bare ids: the window adds "session/" when it links them.
+        Assert.False(result.Writer.StartsWith("session/") || result.Reader!.Session.StartsWith("session/"));
         Assert.Equal(("beta", "beta-model", false), (result.Reader!.Provider, result.Reader.Model, result.Reader.Fallback));
 
         Assert.Null(alpha.Refusal);
@@ -66,10 +67,28 @@ public sealed partial class LifetimeTests
         // Its history reads from the window without a repository: the words, the draft handed to the reader, the verdict.
         // The room was given back: nothing is left under the managed copies.
         await Written("copies.removed@1");
-        var returned = await Shown(window, row, t => t.Outcome?.Key == "views.record.done" && !t.Steering.Any());
-        var read = await Press(window, row, "record", new { limit = 64 }, version: returned.Task!.Revision);
+        // Done offers one thing to change: the request itself. A repository's checks and retrospective are not offered.
+        var returned = await Shown(window, row, t => t.Outcome?.Key == "views.record.done");
+        Assert.Equal(["redirect"], returned.Task!.Steering.Select(s => s.Action));
+        Assert.DoesNotContain("retrospective", returned.Acts);
+
+        // The person changes it after it came back: the same request is written and read again in a new room.
+        const string Later = "再晚半小时，其他不变。";
+        const string Again = "周六下午三点，欢迎来三楼阅览室参加读书会。请带一本读过的书，或带一份手写摘录来分享。";
+        alpha.HandBackText = () => Again;
+        Assert.Null((await Press(window, row, "redirect", new { text = Later }, version: returned.Task.Revision)).Refusal);
+        var redone = await Shown(window, row, t => t.Outcome?.Key == "views.record.done" && t.Result is { Changes: 1 });
+        Assert.Equal((Again, "views.review.pass"), (redone.Task!.Result!.Text, redone.Task.Result.Verdict?.Key));
+        Assert.Contains(Later, alpha.Turns.Last().Input.Text);
+        Assert.Contains(Words, alpha.Turns.Last().Input.Text);
+        Assert.Contains(Later, beta.Turns.Last().Input.Text);
+
+        // The history keeps each version handed back and the verdict on it.
+        var read = await Press(window, row, "record", new { limit = 64 }, version: redone.Task.Revision);
         Assert.True(read.Refusal is null, read.Refusal?.Words.Key + " " + read.Refusal?.Text);
-        Assert.Contains(read.History!.Entries, e => e.Outcome?.Key == "views.record.done");
+        var judged = read.History!.Entries.Where(e => e.Result?.Verdict is not null).Select(e => (e.Result!.Text, e.Result.Changes,
+            e.Result.Verdict!.Key, e.Result.Reader!.Provider)).ToArray();
+        Assert.Equal([(Notice, 0, "views.review.pass", "beta"), (Again, 1, "views.review.pass", "beta")], judged);
     }
 
     Task<Views.Row> Shown(HostWindow window, string row, Func<Views.BoardTask, bool> seen) =>

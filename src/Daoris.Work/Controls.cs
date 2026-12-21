@@ -40,7 +40,8 @@ public sealed partial class Board
     public IEnumerable<string> Actions(BoardItem task)
     {
         yield return "note";
-        if (task.Settled) yield return "retrospective";
+        // A retrospective reads a project's record and proposes to its repository; plain work has neither.
+        if (task.Settled && !task.Plain) yield return "retrospective";
         if (task.CanLand) yield return "land";
         if (task.CanAbandon) yield return "abandon";
         if (task.Claimable) yield return "claim";

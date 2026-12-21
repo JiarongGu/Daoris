@@ -52,8 +52,9 @@ export function Board({ board, store }: { board: Row; store: Store }) {
           {task.proposal && <Button command="proposal" onClick={() => link(task.proposal!)}>
             {ui("tasks.proposal")} · {rows.get(task.proposal)?.text}
           </Button>}
-          {!task.pin && <Requirements store={store} row={"requirements/" + id} destination={task} />}
-          {task.coverage && <Impact row={row} turn={store.dependencyPage} />}
+          {/* A branch's requirements and dependency impact belong to a project; work with no repository has neither. */}
+          {task.repository && !task.pin && <Requirements store={store} row={"requirements/" + id} destination={task} />}
+          {task.repository && task.coverage && <Impact row={row} turn={store.dependencyPage} />}
           <Delivery row={row} link={link} store={store} />
         </Box>
       </Fold>;

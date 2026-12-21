@@ -41,6 +41,8 @@ public sealed record BoardEvent(long Seq, DateTimeOffset At, Words State, Words?
     IReadOnlyList<BoardBlocker>? WaitingFor, FixAttempt? Fix, long? Claim)
 {
     public BoardStepIn? StepIn { get; init; }
+    /// <summary>Plain work's result at this change: each version handed back, and each verdict on it.</summary>
+    public BoardResult? Result { get; init; }
 }
 
 /// <summary>What a person's seat pressed, why the board showed it was needed, and the text the cause carries.</summary>
@@ -63,7 +65,10 @@ public sealed record BoardPage(IReadOnlyList<BoardEvent> Entries, string Start, 
             e.Note is null ? null : BoardNote.Of(e.Note), e.Pin, e.Checks?.Select(BoardCheck.Of).ToArray(),
             e.Landing is null ? null : BoardLanding.Of(e.Landing), e.Delivery is null ? null : new($"views.record.{e.Delivery}"),
             e.WaitingFor is null ? null : [.. Board.Waits(e.WaitingFor).Select(BoardBlocker.Of)], e.Fix, e.Claim)
-            { StepIn = e.StepIn is { } step ? new(new($"views.stepIn.{step.Verb}"), new($"views.cause.{step.Cause}"), step.Text) : null })],
+            {
+                StepIn = e.StepIn is { } step ? new(new($"views.stepIn.{step.Verb}"), new($"views.cause.{step.Cause}"), step.Text) : null,
+                Result = e.Draft is { } draft ? BoardResult.Of(draft) : null,
+            })],
             page.Start, page.Cursor) { Counts = page.Counts };
     }
 }
@@ -71,11 +76,12 @@ public sealed record BoardPage(IReadOnlyList<BoardEvent> Entries, string Start, 
 /// <summary>Who read a result and what actually ran for them; a fall-back means no other maker was ready.</summary>
 public sealed record BoardReader(string Session, string? Provider, string? Model, string? Effort, string? Family, bool Fallback);
 
-/// <summary>Plain work's result as it came back: the text, its writer, how many of the person's changes it answered, and its reading.</summary>
+/// <summary>Plain work's result as it came back: the text, its writer, how many of the person's changes it answered, and its reading.
+/// Sessions are bare ids, as a check's reader is; the window makes the link.</summary>
 public sealed record BoardResult(string Text, string Writer, int Changes, BoardReader? Reader, Words? Verdict, string? Findings)
 {
-    internal static BoardResult Of(Draft d) => new(d.Text, $"session/{d.Writer}", d.Changes,
-        d.Reader is null ? null : new($"session/{d.Reader}", d.Ran?.Provider, d.Ran?.Model, d.Ran?.Effort, d.Ran?.Family, d.Ran?.Fallback ?? false),
+    internal static BoardResult Of(Draft d) => new(d.Text, d.Writer, d.Changes,
+        d.Reader is null ? null : new(d.Reader, d.Ran?.Provider, d.Ran?.Model, d.Ran?.Effort, d.Ran?.Family, d.Ran?.Fallback ?? false),
         d.Verdict is null ? null : new($"views.review.{d.Verdict}"), d.Findings);
 }
 

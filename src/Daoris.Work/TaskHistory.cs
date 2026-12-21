@@ -20,6 +20,8 @@ public sealed record TaskHistory(long Seq, DateTimeOffset At, string Repository,
     public FixAttempt? Fix { get; init; }
     public string[]? WaitingFor { get; init; }
     public StepIn? StepIn { get; init; }
+    /// <summary>Plain work's result when it changed: handed back by its writer, then as its reader judged it.</summary>
+    public Draft? Draft { get; init; }
 
     [System.Text.Json.Serialization.JsonIgnore]
     public override (string Seat, string Cause)? Counted => StepIn is { } step && Seat is { } seat ? (seat, step.Cause) : null;
@@ -28,10 +30,10 @@ public sealed record TaskHistory(long Seq, DateTimeOffset At, string Repository,
     {
         StepInCounts.Kind => StepIn is not null,
         "notes" => Note is not null,
-        "findings" => Note?.Author == StepIn.DeliveryAuthor || Checks?.Any(c =>
+        "findings" => Note?.Author == StepIn.DeliveryAuthor || Draft is { Reader: not null, Verdict: not "pass" } || Checks?.Any(c =>
             c.Review?.Findings.Length > 0 || c.State is "failed" or "notRun") == true,
         "requirements" => Checks is not null,
-        "verdicts" => Checks?.Any(c => c.Review is not null) == true,
+        "verdicts" => Checks?.Any(c => c.Review is not null) == true || Draft?.Reader is not null,
         "landings" => Landing is not null,
         _ => false,
     };
@@ -74,6 +76,7 @@ public sealed record TaskHistory(long Seq, DateTimeOffset At, string Repository,
             Retrospective = opened ? task.Retrospective : null,
             Pin = task.Pin, Fix = task.Fix != before?.Fix ? task.Fix : null,
             WaitingFor = task.WaitingFor.IsEmpty ? null : [.. task.WaitingFor],
+            Draft = task.Draft is { } draft && draft != before?.Draft ? draft : null,
         };
     }
 }

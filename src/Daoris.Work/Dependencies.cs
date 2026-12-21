@@ -99,7 +99,7 @@ public sealed partial class WorkService
             // A steer that restarts a writer staffs as Resume does. A redirect sends back a
             // claimable task its last writer left ready, ready to land or with the person.
             if (note.Action == "resume" && task.RestartWriter && task.Claimable
-                || note.Action == "redirect" && (task.Claimable || task.Plain && task.Status == "checking") && task.LastSession is not null)
+                || note.Action == "redirect" && (task.Claimable || task.Plain && task.Status is "checking" or "done") && task.LastSession is not null)
                 yield return new(Staffing, task.Id) { Re = change.Re, Text = note.Action };
             if (note.Stops && task.Status == "checking" && !board[task.Id].Stopping)
                 yield return new(DeliveryService.Cancelled, task.Id)

@@ -22,10 +22,11 @@ public sealed record FixAttempt(TaskPin Before, IReadOnlyList<Check> Checks, str
 /// was written, and the reader's verdict. A verdict is folded only for the claim it read.</summary>
 public sealed record Draft(string Text, string Writer, int Changes)
 {
-    public string? Reader { get; internal init; }
-    public string? Verdict { get; internal init; }
-    public string? Findings { get; internal init; }
-    public Runtime.Protocol.ReaderCompletion? Ran { get; internal init; }
+    // Included so the record's history reads a draft back as Work wrote it.
+    [JsonInclude] public string? Reader { get; internal init; }
+    [JsonInclude] public string? Verdict { get; internal init; }
+    [JsonInclude] public string? Findings { get; internal init; }
+    [JsonInclude] public Runtime.Protocol.ReaderCompletion? Ran { get; internal init; }
 }
 
 public sealed record BoardItem(string Repository, string Folder, string Branch, string Title, string Brief, string Role,
@@ -42,13 +43,14 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
     public Draft? Draft { get; internal init; }
     internal bool Editable => !Paused && Status is "ready" or "working";
     internal bool Claimable => !Paused && !Settling && Status is "ready" or "readyToLand" or "person";
-    internal bool Accepts(string action) => !Settled && ReturnTo is null && action switch
+    // Plain work that came back done is still the same request: the person can change it, and it is written and read again.
+    internal bool Accepts(string action) => ReturnTo is null && (Settled ? action == "redirect" && Plain && Status == "done" : action switch
     {
         "pause" => !Paused && Status != "abandoned",
         "resume" => Paused && !Settling && Holder is null && Status is not ("staffing" or "checking"),
         "stop" or "redirect" => true,
         _ => false,
-    };
+    });
     public string Id { get; internal init; } = "";
     public string Status { get; internal init; } = "ready";
     public string? Holder { get; internal init; }

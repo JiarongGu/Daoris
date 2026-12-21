@@ -304,6 +304,7 @@ export interface BoardEvent {
   note?: BoardNote;
   outcome?: Words;
   pin?: TaskPin;
+  result?: BoardResult;
   seq: number;
   session?: string;
   state: Words;
@@ -705,6 +706,15 @@ export interface TaskPin {
   tree: string;
 }
 
+export interface BoardResult {
+  changes: number;
+  findings?: string;
+  reader?: BoardReader;
+  text: string;
+  verdict?: Words;
+  writer: string;
+}
+
 export interface BoardStepIn {
   cause: Words;
   text?: string;
@@ -1043,15 +1053,6 @@ export interface BoardImpact {
   status: Words;
 }
 
-export interface BoardResult {
-  changes: number;
-  findings?: string;
-  reader?: BoardReader;
-  text: string;
-  verdict?: Words;
-  writer: string;
-}
-
 export interface Steer {
   action: string;
   count: number;
@@ -1081,6 +1082,15 @@ export interface BoardReview {
   revision: string;
   session: string;
   verdict: Words;
+}
+
+export interface BoardReader {
+  effort?: string;
+  fallback: boolean;
+  family?: string;
+  model?: string;
+  provider?: string;
+  session: string;
 }
 
 export type Cell = "refused" | "ask" | "allow";
@@ -1227,15 +1237,6 @@ export interface ResetAccount {
   name?: string;
   turn: boolean;
   windows: (string | null)[];
-}
-
-export interface BoardReader {
-  effort?: string;
-  fallback: boolean;
-  family?: string;
-  model?: string;
-  provider?: string;
-  session: string;
 }
 
 export type ActEnd = "done" | "refused" | "cancelled";

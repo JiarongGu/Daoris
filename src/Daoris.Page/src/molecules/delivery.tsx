@@ -158,6 +158,7 @@ function History({ row, link, store }: Props) {
           {event.pin && event.checks && <Candidate pin={event.pin} />}
           {event.checks?.map((check, index) => <Check key={index} check={check} link={link} />)}
           {event.landing && <Landing landing={event.landing} />}
+          {event.result && <Result result={event.result} link={link} reading={false} />}
           {event.note && <Note note={event.note} />}
         </Box>,
       }))} /> : <Text tone="muted">{ui("tasks.emptyPage")}</Text>)}
@@ -166,7 +167,7 @@ function History({ row, link, store }: Props) {
 }
 
 // Plain work's result as it came back: the text itself first, then who wrote and who read it, and what actually ran.
-function Result({ result, link }: { result: BoardResult; link: Link }) {
+function Result({ result, link, reading }: { result: BoardResult; link: Link; reading: boolean }) {
   const reader = result.reader;
   return <Box edge="top" layout="stack" region="task-result">
     <Text tone="strong">{ui("tasks.result")}{result.verdict && <> · {say(result.verdict)}</>}</Text>
@@ -179,7 +180,7 @@ function Result({ result, link }: { result: BoardResult; link: Link }) {
       [ui("effort"), reader && (reader.effort ?? ui("views.unreported"))],
       [ui("views.review.family"), reader?.family],
     ]} />
-    {!reader && <Text tone="wait">{ui("tasks.reading")}</Text>}
+    {!reader && reading && <Text tone="wait">{ui("tasks.reading")}</Text>}
     {reader?.fallback && <Text tone="muted">{ui("views.review.fallback")}</Text>}
     {result.findings && <><Text tone="strong">{ui("views.review.findings")}</Text>
       <Paragraph lines>{result.findings}</Paragraph></>}
@@ -195,7 +196,7 @@ export function Delivery({ row, link, store }: Props) {
     {task.fix && <Fix fix={task.fix} link={link} />}
     {task.pin && <Candidate pin={task.pin} />}
     {task.outcome && <Text tone="strong">{say(task.outcome)}</Text>}
-    {task.result && <Result result={task.result} link={link} />}
+    {task.result && <Result result={task.result} link={link} reading={!task.outcome} />}
     {task.hold && <Text tone="wait">{say(task.hold)}</Text>}
     {task.requirements?.map((check, index) => <Check key={index} check={check} link={link} />)}
     {task.landings?.map((landing, index) => <Landing key={index} landing={landing} />)}

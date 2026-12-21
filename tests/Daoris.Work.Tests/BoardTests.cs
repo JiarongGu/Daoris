@@ -2085,6 +2085,40 @@ public sealed class BoardTests : IAsyncLifetime
 
     const string Passing = """{"verdict":"pass","findings":""}""";
 
+    // Done is not the end of a request: a change after it comes back is the same request written and read again, and the
+    // public history keeps each version handed back and each verdict on it.
+    [Fact]
+    public async Task A_change_after_plain_work_came_back_is_written_and_read_again_and_history_keeps_every_version_and_verdict()
+    {
+        const string First = "周六下午两点半，三楼阅览室，读书会。";
+        const string Later = "再晚半小时，其他不变。";
+        await StartRecords();
+        var task = await OpenWork();
+        await Begin(await Room(), "w1");
+        await Drafted("w1", First, "r1");
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("r1", """{"verdict":"pass","findings":"一致。"}""", Reader: Clean).ToMessage());
+        await Answer(copies, await Take(copies, CopiesService.Return), new("copies.done@1", "room"));
+        Assert.Equal("done", (await Ask("status", new { task })).GetProperty("status").GetString());
+
+        await Ask("redirect", new { task, text = Later }, seat: "desktop");
+        var again = await Begin(await Room(), "w2");
+        Assert.Contains(Words, again);
+        Assert.Contains(Later, again);
+        var reading = await Drafted("w2", Notice, "r2");
+        Assert.Contains(Later, reading);
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("r2", """{"verdict":"pass","findings":"改口已体现。"}""", Reader: Clean).ToMessage());
+        await Answer(copies, await Take(copies, CopiesService.Return), new("copies.done@1", "room"));
+        var done = await Ask("status", new { task });
+        Assert.Equal(("done", 1), (done.GetProperty("status").GetString(), done.GetProperty("draft").GetProperty("changes").GetInt32()));
+        Assert.Equal(Words, done.GetProperty("brief").GetString());
+
+        var page = await Ask("record", new { task, kind = "verdicts" });
+        var verdicts = page.GetProperty("entries").EnumerateArray().Select(e => e.GetProperty("draft")).Select(d =>
+            (d.GetProperty("text").GetString(), d.GetProperty("writer").GetString(), d.GetProperty("reader").GetString(),
+             d.GetProperty("verdict").GetString(), d.GetProperty("changes").GetInt32())).ToArray();
+        Assert.Equal([(First, "w1", "r1", "pass", 0), (Notice, "w2", "r2", "pass", 1)], verdicts);
+    }
+
     // A pass is only as good as the run that handed it back: the same evidence a project's reading needs.
     [Theory]
     [InlineData("unclean", "did not exit cleanly")]
