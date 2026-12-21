@@ -37,6 +37,39 @@ public sealed partial class LifetimeTests
     static string Said(Scripted driver) => string.Join("\n", driver.Turns.Select(t => t.Input.Text));
 
     [Fact]
+    public async Task Later_work_recalls_the_projects_words_but_only_the_writer_gets_its_practice()
+    {
+        const string Rule = "Use the signature 风过白桦.";
+        const string Method = "Count lines backwards.";
+        var window = await TwoMakers();
+        async Task<string> Finish(string workspace)
+        {
+            var opened = await Press(window, "home", "open", new { workspace, brief = Words });
+            Assert.Null(opened.Refusal);
+            var row = "task/" + opened.TaskId;
+            await Shown(window, row, t => t.Outcome?.Key == "views.record.done");
+            return row;
+        }
+        var source = await Finish("lake");
+        Assert.Null((await Press(window, source, "learn", new { audience = "project", text = Rule, why = "House style" })).Refusal);
+        Assert.Null((await Press(window, source, "learn", new { audience = "role", text = Method, why = "A missed line" })).Refusal);
+
+        await Quit();
+        clock.Now = clock.Now.AddMonths(7);
+        window = await Open();
+        await Finish("lake");
+        static string Seed(Scripted driver) => (driver.Starts.Last().Plain ?? "") + string.Join("\n", driver.Starts.Last().Window.Select(x => x.Text));
+        Assert.Contains(Rule, Seed(alpha));
+        Assert.Contains(Method, Seed(alpha));
+        Assert.Contains(Rule, Seed(beta));
+        Assert.DoesNotContain(Method, Seed(beta) + Said(beta));
+        Assert.DoesNotContain(Rule, Said(alpha));
+        await Finish("reed");
+        Assert.DoesNotContain(Rule, Seed(alpha) + Seed(beta));
+        Assert.DoesNotContain(Method, Seed(alpha) + Seed(beta));
+    }
+
+    [Fact]
     public async Task Plain_words_from_the_window_reach_a_writer_and_a_reader_of_another_maker_and_the_checked_result_comes_back()
     {
         var window = await TwoMakers();

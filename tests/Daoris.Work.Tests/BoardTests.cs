@@ -2036,15 +2036,16 @@ public sealed class BoardTests : IAsyncLifetime
         Provider: "beta", Model: "beta-model", Family: "beta");
     const string Notice = "周六下午两点半，欢迎来三楼阅览室参加读书会。请带一本读过的书，或带一份手写摘录来分享。";
 
-    async Task<string> OpenWork() =>
-        (await Ask("open", new { title = "读书会通知", brief = Words, role = "writer" }, seat: "desktop")).GetProperty("id").GetString()!;
+    async Task<string> OpenWork(string? workspace = null) =>
+        (await Ask("open", workspace is null ? new { title = "读书会通知", brief = Words, role = "writer" }
+            : (object)new { title = "读书会通知", brief = Words, role = "writer", workspace }, seat: "desktop")).GetProperty("id").GetString()!;
 
-    async Task<Read> Room()
+    async Task<Read> Room(string lease = "room")
     {
         var take = await Take(copies, CopiesService.Take);
         var request = JsonSerializer.Deserialize<CopyRequest>(take.Message.Message.Body, Wire)!;
         Assert.Equal("", request.Repository);
-        var copy = new CopyLease("room", "", request.Task, "/agent-home/copies/room", null, "", "");
+        var copy = new CopyLease(lease, "", request.Task, $"/agent-home/copies/{lease}", null, "", "");
         await Answer(copies, take, new("copies.done@1", request.Task) { Body = JsonSerializer.Serialize(copy, Wire) });
         return await Take(runtime, Start);
     }
@@ -2072,7 +2073,9 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Null(m.Attrs["repository"]);
         Assert.Equal(($"/agent-home/copies/{lease}", lease), ((m.Attrs["folder"] as Value.Text)?.V, (m.Attrs["lease"] as Value.Text)?.V));
         var avoid = m.Attrs["avoid"] is Value.Texts texts ? texts.V : [];
-        await runtime.SendAdmittedAsync(new SessionFact.Requested(session, (m.Attrs["role"] as Value.Text)!.V, new(), $"/agent-home/copies/{lease}",
+        // The session opens where it was asked to, its workspace included.
+        await runtime.SendAdmittedAsync(new SessionFact.Requested(session, (m.Attrs["role"] as Value.Text)!.V,
+            new((m.Attrs["workspace"] as Value.Text)?.V), $"/agent-home/copies/{lease}",
             m.Body, null) { Lease = lease, ReadOnly = reader, Avoid = avoid }.ToMessage());
         await Answer(runtime, start, new(Started, session) { Attrs = Attrs.None.With("session", session) });
         return m.Body;
@@ -2139,6 +2142,94 @@ public sealed class BoardTests : IAsyncLifetime
     }
 
     const string Passing = """{"verdict":"pass","findings":""}""";
+
+    // What a start hands its session to follow from earlier work, as Work pinned it.
+    static Lesson[] Lessons(Read start) => start.Message.Message.Attrs["lessons"] is Value.Text pinned
+        ? JsonSerializer.Deserialize<Lesson[]>(pinned.V, Wire)! : [];
+
+    // The incident: the person said, on finished work with no repository, how every notice there is signed. The next writer and
+    // its reader there, whatever their maker and after a restart, are handed it; another place's work is not; a withdrawal
+    // ends it from the next start.
+    [Fact]
+    public async Task A_person_s_lesson_reaches_later_writers_and_readers_of_its_place_alone_across_a_restart_until_withdrawn()
+    {
+        const string Sign = "以后每份预告固定落款「风过白桦」。";
+        var first = await OpenWork("lake");
+        await Begin(await Room(), "w1");
+        await Drafted("w1", Notice, "r1");
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("r1", Passing, Reader: Clean).ToMessage());
+        await ReaderBack("r1");
+        await Answer(copies, await Take(copies, CopiesService.Return), new("copies.done@1", "room"));
+        Assert.Equal("done", (await Ask("status", new { task = first })).GetProperty("status").GetString());
+        var learned = await Ask("learn", new { task = first, audience = "project", text = Sign, why = "人说以后每份都这样。" }, seat: "desktop");
+
+        await Detach();
+        await StartWork(bus.Attach(work.Consumer));
+        var next = await OpenWork("lake");
+        var start = await Room("room2");
+        var given = Assert.Single(Lessons(start));
+        Assert.Equal("desktop", given.Seat);
+        Assert.Equal((Id(learned), first, "lake", "", null, Person, Sign), (given.Id, given.Task, given.Workspace, given.Repository, given.Role, given.Author, given.Text));
+        await Begin(start, "w2", room: "room2");
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("w2", Notice).ToMessage());
+        Assert.Equal([Sign], Lessons(await ReaderRoom("r2")).Select(l => l.Text));
+
+        await OpenWork("reed");
+        Assert.Empty(Lessons(await Room("room3")));
+        await OpenWork();
+        Assert.Empty(Lessons(await Room("room4")));
+        await Ask("learn", new { task = first, withdraw = true, replaces = Id(learned), why = "不再落款。" }, seat: "desktop");
+        await OpenWork("lake");
+        Assert.Empty(Lessons(await Room("room5")));
+        Assert.Equal(2, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == WorkService.Learned));
+    }
+
+    // An agent keeps practice for its own role. The project's guidance is the person's: an agent may only quote the person's own
+    // words in its request, and its reader sees the source Work vouches for, never the agent's account of why. A role cannot
+    // touch the person's guidance, a replacement must name the version in effect, and a full place refuses until something goes.
+    [Fact]
+    public async Task An_agent_keeps_practice_for_its_role_and_shares_only_the_person_s_quoted_words_under_their_source()
+    {
+        const string Quote = "只给我看草稿。", Sign = "落款「风过白桦」。", Practice = "先列时间、地点和要带的东西。";
+        var task = await OpenWork("lake");
+        await Begin(await Room(), "w1");
+        await using var writer = await Plain("w1");
+        await using var stranger = await Plain("w9");
+        var first = await Ask("learn", new { task, audience = "role", text = "先列时间地点。", why = "上次漏了地点。" }, from: writer);
+        await Ask("learn", new { task, audience = "project", text = "通知一律用两句话。", why = "我觉得更好。" }, from: writer, refused: true);
+        var quoted = await Ask("learn", new { task, audience = "project", text = Quote, why = "我猜人一直这样要求。" }, from: writer);
+        await Ask("learn", new { task, audience = "role", text = Practice, why = "y" }, from: stranger, refused: true);
+        var person = await Ask("learn", new { task, audience = "project", text = Sign, why = "人定的。" }, seat: "desktop");
+        await Ask("learn", new { task, withdraw = true, replaces = Id(person), why = "多余。" }, from: writer, refused: true);
+        await Ask("learn", new { task, withdraw = true, replaces = Id(quoted), why = "不喜欢。" }, from: writer, refused: true);
+        await Ask("learn", new { task, audience = "role", text = Practice, why = "补上要带的东西。", replaces = Id(first) }, from: writer);
+        await Ask("learn", new { task, audience = "role", text = "z", why = "z", replaces = Id(first) }, from: writer, refused: true);
+
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("w1", Notice).ToMessage());
+        var read = Lessons(await ReaderRoom("r1"));
+        Assert.Equal([Quote, Sign], read.Select(l => l.Text));
+        Assert.All(read, l => Assert.Null(l.Role));
+        Assert.Equal(("session:w1", Id(quoted)), (read[0].Author, read[0].Id));
+        Assert.DoesNotContain("我猜", read[0].Why);
+        Assert.Contains(task, read[0].Why);
+        Assert.Equal("人定的。", read[1].Why);
+
+        await OpenWork("lake");
+        Assert.Equal([Quote, Sign, Practice], Lessons(await Room("room2")).Select(l => l.Text));
+
+        // A place's guidance is bounded: once full, a new word is refused, while replacing or withdrawing still works.
+        var room = new string('长', 1000);
+        var kept = new List<string>();
+        JsonElement full;
+        while ((full = await Ask("learn", new { task, audience = "project", text = room, why = "满。" }, seat: "desktop", refused: kept.Count >= 3)).ValueKind == JsonValueKind.Object)
+            kept.Add(Id(full));
+        Assert.Contains("full", full.GetString());
+        await Ask("learn", new { task, audience = "project", text = room, why = "换。", replaces = kept[0] }, seat: "desktop");
+        await Ask("learn", new { task, withdraw = true, replaces = kept[1], why = "撤。" }, seat: "desktop");
+        await Ask("learn", new { task, audience = "project", text = room, why = "有位置了。" }, seat: "desktop");
+        for (int i = 0; i < 3; i++)
+            await Ask("learn", new { task, audience = "role", text = room, why = new string('理', 300) }, seat: "desktop", refused: i == 2);
+    }
 
     // Only Runtime's end of the lease at restart is a loss: a writer that failed on its own before Daoris stopped keeps its reason.
     [Fact]
