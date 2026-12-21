@@ -2960,6 +2960,63 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Contains(NewTides, told.Body);
     }
 
+    // Each change settles the versions it brings when it is made: a writer whose start was still on its way gets every change with
+    // its own version, and the record keeps the same versions and who gave them.
+    [Fact]
+    public async Task Each_change_brings_its_own_version_to_a_writer_still_starting_and_to_the_record()
+    {
+        const string Third = "date,high\n12-23,07:40\n";
+        await StartRecords();
+        var task = await OpenWithMaterials();
+        var start = await Room();
+        await Ask("redirect", new { task, text = Change, materials = NewTable }, seat: "desktop");
+        await Ask("redirect", new { task, text = "再推迟一刻钟。", materials = new[] { new { name = "tide.csv", text = Third } } }, seat: "desktop");
+        await Begin(start, "w1");
+        var first = (await Take(runtime, Say)).Message.Message.Body;
+        var second = (await Take(runtime, Say)).Message.Message.Body;
+        Assert.Contains("tide.csv, version 2", first);
+        Assert.Contains(NewTides, first);
+        Assert.DoesNotContain(Third, first);
+        Assert.Contains("tide.csv, version 3", second);
+        Assert.Contains(Third, second);
+        var changes = (await Ask("record", new { task, kind = "notes" })).GetProperty("entries").EnumerateArray()
+            .Select(e => e.GetProperty("note"))
+            .Where(n => n.TryGetProperty("action", out var action) && action.GetString() == "redirect")
+            .Select(n => Assert.Single(n.GetProperty("materials").EnumerateArray()))
+            .Select(m => (m.GetProperty("revision").GetInt32(), m.GetProperty("from").GetString())).ToArray();
+        Assert.Equal([(2, Person), (3, Person)], changes);
+    }
+
+    // A part's change that landed before a new version reached it answers from the version it was written from.
+    [Fact]
+    public async Task A_part_that_landed_before_a_new_version_reached_it_replies_with_the_version_it_wrote_from()
+    {
+        await RegisterSite();
+        var task = await OpenWithMaterials();
+        await Begin(await Room(), "lead");
+        await using var lead = await Lead("lead", Target("web", "builder", "site"));
+        var page = new { title = "雨天路线页", brief = Page, role = "builder", repository = "site", materials = new[] { "tide.csv" } };
+        var part = Id((await Ask("split", new { task, children = new[] { page } }, from: lead))[0]);
+        Assert.Contains("tide.csv, version 1", await SiteBuilder("page", "b1"));
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("lead", "已请网站改页。").ToMessage());
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("b1", Built).ToMessage());
+        var proof = await Accept(part);
+        await delivery.SendAdmittedAsync(new("delivery.candidate@1", part) { Re = proof.Re,
+            Body = """{"commit":"c0ffee","tree":"checked","head":"base","checks":[]}""" });
+        await delivery.SendAdmittedAsync(new("delivery.finished@1", part) { Re = proof.Re, Body = "readyToLand" });
+        await Ask("land", new { task = part }, seat: "desktop");
+        var landing = await Accept(part);
+        await Ask("redirect", new { task = part, text = Change, materials = NewTable }, seat: "desktop");
+        await delivery.SendAdmittedAsync(new("delivery.landing@1", part) { Re = landing.Re,
+            Body = """{"state":"landed","line":"main","commit":"c0ffee","head":"witness","tree":"checked","paths":[]}""" });
+        await delivery.SendAdmittedAsync(new("delivery.finished@1", part) { Re = landing.Re, Body = "landed" });
+        await Returned("page");
+        var again = await Begin(await Take(runtime, Start), "lead2");
+        Assert.Contains("not applied", again);
+        Assert.Contains("received tide.csv, version 1", again);
+        Assert.DoesNotContain("tide.csv, version 2", again);
+    }
+
     // A change of direction makes the parts still out stale at their source: Work stops them, which is not another decision of the
     // person's, a late reply from one cannot answer the changed request, and the lead starts again with the change.
     [Fact]
