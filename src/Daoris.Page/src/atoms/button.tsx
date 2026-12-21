@@ -1,5 +1,23 @@
-import type { ComponentProps } from "react";
+import { useRef, type ComponentProps, type ReactNode } from "react";
 import "./button.css";
+
+/// The platform's own file dialog, many files at once. The same file can be picked again to replace what it gave before.
+export function FilePick({ children, disabled, pick }: { children: ReactNode; disabled?: boolean; pick: (files: File[]) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  return <>
+    <Button disabled={disabled} onClick={() => input.current?.click()}>{children}</Button>
+    <input ref={input} type="file" multiple hidden onChange={event => {
+      const files = [...event.currentTarget.files ?? []];
+      event.currentTarget.value = "";
+      if (files.length) pick(files);
+    }} />
+  </>;
+}
+
+/// The platform's own download of a text as a plain UTF-8 file.
+export function Download({ children, name, text }: { children: ReactNode; name: string; text: string }) {
+  return <a className="button default sm" download={name} href={"data:text/plain;charset=utf-8," + encodeURIComponent(text)}>{children}</a>;
+}
 
 export function Button({ size = "sm", variant = "default", full, children, title, disabled, onClick, command,
   "aria-label": label, "aria-expanded": expanded, "aria-current": current, "aria-haspopup": popup,

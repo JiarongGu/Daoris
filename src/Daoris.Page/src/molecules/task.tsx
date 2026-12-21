@@ -2,7 +2,8 @@ import { useLayoutEffect, useRef } from "react";
 import type { BoardLesson, Row } from "../gen/views.ts";
 import type { Store } from "../core/store.ts";
 import type { Draft } from "../core/press.ts";
-import type { Destination } from "../core/tasks.ts";
+import { steering, type Destination } from "../core/tasks.ts";
+import { Picked } from "./materials.tsx";
 import { pressLabel, say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
 import { Button } from "../atoms/button.tsx";
@@ -181,15 +182,10 @@ export function TaskActions({ row, store }: { row: Row; store: Store }) {
     const child = { title: "", brief: "", role: task!.role };
     edit({ kind: action, tree: preview ? task!.revision : undefined, subtree: offer && !offer.single, title: "", role: "",
       parts: action === "split" ? [child, child] : undefined, text: "", tasks: [], ordered: false,
-      why: "", audience: "project", replaces: undefined, withdraw: false });
+      why: "", audience: "project", replaces: undefined, withdraw: false, materials: undefined, unreadable: undefined, reading: undefined });
   }
   function confirm(action: string) {
-    const payload = action === "split" ? { children: draft.parts, ordered: draft.ordered }
-      : action === "retrospective" ? { repository: task!.repository, title: draft.title, role: draft.role }
-      : action === "wait" ? { tasks: draft.tasks?.length ? draft.tasks : undefined }
-      : action === "learn" ? { audience: draft.audience ?? "project", text: draft.withdraw ? undefined : draft.text,
-        why: draft.why, replaces: draft.replaces, withdraw: draft.withdraw || undefined }
-      : { subtree: draft.subtree, text: action === "redirect" || action === "note" ? draft.text : undefined };
+    const payload = steering(action, draft, task!.repository);
     const filter = actions.draft("board");
     void store.tasks.run(id, draft.tree ?? row.version, action, payload, reply => {
       if (!reply.refusal && draft === actions.draft(id)) close();
@@ -221,9 +217,10 @@ export function TaskActions({ row, store }: { row: Row; store: Store }) {
         {name === "learn" && <Learn row={row} draft={draft} edit={edit} />}
       </>}
       {(name === "redirect" || name === "note") && <Field multiline label={pressLabel(name)} value={draft.text} edit={text => edit({ text })} />}
+      {name === "redirect" && !stale && <Picked store={store} row={id} current={task!.materials} />}
       <Box layout="actions" data-confirm="">
         <Button variant={name === "stop" || name === "abandon" || draft.withdraw ? "danger" : "primary"}
-          disabled={stale || actions.busy(id, name) || name === "retrospective" && (!draft.title?.trim() || !draft.role?.trim())
+          disabled={stale || actions.busy(id, name) || !!draft.reading || name === "retrospective" && (!draft.title?.trim() || !draft.role?.trim())
             || name === "learn" && (!draft.why?.trim() || !draft.withdraw && !draft.text?.trim())}
           onClick={() => confirm(name)}>{ui("tasks.confirm")}</Button>
         <Button onClick={close}>{pressLabel("cancel")}</Button>

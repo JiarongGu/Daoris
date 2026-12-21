@@ -118,6 +118,9 @@ public sealed record BoardLesson(string Id, Words Audience, string? Role, string
             p.First.ReplacedBy == p.Second.ReplacedBy && p.First.Sessions == p.Second.Sessions);
 }
 
+/// <summary>A file handed over with the request, in its current version: its text as given, its revision from 1, one more for each new text under its name.</summary>
+public sealed record BoardMaterial(string Name, string Text, int Revision);
+
 public sealed record BoardTask(string Repository, string Role, string Brief, IReadOnlyList<BoardNote> Notes, Words? After,
     TaskPin? Pin, IReadOnlyList<BoardCheck>? Requirements, IReadOnlyList<BoardLanding>? Landings, Words? Retrospective)
 {
@@ -148,6 +151,7 @@ public sealed record BoardTask(string Repository, string Role, string Brief, IRe
     public string? CoverageFailure { get; init; }
     public BoardResult? Result { get; init; }
     public IReadOnlyList<BoardLesson> Lessons { get; init; } = [];
+    public IReadOnlyList<BoardMaterial> Materials { get; init; } = [];
 
     internal static BoardTask Of(BoardItem task, Words? after) =>
         new(task.Repository, task.Role, task.Brief, [.. task.Notes.Take(3).Select(BoardNote.Of)], after, task.Pin,
@@ -168,6 +172,7 @@ public sealed record BoardTask(string Repository, string Role, string Brief, IRe
             Coverage = MapRows.Status(task.Coverage.Analysed, task.Coverage.Failure),
             CoverageFailure = task.Coverage.Failure,
             Answers = task.Part ? $"task/{task.Parent}" : null,
+            Materials = [.. task.Materials.Select(m => new BoardMaterial(m.Name, m.Text, m.Revision))],
             Result = task.Draft is { } draft ? BoardResult.Of(draft) with
             {
                 Reading = task is { Part: false, Status: "checking", Paused: false, Delivery: null } && draft.Reader is null

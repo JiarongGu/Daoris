@@ -15,9 +15,33 @@ public sealed record Note(string Author, string Text, string? Action = null, str
     /// <summary>The writer's session the person said this in, as an ordinary message there, rather than on the board.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Session { get; init; }
+    /// <summary>New versions of the request's files a change brings, each replacing the one of its name.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ImmutableList<Material>? Materials { get; init; }
     internal bool Stops => Action is "stop" or "pause";
     internal static readonly Note TooLate = new("service:work",
         "The earlier version landed. The latest change was not applied.");
+}
+
+/// <summary>A file handed over with a request, its text as given (an empty file included) and its name marking where it came
+/// from. A later version under the same name replaces it as the next revision; the brief stays the words alone.</summary>
+public sealed record Material(string Name, string Text)
+{
+    public int Revision { get; init; } = 1;
+    /// <summary>Who handed it over: the person, or the agent that opened or changed the request.</summary>
+    [JsonInclude] public string? From { get; internal init; }
+
+    /// <summary>The files after a change: each given replaces the one of its name, a new revision only if its text differs; the rest stay.</summary>
+    internal static ImmutableList<Material> Replaced(ImmutableList<Material> kept, IEnumerable<Material> given, string from)
+    {
+        foreach (var file in given)
+        {
+            var at = kept.FindIndex(k => k.Name == file.Name);
+            var next = file with { From = file.From ?? from, Revision = 1 };
+            kept = at < 0 ? kept.Add(next) : kept[at].Text == file.Text ? kept : kept.SetItem(at, next with { Revision = kept[at].Revision + 1 });
+        }
+        return kept;
+    }
 }
 
 public sealed record TaskPin(long Seq, string Commit, string Tree, string Head, bool Merged, string? Command, string? Hold);
@@ -42,6 +66,8 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
     public bool Paused { get; internal init; }
     /// <summary>Only the words the person supplied at opening, apart from inherited or generated context.</summary>
     internal string? PersonBrief { get; init; }
+    /// <summary>The files handed over with this request, each in its current version.</summary>
+    [JsonInclude] public ImmutableList<Material> Materials { get; internal init; } = [];
     internal bool RestartWriter { get; init; }
     public string? LastSession { get; internal init; }
     internal string? RetryReason { get; init; }
@@ -278,6 +304,7 @@ public sealed partial class Board
                 RetryReason = note.Action == "staffing" ? note.Text : task.RetryReason,
                 Redirecting = !note.Stops && (task.Redirecting || note.Action == "redirect" && !task.Plain && task.Status == "checking" && !task.Stopping),
                 Revising = note.Action == "redirect" ? null : task.Revising,
+                Materials = note.Materials is { } given ? Material.Replaced(task.Materials, given, note.Author) : task.Materials,
             };
         }
         return change.Kind switch

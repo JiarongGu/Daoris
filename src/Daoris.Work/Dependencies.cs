@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.Json;
 using Daoris.Configuration;
 using Daoris.Copies;
@@ -35,10 +36,12 @@ public sealed partial class WorkService
             var (id, title, brief, role) = (FormattableString.Invariant($"{read.Message.Seq}.{at}"), Field("title"), Field("brief"), Field("role"));
             var create = child.TryGetProperty("create", out var made) && made.ValueKind == JsonValueKind.True;
             if (create && !child.TryGetProperty("repository", out _)) throw new Refusal("Name the new repository in the part.");
-            if (!IsPart(child))
+            var partRequest = IsPart(child);
+            var files = Handed(parent, child, partRequest);
+            if (!partRequest)
             {
-                var line = new BoardItem(parent.Repository, parent.Folder, branch, title, StartBrief(parent) + "\n\n" + brief, role,
-                    parent.Workspace, parent.Id, after);
+                var line = new BoardItem(parent.Repository, parent.Folder, branch, title, Directions(parent) + "\n\n" + brief, role,
+                    parent.Workspace, parent.Id, after) { Materials = files };
                 // The parent will depend on this child. Validate every edge before
                 // committing any opening, including dependencies through other trees.
                 if (child.TryGetProperty("tasks", out var tasks)) line = line with { WaitingFor = [.. Outstanding(parent, Names(tasks))] };
@@ -65,12 +68,13 @@ public sealed partial class WorkService
             if (!covered && allowed is not null && !allowed.Contains(target))
                 throw new Refusal($"Your role's setting does not let you hand work to {to}."
                     + (allowed.Count == 0 ? " It names no one." : $" It names: {string.Join(", ", allowed)}."), "delegates");
-            if (!requests.Add((target, brief)))
+
+            if (!requests.Add((target, Asked(brief, files))))
                 throw new Refusal($"This list gives {to} the same request twice. Nothing was handed out. Send it once.", "unmoved");
-            if (Unmoved(parent, workspace, role, name ?? "", brief) is { } why) throw new Refusal(why, "unmoved");
+            if (Unmoved(parent, workspace, role, name ?? "", Asked(brief, files)) is { } why) throw new Refusal(why, "unmoved");
             // A repository to be made has no folder until Copies makes it and Configuration registers it, as its part is staffed.
             var part = new BoardItem(name ?? "", repository?.Folder ?? "", repository?.Line ?? "", title, brief, role, workspace, parent.Id)
-                { Part = true, Create = making };
+                { Part = true, Create = making, Materials = files };
             changes.Add(repository is null ? new(Opened, id) { Body = JsonSerializer.Serialize(part, Wire) } : Opening(id, part));
             changes.Add(new(Staffing, id) { Text = "open" });
             parts.Add(id);
@@ -93,16 +97,33 @@ public sealed partial class WorkService
     static string To(string role, string? workspace, string? repository) =>
         role + (repository is null or "" ? "" : $" of {repository}") + (workspace is null ? "" : $" in {workspace}");
 
-    // A hand-off moves the work on. The same words to the same role at the same place, compared as written, are the same
+    static ImmutableList<Material> Handed(BoardItem parent, JsonElement child, bool part)
+    {
+        if (!child.TryGetProperty("materials", out var names)) return part ? [] : parent.Materials;
+        var picked = ImmutableList<Material>.Empty;
+        foreach (var name in names.EnumerateArray().Select(n => n.GetString()!).Distinct(StringComparer.Ordinal))
+        {
+            picked = picked.Add(parent.Materials.Find(m => m.Name == name)
+                ?? throw new Refusal($"Task {parent.Id} has no material named {name}. " + (parent.Materials.IsEmpty ? "It has none."
+                    : $"It has: {string.Join(", ", parent.Materials.Select(m => m.Name))}.") + " Nothing was handed out."));
+        }
+        return picked;
+    }
+
+    // A request is its words and its files: the same words with other files, or another version of one, ask something else.
+    static string Asked(string words, IEnumerable<Material> files) =>
+        words + string.Concat(files.OrderBy(f => f.Name, StringComparer.Ordinal).Select(f => $"\0{f.Name}\0{f.Text}"));
+
+    // A hand-off moves the work on. The same words and files to the same role at the same place, compared as written, are the same
     // request: handed back up the chain they came by they only come round again, and handed out again once answered they
     // only bring back that answer, unless the person spoke or the request changed since. Other words, roles or places go out.
-    string? Unmoved(BoardItem parent, string? workspace, string role, string repository, string brief)
+    string? Unmoved(BoardItem parent, string? workspace, string role, string repository, string request)
     {
         var to = To(role, workspace, repository);
         bool sameWords = false, samePlace = false;
         foreach (var up in board.Lineage(parent))
         {
-            sameWords |= brief == up.Request;
+            sameWords |= request == Asked(up.Request, up.Materials);
             samePlace |= up.Role == role && up.Workspace == workspace && up.Repository == repository;
         }
         if (sameWords && samePlace)
@@ -110,7 +131,8 @@ public sealed partial class WorkService
                 + "again; nothing was handed out. Answer it with what you have, or ask a narrower question.";
         foreach (var earlier in parent.Children.Select(c => board[c]))
         {
-            if (!earlier.Part || earlier.Role != role || earlier.Workspace != workspace || earlier.Repository != repository || earlier.Request != brief)
+            if (!earlier.Part || earlier.Role != role || earlier.Workspace != workspace || earlier.Repository != repository
+                || Asked(earlier.Request, earlier.Materials) != request)
                 continue;
             if (!earlier.Settled && (!earlier.Stopping || earlier.Paused))
                 return $"Task {earlier.Id} ({earlier.Title}) already has this request out with {to}; its answer comes back to you. Nothing was handed out.";
@@ -163,7 +185,8 @@ public sealed partial class WorkService
     Task SteerAsync(Read read, BoardItem task, string action, JsonElement input, string author)
     {
         var subtree = input.TryGetProperty("subtree", out var flag) && flag.GetBoolean();
-        var note = new Note(author, action == "redirect" ? input.GetProperty("text").GetString()! : "", action, Configuration.Services.Seat(read));
+        var note = new Note(author, action == "redirect" ? input.GetProperty("text").GetString()! : "", action, Configuration.Services.Seat(read))
+            { Materials = action == "redirect" ? Supplied(input) : null };
         var body = JsonSerializer.Serialize(note, Wire);
         var targets = subtree ? board.SteeringTargets(task) : [task];
         var changes = targets.Where(t => t.Accepts(action)).Select(t => new Message(Noted, t.Id) { Body = body }).ToArray();
@@ -202,7 +225,7 @@ public sealed partial class WorkService
             {
                 var later = before.Notes.Take(before.Notes.Count - dispatch[before.Id].Owed.Single().Notes);
                 foreach (var redirect in later.Reverse().Where(n => n.Action == "redirect"))
-                    yield return Offer(before.Id, change.Body, redirect.Text);
+                    yield return Offer(before.Id, change.Body, Directed(before, redirect));
             }
         }
         if (change.Kind == Noted)
@@ -242,9 +265,9 @@ public sealed partial class WorkService
             if (note.Stops) yield return Offer(task.Id, holder);
             else if (note.Action == "redirect" && !task.Stopping)
             {
-                yield return Offer(task.Id, holder, note.Text);
+                yield return Offer(task.Id, holder, Directed(task, note));
                 foreach (var session in board.Helpers(holder))
-                    yield return Offer(task.Id, session, note.Text);
+                    yield return Offer(task.Id, session, Directed(task, note));
             }
         }
         if (change.Kind is not (Changed or Returned) || board.After(change) is not { Settled: true } ended) yield break;

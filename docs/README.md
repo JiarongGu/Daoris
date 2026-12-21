@@ -58,6 +58,7 @@ below lists every current note, by subject. The order of the work is `../ROADMAP
 |`rebuild/63-across.md`|How a team carries one request across projects with different delivery requirements (D48)
 |`rebuild/64-initiative.md`|How the team starts from a request and chooses whom to involve (D49)
 |`rebuild/65-origin.md`|How an authorised team creates a local project and finds it again (D50)
+|`rebuild/66-materials.md`|How a team carries the original text through an assignment, replacement and independent reading (D51)
 
 ## The rebuild's old notes (history)
 

@@ -7,6 +7,9 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- Attach text files to a request, change a file by name and see the versions in use.
+  A colleague can receive just the sources they need. Save the result as a text file.
+
 - A role entrusted with a workspace's repositories can ask a colleague to start a new local
   repository for an assignment. The same team can find it again for the next request.
 - Start a request in a registered repository with just the request and the destination. The team

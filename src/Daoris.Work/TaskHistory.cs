@@ -13,6 +13,8 @@ public sealed record TaskHistory(long Seq, DateTimeOffset At, string Repository,
 {
     public string? Seat { get; init; }
     public string? Brief { get; init; }
+    /// <summary>The files handed over at opening; a change's new versions are on its note.</summary>
+    public Material[]? Materials { get; init; }
     public string? Role { get; init; }
     public string? Parent { get; init; }
     public RecordQuery? Retrospective { get; init; }
@@ -76,7 +78,8 @@ public sealed record TaskHistory(long Seq, DateTimeOffset At, string Repository,
             task.Delivery != before?.Delivery ? task.Delivery : null)
         {
             Seat = seat, StepIn = StepIn.Read(message, before, note, task, seat),
-            Brief = opened ? task.Brief : null, Role = opened ? task.Role : null, Parent = task.Parent,
+            Brief = opened ? task.Brief : null, Materials = opened && !task.Materials.IsEmpty ? [.. task.Materials] : null,
+            Role = opened ? task.Role : null, Parent = task.Parent,
             Retrospective = opened ? task.Retrospective : null,
             Pin = task.Pin, Fix = task.Fix != before?.Fix ? task.Fix : null,
             WaitingFor = task.WaitingFor.IsEmpty ? null : [.. task.WaitingFor],

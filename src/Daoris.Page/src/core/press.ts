@@ -29,6 +29,10 @@ export type Draft = {
   source?: string;
   path?: string[];
   reset?: boolean;
+  /** Text files for the next request and the current selection still being read. */
+  materials?: { name: string; text: string }[];
+  unreadable?: string[];
+  reading?: ReadonlyMap<string, File>;
 };
 export type Invoke = (request: PressRequest) => Promise<PressReply>;
 type ReadReport = Pick<PressRequest, "version" | "payload">;

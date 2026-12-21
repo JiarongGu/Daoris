@@ -1,5 +1,6 @@
 import type { BoardPage, Row } from "../gen/views.ts";
 import { definite, type Actions, type Draft, type Operation } from "./press.ts";
+import { handed } from "./materials.ts";
 
 export type Destination = Pick<Draft, "repository" | "folder" | "branch">;
 export type HistoryMove = "previous" | "continue" | "refresh";
@@ -20,12 +21,12 @@ export function taskActions(actions: Actions) {
     const given = (value?: string) => value?.trim() || undefined;
     const project = given(repository);
     const payload = { title: given(title), brief, role: given(role), repository: project, workspace: given(workspace),
-      start: project && staff ? true : undefined };
+      start: project && staff ? true : undefined, materials: handed(draft) };
     return actions.run("home", version, "open", payload, (reply, navigate) => {
       if (!reply.taskId) return;
       const row = "task/" + reply.taskId;
       if (navigate && filter === actions.draft("board")) actions.edit("board", { text: "", key: row });
-      if (draft === actions.draft("home")) actions.edit("home", { title: "", text: "" });
+      if (draft === actions.draft("home")) actions.edit("home", { title: "", text: "", materials: undefined, unreadable: undefined });
     }, "independent", { navigate: true });
   }
 
@@ -56,6 +57,17 @@ export function taskActions(actions: Actions) {
 
   return { open, run, requirements, readRecord, history: (row: string) => records.get(row),
     feedback: (row: string) => actions.forRow(row).filter(control).map(op => op.request.verb) };
+}
+
+// What a task's control sends from its draft.
+export function steering(action: string, draft: Draft, repository?: string) {
+  return action === "split" ? { children: draft.parts, ordered: draft.ordered }
+    : action === "retrospective" ? { repository, title: draft.title, role: draft.role }
+    : action === "wait" ? { tasks: draft.tasks?.length ? draft.tasks : undefined }
+    : action === "learn" ? { audience: draft.audience ?? "project", text: draft.withdraw ? undefined : draft.text,
+      why: draft.why, replaces: draft.replaces, withdraw: draft.withdraw || undefined }
+    : { subtree: draft.subtree, text: action === "redirect" || action === "note" ? draft.text : undefined,
+      materials: action === "redirect" ? handed(draft) : undefined };
 }
 
 // A repository typed into the task form: a registered name takes the registration's workspace and destination (none where it has none);

@@ -4,8 +4,9 @@ import type { Store } from "../core/store.ts";
 import type { HistoryMove } from "../core/tasks.ts";
 import { say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
-import { Button } from "../atoms/button.tsx";
+import { Button, Download } from "../atoms/button.tsx";
 import { Paragraph, Text } from "../atoms/text.tsx";
+import { Materials } from "./materials.tsx";
 import { Time } from "../atoms/time.tsx";
 import { Output, Timeline } from "../atoms/timeline.tsx";
 import { Facts, Fold } from "./facts.tsx";
@@ -176,6 +177,10 @@ function Result({ result, row, store, link }: Props & { result: BoardResult }) {
   return <Box edge="top" layout="stack" region="task-result">
     <Text tone="strong">{ui(title)}{result.verdict && <> · {say(result.verdict)}</>}</Text>
     <Paragraph lines>{result.text}</Paragraph>
+    {/* The text as read: a result still being read is not yet the one to keep. */}
+    {!result.reading && result.text && <Box layout="toolbar">
+      <Download name={(row.text || ui(title)).replace(/[\\/:*?"<>|]/g, "_") + ".txt"} text={result.text}>{ui("tasks.download")}</Download>
+    </Box>}
     <Facts items={[
       [ui("tasks.changes"), result.changes > 0 && result.changes],
       [ui("tasks.writer"), <Session id={result.writer} link={link} />],
@@ -197,6 +202,7 @@ function Result({ result, row, store, link }: Props & { result: BoardResult }) {
 export function Delivery({ row, link, store }: Props) {
   const task = row.task!;
   return <>
+    <Materials materials={task.materials} />
     {task.answers && <Button variant="ghost" onClick={() => link(task.answers!)}>
       {ui("tasks.repliesTo")} · {store.read().rows.get(task.answers)?.text ?? task.answers}
     </Button>}

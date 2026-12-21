@@ -616,6 +616,7 @@ export interface BoardTask {
   impact?: BoardImpact;
   landings?: BoardLanding[];
   lessons: BoardLesson[];
+  materials: BoardMaterial[];
   noteCount: number;
   notes: BoardNote[];
   outcome?: Words;
@@ -1077,6 +1078,12 @@ export interface BoardLesson {
   state: Words;
   text: string;
   why: string;
+}
+
+export interface BoardMaterial {
+  name: string;
+  revision: number;
+  text: string;
 }
 
 export interface Steer {

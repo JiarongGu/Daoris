@@ -1,5 +1,9 @@
 # 49: programs, plugins and the work flow (D34, D35)
 
+[Named text](66-materials.md) can accompany the brief at opening and the words on a redirect.
+Work keeps each source under its name and replaces just the entries supplied with a change.
+A writer joining later and the independent reader receive the current versions alongside
+the request. The person can see the name, version and text in the task.
 Layer 5 takes the person's words to a change proved on the repository's line. Each service is a
 [charter member](39-configuration.md#rules-and-the-charter) with its own
 [taking group](40-bus.md#consumers-and-groups). It folds its facts, asks the others on the
@@ -234,6 +238,10 @@ tasks on the board when splitting. Include the parent's obligation to finish its
 in the cycle check. Refuse the entire split if any proposed dependency leads back to the parent.
 
 A [delegation](63-across.md) sends a colleague a brief under the receiving project's settings.
+A lead may name specific materials from its task in that assignment. Work takes them as
+they stand at the handoff. A reply names the files and versions the colleague received.
+Within a shared line, children inherit the originals unless the lead selects a subset
+or supplies an empty list. A change to the lead still follows the usual redirection rules.
 The target combines role, workspace and optional repository as described in [configuration](39-configuration.md).
 Under [D50](../decisions/D50.md), a part can request `create: true` for a missing repository
 in an authorised workspace. [The first issue](65-origin.md) follows that assignment through setup and delivery.

@@ -145,16 +145,17 @@ public sealed partial class WorkService
         Handle.Acknowledge(read.Receipt, new(Refused, read.Message.Message.Subject)
             { Text = reason, Attrs = code is null ? Attrs.None : Attrs.None.With("work", code) }));
 
-    static void CheckWords(JsonElement value)
+    // A file's text is kept as given, an empty one included; only its name needs words.
+    static void CheckWords(JsonElement value, bool files = false)
     {
         switch (value.ValueKind)
         {
             case JsonValueKind.Object:
-                foreach (var field in value.EnumerateObject()) CheckWords(field.Value);
+                foreach (var field in value.EnumerateObject().Where(f => !(files && f.Name == "text"))) CheckWords(field.Value, field.Name == "materials");
                 break;
             case JsonValueKind.Array:
-                if (value.GetArrayLength() == 0) throw new Refusal("Give at least one item.");
-                foreach (var item in value.EnumerateArray()) CheckWords(item);
+                if (!files && value.GetArrayLength() == 0) throw new Refusal("Give at least one item.");
+                foreach (var item in value.EnumerateArray()) CheckWords(item, files);
                 break;
             case JsonValueKind.String when string.IsNullOrWhiteSpace(value.GetString()):
                 throw new Refusal("Give nonblank words.");
@@ -204,7 +205,8 @@ public sealed partial class WorkService
         {
             var given = input.Deserialize<BoardItem>(Wire)!;
             var plain = given.Repository is null;
-            var item = given with { Title = given.Title ?? TitleOf(given.Brief), Role = given.Role ?? (plain ? WriterRole : BuilderRole) };
+            var item = given with { Title = given.Title ?? TitleOf(given.Brief), Role = given.Role ?? (plain ? WriterRole : BuilderRole),
+                Materials = Material.Replaced([], Supplied(input) ?? [], author) };
             change = plain
                 ? new(Opened, id) { Body = JsonSerializer.Serialize(item with { Repository = "", Folder = "", Branch = "", Affected = [] }, Wire) }
                 : Opening(id, Registered(item));
@@ -309,6 +311,16 @@ public sealed partial class WorkService
 
     /// <summary>The role project work runs when the person names none: the builder starter, as plain work's is the writer.</summary>
     public const string BuilderRole = "builder";
+
+    // The files an open or a change hands over, each under a name of its own within the batch; their source is whoever sent them.
+    static System.Collections.Immutable.ImmutableList<Material>? Supplied(JsonElement input)
+    {
+        if (!input.TryGetProperty("materials", out var given)) return null;
+        var files = given.Deserialize<Material[]>(Wire)!;
+        if (files.GroupBy(f => f.Name, StringComparer.Ordinal).FirstOrDefault(g => g.Count() > 1) is { } twice)
+            throw new Refusal($"Two materials in this batch are named {twice.Key}. Nothing was changed. Give each file once, under a name of its own.");
+        return [.. files];
+    }
 
     static string TitleOf(string brief)
     {

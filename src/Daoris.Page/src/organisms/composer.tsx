@@ -7,6 +7,7 @@ import { Box } from "../atoms/box.tsx";
 import { Choice, Field } from "../atoms/field.tsx";
 import { Button } from "../atoms/button.tsx";
 import { Requirements, RoleField } from "../molecules/task.tsx";
+import { Picked } from "../molecules/materials.tsx";
 import { typedRepository } from "../core/tasks.ts";
 import { Text } from "../atoms/text.tsx";
 import { Time } from "../atoms/time.tsx";
@@ -45,7 +46,8 @@ export function NewSession({ page, store }: { page: Row; store: Store }) {
   // The registration's folder and line, or none where the name is not one: the draft never keeps another destination for a task.
   const destination = (name: string) => { const repo = repos.find(r => r.name === name); return { folder: repo?.folder, branch: repo?.line }; };
   const selected = repos.find(r => r.name === draft.repository && r.folder === draft.folder && r.line === draft.branch);
-  const opening = actions.busy("home", "open");
+  // A file still being read would be left out of the opening.
+  const opening = actions.busy("home", "open") || !!draft.reading;
   const { folder, preview: check, start } = startControls(name => command(actions, "home", page.version, name));
   const preview = actions.operation("home", "preview")?.reply?.preview;
   const project = draft.repository?.trim();
@@ -62,6 +64,7 @@ export function NewSession({ page, store }: { page: Row; store: Store }) {
     </Box>
     {draft.task && <>
       {brief}
+      <Picked store={store} row="home" />
       <Fold summary={[ui("tasks.options"), draft.title, draft.workspace, project, draft.role].filter(Boolean).join(" · ")}>
         <Field label={ui("tasks.title")} value={draft.title} edit={title => actions.edit("home", { title })} />
         {!!repos.length && <Choice label={ui("tasks.registered")} value={selected?.name ?? ""}

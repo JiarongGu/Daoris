@@ -417,12 +417,15 @@ opens the saved grant for revocation.
 
 ### Task controls (slice 5)
 
-From Home choose **New task**. Write the request and its material in the first field and choose
+From Home choose **New task**. Write the request and, if useful, select one or more
+[UTF-8 text files](66-materials.md). Each appears by name and can be removed. Choose
 **Start work**. The [ordinary request](57-renewal.md) starts immediately. The task row
 shows the result, who wrote it, who read it and the judgement. The writer's last turn and the
 reader's report give the models and effort shown beside their sessions. An unreported value stays
 unreported even when the person asked for a specific model or effort. Expand **Task settings (optional)**
 to name a title, workspace, repository or role. Role suggestions come from the loaded settings.
+The task shows each supplied text and its current version. Select a file of the same name
+when changing direction to replace it. The result can be downloaded as plain text.
 
 For a change to a repository, select or name the registered repository. An omitted role uses
 `builder` there and `writer` for ordinary work. Both role settings can be changed.

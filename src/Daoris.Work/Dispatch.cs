@@ -30,17 +30,32 @@ public sealed partial class WorkService
     // redirections, what the person said in its writer's session, the fix line and, in a fix, the notes. It is the prefix of
     // every later start, which adds the other notes after it, so the person is not asked again.
     // Plain work also carries each part's reply in order with the changes, one given before the latest change marked as such.
-    public static string StartBrief(BoardItem task) =>
+    // The files handed over with it follow, each in its current version, whole.
+    public static string StartBrief(BoardItem task) => Directions(task) + Files(task.Materials);
+
+    // The words alone, which a child on the task's line takes before its own; it carries the files as the task's own.
+    static string Directions(BoardItem task) =>
         task.Brief + (task.Delivery == "fix" ? FixLine : "")
             + (task.LastApproved is { } text ? $"\n\n[Previously approved result, for reference]\n{text}" : "")
             + BriefNotes(task);
+
+    static string Source(Material file) => $"{file.Name}, version {file.Revision}";
+
+    // Each file under its name, version and who handed it over; its text exactly as given.
+    static string Files(IEnumerable<Material> materials) => string.Concat(materials.Select(m =>
+        $"\n\n[Material {Source(m)}{(m.From is { } from ? $", from {from}" : "")}]\n{m.Text}\n[End of material {m.Name}]"));
+
+    // A change's words with the new versions it brought, as the task now has them, for a session already working.
+    static string Directed(BoardItem task, Note change) => change.Text
+        + (change.Materials is { } given ? Files(task.Materials.Where(m => given.Any(g => g.Name == m.Name))) : "");
 
     static string BriefNotes(BoardItem task, bool repliesOnly = false)
     {
         var latest = task.Notes.FindIndex(n => n.Action == "redirect");
         return string.Concat(task.Notes.Select((n, at) => (n, at)).Reverse().Where(p => p.n.Action == Replied ||
                 !repliesOnly && (p.n.Action == "redirect" || Said(p.n) || task.Delivery == "fix" && p.n.Action is null))
-            .Select(p => Render(p.n.Action == Replied && latest >= 0 && p.at > latest && !p.n.Text.EndsWith(Earlier) ? p.n with { Text = p.n.Text + Earlier } : p.n)));
+            .Select(p => Render(p.n.Action == Replied && latest >= 0 && p.at > latest && !p.n.Text.EndsWith(Earlier) ? p.n with { Text = p.n.Text + Earlier }
+                : p.n.Materials is { Count: > 0 } files ? p.n with { Text = p.n.Text + $"\n[New versions given: {string.Join(", ", files.Select(f => f.Name))}]" } : p.n)));
     }
 
     internal const string Replied = "reply";
@@ -55,6 +70,7 @@ public sealed partial class WorkService
     static Note Reply(BoardItem part, BoardItem lead) => new(ServicePrefix + Member.Name,
         $"Task {part.Id} ({(part.Direction is { } change ? $"{change.Text} — {change.Author}" : part.Title)}): "
         + To(part.Role, part.Workspace, part.Repository) + (part.LastSession is { } run ? $", run by {run}" : "")
+        + (part.Materials.IsEmpty ? "" : $", received {string.Join("; ", part.Materials.Select(Source))}")
         + (part is { Status: "done", Draft: { } draft } ? $", replied:\n{draft.Text}"
                 + (part.Landings.FirstOrDefault() is { State: "landed" } landed
                     ? $"\nLanded on {landed.Line} as {landed.Commit}."

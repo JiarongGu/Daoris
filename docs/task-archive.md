@@ -5,6 +5,7 @@ the per-task record. Entries preserve their original wording so the archive stay
 
 Rows finished before the rebuild (D4) are in the reference area's copy of this file (`local/reference/docs/task-archive.md`).
 
+- **Work from the originals (2026-12-22).** [The tide table](rebuild/66-materials.md) follows a file shared with a colleague, its replacement and the finished text.
 - **A project for the first issue (2026-12-22).** [The bulletin](rebuild/65-origin.md) follows a team opening a local archive on demand and using it again for a correction.
 - **From one sentence to a checked result (2026-12-22).** [The reading club](rebuild/64-initiative.md) asked for a draft and a publication without naming a role or project. A request addressed to the site can also start in one press.
 - **A request across kinds of project (2026-12-22).** [The meeting notice](rebuild/63-across.md) follows an assignment from an activities team to a website and back. The [last driver harvest](rebuild/02-agents-harvest.md#remaining-evidence-from-the-last-version) records the remaining evidence from the retired driver tree.

@@ -294,7 +294,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     if (!selected && (state === "board" || state.startsWith("task-"))) {
       const task = { repository: "garden", role: "reviewer", lessons: [], notes: [], branch: "main", folder: "/work/garden",
         affected: ["garden"], coverage: { key: "map.pending" }, retrospectives: [], noteCount: 0,
-        revision: 18, passed: 0, steering: [], blockers: [], targets: [] };
+        revision: 18, passed: 0, steering: [], blockers: [], targets: [], materials: [] };
       const splitting = state === "task-split";
       const steering = ["pause", "stop", "redirect"].map(action => ({ action, single: true, count: 5 }));
       const acts = ["note", "split", "wait", ...steering.map(s => s.action)];
@@ -309,6 +309,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
           acts: splitting ? acts : ["note", "pause", "stop", "redirect"],
           state: { key: splitting ? "views.task.working" : "views.task.waiting" }, detail: holder,
           task: { ...task, revision, brief: "Check the planting dates against the weather log.", holder: "session/7", steering, noteCount: revision > 18 ? 3 : 2,
+            materials: [{ name: "weather.csv", text: "day,low\nSaturday,6\nSunday,3\n", revision: 2 }],
             targets: splitting ? ["4", "3", "5", "6", "1"] : [],
             blockers: splitting ? [] : [{ words: { key: "tasks.wait.task" }, target: "task/4" }, { words: { key: "tasks.wait.task" }, target: "task/3" }],
             notes: [...(revision > 18 ? [{ action: { key: "views.task.redirect" }, author: { key: "views.entry.message" }, text: "Check the frost dates." }] : []),
