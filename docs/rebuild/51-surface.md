@@ -41,8 +41,8 @@ completion clears unread. Reading never resolves an ask. Ctrl+K finds sessions, 
 offered commands.
 
 **Home.** Outstanding decisions come first, earliest deadline first. Follow with a compact task tree across
-all work, Dependencies and the two status bar views, **Machine** and **Costs and limits**.
-Filter by title, repository, state, role or holder. Keep New session at hand. A first-use checklist is dropped
+Filter by title, repository, state, role or holder. Keep New session at hand.
+The [team can set up a local project](65-origin.md) when a request calls for one.
 (2026-12-19): the goals ask agents, not the person, to set a project up ([ROADMAP S6](../../ROADMAP.md#s6-the-door-for-a-wish)).
 
 **Start.** For a task, give the request in words. For a direct session, choose a folder or registered
@@ -50,9 +50,8 @@ repository, workspace or room, role, provider, model, effort
 and automatic or pinned account. Preview through `config.explain@1` and driver cards. Automatic selection
 is provisional until Runtime reserves the account. Session calls `session.start@1`. Open task calls Work's
 `act.open@1`. For a registered repository the person's Start work press carries the start on that same opening.
-Keep an opened task available if staffing fails. The front desk is
-wanted and not built (2026-12-19): a standing role at the door ([ROADMAP S6](../../ROADMAP.md#s6-the-door-for-a-wish)) that
-will use the same composer.
+Keep an opened task available if staffing fails. An ordinary request goes to the configured
+[writer](64-initiative.md), who can enlist colleagues for parts of the request.
 
 **Conversation.** Stream text, reported thoughts, compact tool sentences and expandable evidence.
 Link helpers, questions, answers, task updates and delivery attempts in place. Distinguish requested,
@@ -133,9 +132,9 @@ One searchable editor shows scope, effective value, origin, override, reset and 
 - **Roles** edits instructions, casts, fallback order, harness, environment, queues and compaction.
 - **Permissions** edits door cells, declarations, answer time and grants. History follows asks through
   verdicts and revocation. Show outside constraints and sources.
-- **Repositories and Plugins** have no pages: dropped (2026-12-19). A repository is registered from Settings or the
-  console's settings press (its `repositoryFolder`); an agent that sets the project up as a plan another checks comes later
-  ([ROADMAP S6](../../ROADMAP.md#s6-the-door-for-a-wish)). Repository-authored edits enter ordinary work.
+- **Repositories and Plugins** are managed in Settings. Register an existing repository with its
+  `repositoryFolder` in Settings or through the console. To let a role commission new work within a
+  workspace, edit its [delegates](65-origin.md). Repository-authored edits enter ordinary work.
 
 The [scoped editor](#scoped-settings-slice-2) reads the editable text and disk hash through
 `config.read@1` and uses `config.write@1` with `replaces`. It keeps conflicting drafts and

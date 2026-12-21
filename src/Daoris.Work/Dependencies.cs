@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Daoris.Configuration;
 using Daoris.Kernel;
 using Daoris.Delivery;
 using static Daoris.Runtime.Protocol.RuntimeProtocol;
@@ -20,7 +21,8 @@ public sealed partial class WorkService
         bool IsPart(JsonElement child) => parent.Plain || child.TryGetProperty("workspace", out _) || child.TryGetProperty("repository", out _);
         var ordered = input.TryGetProperty("ordered", out var flag) && flag.GetBoolean();
         if (ordered && children.Any(IsPart)) throw new Refusal("Parts are handed out together; leave ordered out.");
-        IReadOnlyList<string>? allowed = read.Sender!.Parent is null ? null : read.Sender.Attrs["delegates"] is Value.Texts texts ? texts.V : [];
+        IReadOnlyList<string> named = read.Sender!.Attrs["delegates"] is Value.Texts texts ? texts.V : [];
+        IReadOnlyList<string>? allowed = read.Sender.Parent is null ? null : named;
         var branch = dispatch[parent.Id].Copy?.Branch ?? parent.Branch;
         var changes = new List<Message>();
         var parts = new List<string>();
@@ -30,6 +32,8 @@ public sealed partial class WorkService
         {
             string Field(string name) => child.GetProperty(name).GetString()!;
             var (id, title, brief, role) = (FormattableString.Invariant($"{read.Message.Seq}.{at}"), Field("title"), Field("brief"), Field("role"));
+            var create = child.TryGetProperty("create", out var made) && made.ValueKind == JsonValueKind.True;
+            if (create && !child.TryGetProperty("repository", out _)) throw new Refusal("Name the new repository in the part.");
             if (!IsPart(child))
             {
                 var line = new BoardItem(parent.Repository, parent.Folder, branch, title, StartBrief(parent) + "\n\n" + brief, role,
@@ -43,25 +47,45 @@ public sealed partial class WorkService
                 continue;
             }
             if (child.TryGetProperty("tasks", out _)) throw new Refusal("A part cannot wait on other tasks; hand it out when it can start.");
-            var repository = child.TryGetProperty("repository", out _) ? Registration(Field("repository")) : null;
-            var workspace = child.TryGetProperty("workspace", out _) ? Field("workspace") : repository is null ? parent.Workspace : repository.Workspace;
-            var to = To(role, workspace, repository?.Name);
-            var target = Daoris.Configuration.Delegate.Target(workspace, role, repository?.Name)
+            var given = child.TryGetProperty("workspace", out _) ? Field("workspace") : null;
+            var name = child.TryGetProperty("repository", out _) ? Field("repository") : null;
+            var repository = name is not null && map.Repositories.Contains(name) ? map.Registration(name) : null;
+            var workspace = given ?? (repository is null ? parent.Workspace : repository.Workspace);
+            var projects = workspace is null ? null : Daoris.Configuration.Delegate.ProjectsTarget(workspace, role);
+            var reaches = projects is not null && named.Contains(projects);
+            var making = name is not null && repository is null;
+            if (making && !(create && reaches && Scope.IsName(name!))) throw Unregistered(name!, workspace, reaches, create);
+            var to = To(role, workspace, name);
+            var target = Daoris.Configuration.Delegate.Target(workspace, role, name)
                 ?? throw new Refusal($"No one can be handed work as {to}: a part names a role and a workspace's name, which holds no / or \\.", "delegates");
-            if (allowed is not null && !allowed.Contains(target))
+            // Only a repository registered in the workspace named is one of its projects: the grant reaches no other workspace's registration.
+            var covered = reaches && (making || repository is not null && repository.Workspace == workspace);
+            if (!covered && allowed is not null && !allowed.Contains(target))
                 throw new Refusal($"Your role's setting does not let you hand work to {to}."
                     + (allowed.Count == 0 ? " It names no one." : $" It names: {string.Join(", ", allowed)}."), "delegates");
             if (!requests.Add((target, brief)))
                 throw new Refusal($"This list gives {to} the same request twice. Nothing was handed out. Send it once.", "unmoved");
-            if (Unmoved(parent, workspace, role, repository?.Name ?? "", brief) is { } why) throw new Refusal(why, "unmoved");
-            var part = new BoardItem(repository?.Name ?? "", repository?.Folder ?? "", repository?.Line ?? "", title, brief, role, workspace, parent.Id)
-                { Part = true };
+            if (Unmoved(parent, workspace, role, name ?? "", brief) is { } why) throw new Refusal(why, "unmoved");
+            // A repository to be made has no folder until Copies makes it and Configuration registers it, as its part is staffed.
+            var part = new BoardItem(name ?? "", repository?.Folder ?? "", repository?.Line ?? "", title, brief, role, workspace, parent.Id)
+                { Part = true, Create = making };
             changes.Add(repository is null ? new(Opened, id) { Body = JsonSerializer.Serialize(part, Wire) } : Opening(id, part));
             changes.Add(new(Staffing, id) { Text = "open" });
             parts.Add(id);
         }
         if (parts.Count > 0) changes.Add(WaitFor(parent.Id, [.. parent.WaitingFor, .. parts]));
         return AnswerAsync(read, changes.Where(c => c.Kind == Opened).Select(board.After), [.. changes]);
+    }
+
+    // A part's repository no registration bears: refused with the names registered in its workspace, and how to make one where the grant allows.
+    Refusal Unregistered(string name, string? workspace, bool reaches, bool create)
+    {
+        if (!reaches) return new($"{name} is not a registered repository. Register it in Settings (its repositoryFolder) first.", "delegates");
+        var there = map.Repositories.Where(r => map.Registration(r).Workspace == workspace).Order(StringComparer.Ordinal).ToArray();
+        return new($"{name} is not a registered repository."
+            + (there.Length == 0 ? $" None is registered in {workspace}." : $" Registered in {workspace}: {string.Join(", ", there)}.")
+            + (create ? " Choose a valid repository name." : " To make a new one there, add \"create\": true to the part."),
+            "delegates");
     }
 
     static string To(string role, string? workspace, string? repository) =>

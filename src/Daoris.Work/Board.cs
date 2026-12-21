@@ -53,6 +53,10 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
     /// (a room, or a checkout of a registered repository under that repository's checks and landing) and owes its result to the
     /// parent. A child that is not a part shares its parent's line.</summary>
     [JsonInclude] public bool Part { get; internal init; }
+    /// <summary>A part handed to a repository its lead's setting let it make: until <see cref="WorkService.Enrolled"/> gives its folder and main line,
+    /// its staffing first has Copies make it and Configuration register it.</summary>
+    [JsonInclude] public bool Create { get; internal init; }
+    internal bool Unmade => Create && Folder.Length == 0;
     internal Note? Direction => Notes.FirstOrDefault(n => n.Action == "redirect");
     internal string Request => Direction?.Text ?? Brief;
     /// <summary>The fact that last handed a part of this work out. A turn that handed parts out ends as a yield,
@@ -309,6 +313,7 @@ public sealed partial class Board
             Returning => task with { Holder = null, Status = "returning", ReturnTo = change.Body, WaitingFor = [],
                 Delivery = task.Delivery == "readyToLand" ? null : task.Delivery },
             Returned => task with { Status = task.ReturnTo!, ReturnTo = null, Paused = task.Paused && task.ReturnTo == "ready" },
+            Enrolled => task with { Folder = change.Body, Branch = change.Text! },
             _ => throw new ArgumentException(change.Kind),
         };
     }

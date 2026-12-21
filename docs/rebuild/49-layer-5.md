@@ -52,7 +52,8 @@ from an unclean, interrupted or incomplete run waits on the person with its reas
 goes back to the writer's role once when the session that wrote the draft was opened with its role's `reviseOnce`
 ([note 39](39-configuration.md)) and the task is not paused: a new writer of that role starts in the same room with the
 request, the changes, every part's reply, the findings and the whole draft it is correcting, and a new reader reads the
-corrected result against the request alone, never the earlier draft or findings. That is one revision for each set of the
+corrected result against the request alone, never the earlier draft or findings. Work tells the reviser what the next
+reader will see. The review history stays in the record unless the person asks for it. That is one revision for each set of the
 person's changes in effect: another attempt, a restart, another writer or another delegation does not renew it, and only
 the person's next change does. Anything else, including a second `fix`, a role without the setting and a reading that
 failed, waits on the person with the findings, which the next writer's start carries, or the reason it was not read. A done task still takes a redirect: it is
@@ -109,7 +110,7 @@ A lead with a steering tool can direct work it assigned across projects. The win
 | `act.land@1` | `task` id | A person may resubmit the checked tip of a held `readyToLand` copy to Delivery, which lands it once ready even with `autoLand` false. Work checks the revision displayed by the window and starts a fresh claim. |
 | `act.status@1` | `task` and optional `status` | Read the task, or report `working` or `abandoned`. Sessions report on their own live claim. Abandonment is final for the holder. The person can also abandon a ready or waiting task without a holder. |
 | `act.note@1` | `task` and `text` | Append the words verbatim. Configuration's [service identities](../../src/Daoris.Configuration/Services.cs) identify the author from the kernel's sender stamp. |
-| `act.split@1` | `task`, nonempty `children` with `title`, `brief`, `role` and optional `workspace` or `repository`. On the same line, optional `tasks` and `ordered` | Open children together in input order. Start delegated colleagues automatically. Claim same-line branches separately. |
+| `act.split@1` | `task`, nonempty `children` with `title`, `brief`, `role` and optional `workspace`, `repository` and `create`. On the same line, optional `tasks` and `ordered` | Open children together in input order. Start delegated colleagues automatically. Claim same-line branches separately. |
 | `act.wait@1` | `task` and optional nonempty array `tasks` of ids | Wait for the named tasks on the same board or, by default, direct children on this line. Return the task immediately. Plain work cannot wait. |
 | `act.pause@1` | `task` and optional `subtree` boolean | Stop the work and hold it against new claims and edits. |
 | `act.resume@1` | `task` and optional `subtree` boolean | Lift the pause and start fresh sessions for interrupted writers whose tasks are ready. |
@@ -234,6 +235,8 @@ in the cycle check. Refuse the entire split if any proposed dependency leads bac
 
 A [delegation](63-across.md) sends a colleague a brief under the receiving project's settings.
 The target combines role, workspace and optional repository as described in [configuration](39-configuration.md).
+Under [D50](../decisions/D50.md), a part can request `create: true` for a missing repository
+in an authorised workspace. [The first issue](65-origin.md) follows that assignment through setup and delivery.
 It starts automatically. The lead waits for its assignments and can yield the seat while they run.
 An ordinary reply goes back to the lead and is checked with the whole result. A repository assignment keeps
 its own copy, checks and landing requirements. Its outcome goes back to the same lead. A failure or stop
@@ -319,13 +322,15 @@ account a session takes is [note 44](44-limits.md#which-account-runs), and how s
 
 ## Copies
 
-[Copies](../../src/Daoris.Copies/CopiesService.cs) owns worktrees, saves and the disk
-budget. Use [CopyClient](../../src/Daoris.Copies/CopyClient.cs) on the caller's handle.
-The ten requests take JSON bodies and answer `copies.done@1` with the result or
-`copies.refused@1` with the reason. A creation key identifies one attempt across restarts.
+[Copies](../../src/Daoris.Copies/CopiesService.cs) manages local repository creation,
+worktrees, saves and the disk budget for temporary copies. Use
+[CopyClient](../../src/Daoris.Copies/CopyClient.cs) on the caller's handle.
+Requests answer `copies.done@1` with the result or `copies.refused@1` with the reason.
+A creation key identifies one checkout attempt across restarts.
 
 | Request | Input | Result |
 |---|---|---|
+| `copies.init@1` | Local repository name as subject and the initial `daoris.json` as body | Folder of the [new repository](65-origin.md) with its first commit on `main`. A retry with the same name and original declaration finds it again. The repository stays under `projects/` after the worktree returns. |
 | `copies.take@1` from Work with an empty repository and branch | Task id | A [room](#plain-work): a folder of its own under `copies/`, its identity recorded, no Git. Returning it deletes that folder, bound to the identity |
 | `copies.take@1` | Main checkout in Hal's path form, task id, local source branch and optional `detached` | A locked worktree at the resolved tip, detached for reading or on a new `daoris/<task id>` branch for writing, or `daoris/<task id>.<n>` with the least free n from 2 when a branch holds that name or one under it |
 | `copies.candidate@1` | Main checkout, task id, task `branch` and destination `line` | Candidate commit and tree, destination head and the declaration read at that exact head, null when absent |
@@ -669,8 +674,9 @@ session and family still qualify. Preserve the original commit, tree, input hash
 patch digest. A changed patch id or conflict resolution needs fresh readings.
 
 Land only when every required reading has passed and every `run` has passed on the exact
-tree about to land. Run only the declared land command, with its own arguments first. Give it the expected candidate, tree id and
-destination head. Delivery adds no push: a repository whose landing pushes declares it in the command (this one: `node tools/land.ts --push`). Refuse any drift and prove the new result before trying again.
+tree about to land. The destination selects a command, including any arguments such as
+`node tools/land.ts --push` in this repository, or the local operation below. Check the
+candidate, tree and destination head at launch and prove the result before trying again.
 This repository's `checks` program is `node tools/rebuild-checks.ts --recheck`. The tool keeps one green receipt per tree in
 the shared `.git`, reused only for the same tree, merge base and checks version (the tools and carried files;
 [note 00](00-loop-kit.md#toolsrebuild-checksts)). Without the flag the proof reused the builder's own run of the same tree.
@@ -692,6 +698,15 @@ both tips and the tree at launch. Run the declared argv in the main checkout and
 The declared command must move the named line with
 `git update-ref refs/heads/<line> <commit> <head>` or an explicit push lease for that
 head. The [repository tool](00-loop-kit.md#toolslandts-branch) uses the local operation.
+
+A project can declare `"land": "git:local"` to advance a local line. Delivery supplies the
+Git arguments. It pushes the checked commit to the named line in `.` with an explicit lease
+on the expected head. It sets `receive.denyCurrentBranch=updateInstead` on the receiving
+Git process for this command only. A clean checked-out line follows the new commit.
+If the receiver declines and proof finds the change still absent at the same head,
+Delivery keeps the candidate ready for a land press with the diagnostic. There is no
+draft correction to send back to the writer. A stop, a moved line and an uncertain
+result keep their usual handling.
 
 `delivery.landing@1` records each attempt on its task and claim. Distinguish waiting for the
 destination lock, merged checks and admission to run the landing command. Show its progress,
@@ -719,9 +734,10 @@ Use the original destination as the comparison base. Compare the tree Git would 
 by merging the checked commit into the current destination with the current destination
 tree. On resubmission a reachable task tip still counts if the stop lost the witness.
 Distinguish it from an untouched checkout using the prepared head or the original checkout commit. Only
-`landed` lets Work return the copy and settle as done. A failed landing starts a fix
-in the same checkout, or stays blocked there at the attempt limit. These guarantees
-cover landings Daoris manages. An agent in a full harness can run git itself.
+`landed` lets Work return the copy and settle as done. Except for a local receiver's
+refusal at the same head described above, a failed landing starts a fix in the same
+checkout, or stays blocked there at the attempt limit. These guarantees cover landings
+Daoris manages. An agent in a full harness can run git itself.
 
 ## Reading the record
 

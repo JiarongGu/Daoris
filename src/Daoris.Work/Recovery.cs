@@ -12,9 +12,9 @@ public sealed partial class WorkService
     void Track(Message change, long? sender)
     {
         var task = board[change.Subject];
-        if (change.Kind is Claimed or Released or Returning or Copied or Retrying)
+        if (change.Kind is Claimed or Released or Returning or Copied or Retrying or Made or Enrolled)
             interrupted.Remove(task.Id);
-        if (task.Status == "staffing" && change.Kind is Staffing or Copied or Retrying)
+        if (task.Status == "staffing" && change.Kind is Staffing or Copied or Retrying or Made or Enrolled)
             attempts[dispatch[task.Id].Owed.Single().Key] = (task.Id, sender);
     }
 

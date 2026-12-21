@@ -68,5 +68,5 @@ explanatory notes outside the sentence.
 No one chose a role, sent a follow-up claim, repeated a decision, intervened to unblock the
 work or found a further defect in these trials. Only the first request named a repository.
 The last two exercise existing delegation with the scripted order removed. They show what
-this configured team did on these requests. Starting a new project from scratch and
-[the outstanding surface run](../../ROADMAP.md) remain open.
+this configured team did on these requests. [The first issue](65-origin.md) takes up the case
+where the team has no repository yet. [The outstanding surface run](../../ROADMAP.md) remains open.

@@ -70,13 +70,15 @@ actors. The kernel gives each consumer an id and records its parent and attribut
     string clears inherited instructions.
   - `description` says in a sentence what the role does for others. A delegator reads it; the role's
     `instructions` stay its own session's.
-  - `delegates` lists the roles that can take assignments. Each entry names a `role` and optionally a
+  - `delegates` lists the roles that can take assignments. An exact entry names a `role` and optionally a
     `workspace`, a `repository` or both. An omitted workspace comes from the named repository's registration
     or, for ordinary assignments, the sender. Both place names follow the existing scope name rules.
+    An entry with [`projects: true`](65-origin.md) names a role and a workspace. It covers the repositories
+    registered in that workspace and allows the role to take on a new repository there.
     A narrower block replaces the whole list. The default is empty.
-    Configuration resolves each description at the receiving place. The sender sees the duty and target,
-    never the recipient's private instructions. The session and Work use the same `Delegate.Target`
-    to compare the complete place and role. A slash in a role name cannot change its place.
+    The sender sees the public duties and destinations. Each colleague keeps its own instructions.
+    The session and Work use the same target text to compare the place and role. A slash in a role name
+    cannot change its place.
   - `reviseOnce` (a boolean, `false` by default) lets the role take a reader's `fix` of its plain result
     back once before the person sees it ([note 49](49-layer-5.md)). It is resolved for each attempt like
     any other key: Runtime records the value the running session opened with on `session.opened@1` as
@@ -194,8 +196,9 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   now. For Settings, [the editor](../../src/Daoris.Configuration/SettingsEditor.cs) leaves
   `outsideRules` and each plugin's `rules` out of the draft. After the hash
   check Configuration restores those fields from disk. It refuses attempts to insert them or
-  remove a plugin whose rules must be kept (`outsideRules` pulls rules in from outside Daoris's home, and a plugin's `rules` are declared inside the settings file and kept as they are). `repositoryFolder` is the
-  person's to set: a repository scope that names it registers the repository, in force at once. It is refused unless
+  remove a plugin whose rules must be kept. A repository scope with `repositoryFolder` registers its
+  destination. The person can set the folder. An authorised [assignment](65-origin.md) can also register
+  a newly created local repository. Configuration refuses a registration unless
   the folder holds a readable `daoris.json` (a missing folder is not a repository) and no other name is registered at
   that folder (a task would have two destinations). Other writers supply the whole file.
   Invalid text, unreadable outside files and conflicting extensions give the reader's reason before writing. Otherwise the

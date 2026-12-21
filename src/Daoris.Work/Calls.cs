@@ -26,6 +26,13 @@ public sealed partial class WorkService
         {
             CopiesService.Take => CopyClient.TakeRequest(new(task.Folder, Checkout(task), task.Branch, Detached: task.Retrospective is not null), by),
             CopiesService.Return => CopyClient.ReturnRequest(job.Copy!.Id, by),
+            CopiesService.Init => CopyClient.InitRequest(task.Repository, FirstDeclaration, by),
+            // Registered as a new file only: an empty hash replaces nothing, so a file already there is never overwritten.
+            ConfigurationService.Write => new Message(call.Kind, task.Id)
+            {
+                Attrs = Attrs.None.With("scope", $"repositories/{task.Repository}").With("replaces", ""),
+                Body = JsonSerializer.Serialize(new { version = 1, repositoryFolder = call.Text, workspace = task.Workspace }),
+            },
             DeliveryService.Prove => new Message(call.Kind, task.Id) { Re = task.Claim,
                 Body = JsonSerializer.Serialize(new Submission(task.Repository, task.Folder, job.Copy!.Branch!, task.Branch,
                     job.Builder!, job.Copy.Id, StartBrief(task), task.Affected, task.Coverage, task.Expected), Wire) },
@@ -59,6 +66,14 @@ public sealed partial class WorkService
         if (call.Staffing && prior is null && Cancelled(task))
         {
             await UnstaffedAsync(task);
+            return;
+        }
+        // A name registered since the split is made already where it is this workspace's; another's is not this part's to touch.
+        if (call.Kind == CopiesService.Init && map.Repositories.Contains(task.Repository))
+        {
+            if (Reached(task, null) is { } there)
+                await RecordAsync(new(Enrolled, id) { Re = attempt, Body = there.Folder, Text = there.Line });
+            else await RetryAsync(task, call, $"{task.Repository} is registered in another workspace, not {task.Workspace}; nothing was made.", refused: true);
             return;
         }
         if (call.Session is { } session && (!families.TryGetValue(board.RootOf(session), out var recipient) ||
@@ -109,7 +124,8 @@ public sealed partial class WorkService
         {
             var service = sent.Call.Kind switch
             {
-                CopiesService.Take or CopiesService.Return => CopiesService.Member,
+                CopiesService.Take or CopiesService.Return or CopiesService.Init => CopiesService.Member,
+                ConfigurationService.Write => ConfigurationService.Member,
                 DeliveryService.Prove => DeliveryService.Member,
                 _ => RuntimeService.Member,
             };
@@ -138,6 +154,14 @@ public sealed partial class WorkService
             case CopiesService.Take when reply is { Kind: CopiesService.Done } && Handoff(task, reply):
                 await RecordAsync(new(Copied, task.Id) { Re = call.Id, Body = reply.Body });
                 return;
+            case CopiesService.Init when reply is { Kind: CopiesService.Done, Text.Length: > 0 } && reply.Subject == task.Repository:
+                await RecordAsync(new(Made, task.Id) { Re = call.Id, Body = reply.Text });
+                return;
+            // A write can finish before its settings take effect. A replay may find the file already there.
+            // Use only the active registration for this folder.
+            case ConfigurationService.Write when Reached(task, call.Text!) is { } there:
+                await RecordAsync(new(Enrolled, task.Id) { Re = call.Id, Body = there.Folder, Text = there.Line });
+                return;
             case Start when reply is { Kind: Started }:
                 await StartedAsync(task, reply.Subject);
                 return;
@@ -159,6 +183,15 @@ public sealed partial class WorkService
             await UnstaffedAsync(task);
         else await RetryAsync(task, call, reply?.Text ?? reply?.Kind ?? outcome.Error!, refused: reply?.Kind == Refused);
     }
+
+    /// <summary>The first declaration of a repository Work makes: one independent reading, which its desk may change.</summary>
+    internal const string FirstDeclaration = """{"checks":[{"name":"review","role":"reader"}],"delivery":{"land":"git:local","autoLand":true}}""";
+
+    // The registration a part asked to make, where one stands already: in its workspace, and at the folder made, or any where none was made yet.
+    Repository? Reached(BoardItem task, string? folder) =>
+        map.Repositories.Contains(task.Repository) && map.Registration(task.Repository) is var there && there.Workspace == task.Workspace
+            && (folder is null || string.Equals(there.Folder.TrimEnd('/', '\\'), folder.TrimEnd('/', '\\'), StringComparison.OrdinalIgnoreCase))
+            ? there : null;
 
     // Validate before committing. Work needs the same lease on replay.
     static bool Handoff(BoardItem task, Message reply)

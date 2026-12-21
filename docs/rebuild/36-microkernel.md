@@ -204,7 +204,9 @@ permission system: Daoris sets no wall outside it (2026-12-19). Policy lives in 
 
 ## Store compatibility
 The record's version is `Version` in [`Store.cs`](../../src/Daoris.Kernel/Store.cs), moved here from note 46 on 2026-12-19
-and belongs to the record. Version 35 records whether an assignment owes its result to the parent
+and belongs to the record. Version 36 records a [request to create a project](65-origin.md)
+and its progress through local creation and registration before the first checkout.
+Version 35 records whether an assignment owes its result to the parent
 (`Part` on `task.opened@1`) independently of the repository. Inferring that relationship from an empty
 repository would lose the return path for a [website assignment](63-across.md).
 Record version 34 gives `config.changed@1` the cause `starter` (the `session` that needed the role, the templates

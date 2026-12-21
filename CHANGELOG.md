@@ -7,6 +7,8 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- A role entrusted with a workspace's repositories can ask a colleague to start a new local
+  repository for an assignment. The same team can find it again for the next request.
 - Start a request in a registered repository with just the request and the destination. The team
   can begin even if the window closes before the reply. Open task still saves it for later.
 - A lead can ask a colleague in another project to answer a question or update a repository.

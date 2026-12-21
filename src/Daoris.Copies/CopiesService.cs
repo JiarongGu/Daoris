@@ -20,6 +20,7 @@ public sealed partial class CopiesService
     readonly Programs programs;
     readonly CopyFiles browser;
     readonly Worktrees trees;
+    readonly Projects projects;
     readonly string root;
     readonly long budget;
     static JsonSerializerOptions Wire => JsonSerializerOptions.Web;
@@ -32,6 +33,7 @@ public sealed partial class CopiesService
         programs = new(writes, handed);
         browser = new(programs);
         trees = new(programs, writes);
+        projects = new(programs, writes, $"{home.TrimEnd('/')}/projects");
     }
 
     public static async Task<CopiesService> OpenAsync(Handle handle, string home, long budget, TimeSpan lease, TimeProvider clock,
@@ -126,6 +128,8 @@ public sealed partial class CopiesService
                         reply = Answer(message.Subject, report);
                         if (report.Pending is not null) cleanup = give.Id;
                     }
+                    else if (message.Kind == Init)
+                        reply = new(Done, message.Subject) { Text = await projects.InitAsync(message.Subject, message.Body, ct) };
                     else if (message.Kind == Usage)
                     {
                         var usage = await UsageAsync(ct);

@@ -317,7 +317,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
 
     // A delegate works at the workspace it names; else one in a repository works at the registration's, where Work opens its task, and any
     // other at the delegator's.
-    static Delegate Receiving(IEnumerable<SettingsFile> files, Place sender, Delegate d) => d with
+    static Delegate Receiving(IEnumerable<SettingsFile> files, Place sender, Delegate d) => d.Projects ? d : d with
     {
         Workspace = d.Repository is { } repository ? Scope.Repository(repository).At(files, d.Workspace).Workspace
             : d.Workspace ?? sender.Workspace,
@@ -327,12 +327,22 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
     static string? Team(IEnumerable<SettingsFile> files, string? instructions, ImmutableArray<Delegate> delegates)
     {
         if (delegates.IsEmpty) return instructions;
+        string Duty(Place place, string role) => place.Chain(files).SelectMany(f => Blocks(f, role))
+            .Select(b => b.Block.Description).LastOrDefault(t => t is not null) ?? "(no description)";
         var lines = delegates.Select(d =>
         {
-            var duty = new Place(d.Workspace, d.Repository).Chain(files)
-                .SelectMany(f => Blocks(f, d.Role)).Select(b => b.Block.Description).LastOrDefault(t => t is not null);
-            return $"- {d.Role}" + (d.Workspace is { } place ? $" in {place}" : "") + (d.Repository is { } repository ? $" on repository {repository}" : "")
-                + $": {duty ?? "(no description)"}";
+            var duty = Duty(new(d.Workspace, d.Repository), d.Role);
+            if (!d.Projects)
+                return $"- {d.Role}" + (d.Workspace is { } place ? $" in {place}" : "")
+                    + (d.Repository is { } repository ? $" on repository {repository}" : "") + $": {duty}";
+
+            var registered = files.Select(f => f.Registration).OfType<Repository>()
+                .Where(r => r.Workspace == d.Workspace).OrderBy(r => r.Name, StringComparer.Ordinal)
+                .Select(r => $"\n  - {r.Name}: {Duty(new(d.Workspace, r.Name), d.Role)}");
+            return $"- {d.Role} in {d.Workspace} on any repository registered there: {duty}"
+                + "\n  Registered repositories:" + string.Concat(registered.DefaultIfEmpty(" none yet."))
+                + "\n  Use the existing repository for that project. To start a new one, give the part a new repository name,"
+                + $" workspace \"{d.Workspace}\" and \"create\": true.";
         });
         return (string.IsNullOrEmpty(instructions) ? "" : instructions + "\n\n")
             + "You may hand parts of the work to these roles with split, naming each one's role and workspace, and its repository where it has one;"

@@ -180,9 +180,14 @@ public sealed partial class DeliveryService
                 Requirement result;
                 try
                 {
+                    // Git's local receiver advances only the named line and updates a checked-out destination when it is clean.
+                    string[] arguments = command == "git:local"
+                        ? ["git", "push", "--no-recurse-submodules", "--receive-pack=git -c receive.denyCurrentBranch=updateInstead receive-pack",
+                            $"--force-with-lease=refs/heads/{source.Line}:{line}", ".", $"{candidate.Commit}:refs/heads/{source.Line}"]
+                        : [.. check.Arguments(), source.Branch, "--expected-candidate", candidate.Commit,
+                            "--expected-tree", candidate.Tree, "--expected-head", line, "--line", source.Line];
                     result = await RunProgramAsync(job, source.Folder, new(candidate.Commit, candidate.Tree, check, "pending"),
-                        ct, Launch, [.. check.Arguments(), source.Branch, "--expected-candidate", candidate.Commit,
-                            "--expected-tree", candidate.Tree, "--expected-head", line, "--line", source.Line], token);
+                        ct, Launch, arguments, token);
                 }
                 catch (OperationCanceledException) when (started && job.Stop.IsCancellationRequested && !closing.IsCancellationRequested)
                 {
@@ -244,8 +249,12 @@ public sealed partial class DeliveryService
 
         Task Finish(LandingProof fact, bool witnessed = false)
         {
+            // A local receiver can refuse a dirty destination. Keep the proven draft for a land press.
+            // Sending the same draft back to its writer cannot repair the destination.
+            var held = witnessed && candidate.Land == "git:local" && fact.State == "notLanded" && fact.Head == candidate.Head;
             var outcome = fact.State is "landed" or "person" ? fact.State :
-                witnessed && job.Stop.IsCancellationRequested ? "stopped" : job.Attempt < candidate.Tries ? "fix" : "blocked";
+                witnessed && job.Stop.IsCancellationRequested ? "stopped" :
+                held ? "readyToLand" : job.Attempt < candidate.Tries ? "fix" : "blocked";
             var notes = outcome == "landed" ? null :
                 $"Landing {fact.Commit} on {fact.Line} at {fact.Head}: {fact.State}\n{fact.Reason}\n{string.Join('\n', fact.Paths)}".TrimEnd();
             return ConcludeAsync(job, fact, outcome, notes, witnessed ? closing.Token : ct);

@@ -73,7 +73,7 @@ public sealed partial class WorkService
             if (message.Kind == Checking && board[message.Subject] is { Plain: true, Part: false } plain) Seat(plain, replay);
             if (replay) Track(message, read.Message.From);
             else if (message.Kind is DeliveryService.Finished or DeliveryService.ReadBack) inbox.Enqueue((read, message.Subject));
-            else if (message.Kind is Staffing or Copied or Offered or Returning or Checking) inbox.Enqueue((read, null));
+            else if (message.Kind is Staffing or Copied or Made or Enrolled or Offered or Returning or Checking) inbox.Enqueue((read, null));
         }
         else if (Observe(SessionFact.Read(message), read.Pos, read.Message.Seq) is { } id && !replay)
             inbox.Enqueue((read, id));

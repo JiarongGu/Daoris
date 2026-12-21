@@ -11,6 +11,10 @@ and a change to a program are all ordinary work.
 
 ## The order by goal
 
+**Ninth, create what the work needs.** A [local bulletin](docs/rebuild/65-origin.md)
+needs a place of its own for the first issue. The team can establish it and use it again
+for a correction. A draft can stay in an ordinary workspace ([D50](docs/decisions/D50.md)).
+
 **Eighth, let the team take the first step.** In [the reading club](docs/rebuild/64-initiative.md)
 one sentence asks for a draft or an update. The receiving role chooses whom to involve and
 what to deliver. A person who already knows the destination can start there in one action
@@ -65,6 +69,7 @@ previous run. A new design starts from the goals, with implementation choices ma
 | 6 | [Let colleagues correct work](docs/rebuild/62-correction.md) | Correct a standing instruction across makers and change a delegated assignment. Trace the author, the affected work and any intervention the person chose to require. | 1, 2, 5, 6, 7, 9 |
 | 7 | [Carry a single request across kinds of project](docs/rebuild/63-across.md) | A request needs both a colleague's answer and a change to a repository. Follow one delegation, change of direction and independent judgement across that boundary. Apply the repository's requirements to the change it receives. | 1, 2, 3, 6, 10 |
 | 8 | [Let the team take the first step](docs/rebuild/64-initiative.md) | Give the team the desired outcome. Leave the people, destinations, order and verification to the roles. Compare a draft, a publication and a request addressed directly to the site. | 1, 2, 3, 6, 10 |
+| 9 | [Give a new project a home](docs/rebuild/65-origin.md) | Start without a registered destination. Follow the first issue, a restart, an amendment to the same issue and a draft that needs no repository. | 1, 2, 3, 6, 7, 10, 11 |
 
 The [meeting notice](docs/rebuild/63-across.md) brings the [route change](docs/rebuild/62-correction.md) and
 [repository delivery](docs/rebuild/55-own-work.md) into the same request.

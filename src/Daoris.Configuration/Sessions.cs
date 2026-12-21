@@ -109,7 +109,7 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
     {
         var kept = attrs.All.Where(a => a.Key != "delegates").Aggregate(Attrs.None, (all, a) => all.With(a.Key, a.Value));
         return Delegates.IsDefaultOrEmpty ? kept
-            : kept.With("delegates", Value.List([.. Delegates.Select(d => Delegate.Target(d.Workspace, d.Role, d.Repository)).OfType<string>()]));
+            : kept.With("delegates", Value.List([.. Delegates.Select(d => d.Carried).OfType<string>()]));
     }
 
     /// <summary>A helper or summary can ask for its own model and effort. Only a different provider needs another

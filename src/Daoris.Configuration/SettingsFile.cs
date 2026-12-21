@@ -58,6 +58,17 @@ public enum LimitStep { Account, Agent, Wait, Stop }
 /// <summary>Whom a role may hand work to: a role at a workspace, in a repository or not.</summary>
 public sealed record Delegate(string Role, string? Workspace = null, string? Repository = null)
 {
+    /// <summary>Any repository registered in <see cref="Workspace"/>, or one Work registers there for a part that asks to create it; no named one.</summary>
+    public bool Projects { get; init; }
+
+    /// <summary>The target a workspace's projects carry: the workspace's name, `\` and the empty repository name no registration bears, then `/` and the role,
+    /// so it equals no exact <see cref="Target"/>; none for a name no workspace bears or no role.</summary>
+    public static string? ProjectsTarget(string workspace, string role) =>
+        role.Length > 0 && Scope.IsName(workspace) ? $"{workspace}\\/{role}" : null;
+
+    /// <summary>The text this delegate's session carries for it.</summary>
+    public string? Carried => Projects ? ProjectsTarget(Workspace!, Role) : Target(Workspace, Role, Repository);
+
     /// <summary>The one text a delegator's consumer carries for a target and Work compares a part's target with: the workspace's name, then `\` and
     /// the repository's name where it has one, then `/` and the role (the empty name for no workspace). Neither name holds `/` or `\`
     /// (<see cref="Scope.IsName"/>), so the first `/` parts the place from the role whatever the role holds, and a `\` before it is there only for a
@@ -340,7 +351,7 @@ public sealed partial record SettingsFile(Scope Scope, bool Grants, Block Defaul
                     ReviseOnce = keys.TryGetValue("reviseOnce", out var revise) ? One(Booleans, revise, Join(at, "reviseOnce")) : null,
                     Delegates = keys.TryGetValue("delegates", out var team) ? List(team, Join(at, "delegates"), (v, path) =>
                     {
-                        var named = Fields(v, path, ["role", "workspace", "repository"]);
+                        var named = Fields(v, path, ["role", "workspace", "repository", "projects"]);
                         string? Named(string key) => named.TryGetValue(key, out var n) ? Text(n, $"{path}.{key}", "a nonempty text") is { Length: > 0 } t ? t
                             : throw Refused($"{path}.{key} is empty", "a nonempty text") : null;
                         string? ScopeName(string key)
@@ -350,7 +361,11 @@ public sealed partial record SettingsFile(Scope Scope, bool Grants, Block Defaul
                                 : throw Refused($"{path}.{key} is \"{name}\"", $"a {key}'s name, without / or \\ and not ending .grants");
                         }
                         var (workspace, repository) = (ScopeName("workspace"), ScopeName("repository"));
-                        return new Delegate(Named("role") ?? throw Refused($"{path}.role is missing", "a text"), workspace, repository);
+                        var projects = named.TryGetValue("projects", out var any) && One(Booleans, any, $"{path}.projects");
+                        if (projects && (workspace is null || repository is not null))
+                            throw Refused($"{path}.projects is true " + (workspace is null ? "with no workspace" : "with a repository"),
+                                "a workspace and no repository: its projects are every repository registered there");
+                        return new Delegate(Named("role") ?? throw Refused($"{path}.role is missing", "a text"), workspace, repository) { Projects = projects };
                     }) : null };
         }
 

@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.Json;
+using Daoris.Configuration;
 using Daoris.Copies;
 using Daoris.Delivery;
 using Daoris.Kernel;
@@ -18,7 +19,7 @@ public sealed partial class WorkService
         /// <summary>A start's lessons, pinned at the fact that made the call, as its brief is: a lesson recorded later is the next start's.</summary>
         internal string? Lessons { get; init; }
         internal string Key => FormattableString.Invariant($"work/{Id}");
-        internal bool Staffing => Kind is CopiesService.Take or Start;
+        internal bool Staffing => Kind is CopiesService.Take or Start or CopiesService.Init or ConfigurationService.Write;
     }
 
     readonly Dictionary<string, Dispatch> dispatch = [];
@@ -73,7 +74,8 @@ public sealed partial class WorkService
     }
 
     // Only a writer's start carries the draft it revises; its reader reads the corrected result against the request alone.
-    const string RevisingLine = "[Correct this draft using the reader's findings below, then hand back the whole result.]";
+    const string RevisingLine = "[Use the findings to correct this draft. The next reader sees neither this draft nor these findings."
+        + " Hand back the complete result the person asked for. Leave the review history in the task record unless requested.]";
 
     const string FixLine = "\n\nFix the failed checks below in this checkout, then submit the fix again.";
 
@@ -133,9 +135,12 @@ public sealed partial class WorkService
             {
                 Staffing => new(Copy, Copy is null, change.Text is "open" or "fix" or "retrospective" or "proposal" or "resume" or "redirect" or "woken" or "revise")
                     {
-                        Owed = [Copy is null ? new(seq, CopiesService.Take) : StartCall()],
+                        Owed = [Copy is not null ? StartCall() : new(seq, task.Unmade ? CopiesService.Init : CopiesService.Take)],
                         Previous = change.Text == "resume" ? change.Body : null,
                     },
+                // A repository made for a part is registered before its copy is taken, its folder the one Copies made.
+                Made => this with { Owed = [new(seq, ConfigurationService.Write, Text: change.Body)] },
+                Enrolled => this with { Owed = [new(seq, CopiesService.Take)] },
                 Copied => this with { Copy = JsonSerializer.Deserialize<CopyLease>(change.Body, Wire), Owed = [StartCall()] },
                 // Plain work is read by Work's own reading seat, never proved.
                 Checking => new(Copy, Builder: change.Body) { Owed = task.Plain ? [] : [new(seq, DeliveryService.Prove)] },
