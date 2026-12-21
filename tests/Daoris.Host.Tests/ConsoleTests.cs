@@ -1,7 +1,9 @@
+using System.Text;
 using System.Text.Json;
 using System.Threading.Channels;
 using Daoris.Configuration;
 using Daoris.Hal;
+using Daoris.Runtime.Tests;
 using Daoris.Testing;
 using Daoris.Views;
 using Xunit;
@@ -418,6 +420,41 @@ public sealed partial class LifetimeTests
         await client.Press(task, "redirect", new { subtree = false, text = "turn" }, revision);
         var redirect = JsonElement.Parse((await Written("task.noted@1")).Message.Body);
         Assert.Equal(("redirect", "console"), (redirect.GetProperty("action").GetString(), redirect.GetProperty("seat").GetString()));
+        await Disconnect(client);
+    }
+
+    [Fact]
+    public async Task The_console_hands_a_waiting_conversation_to_the_next_maker_in_place_and_names_both_models()
+    {
+        var settings = home.Path / Scope.Machine.File(grants: false);
+        var text = Encoding.UTF8.GetString((await files.ReadAsync(settings))!);
+        await files.WriteWholeAsync(settings, Encoding.UTF8.GetBytes(text.Replace("""
+            "cast": { "provider": "scripted" }
+            """, """
+            "cast": { "provider": "scripted", "next": [{ "provider": "second" }] }
+            """)));
+        // Let the first turn finish normally. The lifetime fixture's probe holds its process until it is killed.
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        driver = new("scripted", finish.Task, handsBack: false);
+        var second = new Scripted("second", model: "second-model");
+        host = WithDriver(policy.Backoff, second);
+        var client = Connect();
+        var id = await StartSession(client);
+        var row = "session/" + id;
+        Row Header(JsonElement open) => open.Deserialize<OpenReply>(Messages.Json)!.Snapshot!.Rows.Single(r => r.Id == row);
+        Assert.DoesNotContain("move", Header(await client.Ask(new("watch", row))).Acts);
+        Assert.Equal("views.stale", Reason(await client.Press(row, "move")));
+        finish.SetResult();
+        await Written(TurnEnded);
+        await client.Event<WindowChange>("change", c => c.Change.Upsert.Any(r => r.Id == row && r.Acts.Contains("move")));
+        Assert.Equal("views.done.move", (await client.Press(row, "move")).GetProperty("outcome").GetProperty("key").GetString());
+        await Written(TurnRan);
+        Assert.Equal(id, second.Starts.Single().Session);
+        var update = await client.Event<WindowChange>("change", c => c.Change.Upsert.Any(r => r.Detail?.Key == "views.move.ran"));
+        var handed = update.Change.Upsert.Single(r => r.Kind == "limit");
+        Assert.Equal(("views.limit.handover", "views.move.ran", "scripted · model-that-ran", "second · second-model"),
+            (handed.Words.Key, handed.Detail?.Key, handed.Detail?.Args?["from"], handed.Detail?.Args?["to"]));
+        Assert.Equal("second", Header(await client.Ask(new("open", row))).Evidence.Resolved?.Provider);
         await Disconnect(client);
     }
 

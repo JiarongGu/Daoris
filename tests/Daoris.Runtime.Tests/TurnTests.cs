@@ -279,7 +279,7 @@ public sealed class TurnTests
     }
 
     [Theory]
-    [InlineData("session.move@1", "the runtime does not serve it yet")]
+    [InlineData("runtime.drain@1", "the runtime does not serve it yet")]
     [InlineData(Session.HandBack, "only a session the runtime holds hands back")]
     public async Task A_request_not_served_yet_and_a_hand_back_from_no_session_of_the_runtimes_are_refused_with_their_sentence(string asked, string why)
     {

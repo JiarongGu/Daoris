@@ -150,6 +150,21 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
         Assert.Equal(9, reply.Sequence);
     }
 
+    [Fact]
+    public void A_hand_over_asks_the_runtime_for_its_session_and_a_refusal_says_the_work_stays_where_it_was()
+    {
+        var (request, error) = Presses.Request(new("session/s", 2, "move", null, "op"), default);
+        Assert.Null(error);
+        Assert.Equal((Move, "s", "op", ""), (request!.Kind, request.Subject, request.Key, request.Body));
+        var done = Presses.Reply(new("session/s", 2, "move", null, "op"),
+            new(9, new(10, null, default, new(CarriedOut, "s")), null, null, null));
+        Assert.Equal("views.done.move", done.Outcome?.Key);
+        var refused = Presses.Reply(new("session/s", 2, "move", null, "op"),
+            new(9, new(10, null, default, new(Refused, "s") { Text = "its role names no other agent",
+                Attrs = Attrs.None.With("move", "none") }), null, null, null));
+        Assert.Equal(("views.moveNone", null), (refused.Refusal?.Words.Key, refused.Refusal?.Text));
+    }
+
     readonly FakeClock clock = new();
     readonly FakeClock fileClock = new();
     MemoryFiles files = null!;
@@ -201,8 +216,8 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
         host = WithDriver(policy.Backoff);
     }
 
-    HostRuntime WithDriver(TimeSpan lease) =>
-        new(home, files, programs, load, [driver], policy, new(lease, FakeClock.Lease, FakeClock.Lease), clock, FakeClock.Retry)
+    HostRuntime WithDriver(TimeSpan lease, params Scripted[] others) =>
+        new(home, files, programs, load, [driver, .. others], policy, new(lease, FakeClock.Lease, FakeClock.Lease), clock, FakeClock.Retry)
             { Handed = new(new Dictionary<string, string> { ["PATH"] = "/tools", ["USERPROFILE"] = "/profile" }), OpenStore = path => new Record(this, path), Watch = watch => watch with { Row = read =>
             {
                 if (read.Message.Message.Kind == Opened && replay is { Task.IsCompleted: false } held)

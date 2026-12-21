@@ -935,7 +935,7 @@ test("the page reply deadline leaves the picker and run settlement to the host",
   const dialog = Promise.withResolvers<string>();
   const actions = new Actions(async () => ({ retryable: false, folder: await dialog.promise }), assert.fail);
   const choosing = actions.run("home", 1, "folder");
-  const controls = ["stop", "interrupt", "resume"];
+  const controls = ["stop", "interrupt", "resume", "move"];
   const waiting = controls.map(verb => actions.run(id + verb, 1, verb));
   t.mock.timers.runAll();
   const pending = actions.operation("home", "folder")!.reply;

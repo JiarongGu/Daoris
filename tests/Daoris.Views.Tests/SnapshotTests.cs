@@ -553,6 +553,7 @@ public sealed class SnapshotTests
         var act = new ActId(1, 1, "return");
         (string Name, Verb Verb)[] presses = [
             ("send", new Verb.Say("wake", RuntimeProtocol.Person)), ("interrupt", new Verb.Interrupt()), ("stop", new Verb.Stop()), ("resume", new Verb.Resume()),
+            ("move", new Verb.Move()),
         ];
         SessionFact[] facts = [
             new Requested("s", "builder", new(), "/work/s", "build", null),

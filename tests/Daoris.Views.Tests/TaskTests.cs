@@ -29,6 +29,20 @@ public sealed class TaskTests
     }
 
     [Fact]
+    public void An_answer_in_the_writers_session_is_visible_on_the_task_immediately()
+    {
+        var (views, fold) = SnapshotTests.Watch();
+        fold(Open("a"));
+        fold(new SessionFact.Requested("42", "builder", new(), "/work", "build", null).ToMessage());
+        fold(new("task.claimed@1", "a") { Body = "42" });
+        views.Open(new("home"));
+        fold(new SessionFact.Entered("42", new(1, Entry.Message, "two plants", From: "person")).ToMessage());
+        var task = views.Paint()!.Upsert.Single(r => r.Id == "task/a").Task!;
+        Assert.Equal(1, task.NoteCount);
+        Assert.Equal("two plants", Assert.Single(task.Notes).Text);
+    }
+
+    [Fact]
     public void A_session_links_back_to_its_task_even_after_a_failed_cast_releases_the_claim()
     {
         var (views, fold) = SnapshotTests.Watch();

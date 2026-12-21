@@ -178,6 +178,48 @@ public sealed class StreamTests
     }
 
     [Fact]
+    public void A_parked_conversation_still_offers_a_move()
+    {
+        Send(new RunOpened("s", 1, new("claude", "opus"), null, Opening.Cold, Seeding.Native, [], 100, 0));
+        Send(new TurnStarted("s", 1, 1, 1));
+        Send(new TurnEnded("s", 1, 1, new(1, "claude", null, "claude-opus-5-5", "high"), "yielded"));
+        Send(new Became("s", SessionState.WaitingOnPerson));
+        var closed = Change(new RunClosed("s", 1, "parked", RunCause.Runtime));
+        Assert.Contains(closed.Upsert, row => row.Id == "session/s" && row.Acts.Contains("move"));
+    }
+
+    [Fact]
+    public void A_move_names_who_initiated_it_and_the_models_that_ran()
+    {
+        Cast claude = new("claude", "opus"), codex = new("codex", "gpt");
+        Send(new RunOpened("s", 1, claude, null, Opening.Cold, Seeding.Native, [], 100, 0));
+        Send(new TurnStarted("s", 1, 1, 1));
+        Send(new TurnEnded("s", 1, 1, new(1, "claude", null, "claude-opus-5-5", "high"), "yielded"));
+        var asked = Change(new Moved("s", claude, codex, LimitStep.Agent, false, []) { ByPerson = true }).Upsert.Single(r => r.Kind == "limit");
+        Assert.Equal("views.limit.handover", asked.Words.Key);
+        Assert.Equal(("views.move.opening", "claude · claude-opus-5-5", "codex · gpt"),
+            (asked.Detail?.Key, asked.Detail?.Args?["from"], asked.Detail?.Args?["to"]));
+        Send(new RunOpened("s", 2, codex, null, Opening.Cold, Seeding.Native, [], 100, 0));
+        Send(new TurnStarted("s", 2, 2, 1));
+        var ran = Change(new TurnRan("s", 2, 2, new(2, "codex", null, "gpt-5.5", null))).Upsert.Single(r => r.Id == asked.Id);
+        Assert.Equal(("views.move.ran", "claude · claude-opus-5-5", "codex · gpt-5.5"),
+            (ran.Detail?.Key, ran.Detail?.Args?["from"], ran.Detail?.Args?["to"]));
+        var later = Change(new TurnEnded("s", 2, 2, new(2, "codex", null, "gpt-6", null), "yielded"));
+        Assert.DoesNotContain(later.Upsert, r => r.Id == asked.Id);
+
+        var limit = Change(new Moved("s", codex, claude, LimitStep.Agent, false, [])).Upsert.Single(r => r.Kind == "limit");
+        Assert.Equal(("views.limit.move", "views.move.opening"), (limit.Words.Key, limit.Detail?.Key));
+        var handed = Change(new Moved("s", codex, claude, LimitStep.Agent, false, []) { ByAgent = true })
+            .Upsert.Single(r => r.Kind == "limit");
+        Assert.Equal("views.limit.agent", handed.Words.Key);
+        var back = Change(new Moved("s", claude, codex, LimitStep.Agent, false, []) { Back = "no account" })
+            .Upsert.Single(r => r.Kind == "limit");
+        Assert.Equal(handed.Id, back.Id);
+        Assert.Equal(("views.limit.back", "views.move.back", "no account", "codex · gpt"),
+            (back.Words.Key, back.Detail?.Key, back.Detail?.Args?["why"], back.Detail?.Args?["to"]));
+    }
+
+    [Fact]
     public void Routing_a_question_advances_its_act_to_the_sent_record()
     {
         var act = new ActId(1, 1, "ask");

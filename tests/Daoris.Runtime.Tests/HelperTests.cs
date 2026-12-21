@@ -107,6 +107,28 @@ public sealed class HelperTests
         driver.Current.Report(new Report.ActProposed(new(1, turn, "finish"), ActClass.Door, Session.HandBack, "reviewed"));
 
     [Fact]
+    public async Task An_accepted_helper_handover_precedes_its_implicit_return()
+    {
+        var settings = Settings.Replace("\"doors\": {\n", """
+            "doors": {
+              "hand_over": { "kind": "act.hand_over@1", "is": "tool" },
+            """ + "\n").Replace("\"model\": \"asked\"", """ "model": "asked", "next": [{"provider":"third"}] """);
+        await using var rig = await Rig.Open(settings, null, parent, child, leaf);
+        var (id, helper) = await StartHelper(rig, running: true);
+        Assert.Contains(HandOverDoor, child.Starts.Single().Doors.Keys);
+        child.Current.Text("still working");
+        child.Current.Report(new Report.ActProposed(new(1, 1, "over"), ActClass.Door, HandOverDoor, """{"text":"finish this"}"""));
+        var next = (await rig.Until(m => m.Message.Subject == helper && m.Message.Kind is Moved or Closed))[^1];
+        Assert.Equal(Moved, next.Message.Kind);
+        await rig.Ran(helper, 2);
+        Assert.DoesNotContain(rig.Record(), Rig.Written(ActOutcome, id).Invoke);
+        leaf.Current.Text("finished");
+        leaf.Current.End("yielded");
+        var result = (await rig.Until(Rig.Written(ActOutcome, id)))[^1];
+        Assert.Contains("finished", result.Message.Body);
+    }
+
+    [Fact]
     public async Task A_resuming_helper_counts_during_attachment()
     {
         var settings = Settings.Replace("\"version\": 1", $"\"version\":1,\"accounts\":{Rig.Accounts}");

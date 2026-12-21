@@ -44,7 +44,7 @@ public sealed class MoveTests
                 : [new("second", "asked")],
         };
         var s = new Session("s") { Entries = [new(1, Entry.Brief, "build", Tokens: tokens)], Delivered = [1] };
-        var plan = MovePlan.Choose(s, current, Reset("scripted", "day", 60), [first, second], given, now, 4096,
+        var plan = MovePlan.Choose(s, current, Reset("scripted", "day", 60).Next, [first, second], given, now, 4096,
             cast => cast.Provider == "missing" ? null : new Scripted(cast.Provider!).Describe());
         while (plan is MovePlan.Candidate candidate)
         {
@@ -58,7 +58,7 @@ public sealed class MoveTests
                 {
                     Cast = check.Cast with { Account = account }, Pinned = check.Cast.Account is not null,
                     Refusal = refused ? "no account ready" : null,
-                });
+                }, null);
             }
         }
         var choice = Assert.IsType<MovePlan.Decision>(plan);
