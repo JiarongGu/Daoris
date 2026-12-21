@@ -44,9 +44,9 @@ colleague ask the editor for a result.
 ## Three requests on one local site
 
 A stand-in created a disposable site with a single notice, connected the accounts, set
-the roles and supplied the library schedule to the keeper. The writer could consult
-the keeper, the illustrator and the site editor. The editor could consult the keeper
-and the illustrator. Instructions described their work and the editor's file and commit
+the roles and supplied the library schedule to the keeper. The site's `builder` was its
+editor. The writer could consult the keeper, the illustrator and the editor. The editor
+could consult the keeper and the illustrator. Instructions described the editor's file and commit
 duties. They gave no order of delegation. The stand-in sent one console press per row,
 waited for the recorded outcome and compared the reply and the site's main line.
 Elapsed times run from the opening reply to the checked outcome, rounded to seconds.
