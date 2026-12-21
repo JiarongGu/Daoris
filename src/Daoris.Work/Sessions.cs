@@ -131,6 +131,7 @@ public sealed partial class WorkService
             await RecordAsync(decision switch
             {
                 "fix" => new(Staffing, id) { Re = dispatch[id].Verdict, Text = "fix" },
+                "revise" => new(Staffing, id) { Re = task.Claim, Text = "revise" },
                 "redirected" => new(Staffing, id) { Re = dispatch[id].Verdict, Text = "redirect" },
                 "landed" when task.Landings.FirstOrDefault()?.State == "landed" => new(Returning, id) { Body = "done" },
                 "readyToLand" or "person" => new(Changed, id) { Body = decision },

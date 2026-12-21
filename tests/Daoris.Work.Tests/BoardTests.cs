@@ -2237,6 +2237,52 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Contains(Findings, again);
     }
 
+    // The session that wrote the draft carries its role's reviseOnce as Runtime opened it. A role allowed to revise takes a
+    // read fix back once, with its whole draft and the findings; the corrected result is read again by its own reader, and a
+    // second fix waits for the person. Without the setting the fix waits for the person, as before.
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public async Task A_role_allowed_to_revise_once_corrects_a_read_fix_itself_and_never_loops(bool allowed, bool secondPasses)
+    {
+        const string Findings = "地点写错了：应是三楼阅览室。";
+        const string First = "周六下午两点，一楼小厅。\n请带一本读过的书。";
+        var task = await OpenWork();
+        await Begin(await Room(), "w1");
+        await runtime.SendAdmittedAsync(new SessionFact.Opened("w1", 1, "writer", new(), null, 0) { ReviseOnce = allowed }.ToMessage());
+        await Drafted("w1", First, "r1");
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("r1", $$"""{"verdict":"fix","findings":"{{Findings}}"}""", Reader: Clean).ToMessage());
+        await ReaderBack("r1");
+        if (!allowed)
+        {
+            var held = await Settles(task, "person");
+            Assert.Equal("fix", held.GetProperty("draft").GetProperty("verdict").GetString());
+            Assert.Equal(2, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
+            return;
+        }
+        var again = await Begin(await Take(runtime, Start), "w2");
+        Assert.Contains(Words, again);
+        Assert.Contains(Findings, again);
+        Assert.Contains(First, again);
+        // Another attempt or a restart of the reviser cannot give it a second revision of the same request.
+        await runtime.SendAdmittedAsync(new SessionFact.Opened("w2", 1, "writer", new(), null, 0) { ReviseOnce = true }.ToMessage());
+        var reread = await Drafted("w2", Notice, "r2");
+        Assert.DoesNotContain(Findings, reread);
+        Assert.DoesNotContain(First, reread);
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("r2", secondPasses ? Passing
+            : """{"verdict":"fix","findings":"还要写结束时间。"}""", Reader: Clean).ToMessage());
+        await ReaderBack("r2");
+        if (secondPasses) await Answer(copies, await Take(copies, CopiesService.Return), new("copies.done@1", "room"));
+        var done = await Settles(task, secondPasses ? "done" : "person");
+        var draft = done.GetProperty("draft");
+        Assert.Equal((Notice, "w2", "r2"), (draft.GetProperty("text").GetString(), draft.GetProperty("writer").GetString(),
+            draft.GetProperty("reader").GetString()));
+        Assert.Equal(4, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
+        // The first reading and the revision stay on the task.
+        Assert.Contains(done.GetProperty("notes").EnumerateArray(), n => n.GetProperty("text").GetString()!.Contains(Findings));
+    }
+
     // Plain work has no repository to put in a place: its own writer reports on it, another plain session cannot reach it.
     [Fact]
     public async Task A_plain_writer_reports_on_its_own_work_and_another_plain_session_cannot_reach_it()

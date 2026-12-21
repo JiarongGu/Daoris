@@ -31,6 +31,9 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
     public ImmutableArray<LimitStep> OnLimit { get; init; } = Profile.DefaultOnLimit;
     public ImmutableArray<Cast> Next { get; init; } = [];
     public string? Instructions { get; init; }
+    /// <summary>Whether the session may take a reader's fix of its result back once (D43). Off unless the role sets it.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ReviseOnce { get; init; }
     [System.Text.Json.Serialization.JsonIgnore] public ImmutableArray<Delegate> Delegates { get; init; } = [];
     public string GivenHash => Hashes.Given(this);
     public ImmutableSortedDictionary<string, Origin>? Origins { get; init; }
@@ -76,6 +79,7 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
             ["cast.effort"] = Json(Cast.Effort),
             ["cast.account"] = Json(Cast.Account),
             ["askSeconds"] = Json(AskSeconds),
+            ["reviseOnce"] = Json(ReviseOnce),
         };
         foreach (var (name, value) in Env) values[$"env.{name}"] = Json(value);
         foreach (var (name, door) in Doors)
@@ -131,7 +135,7 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
     internal static Given Of(long? consumer, Profile profile, string revision) =>
         new(consumer, profile.Harness, profile.Doors, profile.Env, profile.Cast, profile.Queues, profile.ProfileHash, revision, profile.Compaction)
             { Pinned = profile.Pinned, AccountId = profile.AccountId, Refusal = profile.Refusal, OnLimit = profile.OnLimit, Next = profile.Next,
-                AskSeconds = profile.AskSeconds, Instructions = profile.Instructions, Delegates = profile.Delegates };
+                AskSeconds = profile.AskSeconds, Instructions = profile.Instructions, Delegates = profile.Delegates, ReviseOnce = profile.ReviseOnce };
 }
 
 /// <summary>An attempt prepared: its role and place, which a reload resolves it from again; its consumer's attributes, which name its profile; whether that

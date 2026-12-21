@@ -70,6 +70,8 @@ public sealed record Block(Harness? Harness, ImmutableSortedDictionary<string, D
     public string? Description { get; init; }
     /// <summary>The roles this one may hand parts of its work to, each at its workspace (the delegator's own when left out).</summary>
     public ImmutableArray<Delegate>? Delegates { get; init; }
+    /// <summary>Whether a reader's fix of the role's result goes back to it once (D43).</summary>
+    public bool? ReviseOnce { get; init; }
     public bool ClearModel { get; init; }
     public bool ClearEffort { get; init; }
 }
@@ -299,7 +301,7 @@ public sealed partial record SettingsFile(Scope Scope, bool Grants, Block Defaul
 
         Block Block(JsonElement e, string at)
         {
-            var keys = Fields(e, at, grants ? ["doors"] : ["harness", "doors", "askSeconds", "env", "cast", "compaction", "queues", "onLimit", "instructions", "description", "delegates"]);
+            var keys = Fields(e, at, grants ? ["doors"] : ["harness", "doors", "askSeconds", "env", "cast", "compaction", "queues", "onLimit", "instructions", "description", "delegates", "reviseOnce"]);
             var cast = Fields(keys.GetValueOrDefault("cast"), $"{at}.cast", [.. CastKeys, "next"]);
             bool Clear(string key) => cast.GetValueOrDefault(key).ValueKind == JsonValueKind.False && cast.Remove(key);
             var automatic = Clear("account");
@@ -319,6 +321,7 @@ public sealed partial record SettingsFile(Scope Scope, bool Grants, Block Defaul
                 keys.TryGetValue("instructions", out var words) ? Text(words, Join(at, "instructions"), "a text") : null)
                 { Automatic = automatic, ClearModel = clearModel, ClearEffort = clearEffort,
                     Description = keys.TryGetValue("description", out var duty) ? Text(duty, Join(at, "description"), "a text") : null,
+                    ReviseOnce = keys.TryGetValue("reviseOnce", out var revise) ? One(Booleans, revise, Join(at, "reviseOnce")) : null,
                     Delegates = keys.TryGetValue("delegates", out var team) ? List(team, Join(at, "delegates"), (v, path) =>
                     {
                         var named = Fields(v, path, ["role", "workspace"]);

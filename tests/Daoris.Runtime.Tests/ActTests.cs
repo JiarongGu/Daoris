@@ -7,6 +7,20 @@ namespace Daoris.Runtime.Tests;
 
 public sealed class ActTests
 {
+    // The opened attempt records whether the role it runs as may take a reader's fix back once, as its settings resolved for this
+    // attempt, so Work reads the grant of the session that actually ran, never a later edit.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_opened_attempt_carries_the_reviseOnce_its_role_resolved(bool allowed)
+    {
+        var machine = Rig.Machine().Replace("\"builder\":{}", allowed ? "\"builder\":{\"reviseOnce\":true}" : "\"builder\":{}");
+        await using var rig = await Rig.Open(machine, drivers: new Scripted(Rig.Provider));
+        var (id, _) = await rig.Start("build it");
+        var opened = Rig.Body((await rig.Until(Rig.Written(Opened, id)))[^1]);
+        Assert.Equal(allowed, opened["reviseOnce"]?.GetValue<bool>() == true);
+    }
+
     [Theory]
     [InlineData("allow")]
     [InlineData("ask")]

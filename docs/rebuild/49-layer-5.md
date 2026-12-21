@@ -45,8 +45,14 @@ a repository's roles (this one's `builder` and `reader`) apply only to work in t
 `done`, gives the room back and shows the text, its writer, the reader's session, maker, model and effort, and how many
 of the person's changes were in effect when it was written. The pass needs the evidence a project's reading needs, judged by
 Delivery's one `Judge`: the run that handed back exited cleanly and uninterrupted and names its model and family, so a pass
-from an unclean, interrupted or incomplete run waits on the person with its reason. Anything else waits on the person with
-the findings, which the next writer's start carries, or the reason it was not read. A done task still takes a redirect: it is
+from an unclean, interrupted or incomplete run waits on the person with its reason. A `fix` with the same whole evidence
+goes back to the writer's role once when the session that wrote the draft was opened with its role's `reviseOnce`
+([note 39](39-configuration.md)) and the task is not paused: a new writer of that role starts in the same room with the
+request, the changes, every part's reply, the findings and the whole draft it is correcting, and a new reader reads the
+corrected result against the request alone, never the earlier draft or findings. That is one revision for each set of the
+person's changes in effect: another attempt, a restart, another writer or another delegation does not renew it, and only
+the person's next change does. Anything else, including a second `fix`, a role without the setting and a reading that
+failed, waits on the person with the findings, which the next writer's start carries, or the reason it was not read. A done task still takes a redirect: it is
 the same request, written and read again in a new room, and its history keeps each draft handed back and the verdict on it.
 
 A redirect during a reading stops that reader and restarts the writer with the change. Only the verdict on the

@@ -125,6 +125,8 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
     public string? Description { get; init; }
     /// <summary>Whom the role may hand work to, each at a named workspace or none (the empty name).</summary>
     public ImmutableArray<Delegate> Delegates { get; init; } = [];
+    /// <summary>Whether a reader's fix of this role's result goes back to it once before the person sees it. Off by default.</summary>
+    public bool ReviseOnce { get; init; }
 
     /// <summary>Over what the gate reads, including the wait on each asking rule.</summary>
     public string ProfileHash => Hashes.Over(new
@@ -166,6 +168,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
         var compact = new CompactionSettings();
         var askSeconds = DefaultAskSeconds;
         string? instructions = null, description = null;
+        var reviseOnce = false;
         ImmutableArray<Delegate> delegates = [];
         var onLimit = DefaultOnLimit;
         ImmutableArray<Cast> next = [];
@@ -192,6 +195,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
             if (block.Instructions is { } words) { instructions = words; Set("instructions"); }
             if (block.Description is { } duty) { description = duty; Set("description"); }
             if (block.Delegates is { } team) { delegates = [.. team.Select(d => d with { Workspace = d.Workspace ?? place.Workspace ?? "" })]; Set("delegates"); }
+            if (block.ReviseOnce is { } revise) { reviseOnce = revise; Set("reviseOnce"); }
             if (block.AskSeconds is { } seconds) { askSeconds = seconds; Set("askSeconds"); }
             foreach (var (door, setting) in block.Doors)
             {
@@ -249,7 +253,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
         var profile = new Profile(harness, doors, env.ToImmutableSortedDictionary(StringComparer.Ordinal), cast, queues,
             origins.ToImmutableSortedDictionary(StringComparer.Ordinal), compact == new CompactionSettings() ? null : compact, onLimit, next,
             live?.Given.Pinned ?? cast.Account is not null)
-            { AskSeconds = askSeconds, Instructions = Team(files, instructions, delegates), Description = description, Delegates = delegates };
+            { AskSeconds = askSeconds, Instructions = Team(files, instructions, delegates), Description = description, Delegates = delegates, ReviseOnce = reviseOnce };
         if (chain.Select(f => f.Refusal).OfType<string>().FirstOrDefault() is { } reason) return profile with { Refusal = reason };
         if (live is null) return profile.ChooseAccount(new(chain), except, load, history);
 

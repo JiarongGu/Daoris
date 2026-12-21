@@ -42,6 +42,9 @@ public abstract record SessionFact(string Session)
         public AttemptHashes? Hashes { get; init; }
         public Cast? Resolved { get; init; }
         public bool Fallback { get; init; }
+        /// <summary>The role's reviseOnce as this attempt resolved it: Work lets the session that ran take a read fix back once.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool ReviseOnce { get; init; }
     }
     /// <summary>A mid-turn message names the turn it was offered to.</summary>
     public sealed record Entered(string Session, Entry Entry, int? Turn = null, WorkItem? Work = null) : SessionFact(Session);

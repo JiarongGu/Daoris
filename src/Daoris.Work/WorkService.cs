@@ -32,7 +32,9 @@ public sealed partial class WorkService
         var service = new WorkService(new(handle, clock, lease, TimeSpan.FromMilliseconds(100)));
         const string watch = "work.facts";
         service.historyThrough = await service.writes.RetryAsync(() => handle.DeclareAndJoinAsync(watch,
-            [.. Board.Watched, .. DispatchFacts, .. ReaderFacts, .. RepositoryMap.Watched, CopiesService.Take, Start], fromStart: true, until), until);
+            [.. Board.Watched, .. DispatchFacts, .. ReaderFacts, .. RepositoryMap.Watched, CopiesService.Take, Start,
+                // The attempt a writer opened at carries its role's reviseOnce.
+                Runtime.Protocol.RuntimeProtocol.Opened], fromStart: true, until), until);
         while (await handle.ReadThroughAsync(watch, service.historyThrough).WaitAsync(until) is { } read)
             service.Apply(read, replay: true);
         service.attempts.Clear();

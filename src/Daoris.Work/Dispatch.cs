@@ -53,6 +53,9 @@ public sealed partial class WorkService
         return text[..at] + Cut;
     }
 
+    // Only a writer's start carries the draft it revises; its reader reads the corrected result against the request alone.
+    const string RevisingLine = "[Your result as the reader read it. Correct it once against the reader's findings below, then hand back the whole result.]";
+
     const string FixLine = "\n\nFix the failed checks below in this checkout, then submit the fix again.";
 
     // Characters of notes a later start carries: the newest that fit, so a long history cannot crowd out the brief.
@@ -81,7 +84,7 @@ public sealed partial class WorkService
         }
         var left = others.Count - kept.Count;
         kept.Reverse();
-        return StartBrief(task) + (left == 0 ? "" : $"\n\n[{left} earlier {(left == 1 ? "note" : "notes")} left out]") + string.Concat(kept);
+        return StartBrief(task) + (task.Revising is { } read ? $"\n\n{RevisingLine}\n{read.Text}" : "") + (left == 0 ? "" : $"\n\n[{left} earlier {(left == 1 ? "note" : "notes")} left out]") + string.Concat(kept);
     }
 
     // Only Work replays leases and calls. A retry takes its brief from the
@@ -101,7 +104,7 @@ public sealed partial class WorkService
             }
             return change.Kind switch
             {
-                Staffing => new(Copy, Copy is null, change.Text is "open" or "fix" or "retrospective" or "proposal" or "resume" or "redirect" or "woken")
+                Staffing => new(Copy, Copy is null, change.Text is "open" or "fix" or "retrospective" or "proposal" or "resume" or "redirect" or "woken" or "revise")
                     { Owed = [Copy is null ? new(seq, CopiesService.Take) : StartCall()] },
                 Copied => this with { Copy = JsonSerializer.Deserialize<CopyLease>(change.Body, Wire), Owed = [StartCall()] },
                 // Plain work is read by Work's own reading seat, never proved.

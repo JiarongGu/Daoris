@@ -7,6 +7,12 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- Let a role correct its own result once when the reader asks for changes. Set `reviseOnce` to
+  `true` on the role (it is off by default). When another agent reads a plain result and asks for
+  changes, the same role gets the findings and the whole draft and corrects it, and a new reader
+  checks the corrected result. A second request for changes, a reading that failed or a role
+  without the setting comes back to you as before. Only your next change of the request gives the
+  role another try; restarts and new attempts do not.
 - Let agents organise a request among themselves. A role's setting can say what it does for others
   (`description`, kept apart from its private `instructions`) and whom it may hand parts to
   (`delegates`, each a role and the workspace it works in). The role that takes a plain request,

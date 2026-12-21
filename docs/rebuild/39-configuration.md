@@ -66,14 +66,19 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   of text values and an optional boolean `enabled` (true by default). A block (`defaults` or a role's) holds:
   - `harness`: `"full"` (the default: the agent's own harness, as free as without Daoris) or `"restricted"` (the
     agent works only through Daoris's doors and is never asked);
-  - `instructions` gives the role's standing text. A narrower block replaces it whole.
+  - `instructions` gives the role's standing text. A narrower block replaces it whole. An empty
+    string clears inherited instructions.
   - `description` says in a sentence what the role does for others. A delegator reads it; the role's
     `instructions` stay its own session's.
   - `delegates` lists whom the role may hand parts of plain work to, each `{ "role": ..., "workspace": ... }`,
     the workspace being the delegator's own when left out. A narrower block replaces the list whole.
     The session's consumer carries the list as `delegates` (`<workspace>/<role>`), which Work's `split`
-    holds a part to, and its instructions end with each delegate's description.
-    The default is empty. An empty string clears inherited instructions.
+    holds a part to, and its instructions end with each delegate's description. The default is empty.
+  - `reviseOnce` (a boolean, `false` by default) lets the role take a reader's `fix` of its plain result
+    back once before the person sees it ([note 49](49-layer-5.md)). It is resolved for each attempt like
+    any other key: Runtime records the value the running session opened with on `session.opened@1` as
+    `reviseOnce`, and Work holds the draft's writer to it, so an edit after the session opened does not
+    change that draft. For example, `"roles": { "writer": { "reviseOnce": true, "delegates": [...] } }`.
   - `doors`: per door, `false` (not provided, refused), `"ask"` or `"allow"`;
   - `askSeconds` gives a person 1 to 86,400 whole seconds to answer. It defaults to
     300. A narrower block replaces the wait for all the profile's asking rules.

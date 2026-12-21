@@ -27,6 +27,8 @@ public sealed record Draft(string Text, string Writer, int Changes)
     [JsonInclude] public string? Verdict { get; internal init; }
     [JsonInclude] public string? Findings { get; internal init; }
     [JsonInclude] public Runtime.Protocol.ReaderCompletion? Ran { get; internal init; }
+    /// <summary>The writer's session was opened with its role's reviseOnce: a read fix of this draft can go back to the role once.</summary>
+    internal bool Revise { get; init; }
 }
 
 public sealed record BoardItem(string Repository, string Folder, string Branch, string Title, string Brief, string Role,
@@ -47,6 +49,10 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
     internal long Handed { get; init; }
     internal bool Yielding => Plain && Handed > Claim;
     public Draft? Draft { get; internal init; }
+    /// <summary>The draft a read fix sent back to its role, carried whole into the reviser's start; the person's changes it was read
+    /// under have had their one revision, whoever writes next and however often Daoris restarts.</summary>
+    internal Draft? Revising { get; init; }
+    internal int Revised { get; init; } = -1;
     // A person can refer to the wording of the last result even after the next writer has started.
     internal string? LastApproved { get; init; }
     internal bool Editable => !Paused && Status is "ready" or "working";
@@ -100,6 +106,7 @@ public sealed partial class Board
     // A helper can outlive its parent. Keep its root until its own close, including
     // helpers started before the writer's claim made it onto the board.
     readonly Dictionary<string, string> helpers = [];
+    readonly HashSet<string> revisers = [];
     internal string RootOf(string session) => helpers.GetValueOrDefault(session, session);
     internal IEnumerable<string> Helpers(string root) => helpers.Where(h => h.Value == root).Select(h => h.Key);
 
@@ -107,6 +114,9 @@ public sealed partial class Board
     {
         if (fact is SessionFact.Requested { Parent: { } parent })
             helpers.Add(fact.Session, RootOf(parent.Session));
+        // The latest attempt Runtime opened decides: the grant is the one the running session resolved, not a later edit.
+        if (fact is SessionFact.Opened { ReviseOnce: true } granted) revisers.Add(granted.Session);
+        else if (fact is SessionFact.Opened opened) revisers.Remove(opened.Session);
         if (fact is not SessionFact.Closed || !helpers.Remove(fact.Session, out var root) || helpers.ContainsValue(root))
             return null;
         var released = All.FirstOrDefault(t => t.Settling && t.LastSession == root);
@@ -200,6 +210,7 @@ public sealed partial class Board
                 Stopping = note.Stops || task.Stopping && note.Action != "resume",
                 RetryReason = note.Action == "staffing" ? note.Text : task.RetryReason,
                 Redirecting = !note.Stops && (task.Redirecting || note.Action == "redirect" && !task.Plain && task.Status == "checking" && !task.Stopping),
+                Revising = note.Action == "redirect" ? null : task.Revising,
             };
         }
         return change.Kind switch
@@ -215,7 +226,8 @@ public sealed partial class Board
             Woken => task with { Status = task.Holder is null ? "ready" : "working", WaitingFor = [] },
             Changed => task with { Status = change.Body, WaitingFor = [] },
             Checking => task with { Holder = null, Status = "checking", Delivery = null,
-                Draft = task.Plain ? new(change.Text!, change.Body, task.Notes.Count(n => n.Action == "redirect" && n.Author == Runtime.Protocol.RuntimeProtocol.Person)) : null,
+                Draft = task.Plain ? new Draft(change.Text!, change.Body, task.Notes.Count(n => n.Action == "redirect" && n.Author == Runtime.Protocol.RuntimeProtocol.Person))
+                    { Revise = revisers.Contains(change.Body) } : null, Revising = null,
                 Affected = ((Value.Texts)change.Attrs["affected"]!).V,
                 Coverage = JsonSerializer.Deserialize<DependencyCoverage>(((Value.Text)change.Attrs["coverage"]!).V, JsonSerializerOptions.Web),
                 Claim = change.Re ?? task.Claim, Expected = task.CanLand ? task.Commit : null, Stopping = false,
@@ -251,7 +263,11 @@ public sealed partial class Board
         var draft = task.Draft with { Reader = report.Session.Length == 0 ? null : report.Session, Ran = report.Reader, Verdict = miss is null ? verdict.Verdict : null,
             Findings = miss ?? verdict.Findings };
         var passed = miss is null && verdict.Verdict == "pass";
-        return task with { Draft = draft, Delivery = passed ? "done" : "person",
+        // A read fix with whole evidence goes back to a role allowed to revise, once for the person's changes it was read under.
+        // Any other outcome, or a second fix, waits for the person.
+        var revise = miss is null && verdict.Verdict == "fix" && draft.Revise && !task.Paused && task.Revised != draft.Changes;
+        if (revise) task = task with { Revising = draft, Revised = draft.Changes };
+        return task with { Draft = draft, Delivery = passed ? "done" : revise ? "revise" : "person",
             // Its action carries the findings into the next writer's start, so no one has to copy them into a change.
             Notes = passed ? task.Notes : task.Notes.Insert(0, new("service:work", miss is null
                 ? $"The reader asked for changes: {verdict.Findings}" : $"The draft was not read: {miss}", "ready")) };
@@ -271,7 +287,7 @@ public sealed partial class Board
         var next = After(change, version);
         // A single Resume or redirect can fund several starts. Delivery keys its jobs
         // by claim alone, so each writer needs its own staffing fact's sequence.
-        if (change is { Kind: Staffing, Text: "open" or "resume" or "redirect" or "woken" }) next = next with { Claim = version };
+        if (change is { Kind: Staffing, Text: "open" or "resume" or "redirect" or "woken" or "revise" }) next = next with { Claim = version };
         var prior = Find(change.Subject);
         if (ReferenceEquals(next, prior)) return next;
         if (prior is null || prior.WaitingFor != next.WaitingFor || prior.Settled != next.Settled)

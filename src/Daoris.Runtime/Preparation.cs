@@ -200,7 +200,7 @@ public sealed partial class RuntimeService
         {
             Re = opened.Prepare,
             Hashes = opened.Prepare is null ? null : new(given.ProfileHash, given.GivenHash, given.Revision),
-            Resolved = given.Cast, Fallback = opened.Fallback,
+            Resolved = given.Cast, Fallback = opened.Fallback, ReviseOnce = given.ReviseOnce,
         };
         await StepAsync(id, life, new Input.Prepared(attempt, session.PendingBrief is null ? null : pin)).ConfigureAwait(false);
     }
