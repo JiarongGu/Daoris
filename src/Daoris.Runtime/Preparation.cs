@@ -87,7 +87,7 @@ public sealed partial class RuntimeService
         }
         if (start.Lease is not null && read.Message.Seq <= handle.AtOpen(new(Requests)).Through)
         {
-            await AnswerAsync(read, Refusal(m, "the folder lease ended at restart")).ConfigureAwait(false);
+            await AnswerAsync(read, Refusal(m, Protocol.RuntimeProtocol.LeaseEnded)).ConfigureAwait(false);
             return;
         }
         var step = Machine.On(null, null, start).Following(read.Message.Seq);

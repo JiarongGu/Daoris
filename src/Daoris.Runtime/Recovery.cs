@@ -20,7 +20,7 @@ public static partial class Machine
         }
         if (s.State == Stopped) return lost;
         if (s.Leased && s.RequestedAt <= boot)
-            return Fail(s, null, "the folder lease ended at restart", before: [.. lost.Written]);
+            return Fail(s, null, Protocol.RuntimeProtocol.LeaseEnded, before: [.. lost.Written]);
         if (s.TakenQuestion is { Work.Group: not null } offer && s.Waiting.Contains(offer.Entry.N))
             return Write(s, [.. lost.Written], WaitingOnPerson, []);
         if (s.State is Working or Acting && s.Runs.LastOrDefault()?.Summary is not null)

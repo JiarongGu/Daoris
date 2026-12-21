@@ -18,6 +18,8 @@ public static class RuntimeProtocol
     /// The started reply gives the session's id in `session`.
     /// A request the runtime's group takes and does not serve yet is answered refused, its text the sentence.</summary>
     public const string Start = "session.start@1", Started = "session.started@1", Refused = "runtime.refused@1";
+    /// <summary>Why Runtime ends, on its start, a leased session that was running when it stopped: the one failure a restart caused.</summary>
+    public const string LeaseEnded = "the folder lease ended at restart";
     public const string Context = "session.context@1", ContextShown = "session.window@1";
     /// <summary>Say carries the words alone. The runtime attributes them to the window's person, a service or a session.</summary>
     public const string Person = "person", ServicePrefix = "service:", SessionPrefix = "session:";

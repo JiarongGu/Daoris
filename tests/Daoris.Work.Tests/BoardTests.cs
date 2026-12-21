@@ -2136,6 +2136,21 @@ public sealed class BoardTests : IAsyncLifetime
 
     const string Passing = """{"verdict":"pass","findings":""}""";
 
+    // Only Runtime's end of the lease at restart is a loss: a writer that failed on its own before Daoris stopped keeps its reason.
+    [Fact]
+    public async Task A_plain_writer_that_failed_before_a_restart_is_not_started_again_as_lost()
+    {
+        const string Why = "the driver could not sign in";
+        var task = await OpenWork();
+        await Begin(await Room(), "1");
+        await Detach();
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("1", Failed: Why).ToMessage());
+        await StartWork(bus.Attach(work.Consumer));
+        var held = await Settles(task, "ready");
+        Assert.Contains(Why, held.GetProperty("notes")[0].GetProperty("text").GetString());
+        Assert.Single(store.Broadcasts(0, long.MaxValue), m => m.Kind == Start);
+    }
+
     // A start refused for the same reason twice is not tried again and again: the request waits for the person with the reason.
     [Fact]
     public async Task A_plain_start_refused_twice_for_the_same_reason_waits_for_the_person_and_is_not_retried()
@@ -2280,7 +2295,7 @@ public sealed class BoardTests : IAsyncLifetime
         var task = await OpenWork();
         await Begin(await Room(), "1");
         await Detach();
-        await runtime.SendAdmittedAsync(new SessionFact.Closed("1", Failed: "Daoris stopped.").ToMessage());
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("1", Failed: LeaseEnded).ToMessage());
         await StartWork(bus.Attach(work.Consumer));
         var again = await Take(runtime, Start);
         var restarting = await Ask("status", new { task });

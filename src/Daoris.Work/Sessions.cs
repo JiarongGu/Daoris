@@ -147,7 +147,8 @@ public sealed partial class WorkService
     // room with the same words, a bounded number of times; each restart is on the task, and a further loss waits for the person.
     const string LostWriter = "The writer was lost when Daoris restarted. It starts again with the same request.";
     const int LostWriters = 2;
-    bool Lost(Family family) => long.TryParse(family.Root, out var requested) && requested <= Handle.AtOpen(new(Member.Name)).Through;
+    // Only Runtime's own end of the lease at restart is a loss; a writer that failed before Daoris stopped keeps its failure.
+    static bool Lost(Family family) => family.Close?.Failed == Runtime.Protocol.RuntimeProtocol.LeaseEnded;
 
     const string Unsubmitted = "The writer's session ended without calling hand_back, so nothing was submitted. "
         + "Any commits stay in the task's checkout. Staff the task again to submit them.";
