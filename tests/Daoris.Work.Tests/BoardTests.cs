@@ -2136,6 +2136,23 @@ public sealed class BoardTests : IAsyncLifetime
 
     const string Passing = """{"verdict":"pass","findings":""}""";
 
+    // A start refused for the same reason twice is not tried again and again: the request waits for the person with the reason.
+    [Fact]
+    public async Task A_plain_start_refused_twice_for_the_same_reason_waits_for_the_person_and_is_not_retried()
+    {
+        const string Why = "No cast is ready for the role writer.";
+        var task = await OpenWork();
+        await Answer(runtime, await Room(), new(Refused, task) { Text = Why });
+        await Retry();
+        await Answer(runtime, await Take(runtime, Start), new(Refused, task) { Text = Why });
+        var held = await Settles(task, "ready");
+        Assert.Contains(Why, held.GetProperty("notes")[0].GetProperty("text").GetString());
+        // Nothing is left waiting on the clock to start it again.
+        clock.Now += FakeClock.Retry * 4;
+        await Ask("status", new { task });
+        Assert.Equal(2, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
+    }
+
     // Work folds a reading after the room goes back; the status follows within a few of its turns.
     async Task<JsonElement> Settles(string task, string status)
     {
