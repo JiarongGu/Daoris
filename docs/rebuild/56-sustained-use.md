@@ -195,7 +195,9 @@ templates again, and once any role is declared none is copied. A repository, wor
 machine file that already declares roles on disk, whether or not they are in force yet.
 
 The cast is the first ready account signed in of the maker the template prefers (the reviewer prefers another maker
-than the builder's), else the first ready one; with no ready account, or no machine file yet, nothing is copied, no cast
+than the builder's), else the first ready one. If the template chooses another provider than the machine default,
+copy the model and effort of the first alternative for that provider and account. Clear either field that is
+absent, including both when there is no matching alternative. With no ready account or no machine file yet, nothing is copied, no cast
 is made up, and the record says so once each time the service starts (what it has told is not kept, so a restart says it
 again): the same fact names the templates left `unfilled` and gives one reason for both (no ready account is signed in), the task's note says so, and the settings row shows
 it. A copy that fails before its write (reading the machine file) is not said, and the next prepare takes it

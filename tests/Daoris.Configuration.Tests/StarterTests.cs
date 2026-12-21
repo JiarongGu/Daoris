@@ -40,6 +40,25 @@ public sealed class StarterTests
         Assert.NotNull(file["accounts"]);
     }
 
+    [Theory]
+    [InlineData(true, "reader-model")]
+    [InlineData(false, null)]
+    public async Task Changing_maker_for_a_starter_never_sends_the_writers_model_to_the_reader(bool alternate, string? expected)
+    {
+        var settings = JsonNode.Parse(TwoMakers)!;
+        settings["defaults"] = JsonNode.Parse("""
+            { "cast": { "provider": "claude", "model": "writer-model", "effort": "medium",
+              "next": [{ "provider": "codex", "model": "reader-model" }] } }
+            """);
+        if (!alternate) settings["defaults"]!["cast"]!.AsObject().Remove("next");
+        await using var rig = await Running((Machine, settings.ToJsonString()));
+        var writer = Given.FromBody((await rig.Served(Prepare, "session=w attempt=1 role=writer")).Body);
+        var reader = Given.FromBody((await rig.Served(Prepare, "session=r attempt=1 role=reader")).Body);
+        Assert.Equal(("claude", "writer-model", "medium"), (writer.Cast.Provider, writer.Cast.Model, writer.Cast.Effort));
+        Assert.Equal(("codex", expected), (reader.Cast.Provider, reader.Cast.Model));
+        Assert.Null(reader.Cast.Effort);
+    }
+
     [Fact]
     public async Task Only_the_lead_holds_split_and_wait_and_every_role_keeps_hand_back_and_status()
     {

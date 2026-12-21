@@ -39,7 +39,16 @@ static class Starters
         {
             var prefers = template!["prefers"]!.GetValue<string>();
             var cast = ready.Any(r => r.Provider == prefers) ? ready.First(r => r.Provider == prefers) : ready[0];
-            var role = new JsonObject { ["cast"] = new JsonObject { ["provider"] = cast.Provider, ["account"] = cast.Account } };
+            var choice = new JsonObject { ["provider"] = cast.Provider, ["account"] = cast.Account };
+            // Omitted fields inherit. A template choosing another maker must not inherit the first maker's tier.
+            if (machine.Defaults.Cast.Provider is { } primary && primary != cast.Provider)
+            {
+                var other = machine.Defaults.Next?.FirstOrDefault(c => c.Provider == cast.Provider &&
+                    (c.Account is null || c.Account == cast.Account));
+                choice["model"] = other?.Model is { } model ? model : false;
+                choice["effort"] = other?.Effort is { } effort ? effort : false;
+            }
+            var role = new JsonObject { ["cast"] = choice };
             var held = template["doors"]!.AsArray().Select(d => d!.GetValue<string>()).ToList();
             if (held.Count > 0) role["doors"] = new JsonObject();
             foreach (var door in held)
