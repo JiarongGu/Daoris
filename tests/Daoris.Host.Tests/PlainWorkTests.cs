@@ -20,14 +20,14 @@ public sealed partial class LifetimeTests
     Scripted alpha = null!, beta = null!;
 
     // The writer's maker is alpha; the person's settings name beta as the next cast, so a reader avoiding alpha gets beta.
-    async Task<HostWindow> TwoMakers(Task? readerStall = null, string? machine = null)
+    async Task<HostWindow> TwoMakers(Task? readerStall = null, string? machine = null, bool handsBack = true)
     {
         var settings = home.Path / Scope.Machine.File(grants: false);
         await files.WriteWholeAsync(settings, Encoding.UTF8.GetBytes(machine ?? """
             { "version": 1,
               "defaults": { "cast": { "provider": "alpha", "next": [ { "provider": "beta" } ] } } }
             """));
-        alpha = new("alpha", restrictable: true, model: "alpha-model") { HandBackText = () => Notice };
+        alpha = new("alpha", handsBack: handsBack, restrictable: true, model: "alpha-model") { HandBackText = () => Notice };
         beta = new("beta", readerStall, restrictable: true, model: "beta-model") { HandBackText = () => Pass };
         host = new(home, files, programs, load, [alpha, beta], policy, new(FakeClock.Lease, FakeClock.Lease, FakeClock.Lease), clock, FakeClock.Retry)
             { Handed = new(new Dictionary<string, string> { ["PATH"] = "/tools", ["USERPROFILE"] = "/profile" }), OpenStore = path => new Record(this, path) };
@@ -310,6 +310,36 @@ public sealed partial class LifetimeTests
         await Until(window, () => alpha.Turns.Count > 1 || beta.Turns.Count > 2);
         Assert.Equal(2, alpha.Turns.Count);
         Assert.Contains(Note, alpha.Turns.Last().Input.Text);
+    }
+
+    // A writer that stopped to ask the person for something only they can give holds no run when Daoris quits. Its task keeps the
+    // room and the claim, so after reopening the same session still waits with its question, and one answer in it finishes the work.
+    [Fact]
+    public async Task A_writer_asking_the_person_still_waits_after_reopening_and_one_answer_in_its_session_finishes_the_work()
+    {
+        const string Signature = "枝头听雨";
+        const string Card = "感谢一年的陪伴。—— 枝头听雨";
+        var window = await TwoMakers(handsBack: false);
+        var row = "task/" + (await Press(window, "home", "open", new { brief = "写一张志愿者感谢卡，落款用我的四字署名。" })).TaskId;
+        var writer = (await Shown(window, row, t => t.Holder is not null)).Task!.Holder!;
+        await Observe(window, rows => rows.SingleOrDefault(r => r.Id == writer && r.Section == Views.SessionSection.NeedsYou));
+        await Quit();
+
+        window = await Open();
+        await Observe(window, rows => rows.SingleOrDefault(r => r.Id == writer && r.Section == Views.SessionSection.NeedsYou));
+        Assert.Equal(writer, (await Shown(window, row, t => t.Holder is not null)).Task!.Holder);
+        Assert.Single(alpha.Turns);
+        alpha.Tools = [(Session.HandBack, new { result = Card })];
+        Assert.Null((await Press(window, writer, "send", new { text = Signature }, "signature")).Refusal);
+        var done = await Shown(window, row, t => t.Outcome?.Key == "views.record.done");
+        Assert.Equal((Card, "views.review.pass"), (done.Task!.Result!.Text, done.Task.Result.Verdict?.Key));
+        Assert.Equal(writer, "session/" + done.Task.Result.Writer);
+        // The question is asked once: the same writer heard the answer in its own conversation, in the same room.
+        Assert.Equal(2, alpha.Turns.Count);
+        Assert.Contains(Signature, alpha.Turns.Last().Input.Text);
+        Assert.Single(alpha.Starts.Select(s => s.Folder).Distinct());
+        // The reader reads the person's answer with the request.
+        Assert.Contains($"[{Runtime.Protocol.RuntimeProtocol.Person}]\n{Signature}", Said(beta));
     }
 
     // Each driver step is followed by a fact the window shows, so a predicate on the drivers is read at each change.

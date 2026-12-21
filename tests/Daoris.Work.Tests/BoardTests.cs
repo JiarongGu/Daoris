@@ -2238,6 +2238,8 @@ public sealed class BoardTests : IAsyncLifetime
         var brief = await Begin(await Room(), "w1");
         Assert.StartsWith(Words, brief);
         Assert.DoesNotContain("commit", brief, StringComparison.OrdinalIgnoreCase);
+        // The writer asks in its own session for what only the person can give, rather than handing back what is missing.
+        Assert.Contains(OnlyThePerson, brief);
         Assert.Equal(("working", "w1"), Held(await Ask("status", new { task })));
         await Drafted("w1", "周六下午两点，三楼阅览室。", "r1");
         var checking = await Ask("status", new { task });
@@ -2263,6 +2265,8 @@ public sealed class BoardTests : IAsyncLifetime
         var reading = await Drafted("w2", Notice, "r2");
         Assert.Contains(Change, reading);
         Assert.DoesNotContain("两点，三楼", reading);
+        // And its reader holds the result to the request: an account of what is missing is not the work, unless it was asked for.
+        Assert.Contains(OnlyThePerson, reading);
         await runtime.SendAdmittedAsync(new SessionFact.Closed("r2", """{"verdict":"pass","findings":"清楚，无内部记录。"}""", Reader: Clean).ToMessage());
         await ReaderBack("r2");
         var giveBack = await Take(copies, CopiesService.Return);
@@ -2278,6 +2282,7 @@ public sealed class BoardTests : IAsyncLifetime
     }
 
     const string Passing = """{"verdict":"pass","findings":""}""";
+    const string OnlyThePerson = "only the person can give";
 
     // What a start hands its session to follow from earlier work, as Work pinned it.
     static Lesson[] Lessons(Read start) => start.Message.Message.Attrs["lessons"] is Value.Text pinned

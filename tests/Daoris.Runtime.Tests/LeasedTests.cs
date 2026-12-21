@@ -50,25 +50,43 @@ public sealed class LeasedTests
         await rig.Start("sibling", folder: "/agent-home/copies-extra");
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task A_folder_lease_ends_at_stop_or_kernel_restart_even_for_an_idle_writer(bool stop)
+    [Fact]
+    public async Task A_folder_lease_ends_at_stop_even_for_an_idle_writer()
     {
         var driver = new Scripted(Rig.Provider, handsBack: false);
         await using var rig = await Rig.Open(policy: null, drivers: driver);
         var start = rig.Starting("leased", folder: "/agent-home/copies/copy");
-        var started = await rig.Work.CallAsync(start with { Attrs = start.Attrs.With("lease", "copy") }).WaitAsync(Patience.Token);
-        var id = started.Reply!.Message.Subject;
+        var id = (await rig.Work.CallAsync(start with { Attrs = start.Attrs.With("lease", "copy") }).WaitAsync(Patience.Token)).Reply!.Message.Subject;
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
-        if (stop)
+        Assert.Equal(CarriedOut, (await rig.Call(Stop, id)).Reply!.Message.Kind);
+        Assert.Equal(Refused, (await rig.Call(Resume, id)).Reply!.Message.Kind);
+    }
+
+    // Work's task keeps its copy and its claim over a new kernel; only the run ends. A writer that ended its turn waiting on the
+    // person loses nothing and goes on waiting there. A reader, or a writer whose work was cut, still ends with the lease.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task At_kernel_restart_only_a_writer_quietly_waiting_on_the_person_keeps_its_folder(bool readOnly)
+    {
+        var driver = new Scripted(Rig.Provider, handsBack: false);
+        await using var rig = await Rig.Open(policy: null, drivers: driver);
+        var start = rig.Starting("leased", folder: "/agent-home/copies/copy");
+        var attrs = start.Attrs.With("lease", "copy");
+        var id = (await rig.Work.CallAsync(start with { Attrs = readOnly ? attrs.With("readOnly", "true") : attrs })
+            .WaitAsync(Patience.Token)).Reply!.Message.Subject;
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        await using var next = await rig.Restart(quit: true);
+        if (readOnly)
         {
-            Assert.Equal(CarriedOut, (await rig.Call(Stop, id)).Reply!.Message.Kind);
-            Assert.Equal(Refused, (await rig.Call(Resume, id)).Reply!.Message.Kind);
+            Assert.Contains(next.Record(), Rig.Became(id, SessionState.Failed).Invoke);
+            Assert.Equal(Refused, (await next.Call(Say, id, "continue")).Reply!.Message.Kind);
             return;
         }
-        await using var next = await rig.Restart(quit: true);
-        Assert.Contains(next.Record(), Rig.Became(id, SessionState.Failed).Invoke);
-        Assert.Equal(Refused, (await next.Call(Say, id, "continue")).Reply!.Message.Kind);
+        Assert.DoesNotContain(next.Record(), Rig.Became(id, SessionState.Failed).Invoke);
+        Assert.Equal(CarriedOut, (await next.Call(Say, id, "the signature is 枝头听雨")).Reply!.Message.Kind);
+        await next.Ran(id, 2);
+        Assert.Equal("/agent-home/copies/copy", driver.Starts.Last().Folder);
+        Assert.Contains("枝头听雨", driver.Turns.Last().Input.Text);
     }
 }
