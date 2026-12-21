@@ -82,7 +82,7 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
 public sealed partial class Board
 {
     public static IReadOnlySet<string> Watched { get; } = new HashSet<string>(Transitions)
-        { DeliveryService.ReadBack, DeliveryService.Pinned, DeliveryService.Checked, DeliveryService.Landing, DeliveryService.Finished };
+        { ReadRetry, DeliveryService.ReadBack, DeliveryService.Pinned, DeliveryService.Checked, DeliveryService.Landing, DeliveryService.Finished };
     readonly Dictionary<string, BoardItem> items = [];
     public IEnumerable<BoardItem> Roots => items.Values.Where(t => t.Parent is null).OrderByDescending(t => t.Version);
     public BoardItem this[string id] => items[id];
@@ -129,6 +129,10 @@ public sealed partial class Board
             return waits.IsEmpty ? opened : opened with { Status = "waiting", WaitingFor = waits };
         }
         var task = items[id];
+        if (change.Kind == ReadRetry)
+            return change.Body == LostReader && task.Plain && change.Re == task.Claim && task.Status == "checking" && !task.Stopping
+                ? task with { Notes = task.Notes.Insert(0, new("service:work", "A replacement reader was requested after the restart.")) }
+                : task;
         if (change.Kind == DeliveryService.ReadBack) return Judged(task, change);
         if (change.Kind is DeliveryService.Pinned or DeliveryService.Checked or DeliveryService.Landing or DeliveryService.Finished)
         {

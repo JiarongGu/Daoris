@@ -113,7 +113,7 @@ public sealed partial class WorkService
                     rooms[(roomed.Room = JsonSerializer.Deserialize<CopyLease>(m.Body, Wire)!).Id] = roomed;
                 return true;
             case ReadRetry:
-                if (replay && readings.TryGetValue(m.Text!, out var retry))
+                if (replay && readings.TryGetValue(m.Text!, out var retry) && retry.Claim == m.Re)
                 {
                     if (m.Body is Start or LostReader)
                     {
@@ -123,10 +123,10 @@ public sealed partial class WorkService
                     }
                     else retry.Stops++;
                 }
-                return true;
+                return m.Body != LostReader;
             case Start:
                 if (replay && row.From == Handle.Consumer && m.Attrs["lease"] is Value.Text lease &&
-                    readings.TryGetValue(lease.V, out var sent)) sent.Sent = true;
+                    (rooms.TryGetValue(lease.V, out var sent) || readings.TryGetValue(lease.V, out sent))) sent.Sent = true;
                 return false;
             case Requested:
                 var start = (SessionFact.Requested)SessionFact.Read(m);
@@ -163,7 +163,7 @@ public sealed partial class WorkService
 
     static readonly TimeSpan ReaderTime = TimeSpan.FromHours(1);
     const int LostReaders = 2;
-    const string LostReader = "lost";
+    internal const string LostReader = "lost";
 
     async Task ReadAsync(Reading seat)
     {
@@ -174,14 +174,13 @@ public sealed partial class WorkService
         using var until = CancellationTokenSource.CreateLinkedTokenSource(seat.Stop.Token, expiry.Token, closing.Token);
         var ct = until.Token;
         var session = seat.Session;
-        // A reader requested before this start of Work did not survive the restart with its folder lease.
-        var inherited = session is not null;
         var reason = "The reader did not hand back a verdict.";
         ReadReport report;
         if (task.Plain && !seat.OwnRoom)
         {
             try { await RoomAsync(); }
-            catch (OperationCanceledException) when (!closing.IsCancellationRequested)
+            catch (OperationCanceledException) when (!closing.IsCancellationRequested) { }
+            if (!seat.OwnRoom)
             {
                 await Publish(DeliveryService.ReadBack, JsonSerializer.Serialize(new ReadReport("", null, $"The reader had no room. {reason}"), Wire));
                 return;
@@ -201,7 +200,7 @@ public sealed partial class WorkService
                 session = answer?.Subject;
             }
             ct.ThrowIfCancellationRequested();
-            report = await seat.End.Task.WaitAsync(ct);
+            report = session is null ? new("", null, reason) : await seat.End.Task.WaitAsync(ct);
         }
         catch (OperationCanceledException) when (!closing.IsCancellationRequested)
         {
@@ -218,8 +217,8 @@ public sealed partial class WorkService
                     Expired: expiry.IsCancellationRequested);
         }
         if (report.Session != (session ?? "") || session == seat.Builder) report = new(session ?? "", null, "Wrong reader session.");
-        // Plain work seats one new reader for a reader lost to a restart; a second loss goes to the person with its reason.
-        if (task.Plain && inherited && DeliveryService.Judge(report, s => s != seat.Builder, null).Miss is not null &&
+        // A failed reading already on record is still a failure. Only Runtime's lost lease calls for a new reader.
+        if (task.Plain && report.Reason == LeaseEnded &&
             !seat.Stop.IsCancellationRequested &&
             !closing.IsCancellationRequested && seat.Lost < LostReaders)
         {
@@ -251,10 +250,11 @@ public sealed partial class WorkService
                     {
                         await Publish(ReadRoom, JsonSerializer.Serialize(room, Wire));
                         seat.Room = room;
-                        rooms[room.Id] = seat;
+                        // The ordered watch registers the room before it can see the session request.
                         return;
                     }
                     reason = answer.Reply?.Message.Text ?? answer.Reason ?? answer.Word ?? "No room.";
+                    if (answer.Reply?.Message.Kind == CopiesService.Refused) return;
                 }
                 catch (Exception e) when (e is not (ObjectDisposedException or OperationCanceledException)) { reason = e.Message; }
                 await Task.Delay(writes.Backoff, writes.Clock, ct);
@@ -302,6 +302,7 @@ public sealed partial class WorkService
                         ? reply.Kind == CarriedOut && reply.Subject == message.Subject
                         : reply.Kind == Started && reply.Subject.Length > 0)) return reply;
                     reason = answer.Reply?.Message.Text ?? answer.Reason ?? answer.Word ?? "No reply.";
+                    if (task.Plain && !stopping && answer.Reply?.Message.Kind == Refused) return null;
                 }
                 catch (Exception e) when (e is not ObjectDisposedException) { reason = e.Message; }
                 token.ThrowIfCancellationRequested();

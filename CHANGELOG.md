@@ -7,34 +7,17 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
-- Plain work's evidence, changes and stops hold together. A pass needs the same evidence a project's reading needs, so
-  a pass from an unclean, interrupted or incomplete run goes to the person with its reason; before, any pass JSON was
-  done. The reader reads in a room of its own, not the writer's. A done result takes a further change as the same
-  request, and the history keeps each version and verdict. A reader's findings reach the next writer. A stop while a
-  lost writer's replacement started could crash Work; it now withdraws that start and gives the room back. A start
-  refused twice for one reason waits for the person instead of retrying every back-off. A project's redirect while
-  Delivery checks cancels that check, so its late verdict cannot make the old result ready to land. Plain work's
-  doors are reached through the session's own claim, not a guessed place. Result sessions link once (`session/<id>`).
-
-- Plain work runs through the real Host. The window's task form (or `open`) needs only the person's words: a title left
-  out is the first line, a role left out is `writer`, and empty fields are not sent. Copies now gives work without a
-  repository a room, a folder of its own with its identity recorded and no Git, deleted on return; before, the take
-  was refused and the task retried staffing for ever. The reader runs the role `reader`, not the writer's, so the
-  writer's instructions never reach it, and Runtime picks it from another maker in the role's casts. The task row
-  shows the result, its writer, reader, maker, model and verdict. A stop ends plain work and gives the room back. After
-  a restart a lost writer is started again and a lost reading re-seated, each at most twice and noted; before, the
-  writer's lease ended and the work stood still. The built-in `status` description no longer tells every agent to
-  commit, and a plain writer's own `status` call is no longer refused as "Use your own repository".
-
-- Work needs no repository. A task opened without one is plain work: the request staffs it at once (no claim press)
-  in a room of its own, the writer gets the person's words and materials as given with the redirections in order, and
-  its hand_back result is the draft. Work then seats one reader, read-only and avoiding the writer's session, that sees
-  the request, the changes and the draft, never the writer's notes. The verdict binds to the claim it read: a redirect
-  while reading stops the reader, restarts the writer with the change, and the old reader's late verdict passes
-  nothing. A pass returns the result to the person (`draft` on the task: text, writer, reader, verdict and how many of
-  the person's changes it answered); anything else waits on the person with the findings. Project work's reading took
-  the task's first brief alone and lost every redirection; it now takes the start brief. A reading's call key carries
-  its claim, so a second reading in the same copy is no longer answered with the first one's session.
+- Ask for work in your own words. **New task** accepts a request and the material it refers to.
+  A writer returns a draft and a different agent checks it in a separate folder. Neither needs
+  a repository. The result shows both sessions, the reported models and effort, and the findings.
+  When starter roles use different providers, each gets a model and effort for its own provider.
+- Change a request during a reading or after the result comes back. Earlier drafts and judgements
+  stay in the same task's history. The next writer gets the changes and any findings. After a
+  restart, work can resume with a replacement writer or reader. Stopping prevents further work.
+  A repeated refusal to start the writer leaves a reason on the task.
+- A reading counts only with evidence from the run that handed back the verdict. Project work
+  follows the same principle. A change during checks withdraws the old submission. A fresh
+  reading gets the updated request and its own session.
 
 - A copy Daoris built can be removed by a plain `git worktree remove`, and the host publishes under the lean build. The
   build staged a package file from another volume under its whole source path, up to 175 characters from the tree root,

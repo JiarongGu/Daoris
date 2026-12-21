@@ -123,6 +123,7 @@ public sealed partial class LifetimeTests
         var done = await Shown(window, row, t => t.Outcome?.Key == "views.record.done");
         Assert.Equal((Notice, 1, "views.review.pass"), (done.Task!.Result!.Text, done.Task.Result.Changes, done.Task.Result.Verdict?.Key));
         Assert.Equal("beta", done.Task.Result.Reader!.Provider);
+        Assert.Contains(done.Task.Notes, n => n.Text.Contains("replacement reader"));
         var (writers, readers) = (alpha.Starts.Count, beta.Starts.Count);
         await Quit();
         window = await Open();

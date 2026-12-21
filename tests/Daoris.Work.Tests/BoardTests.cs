@@ -2168,6 +2168,27 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Equal(2, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_refused_reading_keeps_the_draft_and_reason_instead_of_waiting_out_the_reader_deadline(bool hasRoom)
+    {
+        const string why = "Not available for this request.";
+        var task = await OpenWork();
+        await Begin(await Room(), "writer");
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("writer", Notice).ToMessage());
+        if (hasRoom)
+        {
+            await Answer(runtime, await ReaderRoom("reader"), new(Refused, task) { Text = why });
+            await ReaderBack("reader");
+        }
+        else await Answer(copies, await Take(copies, CopiesService.Take), new(CopiesService.Refused, task) { Text = why });
+        var draft = (await Settles(task, "person")).GetProperty("draft");
+        Assert.Equal(Notice, draft.GetProperty("text").GetString());
+        Assert.Contains(why, draft.GetProperty("findings").GetString());
+        Assert.Equal(JsonValueKind.Null, draft.GetProperty("verdict").ValueKind);
+    }
+
     // Work folds a reading after the room goes back; the status follows within a few of its turns.
     async Task<JsonElement> Settles(string task, string status)
     {

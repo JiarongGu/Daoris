@@ -30,9 +30,10 @@ The person's words and materials are enough. `open` with only a `brief` (from th
 field empty, or from an agent) is plain work: no repository, registration, branch, commit or checks. A title left out is
 the brief's first line; a role left out is `writer`. Opening it is the request, so it staffs at once: Copies gives it a
 room (above), and the writer starts there with the brief as given and the person's redirections in order, told to hand
-back the result itself. Its `hand_back` text is the draft (`result` on the task's row). A session whose place names no
-repository can read and report on work with no repository (`status`, `record` without a repository); a session in a
-repository cannot reach it.
+back the result itself. Its `hand_back` text is the draft (`result` on the task's row). A writer can use
+`status` on the work it holds. A session cannot use another task's identity to report on that work.
+The person can read the task's history from the window or console. A session's `record` request
+requires a repository.
 
 Work then seats one reader in a room of its own (never the writer's, whose notes and earlier drafts stay there), read-only,
 under the role `reader`, avoiding the writer's session: Runtime
@@ -48,13 +49,14 @@ from an unclean, interrupted or incomplete run waits on the person with its reas
 the findings, which the next writer's start carries, or the reason it was not read. A done task still takes a redirect: it is
 the same request, written and read again in a new room, and its history keeps each draft handed back and the verdict on it.
 
-A redirect while the old draft is read stops that reader and restarts the writer with the change; only the verdict on the
-current claim counts, so a late verdict on the old draft passes nothing. A stop, while writing or reading, sets
-`stopped` and gives the room back; a claim takes a new room, as does a stop while a lost writer's replacement is starting.
+A redirect during a reading stops that reader and restarts the writer with the change. Only the verdict on the
+current claim counts. Stopping during writing, reading or the start of a replacement writer sets
+`stopped` and gives the room back. A later claim takes a new room.
 Runtime ends a leased session that was running when Daoris stopped, so after reopening Work starts a lost writer again in
-the same room with the same request (noted on the task), and seats a new reader for a lost reading, each at most twice; a
-further loss waits on the person with its reason. A start Work staffs itself that is refused twice for the same reason waits
-on the person with it rather than being tried at every back-off.
+the same room with the same request and seats a new reader for a lost reading, each at most twice.
+The task shows the replacement. An earlier failure stays a failure. A further loss, two identical
+refusals to start an automatic writer or an explicit refusal of a reader or its room leaves the reason
+on the task. The draft remains available.
 
 A redirect while Delivery checks a project's submission cancels that job by the stop's path: its late conclusion is folded as
 `redirected` and the writer starts again in the same checkout with the change. A landing that already happened stands, with
