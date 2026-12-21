@@ -24,7 +24,7 @@ public sealed record Lesson(string Id, string Task, string? Workspace, string Re
         if (lessons.IsEmpty) return instructions;
         var lines = lessons.Select(item => item.AsInstruction());
         var prefix = string.IsNullOrEmpty(instructions) ? "" : instructions + "\n\n";
-        return prefix + "From earlier work. Follow the current request if it changes this guidance.\n\n"
+        return prefix + "From earlier work. Weigh agent experience independently. The current request takes precedence.\n\n"
             + string.Join("\n\n", lines);
     }
 }

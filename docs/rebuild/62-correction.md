@@ -73,7 +73,10 @@ the same assignment continues in the same room. A stop still takes precedence.
 In a trial that always queued directions, the guide looked up the changed task itself
 and answered correctly twice. Preserving live receipts avoids forcing a new session
 when the driver has already confirmed delivery. A receipt establishes delivery, never
-whether the writer understood it.
+whether the writer understood it. A later direction can arrive live while the team's replies are still
+queued. Its receipt settles only that direction. Until the replies reach a turn, a close still
+yields. The duplicate check uses the same current question the lead sees on the reply. The
+board distinguishes an agent's shared experience from a quotation of the person's words.
 
 In two trials a reader looking for a signature in the second workspace tried Codex's
 built-in `list_mcp_resources`. Even with a fresh project root the driver ended the reading

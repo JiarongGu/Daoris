@@ -49,12 +49,14 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
     internal bool Plain => Repository.Length == 0;
     /// <summary>A part of plain work another role was handed: its reply goes back to the task that handed it out, unread on its own.</summary>
     internal bool Part => Plain && Parent is not null;
+    internal Note? Direction => Notes.FirstOrDefault(n => n.Action == "redirect");
+    internal string Request => Direction?.Text ?? Brief;
     /// <summary>The fact that last handed a part of this plain work out. A turn that handed parts out ends as a yield,
     /// never a result, whether the replies came before or after it.</summary>
     internal long Handed { get; init; }
     internal bool Yielding => Plain && Handed > Claim;
     public Draft? Draft { get; internal init; }
-    /// <summary>The draft a read fix sent back to its role, carried whole into the reviser's start; the person's changes it was read
+    /// <summary>The draft a read fix sent back to its role, carried whole into the reviser's start; the changes it was read
     /// under have had their one revision, whoever writes next and however often Daoris restarts.</summary>
     internal Draft? Revising { get; init; }
     internal int Revised { get; init; } = -1;
@@ -311,7 +313,7 @@ public sealed partial class Board
         var draft = task.Draft with { Reader = report.Session.Length == 0 ? null : report.Session, Ran = report.Reader, Verdict = miss is null ? verdict.Verdict : null,
             Findings = miss ?? verdict.Findings };
         var passed = miss is null && verdict.Verdict == "pass";
-        // A read fix with whole evidence goes back to a role allowed to revise, once for the person's changes it was read under.
+        // A read fix with whole evidence goes back to a role allowed to revise, once for the changes it was read under.
         // Any other outcome, or a second fix, waits for the person.
         var revise = miss is null && verdict.Verdict == "fix" && draft.Revise && !task.Paused && task.Revised != draft.Changes;
         if (revise) task = task with { Revising = draft, Revised = draft.Changes };

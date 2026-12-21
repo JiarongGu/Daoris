@@ -78,7 +78,7 @@ public sealed partial class WorkService
         bool sameWords = false, samePlace = false;
         foreach (var up in board.Lineage(parent))
         {
-            sameWords |= brief == up.Brief;
+            sameWords |= brief == up.Request;
             samePlace |= up.Role == role && up.Workspace == workspace;
         }
         if (sameWords && samePlace)
@@ -86,7 +86,7 @@ public sealed partial class WorkService
                 + "again; nothing was handed out. Answer it with what you have, or ask a narrower question.";
         foreach (var earlier in parent.Children.Select(c => board[c]))
         {
-            if (!earlier.Part || earlier.Role != role || earlier.Workspace != workspace || earlier.Brief != brief) continue;
+            if (!earlier.Part || earlier.Role != role || earlier.Workspace != workspace || earlier.Request != brief) continue;
             if (!earlier.Settled && (!earlier.Stopping || earlier.Paused))
                 return $"Task {earlier.Id} ({earlier.Title}) already has this request out with {to}; its answer comes back to you. Nothing was handed out.";
             var answer = parent.Notes.FindIndex(n => n.Action == Replied && n.Text.StartsWith($"Task {earlier.Id} (", StringComparison.Ordinal));

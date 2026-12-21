@@ -13,6 +13,7 @@ public sealed partial class WorkService
     // Only a recorded failure gives it a new key.
     sealed record Call(long Id, string Kind, string? Session = null, string? Text = null, int Notes = 0, bool Retried = false)
     {
+        internal long Original { get; } = Id;
         internal bool Replies { get; init; }
         /// <summary>A start's lessons, pinned at the fact that made the call, as its brief is: a lesson recorded later is the next start's.</summary>
         internal string? Lessons { get; init; }
@@ -49,7 +50,8 @@ public sealed partial class WorkService
 
     // A part's reply as its parent's note: which role at which place, the session that ran it, and what came back. An answer
     // written under fewer changes than its lead now has is the old request's, whenever its room came back.
-    static Note Reply(BoardItem part, BoardItem lead) => new(ServicePrefix + Member.Name, $"Task {part.Id} ({part.Notes.FirstOrDefault(n => n.Action == "redirect")?.Text ?? part.Title}): {part.Role}"
+    static Note Reply(BoardItem part, BoardItem lead) => new(ServicePrefix + Member.Name,
+        $"Task {part.Id} ({(part.Direction is { } change ? $"{change.Text} — {change.Author}" : part.Title)}): {part.Role}"
         + (part.Workspace is { } place ? $" in {place}" : "") + (part.LastSession is { } run ? $", run by {run}" : "")
         + (part is { Status: "done", Draft: { } draft } ? $", replied:\n{draft.Text}" + (draft.Changes < Board.Changes(lead) ? Earlier : "")
             : $", came back {part.Status}" + (part.Notes.FirstOrDefault(n => n.Text.Length > 0 && !Said(n)) is { } why ? $": {why.Text}" : ".")), Replied);

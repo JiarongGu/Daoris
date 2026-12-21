@@ -222,6 +222,8 @@
   "tasks.lesson.past": "已交给",
   "views.lesson.used": "已交给",
   "views.lesson.project": "项目约定 · 主笔与核对者",
+  "views.lesson.quoted": "你的原话（同事引用） · 主笔与核对者",
+  "views.lesson.shared": "同事分享的项目经验 · 主笔与核对者",
   "views.lesson.role": "角色经验 · 仅该职责的主笔",
   "views.lesson.inForce": "生效中",
   "views.lesson.replaced": "已被取代",

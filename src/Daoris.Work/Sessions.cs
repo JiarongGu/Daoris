@@ -17,9 +17,9 @@ public sealed partial class WorkService
         internal bool ReviseOnce;
         internal Retrospective? Review;
         internal long? End;
-        internal long Expected;
-        internal (int Entry, long Offer)? Input;
-        internal long Received;
+        internal long OfferedReplies;
+        // An offer keeps its identity across retries. Each receipt settles only its own entry.
+        internal readonly Dictionary<long, int?> Pending = [];
     }
 
     readonly Dictionary<string, Family> families = [];
@@ -41,7 +41,11 @@ public sealed partial class WorkService
         if (transition && task.Version != version) return;
         dispatch[task.Id] = change.Kind == Opened ? new() : dispatch[task.Id].After(task, change, version, board);
         if (change.Kind == Offered && task.Plain && change.Body == task.Holder && change.Text is not null)
-            Root(change.Body).Expected = version;
+        {
+            var holder = Root(change.Body);
+            holder.Pending.Add(version, null);
+            if (change.Re is { } batch) holder.OfferedReplies = batch;
+        }
         if (change.Kind == Claimed)
         {
             // Replay can span several writers before recovery settles the last one.
@@ -76,11 +80,17 @@ public sealed partial class WorkService
             // A live steer has a receipt. Queued directions and batches of replies start a turn on that entry.
             if (fact is SessionFact.Entered { Entry: { Kind: Entry.Message, OperationId: { } key } input }
                 && family.Task is { } id && input.From == Runtime.Protocol.RuntimeProtocol.ServicePrefix + Member.Name
-                && dispatch[id].Owed.Find(c => c.Key == key) is { Kind: Runtime.Protocol.RuntimeProtocol.Say } offer)
-                family.Input = (input.N, offer.Id);
-            if (family.Input is { } sent && (fact is SessionFact.TurnStarted turn && turn.Input == sent.Entry
-                || fact is SessionFact.Taken live && live.Entry == sent.Entry))
-                family.Received = sent.Offer;
+                && dispatch[id].Owed.Find(c => c.Key == key) is { } offer && family.Pending.ContainsKey(offer.Original))
+                family.Pending[offer.Original] = input.N;
+            int? received = fact switch
+            {
+                SessionFact.TurnStarted turn => turn.Input,
+                SessionFact.Taken live => live.Entry,
+                _ => null,
+            };
+            if (received is not null)
+                foreach (var (sent, entry) in family.Pending)
+                    if (entry == received) family.Pending.Remove(sent);
             if (family.End is not null || fact is not (SessionFact.Closed or SessionFact.Became { State: SessionState.Stopped })) return null;
             family.Close = fact as SessionFact.Closed;
             if (family.Review is { } review && fact is SessionFact.Closed { Failed: null } closed)
@@ -115,7 +125,7 @@ public sealed partial class WorkService
                 if (task.Status == "abandoned") await RecordAsync(new(Returning, id) { Body = task.Status });
                 else if (task.Stopping) await RecordAsync(new(Released, id));
                 // Reuse the room when a turn closed before reading a change or the last batch of replies.
-                else if (family.Received < family.Expected || task.Yielding && (family.Received < task.Handed || !task.WaitingFor.IsEmpty))
+                else if (family.Pending.Count != 0 || task.Yielding && family.OfferedReplies != task.Handed)
                     await CommitAsync(task is { WaitingFor.IsEmpty: true, Paused: false }
                         ? [new(Released, id), new(Staffing, id) { Re = task.Claim, Text = "woken" }] : [new(Released, id)]);
                 else if (family.Close is not { Failed: null } closed)

@@ -222,6 +222,8 @@
   "tasks.lesson.past": "Already given to",
   "views.lesson.used": "Given to",
   "views.lesson.project": "Project guidance · writers and readers",
+  "views.lesson.quoted": "Person’s words quoted by an agent · writers and readers",
+  "views.lesson.shared": "Shared agent experience · writers and readers",
   "views.lesson.role": "Role practice · writers in this role",
   "views.lesson.inForce": "In force",
   "views.lesson.replaced": "Replaced",

@@ -253,7 +253,8 @@ Changing the lead's request instead affects every part. A stop of a lead that
 yielded, still waiting or woken while paused, ends it at once and gives its room back.
 
 A hand-off moves the work on, or the split is refused (`unmoved`), opening nothing, and the refusal says what to do
-instead. A request is its words as written to a role at a workspace. The same request twice in one
+instead. A request is its current words to a role at a workspace. After a redirect this is the
+latest direction. The same request twice in one
 list also refuses the whole list. Nothing judges two wordings alike. A part cannot
 hand the words it was given, or the words of any task up its chain, to a role at a place up that chain: it would only
 come round again. It answers with what it has or asks that role something else; the same words can go to a role

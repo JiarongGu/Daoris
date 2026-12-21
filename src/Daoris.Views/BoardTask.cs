@@ -76,7 +76,7 @@ public sealed record BoardPage(IReadOnlyList<BoardEvent> Entries, string Start, 
 /// <summary>Who read a result and what actually ran for them; a fall-back means no other maker was ready.</summary>
 public sealed record BoardReader(string Session, string? Provider, string? Model, string? Effort, string? Family, bool Fallback);
 
-/// <summary>Plain work's result as it came back: the text, its writer, how many of the person's changes it answered, and its reading.
+/// <summary>Plain work's result as it came back, its writer, the number of changes it answered and its reading.
 /// Sessions are bare ids, as a check's reader is; the window makes the link.</summary>
 public sealed record BoardResult(string Text, string Writer, int Changes, BoardReader? Reader, Words? Verdict, string? Findings)
 {
@@ -113,7 +113,10 @@ public sealed record BoardLesson(string Id, Words Audience, string? Role, string
         {
             var next = after.GetValueOrDefault(l.Id);
             var state = l.Withdrawn ? "withdrawal" : next is null ? "inForce" : next.Withdrawn ? "withdrawn" : "replaced";
-            return new BoardLesson(l.Id, new(l.Role is null ? "views.lesson.project" : "views.lesson.role"), l.Role, $"task/{l.Task}",
+            var audience = l.Role is not null ? "role"
+                : l.Withdrawn || l.Author == Runtime.Protocol.RuntimeProtocol.Person ? "project"
+                : l.PersonSaid ? "quoted" : "shared";
+            return new BoardLesson(l.Id, new($"views.lesson.{audience}"), l.Role, $"task/{l.Task}",
                 Words.Author(Entry.Message, l.Author, l.Seat), l.Text, l.Why, l.At, new($"views.lesson.{state}"), l.Replaces, next?.Id,
                 used.GetValueOrDefault(l.Id) ?? []);
         })];
