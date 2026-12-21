@@ -17,6 +17,9 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
   Stopping the request stops its parts too; pausing it holds the lead until you resume. The final result is read once by another agent with those
   replies in view. A change of direction stops the parts still out without counting as another
   of your decisions, and a late reply from one does not answer the changed request.
+  On the board each part shows the workspace and role that answered it and links to its writer's
+  session and to the request its reply goes back to. A part is never shown as being read on its own:
+  only the request's whole result says another agent is reading it, and not while it is paused.
 - Ask for work in your own words. **New task** accepts a request and the material it refers to.
   A writer returns a draft and a different agent checks it in a separate folder. Neither needs
   a repository. The result shows both sessions, the reported models and effort, and the findings.
