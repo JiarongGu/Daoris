@@ -370,6 +370,31 @@ public sealed class DeliveryTests : IAsyncLifetime
 
     async Task SettlePreparation() => await Answer(await BeforeFinish(CopiesService.Settled), new { });
 
+    [Theory]
+    [InlineData(true, "landed")]
+    [InlineData(false, "readyToLand")]
+    public async Task A_local_publication_keeps_the_checked_commit_when_only_the_destination_needs_attention(bool landed, string outcome)
+    {
+        const string local = """{"delivery":{"land":"git:local"}}""";
+        files.CreateFolder(FilePath.Parse("/work"));
+        var calls = new List<ProgramIo>();
+        programs.Register("git", (io, _) => { calls.Add(io); return Task.FromResult(landed ? 0 : 1); });
+        await Submit(11);
+        await Pin(local);
+        await Prepared();
+        await Pin(local);
+        var prove = await Take(CopiesService.Landed);
+        var command = Assert.Single(calls);
+        Assert.Equal("/work", command.WorkingFolder.Text);
+        Assert.Equal(["push", "--no-recurse-submodules", "--receive-pack=git -c receive.denyCurrentBranch=updateInstead receive-pack",
+            "--force-with-lease=refs/heads/release:line-tip", ".", "abc:refs/heads/release"], command.Arguments);
+        await Answer(prove, new { state = landed ? "landed" : "notLanded", head = landed ? "abc" : "line-tip",
+            commit = "abc", tree = "tree", paths = Array.Empty<string>(), proof = landed ? "ancestry" : null });
+        var result = await Fact();
+        Assert.Equal(outcome, result.Body);
+        if (!landed) Assert.Contains("git exited 1", result.Text);
+    }
+
     async Task<Read> BeforeFinish(string kind)
     {
         var settled = Take(kind);

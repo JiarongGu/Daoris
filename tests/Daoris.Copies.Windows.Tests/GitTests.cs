@@ -21,6 +21,100 @@ public sealed class GitTests
         }
     }
 
+    [Fact]
+    public async Task A_new_project_repository_is_made_once_and_found_again_without_taking_what_it_did_not_write()
+    {
+        using var scratch = new Scratch("init ");
+        var root = new WindowsPaths().FromSystem(scratch.Path);
+        var system = new SystemProcesses();
+        var files = new SystemFiles();
+        var span = TimeSpan.FromMinutes(2);
+        using var bound = new CancellationTokenSource(span);
+        var ct = bound.Token;
+        var by = TimeProvider.System.GetUtcNow() + span;
+        var fixture = new GitFixture(system, ct, "-c", "user.name=Test", "-c", "user.email=test@example.invalid");
+        var Git = fixture.Run;
+        const string declaration = """{"checks":[]}""";
+        try
+        {
+            using var store = new SqliteStore(":memory:");
+            var clock = TimeProvider.System;
+            await using var kernel = Microkernel.Open(store, clock, new([Attrs.None, Attrs.None, Attrs.None],
+                [new(0, Effect.Allow, new("*", []))]), TimeSpan.FromMilliseconds(100), span);
+            var hal = await HalService.OpenAsync(kernel.Attach(kernel.Members[0]), files, system, null, 2, span, clock, ct);
+            var running = hal.RunAsync();
+            var handle = kernel.Attach(kernel.Members[1]);
+            var serving = (await CopiesService.OpenAsync(handle, root.Text, 1 << 20, span, clock, ct, fixture.Handed)).RunAsync();
+            try
+            {
+                var client = new CopyClient(kernel.Attach(kernel.Members[2]));
+                var folder = await client.InitAsync("club-site", declaration, by, ct);
+                var repo = FilePath.Parse(folder);
+                Assert.Equal(root / "projects" / "club-site", repo);
+                var first = await Git(repo, "rev-parse", "main");
+                Assert.Equal("daoris.json", await Git(repo, "ls-tree", "-r", "--name-only", "main"));
+                Assert.Equal(declaration, await Git(repo, "show", "main:daoris.json"));
+                Assert.Empty(await Git(repo, "status", "--porcelain", "--untracked-files=all"));
+                Assert.Empty(await Git(repo, "remote"));
+
+                var held = await client.TakeAsync(new(folder, "notice", "main"), "notice", by, ct);
+                Assert.Equal(first, held.Commit);
+                await client.ReturnAsync(held.Id, by, ct);
+
+                // Later work changes even the declaration. A restarted Copies finds the same repository and keeps it.
+                await File.WriteAllTextAsync($"{repo}/daoris.json", """{"checks":["later"]}""", ct);
+                await File.WriteAllTextAsync($"{repo}/page.md", "later", ct);
+                await Git(repo, "add", ".");
+                await Git(repo, "commit", "-m", "later");
+                var later = await Git(repo, "rev-parse", "main");
+                await handle.DisposeAsync();
+                await serving.WaitAsync(ct);
+                handle = kernel.Attach(kernel.Members[1]);
+                serving = (await CopiesService.OpenAsync(handle, root.Text, 1 << 20, span, clock, ct, fixture.Handed)).RunAsync();
+                Assert.Equal(folder, await client.InitAsync("club-site", declaration, by, ct));
+                Assert.Equal(later, await Git(repo, "rev-parse", "main"));
+                Assert.Equal("later", await File.ReadAllTextAsync($"{repo}/page.md", ct));
+                await Assert.ThrowsAsync<CopyRefusedException>(() => client.InitAsync("club-site", """{"other":1}""", by, ct));
+                Assert.Equal(later, await Git(repo, "rev-parse", "main"));
+
+                // A first creation interrupted before its commit continues; anything else already there is refused untouched.
+                var half = root / "projects" / "half";
+                await files.CreateFolderAsync(half);
+                await Git(half, "init", "-b", "main");
+                await File.WriteAllTextAsync($"{half}/daoris.json", declaration, ct);
+                using (File.Create($"{half}/.git/index.lock", 1, FileOptions.DeleteOnClose))
+                {
+                    await Assert.ThrowsAsync<CopyRefusedException>(() => client.InitAsync("half", declaration, by, ct));
+                    Assert.Empty(await Git(half, "for-each-ref"));
+                }
+                await client.InitAsync("half", declaration, by, ct);
+                Assert.Equal(declaration, await Git(half, "show", "main:daoris.json"));
+                Assert.Single((await Git(half, "rev-list", "main")).Split('\n'));
+
+                var other = root / "projects" / "other";
+                await files.CreateFolderAsync(other);
+                await File.WriteAllTextAsync($"{other}/notes.txt", "mine", ct);
+                await Assert.ThrowsAsync<CopyRefusedException>(() => client.InitAsync("other", declaration, by, ct));
+                await File.WriteAllTextAsync($"{half}/stray.txt", "mine", ct);
+                await Git(half, "update-ref", "-d", "refs/heads/main");
+                await Assert.ThrowsAsync<CopyRefusedException>(() => client.InitAsync("half", declaration, by, ct));
+                Assert.False(Directory.Exists($"{other}/.git"));
+                Assert.Equal(["notes.txt"], Directory.GetFileSystemEntries(other.Text).Select(Path.GetFileName));
+                Assert.Empty(await Git(half, "for-each-ref"));
+                await Assert.ThrowsAsync<CopyRefusedException>(() => client.InitAsync("../escape", declaration, by, ct));
+                Assert.Equal(0, (await client.UsageAsync(by, ct)).Bytes);
+            }
+            finally
+            {
+                await handle.DisposeAsync();
+                await serving.WaitAsync(span);
+                await kernel.DisposeAsync();
+                await running.WaitAsync(span);
+            }
+        }
+        finally { await files.DeleteAsync(root, true).AsTask().WaitAsync(span); }
+    }
+
     [Theory]
     [InlineData("save")]
     [InlineData("relative")]

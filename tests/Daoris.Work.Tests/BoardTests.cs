@@ -2505,6 +2505,8 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Contains(Words, again);
         Assert.Contains(findings, again);
         Assert.Contains(First, again);
+        Assert.Contains("The next reader sees neither this draft nor these findings", again);
+        Assert.Contains("review history", again);
         var verdicts = await Ask("record", new { task, kind = "verdicts" });
         Assert.Equal("revise", Assert.Single(verdicts.GetProperty("entries").EnumerateArray()).GetProperty("delivery").GetString());
         // Another attempt or a restart of the reviser cannot give it a second revision of the same request.
@@ -3437,6 +3439,59 @@ public sealed class BoardTests : IAsyncLifetime
         Body = JsonSerializer.Serialize(new { repositories = new[] { new Repository("lib", "/work", "line", null),
             new Repository("site", "/work/site", "main", "web") } }, Wire),
     });
+
+    [Fact]
+    public async Task A_workspace_assignment_reuses_a_site_or_creates_and_registers_a_new_one_before_checkout()
+    {
+        await config.DeclareAndJoinAsync("config", [ConfigurationService.Write], 1, FakeClock.Lease, until: until);
+        await RegisterSite();
+        var task = await OpenWork();
+        await Begin(await Room(), "lead");
+        await using var lead = await Lead("lead", Daoris.Configuration.Delegate.ProjectsTarget("web", "builder")!);
+        object Part(string repository, bool create = false) =>
+            new { title = "改页", brief = Page, role = "builder", workspace = "web", repository, create };
+        var missing = await Ask("split", new { task, children = new[] { Part("sight") } }, from: lead, refused: true);
+        Assert.Contains("site", missing.GetString());
+        // A workspace override cannot bring lib into web. Neither part of the refused batch starts.
+        await Ask("split", new { task, children = new[] { Part("other-site", true), Part("lib", true) } }, from: lead, refused: true);
+
+        await Ask("split", new { task, children = new[] { Site } }, from: lead);
+        await SiteBuilder("listed", "existing");
+        var unnamed = new { title = "新页", brief = Page, role = "builder", workspace = "web", create = true };
+        var why = await Ask("split", new { task, children = new[] { unnamed } }, from: lead, refused: true);
+        Assert.Contains("repository", why.GetString());
+
+        var made = Id((await Ask("split", new { task, children = new[] { Part("notes", true) } }, from: lead))[0]);
+        var init = await Take(copies, CopiesService.Init);
+        Assert.Equal("notes", init.Message.Message.Subject);
+        var declaration = JsonElement.Parse(init.Message.Message.Body);
+        Assert.Equal("reader", declaration.GetProperty("checks")[0].GetProperty("role").GetString());
+        Assert.Equal("git:local", declaration.GetProperty("delivery").GetProperty("land").GetString());
+        await Detach();
+        clock.Now += TimeSpan.FromMilliseconds(50);
+        await StartWork(bus.Attach(work.Consumer));
+        const string folder = "/agent-home/projects/notes";
+        await Answer(copies, init, new(CopiesService.Done, "notes") { Text = folder });
+        var write = await Take(config, ConfigurationService.Write);
+        var m = write.Message.Message;
+        Assert.Equal(("repositories/notes", ""), ((m.Attrs["scope"] as Value.Text)?.V, (m.Attrs["replaces"] as Value.Text)?.V));
+        var registration = JsonElement.Parse(m.Body);
+        await Detach();
+        clock.Now += TimeSpan.FromMilliseconds(50);
+        await StartWork(bus.Attach(work.Consumer));
+        Assert.Equal((folder, "web"), (registration.GetProperty("repositoryFolder").GetString(), registration.GetProperty("workspace").GetString()));
+        await Answer(config, write, new(ConfigurationService.Written, m.Subject) { Body = """{"inForce":false}""", Text = "Reload failed" });
+        await Retry();
+        var retry = await Take(config, ConfigurationService.Write);
+        await config.SendAdmittedAsync(new(ConfigurationService.Changed, "settings")
+        {
+            Body = JsonSerializer.Serialize(new { repositories = new[] { new Repository("notes", folder, "main", "web") } }, Wire),
+        });
+        await Answer(config, retry, new(ConfigurationService.Refused, m.Subject) { Text = "The file is already there" });
+        var take = JsonSerializer.Deserialize<CopyRequest>((await Take(copies, CopiesService.Take)).Message.Message.Body, Wire)!;
+        Assert.Equal((folder, "main"), (take.Repository, take.Branch));
+        Assert.Equal("notes", (await Ask("status", new { task = made })).GetProperty("repository").GetString());
+    }
 
     // The site's part starts at once in a checkout of the site's registration, as its builder, with the words it was handed.
     async Task<string> SiteBuilder(string lease, string session)

@@ -232,6 +232,37 @@ public sealed class SettingsTests
         Assert.Null(Given.Of(1, Profile.Resolve([machine, camp], new("camp"), "events"), "r").ConsumerAttrs("agent", "s", new("camp"))["delegates"]);
     }
 
+    // The contact exists before the first project and later lists only its workspace's publications.
+    [Fact]
+    public void A_delegate_for_a_workspace_s_projects_lists_its_registered_repositories_and_carries_one_target()
+    {
+        var machine = SettingsFile.Read(Host.Wiring.Core, Text(
+            """ "roles": { "writer": { "delegates": [ { "role": "editor", "workspace": "library", "projects": true }, { "role": "events", "workspace": "camp" } ] } } """),
+            Scope.Machine);
+        var library = SettingsFile.Read(Host.Wiring.Core, Text(
+            """ "roles": { "editor": { "description": "Starts new publications.", "instructions": "Private brief." } } """), Scope.Workspace("library"));
+        var first = Profile.Resolve([machine, library], new(), "writer").Instructions;
+        Assert.Contains("Starts new publications.", first);
+        Assert.DoesNotContain("Private brief.", first);
+        var shelf = SettingsFile.Read(Host.Wiring.Core, Text(""" "repositoryFolder": "D:/shelf", "workspace": "library", "roles": { "editor": { "description": "Edits the shelf." } } """),
+            Scope.Repository("shelf"));
+        var other = SettingsFile.Read(Host.Wiring.Core, Text(""" "repositoryFolder": "D:/other", "workspace": "camp" """), Scope.Repository("other"));
+        var profile = Profile.Resolve([machine, shelf, other], new(), "writer");
+        Assert.Contains("editor in library on any repository registered there", profile.Instructions);
+        Assert.Contains("shelf: Edits the shelf.", profile.Instructions);
+        Assert.DoesNotContain("other", profile.Instructions);
+        Assert.Contains("\"create\": true", profile.Instructions);
+        var attrs = Given.Of(1, profile, "revision").ConsumerAttrs("agent", "s", new());
+        Assert.Equal([Delegate.ProjectsTarget("library", "editor")!, "camp/events"], ((Daoris.Kernel.Value.Texts)attrs["delegates"]!).V.ToArray());
+        Assert.NotEqual(Delegate.ProjectsTarget("library", "editor"), Delegate.Target("library", "editor", "shelf"));
+        foreach (var wrong in new[] { """{ "role": "editor", "projects": true }""", """{ "role": "editor", "workspace": "library", "repository": "shelf", "projects": true }""" })
+        {
+            var refused = Assert.Throws<FormatException>(() => SettingsFile.Read(Host.Wiring.Core, Text(
+                $$""" "roles": { "writer": { "delegates": [ {{wrong}} ] } } """), Scope.Machine));
+            Assert.Contains("roles.writer.delegates[0]", refused.Message);
+        }
+    }
+
     // A delegate's target is one text only because a workspace's name never holds `/`: the first `/` parts the workspace from the role,
     // whatever the role holds, and a `\` before it marks a repository's name. So a setting naming no workspace's or repository's name is refused
     // where it is read, and a part's target that names none has no text to be compared with, so it can never stand for a target the setting allowed.
