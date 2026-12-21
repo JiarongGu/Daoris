@@ -55,6 +55,8 @@ public sealed record GeneralSettings(string Language = "system", string Theme = 
 
 public enum LimitStep { Account, Agent, Wait, Stop }
 
+public sealed record Delegate(string Role, string? Workspace = null);
+
 public sealed record CompactionSettings(int? Threshold = null, int? Retain = null, Cast? Cast = null);
 
 /// <summary>The defaults or a role's block, holding only the keys it sets; a variable of `env` set `false` is null, and a queue is served `true` or not
@@ -64,6 +66,10 @@ public sealed record Block(Harness? Harness, ImmutableSortedDictionary<string, D
     int? AskSeconds, string? Instructions)
 {
     public bool Automatic { get; init; }
+    /// <summary>The role's duty as others may read it, apart from its own instructions.</summary>
+    public string? Description { get; init; }
+    /// <summary>The roles this one may hand parts of its work to, each at its workspace (the delegator's own when left out).</summary>
+    public ImmutableArray<Delegate>? Delegates { get; init; }
     public bool ClearModel { get; init; }
     public bool ClearEffort { get; init; }
 }
@@ -293,7 +299,7 @@ public sealed partial record SettingsFile(Scope Scope, bool Grants, Block Defaul
 
         Block Block(JsonElement e, string at)
         {
-            var keys = Fields(e, at, grants ? ["doors"] : ["harness", "doors", "askSeconds", "env", "cast", "compaction", "queues", "onLimit", "instructions"]);
+            var keys = Fields(e, at, grants ? ["doors"] : ["harness", "doors", "askSeconds", "env", "cast", "compaction", "queues", "onLimit", "instructions", "description", "delegates"]);
             var cast = Fields(keys.GetValueOrDefault("cast"), $"{at}.cast", [.. CastKeys, "next"]);
             bool Clear(string key) => cast.GetValueOrDefault(key).ValueKind == JsonValueKind.False && cast.Remove(key);
             var automatic = Clear("account");
@@ -311,7 +317,15 @@ public sealed partial record SettingsFile(Scope Scope, bool Grants, Block Defaul
                 cast.TryGetValue("next", out var next) ? List(next, $"{at}.cast.next", (v, path) => WholeCast(v, path, CastKeys)) : null,
                 Positive(keys, at, "askSeconds", (int)Kernel.Core.AskWait.TotalSeconds),
                 keys.TryGetValue("instructions", out var words) ? Text(words, Join(at, "instructions"), "a text") : null)
-                { Automatic = automatic, ClearModel = clearModel, ClearEffort = clearEffort };
+                { Automatic = automatic, ClearModel = clearModel, ClearEffort = clearEffort,
+                    Description = keys.TryGetValue("description", out var duty) ? Text(duty, Join(at, "description"), "a text") : null,
+                    Delegates = keys.TryGetValue("delegates", out var team) ? List(team, Join(at, "delegates"), (v, path) =>
+                    {
+                        var named = Fields(v, path, ["role", "workspace"]);
+                        string? Named(string key) => named.TryGetValue(key, out var n) ? Text(n, $"{path}.{key}", "a nonempty text") is { Length: > 0 } t ? t
+                            : throw Refused($"{path}.{key} is empty", "a nonempty text") : null;
+                        return new Delegate(Named("role") ?? throw Refused($"{path}.role is missing", "a text"), Named("workspace"));
+                    }) : null };
         }
 
         ImmutableArray<LimitStep> OnLimit(JsonElement e, string at)

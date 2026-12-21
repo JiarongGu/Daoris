@@ -122,6 +122,9 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
     public const int DefaultAskSeconds = 300;
     public int AskSeconds { get; init; } = DefaultAskSeconds;
     public string? Instructions { get; init; }
+    public string? Description { get; init; }
+    /// <summary>Whom the role may hand work to, each at a named workspace or none (the empty name).</summary>
+    public ImmutableArray<Delegate> Delegates { get; init; } = [];
 
     /// <summary>Over what the gate reads, including the wait on each asking rule.</summary>
     public string ProfileHash => Hashes.Over(new
@@ -162,7 +165,8 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
         var earlier = new Dictionary<string, Declaration>();
         var compact = new CompactionSettings();
         var askSeconds = DefaultAskSeconds;
-        string? instructions = null;
+        string? instructions = null, description = null;
+        ImmutableArray<Delegate> delegates = [];
         var onLimit = DefaultOnLimit;
         ImmutableArray<Cast> next = [];
         foreach (var file in chain)
@@ -186,6 +190,8 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
             }
             if (block.Harness is { } h) { harness = h; Set("harness"); }
             if (block.Instructions is { } words) { instructions = words; Set("instructions"); }
+            if (block.Description is { } duty) { description = duty; Set("description"); }
+            if (block.Delegates is { } team) { delegates = [.. team.Select(d => d with { Workspace = d.Workspace ?? place.Workspace ?? "" })]; Set("delegates"); }
             if (block.AskSeconds is { } seconds) { askSeconds = seconds; Set("askSeconds"); }
             foreach (var (door, setting) in block.Doors)
             {
@@ -242,7 +248,8 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
         var queues = served.Where(queued.ContainsKey).ToImmutableSortedDictionary(q => q, q => queued[q], StringComparer.Ordinal);
         var profile = new Profile(harness, doors, env.ToImmutableSortedDictionary(StringComparer.Ordinal), cast, queues,
             origins.ToImmutableSortedDictionary(StringComparer.Ordinal), compact == new CompactionSettings() ? null : compact, onLimit, next,
-            live?.Given.Pinned ?? cast.Account is not null) { AskSeconds = askSeconds, Instructions = instructions };
+            live?.Given.Pinned ?? cast.Account is not null)
+            { AskSeconds = askSeconds, Instructions = Team(files, instructions, delegates), Description = description, Delegates = delegates };
         if (chain.Select(f => f.Refusal).OfType<string>().FirstOrDefault() is { } reason) return profile with { Refusal = reason };
         if (live is null) return profile.ChooseAccount(new(chain), except, load, history);
 
@@ -308,6 +315,21 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
         return [.. place.Scopes().Where(scope => Resolve([.. files.Where(f => f.Scope != scope || !f.Grants),
             SettingsFile.Read(services, SettingsFile.Granted(files, scope, role, approved), scope, grants: true)], place, role).Doors is var resolved
             && doors.All(door => resolved[door].Cell == Cell.Allow))];
+    }
+
+    // A delegator reads each delegate's description where it works, never the delegate's instructions.
+    static string? Team(IEnumerable<SettingsFile> files, string? instructions, ImmutableArray<Delegate> delegates)
+    {
+        if (delegates.IsEmpty) return instructions;
+        var lines = delegates.Select(d =>
+        {
+            var duty = new Place(d.Workspace is { Length: > 0 } w ? w : null).Chain(files)
+                .SelectMany(f => Blocks(f, d.Role)).Select(b => b.Block.Description).LastOrDefault(t => t is not null);
+            return $"- {d.Role}" + (d.Workspace is { Length: > 0 } place ? $" in {place}" : "") + $": {duty ?? "(no description)"}";
+        });
+        return (string.IsNullOrEmpty(instructions) ? "" : instructions + "\n\n")
+            + "You may hand parts of the work to these roles with split, naming each one's role and workspace; each works from its own setting:\n"
+            + string.Join("\n", lines);
     }
 
     static IEnumerable<(SettingsFile File, string At, Block Block)> Blocks(SettingsFile file, string? role)

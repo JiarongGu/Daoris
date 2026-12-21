@@ -40,6 +40,8 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
     public string DisplayState => Paused ? "paused" : Status;
     /// <summary>Work with no repository: no registration, copy history or checks, only a room, a writer and a reader.</summary>
     internal bool Plain => Repository.Length == 0;
+    /// <summary>A part of plain work another role was handed: its reply goes back to the task that handed it out, unread on its own.</summary>
+    internal bool Part => Plain && Parent is not null;
     public Draft? Draft { get; internal init; }
     // A person can refer to the wording of the last result even after the next writer has started.
     internal string? LastApproved { get; init; }
@@ -265,7 +267,7 @@ public sealed partial class Board
         var next = After(change, version);
         // A single Resume or redirect can fund several starts. Delivery keys its jobs
         // by claim alone, so each writer needs its own staffing fact's sequence.
-        if (change is { Kind: Staffing, Text: "open" or "resume" or "redirect" }) next = next with { Claim = version };
+        if (change is { Kind: Staffing, Text: "open" or "resume" or "redirect" or "woken" }) next = next with { Claim = version };
         var prior = Find(change.Subject);
         if (ReferenceEquals(next, prior)) return next;
         if (prior is null || prior.WaitingFor != next.WaitingFor || prior.Settled != next.Settled)

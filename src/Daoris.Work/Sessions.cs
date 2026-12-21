@@ -99,20 +99,23 @@ public sealed partial class WorkService
             {
                 if (task.Status == "abandoned") await RecordAsync(new(Returning, id) { Body = task.Status });
                 else if (task.Stopping) await RecordAsync(new(Released, id));
+                // Plain work that handed out parts ends its turn while they are out; the last to come back starts it again.
+                else if (task.Plain && !task.WaitingFor.IsEmpty) await RecordAsync(new(Released, id));
                 else if (family.Close is not { Failed: null } closed)
                 {
                     if (task.Plain && Lost(family) && task.Notes.Count(n => n.Text == LostWriter) < LostWriters)
                         await CommitAsync([new(Noted, id) { Body = JsonSerializer.Serialize(new Note("service:work", LostWriter), Wire) },
                             new(Staffing, id) { Re = task.Claim, Text = "resume" }]);
-                    else await RecordAsync(new(Released, id)
+                    else await CommitAsync([new(Released, id)
                     {
                         Text = task.Plain ? family.Close?.Failed ?? "The agent stopped before returning a result." : Unsubmitted,
-                    });
+                    }, .. Abandoned(task)]);
                 }
                 else if (Unready(task, family) is { } why) await RecordAsync(new(Released, id) { Text = why });
-                else if (task.Plain) await RecordAsync(string.IsNullOrWhiteSpace(closed.Result)
-                    ? new(Released, id) { Text = "The writer called hand_back without a result, so nothing was read. Staff it again." }
-                    : CheckingTask(task, family.Root) with { Text = closed.Result });
+                else if (task.Plain && string.IsNullOrWhiteSpace(closed.Result)) await CommitAsync(
+                    [new(Released, id) { Text = "The writer called hand_back without a result, so nothing was read. Staff it again." }, .. Abandoned(task)]);
+                // A part's reply goes straight back to the task that handed it out; the whole result is read once, there.
+                else if (task.Plain) await CommitAsync([CheckingTask(task, family.Root) with { Text = closed.Result }, .. Answered(task)]);
                 else if (task.Retrospective is null) await RecordAsync(CheckingTask(WithDependencies(task), family.Root));
                 else await HandOffAsync(task, family.Review!.Proposal!);
                 task = board.Find(id)!;
@@ -137,11 +140,15 @@ public sealed partial class WorkService
         }
         // A stopped plain task gives its room back; a resume takes a new one.
         else if (task is { Plain: true, Delivery: "stopped", Status: "ready" } && dispatch[id].Copy is not null)
-            await RecordAsync(new(Returning, id) { Body = "ready" });
+            await RecordAsync(new(Returning, id) { Body = task.Part ? "abandoned" : "ready" });
         // The watch dispatches a new proof or return. If it passed while
         // helpers were writing, the last helper's close releases it here.
         else if (family?.Deferred is { } attempt) await DispatchAsync(id, attempt);
     }
+
+    // A part that cannot answer is not left for the person to restart: it comes back to the task that handed it out.
+    static Message[] Abandoned(BoardItem task) => task.Part ? [new(Returning, task.Id) { Body = "abandoned" }] : [];
+    static Message[] Answered(BoardItem task) => task.Part ? [new(Returning, task.Id) { Body = "done" }] : [];
 
     // Runtime ends a leased session that was running when Daoris stopped. Plain work starts its writer again in the same
     // room with the same words, a bounded number of times; each restart is on the task, and a further loss waits for the person.

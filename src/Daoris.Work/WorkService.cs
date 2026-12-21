@@ -65,7 +65,7 @@ public sealed partial class WorkService
         else if (Board.Watched.Contains(message.Kind) || DispatchFacts.Contains(message.Kind))
         {
             Fold(message, read.Message.Seq);
-            if (message.Kind == Checking && board[message.Subject] is { Plain: true } plain) Seat(plain, replay);
+            if (message.Kind == Checking && board[message.Subject] is { Plain: true, Part: false } plain) Seat(plain, replay);
             if (replay) Track(message, read.Message.From);
             else if (message.Kind is DeliveryService.Finished or DeliveryService.ReadBack) inbox.Enqueue((read, message.Subject));
             else if (message.Kind is Staffing or Copied or Offered or Returning or Checking) inbox.Enqueue((read, null));
@@ -220,7 +220,7 @@ public sealed partial class WorkService
             {
                 case "split" or "wait" when session is not null && (task.Holder is null || task.Holder != own?.Root):
                     throw new Refusal("Use your own live claim.");
-                case "split" when task.Editable:
+                case "split" when task.Editable || task is { Plain: true, Paused: false, Status: "waiting", Holder: not null }:
                     await SplitAsync(read, task, input);
                     return;
                 case "wait" when task.Editable:

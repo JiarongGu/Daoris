@@ -31,6 +31,7 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
     public ImmutableArray<LimitStep> OnLimit { get; init; } = Profile.DefaultOnLimit;
     public ImmutableArray<Cast> Next { get; init; } = [];
     public string? Instructions { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore] public ImmutableArray<Delegate> Delegates { get; init; } = [];
     public string GivenHash => Hashes.Given(this);
     public ImmutableSortedDictionary<string, Origin>? Origins { get; init; }
     public ImmutableSortedDictionary<string, string>? Files { get; init; }
@@ -95,6 +96,7 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
         var attrs = Attrs.None.With("kind", kind).With("session", session).With("place", Value.List(place.Names));
         if (Cast.Provider is { } provider) attrs = attrs.With("provider", provider);
         if (Cast.Account is { } account) attrs = attrs.With("account", account);
+        if (!Delegates.IsDefaultOrEmpty) attrs = attrs.With("delegates", Value.List([.. Delegates.Select(d => $"{d.Workspace}/{d.Role}")]));
         return attrs;
     }
 
@@ -129,7 +131,7 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
     internal static Given Of(long? consumer, Profile profile, string revision) =>
         new(consumer, profile.Harness, profile.Doors, profile.Env, profile.Cast, profile.Queues, profile.ProfileHash, revision, profile.Compaction)
             { Pinned = profile.Pinned, AccountId = profile.AccountId, Refusal = profile.Refusal, OnLimit = profile.OnLimit, Next = profile.Next,
-                AskSeconds = profile.AskSeconds, Instructions = profile.Instructions };
+                AskSeconds = profile.AskSeconds, Instructions = profile.Instructions, Delegates = profile.Delegates };
 }
 
 /// <summary>An attempt prepared: its role and place, which a reload resolves it from again; its consumer's attributes, which name its profile; whether that

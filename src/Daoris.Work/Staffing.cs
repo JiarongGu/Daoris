@@ -24,6 +24,9 @@ public sealed partial class WorkService
         + "Another agent, of another maker when one is ready, reads it against the request before it reaches the person. "
         + "Send nothing outside this room.";
 
+    public const string PartSubmission = "When your answer is ready, call hand_back with the answer itself as its text, and say what it rests on. "
+        + "It goes back to whoever handed you this part. Send nothing outside this room.";
+
     void BeginClaim(string id, Read read)
     {
         var claim = claims[id] = new(read);
@@ -53,7 +56,7 @@ public sealed partial class WorkService
         var copy = dispatch[task.Id].Copy!;
         var attrs = Attrs.None.With("role", task.Role).With("folder", copy.Path).With("lease", copy.Id);
         if (task.Workspace is not null) attrs = attrs.With("workspace", task.Workspace);
-        if (task.Plain) return new(Start, task.Id) { Re = task.Claim, Body = call.Text + "\n\n" + PlainSubmission, Attrs = attrs };
+        if (task.Plain) return new(Start, task.Id) { Re = task.Claim, Body = call.Text + "\n\n" + (task.Part ? PartSubmission : PlainSubmission), Attrs = attrs };
         attrs = attrs.With("repository", task.Repository);
         if (task.Retrospective is not null)
             attrs = attrs.With("readOnly", "true").With("readerDoors", Value.List([Records.RecordService.Name, "status"]));
@@ -79,8 +82,10 @@ public sealed partial class WorkService
     async Task UnstaffedAsync(BoardItem task)
     {
         // Plain work's room is its task's alone: a withdrawn start ends it as a stop does and gives the room back.
+        // A part that never started comes back to the task that handed it out, as one that failed does.
         if (task.Plain && dispatch[task.Id].Copy is not null)
-            await CommitAsync([new(Released, task.Id), new(Returning, task.Id) { Body = "ready" }]);
+            await CommitAsync([new(Released, task.Id), new(Returning, task.Id) { Body = task.Part ? "abandoned" : "ready" }]);
+        else if (task.Part) await CommitAsync([new(Released, task.Id), new(Changed, task.Id) { Body = "abandoned" }]);
         else await RecordAsync(dispatch[task.Id] is { Fresh: true, Copy: not null }
             ? new(Returning, task.Id) { Body = "ready" } : new(Released, task.Id));
         if (claims.Remove(task.Id, out var claim))

@@ -74,7 +74,7 @@
     },
     "split": {
       "kind": "act.split@1", "is": "tool",
-      "description": "Create children on this task's line. Omit task for your own claim. Each brief keeps the parent's words. Set ordered to make each wait for the previous sibling. A child's tasks can also name existing tasks to wait for. Claim children separately.",
+      "description": "Create children on this task's line. Omit task for your own claim. On a project's task each brief keeps the parent's words, a child's tasks can also name existing tasks to wait for, and children are claimed separately; set ordered to make each wait for the previous sibling. On plain work (no repository) each child is a part handed to a role your setting lets you delegate to, in its workspace (yours when left out): it starts at once with only its own brief, and this task waits for every part. Then end your turn with hand_back; you start again with each reply, who gave it and where, once all have come back, failed or been stopped.",
       "input": {
         "type": "object", "additionalProperties": false, "required": ["children"],
         "properties": {
@@ -87,6 +87,7 @@
                 "title": { "type": "string", "minLength": 1 },
                 "brief": { "type": "string", "minLength": 1 },
                 "role": { "type": "string", "minLength": 1 },
+                "workspace": { "type": "string", "minLength": 1 },
                 "tasks": { "type": "array", "items": { "type": "string", "minLength": 1 } }
               }
             }

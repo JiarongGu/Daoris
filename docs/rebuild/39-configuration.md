@@ -67,6 +67,12 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   - `harness`: `"full"` (the default: the agent's own harness, as free as without Daoris) or `"restricted"` (the
     agent works only through Daoris's doors and is never asked);
   - `instructions` gives the role's standing text. A narrower block replaces it whole.
+  - `description` says in a sentence what the role does for others. A delegator reads it; the role's
+    `instructions` stay its own session's.
+  - `delegates` lists whom the role may hand parts of plain work to, each `{ "role": ..., "workspace": ... }`,
+    the workspace being the delegator's own when left out. A narrower block replaces the list whole.
+    The session's consumer carries the list as `delegates` (`<workspace>/<role>`), which Work's `split`
+    holds a part to, and its instructions end with each delegate's description.
     The default is empty. An empty string clears inherited instructions.
   - `doors`: per door, `false` (not provided, refused), `"ask"` or `"allow"`;
   - `askSeconds` gives a person 1 to 86,400 whole seconds to answer. It defaults to

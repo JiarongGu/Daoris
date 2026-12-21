@@ -23,11 +23,25 @@ public sealed partial class WorkService
 
     // The brief of a task's first start, also read by splits and by dependency analysis: the brief, its redirections, the fix
     // line and, in a fix, the notes. It is the prefix of every later start, which adds the other notes after it.
-    public static string StartBrief(BoardItem task) => task.Brief + (task.Delivery == "fix" ? FixLine : "")
-        + (task.LastApproved is { } text ? $"\n\n[Previously approved result, for reference]\n{text}" : "")
-        + string.Concat(task.Notes.Reverse().Where(n => n.Action == "redirect" ||
-            task.Delivery == "fix" && n.Action is null)
-        .Select(n => Render(n)));
+    // Plain work also carries each part's reply in order with the changes, one given before the latest change marked as such.
+    public static string StartBrief(BoardItem task)
+    {
+        var latest = task.Notes.FindIndex(n => n.Action == "redirect" && n.Author == Person);
+        return task.Brief + (task.Delivery == "fix" ? FixLine : "")
+            + (task.LastApproved is { } text ? $"\n\n[Previously approved result, for reference]\n{text}" : "")
+            + string.Concat(task.Notes.Select((n, at) => (n, at)).Reverse().Where(p => p.n.Action is "redirect" or Replied ||
+                task.Delivery == "fix" && p.n.Action is null)
+            .Select(p => Render(p.n.Action == Replied && latest >= 0 && p.at > latest ? p.n with { Text = p.n.Text + Earlier } : p.n)));
+    }
+
+    internal const string Replied = "reply";
+    const string Earlier = "\n(This reply was given before the latest change.)";
+
+    // A part's reply as its parent's note: which role at which place, the session that ran it, and what came back.
+    static Note Reply(BoardItem part) => new(ServicePrefix + Member.Name, $"Task {part.Id} ({part.Title}): {part.Role}"
+        + (part.Workspace is { } place ? $" in {place}" : "") + (part.LastSession is { } run ? $", run by {run}" : "")
+        + (part is { Status: "done", Draft: { } draft } ? $", replied:\n{draft.Text}"
+            : $", came back {part.Status}" + (part.Notes.FirstOrDefault(n => n.Text.Length > 0) is { } why ? $": {why.Text}" : ".")), Replied);
 
     // The one writer of a note into a brief; a room cuts an over-long note at a safe point with a mark.
     static string Render(Note n, int room = int.MaxValue)
@@ -51,7 +65,7 @@ public sealed partial class WorkService
     {
         var kept = new List<string>();
         var size = 0;
-        var others = task.Notes.Where(n => !string.IsNullOrWhiteSpace(n.Text) && n.Action != "redirect"
+        var others = task.Notes.Where(n => !string.IsNullOrWhiteSpace(n.Text) && n.Action is not ("redirect" or Replied)
             && !(task.Delivery == "fix" && n.Action is null)
             && !(n.Author == ServicePrefix + Member.Name && n.Action is null or "staffing")).ToList();
         foreach (var n in others)
@@ -87,7 +101,7 @@ public sealed partial class WorkService
             }
             return change.Kind switch
             {
-                Staffing => new(Copy, Copy is null, change.Text is "open" or "fix" or "retrospective" or "proposal" or "resume" or "redirect")
+                Staffing => new(Copy, Copy is null, change.Text is "open" or "fix" or "retrospective" or "proposal" or "resume" or "redirect" or "woken")
                     { Owed = [Copy is null ? new(seq, CopiesService.Take) : StartCall()] },
                 Copied => this with { Copy = JsonSerializer.Deserialize<CopyLease>(change.Body, Wire), Owed = [StartCall()] },
                 // Plain work is read by Work's own reading seat, never proved.

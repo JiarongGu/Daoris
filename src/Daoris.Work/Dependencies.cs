@@ -9,6 +9,7 @@ public sealed partial class WorkService
 {
     Task SplitAsync(Read read, BoardItem parent, JsonElement input)
     {
+        if (parent.Plain) return DelegateAsync(read, parent, input);
         var ordered = input.TryGetProperty("ordered", out var flag) && flag.GetBoolean();
         var branch = dispatch[parent.Id].Copy?.Branch ?? parent.Branch;
         var brief = StartBrief(parent);
@@ -17,6 +18,7 @@ public sealed partial class WorkService
         foreach (var part in input.GetProperty("children").EnumerateArray())
         {
             string Field(string name) => part.GetProperty(name).GetString()!;
+            if (part.TryGetProperty("workspace", out _)) throw new Refusal("A project's children stay on its line; leave the workspace out.");
             var child = new BoardItem(parent.Repository, parent.Folder, branch, Field("title"),
                 brief + "\n\n" + Field("brief"), Field("role"), parent.Workspace, parent.Id, after);
             // The parent will depend on this child. Validate every edge before
@@ -28,6 +30,33 @@ public sealed partial class WorkService
             if (ordered) after = id;
         }
         return AnswerAsync(read, changes.Select(board.After), [.. changes]);
+    }
+
+    // Plain work hands its parts out: each to a role at a place the sender's setting names (Configuration carries it on the
+    // session as `delegates`, `<workspace>/<role>`), started at once with only its own words; the parent waits for every part.
+    Task DelegateAsync(Read read, BoardItem parent, JsonElement input)
+    {
+        if (input.TryGetProperty("ordered", out _)) throw new Refusal("Parts of plain work are handed out together; leave ordered out.");
+        IReadOnlyList<string>? allowed = read.Sender!.Parent is null ? null : read.Sender.Attrs["delegates"] is Value.Texts texts ? texts.V : [];
+        var changes = new List<Message>();
+        var ids = new List<string>();
+        foreach (var part in input.GetProperty("children").EnumerateArray())
+        {
+            string Field(string name) => part.GetProperty(name).GetString()!;
+            if (part.TryGetProperty("tasks", out _)) throw new Refusal("A part cannot wait on other tasks; hand it out when it can start.");
+            var workspace = part.TryGetProperty("workspace", out _) ? Field("workspace") : parent.Workspace;
+            var role = Field("role");
+            if (allowed is not null && !allowed.Contains($"{workspace}/{role}"))
+                throw new Refusal($"Your role's setting does not let you hand work to {role}" + (workspace is null ? "." : $" in {workspace}.")
+                    + (allowed.Count == 0 ? " It names no one." : $" It names: {string.Join(", ", allowed)}."), "delegates");
+            var id = FormattableString.Invariant($"{read.Message.Seq}.{changes.Count / 2 + 1}");
+            var child = new BoardItem("", "", "", Field("title"), Field("brief"), role, workspace, parent.Id);
+            changes.Add(new(Opened, id) { Body = JsonSerializer.Serialize(child, Wire) });
+            changes.Add(new(Staffing, id) { Text = "open" });
+            ids.Add(id);
+        }
+        changes.Add(WaitFor(parent.Id, [.. parent.WaitingFor, .. ids]));
+        return AnswerAsync(read, changes.Where(c => c.Kind == Opened).Select(board.After), [.. changes]);
     }
 
     static string[] Names(JsonElement names) => names.EnumerateArray().Select(t => t.GetString()!).Distinct().ToArray();
@@ -57,6 +86,8 @@ public sealed partial class WorkService
 
     static Message WaitFor(string id, IEnumerable<string> remaining) =>
         new(Waiting, id) { Body = JsonSerializer.Serialize(remaining, Wire) };
+
+    const string Stale = "The request this part was handed out for has changed, so it was stopped; its lead starts again with the change.";
 
     static Refusal HelpersBusy() => new("Wait for the helpers to finish.", "settling");
 
@@ -102,6 +133,12 @@ public sealed partial class WorkService
                 || note.Action == "redirect" && !task.Paused && task.LastSession is not null &&
                     (task.Claimable || task.Plain && !task.Stopping && task.Status is "checking" or "done"))
                 yield return new(Staffing, task.Id) { Re = change.Re, Text = note.Action };
+            // The person's change makes the parts still out stale at their source: Work stops them, a change of the
+            // request and not another decision of the person's, and their late replies cannot answer it.
+            if (note.Action == "redirect" && note.Author == Person && task.Plain)
+                foreach (var part in task.Children.Select(c => board[c]).Where(c => c.Part && !c.Settled && !c.Stopping && c.ReturnTo is null))
+                    foreach (var effect in Effects(new(Noted, part.Id) { Re = change.Re, Body = JsonSerializer.Serialize(new Note(ServicePrefix + Member.Name, Stale, "stop"), Wire) }))
+                        yield return effect;
             var unsent = dispatch[task.Id].Owed is [var call] && !InFlight(call);
             if (note.Stops && task.Status == "checking" && !board[task.Id].Stopping)
                 yield return new(DeliveryService.Cancelled, task.Id) { Re = task.Claim, Text = unsent ? "unsent" : null };
@@ -127,6 +164,12 @@ public sealed partial class WorkService
         foreach (var waiter in board.All.Where(t => t.WaitingFor.Contains(ended.Id)))
         {
             var left = waiter.WaitingFor.Remove(ended.Id);
+            if (ended.Part && ended.Parent == waiter.Id)
+            {
+                var reply = Reply(ended);
+                yield return new(Noted, waiter.Id) { Re = change.Re, Body = JsonSerializer.Serialize(reply, Wire) };
+                if (!waiter.Stopping && waiter.Holder is { } live) yield return Offer(waiter.Id, live, reply.Text);
+            }
             // Abandoning a sibling before its turn can leave an earlier
             // predecessor outstanding. A named wait owes only the named tasks.
             if (board[ended.Id].Status == "waiting")
@@ -139,6 +182,9 @@ public sealed partial class WorkService
             else
             {
                 yield return new(Woken, waiter.Id) { Body = ended.Id };
+                // Plain work that ended its turn while its parts were out starts again with their replies.
+                if (waiter is { Plain: true, Holder: null, Stopping: false, Paused: false } && waiter.LastSession is not null)
+                    yield return new(Staffing, waiter.Id) { Re = change.Re ?? 0, Text = "woken" };
                 if (!waiter.Stopping && waiter.Holder is { } session)
                     yield return Offer(waiter.Id, session,
                         $"Task {ended.Id} ({ended.Title}) is {ended.Status}. All tasks you waited for have settled.");

@@ -7,6 +7,15 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- Let agents organise a request among themselves. A role's setting can say what it does for others
+  (`description`, kept apart from its private `instructions`) and whom it may hand parts to
+  (`delegates`, each a role and the workspace it works in). The role that takes a plain request,
+  `writer` unless you name another, sees those descriptions and hands parts out with `split`. Each
+  part starts at once under its own role and workspace with only the words it was given. The lead
+  ends its turn while parts are out and starts again with each reply, who gave it and where, once
+  all are back, failed or stopped. The final result is read once by another agent with those
+  replies in view. A change of direction stops the parts still out without counting as another
+  of your decisions, and a late reply from one does not answer the changed request.
 - Ask for work in your own words. **New task** accepts a request and the material it refers to.
   A writer returns a draft and a different agent checks it in a separate folder. Neither needs
   a repository. The result shows both sessions, the reported models and effort, and the findings.

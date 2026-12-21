@@ -210,6 +210,28 @@ public sealed class SettingsTests
         Assert.Equal(profile.GivenHash, given.GivenHash);
     }
 
+    // Whom a role may hand work to is its setting: each delegate's public description reaches the delegator, never its private
+    // instructions, and the session carries the places it may hand to, for Work to hold it to them.
+    [Fact]
+    public void A_role_s_delegates_reach_its_session_with_their_descriptions_and_not_their_instructions()
+    {
+        var machine = SettingsFile.Read(Host.Wiring.Core, Text(
+            """ "roles": { "writer": { "instructions": "coordinate", "delegates": [ { "role": "events", "workspace": "camp" }, { "role": "helper" } ] }, "helper": { "description": "Checks figures." } } """),
+            Scope.Machine);
+        var camp = SettingsFile.Read(Host.Wiring.Core, Text(
+            """ "roles": { "events": { "description": "Knows when and where an event meets and ends.", "instructions": "private schedule" } } """),
+            Scope.Workspace("camp"));
+        var profile = Profile.Resolve([machine, camp], new(), "writer");
+        Assert.StartsWith("coordinate", profile.Instructions);
+        Assert.Contains("events in camp: Knows when and where an event meets and ends.", profile.Instructions);
+        Assert.Contains("helper: Checks figures.", profile.Instructions);
+        Assert.DoesNotContain("private schedule", profile.Instructions);
+        var attrs = Given.Of(1, profile, "revision").ConsumerAttrs("agent", "s", new());
+        Assert.Equal(["camp/events", "/helper"], ((Daoris.Kernel.Value.Texts)attrs["delegates"]!).V.ToArray());
+        Assert.Equal("Knows when and where an event meets and ends.", Profile.Resolve([machine, camp], new("camp"), "events").Description);
+        Assert.Null(Given.Of(1, Profile.Resolve([machine, camp], new("camp"), "events"), "r").ConsumerAttrs("agent", "s", new("camp"))["delegates"]);
+    }
+
     [Fact]
     public void A_door_compares_by_its_schema_across_independent_reads()
     {
@@ -318,7 +340,7 @@ public sealed class SettingsTests
     [InlineData("""{ "version": 1, "defaults": { "harness": "full", "harness": "restricted" } }""", false,
         "settings/workspaces/w.json is refused: it holds defaults.harness twice, where each key once is expected")]
     [InlineData("""{ "version": 1, "defaults": { "shell": "bash" } }""", false,
-        "settings/workspaces/w.json is refused: it holds defaults.shell, where harness, doors, askSeconds, env, cast, compaction, queues, onLimit or instructions is expected")]
+        "settings/workspaces/w.json is refused: it holds defaults.shell, where harness, doors, askSeconds, env, cast, compaction, queues, onLimit, instructions, description or delegates is expected")]
     [InlineData("""{ "version": 1, "defaults": { "instructions": false } }""", false,
         "settings/workspaces/w.json is refused: defaults.instructions is false, where a text is expected")]
     [InlineData("""{ "version": 1, "accounts": { "p": [] } }""", false,
