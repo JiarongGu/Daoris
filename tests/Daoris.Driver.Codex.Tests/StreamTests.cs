@@ -309,11 +309,11 @@ public sealed class StreamTests : Rows
         Assert.Empty(End(eof.State).Reports);
     }
 
-    [Fact]
-    public void An_item_of_an_unknown_kind_is_an_act_of_class_other_and_the_turn_goes_on()
+    [Theory]
+    [InlineData("""{"type":"futureKind","id":"f","detail":1}""")]
+    [InlineData("""{"type":"mcpToolCall","id":"f","server":"codex","tool":"list_mcp_resources","arguments":{}}""")]
+    public void An_observed_item_of_class_other_leaves_the_turn_live(string item)
     {
-        // The schema has no such kind, so the lines are written by hand.
-        const string item = """{"type":"futureKind","id":"f","detail":1}""";
         var started = Codec.Read(Begin().State, """{"method":"item/started","params":{"threadId":"thread","turnId":"turn","startedAtMs":1,"item":""" + item + "}}");
         var proposed = Assert.IsType<Report.ActProposed>(Assert.Single(started.Reports));
         Assert.Equal(ActClass.Other, proposed.Class);

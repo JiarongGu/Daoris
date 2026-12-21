@@ -20,10 +20,10 @@ public sealed partial class LifetimeTests
     Scripted alpha = null!, beta = null!;
 
     // The writer's maker is alpha; the person's settings name beta as the next cast, so a reader avoiding alpha gets beta.
-    async Task<HostWindow> TwoMakers(Task? readerStall = null)
+    async Task<HostWindow> TwoMakers(Task? readerStall = null, string? machine = null)
     {
         var settings = home.Path / Scope.Machine.File(grants: false);
-        await files.WriteWholeAsync(settings, Encoding.UTF8.GetBytes("""
+        await files.WriteWholeAsync(settings, Encoding.UTF8.GetBytes(machine ?? """
             { "version": 1,
               "defaults": { "cast": { "provider": "alpha", "next": [ { "provider": "beta" } ] } } }
             """));
@@ -35,6 +35,32 @@ public sealed partial class LifetimeTests
     }
 
     static string Said(Scripted driver) => string.Join("\n", driver.Turns.Select(t => t.Input.Text));
+
+    [Fact]
+    public async Task One_approval_lets_a_colleague_correct_guidance_and_the_reader_receives_the_edit()
+    {
+        const string before = "Sign 苇间.", after = "Sign 松枝.";
+        var window = await TwoMakers(machine: """
+            { "version": 1, "doors": { "learn": { "kind": "act.learn@1", "is": "tool", "input": { "type": "object" } } },
+              "roles": { "writer": { "doors": { "learn": "ask" } } },
+              "defaults": { "cast": { "provider": "alpha", "next": [ { "provider": "beta" } ] }, "doors": { "learn": false } } }
+            """);
+        var source = "task/" + (await Press(window, "home", "open", new { brief = Words })).TaskId;
+        await Shown(window, source, t => t.Outcome?.Key == "views.record.done");
+        Assert.Null((await Press(window, source, "learn", new { audience = "project", text = before, why = "Original" })).Refusal);
+        var original = Assert.Single((await Shown(window, source, t => t.Lessons.Count > 0)).Task!.Lessons);
+        alpha.Tools = [("learn", new { replaces = original.Id, audience = "project", text = after, why = "Renamed" })];
+        var work = "task/" + (await Press(window, "home", "open", new { brief = "New name. " + after })).TaskId;
+        var ask = await window.Asks.ReadAsync(bound.Token);
+        var card = Views.Permission.Live(ask);
+        Assert.Contains("learn", card.Doors);
+        Assert.Null((await Press(window, $"ask/{card.Seq}", "answer", new { answer = "once" }, version: ask.Version)).Refusal);
+        var task = (await Shown(window, work, t => t.Outcome?.Key == "views.record.done")).Task!;
+        var change = Assert.Single(task.Lessons, l => l.Replaces == original.Id);
+        Assert.Equal((after, work, task.Result!.Writer), (change.Text, change.Source, change.Author.Args!["name"]));
+        Assert.Equal(["session/" + task.Result.Reader!.Session], change.Sessions);
+        Assert.Equal(["session/" + task.Result.Writer], task.Lessons.Single(l => l.Id == original.Id).Sessions);
+    }
 
     [Fact]
     public async Task Later_work_recalls_the_projects_words_but_only_the_writer_gets_its_practice()

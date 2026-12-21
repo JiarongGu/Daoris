@@ -416,8 +416,9 @@ public sealed class BoardTests : IAsyncLifetime
         var child = Id(part);
         var holder = await Staff(child, "used", brief: part.GetProperty("brief").GetString()!);
         await using var writer = await Agent(holder);
-        await Ask("learn", new { task = child, audience = "project", text = "Guess", why = "Inherited" }, from: writer, refused: true);
-        await Ask("learn", new { task = child, audience = "project", text = "Sum", why = "Requested" }, from: writer);
+        var guess = await Ask("learn", new { task = child, audience = "project", text = "Guess", why = "Inherited" }, from: writer);
+        var sum = await Ask("learn", new { task = child, audience = "project", text = "Sum", why = "Requested" }, from: writer);
+        Assert.Equal((false, true), (guess.GetProperty("personSaid").GetBoolean(), sum.GetProperty("personSaid").GetBoolean()));
     }
 
     [Theory]
@@ -1099,6 +1100,63 @@ public sealed class BoardTests : IAsyncLifetime
         foreach (var session in new[] { root, child }) await Command(Stop, session);
         await runtime.SendAdmittedAsync(new SessionFact.Became(root, SessionState.Stopped).ToMessage());
         await Unheld(task, "ready");
+    }
+
+    [Fact]
+    public async Task A_lead_steers_the_children_it_split_signed_by_its_session_and_a_sibling_cannot()
+    {
+        var task = await Open();
+        var children = await Ask("split", new { task, children = Parts });
+        var first = Id(children[0]);
+        var second = Id(children[1]);
+        var child = await Staff(second, "child", brief: children[1].GetProperty("brief").GetString()!);
+        var root = await Staff(task, "root");
+        await using var lead = await Agent(root);
+        await using var sibling = await Agent(child);
+        await Ask("pause", new { task = first }, from: sibling, refused: true);
+        await Ask("pause", new { task = first }, from: lead);
+        Assert.True((await Ask("status", new { task = first })).GetProperty("paused").GetBoolean());
+        await Ask("resume", new { task = first }, from: lead);
+        const string text = "Sum the second table only";
+        await Ask("redirect", new { task = second, text }, from: lead);
+        Assert.Equal(text, (await Command(Say, child)).Body);
+        var note = (await Ask("status", new { task = second })).GetProperty("notes")[0];
+        // The lead's words are its session's, never the person's.
+        Assert.Equal(($"session:{root}", "redirect"), (note.GetProperty("author").GetString(), note.GetProperty("action").GetString()));
+        await Ask("stop", new { task = second }, from: lead);
+        await Command(Stop, child);
+    }
+
+    [Fact]
+    public async Task A_lead_steers_the_parts_it_handed_out_and_a_part_cannot_steer_its_sibling()
+    {
+        var task = await OpenWork();
+        await Begin(await Room(), "lead");
+        await using var lead = await Lead("lead", "camp/events", "valley/rides");
+        var ids = await Delegated(task, lead);
+        await Delegate("d1");
+        await Delegate("d2");
+        await using var d1 = await Plain("d1");
+        await Ask("pause", new { task = ids[1] }, from: d1, refused: true);
+        const string text = "只问雨天场";
+        await Ask("redirect", new { task = ids[0], text }, from: lead);
+        Assert.Equal(text, (await Command(Say, "d1")).Body);
+        var note = (await Ask("status", new { task = ids[0] })).GetProperty("notes")[0];
+        Assert.Equal(("session:lead", "redirect"), (note.GetProperty("author").GetString(), note.GetProperty("action").GetString()));
+        await Ask("stop", new { task = ids[1] }, from: lead);
+        await Command(Stop, "d2");
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("lead", "已分派。").ToMessage());
+        await PartBack("d2");
+
+        // The original turn handed back after Work sent the change but before a turn read it.
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("d1", "晴天去鹭岛。").ToMessage());
+        var changed = await Begin(await Take(runtime, Start), "rain", room: "d1");
+        Assert.Contains(text, changed);
+        await PartBack("rain", "雨天去石洞。");
+        var final = await Begin(await Take(runtime, Start), "lead2");
+        Assert.Contains("雨天去石洞", final);
+        Assert.Contains(text, final);
+        Assert.DoesNotContain("鹭岛", final);
     }
 
     [Fact]
@@ -2203,51 +2261,80 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Equal(2, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == WorkService.Learned));
     }
 
-    // An agent keeps practice for its own role. The project's guidance is the person's: an agent may only quote the person's own
-    // words in its request, and its reader sees the source Work vouches for, never the agent's account of why. A role cannot
-    // touch the person's guidance, a replacement must name the version in effect, and a full place refuses until something goes.
+    // Shared experience reaches both roles under the agent's name. A quotation carries the person's words and their source.
+    // Whoever holds the work corrects any version in effect of its place, the person's included, a role's practice only from
+    // that role; a replacement names the version in effect, and only Runtime's capacity bounds how much is carried.
     [Fact]
-    public async Task An_agent_keeps_practice_for_its_role_and_shares_only_the_person_s_quoted_words_under_their_source()
+    public async Task Shared_experience_reaches_both_roles_without_attributing_a_colleagues_words_to_the_person()
     {
-        const string Quote = "只给我看草稿。", Sign = "落款「风过白桦」。", Practice = "先列时间、地点和要带的东西。";
+        const string Quote = "只给我看草稿。", Sign = "落款「风过白桦」。", Practice = "先列时间、地点和要带的东西。", Mine = "通知一律用两句话。";
         var task = await OpenWork("lake");
         await Begin(await Room(), "w1");
         await using var writer = await Plain("w1");
         await using var stranger = await Plain("w9");
         var first = await Ask("learn", new { task, audience = "role", text = "先列时间地点。", why = "上次漏了地点。" }, from: writer);
-        await Ask("learn", new { task, audience = "project", text = "通知一律用两句话。", why = "我觉得更好。" }, from: writer, refused: true);
+        var own = await Ask("learn", new { task, audience = "project", text = Mine, why = "我觉得更好。" }, from: writer);
         var quoted = await Ask("learn", new { task, audience = "project", text = Quote, why = "我猜人一直这样要求。" }, from: writer);
+        Assert.Equal((false, true), (own.GetProperty("personSaid").GetBoolean(), quoted.GetProperty("personSaid").GetBoolean()));
         await Ask("learn", new { task, audience = "role", text = Practice, why = "y" }, from: stranger, refused: true);
         var person = await Ask("learn", new { task, audience = "project", text = Sign, why = "人定的。" }, seat: "desktop");
-        await Ask("learn", new { task, withdraw = true, replaces = Id(person), why = "多余。" }, from: writer, refused: true);
-        await Ask("learn", new { task, withdraw = true, replaces = Id(quoted), why = "不喜欢。" }, from: writer, refused: true);
+        var spare = await Ask("learn", new { task, audience = "project", text = "落款。", why = "临时。" }, seat: "desktop");
+        await Ask("learn", new { task, withdraw = true, replaces = Id(spare), why = "多余。" }, from: writer);
         await Ask("learn", new { task, text = Practice, why = "补上要带的东西。", replaces = Id(first) }, from: writer);
         await Ask("learn", new { task, audience = "role", text = "z", why = "z", replaces = Id(first) }, from: writer, refused: true);
 
         await runtime.SendAdmittedAsync(new SessionFact.Closed("w1", Notice).ToMessage());
         var read = Lessons(await ReaderRoom("r1"));
-        Assert.Equal([Quote, Sign], read.Select(l => l.Text));
+        Assert.Equal([Mine, Quote, Sign], read.Select(l => l.Text));
         Assert.All(read, l => Assert.Null(l.Role));
-        Assert.Equal(("session:w1", Id(quoted)), (read[0].Author, read[0].Id));
-        Assert.DoesNotContain("我猜", read[0].Why);
-        Assert.Contains(task, read[0].Why);
-        Assert.Equal("人定的。", read[1].Why);
+        Assert.False(read[0].PersonSaid);
+        Assert.StartsWith("Agent experience for the project", read[0].AsInstruction());
+        Assert.Equal(("session:w1", Id(quoted)), (read[1].Author, read[1].Id));
+        Assert.DoesNotContain("我猜", read[1].Why);
+        Assert.Contains(task, read[1].Why);
+        Assert.Equal((Id(person), "人定的。"), (read[2].Id, read[2].Why));
 
         await OpenWork("lake");
-        Assert.Equal([Quote, Sign, Practice], Lessons(await Room("room2")).Select(l => l.Text));
+        var next = Lessons(await Room("room2"));
+        Assert.Equal([Mine, Quote, Sign, Practice], next.Select(l => l.Text));
+        Assert.Equal([false, true, true, false], next.Select(l => l.PersonSaid));
+        Assert.Equal(("session:w1", "我觉得更好。"), (next[0].Author, next[0].Why));
+        Assert.StartsWith("Agent experience for the project", next[0].AsInstruction());
 
-        // A place's guidance is bounded: once full, a new word is refused, while replacing or withdrawing still works.
-        var room = new string('长', 1000);
-        var kept = new List<string>();
-        JsonElement full;
-        while ((full = await Ask("learn", new { task, audience = "project", text = room, why = "满。" }, seat: "desktop", refused: kept.Count >= 3)).ValueKind == JsonValueKind.Object)
-            kept.Add(Id(full));
-        Assert.Contains("full", full.GetString());
-        await Ask("learn", new { task, audience = "project", text = room, why = "换。", replaces = kept[0] }, seat: "desktop");
-        await Ask("learn", new { task, withdraw = true, replaces = kept[1], why = "撤。" }, seat: "desktop");
-        await Ask("learn", new { task, audience = "project", text = room, why = "有位置了。" }, seat: "desktop");
-        for (int i = 0; i < 3; i++)
-            await Ask("learn", new { task, audience = "role", text = room, why = new string('理', 300) }, seat: "desktop", refused: i == 2);
+        // No count of characters refuses a lesson, its reason or a place's lessons in effect.
+        var whole = new string('长', 5000);
+        for (var i = 0; i < 2; i++) await Ask("learn", new { task, audience = "project", text = whole, why = whole }, seat: "desktop");
+    }
+
+    // The incident: one writer carried the person's signature from its request as the column's; a later request said every
+    // notice there is signed otherwise, and its writer, given learn by its role, replaced the colleague's version. The next
+    // writer and its reader are handed the person's new words alone, under their source, with who carried each version.
+    [Fact]
+    public async Task A_writer_given_learn_replaces_the_guidance_a_colleague_carried_when_its_request_says_otherwise()
+    {
+        const string Old = "本栏通知署名「苇间」。", New = "本栏通知一律署名「松枝」。";
+        var first = await OpenWork("lake");
+        await Begin(await Room(), "w1");
+        await using var carrier = await Plain("w1");
+        await Ask("note", new { task = first, text = Old }, seat: "desktop");
+        var carried = await Ask("learn", new { task = first, audience = "project", text = Old, why = "人定的落款。" }, from: carrier);
+
+        var next = await OpenWork("lake");
+        var start = await Room("room2");
+        Assert.Equal([Old], Lessons(start).Select(l => l.Text));
+        await Begin(start, "w2", room: "room2");
+        await using var writer = await Plain("w2");
+        await Ask("note", new { task = next, text = New }, seat: "desktop");
+        var replaced = await Ask("learn", new { task = next, text = New, why = "这次请求明说了。", replaces = Id(carried) }, from: writer);
+        Assert.Equal(Id(carried), replaced.GetProperty("replaces").GetString());
+
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("w2", Notice).ToMessage());
+        var read = Assert.Single(Lessons(await ReaderRoom("r2")));
+        Assert.Equal((New, "session:w2", next), (read.Text, read.Author, read.Task));
+        Assert.Contains(next, read.Why);
+        Assert.DoesNotContain("这次", read.Why);
+        await OpenWork("lake");
+        Assert.Equal([New], Lessons(await Room("room3")).Select(l => l.Text));
     }
 
     // Only Runtime's end of the lease at restart is a loss: a writer that failed on its own before Daoris stopped keeps its reason.
@@ -2906,7 +2993,15 @@ public sealed class BoardTests : IAsyncLifetime
     async Task PartBack(string session, string? reply = null, string? failed = null)
     {
         await runtime.SendAdmittedAsync(new SessionFact.Closed(session, reply, Failed: failed).ToMessage());
-        await Answer(copies, await Take(copies, CopiesService.Return), new("copies.done@1", session));
+        await ReturnRoom();
+    }
+
+    async Task Receive(Read call)
+    {
+        var message = call.Message.Message;
+        await runtime.SendAdmittedAsync(new SessionFact.Entered(message.Subject, new(5, Entry.Message, message.Body,
+            From: "service:work") { OperationId = message.Key }).ToMessage());
+        await Answer(runtime, call, new(CarriedOut, message.Subject));
     }
 
     [Fact]
@@ -2944,9 +3039,7 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Equal(Value.Of("next"), message.Attrs["delivery"]);
         Assert.Contains("17:45 蓝鲸厅集合", message.Body);
         Assert.Contains("20:05 连廊西口", message.Body);
-        await runtime.SendAdmittedAsync(new SessionFact.Entered("lead", new(5, Entry.Message, message.Body,
-            From: "service:work") { OperationId = message.Key }).ToMessage());
-        await Answer(runtime, reply, new(CarriedOut, "lead"));
+        await Receive(reply);
         await Detach();
         await StartWork(bus.Attach(work.Consumer));
         await runtime.SendAdmittedAsync(new SessionFact.TurnStarted("lead", 1, 2, 5).ToMessage());
@@ -3237,10 +3330,10 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Contains(redirect ? Change : "17:45 蓝鲸厅集合", again);
     }
 
-    // The person keeps the board: a part at work can be stopped on its own and its lead still wakes, but the request's
-    // direction changes at the lead, for every part at once, never at one part.
-    [Fact]
-    public async Task A_part_can_be_stopped_on_its_own_and_wakes_its_lead_but_its_direction_changes_only_at_the_lead()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_person_can_stop_one_part_and_redirect_another_and_the_turn_that_reads_it_can_finish(bool live)
     {
         var task = await OpenWork();
         await Begin(await Room(), "lead");
@@ -3249,13 +3342,21 @@ public sealed class BoardTests : IAsyncLifetime
         await Delegate("d1");
         await Delegate("d2");
         await runtime.SendAdmittedAsync(new SessionFact.Closed("lead", "已分头去问。").ToMessage());
-        await Ask("redirect", new { task = ids[0], text = Change }, seat: "desktop", refused: true);
+        await Ask("redirect", new { task = ids[1], text = Change }, seat: "desktop");
+        var call = await Take(runtime, Say);
+        var message = call.Message.Message;
+        Assert.Equal(("d2", Change), (message.Subject, message.Body));
+        Assert.Null(message.Attrs["delivery"]);
+        await Receive(call);
+        SessionFact read = live ? new SessionFact.Taken("d2", 5) : new SessionFact.TurnStarted("d2", 1, 2, 5);
+        await runtime.SendAdmittedAsync(read.ToMessage());
         await Ask("stop", new { task = ids[0] }, seat: "desktop");
         Assert.Equal([(Stop, "d1")], (await Carried(1)).Select(m => (m.Kind, m.Subject)));
         await PartBack("d1");
         await PartBack("d2", "20:05 连廊西口，云雀号。");
         var again = await Begin(await Take(runtime, Start), "lead2");
         Assert.Contains("came back abandoned", again);
+        Assert.Contains(Change, again);
         Assert.Contains("20:05 连廊西口", again);
     }
 
