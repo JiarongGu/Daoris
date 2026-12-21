@@ -48,9 +48,11 @@ public sealed class GitTests
             try
             {
                 var client = new CopyClient(kernel.Attach(kernel.Members[2]));
-                var folder = await client.InitAsync("club-site", declaration, by, ct);
+                var folder = await client.InitAsync("library", "club-site", declaration, by, ct);
                 var repo = FilePath.Parse(folder);
-                Assert.Equal(root / "projects" / "club-site", repo);
+                var shelf = repo.Parent!.Value;
+                Assert.StartsWith((root / "projects").Text, shelf.Text, StringComparison.Ordinal);
+                Assert.Equal("club-site", repo.Name);
                 var first = await Git(repo, "rev-parse", "main");
                 Assert.Equal("daoris.json", await Git(repo, "ls-tree", "-r", "--name-only", "main"));
                 Assert.Equal(declaration, await Git(repo, "show", "main:daoris.json"));
@@ -71,37 +73,45 @@ public sealed class GitTests
                 await serving.WaitAsync(ct);
                 handle = kernel.Attach(kernel.Members[1]);
                 serving = (await CopiesService.OpenAsync(handle, root.Text, 1 << 20, span, clock, ct, fixture.Handed)).RunAsync();
-                Assert.Equal(folder, await client.InitAsync("club-site", declaration, by, ct));
+                Assert.Equal(folder, await client.InitAsync("library", "club-site", declaration, by, ct));
                 Assert.Equal(later, await Git(repo, "rev-parse", "main"));
                 Assert.Equal("later", await File.ReadAllTextAsync($"{repo}/page.md", ct));
-                await Assert.ThrowsAsync<CopyRefusedException>(() => client.InitAsync("club-site", """{"other":1}""", by, ct));
+                var second = await client.InitAsync("Library", "club-site", declaration, by, ct);
+                Assert.False(File.Exists($"{second}/page.md"));
+                Assert.Single((await Git(FilePath.Parse(second), "rev-list", "main")).Split('\n'));
+                await Assert.ThrowsAsync<CopyRefusedException>(() => client.InitAsync("library", "club-site", """{"other":1}""", by, ct));
                 Assert.Equal(later, await Git(repo, "rev-parse", "main"));
 
                 // A first creation interrupted before its commit continues; anything else already there is refused untouched.
-                var half = root / "projects" / "half";
+                var empty = shelf / "empty";
+                await files.CreateFolderAsync(empty / ".git");
+                await client.InitAsync("library", "empty", declaration, by, ct);
+                Assert.Equal(declaration, await Git(empty, "show", "main:daoris.json"));
+
+                var half = shelf / "half";
                 await files.CreateFolderAsync(half);
                 await Git(half, "init", "-b", "main");
                 await File.WriteAllTextAsync($"{half}/daoris.json", declaration, ct);
                 using (File.Create($"{half}/.git/index.lock", 1, FileOptions.DeleteOnClose))
                 {
-                    await Assert.ThrowsAsync<CopyRefusedException>(() => client.InitAsync("half", declaration, by, ct));
+                    await Assert.ThrowsAsync<CopyRefusedException>(() => client.InitAsync("library", "half", declaration, by, ct));
                     Assert.Empty(await Git(half, "for-each-ref"));
                 }
-                await client.InitAsync("half", declaration, by, ct);
+                await client.InitAsync("library", "half", declaration, by, ct);
                 Assert.Equal(declaration, await Git(half, "show", "main:daoris.json"));
                 Assert.Single((await Git(half, "rev-list", "main")).Split('\n'));
 
-                var other = root / "projects" / "other";
+                var other = shelf / "other";
                 await files.CreateFolderAsync(other);
                 await File.WriteAllTextAsync($"{other}/notes.txt", "mine", ct);
-                await Assert.ThrowsAsync<CopyRefusedException>(() => client.InitAsync("other", declaration, by, ct));
+                await Assert.ThrowsAsync<CopyRefusedException>(() => client.InitAsync("library", "other", declaration, by, ct));
                 await File.WriteAllTextAsync($"{half}/stray.txt", "mine", ct);
                 await Git(half, "update-ref", "-d", "refs/heads/main");
-                await Assert.ThrowsAsync<CopyRefusedException>(() => client.InitAsync("half", declaration, by, ct));
+                await Assert.ThrowsAsync<CopyRefusedException>(() => client.InitAsync("library", "half", declaration, by, ct));
                 Assert.False(Directory.Exists($"{other}/.git"));
                 Assert.Equal(["notes.txt"], Directory.GetFileSystemEntries(other.Text).Select(Path.GetFileName));
                 Assert.Empty(await Git(half, "for-each-ref"));
-                await Assert.ThrowsAsync<CopyRefusedException>(() => client.InitAsync("../escape", declaration, by, ct));
+                await Assert.ThrowsAsync<CopyRefusedException>(() => client.InitAsync("library", "../escape", declaration, by, ct));
                 Assert.Equal(0, (await client.UsageAsync(by, ct)).Bytes);
             }
             finally

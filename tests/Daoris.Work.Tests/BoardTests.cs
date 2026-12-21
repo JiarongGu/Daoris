@@ -3452,6 +3452,7 @@ public sealed class BoardTests : IAsyncLifetime
             new { title = "改页", brief = Page, role = "builder", workspace = "web", repository, create };
         var missing = await Ask("split", new { task, children = new[] { Part("sight") } }, from: lead, refused: true);
         Assert.Contains("site", missing.GetString());
+        await Ask("split", new { task, children = new[] { Part("..", true) } }, from: lead, refused: true);
         // A workspace override cannot bring lib into web. Neither part of the refused batch starts.
         await Ask("split", new { task, children = new[] { Part("other-site", true), Part("lib", true) } }, from: lead, refused: true);
 
@@ -3464,6 +3465,7 @@ public sealed class BoardTests : IAsyncLifetime
         var made = Id((await Ask("split", new { task, children = new[] { Part("notes", true) } }, from: lead))[0]);
         var init = await Take(copies, CopiesService.Init);
         Assert.Equal("notes", init.Message.Message.Subject);
+        Assert.Equal("web", init.Message.Message.Text);
         var declaration = JsonElement.Parse(init.Message.Message.Body);
         Assert.Equal("reader", declaration.GetProperty("checks")[0].GetProperty("role").GetString());
         Assert.Equal("git:local", declaration.GetProperty("delivery").GetProperty("land").GetString());
