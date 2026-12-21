@@ -82,25 +82,23 @@ test("the session keeps one pane through visits and sending a selection preserve
   assert.equal(store.actions.draft(id).text, "unfinished");
 });
 
-test("opening and staffing use separate keys and a refused claim leaves the opened task available", async () => {
+test("the opening carries the request to start or just records the work for later", async () => {
   const calls: PressRequest[] = [];
   const { actions, tasks } = new Store(assert.fail, f => f(), context, async request => {
     calls.push(request);
-    return request.verb === "open" ? { retryable: false, taskId: "42" } :
-      { retryable: false, refusal: { words: { key: "views.denied" }, text: "no account" } };
+    return { retryable: false, taskId: "42" };
   });
-  const draft = { role: "builder", branch: "next", folder: "/work", repository: "garden", title: "Label", text: "  {原文}\n" };
+  const draft = { branch: "next", folder: "/work", repository: "garden", title: "Label", text: "  {原文}\n" };
   actions.edit("home", draft);
   actions.edit("board", { text: "different task" });
   await tasks.open(4, true);
-  assert.deepEqual(calls.map(c => [c.row, c.verb]), [["home", "open"], ["task/42", "claim"]]);
-  assert.notEqual(calls[0].operationId, calls[1].operationId);
-  assert.equal(calls[0].payload.brief, draft.text);
-  assert.equal(calls[0].payload.folder, undefined);
-  assert.equal(calls[0].payload.branch, undefined);
-  actions.reconcile(new Map([["task/42", row("task/42", "task", { version: 6 })]]));
   assert.deepEqual(actions.draft("board"), { text: "", key: "task/42" });
-  assert.equal(actions.operation("task/42", "claim")?.reply?.refusal?.text, "no account");
+  actions.edit("home", { ...draft, role: "editor" });
+  await tasks.open(5, false);
+  const words = { title: draft.title, brief: draft.text, repository: "garden" };
+  assert.deepEqual(calls.map(c => [c.row, c.verb, JSON.parse(JSON.stringify(c.payload))]), [
+    ["home", "open", { ...words, start: true }], ["home", "open", { ...words, role: "editor" }],
+  ]);
 });
 
 test("a task's form shows no folder row, and a stale destination in the draft is replaced by the registration's", async () => {
@@ -148,7 +146,6 @@ for (const manual of ["absent", "pending", "answered"]) test("late Open on retur
     return claimed.promise;
   });
   await store.open({ place: "home" });
-  // Project work is staffed by a claim; plain work starts itself.
   store.actions.edit("home", { task: true, repository: "lib" });
   const opening = store.tasks.open(1, true);
   await store.open({ place: "settings" });
@@ -161,8 +158,8 @@ for (const manual of ["absent", "pending", "answered"]) test("late Open on retur
   if (manual !== "answered") answer();
   await claimed.promise;
   store.receive({ stream: 1, change: { seq: 2, remove: [], upsert: [session] } });
-  assert.deepEqual(claims, ["task/42"]);
-  assert.equal(store.actions.operation("task/42", "claim")?.reply?.session, "7");
+  assert.deepEqual(claims, manual === "absent" ? [] : ["task/42"]);
+  assert.equal(store.actions.operation("task/42", "claim")?.reply?.session, manual === "absent" ? undefined : "7");
   assert.equal(places.at(-1), manual === "absent" ? "home" : id);
 });
 
