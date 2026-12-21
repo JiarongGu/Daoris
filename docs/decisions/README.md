@@ -59,3 +59,4 @@ read it before relying on the decision.
 | D40 | live | ROADMAP, rebuild/39-configuration, rebuild/53-press-seat, rebuild/54-layers | A press records its seat beside the author, set by the channel |
 | D41 | live | rebuild/46-thin-window, rebuild/49-layer-5, rebuild/55-own-work | Declared programs get the host's PATH and profile folders, named; Daoris's own Git its PATH alone |
 | D42 | live | AGENTS, ROADMAP, TASKS, rebuild/57-renewal | The work belongs to the person and can outlive any one agent |
+| D43 | live | ROADMAP, rebuild/58-team | A role can entrust work to another project and use the answer |

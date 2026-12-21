@@ -11,8 +11,12 @@ and a change to a program are all ordinary work.
 
 ## The order by goal
 
-**Now, one request across agents.** Start with [the book club example](docs/rebuild/57-renewal.md).
-A person asks for a draft. While one agent is checking another's work, the person changes the request.
+**Now, let a team organise its own work.** In the [stargazing example](docs/rebuild/58-team.md),
+an agent decides which projects can help, hands over parts of the work and brings their answers
+together when the person changes the plan. The person sets responsibilities ([D43](docs/decisions/D43.md)).
+
+**First, one request across agents.** In [the book club example](docs/rebuild/57-renewal.md),
+a person asks for a draft. While one agent is checking another's work, the person changes the request.
 They can leave and return to the same work. They receive the current draft with the evidence of who
 checked it. The entire example works without a repository. It covers goals 1, 2, 3, 4, 6 and 8.
 The [runs](docs/rebuild/57-renewal.md#returning-to-a-finished-request) include reopening during a
@@ -27,7 +31,7 @@ previous run. A new design starts from the goals, with implementation choices ma
 | Order | Responsibility | What a run must establish | Goals |
 |---|---|---|---|
 | 1 | [Carry one request across agents](docs/rebuild/57-renewal.md) | The changed request survives a handoff and a restart. An independent check of the old draft cannot finish the new request. The result returns to the person. | 1, 2, 3, 4, 6, 8 |
-| 2 | Let a team organise its own work | Give a lead a request that needs help across two projects. It seeks help, delegates, responds to a change of direction and brings the results together without the person assigning each part. | 1, 2, 6, 10 |
+| 2 | [Let a team organise its own work](docs/rebuild/58-team.md) | Give a lead a request that needs help across two projects. It seeks help, delegates, responds to a change of direction and brings the results together without the person assigning each part. | 1, 2, 6, 10 |
 | 3 | Carry the person's choices across makers | A real question goes to the right person or authorised agent, is answered once, and stays within its scope. The next maker honours the same choice. Compare each maker's actual settings with direct use. | 4, 6, 7, 9 |
 | 4 | Keep many kinds of work going | Move unfinished work voluntarily and at a limit. Recover after interruption, show a silent stall and share the machine without losing work or exceeding a limit. | 1, 4, 8, 10 |
 | 5 | Learn, correct and remember | Find the source of a repeated mistake. Correct it and show what the next agent actually received, what changed across projects and which decisions still hold after months of use. | 3, 5, 9, 11 |
