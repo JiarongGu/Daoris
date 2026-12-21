@@ -2085,6 +2085,29 @@ public sealed class BoardTests : IAsyncLifetime
 
     const string Passing = """{"verdict":"pass","findings":""}""";
 
+    // Plain work has no repository to put in a place: its own writer reports on it, another plain session cannot reach it.
+    [Fact]
+    public async Task A_plain_writer_reports_on_its_own_work_and_another_plain_session_cannot_reach_it()
+    {
+        await StartRecords();
+        var task = await OpenWork();
+        await Begin(await Room(), "w1");
+        await using var writer = await Plain("w1");
+        await using var stranger = await Plain("w9");
+        var mine = await Ask("status", new { status = "working" }, from: writer);
+        Assert.Equal(task, mine.GetProperty("id").GetString());
+        Assert.Equal(task, (await Ask("status", new { task }, from: writer)).GetProperty("id").GetString());
+        await Ask("status", new { task }, from: stranger, refused: true);
+        await Ask("record", new { task }, from: writer, refused: true);
+    }
+
+    async Task<Handle> Plain(string id)
+    {
+        var child = await runtime.SendAdmittedAsync(ConfigurationService.OpenConsumer("writer", Attrs.None.With("session", id)
+            .With("place", Value.List([]))));
+        return bus.Attach(child.Made!.Value);
+    }
+
     // Done is not the end of a request: a change after it comes back is the same request written and read again, and the
     // public history keeps each version handed back and each verdict on it.
     [Fact]

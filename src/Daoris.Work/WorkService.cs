@@ -210,7 +210,9 @@ public sealed partial class WorkService
         {
             id = input.TryGetProperty("task", out _) ? Field("task") : own?.Task ?? throw new Refusal("Name a task.");
             var task = board.Find(id) ?? throw new Refusal($"No task {id}.");
-            Place.RequireRepository(read.Sender!, task.Repository);
+            // A project's sessions are bound by their place; plain work, with no repository to name, by the session's own claim.
+            if (!task.Plain) Place.RequireRepository(read.Sender!, task.Repository);
+            else if (session is not null && own?.Task != task.Id) throw new Refusal("Use your own work.");
             if ((name is "land" or "status" || Board.Steering.Contains(name)) && message.Attrs["tree"] is Value.Text seen &&
                 seen.V != task.Version.ToString(System.Globalization.CultureInfo.InvariantCulture))
                 throw new Refusal("The task tree changed. Review the current outcome.", "changed");
