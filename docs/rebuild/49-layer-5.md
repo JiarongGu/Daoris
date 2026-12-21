@@ -216,8 +216,9 @@ could not get twice for the same reason, a stop. The room goes back first when i
 lead, which starts again in its room with each reply, its role, workspace and session. A reply carries the number of
 the person's changes the lead's request had when the part answered. One answered under fewer changes than the lead
 now has is marked as given before the latest change, whenever its room came back. A change, or a stop, of the request
-stops the parts still out, those that yielded with parts of their own included. The person can stop a part on its own,
-and its lead still wakes; a part's direction changes only at its lead, for every part at once. A stop of a lead that
+stops the parts still out, those that yielded with parts of their own included. Pausing a part keeps its room if it
+has one. Its lead still waits for its answer. Resume starts the part again. Stopping a part on its own wakes its lead
+when all replies are in. A part's direction changes only at its lead, for every part at once. A stop of a lead that
 yielded, still waiting or woken while paused, ends it at once and gives its room back.
 
 A task settles when it is unheld and finally `done` or `abandoned`. A report, a

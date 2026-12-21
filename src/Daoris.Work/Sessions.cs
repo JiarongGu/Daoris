@@ -149,6 +149,9 @@ public sealed partial class WorkService
                 _ => new(Released, id),
             });
         }
+        // A part paused before its first room has no return to wake its lead. Settle it here, including on replay.
+        else if (task is { Part: true, Stopping: true, Paused: false, Status: "ready" } && dispatch[id].Copy is null)
+            await CommitAsync(Abandoned(task));
         // A stopped plain task gives its room back; a resume takes a new one.
         else if (task is { Plain: true, Delivery: "stopped", Status: "ready" } && dispatch[id].Copy is not null)
             await RecordAsync(new(Returning, id) { Body = task.Part ? "abandoned" : "ready" });

@@ -83,7 +83,8 @@ public sealed partial class WorkService
     {
         // Plain work's room is its task's alone: a withdrawn start ends it as a stop does and gives the room back.
         // A part that never started comes back to the task that handed it out, as one that failed does.
-        if (task.Plain && dispatch[task.Id].Copy is not null)
+        if (task.Part && task.Paused) await RecordAsync(new(Released, task.Id));
+        else if (task.Plain && dispatch[task.Id].Copy is not null)
             await CommitAsync([new(Released, task.Id), new(Returning, task.Id) { Body = task.Part ? "abandoned" : "ready" }]);
         else if (task.Part) await CommitAsync([new(Released, task.Id), new(Changed, task.Id) { Body = "abandoned" }]);
         else await RecordAsync(dispatch[task.Id] is { Fresh: true, Copy: not null }

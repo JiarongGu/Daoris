@@ -144,13 +144,13 @@ public sealed partial class WorkService
             // or Work's of a part that handed out parts of its own) ends them: Work stops them, a change of the request and
             // not another decision of the person's, and their late replies cannot answer it.
             if (task.Plain && (note.Action == "redirect" && note.Author == Person || note.Action == "stop"))
-                foreach (var part in task.Children.Select(c => board[c]).Where(c => c.Part && !c.Settled && !c.Stopping && c.ReturnTo is null))
+                foreach (var part in task.Children.Select(c => board[c]).Where(c => c.Part && !c.Settled && (!c.Stopping || c.Paused) && c.ReturnTo is null))
                     foreach (var effect in Effects(new(Noted, part.Id) { Re = change.Re,
                         Body = JsonSerializer.Serialize(new Note(ServicePrefix + Member.Name, note.Action == "stop" ? Ended : Stale, "stop"), Wire) }))
                         yield return effect;
-            // A lead that yielded holds no session a stop could end, whether still waiting or woken while paused: the stop ends
-            // it here and its room goes back. A part that yielded comes back stopped to the task that handed it out.
-            if (note.Action == "stop" && task is { Yielding: true, Holder: null, Status: "waiting" or "ready" } && dispatch[task.Id].Copy is not null)
+            // No live session can finish a yielded lead or a paused part. Let the return wake its lead.
+            if (note.Action == "stop" && task is { Holder: null, Status: "waiting" or "ready" } &&
+                (task.Yielding || task.Part) && dispatch[task.Id].Copy is not null)
             {
                 yield return new(Released, task.Id);
                 yield return new(Returning, task.Id) { Body = task.Part ? "abandoned" : "ready" };

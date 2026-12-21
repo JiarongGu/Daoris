@@ -363,6 +363,7 @@ public sealed partial class WorkService
         foreach (var id in stopped)
             if (board[id].Status == "staffing" && !InFlight(dispatch[id].Owed.Single()))
                 await UnstaffedAsync(board[id]);
+            else if (board[id] is { Part: true, Status: "ready" }) await SettleAsync(id);
             else if (dispatch[id].Owed is [{ Kind: DeliveryService.Prove } proof])
             {
                 // The keyed request has ended. Collect its recorded answer even if

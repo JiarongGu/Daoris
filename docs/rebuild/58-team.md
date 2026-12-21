@@ -189,3 +189,9 @@ GPT-6.3 Astra at high effort read each draft. The correction did not repeat eith
 The seven rooms were returned. A further reopening showed the same text, writer and reader.
 The two roles' internal details appeared only in their respective session settings. Neither was
 in the coordinator's or reader's instructions.
+
+After the fixes for revoked permissions, interrupted assignments and late answers, the stand-in
+repeated the run without asking for the extra note. At 6.4 seconds the person changed the plan.
+After a restart, the replies arrived at 26.6 and 27.9 seconds. At 45.4 seconds the independent
+reader approved the first draft. The record showed one opening, one change and six rooms returned.
+The answer named the hall without inferring anything about it.

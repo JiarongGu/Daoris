@@ -2823,6 +2823,58 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Contains("18:10 松塔门集合。\n(This reply was given before the latest change.)", again);
     }
 
+    [Fact]
+    public async Task Changing_the_request_releases_a_part_paused_before_its_room_arrived()
+    {
+        var task = await OpenWork();
+        await Begin(await Room(), "lead");
+        await using var lead = await Lead("lead", "camp/events");
+        var parts = await Ask("split", new { task, children = Delegations[..1] }, from: lead);
+        var part = Id(parts[0]);
+        var take = await Take(copies, CopiesService.Take);
+        await Ask("pause", new { task = part }, seat: "desktop");
+        Assert.True(take.Ended.IsCancellationRequested);
+        Assert.True((await Settles(part, "ready")).GetProperty("paused").GetBoolean());
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("lead", "已分头去问。").ToMessage());
+        await Ask("redirect", new { task, text = Change }, seat: "desktop");
+        var again = await Begin(await Take(runtime, Start), "lead2");
+        Assert.Contains(Change, again);
+        Assert.Contains("came back abandoned", again);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_paused_part_owes_an_answer_until_it_resumes_or_its_lead_changes_direction(bool redirect)
+    {
+        var task = await OpenWork();
+        await Begin(await Room(), "lead");
+        await using var lead = await Lead("lead", "camp/events", "valley/rides");
+        var ids = await Delegated(task, lead);
+        await Delegate("d1");
+        await Delegate("d2");
+        await Ask("pause", new { task = ids[0] }, seat: "desktop");
+        Assert.Equal([(Stop, "d1")], (await Carried(1)).Select(m => (m.Kind, m.Subject)));
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("d1").ToMessage());
+        Assert.True((await Settles(ids[0], "ready")).GetProperty("paused").GetBoolean());
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("lead", "已分头去问。").ToMessage());
+        await PartBack("d2", "20:05 连廊西口。");
+        if (redirect)
+        {
+            await Ask("redirect", new { task, text = Change }, seat: "desktop");
+            await ReturnRoom();
+        }
+        else
+        {
+            await Ask("resume", new { task = ids[0] }, seat: "desktop");
+            await Begin(await Take(runtime, Start), "resumed", room: "d1");
+            await runtime.SendAdmittedAsync(new SessionFact.Closed("resumed", "17:45 蓝鲸厅集合。").ToMessage());
+            await ReturnRoom();
+        }
+        var again = await Begin(await Take(runtime, Start), "lead2");
+        Assert.Contains(redirect ? Change : "17:45 蓝鲸厅集合", again);
+    }
+
     // The person keeps the board: a part at work can be stopped on its own and its lead still wakes, but the request's
     // direction changes at the lead, for every part at once, never at one part.
     [Fact]

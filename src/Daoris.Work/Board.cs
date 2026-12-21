@@ -233,8 +233,8 @@ public sealed partial class Board
             // An accepted submission still owns the copy until Finished. Only an unsent
             // submission can be dropped here. A racing acceptance is settled by its reply.
             DeliveryService.Cancelled => change.Text == "unsent" ? Stopped(task) with { Status = "ready" } : task,
-            // A stop ends plain work outright, whether its writer or its reader was at work; resume starts it again.
-            Released when task.Stopping && (task.Status == "checking" || task.Plain && !(task.Paused && task.Yielding)) => Stopped(task) with { Holder = null, Status = "ready" },
+            // A paused lead or part keeps its room and its outstanding replies until resume or stop.
+            Released when task.Stopping && (task.Status == "checking" || task.Plain && !(task.Paused && (task.Yielding || task.Part))) => Stopped(task) with { Holder = null, Status = "ready" },
             Released => task with { Holder = null, Status = task.WaitingFor.IsEmpty ? "ready" : "waiting",
                 // Its action keeps the reason out of the brief splits and analysis read; the next holder's start
                 // carries it within the notes bound, else only counts it.
