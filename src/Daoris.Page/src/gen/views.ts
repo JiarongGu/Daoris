@@ -977,6 +977,7 @@ export interface Requested {
   previous?: string;
   readOnly: boolean;
   readerDoors: string[];
+  readerMay: string[];
   role: string;
   session: string;
   task?: string;
