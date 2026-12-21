@@ -263,8 +263,10 @@ public sealed partial class WorkService
 
         async Task GiveBackAsync()
         {
-            for (var attempt = 0; attempt < 3 && !closing.IsCancellationRequested; attempt++)
+            const int attempts = 3;
+            for (var attempt = 0; attempt < attempts; attempt++)
             {
+                closing.Token.ThrowIfCancellationRequested();
                 try
                 {
                     var answer = await Handle.CallAsync(CopyClient.ReturnRequest(seat.Room.Id, writes.Deadline) with
@@ -272,11 +274,12 @@ public sealed partial class WorkService
                         Request = true, Key = $"reading/{seat.Id}/{seat.Claim}/return/{attempt}", Deadline = writes.Deadline,
                     }, cancel: closing.Token);
                     answer.Attachment?.Dispose();
-                    if (answer.Reply?.Message.Kind == CopiesService.Done) return;
+                    if (answer.Reply?.Message is { Kind: CopiesService.Done } done && done.Subject == seat.Room.Id) return;
                 }
                 catch (Exception e) when (e is not (ObjectDisposedException or OperationCanceledException)) { }
-                await Task.Delay(writes.Backoff, writes.Clock, closing.Token);
+                if (attempt + 1 < attempts) await Task.Delay(writes.Backoff, writes.Clock, closing.Token);
             }
+            report = report with { Reason = $"Could not confirm return of reader room {seat.Room.Id}. {report.Reason}".TrimEnd() };
         }
 
         Task Publish(string kind, string body) => writes.RetryAsync(() => Handle.SendAdmittedAsync(

@@ -2189,6 +2189,23 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Equal(JsonValueKind.Null, draft.GetProperty("verdict").ValueKind);
     }
 
+    [Fact]
+    public async Task An_unreturned_readers_room_cannot_be_hidden_by_a_passing_verdict()
+    {
+        var task = await OpenWork();
+        await Begin(await Room(), "w1");
+        await Drafted("w1", Notice, "r1");
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("r1", Passing, Reader: Clean).ToMessage());
+        for (var n = 0; n < 3; n++)
+        {
+            await Answer(copies, await Take(copies, CopiesService.Return), new(CopiesService.Refused, "r1") { Text = "busy" });
+            if (n < 2) await Retry();
+        }
+        var draft = (await Settles(task, "person")).GetProperty("draft");
+        Assert.Contains("r1", draft.GetProperty("findings").GetString());
+        Assert.Equal(JsonValueKind.Null, draft.GetProperty("verdict").ValueKind);
+    }
+
     // Work folds a reading after the room goes back; the status follows within a few of its turns.
     async Task<JsonElement> Settles(string task, string status)
     {
@@ -2243,6 +2260,26 @@ public sealed class BoardTests : IAsyncLifetime
         return bus.Attach(child.Made!.Value);
     }
 
+    [Fact]
+    public async Task A_change_while_the_paused_reader_is_stopping_waits_for_resume()
+    {
+        var task = await OpenWork();
+        await Begin(await Room(), "w1");
+        await Drafted("w1", Notice, "r1");
+        await Ask("pause", new { task }, seat: "desktop");
+        var stop = await Take(runtime, Stop);
+        await Ask("redirect", new { task, text = Change }, seat: "desktop");
+        Assert.Equal("checking", (await Ask("status", new { task })).GetProperty("status").GetString());
+        await Answer(runtime, stop, new(CarriedOut, "r1"));
+        await ReaderBack("r1");
+        await ReaderBack("room");
+        var paused = await Settles(task, "ready");
+        Assert.True(paused.GetProperty("paused").GetBoolean());
+        Assert.Equal(2, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
+        await Ask("resume", new { task }, seat: "desktop");
+        Assert.Contains(Change, await Begin(await Room(), "w2"));
+    }
+
     // Done is not the end of a request: a change after it comes back is the same request written and read again, and the
     // public history keeps each version handed back and each verdict on it.
     [Fact]
@@ -2263,8 +2300,10 @@ public sealed class BoardTests : IAsyncLifetime
         var again = await Begin(await Room(), "w2");
         Assert.Contains(Words, again);
         Assert.Contains(Later, again);
+        Assert.Contains(First, again);
         var reading = await Drafted("w2", Notice, "r2");
         Assert.Contains(Later, reading);
+        Assert.Contains(First, reading);
         await runtime.SendAdmittedAsync(new SessionFact.Closed("r2", """{"verdict":"pass","findings":"改口已体现。"}""", Reader: Clean).ToMessage());
         await ReaderBack("r2");
         await Answer(copies, await Take(copies, CopiesService.Return), new("copies.done@1", "room"));

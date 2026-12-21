@@ -56,7 +56,11 @@ Runtime ends a leased session that was running when Daoris stopped, so after reo
 the same room with the same request and seats a new reader for a lost reading, each at most twice.
 The task shows the replacement. An earlier failure stays a failure. A further loss, two identical
 refusals to start an automatic writer or an explicit refusal of a reader or its room leaves the reason
-on the task. The draft remains available.
+on the task. The draft remains available. A change while paused waits for a resume, including
+while the old reader is stopping. After approval, both the new writer and the reader get the
+previously approved text for reference. The writer's private notes stay in its room.
+If three attempts to return a reader's room go unconfirmed, the task cannot count as done
+and its findings identify the room.
 
 A redirect while Delivery checks a project's submission cancels that job by the stop's path: its late conclusion is folded as
 `redirected` and the writer starts again in the same checkout with the change. A landing that already happened stands, with

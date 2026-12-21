@@ -41,6 +41,8 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
     /// <summary>Work with no repository: no registration, copy history or checks, only a room, a writer and a reader.</summary>
     internal bool Plain => Repository.Length == 0;
     public Draft? Draft { get; internal init; }
+    // A person can refer to the wording of the last result even after the next writer has started.
+    internal string? LastApproved { get; init; }
     internal bool Editable => !Paused && Status is "ready" or "working";
     internal bool Claimable => !Paused && !Settling && Status is "ready" or "readyToLand" or "person";
     // Plain work that came back done is still the same request: the person can change it, and it is written and read again.
@@ -187,16 +189,18 @@ public sealed partial class Board
             {
                 Notes = task.Notes.Insert(0, note),
                 Paused = note.Action == "pause" || task.Paused && note.Action is not ("resume" or "stop"),
-                RestartWriter = note.Action == "pause" ? task.Holder is not null || task.Status == "staffing" : task.RestartWriter,
+                RestartWriter = note.Action == "pause" ? task.Holder is not null || task.Status == "staffing"
+                    : task.RestartWriter || note.Action == "redirect" && task.Plain && task.Paused && task.LastSession is not null,
                 Stopping = note.Stops || task.Stopping && note.Action != "resume",
                 RetryReason = note.Action == "staffing" ? note.Text : task.RetryReason,
-                Redirecting = task.Redirecting || note.Action == "redirect" && !task.Plain && task.Status == "checking" && !task.Stopping,
+                Redirecting = !note.Stops && (task.Redirecting || note.Action == "redirect" && !task.Plain && task.Status == "checking" && !task.Stopping),
             };
         }
         return change.Kind switch
         {
             // Staffing ends any earlier holder's tenure: a writer lost to a restart is not a holder a stop could reach.
             Staffing => task with { Status = "staffing", Holder = null, Draft = null, Stopping = false, Redirecting = false, Claim = change.Re!.Value, RetryReason = null,
+                LastApproved = task.Draft?.Verdict == "pass" ? task.Draft.Text : task.LastApproved,
                 Delivery = task.Delivery == "fix" ? "fix" : null,
                 Previous = task.Pin ?? task.Previous, Pin = null, Requirements = [] },
             Claimed => task with { Holder = change.Body, LastSession = change.Body, Status = "working", RetryReason = null,
