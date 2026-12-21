@@ -1992,8 +1992,11 @@ public sealed class BoardTests : IAsyncLifetime
     }
 
     // A piece of work with no repository: the person's words and materials, one writer, one reader of another maker, the result back.
-    const string Words = "帮我把这三条活动记录整理成一份周末读书会的通知。只给我看草稿。\n\n材料：\n1. 周六下午两点，一楼小厅。\n2. 搬到三楼阅览室。";
+    const string Words = "帮我把这三条活动记录整理成一份周末读书会的通知。只给我看草稿。\n\n材料：\n1. 周六下午两点，一楼小厅。\n2. 搬到三楼阅览室。\n3. 请带一本读过的书，或带一份手写摘录来分享。";
     const string Change = "推迟半小时。改成两句话的群公告，别把内部记录写进去。";
+    // What a reader's clean close proves: the run that handed back, its exit and which model of which maker read.
+    static readonly Daoris.Runtime.Protocol.ReaderCompletion Clean = new("rev", false, 1, 1, HandedBack: true, Exit: 0,
+        Provider: "beta", Model: "beta-model", Family: "beta");
     const string Notice = "周六下午两点半，欢迎来三楼阅览室参加读书会。请带一本读过的书，或带一份手写摘录来分享。";
 
     async Task<string> OpenWork() =>
@@ -2067,7 +2070,7 @@ public sealed class BoardTests : IAsyncLifetime
         var reading = await Drafted("w2", Notice, "r2");
         Assert.Contains(Change, reading);
         Assert.DoesNotContain("两点，三楼", reading);
-        await runtime.SendAdmittedAsync(new SessionFact.Closed("r2", """{"verdict":"pass","findings":"清楚，无内部记录。"}""").ToMessage());
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("r2", """{"verdict":"pass","findings":"清楚，无内部记录。"}""", Reader: Clean).ToMessage());
         var giveBack = await Take(copies, CopiesService.Return);
         await Answer(copies, giveBack, new("copies.done@1", "room"));
 
@@ -2078,5 +2081,77 @@ public sealed class BoardTests : IAsyncLifetime
             draft.GetProperty("reader").GetString(), draft.GetProperty("verdict").GetString(), draft.GetProperty("changes").GetInt32()));
         Assert.Equal(Words, done.GetProperty("brief").GetString());
         Assert.Equal(4, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
+    }
+
+    const string Passing = """{"verdict":"pass","findings":""}""";
+
+    // A pass is only as good as the run that handed it back: the same evidence a project's reading needs.
+    [Theory]
+    [InlineData("unclean", "did not exit cleanly")]
+    [InlineData("interrupted", "interrupted")]
+    [InlineData("nomodel", "model or family")]
+    [InlineData("noexit", "Incomplete reading")]
+    [InlineData("failed", "the driver failed")]
+    public async Task A_plain_pass_without_the_evidence_of_a_clean_reading_goes_to_the_person_with_its_reason(string flaw, string why)
+    {
+        var task = await OpenWork();
+        await Begin(await Room(), "w1");
+        await Drafted("w1", Notice, "r1");
+        var ran = flaw switch
+        {
+            "unclean" => Clean with { Unclean = true },
+            "interrupted" => Clean with { Interrupted = true },
+            "nomodel" => Clean with { Model = null },
+            "noexit" => Clean with { Exit = null },
+            _ => Clean,
+        };
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("r1", Passing, flaw == "failed" ? "the driver failed" : null, ran).ToMessage());
+        var held = await Ask("status", new { task });
+        for (var i = 0; held.GetProperty("status").GetString() != "person" && i < 50; i++)
+        {
+            await Task.Delay(20);
+            held = await Ask("status", new { task });
+        }
+        Assert.Equal("person", held.GetProperty("status").GetString());
+        var draft = held.GetProperty("draft");
+        Assert.Equal(JsonValueKind.Null, draft.GetProperty("verdict").ValueKind);
+        Assert.Contains(why, draft.GetProperty("findings").GetString());
+        Assert.Contains(why, held.GetProperty("notes")[0].GetProperty("text").GetString());
+    }
+
+    // Runtime ends the writer that was working when Daoris quit; Work starts another. A stop before that start is answered
+    // must reach only the new writer, and Work goes on serving.
+    [Fact]
+    public async Task Stopping_while_a_lost_writer_is_replaced_stops_only_the_new_writer_and_Work_keeps_serving()
+    {
+        var task = await OpenWork();
+        await Begin(await Room(), "1");
+        await Detach();
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("1", Failed: "Daoris stopped.").ToMessage());
+        await StartWork(bus.Attach(work.Consumer));
+        var again = await Take(runtime, Start);
+        var restarting = await Ask("status", new { task });
+        Assert.Equal("staffing", restarting.GetProperty("status").GetString());
+        Assert.Equal(JsonValueKind.Null, restarting.GetProperty("holder").ValueKind);
+        await Ask("stop", new { task }, seat: "desktop");
+        // The stop withdraws the start it can; a start that already won is stopped once it is answered.
+        var m = again.Message.Message;
+        await runtime.SendAdmittedAsync(new SessionFact.Requested("w2", (m.Attrs["role"] as Value.Text)!.V, new(), "/agent-home/copies/room",
+            m.Body, null) { Lease = "room" }.ToMessage());
+        var won = (await runtime.Acknowledge(again.Receipt, new(Started, "w2") { Attrs = Attrs.None.With("session", "w2") })
+            .WaitAsync(until)).Verdict == Verdict.Admitted;
+        await runtime.SendAdmittedAsync(new SessionFact.Closed("w2", Failed: "Stopped.").ToMessage());
+        if (won)
+        {
+            var stop = await Take(runtime, Stop);
+            Assert.Equal("w2", stop.Message.Message.Subject);
+            await Answer(runtime, stop, new(CarriedOut, "w2"));
+        }
+        var giveBack = await Take(copies, CopiesService.Return);
+        await Answer(copies, giveBack, new("copies.done@1", "room"));
+        var other = await Open();
+        Assert.Equal("ready", (await Ask("status", new { task = other })).GetProperty("status").GetString());
+        var stopped = await Ask("status", new { task });
+        Assert.Equal(("ready", "stopped"), (stopped.GetProperty("status").GetString(), stopped.GetProperty("delivery").GetString()));
     }
 }

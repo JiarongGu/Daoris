@@ -12,7 +12,7 @@ namespace Daoris.Host.Tests;
 // Two scripted makers stand in for the agents; everything between them is the product.
 public sealed partial class LifetimeTests
 {
-    const string Words = "帮我把这三条活动记录整理成一份周末读书会的通知。只给我看草稿。\n\n材料：\n1. 周六下午两点，一楼小厅。\n2. 搬到三楼阅览室。";
+    const string Words = "帮我把这三条活动记录整理成一份周末读书会的通知。只给我看草稿。\n\n材料：\n1. 周六下午两点，一楼小厅。\n2. 搬到三楼阅览室。\n3. 请带一本读过的书，或带一份手写摘录来分享。";
     const string Change = "推迟半小时。改成两句话的群公告，别把内部记录写进去，也别发出去。";
     const string Notice = "周六下午两点半，欢迎来三楼阅览室参加读书会。请带一本读过的书，或带一份手写摘录来分享。";
     const string Pass = """{"verdict":"pass","findings":"时间、地点与改口一致，没有内部记录。"}""";

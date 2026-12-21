@@ -194,7 +194,8 @@ public sealed partial class WorkService
         }
         if (report.Session != (session ?? "") || session == seat.Builder) report = new(session ?? "", null, "Wrong reader session.");
         // Plain work seats one new reader for a reader lost to a restart; a second loss goes to the person with its reason.
-        if (task.Plain && inherited && DeliveryService.VerdictOf(report.Result) is null && !seat.Stop.IsCancellationRequested &&
+        if (task.Plain && inherited && DeliveryService.Judge(report, s => s != seat.Builder, null).Miss is not null &&
+            !seat.Stop.IsCancellationRequested &&
             !closing.IsCancellationRequested && seat.Starts < LostReaders)
         {
             await Publish(ReadRetry, Start);

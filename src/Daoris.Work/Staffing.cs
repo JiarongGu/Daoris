@@ -77,7 +77,10 @@ public sealed partial class WorkService
     // A checkout used by a previous writer stays on the task.
     async Task UnstaffedAsync(BoardItem task)
     {
-        await RecordAsync(dispatch[task.Id] is { Fresh: true, Copy: not null }
+        // Plain work's room is its task's alone: a withdrawn start ends it as a stop does and gives the room back.
+        if (task.Plain && dispatch[task.Id].Copy is not null)
+            await CommitAsync([new(Released, task.Id), new(Returning, task.Id) { Body = "ready" }]);
+        else await RecordAsync(dispatch[task.Id] is { Fresh: true, Copy: not null }
             ? new(Returning, task.Id) { Body = "ready" } : new(Released, task.Id));
         if (claims.Remove(task.Id, out var claim))
         {

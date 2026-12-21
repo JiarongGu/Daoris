@@ -45,6 +45,25 @@ public sealed partial class DeliveryService
         return (brief, Digest(JsonSerializer.Serialize(new { brief, avoid, candidate.Checks }, Wire)));
     }
 
+    /// <summary>What one reader's report proves on its own, for a project's requirement and for plain work alike: the run that
+    /// handed back exited cleanly and uninterrupted, says which model of which family read, the reader is acceptable and of another
+    /// family unless it fell back, and its result is a verdict. Otherwise the reason it proves nothing.</summary>
+    public static ((string Verdict, string Findings) Verdict, ReaderCompletion Reader, string? Miss) Judge(
+        ReadReport report, Func<string?, bool> accepts, string? earlier)
+    {
+        static ((string, string), ReaderCompletion, string?) No(string why) => (default, null!, why);
+        if (report.Reader is { Unclean: true }) return No("The reader did not exit cleanly.");
+        if (report.Reader is { Interrupted: true }) return No("The reading turn was interrupted.");
+        if (report.Reason is not null) return No(report.Reason);
+        if (report.Reader is not { Run: > 0, Turn: > 0, HandedBack: true, Exit: not null } reader) return No("Incomplete reading.");
+        if (string.IsNullOrWhiteSpace(reader.Revision)) return No("Missing reader configuration revision.");
+        if (!accepts(report.Session) ||
+            string.IsNullOrWhiteSpace(reader.Model) || string.IsNullOrWhiteSpace(reader.Provider) ||
+            string.IsNullOrWhiteSpace(reader.Family) || reader.Family == earlier && !reader.Fallback)
+            return No("The reader, model or family did not satisfy the reading.");
+        return VerdictOf(report.Result) is { } verdict ? (verdict, reader, null) : No("Missing or invalid verdict.");
+    }
+
     public static (string Verdict, string Findings)? VerdictOf(string? text)
     {
         if (text is null) return null;
@@ -96,18 +115,10 @@ public sealed partial class DeliveryService
         var after = await Inspect();
         if (!after.Clean || after.Patch != before.Patch) return await Miss(after.Reason ?? "The proof changed.");
         if (report.Expired) return await ResultAsync(job, pending with { State = "notRun", Reason = report.Reason });
-        if (report.Reader is { Unclean: true }) return await Miss("The reader did not exit cleanly.");
-        if (report.Reader is { Interrupted: true }) return await Miss("The reading turn was interrupted.");
-        if (report.Reason is not null) return await Miss(report.Reason);
-        if (report.Reader is not { Run: > 0, Turn: > 0, HandedBack: true, Exit: not null } reader) return await Miss("Incomplete reading.");
-        if (string.IsNullOrWhiteSpace(reader.Revision)) return await Miss("Missing reader configuration revision.");
-        if (!readers.Accepts(report.Session) ||
-            string.IsNullOrWhiteSpace(reader.Model) || string.IsNullOrWhiteSpace(reader.Provider) ||
-            string.IsNullOrWhiteSpace(reader.Family) || reader.Family == earlier && !reader.Fallback)
-            return await Miss("The reader, model or family did not satisfy the reading.");
-        if (VerdictOf(report.Result) is not { } verdict) return await Miss("Missing or invalid verdict.");
-        var verdictBy = new Review(report.Session, reader.Provider, reader.Model, reader.Effort, reader.Family,
-            reader.Fallback, reader.Revision, patch, verdict.Verdict, verdict.Findings, before.PatchId);
+        var (verdict, reader, miss) = Judge(report, readers.Accepts, earlier);
+        if (miss is not null) return await Miss(miss);
+        var verdictBy = new Review(report.Session, reader.Provider!, reader.Model!, reader.Effort, reader.Family!,
+            reader.Fallback, reader.Revision!, patch, verdict.Verdict, verdict.Findings, before.PatchId);
         var result = pending with { State = verdict.Verdict == "pass" ? "passed" : "failed", Review = verdictBy };
         await RecordAsync(job, Checked, result, until: ct);
         return result;
