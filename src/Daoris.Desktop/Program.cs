@@ -59,6 +59,8 @@ static class Program
             Pipeline = sp.GetRequiredService<WebViewPipeline>(),
             DevUrl = "http://localhost:3920",
             VirtualHost = "daoris.page",
+            // Let WebView2 save the page's plain-text result. Shenora cancels unhandled downloads.
+            OnDownloadStarting = e => e.DownloadOperation.Uri.StartsWith("data:text/plain;charset=utf-8,", StringComparison.OrdinalIgnoreCase),
             ResourceProvider = new EmbeddedResourceProvider(new EmbeddedResourceProviderOptions
             {
                 Assembly = typeof(Program).Assembly,

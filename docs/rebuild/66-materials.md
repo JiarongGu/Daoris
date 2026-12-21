@@ -100,4 +100,9 @@ home. Neither project had a repository. No message went out to the club.
 
 This run used the Host console. Separate page tests exercise file selection (including
 a slow read overtaken by another pick of the same name), a change of direction and
-the download link. The full window trial remains on the [roadmap](../../ROADMAP.md).
+the download link. We then opened the same trial home in the desktop and clicked
+the result link. WebView2 reported a cancelled download. Shenora's host had
+cancelled it by default. With the window handing its plain-text result to WebView2,
+the same click saved the 79 UTF-8 bytes of the checked sentence above, exactly.
+A desktop test exercises that save in a fresh home. The full window trial remains on
+the [roadmap](../../ROADMAP.md).
