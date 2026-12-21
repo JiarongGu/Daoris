@@ -56,11 +56,13 @@ public sealed record SessionTable
 
     internal Machine.Step Reset(Session s, Machine.Step step, DateTimeOffset now)
     {
-        // Another session can spend the scope after this wait was recorded. Wait for that newer limit if it ends later.
-        if (ProbeAnswer(s) is null && Accounts.GetValueOrDefault(s.Limits.ProbeScope) is { Limit: { } newer } usage
-            && usage.Sequence > s.Limits.WaitSequence && newer.Next > now && newer.Next > s.LimitWait!.Next)
+        // Another session can spend the scope while this waiter is busy, even after a successful probe.
+        var answer = ProbeAnswer(s);
+        if (Accounts.GetValueOrDefault(s.Limits.ProbeScope) is { Limit: { } newer } usage
+            && usage.Sequence > (answer?.Sequence ?? s.Limits.WaitSequence) && newer.Next > now
+            && (answer is not null || newer.Next > s.LimitWait!.Next))
             return new([newer.Waiting(s.Id, s.LimitWait!.OnReset) with { Re = usage.Sequence }], []);
-        if (ProbeAnswer(s) is not { } answer)
+        if (answer is null)
             return Probes.Any(id => Sessions[id].Limits.ProbeScope == s.Limits.ProbeScope) ? Machine.Nothing : step;
         if (answer.Limit is { } retry)
             return new([retry.Waiting(s.Id, s.LimitWait!.OnReset) with { Re = answer.Sequence }], []);
@@ -102,8 +104,12 @@ public sealed record SessionTable
         var before = sessions.GetValueOrDefault(fact.Session);
         if (fact is SessionFact.TurnEnded { Reason: "limited" }) before = BeforeEnd(before!);
         var session = Session.Fold(before, fact, seq);
-        if (fact is SessionFact.Requested { Previous: { } previous } && sessions[previous].Handed is { } handed)
-            session = session with { Handed = handed, PendingBrief = session.PendingBrief + "\n\n" + handed.Input };
+        if (fact is SessionFact.Requested { Previous: { } previous } && sessions[previous] is { Handed: { } handed } writer)
+            session = session with
+            {
+                Handed = handed with { Worked = [.. writer.Workers.Distinct()] },
+                PendingBrief = session.PendingBrief + "\n\n" + handed.Input,
+            };
         return this with
         {
             Sessions = sessions.SetItem(fact.Session, session),

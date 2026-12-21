@@ -48,6 +48,7 @@ public sealed record Session(string Id)
     internal bool Leased { get; private init; }
     internal sealed record Handover(Cast To, string Input, ImmutableArray<Cast> Worked);
     internal Handover? Handed { get; init; }
+    internal IEnumerable<Cast> Workers => (Handed?.Worked ?? []).Concat(Runs.Where(r => r.Summary is null).Select(r => r.Cast));
     internal bool ReadOnly { get; private init; }
     internal ReaderCompletion? Reader { get; private init; }
     internal ImmutableArray<string> ReaderDoors { get; private init; } = [];
@@ -407,7 +408,7 @@ public sealed record Session(string Id)
             HeldByPerson = HeldByPerson && !entry.FromPerson,
             // Only a committed agent move supplies this input. Its call alone never transfers responsibility.
             Handed = entry.Kind == Entry.Continue && Limits.Moving is { ByAgent: true } move
-                ? new(move.To, entry.Text, [.. Handed?.Worked ?? [], .. Runs.Where(r => r.Summary is null).Select(r => r.Cast).Distinct()])
+                ? new(move.To, entry.Text, Handed?.Worked ?? [])
                 : Handed,
         };
         return (entry.Kind, turn) switch
@@ -420,9 +421,12 @@ public sealed record Session(string Id)
             (Entry.ActResult, _) when Summarising && entry.Act?.Run == Run => next,
             (Entry.Message, not null) => next.Settle(entry.N, null),
             (Entry.Brief, _) => next with { Waiting = Waiting.Insert(0, entry.N), PendingBrief = null },
+            // Before the first run every wake releases the original brief. A message follows it in order.
+            (Entry.Message, null) when Run == 0 && Limits.Wait is not null =>
+                next with { Waiting = Waiting.Add(entry.N), Limits = Limits.Start(true) },
             (Entry.Message or Entry.Question or Entry.Answer, null) => next with { Waiting = Waiting.Add(entry.N) },
-            // A wait recorded before any turn has nothing to continue: its wake ends the wait and the brief is the probe.
-            (Entry.Reset, _) when Run == 0 => next with { Limits = Limits.Start(true) },
+            (Entry.Reset, _) when Run == 0 && (Limits.Wait is not null || Limits.Moving is not null) =>
+                next with { Limits = Limits.Start(true) },
             (Entry.Continue, _) when Run == 0 && Limits.Moving is not null => next,
             (Entry.Continue or Entry.Reset, _) => next with { Waiting = Waiting.Insert(0, entry.N) },
             _ => next with

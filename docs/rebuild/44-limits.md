@@ -119,8 +119,9 @@ Automatic `account` and `agent` choices skip accounts still spent at the time un
 consideration. Preparation checks that provider's configured accounts again on start, retry,
 recovery, wake and move. An automatic choice can leave a spent account for a ready one.
 A pin keeps its account. With none ready, an ordinary new start tries its role's permitted
-alternatives, then waits for capacity or stops as configured. This consumes no run. When it
-can start, its first turn still carries the original request, even after a policy change.
+alternatives, then waits for the earliest usable reset or stops as configured. This consumes
+no run. A message can wake the session early. The first turn still carries the original request
+and any new message follows it, even after a policy change or a move to another provider.
 An explicit resume, an existing probe, a committed move or a reopen to settle outstanding
 work can still attempt the chosen account. A limited summary charges
 its own account. Keep the entries and queued input and try work. Skip further summaries on
@@ -167,8 +168,8 @@ and decides whom to wake. The work turn must run on the waiting provider and acc
 A confirmed uninterrupted yield on that scope wakes the idle waiters, including those
 with a later timer. Another limit on that scope gives them the same new delay. Each keeps
 its own destination. A limit on that scope committed after the wait by a session that was
-not probing also counts. If it ends later than the wake, the wake waits again until then
-without starting a turn. A waiter with an open door takes the committed answer as soon as
+not probing also counts. Even after a successful probe, a more recent limit still in force
+at wake time delays the turn. A waiter with an open door takes the committed answer as soon as
 it becomes idle. It also rechecks an overdue wait then, even if the previous probe
 stopped, failed or ran on a different scope and supplied no answer.
 A summary cannot answer a work probe.

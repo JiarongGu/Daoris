@@ -93,7 +93,7 @@ public abstract record SessionFact(string Session)
     public sealed record Waiting(string Session, string? Account, DateTimeOffset? Until, bool Probe, int Attempt, DateTimeOffset Next) : SessionFact(Session)
     {
         public string? AccountId { get; init; }
-        /// <summary>Set only on a wait recorded before any run of the session, which has no run to name it.</summary>
+        /// <summary>The provider whose limit we observed, including before this session's first run.</summary>
         public string? Provider { get; init; }
         public string Reason => "limit";
         public Moved? OnReset { get; init; }

@@ -72,8 +72,9 @@ Only `session.state` changes its state. `Resident` separately says whether it ho
    starts and fails unfinished leased sessions. The task keeps its copy.
    For an interrupted writer [Work](49-layer-5.md) can send a fresh start naming the lost
    writer in `previous`. Runtime follows a completed agent transfer in that room. The move's
-   continuation entry supplies the handover and the models already used stay out of the
-   agent's choices. Runtime looks up the recipient in the current role. When the role no longer
+   continuation entry supplies the handover. Models that already worked stay out of voluntary
+   handovers, including those used after a limit forced a change. Runtime looks up the
+   recipient in the current role. When the role no longer
    offers that model, its current choice gets the unfinished work. The recipient receives the
    earlier agent's words with the fresh brief. The task's own request stays unchanged.
 2. **Prepare.** `Preparation.cs` records the start and obtains the first attempt's consumer and givens from

@@ -282,21 +282,24 @@ public sealed partial class RuntimeService
             // None is ready. The account that frees first, or the pin, is known spent: onLimit decides on it before anything
             // is prepared or admitted. A person's resume, an existing wait, a move and a settling reopen go on as chosen.
             AccountUsage.Reset? Known(Cast c) => spent.FirstOrDefault(a => a.Reset.Last.Provider == c.Provider && a.Account == c.Account).Reset;
-            var decides = session.Limits.Wait is null && session.Limits.Moving is null && !session.Inactive && life.InHand?.Verb is not Verb.Resume;
+            var decides = session.Limits.Wait is null && session.Limits.Moving is null && !session.Inactive
+                && life.InHand?.Verb is not Verb.Resume && !session.Waiting.Any(n => session.EntryAt(n).Kind == Entry.Message);
+            SessionFact.Waiting? earlier = null;
             (Cast? Cast, ImmutableArray<string> Except, bool Automatic) target = (automatic ? cast! with { Account = null } : cast, [.. except.Union(names.Skip(1))], false);
             var (looked, _) = decides ? await ExplainAsync(session, target.Cast, target.Except, ct).ConfigureAwait(false) : default;
             if (looked is not null && Known(looked.Cast) is { } first)
             {
                 var plan = MovePlan.Choose(session, looked.Cast, first.Next, session.Limits.OnLimit ?? looked.OnLimit, looked, clock.GetUtcNow(), policy.Reserve, Describe);
-                if ((plan as MovePlan.Decision ?? await ResolveAsync(session, plan, ct).ConfigureAwait(false)) is { Move: { } move, Earlier: null })
-                    target = (move.To, move.Except, !move.Pinned && move.To.Account is not null);
+                var choice = plan as MovePlan.Decision ?? await ResolveAsync(session, plan, ct).ConfigureAwait(false);
+                earlier = choice.Earlier;
+                if (choice.Move is { } move) target = (move.To, move.Except, !move.Pinned && move.To.Account is not null);
             }
             prepared = await Prepare(target.Cast, target.Except, target.Automatic).ConfigureAwait(false);
             if (!Ready() && prepared.Word != Kinds.Ended) prepared = await Prepare(cast, except, automatic).ConfigureAwait(false);
             if (!Ready()) return null;
             var chosen = Given.FromBody(prepared.Reply!.Message.Body);
             if (decides && Known(chosen.Cast) is { } reset)
-                held = (reset.Waiting(id) with { Provider = chosen.Cast.Provider }, Machine.Waits(session.Limits.OnLimit ?? chosen.OnLimit));
+                held = (earlier ?? reset.Waiting(id), Machine.Waits(session.Limits.OnLimit ?? chosen.OnLimit));
             return chosen;
         }, g => g?.Cast, life.Token, resume: life.InHand?.Verb is Verb.Resume).ConfigureAwait(false);
         if (given is null)
@@ -309,7 +312,7 @@ public sealed partial class RuntimeService
         return (session.Parent is null ? given : life.Given!.WithCastFrom(given), agent, null, prepared.Seq, fallback, held);
     }
 
-    // The accounts on the attempt's provider that the latest record shows spent now, the one that frees first first.
+    // This provider's spent accounts, in order of their next availability.
     // Only then is an unnamed provider looked up, so an ordinary start with nothing spent asks configuration once.
     async Task<ImmutableArray<(string Account, AccountUsage.Reset Reset)>> SpentAsync(Session session, Cast? cast, CancellationToken ct)
     {

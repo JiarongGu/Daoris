@@ -19,10 +19,9 @@ static class HandOffs
     /// <summary>The casts that have worked on the session, every run of it, and the one about to.</summary>
     internal static HashSet<(string?, string?)> Worked(Session s, Cast? current, Func<Cast, Card?> describe)
     {
-        var worked = s.Runs.Where(r => r.Summary is null).Select(r => r.Cast).ToList();
-        if (s.Handed is { } earlier) worked.AddRange(earlier.Worked);
-        if (current is not null) worked.Add(current);
-        return [.. worked.Select(cast => Used(cast, describe(cast)))];
+        var worked = s.Workers.Select(cast => Used(cast, describe(cast))).ToHashSet();
+        if (current is not null) worked.Add(Used(current, describe(current)));
+        return worked;
     }
 
     // Reapply today's role, including its account and effort. Yesterday's resolved account grants no pin.
