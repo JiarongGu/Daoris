@@ -34,20 +34,31 @@ back the result itself. Its `hand_back` text is the draft (`result` on the task'
 repository can read and report on work with no repository (`status`, `record` without a repository); a session in a
 repository cannot reach it.
 
-Work then seats one reader in the same room, read-only, under the role `reader`, avoiding the writer's session: Runtime
+Work then seats one reader in a room of its own (never the writer's, whose notes and earlier drafts stay there), read-only,
+under the role `reader`, avoiding the writer's session: Runtime
 takes the role's casts in order and picks the first of another maker, else discloses a fall-back. The reader is given
 the request, the changes in effect and the draft, never the writer's role instructions, notes or account of itself, and
 hands back `{"verdict": "pass"|"fix", "findings"}`. `writer` and `reader` are ordinary roles in the person's settings (a
 first-use home gets them as starters, the writer preferring Claude and the reader Codex, beside the project starters);
 a repository's roles (this one's `builder` and `reader`) apply only to work in that repository. A pass sets the outcome
 `done`, gives the room back and shows the text, its writer, the reader's session, maker, model and effort, and how many
-of the person's changes it answers. Anything else waits on the person with the findings or the reason it was not read.
+of the person's changes were in effect when it was written. The pass needs the evidence a project's reading needs, judged by
+Delivery's one `Judge`: the run that handed back exited cleanly and uninterrupted and names its model and family, so a pass
+from an unclean, interrupted or incomplete run waits on the person with its reason. Anything else waits on the person with
+the findings, which the next writer's start carries, or the reason it was not read. A done task still takes a redirect: it is
+the same request, written and read again in a new room, and its history keeps each draft handed back and the verdict on it.
 
 A redirect while the old draft is read stops that reader and restarts the writer with the change; only the verdict on the
 current claim counts, so a late verdict on the old draft passes nothing. A stop, while writing or reading, sets
-`stopped` and gives the room back; resume takes a new room. Runtime ends a leased session that was running when Daoris
-stopped, so after reopening Work starts a lost writer again in the same room with the same request, and seats a new
-reader for a lost reading, each at most twice and noted on the task; a further loss waits on the person with its reason.
+`stopped` and gives the room back; a claim takes a new room, as does a stop while a lost writer's replacement is starting.
+Runtime ends a leased session that was running when Daoris stopped, so after reopening Work starts a lost writer again in
+the same room with the same request (noted on the task), and seats a new reader for a lost reading, each at most twice; a
+further loss waits on the person with its reason. A start Work staffs itself that is refused twice for the same reason waits
+on the person with it rather than being tried at every back-off.
+
+A redirect while Delivery checks a project's submission cancels that job by the stop's path: its late conclusion is folded as
+`redirected` and the writer starts again in the same checkout with the change. A landing that already happened stands, with
+a note that the change was not applied.
 
 Every role is given `status` and `hand_back` before any settings file, as Configuration's
 [built-in doors](../../src/Daoris.Configuration/BuiltIn.json), so a writer can submit on a fresh
@@ -59,7 +70,8 @@ the agent. Work checks the same schema on the bus. Broadcast the request with a 
 a fresh key per operation and the JSON object as the body. Retry with the same key.
 `act.done@1` carries the resulting task or list as JSON in the reply text.
 `runtime.refused@1` gives the reason. Work checks the repository named by the request
-or the task against the session's stamped `place`. The window can reach every board.
+or the task against the session's stamped `place`; plain work, with no repository to name, is reachable from a session
+only through its own claim. The window can reach every board.
 
 | Door | Arguments | Result |
 |---|---|---|

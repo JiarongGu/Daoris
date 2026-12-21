@@ -7,6 +7,15 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- Plain work's evidence, changes and stops hold together. A pass needs the same evidence a project's reading needs, so
+  a pass from an unclean, interrupted or incomplete run goes to the person with its reason; before, any pass JSON was
+  done. The reader reads in a room of its own, not the writer's. A done result takes a further change as the same
+  request, and the history keeps each version and verdict. A reader's findings reach the next writer. A stop while a
+  lost writer's replacement started could crash Work; it now withdraws that start and gives the room back. A start
+  refused twice for one reason waits for the person instead of retrying every back-off. A project's redirect while
+  Delivery checks cancels that check, so its late verdict cannot make the old result ready to land. Plain work's
+  doors are reached through the session's own claim, not a guessed place. Result sessions link once (`session/<id>`).
+
 - Plain work runs through the real Host. The window's task form (or `open`) needs only the person's words: a title left
   out is the first line, a role left out is `writer`, and empty fields are not sent. Copies now gives work without a
   repository a room, a folder of its own with its identity recorded and no Git, deleted on return; before, the take
