@@ -20,7 +20,8 @@ repository or way of checking before asking for help.
 Someone wants a draft announcement for a Saturday book club. They give three messages. On Monday
 the plan was 2 pm in the small hall on the first floor, with a book each member has read. On Wednesday
 the venue changes to the reading room on the third floor. On Thursday the host says a handwritten
-excerpt can replace the book. The person wants a source line and a draft only.
+excerpt can replace the book and there will be no projection. The person wants a source line and a
+draft only.
 
 While another agent is checking the draft, the person adds “Half an hour later. Make it two sentences
 for the group. Leave the internal notes out and don't send it.”
@@ -102,6 +103,22 @@ The stand-in prepared the example in Chinese, set up a fresh local home and oper
 console. No person took part in these runs. The stand-in chose the two accounts and their order
 in the machine settings. Each run had its own record. The same task number in two records refers
 to different work. No repository was registered.
+
+These were the words and material in the request for the announcement.
+
+> 帮我把这三条活动记录整理成一份周末读书会的通知。把时间、地点和要带的东西写清楚，附一行说明你参考了哪些记录。只给我看草稿。
+>
+> 1. 周一的筹备记录写着，周六下午两点在一楼小厅交流，每人带一本自己读过的书。
+> 2. 周三的场地确认写着，一楼小厅维修，读书会搬到三楼阅览室，开始时间不变。
+> 3. 周四的主持人留言写着，可以带手写摘录替代原书。现场不安排投影。
+
+The amendment changed both the time and what belonged in the draft.
+
+> 刚收到消息，推迟半小时。改成两句话的群公告，别把内部记录写进去，也不要替我发出去。
+
+For example, on task 145 all five sessions received Thursday's message. Only sessions 356, 442
+and 546 received the amendment. It removed the source line from the announcement. The record
+still contains the three messages.
 
 - **The first attempt stalled.** At `dbe8b48` the request still supplied a title and a role.
   Work accepted task 235. Copies required a repository and branch. In 150 seconds it refused
