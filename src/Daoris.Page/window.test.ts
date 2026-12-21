@@ -171,6 +171,26 @@ test("picked files join the opening by name, an unreadable one is named instead 
   assert.deepEqual(actions.draft("home").materials?.map(m => m.name), ["tide.csv", "late.txt"]);
 });
 
+test("the board and quick search find the same prior work by its evidence and project", async () => {
+  const card = (id: string, workspace: string, text: string) => row(id, "task", {
+    text: "Exhibit card", task: { workspace, repository: "", role: "editor", revision: 2,
+      brief: "Prepare admission", notes: [{ author: { key: "views.entry.console" }, text: "Use the corrected copy" }],
+      lessons: [], materials: [{ name: "programme.txt", text: "White Camellia", revision: 1 }],
+      result: { text, writer: "5", changes: 1, reading: false } },
+  });
+  const rows = [row("sessions", "list"), row("place/home", "page"), row("board", "board", { children: ["task/1", "task/2"] }),
+    card("task/1", "north", "JR-471"), card("task/2", "south", "JR-740")];
+  const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows } }), f => f(), context);
+  await store.open({ place: "home" });
+  for (const text of ["jr-471", "north corrected", "admission north", "camellia north", "north programme.txt"]) {
+    store.actions.edit("board", { text });
+    const html = await render(store, "en");
+    assert.ok(html.includes("JR-471") && !html.includes("JR-740"), text);
+    const links = navigation.find(store.read(), text).links;
+    assert.deepEqual(links.filter(l => l.target?.startsWith("task/")).map(l => l.target), ["task/1"], text);
+  }
+});
+
 test("a redirect names the current material it replaces and carries its words with the new text", async () => {
   const materials = [{ name: "tide.csv", text: "day,high\n1,2.1\n", revision: 2 }, { name: "note.txt", text: "Moon", revision: 1 }];
   const task = { repository: "", role: "editor", brief: "Bulletin", notes: [], lessons: [], revision: 3, materials,

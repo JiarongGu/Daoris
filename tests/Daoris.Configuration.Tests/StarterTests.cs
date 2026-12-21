@@ -77,6 +77,21 @@ public sealed class StarterTests
         }
     }
 
+    // A new piece of plain work can build on the project's past work with no edit: the starter writer and reader read it
+    // through record, and no other role gains it.
+    [Fact]
+    public async Task The_starter_writer_and_reader_read_past_work_through_record_and_no_other_role_gains_it()
+    {
+        await using var rig = await Running((Machine, TwoMakers));
+        await rig.Served(Prepare, Builder);
+        foreach (var (role, held) in new[] { ("writer", Cell.Allow), ("reader", Cell.Allow), ("builder", Cell.Refused), ("reviewer", Cell.Refused) })
+        {
+            var given = Given.FromBody((await rig.Served(Prepare, $"session={role} attempt=1 role={role}")).Body);
+            Assert.Equal(held, given.Doors["record"].Cell);
+            if (held == Cell.Allow) Assert.Contains("record", given.Instructions);
+        }
+    }
+
     [Fact]
     public async Task The_preview_shows_a_copied_role_with_the_machine_file_as_its_origin()
     {

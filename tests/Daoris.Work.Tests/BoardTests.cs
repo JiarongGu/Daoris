@@ -2527,9 +2527,8 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Contains(done.GetProperty("notes").EnumerateArray(), n => n.GetProperty("text").GetString()!.Contains(Findings));
     }
 
-    // Plain work has no repository to put in a place: its own writer reports on it, another plain session cannot reach it.
     [Fact]
-    public async Task A_plain_writer_reports_on_its_own_work_and_another_plain_session_cannot_reach_it()
+    public async Task A_plain_writer_reports_only_on_its_own_task_but_can_consult_its_unnamed_project()
     {
         await StartRecords();
         var task = await OpenWork();
@@ -2540,15 +2539,66 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Equal(task, mine.GetProperty("id").GetString());
         Assert.Equal(task, (await Ask("status", new { task }, from: writer)).GetProperty("id").GetString());
         await Ask("status", new { task }, from: stranger, refused: true);
-        await Ask("record", new { task }, from: writer, refused: true);
+        var own = (await Ask("record", new { task }, from: writer)).GetProperty("entries");
+        Assert.NotEmpty(own.EnumerateArray());
+        var other = await OpenWork("exhibition");
+        var entries = (await Ask("record", new { }, from: writer)).GetProperty("entries");
+        Assert.DoesNotContain(entries.EnumerateArray(), e => e.GetProperty("task").GetString() == other);
+        await Ask("record", new { workspace = "exhibition" }, from: writer, refused: true);
     }
 
-    async Task<Handle> Plain(string id)
+    // The incident: 北馆 has no repository; its admission card passed, a revision passed another maker's reading later, and
+    // 南馆, a place of the same kind, made its own afterwards. A writer or reader at 北馆 finds its own card by the project's words
+    // through record, the revision after the old pass, and never 南馆's; another project is reached only through work opened there.
+    [Fact]
+    public async Task Record_finds_a_project_s_own_past_work_by_its_words_without_repository_and_keeps_other_projects_apart()
+    {
+        await StartRecords();
+        const string Old = "风标展入场卡：口令青松，签号17。", New = "风标展入场卡（改版）：口令白桦，签号18。", South = "风标展入场卡：口令红枫，签号3。";
+        await Passed("北馆", Old, "w1", "r1");
+        await Passed("北馆", New, "w2", "r2");
+        await Passed("南馆", South, "w3", "r3");
+        await using var north = await Placed("w9", Scope.Workspace("北馆").Name, Scope.Room("n9").Name);
+        static string[] Passes(JsonElement page) => [.. page.GetProperty("entries").EnumerateArray()
+            .Where(e => e.TryGetProperty("draft", out var d) && d.TryGetProperty("verdict", out var v) && v.GetString() == "pass")
+            .Select(e => e.GetProperty("draft").GetProperty("text").GetString()!)];
+        // No project named: the session's own.
+        var mine = await Ask("record", new { kind = "drafts", about = "入场卡 口令" }, from: north);
+        Assert.Equal([Old, New], Passes(mine));
+        Assert.All(mine.GetProperty("entries").EnumerateArray(), e => Assert.Equal("北馆", e.GetProperty("workspace").GetString()));
+        Assert.Equal([Old, New], Passes(await Ask("record", new { workspace = "北馆", kind = "drafts" }, from: north)));
+        Assert.Empty(Passes(await Ask("record", new { about = "红枫" }, from: north)));
+        await Ask("record", new { workspace = "南馆" }, from: north, refused: true);
+        await Ask("record", new { repository = "lib" }, from: north, refused: true);
+        await using var site = await Placed("site", Scope.Workspace("北馆").Name, Scope.Repository("site").Name);
+        await Ask("record", new { workspace = "北馆" }, from: site, refused: true);
+        // The title finds every change of the work; a page at a time with the cursor.
+        var first = await Ask("record", new { about = "读书会通知", limit = 1 }, from: north);
+        Assert.Single(first.GetProperty("entries").EnumerateArray());
+        Assert.True(first.TryGetProperty("cursor", out var cursor) && cursor.ValueKind == JsonValueKind.String);
+        // The person reads either place, and all work with no repository as before.
+        Assert.Equal([South], Passes(await Ask("record", new { workspace = "南馆", about = "口令" })));
+        Assert.Equal([Old, New, South], Passes(await Ask("record", new { kind = "drafts" })));
+    }
+
+    async Task Passed(string workspace, string text, string writer, string reader)
+    {
+        await OpenWork(workspace);
+        await Begin(await Room(), writer);
+        await Drafted(writer, text, reader);
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(reader, Passing, Reader: Clean).ToMessage());
+        await ReaderBack(reader);
+        await Answer(copies, await Take(copies, CopiesService.Return), new("copies.done@1", "room"));
+    }
+
+    async Task<Handle> Placed(string id, params string[] scopes)
     {
         var child = await runtime.SendAdmittedAsync(ConfigurationService.OpenConsumer("writer", Attrs.None.With("session", id)
-            .With("place", Value.List([]))));
+            .With("place", Value.List(scopes))));
         return bus.Attach(child.Made!.Value);
     }
+
+    Task<Handle> Plain(string id) => Placed(id);
 
     [Fact]
     public async Task A_change_while_the_paused_reader_is_stopping_waits_for_resume()
