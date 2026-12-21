@@ -819,6 +819,7 @@ export interface Opened {
   hashes?: AttemptHashes;
   place: Place;
   resolved?: Cast;
+  reviseOnce?: boolean;
   role: string;
   serves: boolean;
   session: string;
