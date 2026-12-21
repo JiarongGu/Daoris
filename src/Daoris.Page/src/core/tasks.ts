@@ -8,8 +8,8 @@ export function taskActions(actions: Actions) {
   const records = new Map<string, BoardPage>();
   const control = (op: Operation) => op.request.verb !== "record";
 
-  function run(row: string, version: number, verb: string, payload: unknown, settled?: Operation["settled"], navigate = verb === "claim") {
-    return actions.run(row, version, verb, payload, settled, "independent", { related: control, navigate });
+  function run(row: string, version: number, verb: string, payload: unknown, settled?: Operation["settled"]) {
+    return actions.run(row, version, verb, payload, settled, "independent", { related: control, navigate: verb === "claim" });
   }
 
   function open(version: number, staff: boolean) {
@@ -18,15 +18,14 @@ export function taskActions(actions: Actions) {
     const { title, text: brief, role, repository, workspace } = draft;
     // Only the words are needed: a field left empty is left out, and without a repository the work starts itself.
     const given = (value?: string) => value?.trim() || undefined;
-    const payload = { title: given(title), brief, role: given(role), repository: given(repository), workspace: given(workspace) };
-    const plain = !payload.repository;
+    const project = given(repository);
+    const payload = { title: given(title), brief, role: given(role), repository: project, workspace: given(workspace),
+      start: project && staff ? true : undefined };
     return actions.run("home", version, "open", payload, (reply, navigate) => {
       if (!reply.taskId) return;
       const row = "task/" + reply.taskId;
       if (navigate && filter === actions.draft("board")) actions.edit("board", { text: "", key: row });
       if (draft === actions.draft("home")) actions.edit("home", { title: "", text: "" });
-      // The watch may already have offered a manual claim, even one awaiting only its session row.
-      if (staff && !plain && !actions.operation(row, "claim")) void run(row, version, "claim", {}, undefined, navigate);
     }, "independent", { navigate: true });
   }
 

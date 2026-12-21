@@ -80,7 +80,7 @@ only the model. The console stood in for the person. No one relayed an answer.
 | Request | Evidence on the site | Time |
 |---|---|---|
 | The activities writer received the Saturday request. It asked the guide and then the editor. | `8804276` recorded 石洞 and 灯塔. The writer's reply contained the landing and the reader checked it. | 124 s |
-| The editor received Sunday's request. The console opened and claimed the root as the window's start action does. | The editor asked the guide itself, continued in its checkout, and submitted 钟楼 and 琥珀. The checked change landed at `5a88c1c`. | 87 s |
+| The editor received Sunday's request. The console opened and claimed the root as the window's start action did then. | The editor asked the guide itself, continued in its checkout, and submitted 钟楼 and 琥珀. The checked change landed at `5a88c1c`. | 87 s |
 | After reopening, the person changed the original Saturday request to Monday. | A new answer and a new publication on the same request gave 东亭 and 雾松 at `51090de`. Both earlier commits remained in history. | 110 s |
 
 The first writer added an internal explanation to the one-sentence notice. Its reader

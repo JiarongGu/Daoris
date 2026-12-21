@@ -7,6 +7,8 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- Start a request in a registered repository with just the request and the destination. The team
+  can begin even if the window closes before the reply. Open task still saves it for later.
 - A lead can ask a colleague in another project to answer a question or update a repository.
   The board links the assignment back to its request from the start. A website change follows
   the website's delivery requirements before the lead reports it as published.

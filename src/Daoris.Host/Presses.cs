@@ -28,6 +28,10 @@ static class Presses
             var input = press.Verb is not ("land" or "abandon") && press.Payload is { ValueKind: JsonValueKind.Object } fields
                 ? fields.Deserialize<Dictionary<string, JsonElement>>()! : [];
             if (press.Row.StartsWith("task/", StringComparison.Ordinal)) input["task"] = JsonSerializer.SerializeToElement(press.Row[5..]);
+            // The person's start is this request's attribute, like the tree: no door field an agent's open could fill.
+            if (press.Row == "home" && press.Verb == "open" && input.Remove("start", out var start) &&
+                (start.ValueKind == JsonValueKind.True || start.ValueKind == JsonValueKind.String && start.ValueEquals("true")))
+                attrs = attrs.With("start", "true");
             if (press.Verb == "abandon") input["status"] = JsonSerializer.SerializeToElement("abandoned");
             if (Board.Steering.Contains(press.Verb) || press.Verb is "land" or "abandon")
                 attrs = attrs.With("tree", press.Version.ToString(System.Globalization.CultureInfo.InvariantCulture));

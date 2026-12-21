@@ -56,6 +56,7 @@ below lists every current note, by subject. The order of the work is `../ROADMAP
 |`rebuild/61-learning.md`|How one assignment teaches another, who receives each version and how to correct it (D46)
 |`rebuild/62-correction.md`|How an authorised colleague corrects a shared instruction or directs delegated work (D47)
 |`rebuild/63-across.md`|How a team carries one request across projects with different delivery requirements (D48)
+|`rebuild/64-initiative.md`|How the team starts from a request and chooses whom to involve (D49)
 
 ## The rebuild's old notes (history)
 

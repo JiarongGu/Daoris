@@ -49,7 +49,7 @@ Filter by title, repository, state, role or holder. Keep New session at hand. A 
 repository, workspace or room, role, provider, model, effort
 and automatic or pinned account. Preview through `config.explain@1` and driver cards. Automatic selection
 is provisional until Runtime reserves the account. Session calls `session.start@1`. Open task calls Work's
-`act.open@1`. Start work follows with `act.claim@1` only for a registered repository.
+`act.open@1`. For a registered repository the person's Start work press carries the start on that same opening.
 Keep an opened task available if staffing fails. The front desk is
 wanted and not built (2026-12-19): a standing role at the door ([ROADMAP S6](../../ROADMAP.md#s6-the-door-for-a-wish)) that
 will use the same composer.
@@ -235,7 +235,7 @@ have a 30-second reply bound.
 | Sessions | Use the row's offered acts, including `send`, `interrupt`, `stop`, `resume` and `move` (hand over). Press `pin`, `rename`, `mute` or `group` on that row. Use `press sessions groupBy text=role` for grouping. |
 | Settings and permissions | `press settings read scope=machine permissionRole=builder`. Send `write` with the scope, original `hash` as `replaces`, `revision` and new `text`. For a row edit include `source` and a `path` array. Read receipts with `evidence settings`. |
 | Accounts | `press accounts inspect` checks unread accounts. Give `login` or `refresh` a provider and account. Follow the prompt on the watch. For `cancel` include the displayed `operation`. Use `casting` with the scope and draft `value`. |
-| Tasks | `press home open brief="Draft a two-sentence invitation for Saturday's book club"` starts work immediately. For a repository change use `press home open repository=lib title=Repair role=builder brief="Fix the test"`, then `claim` on the returned task row. Use its acts for notes, splits, waits, steering and retrospectives. Pass the shown task revision as `@version` for steering, abandonment, history and landing. |
+| Tasks | `press home open brief="Draft a two-sentence invitation for Saturday's book club"` starts work immediately. For a repository change use `press home open repository=lib brief="Fix the test" start=true`. Omit `start` to register the task and `claim` it later. Use the task row for notes, splits, waits, steering and retrospectives. Pass the shown task revision as `@version` for steering, abandonment, history and landing. |
 | Checks and landings | `press home requirements repository=lib branch=next folder=C:/work/lib` previews checks. `evidence home` includes output and proof. Use `record` on the task with its repository and optional cursor. An offered `land` asks Work to resubmit through Delivery, which lands it once its checks pass even with `autoLand` false. A ready task's row names its hold. |
 | Dependencies | `press home impact repository=lib text="Change the parser"` previews a brief. Press the offered refresh and correction verbs on Map rows. |
 | Inspection and programs | Open the session before `inspect`. Give a relative `path` or `path=""` and a mode from `file`, `changes`, `committed`, `preview`, `plan`, `index` or `artifact`. For an artifact use its sequence as the path. `press terminal/7 run text="git status"` starts a command. Address `input`, `eof` and `cancel` with its `operation`. |
@@ -424,7 +424,8 @@ reader's report give the models and effort shown beside their sessions. An unrep
 unreported even when the person asked for a specific model or effort. Expand **Task settings (optional)**
 to name a title, workspace, repository or role. Role suggestions come from the loaded settings.
 
-For a change to a repository, select or name the registered repository and give the role.
+For a change to a repository, select or name the registered repository. An omitted role uses
+`builder` there and `writer` for ordinary work. Both role settings can be changed.
 The folder and line come from its registration in Settings. Preview the role in the task's scope.
 Preview requirements calls Work's `act.requirements@1`. Copies reads the committed destination
 and Delivery expands each declared reading. Changing the destination hides the old preview.
@@ -434,7 +435,7 @@ Delivery reads the declaration again when checking a submission.
 
 | Piece | Behaviour |
 |---|---|
-| Start work | A request without a repository starts on open. For a repository, Open task leaves the task ready. Start work uses a separate claim key and visits the new session when it reaches the watch. Choosing another place cancels that navigation. A refused claim leaves the task and the reason on the board. Staff each child from its own row. |
+| Start work | An ordinary request starts on open. For a repository, Open task leaves the task ready. [Start work](64-initiative.md) opens and starts it in one request. The window selects the new task unless the person has moved on. The board shows who takes the work or why it could not start. |
 | Treegrid | Follow Work's root and split order. Filter by title, repository, state, role or holder and keep the ancestors of each match. Up and Down move by visible row, Home and End go to the ends. Left collapses children or visits the parent. Right expands or enters the first child. Enter toggles details. Tab reaches links and compact actions. Leave composing keys and field navigation alone. Use the shared reduced-motion timing. |
 | Links | Show the destination, checks passed and total, predecessor, holder and resolved cast. Follow a blocker to its task, decision or session. Ctrl+K and the session's board link reveal the row even under a collapsed parent or filter. A released session retains its task link. A failed start keeps its explanation beside the role. |
 | Split and wait | Add or remove children in the desired order. Choose independent or ordered siblings. Each child may also wait for existing tasks. A cyclic split keeps the whole draft and creates no children. For an existing task select named waits or leave the list empty for all direct children. A wake removes the satisfied blockers. |

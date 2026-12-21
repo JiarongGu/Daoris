@@ -104,6 +104,20 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
         Assert.Equal(("task", "7"), (field.Name, field.Value.GetString()));
     }
 
+    [Theory]
+    [InlineData("""{"repository":"lib","brief":"b","start":true}""", true)]
+    [InlineData("repository=lib brief=b start=true", true)]
+    [InlineData("repository=lib brief=b start=false", false)]
+    [InlineData("repository=lib brief=b", false)]
+    public void A_person_can_start_on_open_from_the_window_or_console(string fields, bool start)
+    {
+        var payload = ConsoleCommand.Parse("press home open " + fields).Command.Payload;
+        var (request, error) = Presses.Request(new("home", 0, "open", payload, "op"), default);
+        Assert.Null(error);
+        Assert.Equal(start ? Value.Of("true") : null, request!.Attrs["start"]);
+        Assert.Equal(["repository", "brief"], JsonElement.Parse(request.Body).EnumerateObject().Select(f => f.Name));
+    }
+
     [Fact]
     public async Task The_draft_previews_Map_matches_for_the_brief_and_workspace_before_opening_a_task()
     {

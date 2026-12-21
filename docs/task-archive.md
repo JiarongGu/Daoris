@@ -5,6 +5,7 @@ the per-task record. Entries preserve their original wording so the archive stay
 
 Rows finished before the rebuild (D4) are in the reference area's copy of this file (`local/reference/docs/task-archive.md`).
 
+- **From one sentence to a checked result (2026-12-22).** [The reading club](rebuild/64-initiative.md) asked for a draft and a publication without naming a role or project. A request addressed to the site can also start in one press.
 - **A request across kinds of project (2026-12-22).** [The meeting notice](rebuild/63-across.md) follows an assignment from an activities team to a website and back. The [last driver harvest](rebuild/02-agents-harvest.md#remaining-evidence-from-the-last-version) records the remaining evidence from the retired driver tree.
 - **Let colleagues correct work (2026-12-21).** [The renamed column](rebuild/62-correction.md) follows an instruction through a change of maker, correction and restart. A lead can direct the work it handed out through the same controls the person uses.
 - **Learn across assignments (2026-12-21).** [The nature columns](rebuild/61-learning.md) follow a standing convention and a writer's practice across different makers. Each revision has a source. An independent reader sees the shared grounds for judgement. A correction or withdrawal changes later assignments.

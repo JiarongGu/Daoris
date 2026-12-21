@@ -200,17 +200,21 @@ public sealed partial class WorkService
             return;
         }
         Message change;
-        if (name == "open" && !input.TryGetProperty("repository", out _))
+        if (name == "open")
         {
-            // Plain work: the request itself staffs it, in a room of its own.
             var given = input.Deserialize<BoardItem>(Wire)!;
-            var plain = given with { Repository = "", Folder = "", Branch = "", Affected = [], Title = given.Title ?? TitleOf(given.Brief),
-                Role = given.Role ?? WriterRole };
-            var opened = new Message(Opened, id) { Body = JsonSerializer.Serialize(plain, Wire) };
-            await AnswerAsync(read, board.After(opened), opened, new(Staffing, id) { Text = "open" });
-            return;
+            var plain = given.Repository is null;
+            var item = given with { Title = given.Title ?? TitleOf(given.Brief), Role = given.Role ?? (plain ? WriterRole : BuilderRole) };
+            change = plain
+                ? new(Opened, id) { Body = JsonSerializer.Serialize(item with { Repository = "", Folder = "", Branch = "", Affected = [] }, Wire) }
+                : Opening(id, Registered(item));
+            // Record the person's start with the opening. An agent still needs a claim to start a registered task.
+            if (plain || author == Person && message.Attrs["start"] is Value.Text { V: "true" })
+            {
+                await AnswerAsync(read, board.After(change), change, new(Staffing, id) { Text = "open" });
+                return;
+            }
         }
-        if (name == "open") change = Opening(id, Registered(input));
         else
         {
             id = input.TryGetProperty("task", out _) ? Field("task") : own?.Task ?? throw new Refusal("Name a task.");
@@ -303,6 +307,9 @@ public sealed partial class WorkService
     /// <summary>The roles plain work runs when the person names none: settings the person owns, never a built-in team.</summary>
     public const string WriterRole = "writer", ReaderRole = "reader";
 
+    /// <summary>The role project work runs when the person names none: the builder starter, as plain work's is the writer.</summary>
+    public const string BuilderRole = "builder";
+
     static string TitleOf(string brief)
     {
         var line = brief.TrimStart().Split('\n', 2)[0].Trim();
@@ -314,18 +321,15 @@ public sealed partial class WorkService
         : throw new Refusal($"{repository} is not a registered repository. Register it in Settings (its repositoryFolder) first.");
 
     // An opened task's folder and branch are its repository's registration: the folder and the main line. One given must be the same.
-    BoardItem Registered(JsonElement input)
+    BoardItem Registered(BoardItem item)
     {
-        var repository = input.GetProperty("repository").GetString()!;
+        var repository = item.Repository;
         var registration = Registration(repository);
-        string? Given(string key) => input.TryGetProperty(key, out var value) ? value.GetString() : null;
-        if (Given("folder") is { } folder && !string.Equals(folder.TrimEnd('/'), registration.Folder.TrimEnd('/'), StringComparison.OrdinalIgnoreCase))
+        if (item.Folder is { } folder && !string.Equals(folder.TrimEnd('/'), registration.Folder.TrimEnd('/'), StringComparison.OrdinalIgnoreCase))
             throw new Refusal($"{repository} is registered at {registration.Folder}, not {folder}. Leave the folder out or change the registration.");
-        if (Given("branch") is { } branch && branch != registration.Line)
+        if (item.Branch is { } branch && branch != registration.Line)
             throw new Refusal($"{repository} is registered with main line {registration.Line}, not {branch}. Leave the branch out or change the registration.");
-        var item = input.Deserialize<BoardItem>(Wire)!;
-        if (item.Role is null) throw new Refusal($"Name the role to run in {repository}.");
-        return item with { Title = item.Title ?? TitleOf(item.Brief), Folder = registration.Folder, Branch = registration.Line, Workspace = item.Workspace ?? registration.Workspace };
+        return item with { Folder = registration.Folder, Branch = registration.Line, Workspace = item.Workspace ?? registration.Workspace };
     }
 
     Message Opening(string id, BoardItem item) => new(Opened, id)

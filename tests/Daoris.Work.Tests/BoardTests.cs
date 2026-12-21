@@ -1550,6 +1550,41 @@ public sealed class BoardTests : IAsyncLifetime
         await Staff(task, "one", reuse: true, later: true);
     }
 
+    // The person's start rides the open as the window's attribute, never as a door field an agent's tool could fill.
+    Task<Answer> OpenStarting(object args, string? key = null, Handle? from = null) => (from ?? window).CallAsync(new(Act("open"), "caller")
+    {
+        Request = true, Key = key, Deadline = clock.Now + FakeClock.Lease, Body = JsonSerializer.Serialize(args),
+        Attrs = Attrs.None.With("start", "true"),
+    }).WaitAsync(until);
+
+    [Fact]
+    public async Task A_project_request_the_person_starts_is_staffed_by_its_builder_once_while_registering_or_an_agent_s_start_only_registers()
+    {
+        await using (var agent = await Agent("12"))
+        {
+            var forged = Assert.IsType<Stored>((await OpenStarting(new { repository = "lib", brief = Brief }, from: agent)).Reply).Message;
+            Assert.True(forged.Kind == Done, forged.Text);
+            var only = JsonElement.Parse(forged.Text!).GetProperty("id").GetString()!;
+            Assert.Equal("builder", (await Ask("status", new { task = only })).GetProperty("role").GetString());
+            await Unheld(only, "ready");
+        }
+        var registered = Id(await Ask("open", new { repository = "lib", brief = Brief }));
+        Assert.Equal("builder", (await Ask("status", new { task = registered })).GetProperty("role").GetString());
+        await Unheld(registered, "ready");
+        var reply = Assert.IsType<Stored>((await OpenStarting(new { repository = "lib", brief = Brief }, "go")).Reply).Message;
+        Assert.True(reply.Kind == Done, reply.Text);
+        var task = JsonElement.Parse(reply.Text!).GetProperty("id").GetString()!;
+        var start = await OfferCopy("one", "builder");
+        var again = Assert.IsType<Stored>((await OpenStarting(new { repository = "lib", brief = Brief }, "go")).Reply).Message;
+        Assert.Equal(task, JsonElement.Parse(again.Text!).GetProperty("id").GetString());
+        await Answer(runtime, start, new(Started, "writer") { Attrs = Attrs.None.With("session", "writer") });
+        Assert.Equal("writer", (await Ask("status", new { task })).GetProperty("holder").GetString());
+        await Unheld(registered, "ready");
+        var named = Assert.IsType<Stored>((await OpenStarting(new { repository = "lib", brief = Brief, role = "maker" })).Reply).Message;
+        Assert.True(named.Kind == Done, named.Text);
+        await OfferCopy("two");
+    }
+
     async Task<Read> Take(Handle handle, string kind)
     {
         var read = Assert.IsType<Read>(await handle.ReadAsync(until));
@@ -1561,10 +1596,10 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Equal(Verdict.Admitted, (await handle.Acknowledge(read.Receipt, reply).WaitAsync(until)).Verdict);
 
     readonly HashSet<string> branches = [];
-    async Task<Read> OfferCopy(string lease)
+    async Task<Read> OfferCopy(string lease, string role = "maker")
     {
         await HandOff(await Take(copies, CopiesService.Take), lease);
-        return await StartIn(lease);
+        return await StartIn(lease, role: role);
     }
 
     Task HandOff(Read take, string lease, string branch = "line") => Answer(copies, take, HandOffReply(take, lease, branch));
