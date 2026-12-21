@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using Daoris.Desktop.Tests;
 using Daoris.Host;
+using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 using Xunit;
 
@@ -35,6 +36,14 @@ public sealed class WindowTests : DesktopFixture
     {
         await Seed();
         using var child = Start("dotnet", typeof(WindowTests).Assembly.Location, "picker");
+        await Passed(child);
+    }
+
+    [Fact]
+    public async Task The_window_saves_the_result_as_plain_text()
+    {
+        await Seed();
+        using var child = Start("dotnet", typeof(WindowTests).Assembly.Location, "save");
         await Passed(child);
     }
 
@@ -149,7 +158,7 @@ public sealed class WindowTests : DesktopFixture
         {
             if (Application.OpenForms.OfType<MainForm>().FirstOrDefault() is not { } form) return;
             Application.Idle -= Inspect;
-            if (args is not ["first" or "picker" or "inspect" or "previous"]) { form.Close(); return; }
+            if (args is not ["first" or "save" or "picker" or "inspect" or "previous"]) { form.Close(); return; }
             using var until = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             var view = form.Controls.OfType<WebView2>().Single();
             var loaded = new TaskCompletionSource();
@@ -174,6 +183,32 @@ public sealed class WindowTests : DesktopFixture
                 core.DocumentTitleChanged += (_, _) => { if (core.DocumentTitle == "drawn") visible.TrySetResult(); };
                 await view.ExecuteScriptAsync(drawn).WaitAsync(until.Token);
                 await visible.Task.WaitAsync(until.Token);
+                if (args is ["save"])
+                {
+                    var file = Path.Combine(profile.Folder, "notice.txt");
+                    var saved = new TaskCompletionSource<CoreWebView2DownloadState>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    core.DownloadStarting += (_, e) =>
+                    {
+                        e.ResultFilePath = file;
+                        e.Handled = true;
+                        var download = e.DownloadOperation;
+                        download.StateChanged += (_, _) =>
+                        {
+                            if (download.State != CoreWebView2DownloadState.InProgress)
+                                saved.TrySetResult(download.State);
+                        };
+                    };
+                    await view.ExecuteScriptAsync("""
+                        const a = document.createElement('a');
+                        a.download = 'notice.txt';
+                        a.href = 'data:text/plain;charset=utf-8,' + encodeURIComponent('风铃湾 09:20');
+                        a.click();
+                        """).WaitAsync(until.Token);
+                    Assert.Equal(CoreWebView2DownloadState.Completed, await saved.Task.WaitAsync(until.Token));
+                    Assert.Equal("风铃湾 09:20", File.ReadAllText(file));
+                    verified = true;
+                    return;
+                }
                 if (args is ["inspect" or "previous"])
                 {
                     Task<string> Script(string js) => view.ExecuteScriptAsync(js).WaitAsync(until.Token);
