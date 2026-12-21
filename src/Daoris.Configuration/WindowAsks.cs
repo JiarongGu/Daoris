@@ -39,6 +39,7 @@ public sealed class WindowAsks
     readonly string seat;
     int started;
     volatile string? closeReason;
+    public bool Closing => closeReason is not null;
 
     WindowAsks(Handle window, PressSeat seat, TimeSpan lease, TimeProvider clock) =>
         (this.window, this.seat, this.clock, renewal) = (window, Services.Name(seat), clock, lease / 2);

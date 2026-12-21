@@ -153,6 +153,22 @@ public sealed class WindowReaderTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Closing_the_window_between_replayed_rows_ends_the_watch_without_claiming_it_caught_up()
+    {
+        await config.SendAdmittedAsync(new Message("row@1", "first"));
+        await config.SendAdmittedAsync(new Message("row@1", "second"));
+        Task? closing = null;
+        var run = reader.RunAsync(_ => Assert.Fail(), new(["row@1"], row =>
+        {
+            Assert.Equal("first", row.Message.Message.Subject);
+            closing = reader.CloseAsync(Task.CompletedTask);
+        }, _ => Assert.Fail("Replay was interrupted.")));
+        await run.WaitAsync(Patience.Token);
+        Assert.NotNull(closing);
+        await closing;
+    }
+
+    [Fact]
     public async Task Live_asks_can_be_answered_during_replay_while_rows_stay_in_order()
     {
         Task<Sent> Row(string subject) => config.SendAdmittedAsync(new Message("row@1", subject));

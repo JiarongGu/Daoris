@@ -23,8 +23,18 @@ static class WindowReader
                 if (await Task.WhenAny(taking, watchAfter).ConfigureAwait(false) == taking) return;
                 await watchAfter.ConfigureAwait(false);
             }
-            var through = await window.DeclareAndJoinAsync(Watch, watch.Kinds, fromStart: true).ConfigureAwait(false);
-            while (await window.ReadThroughAsync(Watch, through).ConfigureAwait(false) is { } row) watch.Row(row);
+            // Unlike a live read, a replay read throws on detach. Interrupted history never reaches CaughtUp.
+            long through;
+            try { through = await window.DeclareAndJoinAsync(Watch, watch.Kinds, fromStart: true).ConfigureAwait(false); }
+            catch (ObjectDisposedException) when (asks.Closing) { return; }
+            for (;;)
+            {
+                Read? next;
+                try { next = await window.ReadThroughAsync(Watch, through).ConfigureAwait(false); }
+                catch (ObjectDisposedException) when (asks.Closing) { return; }
+                if (next is null) break;
+                watch.Row(next);
+            }
             watch.CaughtUp(through);
             while (await window.ReadAsync(group: Watch).ConfigureAwait(false) is { } row) watch.Row(row);
         }
