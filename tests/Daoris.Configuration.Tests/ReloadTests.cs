@@ -170,4 +170,38 @@ public sealed class ReloadTests
         var kept = Given.FromBody((await rig.Served(Prepare, Builder)).Body);
         Assert.Equal((consumer, "2"), (kept.Consumer!.Value, kept.Env["A"]));
     }
+
+    // Whom a session may hand work to is judged on its consumer, so an edit to `delegates` reaches the consumer Work reads at the reload
+    // that brings it into force: a revoked target is gone from it, a narrowed list replaces it whole, and the session's next attempt,
+    // reusing the consumer, opens with the list then in force. Delegates are not in the profile's hash, so this is the revision's switch.
+    [Fact]
+    public async Task A_reload_that_narrows_or_revokes_a_role_s_delegates_reaches_its_consumer_and_its_next_attempt()
+    {
+        static string Team(string delegates) => $$"""
+            { "version": 1, "roles": { "writer": { "delegates": [ {{delegates}} ] } } }
+            """;
+        const string writer = "session=s attempt=1 role=writer workspace=w";
+        static string[] Allowed(Rig rig) => rig.Opened().Single(c => c.Ended is null).Attrs["delegates"] is Value.Texts texts ? [.. texts.V] : [];
+        await using var rig = await Running(Team("""{ "role": "events", "workspace": "camp" }, { "role": "helper" }"""));
+        var first = Given.FromBody((await rig.Served(Prepare, writer)).Body);
+        Assert.Equal(["camp/events", "w/helper"], Allowed(rig));
+
+        await rig.Edit(Machine, Team("""{ "role": "helper" }"""));
+        Assert.Equal(Changed, (await rig.Told()).Kind);
+        Assert.Equal(["w/helper"], Allowed(rig));
+
+        await rig.Edit(Machine, Team(""));
+        Assert.Equal(Changed, (await rig.Told()).Kind);
+        Assert.Empty(Allowed(rig));
+        var profile = rig.Opened().Single().Attrs["profile"];
+
+        var reopened = await rig.Runtime.CallAsync(new Message(Prepare, "s")
+        {
+            Request = true, Deadline = rig.Clock.Now.AddHours(1),
+            Attrs = Attrs.None.With("session", "s").With("role", "writer").With("workspace", "w").With("attempt", 2).With("reuse", first.Consumer!.Value),
+        }).WaitAsync(Patience.Token);
+        Assert.Equal(first.Consumer, Given.FromBody(reopened.Reply!.Message.Body).Consumer);
+        Assert.Equal(profile, rig.Opened().Single().Attrs["profile"]);
+        Assert.Empty(Allowed(rig));
+    }
 }

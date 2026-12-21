@@ -232,6 +232,33 @@ public sealed class SettingsTests
         Assert.Null(Given.Of(1, Profile.Resolve([machine, camp], new("camp"), "events"), "r").ConsumerAttrs("agent", "s", new("camp"))["delegates"]);
     }
 
+    // A delegate's target is one text only because a workspace's name never holds `/`: the first `/` parts the workspace from the role,
+    // whatever the role holds. So a setting naming no workspace's name is refused where it is read, and a part's target that names none
+    // has no text to be compared with, so it can never stand for a target the setting allowed.
+    [Fact]
+    public void A_delegate_s_target_is_its_workspace_s_name_then_its_role_and_a_name_no_workspace_bears_is_refused()
+    {
+        var machine = SettingsFile.Read(Host.Wiring.Core, Text(
+            """ "roles": { "writer": { "delegates": [ { "role": "events/lead", "workspace": "garden" } ] } } """), Scope.Machine);
+        var attrs = Given.Of(1, Profile.Resolve([machine], new(), "writer"), "r").ConsumerAttrs("agent", "s", new());
+        var allowed = ((Daoris.Kernel.Value.Texts)attrs["delegates"]!).V;
+        Assert.Equal(["garden/events/lead"], allowed.ToArray());
+        Assert.Equal("garden/events/lead", Delegate.Target("garden", "events/lead"));
+        Assert.DoesNotContain(Delegate.Target("garden/events", "lead"), allowed);
+        Assert.Null(Delegate.Target("garden/events", "lead"));
+        Assert.Null(Delegate.Target("garden\\events", "lead"));
+        Assert.Null(Delegate.Target("", "lead"));
+        Assert.Null(Delegate.Target("w.grants", "lead"));
+        Assert.Null(Delegate.Target("garden", ""));
+        Assert.Equal("/lead", Delegate.Target(null, "lead"));
+        foreach (var named in new[] { "garden/events", "", "w.grants" })
+        {
+            var refused = Assert.Throws<FormatException>(() => SettingsFile.Read(Host.Wiring.Core, Text(
+                $$""" "roles": { "writer": { "delegates": [ { "role": "lead", "workspace": "{{named}}" } ] } } """), Scope.Machine));
+            Assert.Contains("roles.writer.delegates[0].workspace", refused.Message);
+        }
+    }
+
     // Whether a role may take a reader's fix back once is its own setting, off by default, kept with its origin and carried in the
     // prepare reply Runtime reads, so the session that runs is the one that holds it. A nearer file can turn it off.
     [Fact]

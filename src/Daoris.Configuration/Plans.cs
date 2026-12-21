@@ -94,8 +94,9 @@ static class Plans
         var profile = Profile.Reload(settings, was);
         if (profile.Refusal is { } reason) throw new InvalidOperationException(reason);
         var rules = Compiler.Compile(profile);
-        var now = was.WithRules(profile) with { Attrs = was.Attrs.With("profile", profile.ProfileHash).With("revision", revision), Ruled = !rules.IsEmpty,
-            Given = ForRun(was.Consumer, profile, revision) };
+        var given = ForRun(was.Consumer, profile, revision);
+        var now = was.WithRules(profile) with { Attrs = given.Delegating(was.Attrs.With("profile", profile.ProfileHash).With("revision", revision)),
+            Ruled = !rules.IsEmpty, Given = given };
         var switches = now.Profile != was.Profile;
         return new([.. Registers(live, profile, rules), new Step.Switch(now.Attrs), new Step.Keep(now),
             .. If(switches, Retires(live, key))]);

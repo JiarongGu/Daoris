@@ -55,7 +55,15 @@ public sealed record GeneralSettings(string Language = "system", string Theme = 
 
 public enum LimitStep { Account, Agent, Wait, Stop }
 
-public sealed record Delegate(string Role, string? Workspace = null);
+/// <summary>Whom a role may hand work to: a role at a workspace, none naming the delegator's own place.</summary>
+public sealed record Delegate(string Role, string? Workspace = null)
+{
+    /// <summary>The one text a delegator's consumer carries for a target and Work compares a part's target with: the workspace's name, `/`, then
+    /// the role (the empty name for no workspace). A workspace's name never holds `/` (<see cref="Scope.IsName"/>), so the first `/` parts the two
+    /// whatever the role holds; a workspace no scope can bear, or no role, has no target text at all.</summary>
+    public static string? Target(string? workspace, string role) =>
+        role.Length > 0 && (workspace is null || Scope.IsName(workspace)) ? $"{workspace}/{role}" : null;
+}
 
 public sealed record CompactionSettings(int? Threshold = null, int? Retain = null, Cast? Cast = null);
 
@@ -94,6 +102,10 @@ public sealed record Scope
     internal int Depth => Kind switch { ScopeKind.Person => 0, ScopeKind.Workspace => 1, _ => 2 };
     readonly string member;
     static bool Reserved(string name) => name.EndsWith(Grants, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Whether a workspace, a repository or a room can bear the name: its settings file is named for it alone, so it is nonempty, holds no
+    /// `/` or `\` and does not end `.grants`.</summary>
+    public static bool IsName(string name) => name.Length > 0 && name.IndexOfAny(['/', '\\']) < 0 && !Reserved(name);
     Scope(string folder, string name)
     {
         if (Reserved(name)) throw new ArgumentException($"the name {name} is refused: it is a grants file's, where a name not ending .grants is expected");
@@ -327,7 +339,10 @@ public sealed partial record SettingsFile(Scope Scope, bool Grants, Block Defaul
                         var named = Fields(v, path, ["role", "workspace"]);
                         string? Named(string key) => named.TryGetValue(key, out var n) ? Text(n, $"{path}.{key}", "a nonempty text") is { Length: > 0 } t ? t
                             : throw Refused($"{path}.{key} is empty", "a nonempty text") : null;
-                        return new Delegate(Named("role") ?? throw Refused($"{path}.role is missing", "a text"), Named("workspace"));
+                        var workspace = Named("workspace");
+                        if (workspace is not null && !Scope.IsName(workspace))
+                            throw Refused($"{path}.workspace is \"{workspace}\"", "a workspace's name, without / or \\ and not ending .grants");
+                        return new Delegate(Named("role") ?? throw Refused($"{path}.role is missing", "a text"), workspace);
                     }) : null };
         }
 

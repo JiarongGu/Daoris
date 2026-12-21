@@ -72,8 +72,13 @@ actors. The kernel gives each consumer an id and records its parent and attribut
     `instructions` stay its own session's.
   - `delegates` lists whom the role may hand parts of plain work to, each `{ "role": ..., "workspace": ... }`,
     the workspace being the delegator's own when left out. A narrower block replaces the list whole.
-    The session's consumer carries the list as `delegates` (`<workspace>/<role>`), which Work's `split`
-    holds a part to, and its instructions end with each delegate's description. The default is empty.
+    A `workspace` must be a name a workspace can bear (nonempty, without `/` or `\`, not ending `.grants`);
+    any other is refused where the file is read. The session's consumer carries the list as `delegates`, each
+    target written `Delegate.Target`: the workspace's name, `/`, then the role (nothing before the `/` for no
+    workspace). Since the workspace's name holds no `/`, the first `/` parts the two whatever the role holds, so
+    `events/lead` in `garden` is never `lead` in `garden/events`. Work's `split` writes a part's target the same
+    way and refuses one with no target text (a workspace name none can bear, or no role) before comparing it.
+    The delegator's instructions end with each delegate's description. The default is empty.
   - `reviseOnce` (a boolean, `false` by default) lets the role take a reader's `fix` of its plain result
     back once before the person sees it ([note 49](49-layer-5.md)). It is resolved for each attempt like
     any other key: Runtime records the value the running session opened with on `session.opened@1` as
@@ -428,9 +433,14 @@ a grant's or a starter copy's reload still reads the folder whole.
 
 Then the queues new since the last read are declared (Sessions, Queues), and each live session not resolved from the
 revision now in force is resolved again, at its role and place. Configuration registers a new
-rule set where needed, then sets `profile` and `revision` together with `kernel.consumer.attrs`.
+rule set where needed, then sets `profile`, `revision` and `delegates` together with `kernel.consumer.attrs`.
 Even a command edit that leaves the rules unchanged switches the revision. The next message
-is judged under the new settings. Configuration retires the set no one carries any more and
+is judged under the new settings. `delegates` is not in the profile's hash, so an edit to it alone still switches:
+the consumer's list is replaced by the one now in force, and dropped where the role names no one, so the session's
+next `split` is held to the narrower list, and a revoked target is refused. Its next attempt, reusing the consumer,
+opens with the list then in force too. The instructions a root took at its first preparation, and the delegates'
+descriptions listed in them, stay as they were; whom it may hand work to is the consumer's list alone. Its
+`reviseOnce` stays the value its running session opened with (Runtime's record), as `reviseOnce` above says. Configuration retires the set no one carries any more and
 keeps the updated given for a resend.
 A running harness keeps the settings it launched with. A reload keeps the
 [attempt's whole cast and home](44-limits.md#which-account-runs) while applying ordinary environment and permission changes.

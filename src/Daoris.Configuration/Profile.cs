@@ -123,7 +123,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
     public int AskSeconds { get; init; } = DefaultAskSeconds;
     public string? Instructions { get; init; }
     public string? Description { get; init; }
-    /// <summary>Whom the role may hand work to, each at a named workspace or none (the empty name).</summary>
+    /// <summary>Whom the role may hand work to, each at a named workspace or none.</summary>
     public ImmutableArray<Delegate> Delegates { get; init; } = [];
     /// <summary>Whether a reader's fix of this role's result goes back to it once before the person sees it. Off by default.</summary>
     public bool ReviseOnce { get; init; }
@@ -194,7 +194,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
             if (block.Harness is { } h) { harness = h; Set("harness"); }
             if (block.Instructions is { } words) { instructions = words; Set("instructions"); }
             if (block.Description is { } duty) { description = duty; Set("description"); }
-            if (block.Delegates is { } team) { delegates = [.. team.Select(d => d with { Workspace = d.Workspace ?? place.Workspace ?? "" })]; Set("delegates"); }
+            if (block.Delegates is { } team) { delegates = [.. team.Select(d => d with { Workspace = d.Workspace ?? place.Workspace })]; Set("delegates"); }
             if (block.ReviseOnce is { } revise) { reviseOnce = revise; Set("reviseOnce"); }
             if (block.AskSeconds is { } seconds) { askSeconds = seconds; Set("askSeconds"); }
             foreach (var (door, setting) in block.Doors)

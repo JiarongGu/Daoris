@@ -100,8 +100,15 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
         var attrs = Attrs.None.With("kind", kind).With("session", session).With("place", Value.List(place.Names));
         if (Cast.Provider is { } provider) attrs = attrs.With("provider", provider);
         if (Cast.Account is { } account) attrs = attrs.With("account", account);
-        if (!Delegates.IsDefaultOrEmpty) attrs = attrs.With("delegates", Value.List([.. Delegates.Select(d => $"{d.Workspace}/{d.Role}")]));
-        return attrs;
+        return Delegating(attrs);
+    }
+
+    /// <summary>The attributes with `delegates` as this given holds them, whatever they held before: each target's <see cref="Delegate.Target"/>,
+    /// and none where the role names no one, so a reload that revokes or narrows them reaches the consumer Work judges a split by.</summary>
+    public Attrs Delegating(Attrs attrs)
+    {
+        var kept = attrs.All.Where(a => a.Key != "delegates").Aggregate(Attrs.None, (all, a) => all.With(a.Key, a.Value));
+        return Delegates.IsDefaultOrEmpty ? kept : kept.With("delegates", Value.List([.. Delegates.Select(d => Delegate.Target(d.Workspace, d.Role)!)]));
     }
 
     /// <summary>A helper or summary can ask for its own model and effort. Only a different provider needs another
