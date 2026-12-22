@@ -48,9 +48,9 @@
         "tests/Daoris.Testing/"
       ],
       "ceiling": {
-        "production": 733,
+        "production": 747,
         "tests": 2823,
-        "ratio": 3.86
+        "ratio": 3.78
       }
     },
     {
@@ -65,9 +65,9 @@
         "tests/Daoris.Hal.Windows.Tests/"
       ],
       "ceiling": {
-        "production": 1932,
+        "production": 2071,
         "tests": 1259,
-        "ratio": 0.66
+        "ratio": 0.61
       }
     },
     {
@@ -211,9 +211,9 @@
         "tests/Daoris.Driver.Claude.Tests/"
       ],
       "ceiling": {
-        "production": 995,
+        "production": 1385,
         "tests": 1658,
-        "ratio": 1.67
+        "ratio": 1.2
       }
     },
     {
@@ -229,9 +229,9 @@
         "tests/Daoris.Driver.Codex.Tests/"
       ],
       "ceiling": {
-        "production": 1228,
+        "production": 1793,
         "tests": 1907,
-        "ratio": 1.56
+        "ratio": 1.07
       }
     },
     {
@@ -266,9 +266,9 @@
         "tests/Daoris.Capture.Tests/"
       ],
       "ceiling": {
-        "production": 1698,
-        "tests": 1088,
-        "ratio": 0.65
+        "production": 669,
+        "tests": 1146,
+        "ratio": 1.72
       }
     },
     {
@@ -409,9 +409,9 @@
         "tests/Daoris.Host.Tests/"
       ],
       "ceiling": {
-        "production": 1398,
-        "tests": 2773,
-        "ratio": 1.99
+        "production": 1349,
+        "tests": 2800,
+        "ratio": 2.08
       }
     },
     {
@@ -429,7 +429,7 @@
       ],
       "tests": [],
       "ceiling": {
-        "production": 0,
+        "production": 21,
         "tests": 0
       }
     },
@@ -507,8 +507,8 @@
       ],
       "tests": [],
       "ceiling": {
-        "production": 7636,
-        "tests": 1838,
+        "production": 7649,
+        "tests": 1854,
         "ratio": 0.25
       }
     },
@@ -550,8 +550,8 @@
       ],
       "ceiling": {
         "production": 1356,
-        "tests": 1667,
-        "ratio": 1.23
+        "tests": 1676,
+        "ratio": 1.24
       }
     }
   ],
