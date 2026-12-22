@@ -36,7 +36,8 @@ static class Starters
         var ready = machine.Accounts.SelectMany(p => p.Value.Where(a => a.Enabled && machine.Catalog?.Check(p.Key, plain.Effective(a), null)?.Refusal is null)
             .Select(a => (Provider: p.Key, Account: a.Name))).ToList();
         if (ready.Count == 0) return (null, [], [.. Templates.Select(t => t.Key)]);
-        Cast[] chosen = [machine.Defaults.Cast, .. machine.Defaults.Next ?? []];
+        var primary = machine.Defaults.Cast;
+        Cast[] chosen = [primary, .. machine.Defaults.Next ?? []];
         static bool Serves(Cast c, (string Provider, string Account) r) => c.Provider == r.Provider && (c.Account is null || c.Account == r.Account);
         var ranked = chosen.SelectMany(c => ready.Where(r => Serves(c, r))).Concat(ready).Distinct().ToList();
         var (roles, doors, refused) = (new JsonObject(), Within(root, "doors"), Within(Within(root, "defaults"), "doors"));
@@ -47,10 +48,10 @@ static class Starters
                 ? ranked.FirstOrDefault(r => r.Provider != casts[checks].Provider, casts[checks]) : ranked[0];
             casts[name] = cast;
             var choice = new JsonObject { ["provider"] = cast.Provider, ["account"] = cast.Account };
-            // Omitted fields inherit. A template choosing another maker must not inherit the first maker's tier.
-            if (machine.Defaults.Cast.Provider is { } primary && primary != cast.Provider)
+            // Omitted fields inherit. Keep the selected alternative's tier even on the same provider.
+            var other = chosen.FirstOrDefault(c => Serves(c, cast));
+            if (other is not null ? other != primary : primary.Provider is { } provider && provider != cast.Provider)
             {
-                var other = machine.Defaults.Next?.FirstOrDefault(c => Serves(c, cast));
                 choice["model"] = other?.Model is { } model ? model : false;
                 choice["effort"] = other?.Effort is { } effort ? effort : false;
             }

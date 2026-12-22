@@ -197,9 +197,9 @@ machine file that already declares roles on disk, whether or not they are in for
 
 [Starters](72-drivers.md) use ready accounts in the order of the person's default cast and alternatives,
 then the remaining ready accounts. The reviewer prefers a different provider from the builder and the reader
-a different provider from the writer. With one provider both roles can use it. If the template chooses another provider than the machine default,
-copy the model and effort of the first alternative for that provider and account. Clear either field that is
-absent, including both when there is no matching alternative. With no ready account or no machine file yet, nothing is copied, no cast
+a different provider from the writer. With one provider both roles can use it. If an alternative wins, copy its model and
+effort even for a second account on the same provider. Clear either field that is absent.
+Clear both for another provider with no matching alternative. With no ready account or no machine file yet, nothing is copied, no cast
 is made up, and the record says so once each time the service starts (what it has told is not kept, so a restart says it
 again): the same fact names the templates left `unfilled` and gives one reason for both (no ready account is signed in), the task's note says so, and the settings row shows
 it. A copy that fails before its write (reading the machine file) is not said, and the next prepare takes it
