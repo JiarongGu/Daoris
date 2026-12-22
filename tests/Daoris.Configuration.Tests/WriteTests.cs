@@ -16,6 +16,20 @@ public sealed class WriteTests
         Granted = """{ "version": 1, "roles": { "builder": { "doors": { "k": { "kind": "act.k@1", "is": "mcp" } } } } }""";
 
     [Fact]
+    public async Task An_overridden_variable_shows_the_same_winner_in_settings_as_at_launch()
+    {
+        const string workspace = "settings/workspaces/w.json";
+        await using var rig = await Rig.WithSettings(
+            (Machine, """{"version":1,"defaults":{"env":{"Path":"/wide","OLD":"gone"}}}"""),
+            (workspace, """{"version":1,"defaults":{"env":{"PATH":"/narrow","old":false}}}"""));
+        var read = ScopeReading.FromBody((await rig.Served(ReadScope, "scope=workspaces/w")).Body);
+        var prior = read.Settings.Single(s => s.Key == "defaults.env.Path");
+        Assert.Equal(("/narrow", workspace), (prior.Effective.Value, prior.Effective.File));
+        var removed = read.Settings.Single(s => s.Key == "defaults.env.OLD");
+        Assert.Equal(Contribution.Removes, removed.Declarations.Last().Effect);
+    }
+
+    [Fact]
     public async Task A_room_can_choose_a_workspace_with_only_grants_and_distinguishes_a_stale_grant_from_an_override()
     {
         await using var rig = await Rig.WithSettings((Machine, Asking), ("settings/workspaces/w.grants.json", Granted),
