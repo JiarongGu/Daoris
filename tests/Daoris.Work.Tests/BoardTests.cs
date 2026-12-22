@@ -3147,37 +3147,51 @@ public sealed class BoardTests : IAsyncLifetime
             .Select(e => e.GetProperty("note").GetProperty("text").GetString()));
     }
 
-    // A hand-off moves the work on or is refused, opening nothing. A part cannot hand the request it was given, word for word,
-    // back to a role at a place up its chain; that role can still be asked something else, and the same words can go elsewhere.
     [Fact]
-    public async Task A_part_cannot_hand_its_own_request_back_up_the_chain_unchanged()
+    public async Task A_chain_can_revisit_a_role_for_a_new_question_but_cannot_repeat_an_assignment()
     {
-        var task = await Leading();
-        await using var lead = await Lead("lead", Events);
-        await Ask("split", new { task, children = new[] { Delegations[0] } }, from: lead);
-        var (first, _) = await Delegate("d1");
-        await using var d1 = await Lead("d1", Rides, Events);
-        var part = (await Ask("status", new { status = "working" }, from: d1)).GetProperty("id").GetString()!;
-        // Handed back where it came from, the same words would only come round again.
-        var why = await Ask("split", new { task = part, children = new[] { Delegations[0] } }, from: d1, refused: true);
+        await Delegated(1);
+        await using var events = await Lead("d1", Rides, Events);
+        var why = await Ask("split", new { children = Delegations[..1] }, from: events, refused: true);
         Assert.Contains("events in camp", why.GetString());
-        var asked = new { title = "接驳", brief = "雨天场散场后几点有车？", role = "rides", workspace = "valley" };
-        await Ask("split", new { task = part, children = new[] { asked } }, from: d1);
+
+        var question = new { title = "接驳", brief = "雨天场散场后几点有车？", role = "rides", workspace = "valley" };
+        await Ask("split", new { children = new[] { question } }, from: events);
         await Delegate("d2");
-        await using var d2 = await Lead("d2", Events, Target("camp", "food"));
-        var next = (await Ask("status", new { status = "working" }, from: d2)).GetProperty("id").GetString()!;
-        var openings = Openings();
-        await Ask("split", new { task = next, children = new[] { asked with { role = "events", workspace = "camp" } } }, from: d2, refused: true);
-        Assert.Equal(openings, Openings());
-        await Ask("split", new { task = next, children = new[] { asked with { brief = "几点开饭？", role = "food", workspace = "camp" },
-            asked with { brief = "蓝鲸厅几点关门？", role = "events", workspace = "camp" } } }, from: d2);
-        Assert.Equal(openings + 2, Openings());
-        await Delegate("d3");
-        await Delegate("d4");
-        await using var d3 = await Lead("d3", Events);
-        // The middle request is neither the sender's own brief nor the destination's.
-        await Ask("split", new { children = new[] { asked with { role = "events", workspace = "camp" } } }, from: d3, refused: true);
-        Assert.Equal(openings + 2, Openings());
+        await using var rides = await Lead("d2", Events);
+        var count = Openings();
+        // A real return to an earlier assignment refuses the whole list.
+        var lookup = question with { role = "events", workspace = "camp" };
+        await Ask("split", new { children = new[] { lookup, Delegations[0] } }, from: rides, refused: true);
+        Assert.Equal(count, Openings());
+
+        // The events desk organised the outing. It has yet to answer the shuttle question.
+        await Ask("split", new { children = new[] { lookup } }, from: rides);
+        var (brief, _) = await Delegate("d3");
+        Assert.Contains(question.brief, brief);
+        await using var desk = await Lead("d3", Rides);
+        await Ask("split", new { children = new[] { question } }, from: desk, refused: true);
+        Assert.Equal(count + 1, Openings());
+    }
+
+    [Fact]
+    public async Task Waiting_on_the_line_after_reading_a_colleague_does_not_offer_the_old_reply_again()
+    {
+        var (task, holder) = await Staffed("site");
+        await using var lead = await Seated(holder, [Scope.Repository("lib").Name], [Events]);
+        await HandedOut(task, lead, 1);
+        await PartBack("d1", "17:45 蓝鲸厅集合。");
+        var reply = await Take(runtime, Say);
+        await Receive(reply);
+        await Restart();
+        await runtime.SendAdmittedAsync(new SessionFact.TurnStarted(holder, 1, 2, 5).ToMessage());
+
+        var line = Id((await Ask("split", new { task, children = Parts[..1] }, from: lead))[0]);
+        await Ask("wait", new { task }, from: lead);
+        await Ask("status", new { task = line, status = "abandoned" });
+        var wake = await Command(Say, holder);
+        Assert.Contains(line, wake.Body);
+        Assert.DoesNotContain("蓝鲸厅", wake.Body);
     }
 
     // A lead that hands out again, word for word to the same role at the same place, a request a part already answered is told

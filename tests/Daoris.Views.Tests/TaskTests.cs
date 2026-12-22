@@ -65,8 +65,10 @@ public sealed class TaskTests
         Assert.Equal("Mine", Session("42").Text);
     }
 
-    [Fact]
-    public void Waiting_for_a_colleague_needs_no_reply_from_the_person()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Waiting_for_a_colleague_needs_no_reply_from_the_person(bool earlyReply)
     {
         var (views, fold) = SnapshotTests.Watch();
         fold(Open("lead"));
@@ -74,14 +76,17 @@ public sealed class TaskTests
         fold(new SessionFact.Requested("42", "writer", new(), "/work", "notice", null).ToMessage());
         fold(new("task.claimed@1", "lead") { Body = "42" });
         fold(new("task.waiting@1", "lead") { Body = """["station"]""" });
-        fold(new SessionFact.Became("42", SessionState.WaitingOnPerson).ToMessage());
-        var waiting = views.Open(new("home")).Rows.Single(r => r.Id == "session/42");
-        Assert.Equal(SessionSection.Active, waiting.Section);
-        Assert.NotEqual("views.state.WaitingOnPerson", waiting.Detail?.Key);
+        if (!earlyReply) fold(new SessionFact.Became("42", SessionState.WaitingOnPerson).ToMessage());
+        var home = views.Open(new("home"));
+        var waiting = home.Rows.Single(r => r.Id == "session/42");
+        if (!earlyReply) Assert.Equal("views.state.WaitingOnTeam", waiting.Detail?.Key);
 
         fold(new("task.woken@1", "lead") { Body = "station" });
-        // Work owes the writer a wake. The person has nothing to do while the reply is in transit.
-        Assert.DoesNotContain(views.Paint()!.Upsert, r => r.Id == waiting.Id && r.Section == SessionSection.NeedsYou);
+        if (earlyReply) fold(new SessionFact.Became("42", SessionState.WaitingOnPerson).ToMessage());
+        // Work owes the writer a wake even if the last colleague finished before the writer went idle.
+        var transit = views.Open(new("home")).Rows.Single(r => r.Id == waiting.Id);
+        Assert.Equal(SessionSection.Active, transit.Section);
+        Assert.Equal("views.state.WaitingOnTeam", transit.Detail?.Key);
         fold(new SessionFact.Became("42", SessionState.Working).ToMessage());
         fold(new SessionFact.Became("42", SessionState.WaitingOnPerson).ToMessage());
         var next = views.Paint()!.Upsert.Single(r => r.Id == waiting.Id);
