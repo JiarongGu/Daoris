@@ -144,6 +144,7 @@ public sealed class BoardTests : IAsyncLifetime
         var wrongFolder = await Refusal(new { repository = "lib", folder = "/elsewhere", branch = "line" });
         Assert.Contains("lib", wrongFolder);
         Assert.Contains("/work", wrongFolder);
+        Assert.Contains("/work", await Refusal(new { repository = "lib", folder = "/WORK", branch = "line" }));
         var wrongBranch = await Refusal(new { repository = "lib", branch = "next" });
         Assert.Contains("lib", wrongBranch);
         Assert.Contains("line", wrongBranch);

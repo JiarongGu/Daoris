@@ -149,6 +149,27 @@ public sealed class StarterTests
     }
 
     /// <summary>The driver's evidence about each home: the named ones are signed out.</summary>
+    [Fact]
+    public async Task The_chosen_account_must_offer_the_model_it_will_run()
+    {
+        const string machine = """
+            {"version":1,"defaults":{"cast":{"provider":"alpha","model":"full"}},
+             "accounts":{"alpha":[{"name":"day","env":{}},{"name":"night","env":{}}]}}
+            """;
+        await using var rig = await Rig.Open(await Rig.Holding((Machine, Encoding.UTF8.GetBytes(machine))), accounts: new Models());
+        var reply = await rig.Served(Prepare, Builder);
+        Assert.False(string.IsNullOrEmpty(reply.Body), reply.Text);
+        var cast = Given.FromBody(reply.Body).Cast;
+        Assert.Equal(("night", "full"), (cast.Account, cast.Model));
+    }
+
+    sealed class Models : IAccountCatalog
+    {
+        public void Configure(AccountSettings settings) { }
+        public AccountCheck Check(string provider, Account account, string? model) =>
+            new(null, account.Name == "day" && model == "full" ? "not offered" : null, null);
+    }
+
     sealed class SignedOut(params string[] accounts) : IAccountCatalog
     {
         public void Configure(AccountSettings settings) { }
