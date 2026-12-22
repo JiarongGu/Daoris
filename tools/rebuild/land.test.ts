@@ -225,8 +225,7 @@ test("a rebase conflict aborts and names the files", () => {
 });
 
 test("red checks refuse, green checks fast-forward main", () => {
-  const { main, tree } = scratch();
-  commit(tree, "b.txt", "b\n", "feat: b" + trailer);
+  const { main, tree } = candidate();
   const before = git(main, "rev-parse", "HEAD");
   assert.match(land("rw/x", { main, checks: [process.execPath, "-e", "process.exit(1)", "--"] }).message, /checks are red/);
   assert.equal(git(main, "rev-parse", "HEAD"), before);
@@ -302,6 +301,12 @@ test("an empty selection starts no test host and a partial selection passes only
 });
 
 // A fast-forward can keep the same tree and tool while the merge base, and hence the test selection, changes.
+function candidate() {
+  const { main, tree } = scratch();
+  commit(tree, "b.txt", "b\n", "feat: b" + trailer);
+  return { main, tree };
+}
+
 const red = [process.execPath, "-e", "process.exit(1)", "--"];
 const result = (ok: boolean) => ({ ok, wall: 1, ran: ["build"], times: [{ name: "build", ms: 1 }] });
 const key = (dir: string, version = checksVersion(dir)) => ({ tree: treeOf(dir), base: git(dir, "merge-base", "main", "HEAD"), version });
@@ -353,8 +358,7 @@ test("a full run covers the ordinary selection and the fast-forward, never the o
 });
 
 test("a green receipt on a fast-forward tree is reused: the checks do not run, and the message says when it was made", () => {
-  const { main, tree } = scratch();
-  commit(tree, "b.txt", "b\n", "feat: b" + trailer);
+  const { main, tree } = candidate();
   assert.ok(made(tree));
   const r = land("rw/x", { main, checks: red });
   assert.equal(r.ok, true, r.message);
@@ -363,16 +367,14 @@ test("a green receipt on a fast-forward tree is reused: the checks do not run, a
 });
 
 test("--recheck runs the checks despite a receipt", () => {
-  const { main, tree } = scratch();
-  commit(tree, "b.txt", "b\n", "feat: b" + trailer);
+  const { main, tree } = candidate();
   made(tree);
   assert.match(land("rw/x", { main, checks: red, recheck: true }).message, /checks are red/);
 });
 
 // Delivery's proof is a detached worktree of the same tree: its --recheck run, not the builder's, is what its land reuses.
 test("a green --recheck in a detached proof of the same tree replaces the builder's receipt, and the land reuses the proof's", () => {
-  const { main, tree } = scratch();
-  commit(tree, "b.txt", "b\n", "feat: b" + trailer);
+  const { main, tree } = candidate();
   runWithReceipt(tree, () => result(true));
   assert.equal(findReceipt(tree, key(tree))?.branch, "rw/x");
   const proof = join(tree, "..", "proof");
@@ -388,30 +390,26 @@ test("a green --recheck in a detached proof of the same tree replaces the builde
 });
 
 test("a receipt is refused after main moved: the tree it judged is not the one that lands", () => {
-  const { main, tree } = scratch();
-  commit(tree, "b.txt", "b\n", "feat: b" + trailer);
+  const { main, tree } = candidate();
   made(tree);
   commit(main, "c.txt", "c\n", "main change" + trailer);
   assert.match(land("rw/x", { main, checks: red }).message, /checks are red/);
 });
 
 test("a dirty tree gets no receipt", () => {
-  const { tree } = scratch();
-  commit(tree, "b.txt", "b\n", "feat: b" + trailer);
+  const { tree } = candidate();
   writeFileSync(join(tree, "b.txt"), "dirty\n");
   assert.equal(made(tree), null);
 });
 
 test("a receipt of another tool version is refused", () => {
-  const { main, tree } = scratch();
-  commit(tree, "b.txt", "b\n", "feat: b" + trailer);
+  const { main, tree } = candidate();
   made(tree, "an-older-tool");
   assert.match(land("rw/x", { main, checks: red }).message, /checks are red/);
 });
 
 test("a corrupt receipt is no receipt: the checks run", () => {
-  const { main, tree } = scratch();
-  commit(tree, "b.txt", "b\n", "feat: b" + trailer);
+  const { main, tree } = candidate();
   writeFileSync(made(tree)!, '{"tree": ');
   assert.equal(findReceipt(tree, key(tree)), null);
   assert.match(land("rw/x", { main, checks: red }).message, /checks are red/);
@@ -428,8 +426,7 @@ test("the version holds the private-name list the checks read outside the tree",
 });
 
 test("what lands is the sha the land judged: a branch that moves meanwhile does not land its late commit", () => {
-  const { main, tree } = scratch();
-  commit(tree, "b.txt", "b\n", "feat: b" + trailer);
+  const { main, tree } = candidate();
   const judged = git(tree, "rev-parse", "HEAD");
   const moves = "const {spawnSync}=require('node:child_process');const d=process.argv[process.argv.indexOf('--dir')+1];"
     + "require('node:fs').writeFileSync(d+'/c.txt','c');spawnSync('git',['add','-A'],{cwd:d});spawnSync('git',['commit','-m','late\\n\\nCo-Authored-By: S <s@e.com>'],{cwd:d});";
@@ -439,8 +436,7 @@ test("what lands is the sha the land judged: a branch that moves meanwhile does 
 });
 
 test("a red run, a run that began dirty and a run that changed the tree write no receipt", () => {
-  const { tree } = scratch();
-  commit(tree, "b.txt", "b\n", "feat: b" + trailer);
+  const { tree } = candidate();
   const none = () => assert.equal(findReceipt(tree, key(tree)), null);
   runWithReceipt(tree, () => result(false));
   none();
@@ -475,9 +471,15 @@ test("Delivery's declared command puts --push before the branch and the expected
   assert.ok("usage" in parseArgs(call.slice(0, 4)));
 });
 
-test("the build and test steps leave no build server running", () => {
+test("the build and test steps leave no server and respect the chosen processor count", (t) => {
   const main = solution();
-  for (const name of ["build", "test"]) assert.ok(steps(main).find((s) => s.name === name)!.cmd.includes("--disable-build-servers"), name);
+  const previous = process.env.DOTNET_PROCESSOR_COUNT;
+  t.after(() => { if (previous) process.env.DOTNET_PROCESSOR_COUNT = previous; else delete process.env.DOTNET_PROCESSOR_COUNT; });
+  process.env.DOTNET_PROCESSOR_COUNT = "3";
+  for (const step of steps(main).filter(s => ["build", "test"].includes(s.name))) {
+    assert.ok(step.cmd.includes("--disable-build-servers"), step.name);
+    assert.ok(step.cmd.includes("-m:3"), step.name);
+  }
 });
 
 test("the plain form with --push parses with push true, and a refused push after the land says so with main moved", () => {

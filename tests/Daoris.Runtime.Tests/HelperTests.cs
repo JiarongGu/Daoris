@@ -41,8 +41,7 @@ public sealed class HelperTests
         var (id, _) = await StartHelper(rig, running: true);
         try
         {
-            await rig.Call(Say, id, "continue");
-            await rig.Ran(id, 2);
+            await rig.SayAndRun(id, "continue", 2);
             WaitFixture.Limit(parent, null);
             await rig.Until(Rig.Became(id, SessionState.Stopped));
             await child.Closing.Task.WaitAsync(Patience.Token);
@@ -99,7 +98,7 @@ public sealed class HelperTests
         driver.Current.Report(new Report.ActProposed(new(1, 1, "start"), ActClass.Door, Door, input.ToJsonString()));
         var start = (await rig.Until(m => m.Seq > ran.Seq && (m.Message.Kind == Requested || Rig.Written(ActOutcome, id)(m))))[^1];
         Assert.Equal(Requested, start.Message.Kind);
-        await rig.Until(m => m.Seq > start.Seq && Rig.Became(id, SessionState.WaitingOnPerson)(m));
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson), start.Seq);
         return start.Message.Subject;
     }
 
@@ -159,9 +158,7 @@ public sealed class HelperTests
         var (id, session) = await StartHelper(rig, running: true);
         await rig.Call(Say, session, "one more thing");
         await sent.Task.WaitAsync(Patience.Token);
-        helper.Current.Text("reviewed");
-        helper.Current.End("yielded");
-        await rig.Until(Rig.Became(session, SessionState.WaitingOnPerson));
+        await rig.Yield(session, helper.Current, "reviewed");
         rig.Clock.Now += Rig.Ending;
         var answer = await rig.Input(id, 2, parent).WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal($"Helper {session}\nreviewed", answer.Text);
@@ -170,8 +167,7 @@ public sealed class HelperTests
 
     async Task FinishParent(Rig rig, string id)
     {
-        await rig.Call(Say, id, "finish");
-        await rig.Ran(id, 2);
+        await rig.SayAndRun(id, "finish", 2);
         Finish(parent, 2);
         await rig.Until(Rig.Became(id, SessionState.Done));
     }
@@ -234,8 +230,7 @@ public sealed class HelperTests
     {
         await using var rig = await Rig.Open(Settings, drivers: parent);
         var id = await rig.Running("work");
-        parent.Current.End("yielded");
-        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        await rig.Yield(id, parent.Current);
         await using var again = await rig.Restart();
         var life = again.Service.LifeOf(id)!;
         again.Store.FailOnce(ConfigurationService.Prepare, new Rig.Recorded.Busy());
@@ -299,8 +294,7 @@ public sealed class HelperTests
     {
         await using var rig = await Rig.Open(Settings, null, parent, child, leaf);
         var (_, helper, nested) = await Nested(rig);
-        await rig.Call(Say, helper, "more");
-        await rig.Ran(helper, 2);
+        await rig.SayAndRun(helper, "more", 2);
         child.Current.End("limited");
         await WaitFixture.Decision(rig, helper, Waiting);
         await WaitFixture.Park(rig, helper);
@@ -413,8 +407,7 @@ public sealed class HelperTests
             """);
         await using var rig = await Rig.Open(settings, null, parent, child);
         var (id, helper) = await StartHelper(rig);
-        await rig.Call(Say, id, "more");
-        await rig.Ran(id, 2);
+        await rig.SayAndRun(id, "more", 2);
         await rig.Ran(helper, 1);
         var opened = Rig.Body((await rig.Until(Rig.Written(Opened, helper)))[^1]);
         var role = rig.Call("work.review@1", body: "role");
@@ -502,7 +495,7 @@ public sealed class HelperTests
         if (interrupt)
         {
             await rig.Call(Interrupt, helper);
-            await rig.Until(m => m.Seq > outcome.Seq && Rig.Became(helper, SessionState.WaitingOnPerson)(m));
+            await rig.Until(Rig.Became(helper, SessionState.WaitingOnPerson), outcome.Seq);
         }
         else
         {
@@ -532,8 +525,7 @@ public sealed class HelperTests
         await using var rig = await Rig.Open(Settings, null, parent, child);
         var (id, helper) = await StartHelper(rig);
         var door = await rig.Build(child, helper);
-        child.Current.End("yielded");
-        await rig.Until(Rig.Became(helper, SessionState.WaitingOnPerson));
+        await rig.Yield(helper, child.Current);
         await rig.FinishBuildAndDrop(door);
 
         await using var again = await rig.Restart();
@@ -862,8 +854,7 @@ public sealed class HelperTests
         await rig.Ran(helper, 1);
         await rig.Call(Interrupt, helper);
         await rig.Until(Rig.Became(helper, SessionState.WaitingOnPerson));
-        await rig.Call(Say, id, "ask");
-        await rig.Ran(id, 2);
+        await rig.SayAndRun(id, "ask", 2);
         var ask = JsonSerializer.Serialize(new { text = "checked?", session = helper, deadline = rig.Clock.Now.AddHours(1) });
         parent.Current.Report(new Report.ActProposed(new(1, 2, "q"), ActClass.Door, Session.Ask, ask));
         await rig.Ran(helper, 2);

@@ -77,6 +77,12 @@ public sealed class DeliveryTests : IAsyncLifetime
         serving = (await DeliveryService.OpenAsync(handle, Lease, clock, Until, new(Handed))).RunAsync();
     }
 
+    async Task Detach()
+    {
+        await delivery.DisposeAsync();
+        await serving.WaitAsync(Until);
+    }
+
     async Task Close()
     {
         await kernel.DisposeAsync().AsTask().WaitAsync(Until);
@@ -243,9 +249,7 @@ public sealed class DeliveryTests : IAsyncLifetime
     {
         IReadOnlyDictionary<string, string>? environment = null;
         programs.Register("verify", (io, _) => { environment = io.Environment; return Task.FromResult(0); });
-        await Submit(11);
-        await Pin();
-        await Proof();
+        await StartProof();
         await Return();
         Assert.All(Handed, variable => Assert.Equal(variable.Value, environment![variable.Key]));
     }
@@ -320,8 +324,7 @@ public sealed class DeliveryTests : IAsyncLifetime
             await Pin(Auto);
         }
         var call = await Take(proving ? CopiesService.Landed : CopiesService.Prepare);
-        await delivery.DisposeAsync();
-        await serving.WaitAsync(Until);
+        await Detach();
         await work.SendAdmittedAsync(new("task.cancelled@1", "1") { Re = 11 });
         if (proving) await Answer(call, new LandResult("landed", "abc", "abc", "tree", []));
         await Start(kernel.Attach(delivery.Consumer));
@@ -348,10 +351,7 @@ public sealed class DeliveryTests : IAsyncLifetime
             await new TaskCompletionSource().Task.WaitAsync(killed);
             return 0;
         });
-        await Submit(11);
-        await Pin(Auto);
-        await Prepared();
-        await Pin(Auto);
+        await LaunchLanding();
         await started.Task.WaitAsync(Until);
         await work.SendAdmittedAsync(new("task.cancelled@1", "1") { Re = 11 });
         var witness = await BeforeFinish(CopiesService.Landed);
@@ -362,6 +362,14 @@ public sealed class DeliveryTests : IAsyncLifetime
         Assert.Equal(state, JsonElement.Parse(store.Get(last.Seq)!.Message.Body).GetProperty("state").GetString());
         Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), m => m.Kind == CopiesService.Return);
     }
+    async Task LaunchLanding()
+    {
+        await Submit(11);
+        await Pin(Auto);
+        await Prepared();
+        await Pin(Auto);
+    }
+
     async Task Prepared(string state = "ready", string head = "line-tip", string commit = "abc", string tree = "tree")
     {
         var request = await Take("copies.prepare@1");
@@ -415,10 +423,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         files.CreateFolder(FilePath.Parse("/work"));
         var calls = new List<ProgramIo>();
         programs.Register("ship", (io, _) => { calls.Add(io); return Task.FromResult(exit); });
-        await Submit(11);
-        await Pin(Auto);
-        await Prepared();
-        await Pin(Auto);
+        await LaunchLanding();
         var prove = await Take("copies.landed@1");
         Assert.Equal("held-1", prove.Message.Message.Subject);
         Assert.Contains(store.Broadcasts(0, long.MaxValue), r => r.Kind == DeliveryService.Landing &&
@@ -476,8 +481,7 @@ public sealed class DeliveryTests : IAsyncLifetime
             await clock.UntilWaiting(clock.Now + retry, Until);
             clock.Now += retry;
             Assert.Equal("landed", (await Fact()).Body);
-            await delivery.DisposeAsync();
-            await serving.WaitAsync(Until);
+            await Detach();
             other.clock.Now += retry;
             await other.Prepared("person");
             Assert.Equal("person", (await other.Fact()).Body);
@@ -490,10 +494,7 @@ public sealed class DeliveryTests : IAsyncLifetime
     {
         files.CreateFolder(FilePath.Parse("/work"));
         programs.Register("ship", (_, _) => Task.FromResult(0));
-        await Submit(11);
-        await Pin(Auto);
-        await Prepared();
-        await Pin(Auto);
+        await LaunchLanding();
         var prove = await Take("copies.landed@1");
         await Submit(12, "2");
         await Answer(await Take(CopiesService.Candidate), new CandidateSource("def", "tree", "line-tip", Auto));
@@ -523,13 +524,9 @@ public sealed class DeliveryTests : IAsyncLifetime
     {
         files.CreateFolder(FilePath.Parse("/work"));
         programs.Register("ship", (_, _) => Task.FromResult(0));
-        await Submit(11);
-        await Pin(Auto);
-        await Prepared();
-        await Pin(Auto);
+        await LaunchLanding();
         var prove = await Take("copies.landed@1");
-        await delivery.DisposeAsync();
-        await serving.WaitAsync(Until);
+        await Detach();
         await Answer(prove, new { state = "landed", head = "abc", commit = "abc", tree = "tree", paths = Array.Empty<string>() });
         await Start(kernel.Attach(delivery.Consumer));
         Assert.Equal("landed", (await Fact()).Body);
@@ -617,6 +614,13 @@ public sealed class DeliveryTests : IAsyncLifetime
         await Prepared(state);
         Assert.Equal(outcome, (await Fact()).Body);
         Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), m => m.Kind == HalProtocol.Start);
+    }
+
+    async Task<string> StartProof(string declaration = One)
+    {
+        await Submit(11);
+        await Pin(declaration);
+        return await Proof();
     }
 
     async Task<string> Proof(string commit = "abc")
@@ -715,9 +719,7 @@ public sealed class DeliveryTests : IAsyncLifetime
     public async Task Unreadable_verdict_text_needs_a_fresh_reading(string result)
     {
         await work.DeclareAndJoinAsync("readings", [DeliveryService.Reading], false, Until);
-        await Submit(11);
-        await Pin(Review);
-        var proof = await Proof();
+        var proof = await StartProof(Review);
         await Report(11, await Reading(), "first", result: result);
         await Fact("notRun");
         Assert.NotEqual(proof, await Proof());
@@ -756,9 +758,7 @@ public sealed class DeliveryTests : IAsyncLifetime
     {
         await work.DeclareAndJoinAsync("readings", [DeliveryService.Reading], false, Until);
         await work.SendAdmittedAsync(new("config.loaded@1", "settings") { Body = """{"revision":"initial"}""" });
-        await Submit(11);
-        await Pin(Review);
-        await Proof();
+        await StartProof(Review);
         await Report(11, await Reading(), "builder");
         await Proof();
         await Report(11, await Reading(), "other");
@@ -783,9 +783,7 @@ public sealed class DeliveryTests : IAsyncLifetime
     {
         await work.DeclareAndJoinAsync("readings", [DeliveryService.Reading], false, Until);
         await work.SendAdmittedAsync(new("config.loaded@1", "settings") { Body = """{"revision":"initial"}""" });
-        await Submit(11);
-        await Pin(Review);
-        await Proof();
+        await StartProof(Review);
         await Report(11, await Reading(), "first", revision: ran);
         await Ready();
         await copies.DeclareAndJoinAsync("reuse", [DeliveryService.Finished], false, Until);
@@ -864,9 +862,7 @@ public sealed class DeliveryTests : IAsyncLifetime
             await io.Output.WriteAsync("final diagnosis\n"u8.ToArray(), killed);
             return 1;
         });
-        await Submit(11);
-        await Pin();
-        await Proof();
+        await StartProof();
         await Return();
         var output = JsonElement.Parse((await Fact("failed")).Body).GetProperty("output").GetString()!;
         Assert.Contains("early error", output);
@@ -903,12 +899,9 @@ public sealed class DeliveryTests : IAsyncLifetime
     public async Task A_restart_keeps_the_result_and_owes_only_the_return_then_a_changed_command_needs_new_evidence()
     {
         programs.Register("verify", (_, _) => Task.FromResult(1));
-        await Submit(11);
-        await Pin();
-        var path = await Proof();
+        var path = await StartProof();
         var back = await Take(CopiesService.Return);
-        await delivery.DisposeAsync();
-        await serving.WaitAsync(Until);
+        await Detach();
         await Answer(back, new CopyReturn(back.Message.Message.Subject, null, []));
         await Start(kernel.Attach(delivery.Consumer));
         Assert.Equal("fix", (await Fact()).Body);
@@ -939,9 +932,7 @@ public sealed class DeliveryTests : IAsyncLifetime
             await finish.Task.WaitAsync(killed);
             return 0;
         });
-        await Submit(11);
-        await Pin();
-        await Proof();
+        await StartProof();
         await clock.UntilWaiting(clock.Now + AdmissionService.Beat, Until);
         clock.Now += TimeSpan.FromSeconds(50);
         blocker.Dispose();
@@ -972,9 +963,7 @@ public sealed class DeliveryTests : IAsyncLifetime
             await new TaskCompletionSource().Task.WaitAsync(killed);
             return 0;
         });
-        await Submit(11);
-        await Pin();
-        var path = await Proof();
+        var path = await StartProof();
         await running.Task.WaitAsync(Until);
         await Fact("running");
         if (lostKill) store.RollBack = m => m.Kind == HalProtocol.KillGroup;
@@ -1024,12 +1013,9 @@ public sealed class DeliveryTests : IAsyncLifetime
             await io.Output.WriteAsync("line 41"u8.ToArray(), killed);
             return 1;
         });
-        await Submit(11);
-        await Pin();
-        await Proof();
+        await StartProof();
         await clock.UntilWaiting(clock.Now + TimeSpan.FromMilliseconds(100), Until);
-        await delivery.DisposeAsync();
-        await serving.WaitAsync(Until);
+        await Detach();
         clock.Now += FakeClock.Retry;
         await Start(kernel.Attach(delivery.Consumer));
         await Return();
@@ -1060,9 +1046,7 @@ public sealed class DeliveryTests : IAsyncLifetime
             return Task.FromResult(0);
         });
         store.RollBack = m => m is { Kind: HalProtocol.Done, Subject: "verify" };
-        await Submit(11);
-        await Pin();
-        var path = await Proof();
+        var path = await StartProof();
         await store.Lost.Task.WaitAsync(Until);
         Assert.Equal(path, await launched.Task.WaitAsync(Until));
         await work.DeclareAndJoinAsync("next", ["delivery.retrying@1", "delivery.check@1"], false, Until);
@@ -1094,9 +1078,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         var rollback = store.RollBackAcknowledgementAsync(platform, delivery, HalProtocol.ProcEnded,
             () => clock.Now += TimeSpan.FromMinutes(1) - retry / 2, Until);
         programs.Register("verify", (_, _) => Task.FromResult(0));
-        await Submit(11);
-        await Pin();
-        var path = await Proof();
+        var path = await StartProof();
         await rollback;
         await clock.UntilWaiting(clock.Now + retry, Until);
         clock.Now += retry;
@@ -1120,9 +1102,7 @@ public sealed class DeliveryTests : IAsyncLifetime
             if (!stop) clock.Now += TimeSpan.FromMinutes(1) - retry / 2;
             return true;
         };
-        await Submit(11);
-        await Pin();
-        var path = await Proof();
+        var path = await StartProof();
         await store.Lost.Task.WaitAsync(Until);
         await clock.UntilWaiting(clock.Now + retry, Until);
         if (state == "running") Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), row => row.Kind == HalProtocol.Start);
@@ -1182,9 +1162,7 @@ public sealed class DeliveryTests : IAsyncLifetime
             await new TaskCompletionSource().Task.WaitAsync(killed);
             return 0;
         });
-        await Submit(11);
-        await Pin();
-        var path = await Proof();
+        var path = await StartProof();
         await Fact("running");
         await launched.Task.WaitAsync(Until);
         await Close();
@@ -1197,8 +1175,7 @@ public sealed class DeliveryTests : IAsyncLifetime
     [Fact]
     public async Task A_stop_before_acceptance_withdraws_the_queued_submission_before_pinning()
     {
-        await delivery.DisposeAsync();
-        await serving.WaitAsync(Until);
+        await Detach();
         await copies.DeclareAndJoinAsync("ending", ["delivery.finished@1"], false, Until);
         await work.SendAdmittedAsync(Request(11, "1"));
         await work.SendAdmittedAsync(new("task.cancelled@1", "1") { Re = 11 });
@@ -1211,8 +1188,7 @@ public sealed class DeliveryTests : IAsyncLifetime
     {
         await Submit(11);
         var take = await Take(CopiesService.Candidate);
-        await delivery.DisposeAsync();
-        await serving.WaitAsync(Until);
+        await Detach();
         await work.SendAdmittedAsync(new("task.cancelled@1", "1") { Re = 11 });
         await Start(kernel.Attach(delivery.Consumer));
         var outcome = await Fact();
@@ -1230,8 +1206,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         await Submit(11);
         await Pin();
         var take = await Take(CopiesService.Proof);
-        await delivery.DisposeAsync();
-        await serving.WaitAsync(Until);
+        await Detach();
         if (handed) await Answer(take, new CopyLease("late", "/work", "1", "/agent-home/copies/late", null, "daoris/1", "abc"));
         await work.SendAdmittedAsync(new("task.cancelled@1", "1") { Re = 11 });
         await copies.DeclareAndJoinAsync("ending", ["delivery.finished@1"], false, Until);
@@ -1248,9 +1223,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         load.MemoryAvailable = 0;
         using var blocker = await AdmissionService.AskAsync(work, new("program", "other", "lib", "busy"), clock.Now + Lease, Until);
         await blocker.Granted.WaitAsync(Until);
-        await Submit(11);
-        await Pin();
-        var old = await Proof();
+        var old = await StartProof();
         await clock.UntilWaiting(clock.Now + AdmissionService.Beat, Until);
         await Close();
         await InitializeAsync();
@@ -1290,9 +1263,7 @@ public sealed class DeliveryTests : IAsyncLifetime
             await new TaskCompletionSource().Task.WaitAsync(killed);
             return 0;
         });
-        await Submit(11);
-        await Pin();
-        var proof = await Proof();
+        var proof = await StartProof();
         await started.Task.WaitAsync(Until);
         await Fact("running");
         await work.SendAdmittedAsync(new("task.cancelled@1", "1") { Re = 11 });

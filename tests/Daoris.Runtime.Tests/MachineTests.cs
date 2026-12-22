@@ -294,7 +294,7 @@ public sealed class MachineTests
             Assert.Equal(words.Contains("waiting") ? [2] : Array.Empty<int>(), after!.Waiting);
         if (take == WorkTake.Direct && happened == "turn ended") Assert.Empty(Assert.Single(step.Then.OfType<Do.Reply>()).Body);
         if (state is "Working" or "Working holding-interrupt" && happened is "limited" or "providerFailed" or "overflow" or "interrupted")
-            Assert.Equal(after, step.Parking(session!));
+            Assert.Equal(after, step.Timers(session!).Park);
         var actual = $"{string.Join(' ', step.Written.Select(Word))} / {string.Join(' ', step.Then.Select(Word))}".Trim();
         Assert.True((next, written) == (after?.State.ToString() ?? "none", actual), $"{state} + {happened} => {after?.State} | {actual}");
         if (after is not null) Assert.Equal(Enumerable.Range(1, after.Entries.Count), after.Entries.Select(e => e.N));

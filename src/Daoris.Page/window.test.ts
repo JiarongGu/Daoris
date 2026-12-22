@@ -14,7 +14,7 @@ import { setLanguage as searchLanguage } from "./src/core/translate.ts";
 import { Actions } from "./src/core/press.ts";
 import { steering, typedRepository } from "./src/core/tasks.ts";
 import { attach } from "./src/core/materials.ts";
-import { fixture } from "./src/gallery/rows.ts";
+import { fixture, openFixture, row } from "./src/gallery/rows.ts";
 import type { OpenRequest, PressReply, PressRequest, RoleCast, Row, WindowStatus } from "./src/gen/views.ts";
 
 // Vite replaces the optimised dependencies as a set. A parallel gallery must never serve this server's set.
@@ -35,9 +35,7 @@ async function loadWindow() {
 }
 const { Window, Casting, Diff, setLanguage, ui } = await loadWindow();
 const at = "2026-12-01T04:12:00Z";
-function row(id: string, kind: string, values: Partial<Row> = {}): Row {
-  return { id, kind, words: { key: "views." + kind }, version: 1, children: [], acts: [], at, since: at, evidence: { seq: 1 }, ...values };
-}
+const gallery = (state: string) => openFixture(state, paint => paint());
 const id = "session/7", page = "place/" + id;
 const session = row(id, "session", {
   text: "Keep {brief} 原样", latest: "Latest words", section: "active", detail: { key: "views.state.Working" }, folder: "/work/garden",
@@ -49,6 +47,13 @@ const status: WindowStatus = { stream: 1, revision: 1, ready: true, asks: [
   { seq: 8, version: 9, kind: "act.pick@1", action: { key: "views.action", args: { name: "pick" } }, subject: "7", doors: ["basket"], choices: [{ key: "refuse" }], deadline: at, deliversRefusalReason: false },
 ] };
 const context = async () => ({ entries: [], waiting: [], fill: 0 });
+
+async function snapshot(place: string, rows: Row[], invoke?: ConstructorParameters<typeof Store>[3], initial = status) {
+  const store = new Store(async request => ({ status: initial, snapshot: { place: request.place, seq: 1, rows } }),
+    paint => paint(), context, invoke);
+  await store.open({ place });
+  return store;
+}
 
 test("a final newline adds no selectable diff line", () => {
   const count = (text: string) => renderToStaticMarkup(createElement(Diff, { text, send() {} })).match(/type="checkbox"/g)?.length;
@@ -66,9 +71,7 @@ test("a stale view and a changed artifact list tell the reader what to refresh i
 
 test("the session keeps one pane through visits and sending a selection preserves the draft", async () => {
   const sent: PressRequest[] = [];
-  const store = new Store(async request => ({ status, snapshot: { place: request.place, seq: 1, rows: [session, list] } }),
-    f => f(), context, async press => { sent.push(press); return { retryable: false }; });
-  await store.open({ place: id });
+  const store = await snapshot(id, [session, list], async press => { sent.push(press); return { retryable: false }; });
   store.actions.edit(id, { text: "unfinished" });
   store.choosePane({ tab: "file", path: "a.md" });
   store.choosePane({ tab: "changes", path: "a.md" });
@@ -86,9 +89,7 @@ test("the session keeps one pane through visits and sending a selection preserve
 test("a session's list entry is named by its title alone, its preview and state stay apart from that name", async () => {
   const preview = "Composed material the agent was given\nwith every line of it";
   const titled = { ...session, text: "Plant the beds (#4)", latest: preview };
-  const store = new Store(async request => ({ status, snapshot: { place: request.place, seq: 1, rows: [titled, list] } }),
-    f => f(), context, async () => ({ retryable: false }));
-  await store.open({ place: "home" });
+  const store = await snapshot("home", [titled, list], async () => ({ retryable: false }));
   const markup = renderToStaticMarkup(createElement(Window, { store }));
   const entry = markup.match(/<button[^>]*aria-label="Plant the beds \(#4\)"[^>]*>/)?.[0];
   assert.ok(entry, "the entry's accessible name is the title");
@@ -120,9 +121,7 @@ test("the opening carries the request to start or just records the work for late
 test("a task's form shows no folder row, and a stale destination in the draft is replaced by the registration's", async () => {
   const home = row("place/home", "home", { children: ["map/garden"] });
   const garden = row("map/garden", "map", { repository: { name: "garden", folder: "/work/garden", line: "trunk", workspace: "w" } });
-  const store = new Store(async request => ({ status, snapshot: { place: request.place, seq: 1, rows: [home, garden] } }),
-    f => f(), context, async () => ({ retryable: false }));
-  await store.open({ place: "home" });
+  const store = await snapshot("home", [home, garden], async () => ({ retryable: false }));
   store.actions.edit("home", { task: false, repository: "garden", folder: "/stale", branch: "old" });
   store.actions.edit("home", { task: true, folder: "/stale", branch: "old" });
   const markup = renderToStaticMarkup(createElement(Window, { store }));
@@ -134,11 +133,10 @@ test("a task's form shows no folder row, and a stale destination in the draft is
 test("the person's words alone open plain work: nothing left empty is sent and no claim follows", async () => {
   const sent: { verb: string; payload: unknown }[] = [];
   const home = row("place/home", "home");
-  const store = new Store(async ({ place }) => ({ status, snapshot: { place, seq: 1, rows: [home] } }), f => f(), context, async request => {
+  const store = await snapshot("home", [home], async request => {
     sent.push({ verb: request.verb, payload: request.payload });
     return { retryable: false, taskId: "42" };
   });
-  await store.open({ place: "home" });
   store.actions.edit("home", { task: true, title: " ", role: "", repository: "", text: "帮我写读书会通知" });
   const markup = renderToStaticMarkup(createElement(Window, { store }));
   assert.ok(markup.includes(ui("brief")) && markup.includes(ui("tasks.openStaff")));
@@ -154,9 +152,8 @@ const file = (name: string, body: string | Uint8Array) => new File([body], name)
 
 test("picked files join the opening by name, an unreadable one is named instead of dropped, and only the unchanged draft is cleared", async () => {
   const sent: unknown[] = [], replies: PromiseWithResolvers<PressReply>[] = [];
-  const store = new Store(async ({ place }) => ({ status, snapshot: { place, seq: 1, rows: [row("place/home", "home")] } }), f => f(), context,
+  const store = await snapshot("home", [row("place/home", "home")],
     async request => { sent.push(JSON.parse(JSON.stringify(request.payload))); const reply = Promise.withResolvers<PressReply>(); replies.push(reply); return reply.promise; });
-  await store.open({ place: "home" });
   const { actions } = store;
   actions.edit("home", { task: true, text: "Write the bulletin" });
   await attach(actions, "home", [file("tide.csv", "day,high\n1,2.1\n"), file("note.txt", ""), file("bad.bin", new Uint8Array([0xff, 0xfe, 0x00]))]);
@@ -195,8 +192,7 @@ test("the board and quick search find the same prior work by its evidence and pr
   });
   const rows = [row("sessions", "list"), row("place/home", "page"), row("board", "board", { children: ["task/1", "task/2"] }),
     card("task/1", "north", "JR-471"), card("task/2", "south", "JR-740")];
-  const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows } }), f => f(), context);
-  await store.open({ place: "home" });
+  const store = await snapshot("home", rows);
   for (const text of ["jr-471", "north corrected", "admission north", "camellia north", "north programme.txt"]) {
     store.actions.edit("board", { text });
     const html = await render(store, "en");
@@ -212,8 +208,7 @@ test("a redirect names the current material it replaces and carries its words wi
     result: { text: "High tide 2.1 m", writer: "5", changes: 0, reading: false } };
   const rows = [row("sessions", "list"), row("place/home", "page"), row("board", "board", { children: ["task/1"] }),
     row("task/1", "task", { text: "Tide bulletin", task, acts: ["redirect"] })];
-  const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows } }), f => f(), context);
-  await store.open({ place: "home" });
+  const store = await snapshot("home", rows);
   store.actions.edit("task/1", { kind: "redirect", tree: 3, text: "Use the new table" });
   await attach(store.actions, "task/1", [file("tide.csv", "day,high\n1,2.4\n")]);
   const markup = renderToStaticMarkup(createElement(Window, { store }));
@@ -276,13 +271,12 @@ test("history reopens the bookmarked page and retries its empty continuation wit
 
 test("a failed requirements preview keeps its recovery controls while a different line gets its own preview", async () => {
   const calls: PressRequest[] = [];
-  const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows: [row("place/home", "page")] } }),
-    f => f(), context, async request => {
+  const store = await snapshot("home", [row("place/home", "page")],
+    async request => {
       calls.push(request);
       return calls.length === 1 ? { retryable: true, refusal: { words: { key: "views.unavailable" } } }
         : { retryable: false, inherited: { head: request.payload.branch + "-tip", checks: [] } };
     });
-  await store.open({ place: "home" });
   setLanguage("en");
   const preview = async (branch: string) => {
     const destination = { repository: "garden", folder: "/work", branch };
@@ -329,8 +323,7 @@ test("a superseded read cannot change the window and General applies before the 
 });
 
 test("settings search and the palette show the same inherited and modified words in both languages", async t => {
-  const store = fixture("settings", f => f());
-  await store.open({ place: "settings" });
+  const store = await gallery("settings");
   await store.editor.inspect("workspaces/garden");
   assert.ok(!navigation.find(store.read(), "Save settings").links.some(l => l.target === "write"));
   t.after(() => searchLanguage("en"));
@@ -374,10 +367,7 @@ test("a refused switch leaves both the visible scope and its workspace as the ne
 });
 
 test("Permissions keeps the verdict beside its source and shows each recorded grant ending in both languages", async () => {
-  const store = fixture("settings-permissions", f => f());
-  await store.open({ place: "settings" });
-  store.actions.edit("settingsSearch", { kind: "permissions" });
-  await store.editor.inspect("machine", undefined, { permissionRole: "builder", requestKind: "act.publish@1" });
+  const store = await gallery("settings-permissions");
   for (const [language, verdict, revoked] of [["en", "Deny", "Revoked"], ["zh-Hans", "拒绝", "已撤销"]]) {
     store.actions.edit("settingsSearch", { key: "" });
     const rules = await render(store, language);
@@ -390,10 +380,7 @@ test("Permissions keeps the verdict beside its source and shows each recorded gr
 });
 
 test("permission history keeps ending order across out-of-order arrivals and a late update", async () => {
-  const store = fixture("settings-history", f => f());
-  await store.open({ place: "settings" });
-  await store.editor.inspect("machine");
-  store.actions.edit("settingsSearch", { kind: "permissions", key: "history" });
+  const store = await gallery("settings-history");
   const receipt = (card: number, ending: number, version = ending) => row("receipt/" + card, "receipt", {
     version, evidence: { seq: ending }, receipt: { card: { ...status.asks[0], seq: card },
       outcome: { key: "views.allowedOnce" }, revocations: [], retained: [] },
@@ -404,10 +391,7 @@ test("permission history keeps ending order across out-of-order arrivals and a l
 });
 
 test("a grant still effective for another session shows that session and the reason", async () => {
-  const store = fixture("settings-permissions", f => f());
-  await store.open({ place: "settings" });
-  await store.editor.inspect("machine", undefined, { permissionRole: "builder" });
-  store.actions.edit("settingsSearch", { kind: "permissions", key: "history" });
+  const store = await gallery("settings-history");
   const receipt = [...store.read().rows.values()].find(r => r.receipt)!.receipt!;
   receipt.revocations = [];
   receipt.retained = [{ door: "all", session: "other", reason: "switch blocked" }];
@@ -418,9 +402,7 @@ test("a grant still effective for another session shows that session and the rea
 });
 
 test("history search uses the action as displayed in the current language", async () => {
-  const store = fixture("settings-permissions", f => f());
-  await store.open({ place: "settings" });
-  await store.editor.inspect("machine", undefined, { permissionRole: "builder" });
+  const store = await gallery("settings-history");
   const receipt = [...store.read().rows.values()].find(r => r.receipt)!.receipt!;
   for (const [language, key, text] of [["en", "door.ask", "Ask a question"], ["zh-Hans", "door.helper", "启动助手"]]) {
     receipt.card.action = { key };
@@ -483,9 +465,7 @@ test("All, Roles and Edit file keep the revision they started with when only the
 });
 
 test("a conflict shows exact disk text without a rounded version of the value", async () => {
-  const store = fixture("settings", f => f());
-  await store.open({ place: "settings" });
-  await store.editor.inspect("machine");
+  const store = await gallery("settings");
   store.read().settings!.text = '{"doors":{"post": 9007199254740993}}';
   store.editor.edit({ scope: "machine", path: ["doors", "post"], replaces: "old", text: "{}" });
   const html = await render(store, "en");
@@ -807,8 +787,7 @@ test("both session headings print the detail even when evidence retains the old 
   const moving = { ...session, detail: { key: "views.state.Starting" },
     evidence: { ...session.evidence, waiting: { session: "7", next: at, probe: true, reason: "limit", attempt: 1 } } };
   const rows = [list, moving, row(page, "page")];
-  const store = new Store(async () => ({ status, snapshot: { place: id, seq: 1, rows } }), f => f(), context);
-  await store.open({ place: id });
+  const store = await snapshot(id, rows);
   assert.equal((await render(store, "en")).match(/Starting/g)?.length, 2);
 });
 
@@ -816,8 +795,7 @@ test("both headings explain which reading holds a session and who is ahead", asy
   for (const reading of ["memory", "processors"]) {
     const detail = { key: "views.room." + reading, args: { behind: "42", available: "3", need: "8" } };
     const rows = [list, { ...session, detail }, row(page, "page")];
-    const store = new Store(async () => ({ status, snapshot: { place: id, seq: 1, rows } }), f => f(), context);
-    await store.open({ place: id });
+    const store = await snapshot(id, rows);
     assert.equal((await render(store, "en")).match(/Waiting for room.*?42.*?3.*?8/g)?.length, 2);
     assert.equal((await render(store, "zh-Hans")).match(/等待资源.*?42.*?3.*?8/g)?.length, 2);
   }
@@ -829,15 +807,14 @@ test("authored exit and turn reasons survive a collision with unrelated catalogu
   const turn = row("t", "turn", { state: { key: "status.closed" }, evidence: { seq: 2, turn: { session: "7", run: 1, turn: 1, input: 1 },
     end: { session: "7", run: 1, turn: 1, reason: "failed" } } });
   const rows = [list, session, row(page, "page", { children: ["r", "t"] }), run, turn];
-  const store = new Store(async () => ({ status, snapshot: { place: id, seq: 1, rows } }), f => f(), context);
-  await store.open({ place: id });
+  const store = await snapshot(id, rows);
   assert.match(await render(store, "zh-Hans"), /意外退出 · stop.*failed/s);
 });
 
 test("retry rejoins the same press after restart and a refused or newer draft survives", async () => {
   const writes: string[] = [];
   const reply = Promise.withResolvers<void>();
-  const store = new Store(async () => ({ status, snapshot: { place: id, seq: 1, rows: [session] } }), f => f(), context,
+  const store = await snapshot(id, [session],
     async press => {
       writes.push(press.operationId);
       if (writes.length === 1) throw Error("lost");
@@ -845,7 +822,6 @@ test("retry rejoins the same press after restart and a refused or newer draft su
       await reply.promise;
       return { retryable: false, outcome: { key: "views.done.send" } };
     });
-  await store.open({ place: id });
   const actions = store.actions;
   actions.edit(id, { text: "保留" });
   await actions.run(id, 7, "send");
@@ -862,9 +838,8 @@ test("retry rejoins the same press after restart and a refused or newer draft su
 });
 
 test("a refused start identifies the folder holder in either language and keeps the brief", async () => {
-  const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows: [row("place/home", "page")] } }),
-    f => f(), context, async () => ({ retryable: false, refusal: { words: { key: "views.folderHeld", args: { session: "723" } } } }));
-  await store.open({ place: "home" });
+  const store = await snapshot("home", [row("place/home", "page")],
+    async () => ({ retryable: false, refusal: { words: { key: "views.folderHeld", args: { session: "723" } } } }));
   store.actions.edit("home", { text: "Keep this brief" });
   await store.actions.run("home", 1, "start");
   assert.match(await render(store, "en"), /Session 723/);
@@ -873,9 +848,8 @@ test("a refused start identifies the folder holder in either language and keeps 
 });
 
 test("a refused resume explains that the session is still settling in either language", async () => {
-  const store = new Store(async () => ({ status, snapshot: { place: id, seq: 1, rows: [session, row(page, "page")] } }),
-    f => f(), context, async () => ({ retryable: false, refusal: { words: { key: "views.folderSettling", args: { session: "7" } } } }));
-  await store.open({ place: id });
+  const store = await snapshot(id, [session, row(page, "page")],
+    async () => ({ retryable: false, refusal: { words: { key: "views.folderSettling", args: { session: "7" } } } }));
   await store.actions.run(id, 1, "resume");
   assert.match(await render(store, "en"), /Session 7 is still settling/);
   assert.match(await render(store, "zh-Hans"), /会话 7 仍在收尾/);
@@ -1017,23 +991,7 @@ for (const early of [true, false]) test("a Preview replaced " + (early ? "before
   assert.equal(actions.unconfirmed().length, 0);
 });
 
-test("the page reply deadline leaves the picker and run settlement to the host", async t => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
-  const dialog = Promise.withResolvers<string>();
-  const actions = new Actions(async () => ({ retryable: false, folder: await dialog.promise }), assert.fail);
-  const choosing = actions.run("home", 1, "folder");
-  const controls = ["stop", "interrupt", "resume", "move"];
-  const waiting = controls.map(verb => actions.run(id + verb, 1, verb));
-  t.mock.timers.runAll();
-  const pending = actions.operation("home", "folder")!.reply;
-  for (const verb of controls) assert.equal(actions.operation(id + verb, verb)!.reply, undefined);
-  dialog.resolve("/work");
-  await Promise.all([choosing, ...waiting]);
-  assert.equal(pending, undefined);
-  assert.equal(actions.draft("home").folder, "/work");
-});
-
-test("settlement and the folder dialog survive the bridge deadline while preview times out", async t => {
+test("settlement and the folder dialog survive both deadlines while preview times out", async t => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const dialog = Promise.withResolvers<object>();
   const bridge = configureBridge({ defaultTimeoutMs: 1, fallback: r => r.type === "OPEN" ? { status } : dialog.promise });
@@ -1041,13 +999,18 @@ test("settlement and the folder dialog survive the bridge deadline while preview
   t.after(() => { bridge.dispose(); delete globalThis.requestAnimationFrame; });
   const { actions } = await connect();
   const choosing = actions.run("home", 1, "folder");
-  const stopping = actions.run(id, 1, "stop");
+  const controls = ["stop", "interrupt", "resume", "move"];
+  const waiting = controls.map(verb => actions.run(id + verb, 1, verb));
   const preview = actions.run("home", 1, "preview");
   t.mock.timers.tick(2);
+  await preview;
+  t.mock.timers.runAll();
+  assert.equal(actions.operation("home", "folder")!.reply, undefined);
+  for (const verb of controls) assert.equal(actions.operation(id + verb, verb)!.reply, undefined);
   actions.edit("home", { text: "keep" });
   dialog.resolve({ folder: "/work", retryable: false });
-  await Promise.all([choosing, preview, stopping]);
-  assert.equal(actions.operation(id, "stop")?.reply?.refusal, undefined);
+  await Promise.all([choosing, ...waiting]);
+  for (const verb of controls) assert.equal(actions.operation(id + verb, verb)?.reply?.refusal, undefined);
   assert.equal(actions.operation("home", "preview")?.reply?.refusal?.words.key, "views.unavailable");
   assert.deepEqual(actions.draft("home"), { text: "keep", folder: "/work" });
 });
@@ -1221,25 +1184,15 @@ for (const lang of ["en", "zh-Hans"]) {
     assert.equal(store.read().place, id);
   });
   test(lang + " preview shows installed tools, their schema and the effective rule", async () => {
-    const store = fixture("codex-preview", f => f());
-    await store.open({ place: "home" });
-    await store.actions.run("home", 1, "preview");
-    Object.assign(store.actions.operation("home", "preview")!.reply!.preview!, {
-      plugins: [{ name: "garden", source: "daoris.json", tools: [
-        { name: "plugin.garden.pick", description: "采摘 apples", schema: '{"required":["fruit"]}', permission: { key: "status.refused" } }
-      ] }],
-      rules: [{ kind: "act.plugin.*", permission: { key: "status.refused" }, source: "outside.json" }],
-    });
+    const store = await gallery("preview");
     const shown = await render(store, lang);
     for (const word of [zh ? "已安装的插件" : "Installed plugins", zh ? "生效的规则" : "Rules in force",
-      "plugin.garden.pick", "采摘 apples", "fruit", "daoris.json", "outside.json", "act.plugin.*"])
+      "plugin.garden.pick", "Pick fruit", "fruit", "daoris.json", "orchard.json", "act.plugin.*"])
       assert.ok(shown.includes(word), word);
   });
 
   test(lang + " preview pairs the account and door settings with their source", async () => {
-    const codex = fixture("codex-preview", f => f());
-    await codex.open({ place: "home" });
-    await codex.actions.run("home", 1, "preview");
+    const codex = await gallery("codex-preview");
     codex.actions.operation("home", "preview")!.reply!.preview!.compaction = { threshold: 0 };
     const configured = (await render(codex, lang)).replace(/\s+/g, " ");
     assert.match(configured, /0%/);
@@ -1274,9 +1227,8 @@ for (const lang of ["en", "zh-Hans"]) {
     const inputs = ["status.offered", "status.steered", "status.queued", "status.nextTurn", "status.notDelivered", "status.unconfirmed"].map((key, i) =>
       row("input" + i, "entry", { words: { key: "views.entry.message" }, state: { key } }));
     const rows = [list, { ...session, acts: ["send"] }, row(page, "page", { children: inputs.map(r => r.id) }), ...inputs];
-    const store = new Store(async () => ({ status: { ...status, asks: [] }, snapshot: { place: id, seq: 1, rows } }), f => f(), context,
-      async () => ({ retryable: false, refusal: { words: { key: "views.messageRefused" }, text: "already finished" } }));
-    await store.open({ place: id });
+    const store = await snapshot(id, rows,
+      async () => ({ retryable: false, refusal: { words: { key: "views.messageRefused" }, text: "already finished" } }), { ...status, asks: [] });
     store.actions.edit(id, { text: "keep my draft" });
     await store.actions.run(id, session.version, "send");
     const words = await render(store, lang);
@@ -1297,26 +1249,21 @@ for (const lang of ["en", "zh-Hans"]) {
     const trim = row("c", "compaction", { evidence: { seq: 10, trim: { session: "7", turn: 3, step: "summary",
       why: { fill: 90, threshold: 80, next: 10 }, dropped: [] }, requested: { model: "asked" }, ran: { provider: "orchard", model: "summary-model" } } });
     const rows = [list, limited, row(page, "page", { children: ["a", "c"] }), receipt, trim];
-    const store = new Store(async () => ({ status, snapshot: { place: id, seq: 1, rows } }), f => f(), context);
-    await store.open({ place: id });
+    const store = await snapshot(id, rows);
     const words = await render(store, lang);
     assert.doesNotMatch(words, /kernel\.timed_out|Waiting for you|等待你回复/);
     assert.match(words, zh ? /等待重试.*已超时.*asked.*summary-model.*未报告/s : /Waiting to retry.*Timed out.*asked.*summary-model.*Unreported/s);
   });
 
   test(lang + " the gallery shows session evidence, unknown effects and both hand-back receipts", async () => {
-    async function gallery(state: string) {
-      const store = fixture(state, f => f());
-      await store.open({ place: id });
-      return render(store, lang);
-    }
-    const transcript = await gallery("evidence");
+    const show = async (state: string) => render(await gallery(state), lang);
+    const transcript = await show("evidence");
     assert.match(transcript, zh ? /需要你处理.*进行中.*更早的会话/s : /Needs you.*Active.*Earlier/s);
     assert.match(transcript, zh ? /第 1 次尝试.*效果未知.*等待重试/s : /Attempt 1.*Effect unknown.*Waiting to retry/s);
     assert.doesNotMatch(transcript, /views\.|status\.|undefined/);
-    const reopened = await gallery("hand-back-allowed");
+    const reopened = await show("hand-back-allowed");
     const heading = zh ? "提交结果" : "Hand back";
-    assert.ok((await gallery("hand-back")).includes(heading + " #28"));
+    assert.ok((await show("hand-back")).includes(heading + " #28"));
     for (const n of [18, 28]) assert.ok(reopened.includes(heading + " #" + n));
     assert.match(reopened, /act\.hand_back@1/);
     assert.match(reopened, zh ? /会话依据.*已拒绝.*输出.*模型上下文.*已允许一次/s : /Session evidence.*Refused.*Output.*Model context.*Allowed once/s);
@@ -1325,8 +1272,7 @@ for (const lang of ["en", "zh-Hans"]) {
 
   test(lang + " Home shows live permissions, then the latest recorded choices and a grouped session", async () => {
     const homePage = row("place/home", "page", { detail: { key: "empty" } });
-    const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows: [row("sessions", "list"), homePage] } }), f => f(), context);
-    await store.open({ place: "home" });
+    const store = await snapshot("home", [row("sessions", "list"), homePage]);
     const empty = await render(store, lang);
     assert.match(empty, zh ? /主页.*basket.*拒绝.*暂无会话/s : /Home.*basket.*Refuse.*No sessions/s);
     assert.doesNotMatch(empty, /Allow once|允许一次|No folder|尚未记录/);
@@ -1340,8 +1286,7 @@ for (const lang of ["en", "zh-Hans"]) {
   });
 
   test(lang + " a failed refresh keeps the last scan without calling it a success", async () => {
-    const store = fixture("task-output", f => f());
-    await store.open({ place: "home" });
+    const store = await gallery("task-output");
     const impact = store.read().rows.get("task/4")!.task!.impact!;
     impact.coverage.failure = "bad (input)";
     impact.status = { key: "map.failed" };
@@ -1351,8 +1296,7 @@ for (const lang of ["en", "zh-Hans"]) {
   });
 
   test(lang + " Dependencies names the other side, shows evidence and keeps unanalysed distinct", async () => {
-    const store = fixture("dependencies", f => f());
-    await store.open({ place: "home" });
+    const store = await gallery("dependencies");
     const rows = store.read().rows;
     Object.assign(rows.get("map/garden")!.dependencies!, { page: 0, pages: 2 });
     Object.assign(rows.get("map/edge")!.dependency!, { locationPage: 1, locationPages: 2 });
@@ -1380,8 +1324,7 @@ for (const lang of ["en", "zh-Hans"]) {
         task: { ...task, answers: "task/2", notes: [], result: { text: "Page changed", writer: "42", changes: 0 } } }),
       row("task/4", "task", { text: "Weed", state: { key: "views.task.abandoned" }, task: { ...task, notes: [] } }),
       row("task/2", "task", { text: "Prune", state: { key: "views.task.working" }, detail: by("51"), task })];
-    const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows } }), f => f(), context);
-    await store.open({ place: "home" });
+    const store = await snapshot("home", rows);
     const home = await render(store, lang);
     assert.match(home, zh ? /进行中.*Prune.*会话 51.*会话 42.*latest.*会话 39.*first frost.*待领取.*Water/s
       : /In progress.*Prune.*Session 51.*Session 42.*latest.*Session 39.*first frost.*Ready.*Water/s);
@@ -1410,8 +1353,7 @@ for (const lang of ["en", "zh-Hans"]) {
     const rows = [row("sessions", "list"), row("place/home", "page"), row("board", "board", { children: ["a", "b"] }),
       row("a", "task", { text: "Grow", task, state: { key: "views.task.checking" } }),
       row("b", "task", { text: "Water", task: { ...task, requirements: [] }, state: { key: "views.task.readyToLand" } })];
-    const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows } }), f => f(), context);
-    await store.open({ place: "home" });
+    const store = await snapshot("home", rows);
     const home = await render(store, lang);
     assert.match(home, zh ? /无法确认.*release.*change0.*tip0.*conflict &lt;1&gt;.*未合入.*已合入.*tip2/s
       : /Unknown.*release.*change0.*tip0.*conflict &lt;1&gt;.*Not landed.*Landed.*tip2/s);
@@ -1453,32 +1395,22 @@ for (const lang of ["en", "zh-Hans"]) {
     const notes = ["redirect", "stop"].map((action, index) => ({ author: { key: "views.entry.message" },
       action: { key: "views.task." + action }, text: index ? "" : "Keep {dates} 原样" }));
     const rows = [row("sessions", "list"), row("place/home", "page"), row("board", "board", { children: ["a"] }),
-      row("a", "task", { text: "Garden", task, children: ["task/c", "b"] }),
+      row("a", "task", { text: "Garden", task, acts: ["pause", "stop"], children: ["task/c", "b"] }),
       row("b", "task", { text: "Water", task: { ...task, notes, predecessor: "task/c",
         after: { key: "views.task.after", args: { task: "Sow" } }, blockers: [{ words: { key: "tasks.wait.task" }, target: "task/c" }] },
         state: { key: "views.task.waiting" } }),
       row("task/c", "task", { text: "Sow", task })];
-    const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows } }), f => f(), context);
-    await store.open({ place: "home" });
+    const store = await snapshot("home", rows);
     const home = await render(store, lang);
     assert.match(home, /Garden.*Sow.*Water/s);
     const children = home.slice(home.indexOf("Sow"));
     for (const words of [notes[0].text, ui("views.task.waiting"), ui("views.task.redirect"), ui("views.entry.message"),
       ui("views.task.stop"), ui("views.task.after", { task: "Sow" }), ui("tasks.wait.task") + " Sow"])
       assert.ok(children.includes(words), words);
-  });
-
-  test(lang + " a task's Stop reads as stopping the task, apart from a session's Stop", async () => {
-    const task = { repository: "garden", role: "grower", brief: "Grow", notes: [], lessons: [] };
-    const rows = [row("sessions", "list"), row("place/home", "page"), row("board", "board", { children: ["a"] }),
-      row("a", "task", { text: "Garden", task, acts: ["pause", "stop"] })];
-    const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows } }), f => f(), context);
-    await store.open({ place: "home" });
-    await render(store, lang);
-    const home = renderToStaticMarkup(createElement(Window, { store }));
+    const markup = renderToStaticMarkup(createElement(Window, { store }));
     assert.notEqual(ui("tasks.stop"), ui("press.stop"));
-    assert.ok(home.includes(">" + ui("tasks.stop") + "<"));
-    assert.ok(!home.includes(">" + ui("press.stop") + "<"));
+    assert.ok(markup.includes(">" + ui("tasks.stop") + "<"));
+    assert.ok(!markup.includes(">" + ui("press.stop") + "<"));
   });
 
   test(lang + " transcript paints a burst once, replaces it in place and reopens a longer tail across a gap", async () => {

@@ -21,6 +21,44 @@ public sealed class ReloadTests
 
     static Message Act => new("act.d@1", "work");
 
+    [Fact]
+    public async Task A_shared_set_precedes_its_first_consumer_and_retires_after_the_last_switch_or_release()
+    {
+        await using var rig = await Running(Settings("\"allow\""));
+        var other = Builder.Replace("session=s", "session=t");
+        var first = Given.FromBody((await rig.Served(Prepare, Builder)).Body);
+        await rig.Served(Prepare, other);
+        Assert.Equal(1, rig.Sets());
+        var opened = rig.Record().Where(m => m.Message.Kind == Kinds.ConsumerOpen && m.From == rig.Config.Consumer).ToArray();
+        Assert.Equal(["s", "t"], opened.Select(m => m.Message.Subject));
+        Assert.True(rig.Record().Last(m => m.Message.Kind == Kinds.ConditionRegister).Seq < opened[0].Seq);
+
+        var before = rig.Store.Load().LastSeq;
+        await rig.Edit(Machine, Settings("false"));
+        Assert.Equal(Changed, (await rig.Told()).Kind);
+        var switches = rig.Record().Where(m => m.Seq > before && m.Message.Kind is
+            Kinds.ConditionRegister or Kinds.ConsumerAttrs or Kinds.ConditionRetire);
+        Assert.Equal([Kinds.ConditionRegister, Kinds.ConsumerAttrs, Kinds.ConsumerAttrs, Kinds.ConditionRetire],
+            switches.Select(m => m.Message.Kind));
+        var changed = Given.FromBody((await rig.Served(Prepare, Builder)).Body);
+        Assert.NotEqual(first.ProfileHash, changed.ProfileHash);
+
+        before = rig.Store.Load().LastSeq;
+        await rig.Edit(Machine, Settings("false", env: "2"));
+        Assert.Equal(Changed, (await rig.Told()).Kind);
+        var updated = Given.FromBody((await rig.Served(Prepare, Builder)).Body);
+        Assert.Equal((first.Consumer, "2", changed.ProfileHash), (updated.Consumer, updated.Env["A"], updated.ProfileHash));
+        Assert.All(rig.Opened(), c => Assert.Equal(Value.Of(updated.Revision), c.Attrs["revision"]));
+        Assert.DoesNotContain(rig.Record(), m => m.Seq > before && m.Message.Kind is Kinds.ConditionRegister or Kinds.ConditionRetire);
+
+        await rig.Served(Release, Builder);
+        Assert.Equal(1, rig.Sets());
+        await rig.Served(Release, other);
+        Assert.Equal(0, rig.Sets());
+        var record = rig.Record();
+        Assert.True(record.Last(m => m.Message.Kind == Kinds.ConsumerEnd).Seq < record.Last(m => m.Message.Kind == Kinds.ConditionRetire).Seq);
+    }
+
     const string Day = """{"name":"day","env":{"HOME":"/day"}}""", Night = """{"name":"night","env":{"HOME":"/night"}}""";
 
     [Theory]
@@ -153,7 +191,7 @@ public sealed class ReloadTests
         var consumer = JsonNode.Parse((await rig.Served(Prepare, Builder)).Body)!["consumer"]!.GetValue<long>();
         await using var agent = rig.Kernel.Attach(consumer);
         var profile = (rig.Opened().Single().Attrs["profile"] as Value.Text)!.V;
-        rig.Store.Refuse(changes => changes.Consumers.Any(c => c.Id == consumer));
+        rig.Store.RefuseOnce(changes => changes.Consumers.Any(c => c.Id == consumer));
 
         await rig.Edit(Machine, Settings("false"));
 

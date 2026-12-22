@@ -73,6 +73,9 @@ sealed class Bench
     /// <summary>A message about one consumer, which it alone reads.</summary>
     public static Message About(long consumer, string kind, string subject = "task-1") => new(kind, subject) { About = consumer };
 
+    /// <summary>A note about one consumer: what it reads, needing no answer.</summary>
+    public static Message Note(long about, string subject = "task-1") => About(about, "note@1", subject);
+
     /// <summary>A message about no one: each group that reads its kind reads it.</summary>
     public static Message Broadcast(string kind, string subject = "task-1") => new(kind, subject);
 
@@ -126,10 +129,13 @@ sealed class Bench
     /// <summary>Sets a consumer's attributes; what they mean is the test's.</summary>
     public void SetAttrs(long consumer, object attrs) => Assert.Equal(Verdict.Admitted, Send(Tester, Verb(Kinds.ConsumerAttrs, new { consumer, attrs })).Verdict);
 
-    public Sent Register(long from, string origin, params Condition[] set) => Send(from, new Message(Kinds.ConditionRegister, "kernel")
+    public Sent Register(long from, string origin, params Condition[] set) => Send(from, Registration(origin, set));
+
+    /// <summary>A set of rules, registered under its origin by whoever sends it.</summary>
+    public static Message Registration(string origin, params Condition[] set) => new(Kinds.ConditionRegister, "kernel")
     {
         Body = new JsonObject { ["origin"] = origin, ["conditions"] = new JsonArray([.. set.Select(c => JsonNode.Parse(Rules.ToJson(c)))]) }.ToJsonString(),
-    });
+    };
 
     public void Policy(params Condition[] set) => Assert.Equal(Verdict.Admitted, Register(Tester, "policy", set).Verdict);
 

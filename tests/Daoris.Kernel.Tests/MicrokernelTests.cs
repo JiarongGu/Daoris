@@ -8,7 +8,7 @@ public sealed class MicrokernelTests : IDisposable
 {
     readonly FakeClock clock = new();
     readonly SqliteStore inner = new(":memory:");
-    readonly Refusing store;
+    readonly CommitStore store;
 
     public MicrokernelTests() => store = new(inner);
     public void Dispose() => inner.Dispose();
@@ -50,7 +50,7 @@ public sealed class MicrokernelTests : IDisposable
         await using var kernel = Open(store);
         var tester = kernel.Attach(kernel.Members[0]);
         using var until = new CancellationTokenSource();
-        store.Committed = c => { if (c.Messages.Any(m => m.Message.Kind == Kinds.GroupJoin)) until.Cancel(); };
+        store.Writing = c => { if (c.Messages.Any(m => m.Message.Kind == Kinds.GroupJoin)) until.Cancel(); };
         await tester.DeclareAndJoinAsync("work", ["work@1"], 1, FakeClock.Lease, until: until.Token).WaitAsync(Patience.Token);
         Assert.True(until.IsCancellationRequested);
         var sent = await tester.SendAdmittedAsync(Broadcast("work@1"));
@@ -60,10 +60,7 @@ public sealed class MicrokernelTests : IDisposable
     /// <summary>The tester registers one rule, in a set of its own.</summary>
     static Task<Sent> Register(Handle tester, Condition rule) => tester.SendAsync(Registration(rule));
 
-    static Message Registration(Condition rule) => new(Kinds.ConditionRegister, "kernel")
-    {
-        Body = $$"""{"origin":"policy-{{rule.Effect}}-{{rule.Match.Kind}}","conditions":[{{Rules.ToJson(rule)}}]}""",
-    };
+    static Message Registration(Condition rule) => Bench.Registration($"policy-{rule.Effect}-{rule.Match.Kind}", rule);
 
     /// <summary>The tester's handle, a caller's and a reader's, with act@1, done@1 and a consumer's own withdrawal allowed.</summary>
     static async Task<(Handle Tester, Handle Caller, Handle Reader)> Callers(Microkernel kernel)
@@ -75,8 +72,6 @@ public sealed class MicrokernelTests : IDisposable
     }
 
     Message Act(long about, string subject = "task-1") => About(about, "act@1", subject) with { Request = true, Deadline = clock.Now.AddHours(1) };
-
-    static Message Note(long about, string subject = "task-1") => About(about, "note@1", subject);
 
     static Message Answered(string body = "") => Done() with { Body = body };
 
@@ -702,7 +697,7 @@ public sealed class MicrokernelTests : IDisposable
             long left;
             using (var store = new SqliteStore(path))
             {
-                var closing = new Refusing(store) { CloseOnFailure = true };
+                var closing = new CommitStore(store) { CloseOnFailure = true };
                 await using var kernel = Open(closing);
                 var tester = kernel.Attach(kernel.Members[0]);
                 await tester.DeclareAndJoinAsync("work", ["work@1"], 1, FakeClock.Lease);
@@ -1142,7 +1137,7 @@ public sealed class MicrokernelTests : IDisposable
     [InlineData(true)]
     public async Task A_failed_take_keeps_its_handles_reads_in_order_until_retry_without_blocking_other_handles(bool watching)
     {
-        var store = new Refusing(inner, () => clock.Now = clock.NextDue!.Value);
+        var store = new CommitStore(inner) { FirstRefusal = () => clock.Now = clock.NextDue!.Value };
         await using var kernel = Open(store);
         var reader = kernel.Attach(kernel.Members[0]);
         await reader.DeclareAndJoinAsync("work", ["work@1"], 1, FakeClock.Lease);
@@ -1328,7 +1323,7 @@ public sealed class MicrokernelTests : IDisposable
     [Fact]
     public async Task A_missing_refusal_message_stops_the_loop_instead_of_retrying_the_record()
     {
-        var store = new Refusing(inner) { Found = new(long.MaxValue, Verdict.Denied) };
+        var store = new CommitStore(inner) { Found = new(long.MaxValue, Verdict.Denied) };
         await using var kernel = Open(store);
         var tester = kernel.Attach(kernel.Members[0]);
         var unit = tester.BeginUnit();
@@ -1360,7 +1355,7 @@ public sealed class MicrokernelTests : IDisposable
         foreach (var taken in new[] { false, true })
         {
             using var inner = new SqliteStore(":memory:");
-            var store = new Refusing(inner);
+            var store = new CommitStore(inner);
             await using var kernel = Open(store);
             var tester = await Tester(kernel);
             var c = await Start(tester);
@@ -1604,52 +1599,5 @@ public sealed class MicrokernelTests : IDisposable
             then?.Invoke();
             if (throws) throw new IOException("the disk is full");
         }
-    }
-
-    /// <summary>The record, refusing every write (and, when told, every read) while told to, as a full or vanished disk would, counting the writes it
-    /// refused.</summary>
-    sealed class Refusing(IStore inner, Action? firstRefusal = null) : IStore
-    {
-        public bool IsTransient(Exception failure) => inner.IsTransient(failure);
-        int refused;
-        public bool Refuse, RefuseLoad, RefuseGet, RefuseReplay, CloseOnFailure, BreakWake;
-        public Sent? Found { get; init; }
-        public int Refused => Volatile.Read(ref refused);
-        public int Written { get; private set; }
-        public Changes? Last { get; private set; }
-        public Loaded Load() => RefuseLoad ? throw new IOException("the disk is gone") : inner.Load();
-        public Sent? Find(string key) => Found ?? inner.Find(key);
-        public Answer? Ending(long seq) => inner.Ending(seq);
-        public IRequestHistory History => inner.History;
-        public IReadOnlyList<(long Pos, Stored Message)> Broadcasts(string subject, string links, long through) =>
-            inner.Broadcasts(subject, links, through);
-        public Action<long, long>? Scanned { get; set; }
-        public Action<Changes>? Committed { get; set; }
-        public IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(long after, long through)
-        {
-            var rows = RefuseReplay ? throw new IOException("the replay failed") : inner.Broadcasts(after, through);
-            Scanned?.Invoke(after, through);
-            return rows;
-        }
-        public void Commit(Changes changes)
-        {
-            if (Refuse)
-            {
-                if (Interlocked.Increment(ref refused) == 1) firstRefusal?.Invoke();
-                throw new IOException("the disk is full");
-            }
-            try { inner.Commit(changes); }
-            catch when (CloseOnFailure)
-            {
-                inner.Dispose();
-                throw;
-            }
-            Last = changes;
-            Committed?.Invoke(changes);
-            Written++;
-            if (BreakWake) changes.Answers.Add(default);
-        }
-        public Stored? Get(long seq) => RefuseGet ? throw new IOException("the disk is gone") : inner.Get(seq);
-        public void Dispose() { }
     }
 }

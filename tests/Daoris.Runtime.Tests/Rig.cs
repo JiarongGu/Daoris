@@ -311,8 +311,21 @@ sealed class Rig : IAsyncDisposable
 
     /// <summary>What the window's watch has read, in its order, up to and with the first the test waits for, read on until it comes. A request answered
     /// before the watch reaches it is no read of the watch's: the record holds it.</summary>
-    public async Task<List<Stored>> Until(Func<Stored, bool> waited) =>
-        [.. watched.Take(1 + await ReadUntil(r => waited(r.Message))).Select(r => r.Message)];
+    public async Task<List<Stored>> Until(Func<Stored, bool> waited, long after = 0) =>
+        [.. watched.Take(1 + await ReadUntil(r => r.Message.Seq > after && waited(r.Message))).Select(r => r.Message)];
+
+    public async Task<Stored> SayAndRun(string id, string text, int turn)
+    {
+        await Call(RuntimeProtocol.Say, id, text);
+        return await Ran(id, turn);
+    }
+
+    public async Task<long> Yield(string id, Scripted.Run run, string? said = null, long after = 0)
+    {
+        if (said is not null) run.Text(said);
+        run.End("yielded");
+        return (await Until(Became(id, SessionState.WaitingOnPerson), after))[^1].Seq;
+    }
 
     public async Task<Stored> Ran(string id, int turn)
     {

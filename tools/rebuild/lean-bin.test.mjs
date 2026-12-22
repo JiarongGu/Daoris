@@ -9,6 +9,7 @@ import { basename, dirname, join, relative, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { fixture } from './fixture.ts';
+import { buildOptions } from '../rebuild-checks.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const project = join(root, 'src', 'Daoris.Kernel', 'Daoris.Kernel.csproj');
@@ -18,13 +19,13 @@ const volume = (path) => resolve(path).slice(0, 2).toUpperCase();
 function evaluate(env, ...extra) {
   const names = ['DaorisLeanBin', 'SatelliteResourceLanguages', 'CreateHardLinksForCopyLocalIfPossible',
     'CreateHardLinksForCopyFilesToOutputDirectoryIfPossible', 'CreateHardLinksForAdditionalFilesIfPossible', 'NETCoreSdkRuntimeIdentifier'];
-  const out = execFileSync('dotnet', ['msbuild', project, '--disable-build-servers', '-nologo',
+  const out = execFileSync('dotnet', ['msbuild', project, ...buildOptions(), '-nologo',
     `-getProperty:${names.join(',')}`, ...extra], { env, encoding: 'utf8', cwd: root });
   return JSON.parse(out).Properties;
 }
 
 function items(csproj, targets, kinds, extra = []) {
-  const out = execFileSync('dotnet', ['msbuild', join(root, csproj), '--disable-build-servers', '-nologo', '-restore',
+  const out = execFileSync('dotnet', ['msbuild', join(root, csproj), ...buildOptions(), '-nologo', '-restore',
     `-t:${targets}`, `-getItem:${kinds.join(',')}`, ...extra], { env: environment(['OS', 'CI']), encoding: 'utf8', cwd: root, maxBuffer: 1 << 27 });
   return JSON.parse(out).Items;
 }
@@ -67,11 +68,11 @@ test('a normal build of Capture lays the one native SQLite library of this machi
   const rid = evaluate(environment(['OS', 'CI'])).NETCoreSdkRuntimeIdentifier;
   assert.ok(rid, 'the SDK has a runtime identifier');
   const artifacts = fixture('lean-capture');
-  execFileSync('dotnet', ['build', join(root, 'src', 'Daoris.Capture', 'Daoris.Capture.csproj'), '--disable-build-servers', '-nologo',
+  execFileSync('dotnet', ['build', join(root, 'src', 'Daoris.Capture', 'Daoris.Capture.csproj'), ...buildOptions(), '-nologo',
     '-v:q', '--artifacts-path', artifacts], { env: environment(['OS', 'CI']), encoding: 'utf8', cwd: root, maxBuffer: 1 << 27 });
   // The output directory is the build's own (an artifacts layout puts a configuration folder in it), not a guess at its shape.
   const outDir = execFileSync('dotnet', ['msbuild', join(root, 'src', 'Daoris.Capture', 'Daoris.Capture.csproj'),
-    '--disable-build-servers', '-nologo', '-getProperty:OutDir', `-p:ArtifactsPath=${artifacts}`],
+    ...buildOptions(), '-nologo', '-getProperty:OutDir', `-p:ArtifactsPath=${artifacts}`],
   { env: environment(['OS', 'CI']), encoding: 'utf8', cwd: root }).trim();
   const bin = resolve(root, outDir);
   assert.ok(bin.startsWith(resolve(artifacts)), `${bin} is under the fresh artifacts folder`);
@@ -200,7 +201,7 @@ test('a source outside the package root has its own staged file, a drive path an
   </ItemGroup>
 </Project>
 `);
-  const out = JSON.parse(execFileSync('dotnet', ['msbuild', proj, '--disable-build-servers', '-nologo', '-t:DaorisLeanStage;DaorisLeanContent',
+  const out = JSON.parse(execFileSync('dotnet', ['msbuild', proj, ...buildOptions(), '-nologo', '-t:DaorisLeanStage;DaorisLeanContent',
     '-getItem:ReferenceCopyLocalPaths,ContentWithTargetPath'], { env: environment(['OS', 'CI']), encoding: 'utf8', cwd: root })).Items;
   const expected = { 'drive\\x.dll': 'Q:\\store\\abs\\C\\share\\x.dll', 'unc\\x.dll': 'Q:\\store\\abs\\unc\\C\\share\\x.dll',
     'y.dll': 'Q:\\store\\pkg\\id\\1.0\\lib\\net10.0\\y.dll' };
@@ -213,7 +214,7 @@ test('a source outside the package root has its own staged file, a drive path an
 // A staged package file must not be listed twice by the SDK's publish (NETSDK1152): the plain publish of the host succeeds.
 test('the host publishes under the lean build, each SQLite file once', { skip: !isWindows }, () => {
   const out = fixture('lean-publish');
-  execFileSync('dotnet', ['publish', join(root, 'src', 'Daoris.Host'), '-c', 'Release', '--disable-build-servers', '-nologo', '-v:q', '-o', out],
+  execFileSync('dotnet', ['publish', join(root, 'src', 'Daoris.Host'), '-c', 'Release', ...buildOptions(), '-nologo', '-v:q', '-o', out],
     { env: environment(['OS', 'CI']), encoding: 'utf8', cwd: root, maxBuffer: 1 << 27 });
   const files = readdirSync(out, { recursive: true }).map((path) => path.replaceAll('\\', '/'));
   assert.ok(files.includes('Microsoft.Data.Sqlite.dll'));

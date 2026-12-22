@@ -37,12 +37,10 @@ public sealed class TurnTests
         await using var rig = await Rig.Open(drivers: driver);
         var id = await rig.Running();
         var sink = driver.Current;
-        sink.End("yielded");
-        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        await rig.Yield(id, sink);
         var late = new Report.ActProposed(new(1, 1, "late"), ActClass.Other, null, "inspect");
         sink.Report(late);
-        await rig.Call(Say, id, "again");
-        var second = await rig.Ran(id, 2);
+        var second = await rig.SayAndRun(id, "again", 2);
         var later = late with { Act = new(1, 1, "later") };
         sink.Report(later);
         sink.Report(late with { Act = new(2, 2, "wrong run") });
@@ -91,7 +89,7 @@ public sealed class TurnTests
         sink.Report(new Report.Fill(1, 20, 100, "old"));
         sink.End("yielded");
 
-        var read = await rig.Until(m => m.Seq > second.Seq && Rig.Written(TurnEnded, id)(m));
+        var read = await rig.Until(Rig.Written(TurnEnded, id), second.Seq);
         Assert.Equal("yielded", Rig.Body(read[^1])["reason"]!.GetValue<string>());
         Assert.DoesNotContain(read, m => m.Seq > second.Seq && m.Message.Kind is TurnRan or Streamed or Entered or Used or Filled);
     }
@@ -175,8 +173,7 @@ public sealed class TurnTests
         var thought = view["entries"]!.AsArray().Last()!;
         Assert.Equal(("agent", "thought", 6), (thought["author"]!.GetValue<string>(), thought["source"]!.GetValue<string>(), thought["size"]!.GetValue<int>()));
 
-        await rig.Call(Say, id, "again");
-        await rig.Ran(id, 2);
+        await rig.SayAndRun(id, "again", 2);
         Assert.Empty(rig.Service.Accounts);
         Assert.Single(driver.Starts);
     }
@@ -399,9 +396,7 @@ public sealed class TurnTests
         var id = await rig.Running();
         await rig.Call(Say, id, "extra");
         var entry = await offered.Task.WaitAsync(Patience.Token);
-        driver.Current.Text("reply");
-        driver.Current.End("yielded");
-        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        await rig.Yield(id, driver.Current, "reply");
         rig.Clock.Now += Rig.Ending;
         await rig.Until(Rig.Written(Unconfirmed, id));
         async Task<JsonNode> Window() => Rig.Body((await rig.Call(Context, id)).Reply!);

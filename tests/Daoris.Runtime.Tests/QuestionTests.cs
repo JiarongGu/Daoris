@@ -215,8 +215,7 @@ public sealed class QuestionTests
     async Task<string> Reviewer(Rig rig, bool subscribe = true)
     {
         var id = subscribe ? await rig.Running("review", role: "reviewer") : await rig.Running("review", new("second"));
-        reviewer.Current.End("yielded");
-        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        await rig.Yield(id, reviewer.Current);
         return id;
     }
 
@@ -343,8 +342,7 @@ public sealed class QuestionTests
         await using var rig = await Rig.Open(Settings, null, builder, reviewer);
         var review = await rig.Running("review", role: "reviewer");
         var (id, q) = await Ask(rig, rig.Clock.Now + Rig.Ending, direct ? review : null);
-        await rig.Call(Say, id, "keep building");
-        await rig.Ran(id, 2);
+        await rig.SayAndRun(id, "keep building", 2);
         reviewer.Current.End("yielded");
         await rig.Ran(review, 2);
         var work = rig.Record().Single(m => m.Message.Kind == (direct ? Direct : Role));
@@ -367,8 +365,7 @@ public sealed class QuestionTests
     {
         await using var rig = await Rig.Open(Settings, null, builder, reviewer);
         var target = await Reviewer(rig);
-        await rig.Call(Say, target, "other work");
-        await rig.Ran(target, 2);
+        await rig.SayAndRun(target, "other work", 2);
         var ready = rig.Record().Single(Rig.Written(WorkReady, target)).Message;
         Assert.Equal((Consumer(rig, target), Attrs.None), (ready.About, ready.Attrs));
         var deadline = rig.Clock.Now + Rig.Ending;
@@ -414,7 +411,7 @@ public sealed class QuestionTests
         if (reopenIdle)
         {
             builder.Current.End("yielded");
-            await again.Until(m => m.Seq > ran.Seq && Rig.Became(id, SessionState.WaitingOnPerson)(m));
+            await again.Until(Rig.Became(id, SessionState.WaitingOnPerson), ran.Seq);
         }
         await using var idle = reopenIdle ? await again.Restart() : null;
 
@@ -747,8 +744,7 @@ public sealed class QuestionTests
         else if (end == SessionState.Failed) builder.Current.Report(new Report.RunEnded(Scripted.Fell));
         else
         {
-            await rig.Call(Say, id, "finish");
-            await rig.Ran(id, 2);
+            await rig.SayAndRun(id, "finish", 2);
             builder.Current.Report(new Report.ActProposed(new(1, 2, "finish"), ActClass.Door, Session.HandBack, "built"));
         }
         await builder.Disposed.Task.WaitAsync(Patience.Token);

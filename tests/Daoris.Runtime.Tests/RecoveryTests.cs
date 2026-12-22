@@ -58,7 +58,7 @@ public sealed class RecoveryTests
         var ticket = Assert.IsType<Ticket>(old.Place);
         var queued = rig.Record().Last(Rig.Became(id, SessionState.Queued));
         old.Cancel();
-        await rig.Until(m => m.Seq > queued.Seq && Rig.Written(Opened, id)(m));
+        await rig.Until(Rig.Written(Opened, id), queued.Seq);
         await rig.Service.AttemptAsync(id).WaitAsync(Patience.Token);
         var replacement = rig.Service.LifeOf(id)!;
         Assert.NotSame(old, replacement);

@@ -12,28 +12,16 @@ public sealed class HandOverTests
 {
     readonly Scripted builder = Held(), other = Held("second");
 
-    static string Next(string next) => Accounts.Replace("\"provider\": \"scripted\"", $$""" "provider":"scripted","next":[{{next}}] """);
-
-    static Func<Stored, bool> After(long seq, Func<Stored, bool> waited) => m => m.Seq > seq && waited(m);
-
-    async Task<long> Yield(Rig rig, string id, Scripted driver, string said, long after = 0)
-    {
-        driver.Current.Text(said);
-        driver.Current.End("yielded");
-        return (await rig.Until(After(after, Rig.Became(id, SessionState.WaitingOnPerson))))[^1].Seq;
-    }
-
     [Fact]
     public async Task The_next_maker_continues_the_same_session_with_the_persons_reply_after_the_old_run_has_closed()
     {
         await using var rig = await Rig.Open(Next("""{"provider":"second"}"""), null, builder, other);
         var id = await rig.Running();
-        var waiting = await Yield(rig, id, builder, "which colour?");
-        await rig.Call(Say, id, "the blue one");
-        await rig.Ran(id, 2);
+        var waiting = await rig.Yield(id, builder.Current, "which colour?");
+        await rig.SayAndRun(id, "the blue one", 2);
         var busy = await rig.Call(Move, id);
         Assert.Contains("a turn of it is running", busy.Reply!.Message.Text);
-        await Yield(rig, id, builder, "noted, blue", waiting);
+        await rig.Yield(id, builder.Current, "noted, blue", waiting);
 
         var answer = await rig.Call(Move, id);
 
@@ -41,7 +29,7 @@ public sealed class HandOverTests
         var moved = await Decision(rig, id, Moved);
         var body = Rig.Body(moved);
         Assert.Equal(("scripted", "second", true), (body["from"]!["provider"]!.ToString(), body["to"]!["provider"]!.ToString(), body["byPerson"]!.GetValue<bool>()));
-        var started = (await rig.Until(After(moved.Seq, Rig.Written(TurnStarted, id))))[^1];
+        var started = (await rig.Until(Rig.Written(TurnStarted, id), moved.Seq))[^1];
         var start = Assert.Single(other.Starts);
         Assert.Equal(["build", "which colour?", "the blue one", "noted, blue"], start.Window.Where(e => e.Kind != Entry.Instructions).Select(e => e.Text));
         Assert.Equal(Entry.Continue, Assert.Single(other.Turns).Input.Kind);
@@ -64,7 +52,7 @@ public sealed class HandOverTests
         var settings = next is null ? Accounts : Next(next).Replace("\"name\": \"spare\"", "\"name\": \"spare\", \"enabled\": false");
         await using var rig = await Rig.Open(settings, null, builder, other);
         var id = await rig.Running(cast: new(Rig.Provider, Account: "day"));
-        await Yield(rig, id, builder, "done for now");
+        await rig.Yield(id, builder.Current, "done for now");
 
         var refused = await rig.Call(Move, id);
 
@@ -72,8 +60,7 @@ public sealed class HandOverTests
         Assert.True(refused.Reply!.Message.Text!.Contains(why), refused.Reply.Message.Text);
         Assert.Contains("goes on as it was", refused.Reply.Message.Text);
         Assert.Equal(Value.Of(next is null ? "none" : "unavailable"), refused.Reply.Message.Attrs["move"]);
-        await rig.Call(Say, id, "carry on");
-        await rig.Ran(id, 2);
+        await rig.SayAndRun(id, "carry on", 2);
         Assert.Equal("carry on", builder.Turns.Last().Input.Text);
         Assert.Empty(other.Starts);
         Assert.DoesNotContain(rig.Record(), Rig.Written(Moved, id).Invoke);
@@ -84,7 +71,7 @@ public sealed class HandOverTests
     {
         await using var rig = await Rig.Open(Next("""{"provider":"second"}"""), null, builder, other);
         var id = await rig.Running();
-        await Yield(rig, id, builder, "drafted");
+        await rig.Yield(id, builder.Current, "drafted");
         await Park(rig, id);
 
         Assert.Equal(CarriedOut, (await rig.Call(Move, id)).Reply?.Message.Kind);
@@ -100,7 +87,7 @@ public sealed class HandOverTests
     {
         await using var rig = await Rig.Open(Next("""{"provider":"second"}"""), null, builder, other);
         var id = await rig.Running();
-        await Yield(rig, id, builder, "drafted");
+        await rig.Yield(id, builder.Current, "drafted");
         await Park(rig, id);
         await using var again = await rig.Restart();
         var moved = await again.Call(Move, id).WaitAsync(TimeSpan.FromSeconds(6));

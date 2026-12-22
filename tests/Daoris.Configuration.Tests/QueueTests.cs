@@ -80,10 +80,13 @@ public sealed class QueueTests
         Assert.IsAssignableFrom<OperationCanceledException>(failure);
     }
 
-    [Fact]
-    public async Task A_queue_whose_kind_changed_under_its_name_is_told_rejected_and_a_prepare_serving_it_is_refused_with_the_kernels_sentence_ending_its_consumer_and_retiring_its_set()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_refused_queue_ends_only_the_new_consumer_and_retires_only_an_unshared_set(bool shared)
     {
         await using var rig = await Running();
+        if (shared) await rig.Served(Prepare, "session=a attempt=1 role=reviewer");
         await rig.Edit(Machine, Reviews.Replace(Work, "work.other@1"));
         var rejected = await rig.Told();
         Assert.Equal((Rejected, "queue/reviews"), (rejected.Kind, rejected.Subject));   // its group, apart from any service's
@@ -93,6 +96,8 @@ public sealed class QueueTests
 
         Assert.Equal(Refused, reply.Kind);
         Assert.Contains("reads other kinds", reply.Text);
-        Assert.Equal((false, 0), (Assert.Single(rig.Opened()).Ended is null, rig.Sets()));
+        Assert.NotNull(rig.Opened().Last().Ended);
+        Assert.Equal(shared ? 1 : 0, rig.Sets());
+        Assert.Equal(shared ? 1 : 0, rig.Opened().Count(c => c.Ended is null));
     }
 }

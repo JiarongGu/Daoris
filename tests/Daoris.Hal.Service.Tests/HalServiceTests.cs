@@ -278,7 +278,7 @@ public sealed class HalServiceTests
         {
             rig.Clock.Now = first;
             lost = rig.Turn();
-            rig.Store.RefuseNext();
+            rig.Store.FailOnce(_ => true, new IOException("the disk is full"));
         })).WaitAsync(Patience.Token);
         await Assert.ThrowsAsync<IOException>(() => lost!.WaitAsync(Patience.Token));
         for (var i = 0; i < 2; i++)   // a lease and a half in all, half a lease at a time, each step stepped by the kernel before the next
@@ -1004,24 +1004,8 @@ public sealed class HalServiceTests
         Assert.Equal((0, 0, 0), (left.Requests.Count, left.Takes.Count + left.Rows.Count, left.Waiting.Count));   // the open's three queues: requests, takes and what was given back, waiting
     }
 
-    /// <summary>The files as they are, for a test's wrapper to change the acts it means.</summary>
-    class Through(MemoryFiles inner) : IFiles
-    {
-        public MemoryFiles Files => inner;
-        public virtual ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default) => inner.WriteWholeAsync(path, content, ct);
-        public virtual ValueTask DeleteAsync(FilePath path, bool tree = false, CancellationToken ct = default, string? identity = null) => inner.DeleteAsync(path, tree, ct, identity);
-        public ValueTask<byte[]?> ReadAsync(FilePath path, CancellationToken ct = default) => inner.ReadAsync(path, ct);
-        public Stream OpenRead(FilePath path) => inner.OpenRead(path);
-        public IDisposable? TryHold(FilePath path, ReadOnlyMemory<byte> content) => inner.TryHold(path, content);
-        public ValueTask<Entry?> StatAsync(FilePath path) => inner.StatAsync(path);
-        public IAsyncEnumerable<Entry> ListAsync(FilePath folder) => inner.ListAsync(folder);
-        public ValueTask CreateFolderAsync(FilePath folder) => inner.CreateFolderAsync(folder);
-        public ValueTask MoveAsync(FilePath from, FilePath to) => inner.MoveAsync(from, to);
-        public virtual IWatch Watch(FilePath folder, int most) => inner.Watch(folder, most);
-    }
-
     /// <summary>The files, refusing the first whole write as held by another program.</summary>
-    sealed class BusyOnce(MemoryFiles inner) : Through(inner)
+    sealed class BusyOnce(MemoryFiles inner) : FilesThrough(inner)
     {
         int busy = 1;
 
@@ -1031,7 +1015,7 @@ public sealed class HalServiceTests
 
     /// <summary>The files, holding each whole write and delete as it starts until the test lets it go or its token fires, and each watch's release until
     /// the test lets it go, each hold counting those held beside it.</summary>
-    sealed class Held(MemoryFiles inner) : Through(inner)
+    sealed class Held(MemoryFiles inner) : FilesThrough(inner)
     {
         readonly Channel<Hold> started = Channel.CreateUnbounded<Hold>();
 
@@ -1214,7 +1198,7 @@ public sealed class HalServiceTests
             static Condition[] Allow(params string[] kinds) => [.. kinds.Select(kind => new Condition(0, Effect.Allow, new Match(kind, [])))];
             await Policy("caller", Allow("file.*", "group.*", "proc.*", "lease.*", "watch.*", Kinds.Withdraw));
             await Policy("hal", Allow(HalProtocol.ProcEnded, HalProtocol.GroupReached, HalProtocol.LeaseEnded, HalProtocol.WatchEnded, Kinds.GroupCreate, Kinds.GroupJoin));
-            var memory = Files is Through through ? through.Files : (MemoryFiles)Files;
+            var memory = (MemoryFiles)(Files is FilesThrough through ? through.Inner : Files);
             var processes = new FakeProcesses(memory) { Clock = Clock, RequiredEnvironment = new Dictionary<string, string> { ["SystemRoot"] = "C:/work/Windows" } };
             processes.Register(Stub, Behaviour.Run);
             HalHandle = kernel.Attach(hal);
@@ -1312,14 +1296,12 @@ public sealed class HalServiceTests
         }
     }
 
-    /// <summary>The record, counting the rows (messages and decisions) and the commits it wrote, telling a test once a commit it names is in, and refusing
-    /// the next commit when told.</summary>
+    /// <summary>The record, counting the rows (messages and decisions) and the commits it wrote, and telling a test once a commit it names is in.</summary>
     sealed class Counted : CommitStore
     {
         readonly Lock gate = new();
         readonly List<(Func<Changes, bool> Which, TaskCompletionSource In)> awaited = [];
         (int Rows, int Commits) count;
-        int refuse;
 
         public (int Rows, int Commits) Count
         {
@@ -1337,12 +1319,8 @@ public sealed class HalServiceTests
             return commit.Task.WaitAsync(Patience.Token);
         }
 
-        /// <summary>The next commit is refused, as a full disk refuses it.</summary>
-        public void RefuseNext() => Volatile.Write(ref refuse, 1);
-
         public override void Commit(Changes changes)
         {
-            if (Interlocked.Exchange(ref refuse, 0) == 1) throw new IOException("the disk is full");
             base.Commit(changes);
             lock (gate)
             {

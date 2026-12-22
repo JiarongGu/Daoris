@@ -1,15 +1,42 @@
 namespace Daoris.Kernel.Tests;
 
-/// <summary>The in-memory record for service tests that hold, refuse or count commits.</summary>
-class CommitStore : IStore
+/// <summary>The record for tests that hold, refuse or count commits: an in-memory one of its own, or the record given (its opener's to dispose). While
+/// told, it refuses every write as a full disk would (counting them) and every load, read or replay as a vanished one.</summary>
+class CommitStore(IStore? record = null) : IStore
 {
-    readonly SqliteStore store = new(":memory:");
+    readonly IStore store = record ?? new SqliteStore(":memory:");
+    int refused;
+    public bool Refuse { get; set; }
+    public bool RefuseLoad { get; set; }
+    public bool RefuseGet { get; set; }
+    public bool RefuseReplay { get; set; }
+    public bool CloseOnFailure { get; init; }
+    public bool BreakWake { get; set; }
+    public Sent? Found { get; init; }
+    public Action? FirstRefusal { get; init; }
+    public int Refused => Volatile.Read(ref refused);
+    public int Written { get; private set; }
+    public Changes? Last { get; private set; }
+    public Action<long, long>? Scanned { get; set; }
     public virtual bool IsTransient(Exception failure) => store.IsTransient(failure);
     public Action<Changes>? Writing { get; set; }
     public virtual void Commit(Changes changes)
     {
+        if (Refuse)
+        {
+            if (Interlocked.Increment(ref refused) == 1) FirstRefusal?.Invoke();
+            throw new IOException("the disk is full");
+        }
         Writing?.Invoke(changes);
-        store.Commit(changes);
+        try { store.Commit(changes); }
+        catch when (CloseOnFailure)
+        {
+            store.Dispose();
+            throw;
+        }
+        Last = changes;
+        Written++;
+        if (BreakWake) changes.Answers.Add(default);
     }
 
     public void FailOnce(string kind, Exception error) => FailOnce(c => c.Messages.Any(m => m.Message.Kind == kind), error);
@@ -56,13 +83,21 @@ class CommitStore : IStore
         return await refused.Task.WaitAsync(until);
     }
 
-    public Loaded Load() => store.Load();
-    public Sent? Find(string key) => store.Find(key);
+    public Loaded Load() => RefuseLoad ? throw new IOException("the disk is gone") : store.Load();
+    public Sent? Find(string key) => Found ?? store.Find(key);
     public Answer? Ending(long seq) => store.Ending(seq);
     public IRequestHistory History => store.History;
     public IReadOnlyList<(long Pos, Stored Message)> Broadcasts(string subject, string links, long through) =>
         store.Broadcasts(subject, links, through);
-    public IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(long after, long through) => store.Broadcasts(after, through);
-    public Stored? Get(long seq) => store.Get(seq);
-    public void Dispose() => store.Dispose();
+    public IReadOnlyList<(long Pos, long Seq, string Kind)> Broadcasts(long after, long through)
+    {
+        var rows = RefuseReplay ? throw new IOException("the replay failed") : store.Broadcasts(after, through);
+        Scanned?.Invoke(after, through);
+        return rows;
+    }
+    public Stored? Get(long seq) => RefuseGet ? throw new IOException("the disk is gone") : store.Get(seq);
+    public void Dispose()
+    {
+        if (record is null) store.Dispose();
+    }
 }

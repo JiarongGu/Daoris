@@ -78,6 +78,26 @@ public sealed class QuietTests
     }
 
     [Fact]
+    public void Account_resets_and_silence_wake_the_same_view_in_deadline_order()
+    {
+        var clock = new FakeClock();
+        var (views, fold) = SnapshotTests.Watch(clock);
+        Working(fact => fold(fact.ToMessage()), "s");
+        var quiet = clock.Now + ViewService.QuietAfter;
+        var first = quiet.AddSeconds(-1);
+        var last = quiet.AddSeconds(1);
+        views.Accounts([new("first", "HOME", [new("day", true, new(AccountPhase.SignedIn,
+            Usage: [new("allowed", first, Window: "hour"), new("allowed", last, Window: "week")]),
+            ReadAt: clock.Now, Home: "/day")])]);
+        views.Open(new("home"));
+        foreach (var at in new[] { first, quiet, last })
+        {
+            clock.Now = at;
+            Assert.Equal(at == quiet ? "session/s" : "accounts", Assert.Single(views.Paint()!.Upsert).Id);
+        }
+    }
+
+    [Fact]
     public void A_session_waiting_for_a_reason_or_already_ended_never_reads_as_quiet()
     {
         var clock = new FakeClock();
@@ -116,13 +136,7 @@ public sealed class QuietTests
         var record = new List<(long Pos, Kernel.Stored Message)>();
         var progress = clock.Now;
         long pos = 0;
-        foreach (var fact in new SessionFact[]
-        {
-            new Requested("s", "builder", new(), "/work", "work", cast),
-            new RunOpened("s", 1, cast, null, Opening.Cold, Seeding.Native, [], null, 0),
-            new Became("s", SessionState.Working),
-        })
-            record.Add((++pos, new(pos, null, progress, fact.ToMessage())));
+        Working(fact => record.Add((++pos, new(pos, null, progress, fact.ToMessage()))), "s");
         clock.Now += ViewService.QuietAfter + TimeSpan.FromMinutes(5);
 
         using var views = new ViewService((_, _, through) => record.Where(r => r.Pos <= through), clock);

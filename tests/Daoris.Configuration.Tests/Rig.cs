@@ -111,6 +111,12 @@ sealed class Rig : IAsyncDisposable
 
     IEnumerable<string?> Set() => Store.Load().Conditions.Where(c => c.SetBy == Config.Consumer).Select(c => c.Origin).Distinct();
 
+    public static async Task<Rig> WithSettings(params (string Name, string Text)[] files) =>
+        await Open(await Holding(files.Select(f => (f.Name, Encoding.UTF8.GetBytes(f.Text)))));
+
+    public async Task<string?> OnDisk(string name) =>
+        await Files.ReadAsync(FilePath.Parse(Home) / name) is { } bytes ? Encoding.UTF8.GetString(bytes) : null;
+
     /// <summary>Daoris's home holding its settings folder and each file given by its name under the home.</summary>
     public static async Task<MemoryFiles> Holding(params IEnumerable<(string Name, byte[] Content)> settings)
     {
@@ -207,7 +213,6 @@ sealed class Rig : IAsyncDisposable
     /// <summary>Observe one commit before its readers wake, or refuse one as a full disk would.</summary>
     public sealed class Held : CommitStore
     {
-        Func<Changes, bool>? refusing;
         Action<Changes>? observe;
 
         public Task<Changes> Committed(Func<Changes, bool> pick, Action<Changes>? during = null)
@@ -223,19 +228,17 @@ sealed class Rig : IAsyncDisposable
             return reached.Task.WaitAsync(Patience.Token);
         }
 
-        public void Refuse(Func<Changes, bool> pick) => Volatile.Write(ref refusing, pick);
+        public void RefuseOnce(Func<Changes, bool> pick) => FailOnce(pick, new IOException("the disk is full"));
 
         public Task Failing(string kind)
         {
             var failed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            Refuse(c => c.Messages.Any(m => m.Message.Kind == kind) && failed.TrySetResult());
+            RefuseOnce(c => c.Messages.Any(m => m.Message.Kind == kind) && failed.TrySetResult());
             return failed.Task.WaitAsync(Patience.Token);
         }
 
         public override void Commit(Changes changes)
         {
-            if (Volatile.Read(ref refusing) is { } refuse && refuse(changes) && Interlocked.CompareExchange(ref refusing, null, refuse) == refuse)
-                throw new IOException("the disk is full");
             base.Commit(changes);
             Volatile.Read(ref observe)?.Invoke(changes);
         }
@@ -244,7 +247,7 @@ sealed class Rig : IAsyncDisposable
 
 /// <summary>The stand-in's files as the Hal service reaches them, the test making the next read fail, of any file or of the one named, as a file an editor
 /// holds while it saves does.</summary>
-sealed class Platform(MemoryFiles inner) : IFiles
+sealed class Platform(MemoryFiles inner) : FilesThrough(inner)
 {
     public const string Held = "is held by another program";
 
@@ -260,23 +263,14 @@ sealed class Platform(MemoryFiles inner) : IFiles
         Volatile.Write(ref failing, name);
     }
 
-    public IWatch Watch(FilePath folder, int most) => inner.Watch(folder, most);
-
-    public ValueTask<byte[]?> ReadAsync(FilePath path, CancellationToken ct = default) =>
+    public override ValueTask<byte[]?> ReadAsync(FilePath path, CancellationToken ct = default) =>
         Volatile.Read(ref failing) is { } name && path.Text.EndsWith(name, StringComparison.Ordinal) && Interlocked.Decrement(ref remaining) >= 0
-            ? throw new FileFault(FileFaultKind.Busy, path, $"'{path}' {Held}") : inner.ReadAsync(path, ct);
+            ? throw new FileFault(FileFaultKind.Busy, path, $"'{path}' {Held}") : base.ReadAsync(path, ct);
 
-    public Stream OpenRead(FilePath path) => inner.OpenRead(path);
-    public IDisposable? TryHold(FilePath path, ReadOnlyMemory<byte> content) => inner.TryHold(path, content);
-    public ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> content, CancellationToken ct = default) => inner.WriteWholeAsync(path, content, ct);
     public Func<FilePath, Task>? BeforeStat { get; set; }
-    public async ValueTask<Entry?> StatAsync(FilePath path)
+    public override async ValueTask<Entry?> StatAsync(FilePath path)
     {
         if (BeforeStat is { } check) await check(path);
-        return await inner.StatAsync(path);
+        return await base.StatAsync(path);
     }
-    public IAsyncEnumerable<Entry> ListAsync(FilePath folder) => inner.ListAsync(folder);
-    public ValueTask CreateFolderAsync(FilePath folder) => inner.CreateFolderAsync(folder);
-    public ValueTask MoveAsync(FilePath from, FilePath to) => inner.MoveAsync(from, to);
-    public ValueTask DeleteAsync(FilePath path, bool tree = false, CancellationToken ct = default, string? identity = null) => inner.DeleteAsync(path, tree, ct, identity);
 }

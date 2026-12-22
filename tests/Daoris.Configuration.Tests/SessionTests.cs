@@ -291,7 +291,7 @@ public sealed class SessionTests
         var consumer = JsonNode.Parse((await rig.Served(Prepare, Builder)).Body)!["consumer"]!.GetValue<long>();
         await using var agent = rig.Kernel.Attach(consumer);
         if (ended) await agent.SendAdmittedAsync(new Message(Kinds.ConsumerEnd, "s") { Body = $$"""{"consumer":{{consumer}}}""" });
-        else rig.Store.Refuse(changes => changes.Consumers.Any(c => c.Id == consumer && c.Ended is not null));
+        else rig.Store.RefuseOnce(changes => changes.Consumers.Any(c => c.Id == consumer && c.Ended is not null));
 
         var (first, second) = (await rig.Served(Release, Builder), await rig.Served(Release, Builder));
 

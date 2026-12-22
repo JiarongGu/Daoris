@@ -17,20 +17,20 @@ public sealed partial class LifetimeTests
     const string Notice = "周六下午两点半，欢迎来三楼阅览室参加读书会。请带一本读过的书，或带一份手写摘录来分享。";
     const string Pass = """{"verdict":"pass","findings":"时间、地点与改口一致，没有内部记录。"}""";
 
-    Scripted alpha = null!, beta = null!;
+    Scripted alpha => driver;
+    Scripted beta = null!;
 
     // The writer's maker is alpha; the person's settings name beta as the next cast, so a reader avoiding alpha gets beta.
-    async Task<HostWindow> TwoMakers(Task? readerStall = null, string? machine = null, bool handsBack = true)
+    async Task<HostWindow> TwoMakers(Task? readerStall = null, string? machine = null, bool handsBack = true, Task? writerStall = null)
     {
         var settings = home.Path / Scope.Machine.File(grants: false);
         await files.WriteWholeAsync(settings, Encoding.UTF8.GetBytes(machine ?? """
             { "version": 1,
               "defaults": { "cast": { "provider": "alpha", "next": [ { "provider": "beta" } ] } } }
             """));
-        alpha = new("alpha", handsBack: handsBack, restrictable: true, model: "alpha-model") { HandBackText = () => Notice };
+        driver = new("alpha", writerStall, handsBack: handsBack, restrictable: true, model: "alpha-model") { HandBackText = () => Notice };
         beta = new("beta", readerStall, restrictable: true, model: "beta-model") { HandBackText = () => Pass };
-        host = new(home, files, programs, load, [alpha, beta], policy, new(FakeClock.Lease, FakeClock.Lease, FakeClock.Lease), clock, FakeClock.Retry)
-            { Handed = new(new Dictionary<string, string> { ["PATH"] = "/tools", ["USERPROFILE"] = "/profile" }), OpenStore = path => new Record(this, path) };
+        host = WithDriver(FakeClock.Lease, beta);
         return await Open();
     }
 
@@ -217,12 +217,7 @@ public sealed partial class LifetimeTests
     public async Task Stop_while_writing_stays_stopped_gives_the_room_back_and_starts_nothing_after_reopening()
     {
         var writing = new TaskCompletionSource();
-        var window = await TwoMakers();
-        alpha = new("alpha", writing.Task, restrictable: true, model: "alpha-model") { HandBackText = () => Notice };
-        host = new(home, files, programs, load, [alpha, beta], policy, new(FakeClock.Lease, FakeClock.Lease, FakeClock.Lease), clock, FakeClock.Retry)
-            { Handed = new(new Dictionary<string, string> { ["PATH"] = "/tools", ["USERPROFILE"] = "/profile" }), OpenStore = path => new Record(this, path) };
-        await Quit();
-        window = await Open();
+        var window = await TwoMakers(writerStall: writing.Task);
         var row = "task/" + (await Press(window, "home", "open", new { brief = Words })).TaskId;
         await Until(window, () => alpha.Turns.Count == 1);
         var working = await Shown(window, row, t => t.Holder is not null);
@@ -242,18 +237,11 @@ public sealed partial class LifetimeTests
     {
         const string Private = "Keep your working notes in notes.md and judge your own draft before handing back.";
         var writing = new TaskCompletionSource();
-        await TwoMakers();
-        await Quit();
-        var settings = home.Path / Scope.Machine.File(grants: false);
-        await files.WriteWholeAsync(settings, Encoding.UTF8.GetBytes($$"""
+        var window = await TwoMakers(writerStall: writing.Task, machine: $$"""
             { "version": 1,
               "defaults": { "cast": { "provider": "alpha", "next": [ { "provider": "beta" } ] } },
               "roles": { "writer": { "instructions": "{{Private}}" } } }
-            """));
-        alpha = new("alpha", writing.Task, restrictable: true, model: "alpha-model") { HandBackText = () => Notice };
-        host = new(home, files, programs, load, [alpha, beta], policy, new(FakeClock.Lease, FakeClock.Lease, FakeClock.Lease), clock, FakeClock.Retry)
-            { Handed = new(new Dictionary<string, string> { ["PATH"] = "/tools", ["USERPROFILE"] = "/profile" }), OpenStore = path => new Record(this, path) };
-        var window = await Open();
+            """);
         var row = "task/" + (await Press(window, "home", "open", new { brief = Words })).TaskId;
         await Until(window, () => alpha.Turns.Count == 1);
         await Quit();
@@ -281,10 +269,9 @@ public sealed partial class LifetimeTests
               "defaults": { "cast": { "provider": "alpha", "next": [ { "provider": "beta" }, { "provider": "alpha" } ] } } }
             """));
         var writing = new TaskCompletionSource();
-        alpha = new("alpha", handsBack: false, model: "alpha-model") { Tools = [("hand_over", new { text = Note })] };
+        driver = new("alpha", handsBack: false, model: "alpha-model") { Tools = [("hand_over", new { text = Note })] };
         beta = new("beta", writing.Task, model: "beta-model");
-        host = new(home, files, programs, load, [alpha, beta], policy, new(FakeClock.Lease, FakeClock.Lease, FakeClock.Lease), clock, FakeClock.Retry)
-            { Handed = new(new Dictionary<string, string> { ["PATH"] = "/tools", ["USERPROFILE"] = "/profile" }), OpenStore = path => new Record(this, path) };
+        host = WithDriver(FakeClock.Lease, beta);
         var window = await Open();
         var opened = await Press(window, "home", "open", new { brief = "Write a birdwatching invitation with a meeting phrase." });
         Assert.Null(opened.Refusal);

@@ -345,30 +345,22 @@ public sealed partial class CaptureTests : IDisposable
         Assert.DoesNotContain("write held", result.Report);
     }
 
-    sealed class ProbeFiles(IFiles inner) : IFiles
+    sealed class ProbeFiles(IFiles inner) : FilesThrough(inner)
     {
         public bool MissStat { get; init; }
         public bool MissRead { get; init; }
         public FilePath? ResolvedHome { get; init; }
         bool missed;
-        public ValueTask<Daoris.Hal.Entry?> StatAsync(FilePath path)
+        public override ValueTask<Daoris.Hal.Entry?> StatAsync(FilePath path)
         {
             if (ResolvedHome != null && path.Name == "planted-home")
                 return ValueTask.FromResult<Daoris.Hal.Entry?>(new(path, EntryKind.Folder, 0, default, ResolvedHome));
-            if (!MissStat || missed || path.Name != "denied.txt") return inner.StatAsync(path);
+            if (!MissStat || missed || path.Name != "denied.txt") return base.StatAsync(path);
             missed = true;
             throw new TimeoutException();
         }
-        public IDisposable? TryHold(FilePath path, ReadOnlyMemory<byte> content) => inner.TryHold(path, content);
-        public Stream OpenRead(FilePath path) => MissRead && path.Name == "written.txt"
-            ? throw new FileFault(FileFaultKind.Denied, path, Private) : inner.OpenRead(path);
-        public ValueTask<byte[]?> ReadAsync(FilePath path, CancellationToken ct) => inner.ReadAsync(path, ct);
-        public ValueTask WriteWholeAsync(FilePath path, ReadOnlyMemory<byte> bytes, CancellationToken ct) => inner.WriteWholeAsync(path, bytes, ct);
-        public IAsyncEnumerable<Daoris.Hal.Entry> ListAsync(FilePath folder) => inner.ListAsync(folder);
-        public ValueTask CreateFolderAsync(FilePath folder) => inner.CreateFolderAsync(folder);
-        public ValueTask MoveAsync(FilePath from, FilePath to) => inner.MoveAsync(from, to);
-        public ValueTask DeleteAsync(FilePath path, bool tree, CancellationToken ct, string? identity = null) => inner.DeleteAsync(path, tree, ct, identity);
-        public IWatch Watch(FilePath folder, int most) => inner.Watch(folder, most);
+        public override Stream OpenRead(FilePath path) => MissRead && path.Name == "written.txt"
+            ? throw new FileFault(FileFaultKind.Denied, path, Private) : base.OpenRead(path);
     }
 
     [Fact]

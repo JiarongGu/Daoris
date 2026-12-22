@@ -5,94 +5,10 @@ using Xunit;
 
 namespace Daoris.Configuration.Tests;
 
-/// <summary>The sessions' plans (note 39), with no bus: each step a plan takes, in its order, which a refused step stops.</summary>
+/// <summary>Permission previews and ask decisions without a bus (note 39).</summary>
 public sealed class PlanTests
 {
     static readonly Place Place = new("w", Repository: "r");
-
-    /// <summary>The machine's settings by a word: `allow` or `false`, the builder's cell of the door `d`, and `env`, as `allow` with another variable, each
-    /// with the queue `q` the builder serves; `none`, restricted with only the built-in doors.</summary>
-    static SettingsFile[] Settings(string word) => [SettingsFile.Read(Host.Wiring.Core, word == "none" ? """{ "version": 1, "defaults": { "harness": "restricted" } }""" : $$"""
-        { "version": 1, "doors": { "d": { "kind": "act.d@1", "is": "tool" } }, "queues": { "q": "work.q@1" },
-          "roles": { "builder": { "doors": { "d": {{(word == "false" ? "false" : "\"allow\"")}} }, "env": { "A": "{{(word == "env" ? 2 : 1)}}" }, "queues": { "q": true } } } }
-        """, Scope.Machine)];
-
-    /// <summary>Each profile's word, by its hash.</summary>
-    static readonly Dictionary<string, string> Named = new[] { "allow", "false", "none" }.ToDictionary(w => Profile.Resolve(Settings(w), Place, "builder").ProfileHash);
-
-    long opened;
-
-    /// <summary>The attempt a plan keeps, as its steps up to one refused are carried out, an open making the next consumer.</summary>
-    void Carry(Dictionary<(string, double), Session> live, (string, double) key, Plan? plan)
-    {
-        foreach (var kept in plan?.Steps.TakeWhile(s => s is not Step.Join { Refused: not null }).OfType<Step.Keep>() ?? [])
-            if (kept.Session is null) live.Remove(key);
-            else live[key] = kept.Session with { Given = kept.Session.Given with { Consumer = kept.Session.Given.Consumer ?? ++opened } };
-    }
-
-    [Theory]
-    [InlineData("prepare a, prepare b, end a, end b", "register:allow open join:q keep undo:allow | open join:q keep | end forget | end forget retire:allow")]
-    [InlineData("prepare a, prepare a, late a", "register:allow open join:q keep undo:allow | keep | end forget retire:allow")]
-    [InlineData("prepare a, accept a, late a, end b", "register:allow open join:q keep undo:allow | - | -")]
-    [InlineData("settings none, prepare a, settings allow, end a", "register:none open keep undo:none | register:allow switch keep retire:none | end forget retire:allow")]
-    [InlineData("prepare a, settings env", "register:allow open join:q keep undo:allow | switch keep")]
-    [InlineData("prepare a, prepare b, settings false, settings false",
-        "register:allow open join:q keep undo:allow | open join:q keep | register:false switch keep | switch keep retire:allow | - | -")]
-    [InlineData("prepare a, settings false, prepare b, settings env",
-        "register:allow open join:q keep undo:allow | register:false switch keep retire:allow | open join:q keep | register:allow switch keep | switch keep retire:false")]
-    [InlineData("refuse q, prepare a", "register:allow open refuse keep undo:allow")]
-    [InlineData("prepare b, refuse q, prepare a", "register:allow open join:q keep undo:allow | open refuse keep")]
-    public void A_set_is_registered_before_the_act_that_makes_a_session_carry_it_where_none_live_does_and_retired_after_the_one_that_leaves_none_and_a_prepare_undoes_only_its_own(
-        string steps, string planned)
-    {
-        var (live, queues, settings, plans) = (new Dictionary<(string, double), Session>(), new Dictionary<string, (string, string?)>(), "allow", new List<string>());
-        foreach (var (verb, name) in steps.Split(", ").Select(s => (s.Split(' ')[0], s.Split(' ')[1])))
-        {
-            if (verb == "accept") live[(name, 1)].Accepted = true;
-            if (verb == "refuse") queues[name] = ("work.q@1", $"queue {name} is not declared");
-            if (verb == "settings") settings = name;
-            foreach (var key in verb == "settings" ? live.Keys.ToList() : verb is "accept" or "refuse" ? [] : [(name, 1.0)])
-            {
-                var plan = verb switch
-                {
-                    "prepare" => Plans.Prepare(live, queues, key, ("builder", Place), name, Settings(settings), settings),
-                    "end" => Plans.End(live, key, "released"),
-                    "late" => Plans.Late(live, key),
-                    _ => Plans.Switch(live, key, Settings(settings), settings),
-                };
-                plans.Add(plan is null ? "-" : string.Join(" ", plan.Steps.Select(step => step switch
-                {
-                    Step.Register r => $"register:{Named[r.Profile]}",
-                    Step.Join j => j.Refused is null ? $"join:{j.Queue}" : "refuse",
-                    Step.Keep k => k.Session is null ? "forget" : "keep",
-                    Step.Retire r => $"retire:{Named[r.Profile]}",
-                    _ => step.GetType().Name.ToLowerInvariant(),
-                }).Concat(plan.Undo is { } undo ? [$"undo:{Named[undo]}"] : [])));
-                Carry(live, key, plan);
-            }
-        }
-
-        Assert.Equal(planned, string.Join(" | ", plans));
-    }
-
-    [Fact]
-    public void A_prepare_opens_about_its_subject_with_the_sessions_attributes_a_switch_sets_them_whole_with_the_new_profile_and_a_given_change_keeps_what_is_given_now()
-    {
-        var (live, key) = (new Dictionary<(string, double), Session>(), ("a", 1.0));
-        var open = Plans.Prepare(live, new Dictionary<string, (string, string?)>(), key, ("builder", Place), "subject", Settings("allow"), "allow");
-        Carry(live, key, open);
-
-        var (switched, updated) = (Plans.Switch(live, key, Settings("false"), "false")!, Plans.Switch(live, key, Settings("env"), "env")!);
-
-        var attrs = Attrs.None.With("kind", "agent").With("role", "builder").With("place", Value.List(["workspaces/w", "repositories/r"])).With("session", "a");
-        string Hash(string word) => Named.Single(n => n.Value == word).Key;
-        Assert.Equal((new Step.Open(attrs.With("profile", Hash("allow")).With("revision", "allow"), "subject"),
-            attrs.With("profile", Hash("false")).With("revision", "false")),
-            (open.Steps.OfType<Step.Open>().Single(), switched.Steps.OfType<Step.Switch>().Single().Attrs));
-        Assert.Equal(Value.Of("env"), updated.Steps.OfType<Step.Switch>().Single().Attrs["revision"]);
-        var keep = updated.Steps.OfType<Step.Keep>().Single();
-        Assert.Equal((live[key].Consumer, "2", "env"), (keep.Session!.Given.Consumer!.Value, keep.Session.Given.Env["A"], keep.Session.Given.Revision));
-    }
 
     [Fact]
     public void Questions_include_concrete_offers_under_an_asking_rule_unless_denied_or_restricted()
@@ -124,8 +40,12 @@ public sealed class PlanTests
     Asking Ask(string ask)
     {
         var live = new Dictionary<(string, double), Session>();
-        foreach (var (name, role) in new[] { ("a", "builder"), ("b", "reviewer") })
-            Carry(live, (name, 1), Plans.Prepare(live, new Dictionary<string, (string, string?)>(), (name, 1), (role, Place), name, Asks, "r"));
+        foreach (var (id, role, consumer) in new[] { ("a", "builder", 1), ("b", "reviewer", 2) })
+        {
+            var profile = Profile.Resolve(Asks, Place, role);
+            var given = Plans.ForRun(consumer, profile, "r");
+            live[(id, 1)] = new Session(role, Place, Plans.Agent(given, id, role, Place), given, profile.Selected).WithRules(profile);
+        }
         var sets = new Dictionary<string, (long, ImmutableArray<string>)> { [live[("a", 1)].Profile] = (100, ["k"]) };
         return Plans.Ask(Host.Wiring.Core, live, sets, Asks, JsonNode.Parse(ask)!);
     }

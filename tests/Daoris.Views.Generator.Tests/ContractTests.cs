@@ -27,6 +27,8 @@ public sealed class ContractTests
     {
         var contract = TypeGenerator.Generate();
         string Fields(string name) => contract.Split($"export interface {name} {{\n")[1].Split('}')[0];
+        Assert.Contains("asks: Permission[]", Fields(nameof(WindowStatus)));
+        Assert.Contains("entries: ContextEntry[]", Fields(nameof(ContextReply)));
         var ran = new Report.Ran(1, "agent", null, null, null);
         var turn = new SessionFact.TurnEnded("s", 1, 1, ran, "yielded");
         var wire = JsonSerializer.SerializeToElement(turn, Messages.Json);
@@ -37,14 +39,6 @@ public sealed class ContractTests
         Assert.DoesNotContain("turn:", Fields(nameof(Report.Ran)));
         Assert.Contains("window: EntrySpan[]", Fields(nameof(SessionFact.RunOpened)));
         foreach (var cause in Enum.GetValues<RunCause>()) Assert.Contains(JsonSerializer.Serialize(cause, Messages.Json), contract);
-    }
-
-    [Fact]
-    public void The_window_envelopes_reach_both_live_cards_and_model_entries()
-    {
-        var contract = TypeGenerator.Generate();
-        Assert.Contains("asks: Permission[]", contract);
-        Assert.Contains("entries: ContextEntry[]", contract);
     }
 
     [Fact]

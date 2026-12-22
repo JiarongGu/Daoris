@@ -6,8 +6,6 @@ namespace Daoris.Kernel.Tests;
 /// <summary>Review 1's five holes in power (design 53, trial 1). Each was first written against the kernel before the change, and failed there.</summary>
 public sealed class HoleTests
 {
-    static Message Note(long about, string subject = "task-1") => About(about, "note@1", subject);
-
     [Fact]
     public void A_sender_allows_itself_no_more_than_it_holds()
     {

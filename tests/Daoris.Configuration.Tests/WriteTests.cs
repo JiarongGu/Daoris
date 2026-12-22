@@ -1,7 +1,5 @@
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Daoris.Hal;
 using Daoris.Kernel;
 using Xunit;
 using static Daoris.Configuration.ConfigurationService;
@@ -17,16 +15,10 @@ public sealed class WriteTests
     const string Asking = """{ "version": 1, "roles": { "builder": {} }, "doors": { "k": { "kind": "act.k@1", "is": "mcp" } }, "defaults": { "doors": { "k": "ask" } } }""",
         Granted = """{ "version": 1, "roles": { "builder": { "doors": { "k": { "kind": "act.k@1", "is": "mcp" } } } } }""";
 
-    static async Task<Rig> Running(params (string Name, string Text)[] files) =>
-        await Rig.Open(await Rig.Holding(files.Select(f => (f.Name, Encoding.UTF8.GetBytes(f.Text)))));
-
-    static async Task<string?> OnDisk(Rig rig, string name) =>
-        await rig.Files.ReadAsync(FilePath.Parse(Rig.Home) / name) is { } bytes ? Encoding.UTF8.GetString(bytes) : null;
-
     [Fact]
     public async Task A_room_can_choose_a_workspace_with_only_grants_and_distinguishes_a_stale_grant_from_an_override()
     {
-        await using var rig = await Running((Machine, Asking), ("settings/workspaces/w.grants.json", Granted),
+        await using var rig = await Rig.WithSettings((Machine, Asking), ("settings/workspaces/w.grants.json", Granted),
             ("settings/rooms/r.grants.json", Granted.Replace("mcp", "tool")));
         var room = ScopeReading.FromBody((await rig.Served(ReadScope, "scope=rooms/r")).Body);
         var workspace = Assert.Single(room.Workspaces);
@@ -42,7 +34,7 @@ public sealed class WriteTests
     public async Task A_repeated_queue_declaration_contributes_to_the_union_even_when_a_role_stops_serving_it()
     {
         const string both = """{"version":1,"queues":{"job":"job.run@1"},"defaults":{"queues":{"job":true}}}""";
-        await using var rig = await Running((Machine, both), ("settings/workspaces/w.json", both.Replace("true", "false")));
+        await using var rig = await Rig.WithSettings((Machine, both), ("settings/workspaces/w.json", both.Replace("true", "false")));
         var read = ScopeReading.FromBody((await rig.Served(ReadScope, "scope=workspaces/w")).Body);
         var queue = read.Settings.Single(s => s.Key == "queues.job");
         Assert.Equal([Contribution.Adds, Contribution.Adds], queue.Declarations.Select(d => d.Effect));
@@ -54,7 +46,7 @@ public sealed class WriteTests
     public async Task Reading_after_rejection_pairs_the_disk_hash_with_the_bad_text_and_keeps_the_good_source_until_repaired()
     {
         const string good = """{"version":1,"general":{"notifications":false}}""";
-        await using var rig = await Running((Machine, good));
+        await using var rig = await Rig.WithSettings((Machine, good));
         const string bad = """{"version":1,"general":{"notifications":"sometimes"}}""";
         await rig.Edit(Machine, bad);
         Assert.Equal(Rejected, (await rig.Told()).Kind);
@@ -73,7 +65,7 @@ public sealed class WriteTests
     [Fact]
     public async Task Read_and_write_agree_on_scope_names_and_general_is_personal()
     {
-        await using var rig = await Running();
+        await using var rig = await Rig.WithSettings();
         Assert.Equal(Refused, (await rig.Served("config.read@1", "scope=unknown")).Kind);
         const string text = """{"version":1,"general":{"language":"zh-Hans","layout":"wide","notifications":false}}""";
         Assert.Equal(Refused, (await rig.Served(Write, "scope=rooms/m", text)).Kind);
@@ -86,7 +78,7 @@ public sealed class WriteTests
     [InlineData("""{"provider":"p","account":"day"}""", "no account ready for p")]
     public async Task Explain_keeps_the_pin_and_says_why_prepare_would_refuse_it(string cast, string why)
     {
-        await using var rig = await Running((Machine, $$"""
+        await using var rig = await Rig.WithSettings((Machine, $$"""
             { "version": 1, "roles": { "builder": {} }, "defaults": { "cast": {{cast}} }, "accounts": { "p": [{ "name": "night", "env": {} }] } }
             """));
         var explained = await rig.Served(Explain, "role=builder");
@@ -106,7 +98,7 @@ public sealed class WriteTests
     {
         const string workspace = "settings/workspaces/w.json";
         const string next = """[{"provider":"q","model":"small","effort":"high","account":"b"},{"provider":"r"}]""";
-        await using var rig = await Running((Machine, """
+        await using var rig = await Rig.WithSettings((Machine, """
             { "version": 1, "accounts": { "p": [{"name":"first","env":{}},{"name":"mine","env":{"HOME":"/mine"}}] },
               "defaults": { "cast": { "provider": "p", "next": [{"provider":"old"}] }, "onLimit": ["stop"] } }
             """), (workspace, $$"""
@@ -136,7 +128,7 @@ public sealed class WriteTests
     public async Task A_write_replacing_the_hash_explain_gives_lands_reloads_with_its_cause_kept_while_a_held_file_refuses_the_read_and_judges_the_next_act(
         string scope, string text, bool held, Verdict next)
     {
-        await using var rig = await Running((Machine, Asking), (Grants, Granted));
+        await using var rig = await Rig.WithSettings((Machine, Asking), (Grants, Granted));
         await using var agent = rig.Kernel.Attach(JsonNode.Parse((await rig.Served(Prepare, "session=s attempt=1 role=builder")).Body)!["consumer"]!.GetValue<long>());
         Assert.Equal(Verdict.Admitted, (await agent.SendAsync(new Message("act.k@1", "work"))).Verdict);   // granted
         var (explained, name) = (JsonNode.Parse((await rig.Served(Explain, "role=builder")).Body)!, $"{Scope.Folder}/{scope}.json");
@@ -150,7 +142,7 @@ public sealed class WriteTests
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse($$"""{ "is": "write", "by": {{rig.Runtime.Consumer}} }"""), changed["cause"]), changed.ToJsonString());
         var answered = JsonNode.Parse(reply.Body)!;
         Assert.Equal(((held ? explained : changed)["revision"]!.GetValue<string>(), (bool?)!held), (answered["revision"]!.GetValue<string>(), answered["inForce"]?.GetValue<bool>()));
-        Assert.Equal((text, text), (changed["changed"]![name]!.GetValue<string>(), await OnDisk(rig, name)));
+        Assert.Equal((text, text), (changed["changed"]![name]!.GetValue<string>(), await rig.OnDisk(name)));
         Assert.Equal(next, (await agent.SendAsync(new Message("act.k@1", "work"))).Verdict);   // a granted cell the write drops is asked again
     }
 
@@ -158,7 +150,7 @@ public sealed class WriteTests
     public async Task A_write_whose_hash_is_the_files_in_force_but_not_its_bytes_on_disk_is_refused_naming_theirs_and_nothing_is_written()
     {
         const string Broken = """{ "version": 2 }""";
-        await using var rig = await Running((Machine, Before));
+        await using var rig = await Rig.WithSettings((Machine, Before));
         await rig.Edit(Machine, Broken);   // broken, so the file in force, whose hash the write names, stays as it was
         Assert.Equal(Rejected, (await rig.Told()).Kind);
 
@@ -166,7 +158,7 @@ public sealed class WriteTests
 
         Assert.Equal(Refused, reply.Kind);
         Assert.Contains(Rig.Sha(Broken), reply.Text);
-        Assert.Equal(Broken, await OnDisk(rig, Machine));
+        Assert.Equal(Broken, await rig.OnDisk(Machine));
     }
 
     [Fact]
@@ -177,7 +169,7 @@ public sealed class WriteTests
             (Machine, """{ "version": 1, "doors": { "d": { "kind": "act.d@1", "is": "tool" } }, "defaults": { "env": { "A": "1" } } }"""),
             ($"{Scope.Folder}/repositories/r.json", """{ "version": 1, "roles": { "builder": { "env": { "A": "2" } }, "reviewer": { "harness": "restricted" } } }"""),
         ];
-        await using var rig = await Running(files);
+        await using var rig = await Rig.WithSettings(files);
 
         var reply = await rig.Served(Explain, "role=builder workspace=w repository=r");
 

@@ -284,10 +284,13 @@ public sealed class CopiesTests : IAsyncLifetime
         Assert.Empty(branches);
     }
 
-    [Fact]
-    public async Task A_task_checkout_survives_the_Work_consumer_until_the_task_returns_it()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_task_space_survives_the_Work_consumer_until_the_task_returns_it(bool room)
     {
-        var copy = await OpenCopy(work: true);
+        await Open(work: true);
+        var copy = room ? await client.TakeRoomAsync("T1", "room", By, Until) : await Take();
         await Write(copy.Path + "/progress", "first pass");
         await Close();
         await Open(work: true);
@@ -295,6 +298,8 @@ public sealed class CopiesTests : IAsyncLifetime
         Assert.Equal("first pass", Encoding.UTF8.GetString((await files.ReadAsync(path / "progress"))!));
         Assert.Null((await Give(copy)).Pending);
         Assert.Null(await files.StatAsync(path));
+        Assert.Null(await files.StatAsync(FilePath.Parse(copy.Path + ".trash")));
+        if (room) Assert.Empty(runs);
     }
 
     [Fact]
@@ -664,55 +669,41 @@ public sealed class CopiesTests : IAsyncLifetime
         }
     }
 
-    [Fact]
-    public async Task A_consumer_copy_is_returned_whole_with_its_ignored_output_and_carried_files_when_it_is_given_back()
+    [Theory]
+    [InlineData("return")]
+    [InlineData("holder ends")]
+    [InlineData("restart")]
+    public async Task Releasing_a_consumer_copy_removes_its_ignored_output_and_carried_files(string how)
     {
         await Open();
         await Write("/work/settings", "carried");
         ignored = "settings\0";
-        var copy = await Take();
+        var child = how == "holder ends"
+            ? (await caller.SendAdmittedAsync(new(Kinds.ConsumerOpen, "holder") { Body = "{}" })).Made : null;
+        await using var holder = child is { } id ? kernel.Attach(id) : null;
+        var copy = holder is null ? await Take() : await new CopyClient(holder).ProofAsync(Ask, Earlier, "proof", By, Until);
         ignored = "settings\0bin/\0";
         files.CreateFolder(FilePath.Parse(copy.Path + "/bin"));
         await Write(copy.Path + "/bin/out", "build output");
-        await Write(copy.Path + "/settings", "changed");
-        var result = await Give(copy);
-        Assert.Null(result.Pending);
-        Assert.Empty(result.AtRisk);
+        if (how != "restart") await Write(copy.Path + "/settings", "changed");
+        if (child is not null)
+        {
+            await caller.SendAdmittedAsync(new(Kinds.ConsumerEnd, "holder") { Body = JsonSerializer.Serialize(new { consumer = child }) });
+            await client.UsageAsync(By, Until);
+        }
+        else
+        {
+            if (how == "restart")
+            {
+                await Close();
+                await Open();
+                Assert.Null(await files.StatAsync(FilePath.Parse(copy.Path)));
+            }
+            var result = await Give(copy);
+            Assert.Null(result.Pending);
+            Assert.Empty(result.AtRisk);
+        }
         Assert.Null(await files.StatAsync(FilePath.Parse(copy.Path)));
-    }
-
-    [Fact]
-    public async Task A_consumer_copy_with_ignored_output_and_carried_files_is_removed_when_its_consumer_ends()
-    {
-        await Open();
-        await Write("/work/settings", "carried");
-        ignored = "settings\0";
-        var child = (await caller.SendAdmittedAsync(new(Kinds.ConsumerOpen, "holder") { Body = "{}" })).Made!.Value;
-        await using var holder = kernel.Attach(child);
-        var proof = await new CopyClient(holder).ProofAsync(Ask, Earlier, "proof", By, Until);
-        ignored = "settings\0bin/\0";
-        files.CreateFolder(FilePath.Parse(proof.Path + "/bin"));
-        await Write(proof.Path + "/bin/out", "build output");
-        await Write(proof.Path + "/settings", "changed");
-        await caller.SendAdmittedAsync(new(Kinds.ConsumerEnd, "holder") { Body = JsonSerializer.Serialize(new { consumer = child }) });
-        await client.UsageAsync(By, Until);
-        Assert.Null(await files.StatAsync(FilePath.Parse(proof.Path)));
-    }
-
-    [Fact]
-    public async Task A_consumer_copy_with_ignored_output_and_carried_files_is_removed_at_the_next_open_after_a_restart()
-    {
-        await Open();
-        await Write("/work/settings", "carried");
-        ignored = "settings\0";
-        var copy = await Take();
-        ignored = "settings\0bin/\0";
-        files.CreateFolder(FilePath.Parse(copy.Path + "/bin"));
-        await Write(copy.Path + "/bin/out", "build output");
-        await Close();
-        await Open();
-        Assert.Null(await files.StatAsync(FilePath.Parse(copy.Path)));
-        Assert.Null((await Give(copy)).Pending);
     }
 
     [Theory]

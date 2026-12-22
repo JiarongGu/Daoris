@@ -15,25 +15,16 @@ public sealed class AgentHandoffTests
     /// <summary>The role declares hand_over and its next casts; nothing else offers it.</summary>
     static string Settings(string? next, bool door = true)
     {
-        var settings = next is null ? Accounts : Accounts.Replace("\"provider\": \"scripted\"", $$""" "provider":"scripted","next":[{{next}}] """);
+        var settings = next is null ? Accounts : Next(next);
         return door ? settings.Replace("\"doors\": {", """ "doors": { "hand_over": { "kind": "act.hand_over@1", "is": "tool" },""") : settings;
     }
 
     const string Both = """{"provider":"second"},{"provider":"scripted"}""";
 
-    static Func<Stored, bool> After(long seq, Func<Stored, bool> waited) => m => m.Seq > seq && waited(m);
-
-    static async Task<long> Yield(Rig rig, string id, Scripted driver, string said, long after = 0)
-    {
-        driver.Current.Text(said);
-        driver.Current.End("yielded");
-        return (await rig.Until(After(after, Rig.Became(id, SessionState.WaitingOnPerson))))[^1].Seq;
-    }
-
     static async Task<System.Text.Json.Nodes.JsonNode> HandOver(Rig rig, string id, Scripted driver, int run, int turn, string text, long after)
     {
         driver.Current.Report(new Report.ActProposed(new(run, turn, "over"), ActClass.Door, HandOverDoor, JsonSerializer.Serialize(new { text })));
-        return Rig.Body((await rig.Until(After(after, Rig.Written(ActOutcome, id))))[^1]);
+        return Rig.Body((await rig.Until(Rig.Written(ActOutcome, id), after))[^1]);
     }
 
     [Fact]
@@ -42,9 +33,8 @@ public sealed class AgentHandoffTests
         await using var rig = await Rig.Open(Settings(Both), null, builder, other);
         var id = await rig.Running();
         Assert.Contains(HandOverDoor, builder.Starts.Single().Doors.Keys);
-        var waiting = await Yield(rig, id, builder, "which colour?");
-        await rig.Call(Say, id, "the blue one");
-        await rig.Ran(id, 2);
+        var waiting = await rig.Yield(id, builder.Current, "which colour?");
+        await rig.SayAndRun(id, "the blue one", 2);
 
         var outcome = await HandOver(rig, id, builder, 1, 2, "framed the wall; left: paint it blue", waiting);
         Assert.Equal("done", outcome["end"]!.GetValue<string>());
@@ -80,7 +70,7 @@ public sealed class AgentHandoffTests
 
         Assert.Equal("refused", refused["end"]!.GetValue<string>());
         Assert.Contains("finish", refused["result"]!["text"]!.GetValue<string>());
-        await rig.Until(After(second, Rig.Became(id, SessionState.WaitingOnPerson)));
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson), second);
         Assert.Single(rig.Record(), Rig.Written(Moved, id).Invoke);
         Assert.Single(builder.Starts);
     }
@@ -156,7 +146,7 @@ public sealed class AgentHandoffTests
         var refused = await HandOver(rig, id, builder, 1, 1, "", 0);
 
         Assert.Equal("refused", refused["end"]!.GetValue<string>());
-        await Yield(rig, id, builder, "still mine");
+        await rig.Yield(id, builder.Current, "still mine");
         Assert.DoesNotContain(rig.Record(), Rig.Written(Moved, id).Invoke);
         Assert.Empty(other.Starts);
     }

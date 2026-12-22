@@ -296,7 +296,7 @@ public sealed class LaunchTests : IDisposable
         var opening = (await rig.Until(SecondOpening))[^1];
         withdraw.Cancel();
         Assert.Equal(Kinds.Ended, (await work.WaitAsync(Patience.Token)).Word);
-        var record = await rig.Until(m => m.Seq > opening.Seq && Rig.Written(RunClosed, opening.Message.Subject)(m));
+        var record = await rig.Until(Rig.Written(RunClosed, opening.Message.Subject), opening.Seq);
         var idle = Fold(record, opening.Message.Subject);
         Assert.Equal(SessionState.WaitingOnPerson, idle.State);
         Assert.Equal(0, idle.Cuts);
@@ -377,7 +377,7 @@ public sealed class LaunchTests : IDisposable
         await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
         await rig.Call(Stop, id);
         var resumed = (await rig.Call(Resume, id)).Reply!;
-        await rig.Until(m => m.Seq > resumed.Seq && Rig.Became(id, SessionState.WaitingOnPerson)(m));
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson), resumed.Seq);
 
         var record = rig.Record();
         var openings = record.Where(Rig.Written(RuntimeProtocol.RunOpening, id)).ToList();

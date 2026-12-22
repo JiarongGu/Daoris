@@ -244,7 +244,7 @@ public sealed class LimitTests
         ResetFirstTurn(rig, owner);
         var probe = await rig.Ran(owner, 2);
         builder.Current.End("yielded");
-        await rig.Until(m => m.Seq > probe.Seq && Rig.Written(TurnEnded, owner)(m));
+        await rig.Until(Rig.Written(TurnEnded, owner), probe.Seq);
         await rig.Service.AttemptAsync(owner).WaitAsync(Patience.Token);
         async Task StillWaiting(Rig live)
         {
@@ -291,7 +291,7 @@ public sealed class LimitTests
         ResetFirstTurn(rig, owner);
         var probe = await rig.Ran(owner, 2);
         builder.Current.End("yielded");
-        var end = (await rig.Until(m => m.Seq > probe.Seq && Rig.Written(TurnEnded, owner)(m)))[^1];
+        var end = (await rig.Until(Rig.Written(TurnEnded, owner), probe.Seq))[^1];
         await rig.Service.AttemptAsync(owner).WaitAsync(Patience.Token);
         await rig.Service.AttemptAsync(waiter).WaitAsync(Patience.Token);
         await rig.Window.Acknowledge(door.Receipt, new(Done, waiter)).WaitAsync(Patience.Token);
@@ -859,7 +859,7 @@ public sealed class LimitTests
                 await rig.Ran(id, 3);
                 Assert.Equal((Entry.Message, "after"), (builder.Turns.Last().Input.Kind, builder.Turns.Last().Input.Text));
             }
-            else await rig.Until(m => m.Seq > wait.Seq && Rig.Became(id, SessionState.WaitingOnPerson)(m));
+            else await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson), wait.Seq);
         }
         Assert.Equal(first switch { Stop => 1, Reset => 3, _ => 2 }, builder.Turns.Count);
     }
@@ -954,8 +954,7 @@ public sealed class LimitTests
         Assert.True(rig.Record().Single(Rig.Written(RunClosed, id)).Seq < stopped.Seq);
         Assert.DoesNotContain(rig.Record(), m => m.Message.Kind is Waiting or Reset or RuntimeProtocol.Park);
         Assert.Equal(CarriedOut, (await rig.Call(Resume, id)).Reply?.Message.Kind);
-        await rig.Call(Say, id, "go");
-        await rig.Ran(id, 2);
+        await rig.SayAndRun(id, "go", 2);
         Assert.Equal(2, builder.Starts.Count);
     }
 }

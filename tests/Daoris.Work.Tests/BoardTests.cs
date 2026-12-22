@@ -411,8 +411,7 @@ public sealed class BoardTests : IAsyncLifetime
     public async Task Project_search_finds_a_reference_that_only_the_review_mentions()
     {
         await StartRecords();
-        var task = await Open();
-        var holder = await Staff(task, "used");
+        var (task, holder) = await Staffed("used");
         await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
         var proof = await Accept(task);
         var check = new { name = "reading", role = "reader", minutes = 1 };
@@ -594,8 +593,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task A_wait_counts_only_unsettled_children_and_never_wakes_twice_across_restarts()
     {
-        var task = await Open();
-        var holder = await Staff(task, "parent");
+        var (task, holder) = await Staffed("parent");
         var parts = await Ask("split", new { task, children = Parts });
         await Ask("status", new { task = Id(parts[0]), status = "abandoned" });
         var waiting = await Ask("wait", new { task });
@@ -617,8 +615,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task A_holder_cannot_replace_abandonment_even_when_the_wait_was_cleared()
     {
-        var task = await Open();
-        var holder = await Staff(task, "root");
+        var (task, holder) = await Staffed("root");
         await using var writer = await Agent(holder);
         await Ask("split", new { task, children = Parts });
         await Ask("wait", new { }, from: writer);
@@ -632,8 +629,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task An_untaken_wake_survives_timeout_and_a_runtime_refusal_without_repeating_the_board_wake()
     {
-        var task = await Open();
-        var holder = await Staff(task, "parent");
+        var (task, holder) = await Staffed("parent");
         var dependency = await Open();
         await Ask("wait", new { task, tasks = new[] { dependency } });
         await window.DeclareAndJoinAsync("offers", [Say], fromStart: true, until);
@@ -656,8 +652,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task An_unanswered_wake_rejoins_its_original_call_and_retries_a_refusal_after_reattach()
     {
-        var task = await Open();
-        var holder = await Staff(task, "root");
+        var (task, holder) = await Staffed("root");
         var other = await Open();
         await Ask("wait", new { task, tasks = new[] { other } });
         await Ask("status", new { task = other, status = "abandoned" });
@@ -673,8 +668,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task A_stop_cancels_an_outstanding_redirect_and_is_itself_retried_across_restart()
     {
-        var task = await Open();
-        var holder = await Staff(task, "root");
+        var (task, holder) = await Staffed("root");
         await Ask("redirect", new { task, text = Brief });
         var offer = await Take(runtime, Say);
         await Ask("stop", new { task });
@@ -690,8 +684,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task A_stop_cancels_the_wake_even_if_the_wait_settles_while_Runtime_is_stopping()
     {
-        var task = await Open();
-        var holder = await Staff(task, "root");
+        var (task, holder) = await Staffed("root");
         var other = await Open();
         await Ask("wait", new { task, tasks = new[] { other } });
         await Ask("stop", new { task });
@@ -865,8 +858,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task A_split_child_takes_the_parent_brief_without_the_parents_notes()
     {
-        var task = await Open();
-        var holder = await Staff(task, "parent");
+        var (task, holder) = await Staffed("parent");
         await Ask("note", new { task, text = "secret for the next holder" });
         await using var writer = await Agent(holder);
         var children = await Ask("split", new { children = Parts }, "parts", writer);
@@ -913,8 +905,7 @@ public sealed class BoardTests : IAsyncLifetime
     [InlineData("landed")]
     public async Task A_project_redirect_while_delivery_checks_cancels_the_old_check_and_restarts_the_writer(string late)
     {
-        var task = await Open();
-        var holder = await Staff(task, "used");
+        var (task, holder) = await Staffed("used");
         await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
         var proof = await Accept(task);
         await Ask("redirect", new { task, text = "only the second paragraph" }, seat: "desktop");
@@ -943,8 +934,7 @@ public sealed class BoardTests : IAsyncLifetime
     public async Task A_note_naming_another_repository_does_not_widen_the_affected_repositories()
     {
         await LibSharesASurfaceWithClient();
-        var task = await Open();
-        var holder = await Staff(task, "used");
+        var (task, holder) = await Staffed("used");
         await Ask("note", new { task, text = "this also changes secretword" });
         await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
         var submission = JsonElement.Parse((await Accept(task)).Body);
@@ -986,8 +976,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task Ordered_children_follow_the_parent_line_and_wake_the_writer_only_after_the_last_return()
     {
-        var task = await Open();
-        var holder = await Staff(task, "parent");
+        var (task, holder) = await Staffed("parent");
         var line = $"daoris/{branches.Single()}";
         await using var writer = await Agent(holder);
         var split = new { children = Parts, ordered = true };
@@ -1300,8 +1289,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task The_writer_can_find_its_task_from_the_brief_alone_but_cannot_finish_a_replacement_claim()
     {
-        var task = await Open();
-        var id = await Staff(task, "one");
+        var (task, id) = await Staffed("one");
         await using var first = await Agent(id);
         Assert.Equal(task, (await Ask("status", new { }, from: first)).GetProperty("id").GetString());
         await Ask("note", new { text = "progress" }, from: first);
@@ -1318,8 +1306,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task A_writers_hand_back_alone_submits_its_branch()
     {
-        var task = await Open();
-        var id = await Staff(task, "one");
+        var (task, id) = await Staffed("one");
         await using var writer = await Agent(id);
         await Ask("status", new { status = "done" }, from: writer, refused: true);
         await runtime.SendAdmittedAsync(new SessionFact.Closed(id, "Added average.").ToMessage());
@@ -1332,8 +1319,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task A_hand_back_before_the_children_settle_submits_nothing_and_says_why()
     {
-        var task = await Open();
-        var id = await Staff(task, "one");
+        var (task, id) = await Staffed("one");
         await Ask("split", new { task, children = Parts });
         await runtime.SendAdmittedAsync(new SessionFact.Closed(id, "Split the work.").ToMessage());
         await Unheld(task, "ready");
@@ -1345,8 +1331,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task A_plain_request_keeps_the_reason_the_agent_could_not_start()
     {
-        var task = await OpenWork();
-        await Begin(await Room(), "w1");
+        var task = await Leading("w1");
         const string why = "no provider is cast for it";
         await runtime.SendAdmittedAsync(new SessionFact.Closed("w1", Failed: why).ToMessage());
         await Unheld(task, "ready");
@@ -1358,8 +1343,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task A_writer_that_ended_without_hand_back_leaves_the_reason_on_the_task()
     {
-        var task = await Open();
-        var id = await Staff(task, "one");
+        var (task, id) = await Staffed("one");
         await runtime.SendAdmittedAsync(new SessionFact.Became(id, SessionState.Stopped).ToMessage());
         await Unheld(task, "ready");
         var note = (await Ask("status", new { task })).GetProperty("notes")[0];
@@ -1371,8 +1355,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task A_note_admitted_during_the_claim_keeps_its_task_and_author_when_Work_replays_the_close_first()
     {
-        var task = await Open();
-        var id = await Staff(task, "one");
+        var (task, id) = await Staffed("one");
         await using var writer = await Agent(id);
         await Detach();
         var input = new { text = Brief };
@@ -1438,8 +1421,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task A_return_answered_offline_is_folded_once_even_after_a_new_kernel()
     {
-        var task = await Open();
-        var holder = await Staff(task, "one");
+        var (task, holder) = await Staffed("one");
         await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
         await Pass(task);
         var back = await Take(copies, CopiesService.Return);
@@ -1454,8 +1436,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task A_return_interrupted_by_shutdown_is_still_owed_after_replay_without_a_holder()
     {
-        var task = await Open();
-        var id = await Staff(task, "one");
+        var (task, id) = await Staffed("one");
         await runtime.SendAdmittedAsync(new SessionFact.Closed(id).ToMessage());
         await Pass(task);
         var waiting = await Take(copies, CopiesService.Return);
@@ -1678,6 +1659,12 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Contains("no ready account", text);
     }
 
+    async Task<(string Task, string Holder)> Staffed(string lease)
+    {
+        var task = await Open();
+        return (task, await Staff(task, lease));
+    }
+
     async Task<string> Staff(string task, string lease, bool competing = false, bool reuse = false,
         string branch = "line", string brief = Brief, string role = "maker", string? session = null, bool later = false, string? seat = null)
     {
@@ -1849,8 +1836,7 @@ public sealed class BoardTests : IAsyncLifetime
     [InlineData(false)]
     public async Task A_redirect_restarts_a_task_released_by_a_stop_or_a_failed_writer(bool stop)
     {
-        var task = await Open();
-        var holder = await Staff(task, "used");
+        var (task, holder) = await Staffed("used");
         if (stop)
         {
             await Ask("stop", new { task });
@@ -1883,8 +1869,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task A_failed_requirement_starts_one_fresh_builder_with_notes_and_evidence_in_the_same_checkout()
     {
-        var task = await Open();
-        var id = await Staff(task, "build");
+        var (task, id) = await Staffed("build");
         await Ask("note", new { task, text = "Remember this" });
         await runtime.SendAdmittedAsync(new SessionFact.Closed(id).ToMessage());
         var first = await Take(delivery, "delivery.prove@1");
@@ -1923,8 +1908,7 @@ public sealed class BoardTests : IAsyncLifetime
     [InlineData(true)]
     public async Task A_stop_queued_between_close_and_checking_prevents_submission(bool detached)
     {
-        var task = await Open();
-        var holder = await Staff(task, "used");
+        var (task, holder) = await Staffed("used");
         if (detached) await Detach();
         using var unit = window.BeginUnit();
         unit.Send(new SessionFact.Closed(holder).ToMessage(), runtime);
@@ -1939,8 +1923,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task A_stopped_landing_keeps_the_copy_until_delivery_settles_even_across_restart()
     {
-        var task = await Open();
-        var holder = await Staff(task, "used");
+        var (task, holder) = await Staffed("used");
         await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
         var proof = await Accept(task);
         await delivery.SendAdmittedAsync(new("delivery.landing@1", task) { Re = proof.Re,
@@ -1958,8 +1941,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task Stop_withdraws_a_proof_and_a_late_verdict_cannot_restaff_a_new_claim()
     {
-        var task = await Open();
-        var holder = await Staff(task, "used");
+        var (task, holder) = await Staffed("used");
         await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
         var proof = await Take(delivery, "delivery.prove@1");
         await delivery.SendAdmittedAsync(new("delivery.candidate@1", task) { Re = proof.Message.Message.Re,
@@ -2047,8 +2029,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task Abandoning_an_idle_task_returns_its_retained_copy_and_the_board_stays_readable_during_return()
     {
-        var task = await Open();
-        var id = await Staff(task, "one");
+        var (task, id) = await Staffed("one");
         await runtime.SendAdmittedAsync(new SessionFact.Closed(id, null, "failed").ToMessage());
         await Unheld(task, "ready");
         var retry = Ask("claim", new { task }, refused: true);
@@ -2294,8 +2275,7 @@ public sealed class BoardTests : IAsyncLifetime
     public async Task A_person_s_lesson_reaches_later_writers_and_readers_of_its_place_alone_across_a_restart_until_withdrawn()
     {
         const string Sign = "以后每份预告固定落款「风过白桦」。";
-        var first = await OpenWork("lake");
-        await Begin(await Room(), "w1");
+        var first = await Leading("w1", "lake");
         await Drafted("w1", Notice, "r1");
         await runtime.SendAdmittedAsync(new SessionFact.Closed("r1", Passing, Reader: Clean).ToMessage());
         await RoomBack("r1");
@@ -2330,8 +2310,7 @@ public sealed class BoardTests : IAsyncLifetime
     public async Task Shared_experience_reaches_both_roles_without_attributing_a_colleagues_words_to_the_person()
     {
         const string Quote = "只给我看草稿。", Sign = "落款「风过白桦」。", Practice = "先列时间、地点和要带的东西。", Mine = "通知一律用两句话。";
-        var task = await OpenWork("lake");
-        await Begin(await Room(), "w1");
+        var task = await Leading("w1", "lake");
         await using var writer = await Plain("w1");
         await using var stranger = await Plain("w9");
         var first = await Ask("learn", new { task, audience = "role", text = "先列时间地点。", why = "上次漏了地点。" }, from: writer);
@@ -2375,8 +2354,7 @@ public sealed class BoardTests : IAsyncLifetime
     public async Task A_writer_given_learn_replaces_the_guidance_a_colleague_carried_when_its_request_says_otherwise()
     {
         const string Old = "本栏通知署名「苇间」。", New = "本栏通知一律署名「松枝」。";
-        var first = await OpenWork("lake");
-        await Begin(await Room(), "w1");
+        var first = await Leading("w1", "lake");
         await using var carrier = await Plain("w1");
         await Ask("note", new { task = first, text = Old }, seat: "desktop");
         var carried = await Ask("learn", new { task = first, audience = "project", text = Old, why = "人定的落款。" }, from: carrier);
@@ -2404,8 +2382,7 @@ public sealed class BoardTests : IAsyncLifetime
     public async Task A_plain_writer_that_failed_before_a_restart_is_not_started_again_as_lost()
     {
         const string Why = "the driver could not sign in";
-        var task = await OpenWork();
-        await Begin(await Room(), "1");
+        var task = await Leading("1");
         await Detach();
         await runtime.SendAdmittedAsync(new SessionFact.Closed("1", Failed: Why).ToMessage());
         await StartWork(bus.Attach(work.Consumer));
@@ -2437,8 +2414,7 @@ public sealed class BoardTests : IAsyncLifetime
     public async Task A_refused_reading_keeps_the_draft_and_reason_instead_of_waiting_out_the_reader_deadline(bool hasRoom)
     {
         const string why = "Not available for this request.";
-        var task = await OpenWork();
-        await Begin(await Room(), "writer");
+        var task = await Leading("writer");
         await runtime.SendAdmittedAsync(new SessionFact.Closed("writer", Notice).ToMessage());
         if (hasRoom)
         {
@@ -2455,8 +2431,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task An_unreturned_readers_room_cannot_be_hidden_by_a_passing_verdict()
     {
-        var task = await OpenWork();
-        await Begin(await Room(), "w1");
+        var task = await Leading("w1");
         await Drafted("w1", Notice, "r1");
         await runtime.SendAdmittedAsync(new SessionFact.Closed("r1", Passing, Reader: Clean).ToMessage());
         for (var n = 0; n < 3; n++)
@@ -2483,8 +2458,7 @@ public sealed class BoardTests : IAsyncLifetime
     public async Task A_reader_s_findings_reach_the_writer_who_tries_again_in_the_same_room()
     {
         const string Findings = "地点写错了：应是三楼阅览室。";
-        var task = await OpenWork();
-        await Begin(await Room(), "w1");
+        var task = await Leading("w1");
         await Drafted("w1", "周六下午两点，一楼小厅。", "r1");
         await runtime.SendAdmittedAsync(new SessionFact.Closed("r1", $$"""{"verdict":"fix","findings":"{{Findings}}"}""", Reader: Clean).ToMessage());
         await RoomBack("r1");
@@ -2510,8 +2484,7 @@ public sealed class BoardTests : IAsyncLifetime
         const string Findings = "地点写错了：应是三楼阅览室。";
         var findings = (secondPasses ? new string('a', 9000) : "") + Findings;
         const string First = "周六下午两点，一楼小厅。\n请带一本读过的书。";
-        var task = await OpenWork();
-        await Begin(await Room(), "w1");
+        var task = await Leading("w1");
         await runtime.SendAdmittedAsync(new SessionFact.Opened("w1", 1, "writer", new(), null, 0) { ReviseOnce = allowed }.ToMessage());
         await Drafted("w1", First, "r1");
         await runtime.SendAdmittedAsync(new SessionFact.Closed("r1", $$"""{"verdict":"fix","findings":"{{findings}}"}""", Reader: Clean).ToMessage());
@@ -2553,8 +2526,7 @@ public sealed class BoardTests : IAsyncLifetime
     public async Task A_plain_writer_reports_only_on_its_own_task_but_can_consult_its_unnamed_project()
     {
         await StartRecords();
-        var task = await OpenWork();
-        await Begin(await Room(), "w1");
+        var task = await Leading("w1");
         await using var writer = await Plain("w1");
         await using var stranger = await Plain("w9");
         var mine = await Ask("status", new { status = "working" }, from: writer);
@@ -2625,8 +2597,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task A_change_while_the_paused_reader_is_stopping_waits_for_resume()
     {
-        var task = await OpenWork();
-        await Begin(await Room(), "w1");
+        var task = await Leading("w1");
         await Drafted("w1", Notice, "r1");
         await Ask("pause", new { task }, seat: "desktop");
         var stop = await Take(runtime, Stop);
@@ -2650,8 +2621,7 @@ public sealed class BoardTests : IAsyncLifetime
         const string First = "周六下午两点半，三楼阅览室，读书会。";
         const string Later = "再晚半小时，其他不变。";
         await StartRecords();
-        var task = await OpenWork();
-        await Begin(await Room(), "w1");
+        var task = await Leading("w1");
         await Drafted("w1", First, "r1");
         await runtime.SendAdmittedAsync(new SessionFact.Closed("r1", """{"verdict":"pass","findings":"一致。"}""", Reader: Clean).ToMessage());
         await RoomBack("r1");
@@ -2689,8 +2659,7 @@ public sealed class BoardTests : IAsyncLifetime
     [InlineData("failed", "the driver failed")]
     public async Task A_plain_pass_without_the_evidence_of_a_clean_reading_goes_to_the_person_with_its_reason(string flaw, string why)
     {
-        var task = await OpenWork();
-        await Begin(await Room(), "w1");
+        var task = await Leading("w1");
         await Drafted("w1", Notice, "r1");
         var ran = flaw switch
         {
@@ -2714,8 +2683,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task Stopping_while_a_lost_writer_is_replaced_stops_only_the_new_writer_and_Work_keeps_serving()
     {
-        var task = await OpenWork();
-        await Begin(await Room(), "1");
+        var task = await Leading("1");
         await Detach();
         await runtime.SendAdmittedAsync(new SessionFact.Closed("1", Failed: LeaseEnded).ToMessage());
         await StartWork(bus.Attach(work.Consumer));
@@ -2766,8 +2734,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task A_project_writer_lost_to_a_restart_goes_on_in_the_same_checkout_and_its_submission_is_still_checked()
     {
-        var task = await Open();
-        var first = await Staff(task, "one");
+        var (task, first) = await Staffed("one");
         var next = await Lost(task, first, "one");
         await runtime.SendAdmittedAsync(new SessionFact.Closed(next, "Added average.").ToMessage());
         await Unheld(task, "checking");
@@ -2781,8 +2748,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task A_project_writer_lost_a_third_time_waits_for_the_person_with_its_commits_in_the_checkout()
     {
-        var task = await Open();
-        var id = await Staff(task, "one");
+        var (task, id) = await Staffed("one");
         // Quoting the notice in conversation must not count as a lost run.
         await runtime.SendAdmittedAsync(new SessionFact.Entered(id, new(1, Entry.Message,
             "The writer was lost when Daoris restarted. It starts again with the same request.", From: Person)).ToMessage());
@@ -2803,8 +2769,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task A_project_writer_stopped_before_a_restart_stays_stopped_after_it()
     {
-        var task = await Open();
-        var id = await Staff(task, "one");
+        var (task, id) = await Staffed("one");
         await Ask("stop", new { task }, seat: "desktop");
         await Detach();
         await runtime.SendAdmittedAsync(new SessionFact.Closed(id, Failed: LeaseEnded).ToMessage());
@@ -2863,12 +2828,19 @@ public sealed class BoardTests : IAsyncLifetime
         return (await Begin(start, session, room: session), start.Message.Message);
     }
 
-    // The person's plain request, its writer "lead" started in the writer's room.
-    async Task<string> Leading()
+    // Start the person's plain request in the writer's room.
+    async Task<string> Leading(string session = "lead", string? workspace = null)
     {
-        var task = await OpenWork();
-        await Begin(await Room(), "lead");
+        var task = await OpenWork(workspace);
+        await Begin(await Room(), session);
         return task;
+    }
+
+    async Task<(string Task, string[] Parts)> Delegated(int parts = 2)
+    {
+        var task = await Leading();
+        await using var lead = await Lead("lead", parts == 1 ? [Events] : [Events, Rides]);
+        return (task, await HandedOut(task, lead, parts));
     }
 
     // The lead hands out the first parts of Delegations and each starts as d1, d2, ...
@@ -3108,9 +3080,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task A_change_while_parts_are_out_stops_them_as_stale_and_a_late_reply_does_not_count()
     {
-        var task = await Leading();
-        await using var lead = await Lead("lead", Events, Rides);
-        var ids = await HandedOut(task, lead);
+        var (task, ids) = await Delegated();
         await Yielded();
         await PartBack("d1", "18:10 松塔门集合。");
 
@@ -3243,9 +3213,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task A_failed_part_wakes_the_lead_with_the_reason()
     {
-        var task = await Leading();
-        await using var lead = await Lead("lead", Events, Rides);
-        await HandedOut(task, lead);
+        var (task, _) = await Delegated();
         await Yielded();
         await PartBack("d1", "17:45 蓝鲸厅集合。");
         await PartBack("d2", failed: "the driver could not sign in");
@@ -3292,9 +3260,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task The_last_reply_reaches_a_lead_still_in_its_session_and_the_turn_it_starts_can_finish_the_request()
     {
-        var task = await Leading();
-        await using var lead = await Lead("lead", Events, Rides);
-        await HandedOut(task, lead);
+        var (task, _) = await Delegated();
         await runtime.SendAdmittedAsync(new SessionFact.Became("lead", SessionState.WaitingOnPerson).ToMessage());
         await PartBack("d1", "17:45 蓝鲸厅集合。");
         await PartBack("d2", "20:05 连廊西口。");
@@ -3319,9 +3285,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task Replies_back_before_the_lead_yields_start_one_lead_with_them_and_the_yield_is_never_read()
     {
-        var task = await Leading();
-        await using var lead = await Lead("lead", Events, Rides);
-        await HandedOut(task, lead);
+        var (task, _) = await Delegated();
         await PartBack("d1", "17:45 蓝鲸厅集合，19:50 散场。");
         await PartBack("d2", "20:05 连廊西口，云雀号。");
         await Receive(await Take(runtime, Say));
@@ -3344,9 +3308,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task A_change_while_the_lead_is_up_stops_its_single_part_and_its_yield_starts_one_lead_with_the_change()
     {
-        var task = await Leading();
-        await using var lead = await Lead("lead", Events);
-        var ids = await HandedOut(task, lead, 1);
+        var (task, ids) = await Delegated(1);
         await Ask("redirect", new { task, text = Change }, seat: "desktop");
         var sent = await Carried(2);
         Assert.Equal([(Say, "lead"), (Stop, "d1")], sent.Select(m => (m.Kind, m.Subject)).Order());
@@ -3367,9 +3329,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task Stopping_a_request_whose_lead_yielded_stops_its_parts_and_starts_nothing_again()
     {
-        var task = await Leading();
-        await using var lead = await Lead("lead", Events, Rides);
-        var ids = await HandedOut(task, lead);
+        var (task, ids) = await Delegated();
         await Yielded();
         await Ask("stop", new { task }, seat: "desktop");
         Assert.Equal([(Stop, "d1"), (Stop, "d2")], (await Carried(2)).Select(m => (m.Kind, m.Subject)).Order());
@@ -3388,9 +3348,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task A_paused_request_keeps_its_parts_replies_and_its_resume_starts_the_lead_with_them()
     {
-        var task = await Leading();
-        await using var lead = await Lead("lead", Events, Rides);
-        await HandedOut(task, lead);
+        var (task, _) = await Delegated();
         await Yielded();
         await Ask("pause", new { task }, seat: "desktop");
         await PartBack("d1", "17:45 蓝鲸厅集合。");
@@ -3446,9 +3404,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task A_change_reaches_through_a_part_that_yielded_and_its_lead_starts_again()
     {
-        var task = await Leading();
-        await using var lead = await Lead("lead", Events);
-        var ids = await HandedOut(task, lead, 1);
+        var (task, ids) = await Delegated(1);
         await using var middle = await Lead("d1", Rides);
         var below = await Ask("split", new { task = ids[0], children = Delegations[1..] }, from: middle);
         await Delegate("c1");
@@ -3469,9 +3425,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task Stopping_a_paused_lead_after_its_parts_came_back_stops_it_and_gives_its_room_back()
     {
-        var task = await Leading();
-        await using var lead = await Lead("lead", Events);
-        await HandedOut(task, lead, 1);
+        var (task, _) = await Delegated(1);
         await Yielded();
         await Ask("pause", new { task }, seat: "desktop");
         await PartBack("d1", "17:45 蓝鲸厅集合。");
@@ -3499,9 +3453,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task A_reply_given_before_a_change_is_marked_though_its_room_came_back_after_it()
     {
-        var task = await Leading();
-        await using var lead = await Lead("lead", Events, Rides);
-        await HandedOut(task, lead);
+        var (task, _) = await Delegated();
         await Yielded();
         await runtime.SendAdmittedAsync(new SessionFact.Closed("d1", "18:10 松塔门集合。").ToMessage());
         var held = await Take(copies, CopiesService.Return);
@@ -3571,9 +3523,7 @@ public sealed class BoardTests : IAsyncLifetime
     [InlineData(false)]
     public async Task A_person_can_stop_one_part_and_redirect_another_and_the_turn_that_reads_it_can_finish(bool live)
     {
-        var task = await Leading();
-        await using var lead = await Lead("lead", Events, Rides);
-        var ids = await HandedOut(task, lead);
+        var (task, ids) = await Delegated();
         await Yielded();
         await Ask("redirect", new { task = ids[1], text = Change }, seat: "desktop");
         var call = await Take(runtime, Say);
@@ -3832,8 +3782,7 @@ public sealed class BoardTests : IAsyncLifetime
     [InlineData(true)]
     public async Task A_project_writer_goes_on_with_an_answer_only_after_its_helper_has_left(bool answeredFirst)
     {
-        var task = await Open();
-        var holder = await Staff(task, "site");
+        var (task, holder) = await Staffed("site");
         await using var lead = await Seated(holder, [Scope.Repository("lib").Name], [Events]);
         await HandedOut(task, lead, 1);
         await runtime.SendAdmittedAsync(new SessionFact.Requested("helper", "maker", new(), "/agent-home/copies/site", "help", null,
@@ -3863,8 +3812,7 @@ public sealed class BoardTests : IAsyncLifetime
     public async Task A_project_writer_asks_a_colleague_with_no_repository_and_goes_on_in_its_checkout_with_the_answer(string step)
     {
         const string Moved = "只改雨天那一段。";
-        var task = await Open();
-        var holder = await Staff(task, "site");
+        var (task, holder) = await Staffed("site");
         await using var lead = await Seated(holder, [Scope.Repository("lib").Name], [Events]);
         var part = Id((await Ask("split", new { task, children = Delegations[..1] }, from: lead))[0]);
         // A repository's board lists the work done there; the colleague's part answers the lead and is not on it.

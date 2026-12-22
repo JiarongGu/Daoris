@@ -78,10 +78,8 @@ public sealed class CompactionTests
         await using var rig = await Rig.Open(Budget with { Retain = 1 }, driver);
         var id = await Begin(rig);
         driver.Current.Thought("old", 300);
-        driver.Current.End("yielded");
-        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
-        await rig.Call(Say, id, "second");
-        await rig.Ran(id, 2);
+        await rig.Yield(id, driver.Current);
+        await rig.SayAndRun(id, "second", 2);
         driver.Current.Fill(450, 32_000);
         var offered = new TaskCompletionSource<Entry>(TaskCreationOptions.RunContinuationsAsynchronously);
         driver.Offering = offered.SetResult;
@@ -167,12 +165,10 @@ public sealed class CompactionTests
         var id = await Begin(rig);
         driver.Current.Report(driver.Ran with { Turn = 1, Model = "other" });
         driver.Current.Fill(40, Budget.Reserve + 900, "other");
-        driver.Current.End("yielded");
-        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        await rig.Yield(id, driver.Current);
         await rig.Call(Stop, id);
         await rig.Call(Resume, id);
-        await rig.Call(Say, id, "back");
-        await rig.Ran(id, 2);
+        await rig.SayAndRun(id, "back", 2);
         Assert.Equal(2, driver.Starts.Count);
         var view = await View(rig, id);
         Assert.Equal(900, view["runs"]![1]!["limit"]!.GetValue<int>());
@@ -187,17 +183,15 @@ public sealed class CompactionTests
         var id = await Begin(rig);
         driver.Current.Fill(600, Budget.Reserve + 610);
         driver.Current.Report(driver.Ran with { Turn = 1, Model = "model-asked" });
-        driver.Current.End("yielded");
-        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        await rig.Yield(id, driver.Current);
         var view = await View(rig, id);
         Assert.Null(view["live"]);
         Assert.Equal(16_000 - policy.Reserve, view["limit"]?.GetValue<int>());
-        await rig.Call(Say, id, new string('x', 2500));
-        var next = await rig.Ran(id, 2);
+        var next = await rig.SayAndRun(id, new string('x', 2500), 2);
         driver.Current.Report(driver.Ran with { Turn = 2, Model = "model-asked" });
         driver.Current.Fill(12, policy.Reserve + 720, "model-asked");
         driver.Current.End("yielded");
-        await rig.Until(m => m.Seq > next.Seq && Rig.Became(id, SessionState.WaitingOnPerson)(m));
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson), next.Seq);
         Assert.Equal(720, (await View(rig, id))["limit"]!.GetValue<int>());
     }
 
@@ -458,8 +452,7 @@ public sealed class CompactionTests
         await Queue(rig, id, driver, "second");
         driver.Current.Thought("recent");
         await Queue(rig, id, driver, "third");
-        driver.Current.End("yielded");
-        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        await rig.Yield(id, driver.Current);
         await using var again = await rig.Restart();
 
         await again.Call(Say, id, new string('y', 600));
@@ -489,7 +482,7 @@ public sealed class CompactionTests
         driver.Current.Report(driver.Ran with { Turn = 4, Model = "actual" });
         driver.Current.Text("recap");
         driver.Current.End("yielded");
-        var resumed = await Next(rig, id, (await rig.Until(m => m.Seq > summary.Seq && Rig.Written(TurnEnded, id)(m)))[^1].Seq);
+        var resumed = await Next(rig, id, (await rig.Until(Rig.Written(TurnEnded, id), summary.Seq))[^1].Seq);
 
         var next = driver.Starts.Last();
         Assert.Null(next.Mark);
@@ -558,7 +551,7 @@ public sealed class CompactionTests
 
         var reply = (await stop).Reply!;
         Assert.Equal(CarriedOut, reply.Message.Kind);
-        var closed = (await rig.Until(m => m.Seq > summary && Rig.Written(RunClosed, id)(m)))[^1];
+        var closed = (await rig.Until(Rig.Written(RunClosed, id), summary))[^1];
         Assert.True(closed.Seq < reply.Seq);
         Assert.Null(Rig.Body(closed)["summary"]);
         Assert.Equal("runtime", Rig.Body(closed)["cause"]!.ToString());
@@ -692,8 +685,7 @@ public sealed class CompactionTests
         await Queue(rig, id, driver, "second");
         await Queue(rig, id, driver, "third");
         driver.Current.Fill(15_000, 32_000);
-        driver.Current.End("yielded");
-        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson));
+        await rig.Yield(id, driver.Current);
 
         Assert.Equal("old", Assert.Single(Assert.Single(recap.Starts).Window).Text);
         Assert.Single(recap.Happened);

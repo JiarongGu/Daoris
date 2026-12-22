@@ -24,8 +24,7 @@ public sealed class ContextTests
         settings["defaults"]!["instructions"] = "changed";
         await using var next = await rig.Restart(machine: settings.ToJsonString());
         await next.Call(Resume, id);
-        await next.Call(Say, id, "more");
-        await next.Ran(id, 2);
+        await next.SayAndRun(id, "more", 2);
         Assert.Equal(pin, Assert.Single(driver.Starts.Last().Window, e => e.Kind == Entry.Instructions));
         var entries = Rig.Body((await next.Call(Context, id)).Reply!)["entries"]!.AsArray();
         Assert.Equal(instructions, entries.Single(e => e!["source"]!.ToString() == Entry.Instructions)!["text"]!.ToString());

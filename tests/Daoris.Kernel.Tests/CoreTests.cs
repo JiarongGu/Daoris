@@ -6,8 +6,6 @@ namespace Daoris.Kernel.Tests;
 
 public sealed class CoreTests
 {
-    static Message Note(long about, string subject = "task-1") => About(about, "note@1", subject);
-
     [Fact]
     public void The_gate_can_allow_a_child_to_withdraw_for_a_maker()
     {
