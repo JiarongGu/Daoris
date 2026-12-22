@@ -17,7 +17,6 @@ public sealed partial class WorkService
         internal bool ReviseOnce;
         internal Retrospective? Review;
         internal long? End;
-        internal long OfferedReplies;
         // An offer keeps its identity across retries. Each receipt settles only its own entry.
         internal readonly Dictionary<long, int?> Pending = [];
     }
@@ -29,8 +28,9 @@ public sealed partial class WorkService
 
     Family Root(string id) => families.TryGetValue(id, out var family) ? family : families[id] = new(id);
 
-    void Fold(Message change, long version)
+    void Fold(Stored row, bool replay)
     {
+        var (change, version) = (row.Message, row.Seq);
         var transition = Board.Watched.Contains(change.Kind);
         var task = transition ? board.Fold(change, version) : board[change.Subject];
         if (change.Kind == Delivery.DeliveryService.Cancelled)
@@ -39,15 +39,13 @@ public sealed partial class WorkService
         if (change.Kind == Staffing)
             foreach (var reader in readings.Values.Where(r => r.Task.Id == change.Subject)) reader.Stop.Cancel();
         if (transition && task.Version != version) return;
-        dispatch[task.Id] = change.Kind == Opened ? new() : dispatch[task.Id].After(task, change, version, board);
+        var before = dispatch.GetValueOrDefault(task.Id);
+        var after = dispatch[task.Id] = change.Kind == Opened ? new() : before!.After(task, change, version, board);
+        if (replay) Track(before, after, row.From);
         // Words the holder must read before its turn can count: the replies to the parts it handed out, and any change of plain
         // work or of a part, whose submission otherwise goes on to its project unread.
         if (change.Kind == Offered && (task.Plain || task.Part || change.Re is not null) && change.Body == task.Holder && change.Text is not null)
-        {
-            var holder = Root(change.Body);
-            holder.Pending.Add(version, null);
-            if (change.Re is { } batch) holder.OfferedReplies = batch;
-        }
+            Root(change.Body).Pending.Add(version, null);
         if (change.Kind == Claimed)
         {
             // Replay can span several writers before recovery settles the last one.
@@ -126,10 +124,9 @@ public sealed partial class WorkService
             {
                 if (task.Status == "abandoned") await RecordAsync(new(Returning, id) { Body = task.Status });
                 else if (task.Stopping) await RecordAsync(new(Released, id));
-                // Reuse the room when a turn closed before reading a change or the last batch of replies.
-                else if (family.Pending.Count != 0 || task.Yielding && family.OfferedReplies != task.Handed)
-                    await CommitAsync(task is { WaitingFor.IsEmpty: true, Paused: false }
-                        ? [new(Released, id), new(Staffing, id) { Re = task.Claim, Text = "woken" }] : [new(Released, id)]);
+                // An unread offer or outstanding part leaves the writer's space with the task.
+                else if (family.Pending.Count != 0 || task.Yielding && !task.WaitingFor.IsEmpty)
+                    await CommitAsync([new(Released, id), .. ContinueWriter(task with { Holder = null })]);
                 else if (family.Close is not { Failed: null } closed)
                 {
                     var lost = Lost(family) ? task.Replacements : -1;

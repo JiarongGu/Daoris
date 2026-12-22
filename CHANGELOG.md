@@ -7,6 +7,10 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- A colleague can now refer a new question to a role already helping on the same request.
+  The independent reader sees who supplied the supporting answers. A later wait names
+  the task that finished. A reply on its way to the writer no longer asks you to step in
+  when the colleague finishes first.
 - A failed queue change during handover leaves the original agent's assignments intact.
   A replacement cannot claim to serve a message type the queue refused.
 - Plain work and work on a repository now keep their space through a restart using the same lease.

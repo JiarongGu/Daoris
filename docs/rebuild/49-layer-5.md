@@ -254,7 +254,10 @@ The target combines role, workspace and optional repository as described in [con
 Under [D50](../decisions/D50.md), a part can request `create: true` for a missing repository
 in an authorised workspace. [The first issue](65-origin.md) follows that assignment through setup and delivery.
 It starts automatically. The lead waits for its assignments and can yield the seat while they run.
-An ordinary reply goes back to the lead and is checked with the whole result. A repository assignment keeps
+An ordinary reply goes back to the lead and is checked with the whole result. For a plain request the
+independent reader can also see the [answers behind that reply](71-relay.md). Follow only completed
+delegations that still answer their immediate lead's input, excluding late landings. Keep the link to
+the assignment each answered. Private working notes stay with their author. A repository assignment keeps
 its own copy, checks and landing requirements. Its outcome goes back to the same lead. A failure or stop
 also has to release the wait. The last return lets the lead continue with the evidence from each colleague.
 Work sends a live holder the replies to its assignments with `delivery=next`. A direct change
@@ -276,8 +279,8 @@ instead. A request has words and named files for a role in a workspace and optio
 After a redirect the latest direction supplies the words. Work compares the words, file names
 and file contents exactly, regardless of file order. Different material can change the answer
 even if the question stays the same. Repeating a request within a list refuses the whole list.
-A part cannot send its own question and files, or those of an ancestor, to a role at a place
-up that chain. It can answer from what it has, ask something else or ask a role elsewhere.
+A part cannot repeat an assignment already on its chain. The question, files, role and place must
+all match one assignment. The same desk may have another job on the chain and still take this question.
 A paused part still owns its request. A lead cannot hand out the same request while it
 is out. Once answered, it can go out again if the person speaks on the task or someone redirects it.
 An assignment that landed without its latest direction still owes that change. The lead can send it again.
@@ -290,7 +293,8 @@ The task cannot be claimed while waiting, and a `hand_back` then submits nothing
 its id from outstanding waits. The last one commits `task.woken@1` with the settlement
 and records an offer for a live holder unless that holder is stopping. An unheld
 waiter becomes ready, a held one returns to working. Retrying the offer or replaying
-the board cannot create another wake.
+the board cannot create another wake. A later wait for an ordinary task names the task that
+settled, even when the same writer previously waited for delegated replies.
 
 The person can pause, resume, stop or redirect. The [holder of an ancestor](62-correction.md)
 can use whichever of these tools its role permits. Each selects one task unless `subtree: true`

@@ -115,29 +115,21 @@ public sealed partial class WorkService
     static string Asked(string words, IEnumerable<Material> files) =>
         words + string.Concat(files.OrderBy(f => f.Name, StringComparer.Ordinal).Select(f => $"\0{f.Name}\0{f.Text}"));
 
-    // A hand-off moves the work on. The same words and files to the same role at the same place, compared as written, are the same
-    // request: handed back up the chain they came by they only come round again, and handed out again once answered they
-    // only bring back that answer, unless the person spoke or the request changed since. Other words, roles or places go out.
+    // A role can take another question. Compare the destination and the request on the same assignment.
     string? Unmoved(BoardItem parent, string? workspace, string role, string repository, string request)
     {
         var to = To(role, workspace, repository);
-        bool sameWords = false, samePlace = false;
-        foreach (var up in board.Lineage(parent))
-        {
-            sameWords |= request == Asked(up.Request, up.Materials);
-            samePlace |= up.Role == role && up.Workspace == workspace && up.Repository == repository;
-        }
-        if (sameWords && samePlace)
+        bool Same(BoardItem earlier) => earlier.Role == role && earlier.Workspace == workspace
+            && earlier.Repository == repository && Asked(earlier.Request, earlier.Materials) == request;
+        if (board.Lineage(parent).Any(Same))
             return $"Handing {to} this request word for word sends it back up the chain it came by, where it would only come round "
                 + "again; nothing was handed out. Answer it with what you have, or ask a narrower question.";
         foreach (var earlier in parent.Children.Select(c => board[c]))
         {
-            if (!earlier.Part || earlier.Role != role || earlier.Workspace != workspace || earlier.Repository != repository
-                || Asked(earlier.Request, earlier.Materials) != request)
-                continue;
+            if (!earlier.Part || !Same(earlier)) continue;
             if (!earlier.Settled && (!earlier.Stopping || earlier.Paused))
                 return $"Task {earlier.Id} ({earlier.Title}) already has this request out with {to}; its answer comes back to you. Nothing was handed out.";
-            if (earlier.Status == "done" && !earlier.LandedLate && earlier.Draft?.AnsweredFor == parent.Inputs)
+            if (earlier.Answers(parent))
                 return $"Task {earlier.Id} ({earlier.Title}) already answered this request from {to}, and its answer is in your brief; "
                     + "nothing was handed out. Use that answer, or ask something else or do it another way.";
         }
@@ -197,6 +189,17 @@ public sealed partial class WorkService
 
     static Message Offer(string task, string session, string? text = null) =>
         new(Offered, task) { Body = session, Text = text };
+
+    // Whether the writer left first or the last reply arrived first, continue once on the current input.
+    static IEnumerable<Message> ContinueWriter(BoardItem task)
+    {
+        if (task.Stopping || task.Paused || !task.WaitingFor.IsEmpty) yield break;
+        if (task.Holder is { } holder)
+            yield return Offer(task.Id, holder, "All your parts have returned. Continue the request with their replies."
+                + BriefNotes(task, repliesOnly: true)) with { Re = task.Handed };
+        else if (task.LastSession is not null)
+            yield return new(Staffing, task.Id) { Re = task.Claim, Text = "woken" };
+    }
 
     // When a request ends or changes, cancel only the work still owed to it. A nested assignment
     // receives the same stop as any other, including cancellation of checks already under way.
@@ -292,16 +295,11 @@ public sealed partial class WorkService
             else
             {
                 yield return new(Woken, waiter.Id) { Body = ended.Id };
-                if (waiter.Stopping) continue;
-                // A lead that handed parts out goes on with their replies, together: in its session while it is still there (only a
-                // turn that starts from this offer can finish in place, Sessions.cs), else in a new one in the same room or checkout.
-                if (waiter is { Yielding: true, Holder: { } lead, Paused: false })
-                    yield return Offer(waiter.Id, lead, "All your parts have returned. Continue the request with their replies."
-                        + BriefNotes(replied, repliesOnly: true)) with { Re = waiter.Handed };
-                else if (waiter is { Yielding: true, Holder: null, Paused: false, LastSession: not null })
-                    yield return new(Staffing, waiter.Id) { Re = change.Re ?? 0, Text = "woken" };
-                // Work on its line it waited for wakes a live holder with word of the last one.
-                else if (waiter is { Yielding: false, Holder: { } session })
+                if (waiter.Yielding)
+                {
+                    foreach (var next in ContinueWriter(replied with { WaitingFor = [] })) yield return next;
+                }
+                else if (!waiter.Stopping && waiter.Holder is { } session)
                     yield return Offer(waiter.Id, session,
                         $"Task {ended.Id} ({ended.Title}) is {ended.Status}. All tasks you waited for have settled.");
             }

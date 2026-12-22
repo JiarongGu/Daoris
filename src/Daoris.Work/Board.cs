@@ -92,10 +92,11 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
     internal bool Unmade => Create && Folder.Length == 0;
     internal Note? Direction => Notes.FirstOrDefault(n => n.Action == "redirect");
     internal string Request => Direction?.Text ?? Brief;
-    /// <summary>The fact that last handed a part of this work out. A turn that handed parts out ends as a yield,
-    /// never a result, whether the replies came before or after it.</summary>
+    /// <summary>The current wait for delegated parts. A later wait on the same project's line starts its own batch.</summary>
     internal long Handed { get; init; }
     internal bool Yielding => Handed > Claim;
+    internal bool Answers(BoardItem lead) =>
+        Part && Parent == lead.Id && Status == "done" && !LandedLate && Draft?.AnsweredFor == lead.Inputs;
     public Draft? Draft { get; internal init; }
     /// <summary>The draft a read fix sent back to its role, carried whole into the reviser's start; the changes it was read
     /// under have had their one revision, whoever writes next and however often Daoris restarts.</summary>
@@ -211,14 +212,16 @@ public sealed partial class Board
 
     /// <summary>A task and the children on its line, each parent before its children in split order. A part works at its own
     /// place and heads a line of its own there.</summary>
-    internal IEnumerable<BoardItem> Line(BoardItem head)
+    internal IEnumerable<BoardItem> Line(BoardItem head) => Walk(head, (_, child) => !child.Part);
+
+    internal IEnumerable<BoardItem> Walk(BoardItem head, Func<BoardItem, BoardItem, bool> follow)
     {
         var next = new Stack<BoardItem>();
         next.Push(head);
         while (next.TryPop(out var task))
         {
             yield return task;
-            foreach (var child in task.Children.Reverse().Select(c => items[c]).Where(c => !c.Part)) next.Push(child);
+            foreach (var child in task.Children.Reverse().Select(c => items[c]).Where(c => follow(task, c))) next.Push(child);
         }
     }
 
@@ -316,6 +319,12 @@ public sealed partial class Board
                 Materials = materials,
             };
         }
+        if (change.Kind == Waiting)
+        {
+            var waits = Read<ImmutableList<string>>();
+            var parts = waits.Any(child => Find(child) is { Part: true } part && part.Parent == id);
+            return task with { Status = "waiting", WaitingFor = waits, Handed = parts ? version : 0 };
+        }
         return change.Kind switch
         {
             // Staffing ends any earlier holder's tenure: a writer lost to a restart is not a holder a stop could reach.
@@ -326,7 +335,6 @@ public sealed partial class Board
                 Delivery = task.Delivery == "fix" ? "fix" : null },
             Claimed => task with { Holder = change.Body, LastSession = change.Body, Status = "working", RetryReason = null,
                 Fix = task.Fix is { Submitted: null } attempt ? attempt with { Session = change.Body } : task.Fix },
-            Waiting => task with { Status = "waiting", WaitingFor = Read<ImmutableList<string>>() },
             Woken => task with { Status = task.Holder is null ? "ready" : "working", WaitingFor = [] },
             Changed => task with { Status = change.Body, WaitingFor = [] },
             // What a writer handed back: plain work's result, or a part's summary of the change it submitted, which a landing
@@ -430,7 +438,7 @@ public sealed partial class Board
         // A record question can select just the child.
         if (task.Parent is not { } id || !items.ContainsKey(id)) return task;
         if (opened)
-            items[id] = items[id] with { Children = items[id].Children.Add(task.Id), Handed = task.Part ? version : items[id].Handed };
+            items[id] = items[id] with { Children = items[id].Children.Add(task.Id) };
         // Every ancestor is a selectable subtree. A change below it invalidates
         // an earlier steering preview, even if the list of children is unchanged.
         foreach (var ancestor in Lineage(items[id]))

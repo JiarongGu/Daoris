@@ -53,9 +53,9 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
     {
         if (waitingForTasks == value) return false;
         waitingForTasks = value;
-        if (Current.State != SessionState.WaitingOnPerson) return false;
-        // Work records the wake before it sends the replies. Keep this wait on the team until the session moves.
+        // A colleague can finish while the writer is still in the turn that asked.
         replyInTransit = !value;
+        if (Current.State != SessionState.WaitingOnPerson) return false;
         Refresh();
         return true;
     }
@@ -78,7 +78,9 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
     {
         var (fact, version, seq, re, at) = read;
         var session = Session.FoldStatus(latest.Session, fact, seq);
-        if (session.State != SessionState.WaitingOnPerson) replyInTransit = false;
+        if (fact is SessionFact.TurnStarted or SessionFact.Taken ||
+            fact is SessionFact.Became { State: SessionState.Working } && Current.State == SessionState.WaitingOnPerson)
+            replyInTransit = false;
         Navigation = Navigation.Observe(read);
         latest = (session, Math.Max(version, latest.Version + 1), at, new(seq, re));
         if (fact is not (SessionFact.Used or SessionFact.AccountUsed or SessionFact.Filled)) (progress, quiet) = (at, false);

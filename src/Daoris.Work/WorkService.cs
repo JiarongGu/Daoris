@@ -36,7 +36,6 @@ public sealed partial class WorkService
                 fromStart: true, until), until);
         while (await handle.ReadThroughAsync(watch, service.historyThrough).WaitAsync(until) is { } read)
             service.Apply(read, replay: true);
-        service.attempts.Clear();
         // A staffing receipt stays open until the start. The task's staffing state
         // excludes a second claim without blocking edits or notes on the group.
         await service.writes.RetryAsync(() => handle.DeclareAndJoinAsync(Member.Name, Member.Served, int.MaxValue, lease, until: until), until);
@@ -61,14 +60,16 @@ public sealed partial class WorkService
         else if (ReadingFact(read, replay)) return;
         else if (message.Kind is CopiesService.Take or Start)
         {
-            if (replay) Remember(read.Message);
+            if (replay && message.Key is { } key && attempts.TryGetValue(key, out var call)
+                && call.Kind == message.Kind && call.Sender == read.Message.From)
+                attempts[key] = (call.Kind, call.Sender, message);
         }
         else if (Board.Watched.Contains(message.Kind) || DispatchFacts.Contains(message.Kind))
         {
-            Fold(message, read.Message.Seq);
+            Fold(read.Message, replay);
             if (message.Kind == Checking && board[message.Subject] is { Plain: true, Part: false } plain) Seat(plain, replay);
-            if (replay) Track(message, read.Message.From);
-            else if (message.Kind is DeliveryService.Finished or DeliveryService.ReadBack) inbox.Enqueue((read, message.Subject));
+            if (replay) return;
+            if (message.Kind is DeliveryService.Finished or DeliveryService.ReadBack) inbox.Enqueue((read, message.Subject));
             else if (message.Kind is Staffing or Copied or Made or Enrolled or Offered or Returning or Checking) inbox.Enqueue((read, null));
         }
         else if (Observe(SessionFact.Read(message), read.Pos, read.Message.Seq) is { } id && !replay)
@@ -89,6 +90,7 @@ public sealed partial class WorkService
         {
             foreach (var seat in readings.Values) pending.Add(ReadAsync(seat));
             foreach (var task in board.All.ToArray()) await RecoverAsync(task);
+            attempts.Clear();
             while (true)
             {
                 if (!inbox.TryDequeue(out var item))

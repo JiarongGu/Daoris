@@ -50,7 +50,7 @@ public sealed partial class WorkService
     {
         var task = board[id];
         if (dispatch[id].Owed.Find(c => c.Id == attempt) is not { } call || InFlight(call)) return;
-        var prior = replay ? interrupted.GetValueOrDefault(id) : null;
+        var prior = replay ? attempts.GetValueOrDefault(call.Key).Sent : null;
         // A folder is busy until the last helper closes. Its close sends the deferred return, proof or new start.
         var needsFolder = call.Kind is CopiesService.Return or DeliveryService.Prove || call.Kind == Start && prior is null && task.Settling;
         if (needsFolder && writers.TryGetValue(id, out var family))
