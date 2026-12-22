@@ -103,8 +103,8 @@ window](41-runtime.md#context) when known.
 
 ## One stream of rows
 
-The [Host reader](../../src/Daoris.Host/WindowReader.cs) declares `window.watch` from the start for the
-kinds in Views' `RecordWatch`. It reads through the declaration position, calls `CaughtUp` there and
+The [Host reader](../../src/Daoris.Host/WindowReader.cs) declares a watch from the start for the
+kinds in Views' `RecordWatch`. Its group name includes the hash of the sorted distinct kinds. It reads through the declaration position, calls `CaughtUp` there and
 continues live. Both reads on the same handle name their group. Only `window.asks` takes cards.
 Direct requests and other groups remain available to their own readers. A failed callback detaches the handle
 and drains its holds. Give each reader a fresh [ViewService](../../src/Daoris.Views/ViewService.cs).

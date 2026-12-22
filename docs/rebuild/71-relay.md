@@ -68,5 +68,10 @@ attempt, a mixed list, a private note and a later unrelated wait. The Views
 test runs both orders of the writer going idle and the colleague finishing,
 including an unrelated live receipt. Work also exercises the writer
 leaving with a reply unread and another task still outstanding.
+Changing which receipts a window observes changes its subscription. On
+reopening a home the kernel rejected the fixed group name. The window now
+names the group by its set of kinds, so each selection replays the same
+record independently under the existing kernel rule (note 40).
+
 The console trials used real providers and a scripted requester. The
 person's [full window run](../../ROADMAP.md) remains open.

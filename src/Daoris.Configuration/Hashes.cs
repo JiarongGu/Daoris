@@ -5,16 +5,16 @@ using System.Text.Json.Serialization;
 namespace Daoris.Configuration;
 
 /// <summary>Configuration's one hash, a SHA-256 in lower-case hex: over bytes as they are (a file's), or over content as canonical JSON (a profile's).</summary>
-static class Hashes
+public static class Hashes
 {
     static readonly JsonSerializerOptions Canonical = new() { Converters = { new JsonStringEnumConverter() } };
 
-    public static string Of(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+    internal static string Of(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
 
     public static string Over(object content) => Of(JsonSerializer.SerializeToUtf8Bytes(content, Canonical));
 
     // A cast can be rebound after a reply. Keep the profile's ordinal key order across that round trip.
-    public static string Given(Given given) => Over(new
+    internal static string Given(Given given) => Over(new
     {
         given.Cast, given.AccountId, Env = given.Env.WithComparers(StringComparer.Ordinal), Queues = given.Queues.WithComparers(StringComparer.Ordinal),
         given.Compaction, given.OnLimit, given.Next, given.Pinned, Instructions = given.Instructions ?? "",
