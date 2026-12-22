@@ -19,7 +19,8 @@ assignment and an approved notice for 08:45 at 石帆渡. The unread
 notification named the task. Two sessions of the same task still looked
 alike because a temporary folder occupied the line below their titles.
 The list now puts the role and maker first. The folder remains searchable
-and available on hover. The page test exercises that last change.
+and available on hover. A standalone conversation with no project name
+also shows its folder after the agent. The page tests exercise both cases.
 
 This was a replay of real work. The original lead was Claude Sonnet 5.5.
 The station and reader used GPT-6.3 Astra high. Reopening the record

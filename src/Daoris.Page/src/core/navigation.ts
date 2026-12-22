@@ -10,9 +10,10 @@ type Group = { key: string; title: string; sessions: Listing[] };
 
 function describe(row: Row) {
   const { request, resolved, missingProvider } = row.evidence;
+  const place = request?.place.repository ?? request?.place.workspace ?? (request?.task ? undefined : row.folder);
   return {
-    title: label(row.title, row.text), latest: row.latest, folder: row.folder,
-    meta: [request?.role, cast(resolved, missingProvider), request?.place.repository ?? request?.place.workspace].filter(Boolean).join(" · "),
+    title: label(row.title, row.text), latest: row.latest, folder: place === row.folder ? undefined : row.folder,
+    meta: [request?.role, cast(resolved, missingProvider), place].filter(Boolean).join(" · "),
     unread: row.navigation?.unread ? ui("unread") : undefined,
     muted: row.navigation?.muted ? ui("muted") : undefined,
     detail: label(row.detail),
