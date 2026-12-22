@@ -5,23 +5,6 @@ using Key = (string Session, double Attempt);
 
 namespace Daoris.Configuration;
 
-/// <summary>A plan's step: a set registered with its doors in their rules' order, the consumer opened about the request's subject or its attributes set
-/// whole (the one switch), joined to a queue (refused with the sentence where its declaration was), ended (one already ended counts), the attempt kept as it
-/// now is (none once forgotten), or a set retired.</summary>
-abstract record Step
-{
-    public sealed record Register(string Profile, ImmutableArray<Condition> Rules, ImmutableArray<string> Doors) : Step;
-    public sealed record Open(Attrs Attrs, string Subject) : Step;
-    public sealed record Switch(Attrs Attrs) : Step;
-    public sealed record Join(string Queue, string? Refused, bool Leave = false) : Step;
-    public sealed record End(string Reason) : Step;
-    public sealed record Keep(Session? Session) : Step;
-    public sealed record Retire(string Profile) : Step;
-}
-
-/// <summary>A plan's steps, and the set its undo retires.</summary>
-sealed record Plan(ImmutableArray<Step> Steps, string? Undo = null);
-
 /// <summary>What an ask reached: its session (none where it names no session configuration prepared) and the doors its rules reached, with the scopes
 /// "always" may take or the sentence it is refused with at once.</summary>
 sealed record Asking(Session? Session, ImmutableArray<string> Doors, IReadOnlyList<Scope> Offered, string? Refused = null)
@@ -45,8 +28,7 @@ sealed record Asking(Session? Session, ImmutableArray<string> Doors, IReadOnlyLi
 
 readonly record struct Resolution(string? Answer, string? Text = null, Scope? Grant = null, bool Now = false, bool Changed = false);
 
-/// <summary>The sessions' decisions (note 39), pure over their state, which the bus never touches: the attempts live, the sets registered by their profiles'
-/// hashes and the queues declared. A set is registered where its profile holds a rule no live session carries, and retired once no live session does.</summary>
+/// <summary>Preview and judge asks against the rules installed for live attempts (note 39).</summary>
 static class Plans
 {
     /// <summary>What an ask is refused with at once: a restricted session's, and one no window reads; and what an always at a scope the settings in force no
@@ -54,70 +36,16 @@ static class Plans
     public const string Never = "a restricted session is never asked: it works only through its doors", NoWindow = "no window reads configuration's asks",
         Overridden = "the grant is not written, since a cell a narrower file sets after it would override it";
 
-    /// <summary>A prepare: a resend's attempt kept as it is; otherwise its profile's set registered, its consumer opened with the session's attributes and
-    /// joined to each queue its role serves (one the kernel refused refusing it), and the attempt kept, its undo the set it registered.</summary>
-    public static Plan Prepare(IReadOnlyDictionary<Key, Session> live, IReadOnlyDictionary<string, (string Kind, string? Refused)> queues, Key key,
-        (string Role, Place Place) at, string subject, IReadOnlyList<SettingsFile> settings, string revision, Cast? requested = null,
-        IReadOnlyCollection<string>? except = null, long? reuse = null, bool helper = false, bool automatic = false, AccountLoad[]? load = null)
-    {
-        if (live.TryGetValue(key, out var session)) return new([new Step.Keep(session)]);
-        var profile = Profile.Resolve(settings, at.Place, at.Role, requested, except, automatic, load);
-        if (profile.Refusal is { } why) throw new InvalidOperationException(why);
-        var rules = Compiler.Compile(profile);
-        var given = ForRun(reuse, profile, revision);
-        if (reuse is not null && helper)
-        {
-            var child = given.ConsumerAttrs("helper", key.Session, at.Place).With("role", at.Role);
-            return new([new Step.Switch(child), new Step.Keep(new(at.Role, at.Place, child, false, given, profile.Selected))]);
-        }
-        var attrs = Agent(given, key.Session, at.Role, at.Place);
-        var keep = new Step.Keep(new Session(at.Role, at.Place, attrs, !rules.IsEmpty, given, profile.Selected).WithRules(profile));
-        var joins = profile.Queues.Keys.Select(q => new Step.Join(q, queues.GetValueOrDefault(q).Refused));
-        if (reuse is not null)
-        {
-            if (!live.TryGetValue((key.Session, key.Attempt - 1), out var previous) || previous.Consumer != reuse
-                || (previous.Role, previous.Place) != at || previous.Profile != profile.ProfileHash)
-                throw new InvalidOperationException("the previous attempt does not hold this consumer and profile");
-            return new([.. joins.Where(j => !previous.Joined.Contains(j.Queue)),
-                .. previous.Joined.Except(profile.Queues.Keys).Select(q => new Step.Join(q, null, Leave: true)),
-                new Step.Switch(attrs), keep]);
-        }
-        var register = Registers(live, profile, rules);
-        return new([.. register, new Step.Open(attrs, subject), .. joins, keep], register.OfType<Step.Register>().FirstOrDefault()?.Profile);
-    }
-
-    /// <summary>Switch revision even for a command-only change. Replace the rule set only where the profile changed.</summary>
-    public static Plan? Switch(IReadOnlyDictionary<Key, Session> live, Key key, IReadOnlyList<SettingsFile> settings, string revision)
-    {
-        var was = live[key];
-        if (was.Given.Revision == revision) return null;
-        var profile = Profile.Reload(settings, was);
-        if (profile.Refusal is { } reason) throw new InvalidOperationException(reason);
-        var rules = Compiler.Compile(profile);
-        var given = ForRun(was.Consumer, profile, revision);
-        var now = was.WithRules(profile) with { Attrs = given.Delegating(was.Attrs.With("profile", profile.ProfileHash).With("revision", revision)),
-            Ruled = !rules.IsEmpty, Given = given };
-        var switches = now.Profile != was.Profile;
-        return new([.. Registers(live, profile, rules), new Step.Switch(now.Attrs), new Step.Keep(now),
-            .. If(switches, Retires(live, key))]);
-    }
-
     /// <summary>The profile hash covers every rule. Only the doors offered to the run omit the provider's own classes.</summary>
-    static Given ForRun(long? consumer, Profile profile, string revision)
+    public static Given ForRun(long? consumer, Profile profile, string revision)
     {
+        if (profile.Refusal is { } why) throw new InvalidOperationException(why);
         var given = Given.Of(consumer, profile, revision);
         var own = given.Doors.Where(d => d.Value.Is == DoorIs.Own).Select(d => d.Key);
         return given with { Doors = given.Doors.RemoveRange(own) };
     }
 
-    /// <summary>An end: the consumer ended, the attempt forgotten and its set retired; none for an attempt not live.</summary>
-    public static Plan? End(IReadOnlyDictionary<Key, Session> live, Key key, string reason) =>
-        live.ContainsKey(key) ? new([new Step.End(reason), new Step.Keep(null), .. Retires(live, key)]) : null;
-
-    /// <summary>A prepare's reply refused late ends only a consumer the runtime has never held.</summary>
-    public static Plan? Late(IReadOnlyDictionary<Key, Session> live, Key key) => live[key].Accepted ? null : End(live, key, "its prepare's reply was refused late");
-
-    static Attrs Agent(Given given, string id, string role, Place place) =>
+    public static Attrs Agent(Given given, string id, string role, Place place) =>
         given.ConsumerAttrs("agent", id, place).With("role", role).With("profile", given.ProfileHash).With("revision", given.Revision);
 
     static bool NeverAsk(Given? given) => given?.Harness == Harness.Restricted;
@@ -196,12 +124,4 @@ static class Plans
 
     static IReadOnlyList<Scope> Offered(Services services, Session? session, ImmutableArray<string> doors, IReadOnlyList<SettingsFile> settings) =>
         session is null ? [] : Profile.Offered(services, settings, session.Place, session.Role, doors);
-
-    static Step[] Registers(IReadOnlyDictionary<Key, Session> live, Profile profile, ImmutableArray<Condition> rules) =>
-        If(!rules.IsEmpty && !live.Values.Any(s => s.Profile == profile.ProfileHash), new Step.Register(profile.ProfileHash, rules, [.. profile.Doors.Keys]));
-
-    static Step[] Retires(IReadOnlyDictionary<Key, Session> live, Key key) =>
-        If(live[key].Ruled && !live.Any(s => s.Key != key && s.Value.Profile == live[key].Profile), new Step.Retire(live[key].Profile));
-
-    static Step[] If(bool when, params Step[] steps) => when ? steps : [];
 }

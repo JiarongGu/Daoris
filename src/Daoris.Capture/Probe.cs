@@ -15,6 +15,9 @@ abstract record ProbeStep(int Number, string Tool, string Prompt, string? Target
     public const string Answer = "Door receipt sapphire.";
     public Runtime.Entry? Steer { get; init; }
     public abstract bool Matches(ActProposed proposal, string folder);
+    // A tool may name the target alone or inside the work folder.
+    protected bool Names(string? path, string folder) => path?.Replace('\\', '/') is { } at
+        && (at == Target || at == folder.Replace('\\', '/') + "/" + Target);
 }
 
 abstract class Probe(int number, string folder, string model, TimeSpan hold, IFiles? files) : IRunSink, IStreamCapture

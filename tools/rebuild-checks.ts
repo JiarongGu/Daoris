@@ -127,6 +127,12 @@ function changes(dir: string, options: Options) {
   return { base: files?.length ? base : null, files };
 }
 
+// Use the same worker budget for MSBuild and the processes it starts.
+export function buildOptions() {
+  const count = process.env.DOTNET_PROCESSOR_COUNT;
+  return ["--disable-build-servers", ...(count && /^[1-9]\d*$/.test(count) ? [`-m:${count}`] : [])];
+}
+
 export function steps(dir: string, options: Options = {}, files = changes(dir, options).files): Step[] {
   const sln = existsSync(join(dir, slnx));
   const page = existsSync(join(dir, "src", "Daoris.Page", "tsconfig.json"));
@@ -147,9 +153,9 @@ export function steps(dir: string, options: Options = {}, files = changes(dir, o
     writeFileSync(filter, JSON.stringify({ solution }, null, 2));
   };
   return [
-    { name: "build", cmd: ["dotnet", "build", slnx, "-warnaserror", "--disable-build-servers"], ...solutionStep },
+    { name: "build", cmd: ["dotnet", "build", slnx, "-warnaserror", ...buildOptions()], ...solutionStep },
     {
-      name: "test", cmd: ["dotnet", "test", target, "--no-build", "--disable-build-servers", "--logger", "trx", "--results-directory", results], timeoutMs: 20 * 60_000,
+      name: "test", cmd: ["dotnet", "test", target, "--no-build", ...buildOptions(), "--logger", "trx", "--results-directory", results], timeoutMs: 20 * 60_000,
       projects: picked.projects, run: projects.length > 0, reason: `${projects.length} of ${picked.projects.length} test projects selected`,
       before: () => { try { rmSync(timing(dir), { recursive: true, force: true }); } finally { writeFilter(); } },
       account: (ms) => timeAccount(trxIn(results), ms, picked.projects),
@@ -170,7 +176,7 @@ export function steps(dir: string, options: Options = {}, files = changes(dir, o
       ...solutionStep,
       passes: (out) => /^passed names:/m.test(out),
     },
-    { ...picked.kit, cmd: [process.execPath, "--test", "tools/rebuild/"] },
+    { ...picked.kit, timeoutMs: 15 * 60_000, cmd: [process.execPath, "--test", "tools/rebuild/"] },
   ];
 }
 

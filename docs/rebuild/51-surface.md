@@ -301,7 +301,7 @@ Take the row's last words, metadata, grouping and on-screen reading from
 to keyboard users. Daoris follows sessions across copies, so each session owns its preferences and
 its own unread position. A helper remains a session in its own right.
 
-**The watch on quiet work.** One timer in [Views](../../src/Daoris.Views/ViewService.cs), set on the window's time provider for the earliest session that would turn quiet, marks those rows changed, so an open window, a console `watch` and a session's task hear of it without a new message or a refresh. It writes nothing and starts no process. The time comes from the record, so a restarted window shows the same silence at once. The console prints the time of the last progress after the words.
+**The watch on quiet work.** [Views](../../src/Daoris.Views/ViewService.cs) sets one timer on the window's time provider for the earliest account reset or session that would turn quiet. It refreshes any due account readings and marks quiet rows changed, so an open window, a console `watch` and a session's task hear of it without a new message or a refresh. It writes nothing and starts no process. The time comes from the record, so a restarted window shows the same silence at once. The console prints the time of the last progress after the words.
 
 **Replay.** Either seat publishes keyed `window.navigation@1` facts through the same press
 dispatcher. [Views](../../src/Daoris.Views/Navigation.cs) folds them in the same watch as session facts.

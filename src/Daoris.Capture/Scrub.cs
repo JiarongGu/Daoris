@@ -57,6 +57,30 @@ abstract class Scrub(string work, string home, Func<string, bool> privateName)
         return line with { Wire = frame.ToJsonString() };
     }
 
+    // Where a value sits: its field path, its key, its owner's key, and whether it is an array item.
+    protected readonly record struct Spot(string Field, string Key = "", string Parent = "", bool Item = false);
+
+    // Drop each field the provider does not keep and rewrite each kept string. Array items keep their owner's key.
+    protected void Prune(JsonNode node, Spot at, Func<JsonObject, string, Spot, bool> keeps, Func<string, Spot, string> clean)
+    {
+        if (node is JsonObject obj)
+            foreach (var (name, child) in obj.ToArray())
+            {
+                if (!keeps(obj, name, at))
+                {
+                    NoteDropped(child, name);
+                    obj.Remove(name);
+                }
+                else if (child != null) Prune(child, new(at.Field + "." + name, name, at.Key), keeps, clean);
+            }
+        else if (node is JsonArray array)
+        {
+            foreach (var item in array.ToArray()) if (item != null) Prune(item, at with { Item = true }, keeps, clean);
+        }
+        else if (node is JsonValue value && value.TryGetValue<string>(out var text))
+            node.ReplaceWith(clean(text, at));
+    }
+
     protected void NoteDropped(JsonNode? node, string? key = null)
     {
         if (key != null)

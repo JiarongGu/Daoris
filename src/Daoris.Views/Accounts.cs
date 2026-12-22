@@ -16,15 +16,13 @@ public sealed record ProviderView(string Provider, string? HomeVariable, IReadOn
 
 /// <summary>Join transient driver reports with the window's ordered account.usage facts.
 /// The same row follows every place, including sessions without their transcript open.</summary>
-sealed class AccountRows(TimeProvider clock, Action wake) : IDisposable
+sealed class AccountRows(TimeProvider clock, Action<DateTimeOffset?> schedule)
 {
     IReadOnlyList<ProviderReading>? providers;
     readonly Dictionary<AccountScope, AccountReadings> facts = [];
     readonly Dictionary<AccountScope, string?> names = [];
-    ITimer? timer;
+    public DateTimeOffset? NextRefresh { get; private set; }
     public Row? Row { get; private set; }
-
-    public void Dispose() => timer?.Dispose();
 
     AccountReadings For(AccountScope scope) => facts.TryGetValue(scope, out var found) ? found : facts[scope] = new();
 
@@ -124,11 +122,7 @@ sealed class AccountRows(TimeProvider clock, Action wake) : IDisposable
         {
             Providers = [.. providers.Select(Project)], Acts = ["inspect", "login", "cancel", "refresh", "casting"],
         };
-        if (due is { } next)
-        {
-            timer ??= clock.CreateTimer(_ => wake(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-            timer.Change(TimeSpan.FromMilliseconds(Math.Clamp((next - now).TotalMilliseconds, 1, int.MaxValue)), Timeout.InfiniteTimeSpan);
-        }
-        else timer?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        NextRefresh = due;
+        schedule(due);
     }
 }

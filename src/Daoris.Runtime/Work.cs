@@ -24,12 +24,15 @@ public static partial class Machine
         return p.Due > now ? p.Due : now;
     }
 
+    static Step WakePending(Session s, bool closing, WindowBudget? budget) =>
+        !closing && s.Idle && s.NextInput is not null ? Between(s, [], [], budget) : Nothing;
+
     static Step Offered(Session s, Input.Offer offer, WorkTake take, bool closing, WindowBudget? budget)
     {
         if (!s.Idle || closing || !s.Waiting.IsEmpty || s.Limits.Wait is not null || s.TakenQuestion is not null || take == WorkTake.Lost)
         {
-            var wake = !closing && s.Idle && s.NextInput is not null ? Between(s, [], [], budget) : Nothing;
-            Do back = s.Limits.Wait is null && s.TakenQuestion is null ? new Do.GiveBack() : new Do.ReturnOffer(s.Listening ? s.Limits.Wait?.Next : null);
+            var wake = WakePending(s, closing, budget);
+            Do back = s.Limits.Wait is null && s.TakenQuestion is null ? new Do.GiveBack() : new Do.ReturnOffer(s.LimitWait?.Next);
             return wake with { Then = [back, .. offer.Reserved == true ? [new Do.Leave()] : Array.Empty<Do>(), .. wake.Then] };
         }
         if (take == WorkTake.Role && !s.Resident && offer.Reserved != true)

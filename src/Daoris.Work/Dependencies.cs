@@ -69,13 +69,14 @@ public sealed partial class WorkService
                 throw new Refusal($"Your role's setting does not let you hand work to {to}."
                     + (allowed.Count == 0 ? " It names no one." : $" It names: {string.Join(", ", allowed)}."), "delegates");
 
-            if (!requests.Add((target, Asked(brief, files))))
+            var request = Asked(brief, files);
+            if (!requests.Add((target, request)))
                 throw new Refusal($"This list gives {to} the same request twice. Nothing was handed out. Send it once.", "unmoved");
-            if (Unmoved(parent, workspace, role, name ?? "", Asked(brief, files)) is { } why) throw new Refusal(why, "unmoved");
+            if (Unmoved(parent, workspace, role, name ?? "", request) is { } why) throw new Refusal(why, "unmoved");
             // A repository to be made has no folder until Copies makes it and Configuration registers it, as its part is staffed.
             var part = new BoardItem(name ?? "", repository?.Folder ?? "", repository?.Line ?? "", title, brief, role, workspace, parent.Id)
                 { Part = true, Create = making, Materials = files };
-            changes.Add(repository is null ? new(Opened, id) { Body = JsonSerializer.Serialize(part, Wire) } : Opening(id, part));
+            changes.Add(Opening(id, part));
             changes.Add(new(Staffing, id) { Text = "open" });
             parts.Add(id);
         }

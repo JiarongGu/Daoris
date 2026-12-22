@@ -108,6 +108,7 @@ public sealed record Session(string Id)
     internal IEnumerable<OpenAct> PendingActs => Open.Values.Where(a => a.Child is null);
     internal bool Busy => PendingActs.Any();
     internal bool HasChildren => Open.Values.Any(a => a.Child is not null);
+    internal bool SettledFully => Ended && Open.IsEmpty;
     internal bool Idle => State == SessionState.WaitingOnPerson && !Turning && !Busy && !OpenOffers.Any();
     internal bool Parkable => Idle && Resident && NextInput is null;
     internal bool Listening => State == SessionState.WaitingOnPerson && NextInput is null;

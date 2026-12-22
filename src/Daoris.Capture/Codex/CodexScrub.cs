@@ -60,30 +60,8 @@ sealed class CodexScrub(string work, string home, Func<string, bool> scan) : Scr
         if (approval != null)
             foreach (var name in Step.ScopeFields)
                 approval[name] = approval[name] == null ? null : true;
-
-        void Filter(JsonNode node, string key, string parent)
-        {
-            if (node is JsonObject obj)
-            {
-                foreach (var (name, child) in obj.ToArray())
-                {
-                    if (obj == approval && Step.ScopeFields.Contains(name)) continue;
-                    if (!Fields.Contains(name))
-                    {
-                        NoteDropped(child, name);
-                        obj.Remove(name);
-                    }
-                    else if (child != null) Filter(child, name, key);
-                }
-            }
-            else if (node is JsonArray array)
-            {
-                foreach (var item in array.ToArray()) if (item != null) Filter(item, key, parent);
-            }
-            else if (node is JsonValue value && value.TryGetValue<string>(out var text))
-                node.ReplaceWith(Clean(text, key, parent, line.Side, method));
-        }
-        Filter(frame, "", "");
+        Prune(frame, new(""), (obj, name, _) => Fields.Contains(name) || obj == approval && Step.ScopeFields.Contains(name),
+            (text, at) => Clean(text, at.Key, at.Parent, line.Side, method));
     }
 
     string Clean(string text, string key, string parent, Side side, string? method) => key switch

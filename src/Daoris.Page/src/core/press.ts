@@ -102,20 +102,11 @@ export class Actions {
   private operations = new Map<string, Operation>();
   private invoke: Invoke;
   private started: (id: string) => void;
-  private listeners = new Set<() => void>();
-  private revision = 0;
-  constructor(invoke: Invoke, started: (id: string) => void) {
+  private paint: () => void;
+  constructor(invoke: Invoke, started: (id: string) => void, paint = () => {}) {
     this.invoke = invoke;
     this.started = started;
-  }
-  read = () => this.revision;
-  subscribe = (listener: () => void) => {
-    this.listeners.add(listener);
-    return () => { this.listeners.delete(listener); };
-  };
-  private paint() {
-    this.revision++;
-    this.listeners.forEach(listener => listener());
+    this.paint = paint;
   }
   draft(row: string) {
     let value = this.drafts.get(row);

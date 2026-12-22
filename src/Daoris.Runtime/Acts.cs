@@ -72,7 +72,7 @@ public static partial class Machine
             if (!after.Resident) return Write(s, [fact], Starting, [.. then, new Do.Admit()]);
             if (HandingBack(s)) then = [.. then, new Do.Notify()];
         }
-        if (!after.Resident && after.Open.IsEmpty && (after.Inactive || after.Listening && !after.NeedsConsumer))
+        if (after.CanRelease || !after.Resident && after.Open.IsEmpty && after.Inactive)
             then = [.. then, .. Release(after, held)];
         return Write(s, [fact], Acted(after), then);
     }

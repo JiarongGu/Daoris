@@ -362,7 +362,7 @@ public sealed partial class RuntimeService
             await life.EndCommandAsync().ConfigureAwait(false);
             using var old = life;
             var s = Table()[id];
-            var lost = !stop.IsCancellationRequested && (!s.Ended || s.Busy || s.HasChildren);
+            var lost = !stop.IsCancellationRequested && !s.SettledFully;
             Life? next = null;
             Asked[] left;
             lock (gate)
@@ -414,7 +414,7 @@ public sealed partial class RuntimeService
 
     async Task LiveAsync(string id, Life life)
     {
-        while (Table()[id] is not { Ended: true, HasChildren: false, Busy: false } || life.Agent is not null)
+        while (!Table()[id].SettledFully || life.Agent is not null)
         {
             var item = await life.Next().ConfigureAwait(false);
             try

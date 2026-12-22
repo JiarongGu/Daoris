@@ -156,7 +156,7 @@ public sealed partial class RuntimeService
         if (session.Parent is { } parent && life.Agent is null)
         {
             var (helper, stopped) = await life.PrepareAsync(p, ct => OpenHelperAsync(id, parent, p.Asked, ct, life.InHand?.Verb is Verb.Resume),
-                atLimit: session.Listening && session.Limits.Wait is not null).ConfigureAwait(false);
+                atLimit: session.LimitWait is not null).ConfigureAwait(false);
             if (stopped)
             {
                 if (helper.Agent is { } late) await late.DisposeAsync().ConfigureAwait(false);
@@ -222,13 +222,7 @@ public sealed partial class RuntimeService
     async Task<(Given? Given, Handle? Agent, string? Why)> OpenHelperAsync(string id, Parent parent, Cast? asked, CancellationToken opening, bool resume)
     {
         opening.ThrowIfCancellationRequested();
-        var lookup = AttemptAsync(parent.Session);
-        Life.Attempt? attempt;
-        while (true)
-        {
-            try { attempt = await lookup.WaitAsync(leases.Runtime, clock, opening).ConfigureAwait(false); break; }
-            catch (TimeoutException) { }
-        }
+        var attempt = await AttemptAsync(parent.Session).WaitAsync(opening).ConfigureAwait(false);
         if (attempt is null || opening.IsCancellationRequested) return (null, null, "the parent has no consumer");
         var session = Table()[id];
         async Task<Given> Choose(CancellationToken ct)

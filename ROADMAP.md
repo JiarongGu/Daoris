@@ -11,6 +11,10 @@ and a change to a program are all ordinary work.
 
 ## The order by goal
 
+**Keep one lifetime for a task's space.** [The follow-up across the project](docs/rebuild/70-scale.md)
+checks that a writer can resume in its room or checkout. A checkout alone needs a Git save
+([D55](docs/decisions/D55.md)).
+
 **Across the project, keep one account of the work.** The [whole-system
 review](docs/rebuild/69-whole.md) follows an assignment from the request
 to the desktop and checks which facts govern replies, replacements and
@@ -92,6 +96,7 @@ previous run. A new design starts from the goals, with implementation choices ma
 | 11 | [Consult earlier work](docs/rebuild/67-recall.md) | Change a card, restart, switch makers and use the current wording for a new request. Distinguish a more recent card in another workspace. | 1, 3, 4, 5, 6, 10, 11 |
 | 12 | [Answer once](docs/rebuild/68-unfinished.md) | Reopen while the writer waits for a signature. Answer once and check the printed text. Ask separately for a list of missing details. | 2, 3, 4, 6, 8 |
 | 13 | [Across the project](docs/rebuild/69-whole.md) | Reopen the tide-table task. Find the request, colleague and checked result. Quote a restart notice without losing an attempt. | 2, 4, 6, 8, 10, 11 |
+| 14 | [Shared lifetimes](docs/rebuild/70-scale.md) | Reopen while a task owns its space, continue its work and return the space. Keep a pending save visible. | 1, 4, 6, 8 |
 
 The [meeting notice](docs/rebuild/63-across.md) brings the [route change](docs/rebuild/62-correction.md) and
 [repository delivery](docs/rebuild/55-own-work.md) into the same request.

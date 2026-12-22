@@ -17,7 +17,9 @@ export function land(branch: string, o: Options): { ok: boolean; message: string
   const logFile = join(main, "local", "land", `${branch.replaceAll("/", "-")}.log`);
   const run = (cmd: string[], cwd: string, timeout = 120_000) => {
     // A fast-forward that deletes thousands of files prints a line each; the default 1 MB buffer killed git mid-checkout.
-    const r = spawnTimed(cmd[0], cmd.slice(1), { cwd, encoding: "utf8", timeout, maxBuffer: 256 * 1024 * 1024,
+    // Local ref and object queries have no program tree to supervise. Keep the tree timer for hooks, transport and checks.
+    const spawn = cmd[0] === "git" && ["rev-parse", "symbolic-ref", "merge-base", "log", "diff-tree"].includes(cmd[1]) ? spawnSync : spawnTimed;
+    const r = spawn(cmd[0], cmd.slice(1), { cwd, encoding: "utf8", timeout, maxBuffer: 256 * 1024 * 1024,
       env: { ...process.env, DAORIS_LAND_LOCK: undefined } });
     const out = ((r.stdout ?? "") + (r.stderr ?? "")).trim();
     appendFileSync(logFile, `$ ${cmd.join(" ")}\n${out.replaceAll("\0", "\n")}\n`);
@@ -47,14 +49,13 @@ export function land(branch: string, o: Options): { ok: boolean; message: string
   function matches(proof: Expected) {
     const same = (cwd: string, value: string, ...args: string[]) => {
       const result = git(cwd, ...args);
-      return result.ok && result.out === value;
+      return result.ok && result.out.replaceAll("\r\n", "\n") === value;
     };
     const base = git(main, "rev-parse", "HEAD^{tree}");
     return base.ok && base.out !== proof.tree && proof.line === "main" && branch !== "main" &&
       [proof.candidate, proof.tree, proof.head].every(id => /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(id)) &&
       same(worktree!, "refs/heads/" + branch, "symbolic-ref", "HEAD") &&
-      same(worktree!, proof.candidate, "rev-parse", "HEAD") &&
-      same(worktree!, proof.tree, "rev-parse", "HEAD^{tree}") &&
+      same(worktree!, proof.candidate + "\n" + proof.tree, "rev-parse", "HEAD", "HEAD^{tree}") &&
       same(main, "refs/heads/main", "symbolic-ref", "HEAD") &&
       same(main, proof.head, "rev-parse", "HEAD") &&
       same(main, "", "status", "--porcelain") && same(worktree!, "", "status", "--porcelain") &&

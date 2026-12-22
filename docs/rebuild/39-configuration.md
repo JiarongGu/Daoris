@@ -24,19 +24,15 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   compile to and joins the consumer to the queues its role serves. The parent opens its helpers (note 41).
   Configuration resolves [helper and summary casts](44-limits.md#which-account-runs) from the attempt's
   givens and, for a different provider, the settings. Only configuration reads the settings.
-- **Pure pieces beside it.** The settings (their shape, the merge of scopes, a profile resolved for a place and a
-  role, each key's origin), the compiler (a profile into one rule set), the charter built from the wiring and the sessions' plans
-  are functions with no bus, tested alone. A plan (`Plans`) says, from the sessions' state (the attempts live, the sets
-  registered, the queues declared), what a prepare, a release, a reply refused late and a reload's switch are to do,
-  its steps in order: the set to register or retire, the consumer to open, switch or end, the queues to join, the
-  attempt as it is then kept, and the set a step refused after the open retires once that consumer is
-  ended. An ask's plan is the session it reached, its doors, and the scopes offered or the sentence it is refused with
-  at once; the window's answer, or the kernel's word where none came, comes to the grant to write and how the kernel's
-  ask is answered or given back. `Sessions` carries a plan out on the bus and records what each step came to (a set's
-  first rule, the consumer opened, the attempt kept), deciding nothing but which queues to declare, which stays inline:
-  one loop over the queues the read found, declaring each new by its name or its kind. Rejected: the kernel's model,
-  one pure step over the whole state (`Core.Step`), since each of configuration's steps waits on a kernel verdict
-  before the next.
+- **Pure pieces beside it.** Resolving a profile, compiling a rule set, building the charter, previewing an
+  attempt and judging a request for permission can all be tested without a bus. An ask identifies the session,
+  its doors and the scopes offered, or the reason for refusal. An answer determines the grant to write and
+  how to settle the kernel's ask.
+- **One executor for a session.** [Sessions](../../src/Daoris.Configuration/Sessions.cs) opens, switches
+  and ends consumers. It joins queues, records the resulting attempt and retires the rule set after its
+  last user is gone. Each change waits for the kernel's verdict. Tests exercise those transitions on the
+  bus and observe the order of registrations and releases, including a refused queue and a late answer.
+  [Note 70](70-scale.md) explains the removal of the intermediate plan.
 - **Its files are its own.** Configuration holds a write lease and a watch on its folder under Daoris's home, through
   the Hal service (`38-hal-service.md`, section 8). It reads repository declarations and outside rules
   through separate read leases and writes only under that home.
@@ -570,8 +566,7 @@ window's answer from `config.ask@1`, and a grant's cause names the `gate.ask`.
 [RuntimeProtocol](../../src/Daoris.Runtime.Protocol/RuntimeProtocol.cs) names the runtime
 subscriptions, publications and notices used by the charter. Runtime references configuration for
 its service kinds and `Given`. Configuration tests use the Hal service on platform stand-ins.
-The nine slices completed on 2026-12-13. The resulting plans and their executors are described in
-[Its shape](#its-shape).
+The nine slices completed on 2026-12-13. [Its shape](#its-shape) describes the current implementation.
 
 ## Left out, and to whom
 How many sessions run (admission), applying what

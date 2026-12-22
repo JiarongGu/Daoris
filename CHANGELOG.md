@@ -7,6 +7,10 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- Plain work and work on a repository now keep their space through a restart using the same lease.
+  The window uses one timer for quiet sessions and account resets. Local checks pass an explicit
+  `DOTNET_PROCESSOR_COUNT` through to MSBuild.
+
 - Find sessions by task name and see the role and maker first in the sidebar.
   A writer can receive a quoted restart message without losing a retry.
   A team recognises an earlier answer even when the wording of its notice changes.

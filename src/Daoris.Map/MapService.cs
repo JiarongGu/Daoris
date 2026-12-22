@@ -28,12 +28,7 @@ public sealed partial class MapService
     readonly GitReader git;
     MapService(RecordWrites writes, ProgramEnvironment? handed) => (this.writes, git) = (writes, new(writes, handed));
 
-    public static IReadOnlyDictionary<string, Door> Doors => field ??= Declarations();
-    static IReadOnlyDictionary<string, Door> Declarations()
-    {
-        using var reader = new StreamReader(typeof(MapService).Assembly.GetManifestResourceStream("Daoris.Map.Doors.json")!);
-        return SettingsFile.Read(new(Member), reader.ReadToEnd(), Scope.Machine).Doors;
-    }
+    public static IReadOnlyDictionary<string, Door> Doors => field ??= SettingsFile.ReadDoors(typeof(MapService), new(Member));
 
     public static async Task<MapService> OpenAsync(Handle handle, TimeSpan lease, TimeProvider clock, CancellationToken until, ProgramEnvironment? handed = null)
     {

@@ -7,10 +7,9 @@ import { createRoot } from "react-dom/client";
 import { holdClock } from "../core/clock.ts";
 import { setLanguage } from "../core/translate.ts";
 import { Window } from "../places/window.tsx";
-import { states, homes, frameAddress, frames, height } from "./frames.ts";
+import { states, frameAddress, frames, height } from "./frames.ts";
 import { frame, openAccountMenu } from "./interactions.ts";
-import { held, fixture } from "./rows.ts";
-import type { Pane } from "../core/store.ts";
+import { held, openFixture } from "./rows.ts";
 
 const query = new URLSearchParams(location.search);
 const id = query.get("id");
@@ -42,46 +41,7 @@ async function draw(id: string, theme: string, lang: string) {
   setLanguage(lang);
   holdClock(held);
   configureBridge({ fallback: () => ({}) });
-  const store = fixture(id);
-  await store.open({ place: id.startsWith("settings") ? "settings" : homes.includes(id) ? "home" : "session/7" });
-  if (id === "machine" || id === "usage") store.actions.edit("monitor", { kind: id });
-  if (id.startsWith("inspect-")) {
-    const tab = id === "inspect-changed" ? "file" : id.slice(8) as Pane["tab"];
-    store.choosePane({ tab, path: ["changes", "preview", "file"].includes(tab) ? "calendar.md" : undefined });
-    store.actions.edit("session/7", { text: "Keep the greenhouse dates." });
-  }
-  if (id.startsWith("settings")) {
-    const panel = id.slice("settings-".length);
-    if (["roles", "accounts"].includes(panel)) store.actions.edit("settingsSearch", { kind: panel });
-    if (["permissions", "grants", "history"].includes(panel)) {
-      store.actions.edit("settingsSearch", { kind: "permissions", key: panel === "history" ? "history" : "" });
-      await store.editor.inspect(panel === "grants" ? "machine.grants" : "machine", undefined,
-        { permissionRole: "builder", requestKind: panel === "permissions" ? "act.publish@1" : undefined });
-    } else await store.editor.inspect(["settings-conflict", "settings-rejected"].includes(id) ? "workspaces/garden" : "machine");
-    if (id === "settings-conflict") store.editor.edit({
-      scope: "workspaces/garden", replaces: "earlier", text: '{"version":1,"defaults":{"instructions":"夏天"}}',
-    });
-  }
-  if (id === "preview" || id === "missing" || id.startsWith("codex-")) {
-    store.actions.edit("home", id.startsWith("codex-")
-      ? { role: "builder", folder: "/garden", text: "Remember the word violet. Call hand_back once with the result violet." }
-      : { role: "reviewer", folder: "/garden", text: "Check the planting calendar" });
-    await store.actions.run("home", 1, "preview");
-  }
-  if (["queued", "ask", "refused", "retry", "receipt"].includes(id))
-    store.actions.edit("session/7", { text: "Also check the dates in the greenhouse log." });
-  if (id === "refused" || id === "retry") await store.actions.run("session/7", 1, "send");
-  if (id === "task-open") {
-    const destination = { repository: "garden", folder: "/work/garden", branch: "main" };
-    store.actions.edit("home", { ...destination, task: true, role: "writer", title: "Repair the calendar", text: "Keep last year's dates." });
-    await store.tasks.requirements("home", destination).preview();
-  }
-  if (id === "task-steer") store.actions.edit("task/2", { kind: "redirect", subtree: true, tree: 18, text: "Use the dates in the log." });
-  if (id === "task-split") store.actions.edit("task/2", { kind: "split", ordered: true, parts: [
-    { title: "Frost", role: "writer", brief: "Add the first frost." },
-    { title: "Update", role: "reviewer", brief: "Check the changes.", tasks: ["4"] },
-  ] });
-  if (store.read().status?.ready && store.read().refusal) throw new Error("Could not open the fixture.");
+  const store = await openFixture(id);
   root.render(<Window store={store} />);
   await document.fonts.ready;
   await frame();

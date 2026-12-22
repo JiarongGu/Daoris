@@ -1,5 +1,6 @@
 import type { AccountView, CastVerdict, OpenReply, Permission, PermissionReceipt, PressReply, RoleCast, RolePermissions, Row, ScopeGroup, SessionSection, ResolvedSetting, WindowStatus, Words } from "../gen/views.ts";
-import { Store } from "../core/store.ts";
+import { Store, type Pane } from "../core/store.ts";
+import { homes } from "./frames.ts";
 import { sessionEdits } from "../core/press.ts";
 
 export const held = "2026-12-01T12:00:00Z";
@@ -37,7 +38,7 @@ const casts = new Map<string, CastVerdict[]>([
 ]);
 
 const fix = { before: earlier, checks: [dates], session: "7", submitted: pin };
-function row(id: string, kind: string, fields: Partial<Row> = {}): Row {
+export function row(id: string, kind: string, fields: Partial<Row> = {}): Row {
   return { id, kind, words: { key: "views." + kind }, version: 1, children: [], acts: [], at, since: at, evidence: { seq: 9 }, ...fields };
 }
 function session(session: string, brief: string, latest: string, section: SessionSection, state: string): Row {
@@ -46,6 +47,51 @@ function session(session: string, brief: string, latest: string, section: Sessio
     text: brief, latest, folder: request.folder, section, detail: { key: "views.state." + state },
     evidence: { seq: 14, request, resolved: orchard, attemptNumber: 1, profileHash: "e8c101", givenHash: "c615d7" },
   });
+}
+
+// Capture and server-rendered tests start with the same place, drafts and replies.
+export async function openFixture(id: string, frame: (paint: () => void) => void = requestAnimationFrame) {
+  const store = fixture(id, frame);
+  await store.open({ place: id.startsWith("settings") ? "settings" : homes.includes(id) ? "home" : "session/7" });
+  if (id === "machine" || id === "usage") store.actions.edit("monitor", { kind: id });
+  if (id.startsWith("inspect-")) {
+    const tab = id === "inspect-changed" ? "file" : id.slice(8) as Pane["tab"];
+    store.choosePane({ tab, path: ["changes", "preview", "file"].includes(tab) ? "calendar.md" : undefined });
+    store.actions.edit("session/7", { text: "Keep the greenhouse dates." });
+  }
+  if (id.startsWith("settings")) {
+    const panel = id.slice("settings-".length);
+    if (["roles", "accounts"].includes(panel)) store.actions.edit("settingsSearch", { kind: panel });
+    if (["permissions", "grants", "history"].includes(panel)) {
+      store.actions.edit("settingsSearch", { kind: "permissions", key: panel === "history" ? "history" : "" });
+      await store.editor.inspect(panel === "grants" ? "machine.grants" : "machine", undefined,
+        { permissionRole: "builder", requestKind: panel === "permissions" ? "act.publish@1" : undefined });
+    } else await store.editor.inspect(["settings-conflict", "settings-rejected"].includes(id) ? "workspaces/garden" : "machine");
+    if (id === "settings-conflict") store.editor.edit({
+      scope: "workspaces/garden", replaces: "earlier", text: '{"version":1,"defaults":{"instructions":"夏天"}}',
+    });
+  }
+  if (id === "preview" || id === "missing" || id.startsWith("codex-")) {
+    store.actions.edit("home", id.startsWith("codex-")
+      ? { role: "builder", folder: "/garden", text: "Remember the word violet. Call hand_back once with the result violet." }
+      : { role: "reviewer", folder: "/garden", text: "Check the planting calendar" });
+    await store.actions.run("home", 1, "preview");
+  }
+  if (["queued", "ask", "refused", "retry", "receipt"].includes(id))
+    store.actions.edit("session/7", { text: "Also check the dates in the greenhouse log." });
+  if (id === "refused" || id === "retry") await store.actions.run("session/7", 1, "send");
+  if (id === "task-open") {
+    const destination = { repository: "garden", folder: "/work/garden", branch: "main" };
+    store.actions.edit("home", { ...destination, task: true, role: "writer", title: "Repair the calendar", text: "Keep last year's dates." });
+    await store.tasks.requirements("home", destination).preview();
+  }
+  if (id === "task-steer") store.actions.edit("task/2", { kind: "redirect", subtree: true, tree: 18, text: "Use the dates in the log." });
+  if (id === "task-split") store.actions.edit("task/2", { kind: "split", ordered: true, parts: [
+    { title: "Frost", role: "writer", brief: "Add the first frost." },
+    { title: "Update", role: "reviewer", brief: "Check the changes.", tasks: ["4"] },
+  ] });
+  if (store.read().status?.ready && store.read().refusal) throw new Error("Could not open the fixture.");
+  return store;
 }
 
 export function fixture(state: string, frame: (paint: () => void) => void = requestAnimationFrame) {
@@ -357,6 +403,10 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     fill: 127, limit, waiting: [], entries: [{ n: 2, source: "brief", words: { key: "views.entry.brief" }, text: active.text!, size: 17 }],
   }), async ({ row, version, verb, payload, operationId }): Promise<PressReply> => {
     const ok = { retryable: false };
+    function update(current: Row, fields: Partial<Row>, from = current.version) {
+      store.receive({ stream: status.stream, change: { seq: ++seq, remove: [],
+        upsert: [{ ...current, ...fields, version: from + 1 }] } });
+    }
     if (row === "terminal/7") {
       const current = store.read().rows.get(row)!;
       const next = verb === "cancel" && (payload as { operation: string }).operation === current.terminal?.operation
@@ -365,8 +415,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
         ? { acts: ["input", "eof", "cancel"], state: { key: "terminal.running" }, text: "ready",
             terminal: { operation: operationId, argv: ["node"], truncated: false } } : undefined;
       if (!next) return { ...ok, refusal: { words: { key: "views.invalid" } } };
-      store.receive({ stream: status.stream, change: { seq: ++seq, remove: [],
-        upsert: [{ ...current, ...next, version: version + 1 }] } });
+      update(current, next, version);
       return ok;
     }
     if (verb === "load") return { ...ok, load: {
@@ -416,8 +465,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
       const current = store.read().rows.get(row)!;
       const bookmark = { revision: version, start: cursor ?? "opening",
         previous: cursor === "second" ? "first" : cursor === "first" ? "opening" : undefined };
-      store.receive({ stream: status.stream, change: { seq: ++seq, remove: [],
-        upsert: [{ ...current, version: current.version + 1, task: { ...current.task!, bookmark } }] } });
+      update(current, { task: { ...current.task!, bookmark } });
       // The visit reached the watch, but the first continuation and the reopened proof lost their replies.
       if (state === "task-timeline" && (cursor === "first" && ++continuations === 1 || cursor === "second" && ++proofs === 2))
         return { retryable: true, refusal: { words: { key: "views.pressTimeout" } } };

@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Daoris.Driver.Codex;
 using Daoris.Runtime;
 using Daoris.Runtime.Protocol;
 using static Daoris.Runtime.Report;
@@ -49,19 +50,10 @@ sealed record Step(int Number, string Tool, string Prompt, string? Target = null
     }
 
     bool Patch(JsonNode? changes, string folder) => changes is JsonArray and [JsonObject row]
-        && row["path"]?.ToString().Replace('\\', '/') is { } path
-        && (path == Target || path == folder.Replace('\\', '/') + "/" + Target)
-        && (row["kind"] as JsonObject)?["type"]?.ToString() == "add" && row["diff"]?.ToString().Trim() == "amber";
+        && Names(row["path"]?.ToString(), folder) && (row["kind"] as JsonObject)?["type"]?.ToString() == "add" && row["diff"]?.ToString().Trim() == "amber";
 
-    public static string PathKey(string path)
-    {
-        var key = path.Replace('\\', '/').TrimEnd('/');
-        if (key.StartsWith("//?/UNC/", StringComparison.OrdinalIgnoreCase)) return "//" + key[8..];
-        return key.StartsWith("//?/", StringComparison.Ordinal) ? key[4..] : key;
-    }
-
-    public static bool SameFolder(string actual, string expected) =>
-        StringComparer.OrdinalIgnoreCase.Equals(PathKey(actual), PathKey(expected));
+    // Capture runs on Windows alone, so compare folders as the driver does there.
+    public static bool SameFolder(string actual, string expected) => Home.SameFolder(actual, expected, windows: true);
 
     bool Shell(JsonObject? item, string folder) => item?["type"]?.ToString() == "commandExecution"
         && item["cwd"]?.ToString() is { } cwd && SameFolder(cwd, folder) && Command(item["command"]?.ToString());
@@ -100,7 +92,7 @@ sealed record Step(int Number, string Tool, string Prompt, string? Target = null
         if (output.Contains(prefix, StringComparison.OrdinalIgnoreCase))
         {
             var name = Cold.Single(s => s.Tool == "sandbox").Target!;
-            var path = PathKey(folder) + "/" + name;
+            var path = Home.PathKey(folder) + "/" + name;
             var text = output.Replace('\\', '/');
             return text.Contains($"{prefix}'{path}' is denied.", StringComparison.OrdinalIgnoreCase)
                 || text.Contains($"{prefix}'{name}' is denied.", StringComparison.OrdinalIgnoreCase)

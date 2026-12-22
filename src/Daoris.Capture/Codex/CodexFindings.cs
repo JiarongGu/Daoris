@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Daoris.Driver.Codex;
 using Daoris.Runtime;
 using FilePath = Daoris.Hal.FilePath;
 using static Daoris.Runtime.Report;
@@ -40,9 +41,9 @@ sealed class CodexFindings(bool scrubbed = false) : Findings("Codex")
         if (LaunchHome == null || (reply.Result?["thread"] as JsonObject)?["path"] is not JsonValue value
             || !value.TryGetValue<string>(out var raw)) return null;
         FilePath path;
-        try { path = FilePath.Parse(Step.PathKey(raw)); }
+        try { path = FilePath.Parse(Home.PathKey(raw)); }
         catch (ArgumentException) { return null; }
-        return path.Text.StartsWith(Step.PathKey(LaunchHome) + "/sessions/", StringComparison.OrdinalIgnoreCase)
+        return path.Text.StartsWith(Home.PathKey(LaunchHome) + "/sessions/", StringComparison.OrdinalIgnoreCase)
             && path.Name.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase) ? path : null;
     }
 

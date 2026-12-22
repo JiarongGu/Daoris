@@ -189,7 +189,8 @@ public sealed partial class RuntimeService
                 }
                 else if (step.StartsVerb(input) && !verb.Started) on(unit.Start(verb.Receipt), LostVerb);
             }
-            if (step.Parking(s) is { } idle)
+            var timers = step.Timers(s);
+            if (timers.Park is { } idle)
             {
                 park = (new(idle.Run, idle.Turn), clock.GetUtcNow() + policy.Park);
                 on(unit.Send(new Message(Park, s.Id)
@@ -197,7 +198,7 @@ public sealed partial class RuntimeService
                     About = idle.Consumer, Due = park.Value.Due, Body = JsonSerializer.Serialize(park.Value.Timer),
                 }), NoWake);
             }
-            if (step.Resetting(s) is { Limits.Wait: { } reset } waiting)
+            if (timers.Reset is { Limits.Wait: { } reset } waiting)
                 on(unit.Send(new Message(Reset, s.Id)
                 {
                     About = waiting.Consumer, Due = reset.Next,

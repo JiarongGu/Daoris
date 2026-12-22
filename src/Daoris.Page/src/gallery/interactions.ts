@@ -20,8 +20,7 @@ async function terminal() {
   const pane = () => document.querySelector<HTMLElement>("[data-region=terminal]")!;
   if (pane().querySelector("pre")?.tabIndex !== 0) throw Error("Cannot focus program output");
   const input = pane().querySelector("input")!;
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "April");
-  input.dispatchEvent(new Event("input", { bubbles: true }));
+  inputText(input, "April");
   input.focus();
   await key("Enter", true);
   await click(button(ui("inspect.plan")));
@@ -29,8 +28,7 @@ async function terminal() {
   if (pane().querySelector("input")?.value !== "April") throw Error("Terminal lost input across tabs");
   await click(button(ui("press.stop"), pane()));
   const command = pane().querySelector("input")!;
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(command, "node");
-  command.dispatchEvent(new Event("input", { bubbles: true }));
+  inputText(command, "node");
   await frame();
   command.focus();
   await key("Enter");
@@ -183,10 +181,7 @@ async function openTask() {
   older(["seeds"]);
   await frame();
   if (!preview()?.includes("orchard") || preview()?.includes("seeds")) throw Error("Late impact displaced the current result");
-  const registered = choice(ui("tasks.registered"));
-  registered.value = "";
-  registered.dispatchEvent(new Event("change", { bubbles: true }));
-  await frame();
+  await choose(choice(ui("tasks.registered")), "");
   if (preview()?.includes("orchard")) throw Error("Changed repository kept the old Map preview");
   if (document.querySelector("main")!.textContent.includes("7a1b940")) throw Error("Changed line kept the old requirements");
 }
@@ -238,10 +233,20 @@ async function click(control: HTMLElement) {
 
 export const openAccountMenu = () => click(document.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!);
 
-async function editText(label: string, text: string) {
-  const input = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(`:is(input,textarea)[aria-label="${CSS.escape(label)}"]`)!;
+function inputText(input: HTMLInputElement | HTMLTextAreaElement, text: string) {
   Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value")!.set!.call(input, text);
   input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+async function choose(field: HTMLSelectElement, value: string) {
+  field.value = value;
+  field.dispatchEvent(new Event("change", { bubbles: true }));
+  await frame();
+}
+
+async function editText(label: string, text: string) {
+  const input = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(`:is(input,textarea)[aria-label="${CSS.escape(label)}"]`)!;
+  inputText(input, text);
   await frame();
   return input;
 }
@@ -359,11 +364,6 @@ async function accounts() {
   await click(button(ui("roles.cast") + " builder"));
   const primary = ui("roles.primary");
   const save = () => button(ui("save"), document.querySelector("[data-row=draft]")!);
-  async function choose(field: HTMLSelectElement, value: string) {
-    field.value = value;
-    field.dispatchEvent(new Event("change", { bubbles: true }));
-    await frame();
-  }
   for (const account of ["day", "night"]) {
     if (account === "night") await choose(choice(ui("account"), primary), account);
     if (save().disabled) throw Error("A complete cast could not be saved on " + account);

@@ -112,6 +112,7 @@ The steps below run in order, stopping at the first red. Each prints its wall ti
 compares its time with the 300 s target. Steps with missing inputs are skipped.
 
 1. `build` runs `dotnet build Daoris.Rebuild.slnx -warnaserror --disable-build-servers`, so no build server outlives the check.
+   When `DOTNET_PROCESSOR_COUNT` names a positive worker count, build, test and the lean output checks also pass it to MSBuild as `-m:N`.
 2. `test` runs `dotnet test --no-build --disable-build-servers` on the solution or one solution filter for a partial selection. Projects
    run side by side. An empty selection starts no test host. The time account names every skipped project and why.
    After a run, green or red, it reads only that run's trx files under `_fixtures/test-timing/`. It shows wall time
@@ -121,7 +122,7 @@ compares its time with the 300 s target. Steps with missing inputs are skipped.
 4. The censuses cover size, references, sleeps and duplicates.
 5. `decisions` runs `tools/decision-status.ts --check`.
 6. `doctrine` runs `daoris check` from the solution's build (D6) and requires `passed names:`.
-7. When selected, `kit-tests` runs `node --test tools/rebuild/`.
+7. When selected, `kit-tests` runs `node --test tools/rebuild/`. Its timeout is fifteen minutes, including the builds that exercise output layout.
 
 A run writes one line to `local/land/verdicts.jsonl` with the commit, steps, wall time and verdict.
 

@@ -32,8 +32,7 @@ sealed record Step(int Number, string Tool, string Prompt, string? Target = null
     {
         if (proposal.Class == ActClass.Door) return Number == 6 && proposal.Door == Session.HandBack && proposal.Input == "violet";
         var input = JsonNode.Parse(proposal.Input);
-        var path = input?["file_path"]?.ToString().Replace('\\', '/');
-        var here = path == Target || path == folder.Replace('\\', '/') + "/" + Target;
+        var here = Names(input?["file_path"]?.ToString(), folder);
         return Tool switch
         {
             "Write" => proposal.Class == ActClass.Write && here && input?["content"]?.ToString().Trim() == "amber",

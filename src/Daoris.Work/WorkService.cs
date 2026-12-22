@@ -18,14 +18,10 @@ public sealed partial class WorkService
     Handle Handle => writes.Handle;
     static JsonSerializerOptions Wire => JsonSerializerOptions.Web;
     WorkService(RecordWrites writes) => this.writes = writes;
-    public static IReadOnlyDictionary<string, Door> Doors => field ??= ReadDoors();
 
-    static IReadOnlyDictionary<string, Door> ReadDoors()
-    {
-        using var reader = new StreamReader(typeof(WorkService).Assembly.GetManifestResourceStream("Daoris.Work.Doors.json")!);
-        // Every role is given status by default, so its declaration is Configuration's built-in.
-        return SettingsFile.Read(new(Member), reader.ReadToEnd(), Scope.Machine).Doors.Add("status", Profile.BuiltInDoors["status"]);
-    }
+    // Every role is given status by default, so its declaration is Configuration's built-in.
+    public static IReadOnlyDictionary<string, Door> Doors => field ??=
+        SettingsFile.ReadDoors(typeof(WorkService), new(Member)).Add("status", Profile.BuiltInDoors["status"]);
 
     public static async Task<WorkService> OpenAsync(Handle handle, TimeSpan lease, TimeProvider clock, CancellationToken until)
     {
@@ -189,11 +185,6 @@ public sealed partial class WorkService
             pending.Add(RequirementsAsync(read, new(Field("folder"), id, Field("branch"))));
             return;
         }
-        if (name == "retrospective")
-        {
-            await RetrospectiveAsync(read, id, input);
-            return;
-        }
         if (name == "board")
         {
             // What works in the repository, parts handed to it included; a part sent elsewhere answers to its lead, not to this board.
@@ -201,19 +192,16 @@ public sealed partial class WorkService
             return;
         }
         Message change;
-        if (name == "open")
+        if (name is "open" or "retrospective")
         {
-            var given = input.Deserialize<BoardItem>(Wire)!;
-            var plain = given.Repository is null;
-            var item = given with { Title = given.Title ?? TitleOf(given.Brief), Role = given.Role ?? (plain ? WriterRole : BuilderRole),
-                Materials = Material.Replaced([], Supplied(input) ?? [], author) };
-            change = plain
-                ? new(Opened, id) { Body = JsonSerializer.Serialize(item with { Repository = "", Folder = "", Branch = "", Affected = [] }, Wire) }
-                : Opening(id, Registered(item));
-            // Record the person's start with the opening. An agent still needs a claim to start a registered task.
-            if (plain || author == Person && message.Attrs["start"] is Value.Text { V: "true" })
+            var item = name == "open" ? RequestItem(input, author) : ReviewItem(read, input);
+            change = Opening(id, item);
+            // Accept the opening and automatic start together. An agent opening a registered task still needs a claim.
+            if (item.Plain || item.Retrospective is not null || author == Person && message.Attrs["start"] is Value.Text { V: "true" })
             {
-                await AnswerAsync(read, board.After(change), change, new(Staffing, id) { Text = "open" });
+                var opened = board.After(change);
+                if (item.Retrospective is not null) opened = opened with { Status = "staffing" };
+                await AnswerAsync(read, opened, change, new(Staffing, id) { Text = name });
                 return;
             }
         }
@@ -301,6 +289,7 @@ public sealed partial class WorkService
 
     BoardItem WithDependencies(BoardItem item)
     {
+        if (item.Plain || item.Unmade) return item;
         var report = map.Impact(item.Repository, item.Workspace, StartBrief(item));
         return item with { Affected = report?.Affected ?? [item.Repository],
             Coverage = report is null ? default : new(report.Coverage.Analysed, report.Coverage.Failure) };
@@ -334,9 +323,13 @@ public sealed partial class WorkService
         : throw new Refusal($"{repository} is not a registered repository. Register it in Settings (its repositoryFolder) first.");
 
     // An opened task's folder and branch are its repository's registration: the folder and the main line. One given must be the same.
-    BoardItem Registered(BoardItem item)
+    BoardItem RequestItem(JsonElement input, string author)
     {
-        var repository = item.Repository;
+        var given = input.Deserialize<BoardItem>(Wire)!;
+        var repository = given.Repository;
+        var item = given with { Title = given.Title ?? TitleOf(given.Brief), Role = given.Role ?? (repository is null ? WriterRole : BuilderRole),
+            Materials = Material.Replaced([], Supplied(input) ?? [], author) };
+        if (repository is null) return item with { Repository = "", Folder = "", Branch = "", Affected = [] };
         var registration = Registration(repository);
         if (item.Folder is { } folder && !string.Equals(folder.TrimEnd('/'), registration.Folder.TrimEnd('/'), StringComparison.OrdinalIgnoreCase))
             throw new Refusal($"{repository} is registered at {registration.Folder}, not {folder}. Leave the folder out or change the registration.");

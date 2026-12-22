@@ -191,6 +191,13 @@ public sealed partial record SettingsFile(Scope Scope, bool Grants, Block Defaul
     ImmutableSortedDictionary<string, ImmutableArray<Account>> Accounts)
 {
     public string Name => Scope.File(Grants);
+
+    /// <summary>Read a service's own embedded declarations with the same reader as a person's settings.</summary>
+    public static ImmutableSortedDictionary<string, Door> ReadDoors(Type owner, Services services, string file = "Doors.json")
+    {
+        using var reader = new StreamReader(owner.Assembly.GetManifestResourceStream(owner, file)!);
+        return Read(services, reader.ReadToEnd(), Scope.Machine).Doors;
+    }
     public GeneralSettings General { get; init; } = new();
     internal IAccountCatalog? Catalog { get; init; }
 

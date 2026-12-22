@@ -149,7 +149,7 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
 /// <summary>An attempt prepared: its role and place, which a reload resolves it from again; its consumer's attributes, which name its profile; whether that
 /// profile's set holds a rule, so is registered while a live session carries it; what it is given, as its reply carries it; and whether a reply of it was
 /// accepted for this consumer, including on an earlier attempt, after which it is the runtime's to release.</summary>
-sealed record Session(string Role, Place Place, Attrs Attrs, bool Ruled, Given Given, Account? Selected)
+sealed record Session(string Role, Place Place, Attrs Attrs, Given Given, Account? Selected)
 {
     public bool Accepted { get; set; }
     public ImmutableArray<string> Joined { get; } = [.. Given.Queues.Keys];
@@ -173,9 +173,9 @@ sealed record Session(string Role, Place Place, Attrs Attrs, bool Ruled, Given G
 }
 
 /// <summary>The sessions configuration prepares (note 39), each by its session's id and attempt: a consumer can stay across a move, with the
-/// session's attributes, judged by its profile's rule set while a live session carries the profile. A prepare, a release, a reply refused late and a reload's
-/// switch are each a plan (<see cref="Plans"/>), carried out here step by step on the bus and recorded as each step comes to; what an ask reached is found
-/// the same way. The queues the settings declare are declared as they are read. Its requests, the asks and the reloads come one at a time, as configuration
+/// session's attributes, judged by its profile's rule set while a live session carries the profile. Register before the first open or switch,
+/// retire after the last consumer leaves. A refused join ends the new consumer and undoes only its own registration.
+/// The queues the settings declare are declared as they are read. Its requests, the asks and the reloads come one at a time, as configuration
 /// reads them. <paramref name="lease"/> is how long a take of a queue holds unrenewed.</summary>
 sealed class Sessions(Handle handle, TimeSpan lease)
 {
@@ -215,22 +215,26 @@ sealed class Sessions(Handle handle, TimeSpan lease)
         }
     }
 
-    /// <summary>A prepare, its plan carried out, then answered with what the attempt is given; a step that fails (a resolution, a queue whose declaration the
-    /// kernel refused, or a verb the kernel refuses) is answered refused with its sentence. A reply the kernel refuses late is carried out as its own plan.
-    /// </summary>
+    /// <summary>A resend keeps its attempt. Only an unaccepted opening is undone when its reply arrives late.</summary>
     public async Task PrepareAsync(Read read, IReadOnlyList<SettingsFile> settings, string revision)
     {
         var m = read.Message.Message;
         Key key;
         Session session;
         var reuse = m.Attrs["reuse"] is Value.Number id ? (long?)id.V : null;
-        var helper = reuse is not null && Text(m, "kind") == "helper";
         try
         {
             key = Attempt(m) ?? throw new ArgumentException("it lacks its session or its attempt");
-            var plan = Plans.Prepare(live, queues, key, Where(m), m.Subject, settings, revision, ConfigurationService.RequestedCast(m), Except(m),
-                reuse, helper, Text(m, "selection") == "automatic", AccountLoad.Read(m.Body));
-            session = (await CarryAsync(key, plan, reuse, helper).ConfigureAwait(false))!;
+            var (role, place) = Where(m);
+            var except = Except(m);
+            var load = AccountLoad.Read(m.Body);
+            if (!live.TryGetValue(key, out session!))
+            {
+                var profile = Profile.Resolve(settings, place, role, ConfigurationService.RequestedCast(m), except,
+                    Text(m, "selection") == "automatic", load);
+                session = await OpenAsync(key, m, role, place, profile, revision, reuse).ConfigureAwait(false);
+            }
+            else if (reuse is not null && Text(m, "kind") != "helper") live.Remove((key.Session, key.Attempt - 1));
         }
         catch (Exception e)
         {
@@ -239,14 +243,14 @@ sealed class Sessions(Handle handle, TimeSpan lease)
         }
         var reply = new Message(ConfigurationService.Prepared, m.Subject) { Body = session.Given.ToBody() };
         if ((await handle.Acknowledge(read.Receipt, reply).ConfigureAwait(false)).Verdict == Verdict.Admitted || reuse is not null) session.Accepted = true;
-        else if (Plans.Late(live, key) is { } late) await CarryAsync(key, late).ConfigureAwait(false);
+        else if (!session.Accepted) await EndAsync(key, session, "its prepare's reply was refused late").ConfigureAwait(false);
     }
 
-    /// <summary>A release, its plan carried out: answered released, or refused with its sentence, one naming no attempt prepared among them.</summary>
+    /// <summary>End the consumer before forgetting its attempt. A refused end leaves it live for a retry.</summary>
     public async Task ReleaseAsync(Read read)
     {
         var m = read.Message.Message;
-        if (Attempt(m) is not { } key || Plans.End(live, key, "released") is not { } plan)
+        if (Attempt(m) is not { } key || !live.TryGetValue(key, out var session))
         {
             await handle.Acknowledge(read.Receipt, ConfigurationService.Refusal(m, "it names no attempt that is prepared")).ConfigureAwait(false);
             return;
@@ -254,7 +258,7 @@ sealed class Sessions(Handle handle, TimeSpan lease)
         Message answer;
         try
         {
-            await CarryAsync(key, plan).ConfigureAwait(false);
+            await EndAsync(key, session, "released").ConfigureAwait(false);
             answer = new Message(ConfigurationService.Released, m.Subject);
         }
         catch (Exception e)
@@ -272,8 +276,16 @@ sealed class Sessions(Handle handle, TimeSpan lease)
         foreach (var key in live.Keys.ToList())
             try
             {
-                if (Plans.Switch(live, key, settings, revision) is { } plan) await CarryAsync(key, plan).ConfigureAwait(false);
-                else live[key].SwitchError = null;
+                var was = live[key];
+                if (was.Given.Revision == revision) { was.SwitchError = null; continue; }
+                var profile = Profile.Reload(settings, was);
+                var given = Plans.ForRun(was.Consumer, profile, revision);
+                var attrs = given.Delegating(was.Attrs.With("profile", given.ProfileHash).With("revision", revision));
+                var next = was.WithRules(profile) with { Attrs = attrs, Given = given };
+                await RegisterFirstAsync(profile).ConfigureAwait(false);
+                await SwitchAsync(key, next).ConfigureAwait(false);
+                live[key] = next;
+                await RetireUnusedAsync(was.Profile).ConfigureAwait(false);
             }
             catch (Exception e)
             {
@@ -293,58 +305,81 @@ sealed class Sessions(Handle handle, TimeSpan lease)
 
     public bool InForce(Asking asked) => live.Values.Any(s => s.Consumer == asked.Session!.Consumer && asked.Matches(s.Doors, Cell.Allow));
 
-    /// <summary>A plan's steps carried out in its order on the attempt's consumer, the one its open makes or the live session's, each recorded as it comes to: a
-    /// set by the id the kernel gave its first rule, the consumer by its id, the attempt as kept. A step refused throws its sentence; one after an open first
-    /// ends that consumer and retires the plan's undo. The attempt as kept.</summary>
-    async Task<Session?> CarryAsync(Key key, Plan plan, long? reuse = null, bool helper = false)
+    async Task<Session> OpenAsync(Key key, Message request, string role, Place place, Profile profile, string revision, long? reuse)
     {
-        var kept = live.GetValueOrDefault(key);
-        var (consumer, opened) = (kept?.Consumer ?? reuse, (long?)null);
-        try
+        var given = Plans.ForRun(reuse, profile, revision);
+        if (reuse is not null && Text(request, "kind") == "helper")
         {
-            foreach (var step in plan.Steps)
-                switch (step)
-                {
-                    case Step.Register r:
-                        sets[r.Profile] = (await Register(Origin(r.Profile), r.Rules).ConfigureAwait(false), r.Doors);
-                        break;
-                    case Step.Open o:
-                        var open = ConfigurationService.OpenConsumer(o.Subject, o.Attrs);
-                        consumer = opened = (await handle.SendAdmittedAsync(open).ConfigureAwait(false)).Made;
-                        break;
-                    case Step.Switch s:
-                        await handle.SendAdmittedAsync(new Message(Kinds.ConsumerAttrs, key.Session) { Body = $$"""{"consumer":{{consumer}},"attrs":{{s.Attrs.ToJson()}}}""" })
-                            .ConfigureAwait(false);
-                        break;
-                    case Step.Join j:
-                        if (j.Refused is { } why) throw new InvalidOperationException(why);
-                        await handle.SendAdmittedAsync(new Message(j.Leave ? Kinds.GroupLeave : Kinds.GroupJoin, Group(j.Queue))
-                            { Body = JsonSerializer.Serialize(new { group = Group(j.Queue), consumer }) })
-                            .ConfigureAwait(false);
-                        break;
-                    case Step.End e:
-                        await ConfigurationService.EndConsumerAsync(handle, consumer!.Value, key.Session, e.Reason).ConfigureAwait(false);
-                        break;
-                    case Step.Keep k:
-                        kept = k.Session is null ? null : k.Session with { Given = k.Session.Given with { Consumer = consumer } };
-                        if (helper) break;
-                        if (reuse is not null) live.Remove((key.Session, key.Attempt - 1));
-                        if (kept is null) live.Remove(key);
-                        else live[key] = kept;
-                        break;
-                    case Step.Retire r:
-                        await Retire(r.Profile).ConfigureAwait(false);
-                        break;
-                }
+            var child = given.ConsumerAttrs("helper", key.Session, place).With("role", role);
+            var helper = new Session(role, place, child, given, profile.Selected);
+            await SwitchAsync(key, helper).ConfigureAwait(false);
+            return helper;
         }
-        catch (Exception) when (opened is { } id)
+
+        var attrs = Plans.Agent(given, key.Session, role, place);
+        var session = new Session(role, place, attrs, given, profile.Selected).WithRules(profile);
+        if (reuse is not null)
         {
-            await ConfigurationService.EndConsumerAsync(handle, id, key.Session, "a queue its role serves was refused").ConfigureAwait(false);
-            if (plan.Undo is { } undo) await Retire(undo).ConfigureAwait(false);
-            throw;
+            Key prior = (key.Session, key.Attempt - 1);
+            if (!live.TryGetValue(prior, out var previous) || previous.Consumer != reuse
+                || (previous.Role, previous.Place) != (role, place) || previous.Profile != session.Profile)
+                throw new InvalidOperationException("the previous attempt does not hold this consumer and profile");
+            await JoinAsync(session, previous.Joined).ConfigureAwait(false);
+            await SwitchAsync(key, session).ConfigureAwait(false);
+            live.Remove(prior);
         }
-        return kept;
+        else
+        {
+            var registered = await RegisterFirstAsync(profile).ConfigureAwait(false);
+            var open = ConfigurationService.OpenConsumer(request.Subject, attrs);
+            var id = (await handle.SendAdmittedAsync(open).ConfigureAwait(false)).Made!.Value;
+            session = session with { Given = given with { Consumer = id } };
+            try { await JoinAsync(session, []).ConfigureAwait(false); }
+            catch
+            {
+                await ConfigurationService.EndConsumerAsync(handle, id, key.Session, "a queue its role serves was refused").ConfigureAwait(false);
+                if (registered) await Retire(session.Profile).ConfigureAwait(false);
+                throw;
+            }
+        }
+        return live[key] = session;
     }
+
+    async Task JoinAsync(Session session, ImmutableArray<string> joined)
+    {
+        Task Change(string kind, string group) => handle.SendAdmittedAsync(new Message(kind, group)
+            { Body = JsonSerializer.Serialize(new { group, consumer = session.Consumer }) });
+        foreach (var queue in session.Joined.Except(joined))
+        {
+            if (queues.GetValueOrDefault(queue).Refused is { } why) throw new InvalidOperationException(why);
+            await Change(Kinds.GroupJoin, Group(queue)).ConfigureAwait(false);
+        }
+        foreach (var queue in joined.Except(session.Joined))
+            await Change(Kinds.GroupLeave, Group(queue)).ConfigureAwait(false);
+    }
+
+    Task SwitchAsync(Key key, Session session) => handle.SendAdmittedAsync(new Message(Kinds.ConsumerAttrs, key.Session)
+        { Body = $$"""{"consumer":{{session.Consumer}},"attrs":{{session.Attrs.ToJson()}}}""" });
+
+    async Task EndAsync(Key key, Session session, string reason)
+    {
+        await ConfigurationService.EndConsumerAsync(handle, session.Consumer, key.Session, reason).ConfigureAwait(false);
+        live.Remove(key);
+        await RetireUnusedAsync(session.Profile).ConfigureAwait(false);
+    }
+
+    async Task<bool> RegisterFirstAsync(Profile profile)
+    {
+        var hash = profile.ProfileHash;
+        if (live.Values.Any(s => s.Profile == hash)) return false;
+        var rules = Compiler.Compile(profile);
+        if (rules.IsEmpty) return false;
+        sets[hash] = (await Register(Origin(hash), rules).ConfigureAwait(false), [.. profile.Doors.Keys]);
+        return true;
+    }
+
+    Task RetireUnusedAsync(string hash) =>
+        sets.ContainsKey(hash) && !live.Values.Any(s => s.Profile == hash) ? Retire(hash) : Task.CompletedTask;
 
     public Task RegisterStandingAsync() => Register("standing", [
         new(0, Effect.Allow, new("*", [new("consumer.kind", Op.Eq, Value.Of("helper"))])),

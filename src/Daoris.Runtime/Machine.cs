@@ -15,13 +15,14 @@ public static partial class Machine
         internal bool StartsWork => Then.Any(a => a is Do.Turn { Input.Kind: Entry.Question });
         internal Do? VerbAnswer => Then.FirstOrDefault(a => a is Do.Answer or Do.Refuse);
         internal bool StartsVerb(object? input) => input is Verb && VerbAnswer is null;
-        internal Session? Parking(Session s) => !s.Parkable && After(s) is { Parkable: true } idle ? idle : null;
-
-        internal Session? Resetting(Session s)
+        // Park and reset are scheduled from the same projected state, before the unit commits.
+        internal (Session? Park, Session? Reset) Timers(Session before)
         {
-            if (Written.Any(f => f is SessionFact.Waiting)) return After(s);
-            if (s.Limits.Wait is not null && s.Listening && Written.Any(f => f is SessionFact.Opened)) return After(s);
-            return null;
+            if (Written.IsEmpty) return default;
+            var after = After(before);
+            var reset = after.Limits.Wait is not null && Written.Any(f => f is SessionFact.Waiting
+                || f is SessionFact.Opened && before.LimitWait is not null);
+            return (!before.Parkable && after.Parkable ? after : null, reset ? after : null);
         }
 
         internal Session After(Session s) => Written.Aggregate(s, (at, fact) => Session.Fold(at, fact));
@@ -42,7 +43,12 @@ public static partial class Machine
     {
         var decision = input as Input.LimitDecided;
         input = decision?.Cause ?? input;
-        if (s is null) return Decide(s, held, input, midTurn, attached, budget);
+        if (s is null) return input switch
+        {
+            SessionFact.Requested start => new([start], []),
+            Verb => Refused("it names no session of the runtime's"),
+            _ => Nothing,
+        };
         if (input is Input.Settled proof)
             return FinishTake(s, take, Settlement(s, held, proof, budget));
         var step = Plan(s, held, input, midTurn && !closing, attached, budget, closing, take, decision);
@@ -67,20 +73,20 @@ public static partial class Machine
     static Step Plan(Session s, Verb? held, object input, bool midTurn, bool attached, WindowBudget? budget, bool closing, WorkTake take,
         Input.LimitDecided? decision)
     {
-        if (input is Input.Offer offer) return Offered(s, offer, take, closing, budget);
-        if (closing && input is Input.Park or Input.Wake) return Nothing;
-        if (input is Input.Wake) return s.Idle && s.NextInput is not null ? Between(s, [], [], budget) : Nothing;
-        if (input is Input.Reset reset)
-        {
-            if (s.ReadyWait is not { } wait || reset.Text != "continue" || (reset.Run, reset.Turn) != (s.Run, s.Turn)) return Nothing;
-            return wait.OnReset is { } move ? Move(s, move, [], [], reset: true) : Wake(s, Entry.Reset, reset.Text, budget);
-        }
+        var withdrawn = s.TakenQuestion is not null && take == WorkTake.None;
         if (s.TakenQuestion is not null && take is WorkTake.Lost or WorkTake.None && input is Input.Admission or Input.FromRun { What: SessionFact.RunOpened })
             input = new Input.Withdrawn();
-        if (input is Input.FromRun r)
+        if (input is Input.Prepared prepared)
         {
-            if (r.Run != s.LogicalRun) return Nothing;
-            if (s.Resident && r.What is SessionFact.SteerReceipt receipt)
+            var step = Prepared(s, held, prepared);
+            return withdrawn && s.LimitWait is not null
+                ? AfterWithdrawal(s, step with { Written = step.Written.Add(LostQuestion(s)) }) : step;
+        }
+
+        if (input is Input.FromRun report)
+        {
+            if (report.Run != s.LogicalRun) return Nothing;
+            if (s.Resident && report.What is SessionFact.SteerReceipt receipt)
             {
                 if (!s.Offers.TryGetValue(receipt.Entry, out var sent))
                 {
@@ -91,59 +97,52 @@ public static partial class Machine
                 // Settlement alone can start more work or hand back during close.
                 if (closing) return new([receipt], []);
             }
-            if (r.What is Report.RunEnded && s.Turning && s.TakenQuestion is not null && take == WorkTake.None && !s.Summarising)
-                return new([], [new Do.Close()]);
         }
-        if (input is Input.Withdrawn lost) return Withdrawn(s, held, lost, take, budget, closing);
-        if (!s.Summarising && input is Input.FromRun { What: SessionFact.TurnEnded ended } report)
-            input = report with { What = MarkInterrupt(ended, held, s.TakenQuestion is not null && take == WorkTake.None) };
-        var decided = Decide(s, held, input, midTurn, attached, budget, decision);
-        if (input is Input.Prepared && s.Limits.Wait is not null && s.Listening && s.TakenQuestion is not null && take == WorkTake.None)
-            return AfterWithdrawal(s, decided with { Written = decided.Written.Add(LostQuestion(s)) });
-        return decided;
+        return input switch
+        {
+            Input.Offer offer => Offered(s, offer, take, closing, budget),
+            Input.Withdrawn lost => Withdrawn(s, held, lost, take, budget, closing),
+            Input.Wake => WakePending(s, closing, budget),
+            Input.Park p => !closing && p.Matches(s) ? new([], [new Do.Close()]) : Nothing,
+            Input.Reset reset when s.ReadyWait is { } wait && reset.Text == "continue" && (reset.Run, reset.Turn) == (s.Run, s.Turn) =>
+                wait.OnReset is { } move ? Move(s, move, [], [], reset: true) : Wake(s, Entry.Reset, reset.Text, budget),
+            Input.Reset => Nothing,
+            Input.Unprepared u => held is Verb.Resume ? Refused($"it is not prepared: {u.Why}")
+                : s.Limits.Moving is { } handed && (handed.ByPerson || handed.ByAgent) ? GoBack(s, handed, u.Why) : Fail(s, held, $"it is not prepared: {u.Why}"),
+            Verb verb => Asked(s, verb, midTurn, attached, decision?.Choice),
+            Input.FromRun { What: Report.RunEnded } when withdrawn && s.Turning && !s.Summarising => new([], [new Do.Close()]),
+            _ when Summary(s, held, input, budget) is { } summary => summary,
+            Input.Published p => Published(s, held, p).Following(p.Answer.Seq),
+            Input.Routed r => s.Inactive || !s.Questions.ContainsKey(r.Question) ? Nothing
+                : new([new SessionFact.QuestionSent(s.Id, r.Question, r.Request.Key!) { Re = r.Question }], [new Do.Send(r)]),
+            Input.Reply r => s.Ended || !s.Questions.ContainsKey(r.Question) ? Nothing :
+                Then(s, held, new SessionFact.Answered(s.Id, r.Question, r.End,
+                    Next(s, Entry.Answer, FormattableString.Invariant($"Answer to {r.Question}\n{r.Text}"))) { Re = r.Question }, attached),
+            Input.Returned r => Returned(s, held, r, attached),
+            Input.ParentEnded => Fail(s, held, ParentFailure(s.Parent!)),
+            _ when s.State == Failed => Nothing,
+            Input.Failed f => Fail(s, held, f.Why),
+            Input.FromRun { What: Input.Failed f } => Fail(s, held, f.Why),
+            Input.Retry r => InBackoff(s) && (s.Attempt, s.Run) == (r.Attempt, r.Run)
+                ? ContinueIfNeeded(s, s.NeedsContinuation, new([], [new Do.Admit()])) : Nothing,
+            Input.Admission a when a.Attempt != s.Attempt || s.State is not (Starting or Queued) => Nothing,
+            Input.Admission { Given: false } => Moved(s, Queued),
+            Input.Admission => Between(s, [], [], budget, admitted: true),
+            Input.FromRun { What: Report.RunEnded } => new([], [new Do.Close(Unexpected:
+                !s.Inactive && held is not (Verb.Interrupt or Verb.Stop) && !(s.Resident && s.Limits.Moving is not null)
+                && !(s.State == WaitingOnPerson && s.Limits.Current is not null))]),
+            Input.FromRun { What: SessionFact.TurnEnded } when !s.Turning => Nothing,
+            Input.FromRun { What: not SessionFact.RunOpened } when !s.Resident && s.State == Starting => Fail(s, held, "its run's first report was not Ready"),
+            Input.FromRun { What: Input.Overdue o } => InterruptEnded(s, held, o.Ended),
+            Input.FromRun { What: Report.Text t } => Then(s, held,
+                new SessionFact.Entered(s.Id, Next(s, s.Summarising ? Entry.Summary : Entry.Said, t.Said) with { Tokens = t.Tokens })),
+            Input.FromRun { What: Report.Thought t } => Then(s, held, new SessionFact.Entered(s.Id, Next(s, Entry.Thought, t.Content) with { Tokens = t.Tokens })),
+            Input.FromRun { What: Report.ActDone d } => Completed(s, held, d),
+            Input.FromRun { What: SessionFact fact } => Then(s, held,
+                fact is SessionFact.TurnEnded end && !s.Summarising ? MarkInterrupt(end, held, withdrawn) : fact, budget: budget, decision: decision),
+            _ => throw new ArgumentException($"{input} is no input the machine reads", nameof(input)),
+        };
     }
-
-    static Step Decide(Session? s, Verb? held, object input, bool midTurn, bool attached, WindowBudget? budget, Input.LimitDecided? decision = null) => (s, input) switch
-    {
-        (null, SessionFact.Requested start) => new([start], []),
-        ({ } at, Input.Prepared p) => Prepared(at, held, p),
-        ({ } at, Input.Unprepared u) => held is Verb.Resume ? Refused($"it is not prepared: {u.Why}")
-            : at.Limits.Moving is { } handed && (handed.ByPerson || handed.ByAgent) ? GoBack(at, handed, u.Why) : Fail(at, held, $"it is not prepared: {u.Why}"),
-        (null, _) => input is Verb ? Refused("it names no session of the runtime's") : Nothing,
-        ({ } at, Verb verb) => Asked(at, verb, midTurn, attached, decision?.Choice),
-        ({ } at, Input.Park p) => p.Matches(at)
-            ? new([], [new Do.Close()]) : Nothing,
-        ({ } at, _) when Summary(at, held, input, budget) is { } step => step,
-        ({ } at, Input.Published p) => Published(at, held, p).Following(p.Answer.Seq),
-        ({ } at, Input.Routed r) => at.Inactive || !at.Questions.ContainsKey(r.Question) ? Nothing
-            : new([new SessionFact.QuestionSent(at.Id, r.Question, r.Request.Key!) { Re = r.Question }], [new Do.Send(r)]),
-        ({ } at, Input.Reply r) => at.Ended || !at.Questions.ContainsKey(r.Question) ? Nothing :
-            Then(at, held, new SessionFact.Answered(at.Id, r.Question, r.End,
-                Next(at, Entry.Answer, FormattableString.Invariant($"Answer to {r.Question}\n{r.Text}"))) { Re = r.Question }, attached),
-        ({ } at, Input.Returned r) => Returned(at, held, r, attached),
-        ({ } at, Input.ParentEnded) => Fail(at, held, ParentFailure(at.Parent!)),
-        ({ State: Failed }, _) => Nothing,
-        ({ } at, Input.Failed f) => Fail(at, held, f.Why),
-        ({ } at, Input.Retry r) => InBackoff(at) && (at.Attempt, at.Run) == (r.Attempt, r.Run)
-            ? ContinueIfNeeded(at, at.NeedsContinuation, new([], [new Do.Admit()]))
-            : Nothing,
-        ({ } at, Input.Admission a) when a.Attempt != at.Attempt || at.State is not (Starting or Queued) => Nothing,
-        ({ } at, Input.Admission { Given: false }) => Moved(at, Queued),
-        ({ } at, Input.Admission) => Between(at, [], [], budget, admitted: true),
-        ({ } at, Input.FromRun { What: Report.RunEnded }) => new([], [new Do.Close(Unexpected:
-            !at.Inactive && held is not (Verb.Interrupt or Verb.Stop) && !(at.Resident && at.Limits.Moving is not null)
-            && !(at.State == WaitingOnPerson && at.Limits.Current is not null))]),
-        ({ } at, Input.FromRun { What: Input.Failed f }) => Fail(at, held, f.Why),
-        ({ Turning: false }, Input.FromRun { What: SessionFact.TurnEnded }) => Nothing,
-        ({ Resident: false, State: Starting } at, Input.FromRun { What: not SessionFact.RunOpened }) => Fail(at, held, "its run's first report was not Ready"),
-        ({ } at, Input.FromRun { What: Input.Overdue o }) => InterruptEnded(at, held, o.Ended),
-        ({ } at, Input.FromRun { What: Report.Text t }) => Then(at, held,
-            new SessionFact.Entered(at.Id, Next(at, at.Summarising ? Entry.Summary : Entry.Said, t.Said) with { Tokens = t.Tokens })),
-        ({ } at, Input.FromRun { What: Report.Thought t }) => Then(at, held, new SessionFact.Entered(at.Id, Next(at, Entry.Thought, t.Content) with { Tokens = t.Tokens })),
-        ({ } at, Input.FromRun { What: Report.ActDone d }) => Completed(at, held, d),
-        ({ } at, Input.FromRun { What: SessionFact fact }) => Then(at, held, fact, budget: budget, decision: decision),
-        _ => throw new ArgumentException($"{input} is no input the machine reads", nameof(input)),
-    };
 
     /// <summary>Start and Resume both need a free checkout before a new root can write.</summary>
     public static Do.Refuse? Refusal(SessionTable table, string folder, string id)
@@ -240,7 +239,7 @@ public static partial class Machine
             (Stopped or Stopping, SessionFact.TurnEnded) => new(facts, [new Do.Close()]),
             (_, SessionFact.TurnEnded { Reason: "limited" }) => AtLimit(after, [.. facts], answering, decision?.Choice, decision?.Steps ?? default),
             (Stopped or Stopping, SessionFact.ActIntended { Caught: Catch.Seen, Door: null } i) when s.InTurn(i.Act) => new(facts, []),
-            (_, SessionFact.ActIntended i) when s.Inactive || !s.InTurn(i.Act) => new([fact, Cut(s, i.Act)], []),
+            (_, SessionFact.ActIntended i) when !s.Receives(i.Act) => new([fact, Cut(s, i.Act)], []),
             (_, SessionFact.ActIntended i) => Write(s, [fact], Acted(after), i.Caught == Catch.Decided ? [new Do.Publish(i, 0)] : []),
             (Stopped or Done or Failed, SessionFact.ActEnded) when !s.Resident => new(facts, [.. Release(after, held)]),
             (Stopped or Stopping, _) => new(facts, []),
@@ -286,12 +285,13 @@ public static partial class Machine
         if (prepared.Spent is not null) facts = [.. facts, prepared.Spent];
         foreach (var fact in facts) s = Session.Fold(s, fact);
         var settling = s.Inactive && held is not Verb.Resume;
-        var state = settling ? s.State : s.Listening || prepared.Spent is not null ? WaitingOnPerson : s.QueuedAt == 0 ? Starting : Queued;
+        var waiting = s.Listening || prepared.Spent is not null;
+        var state = settling ? s.State : waiting ? WaitingOnPerson : s.QueuedAt == 0 ? Starting : Queued;
         return Write(s, facts, state,
             [.. Answered(held is Verb.Resume), .. s.PendingActs.OrderBy(a => a.Seq).Select(a => new Do.Publish(a.Intent)),
                 .. settling ? [] : s.Questions.Select(q => q.Value.Key is { } key
                     ? (Do)new Do.Send(new(q.Key, new Message(RuntimeProtocol.WorkAsk, s.Id) { Key = key })) : new Do.Ask(q.Key)),
-                .. s.Listening || s.Busy || prepared.Spent is not null ? [] : new Do[] { new Do.Admit() }]);
+                .. waiting || s.Busy ? [] : new Do[] { new Do.Admit() }]);
     }
 
     static Step ContinueIfNeeded(Session s, bool interrupted, Step step)

@@ -113,12 +113,7 @@ public sealed partial class RecordService
     RecordService(RecordWrites writes, Func<RecordQuery, Read, Task<string>> answer) =>
         (this.writes, this.answer) = (writes, answer);
 
-    public static Door Door => field ??= Declaration();
-    static Door Declaration()
-    {
-        using var reader = new StreamReader(typeof(RecordService).Assembly.GetManifestResourceStream("Daoris.Records.Doors.json")!);
-        return SettingsFile.Read(new(Member), reader.ReadToEnd(), Scope.Machine).Doors[Name];
-    }
+    public static Door Door => field ??= SettingsFile.ReadDoors(typeof(RecordService), new(Member))[Name];
 
     public static RecordQuery Parse(string body)
     {

@@ -18,6 +18,10 @@ static class Presses
         const string prefix = "session/";
         var text = press.Field("text");
         var attrs = Attrs.None;
+        (Message?, PressReply?) Send(string action, string body, string target = "window") => (new(action, target)
+        {
+            Key = press.OperationId, Request = true, Deadline = deadline, Attrs = attrs, Body = body,
+        }, null);
         string kind, subject;
         if (press.Row == "home" && press.Verb is "open" or "requirements" or "record" ||
             press.Row.StartsWith("requirements/task/", StringComparison.Ordinal) && press.Verb == "requirements" ||
@@ -35,10 +39,7 @@ static class Presses
             if (press.Verb == "abandon") input["status"] = JsonSerializer.SerializeToElement("abandoned");
             if (Board.Steering.Contains(press.Verb) || press.Verb is "land" or "abandon")
                 attrs = attrs.With("tree", press.Version.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            return (new(RuntimeProtocol.Act(press.Verb == "abandon" ? "status" : press.Verb), "window")
-            {
-                Key = press.OperationId, Request = true, Deadline = deadline, Attrs = attrs, Body = JsonSerializer.Serialize(input),
-            }, null);
+            return Send(RuntimeProtocol.Act(press.Verb == "abandon" ? "status" : press.Verb), JsonSerializer.Serialize(input));
         }
         if (press.Row == "settings" && press.Verb is "read" or "write")
         {
@@ -55,8 +56,7 @@ static class Presses
             }
             else foreach (var field in new[] { "scope", "scopeKind", "name", "workspace", "permissionRole", "requestKind" })
                 if (press.Field(field) is { } value) attrs = attrs.With(field, value);
-            return (new(kind, "window")
-                { Key = press.OperationId, Request = true, Deadline = deadline, Attrs = attrs, Body = body }, null);
+            return Send(kind, body);
         }
         if (press.Row.StartsWith("map/", StringComparison.Ordinal) && press.Verb is "refresh" or "add" or "pin" or "reject" or "restore")
         {
@@ -67,8 +67,7 @@ static class Presses
                 repository, action = press.Verb, provider = press.Field("provider"), kind = press.Field("kind"),
                 key = press.Field("key"), reason = press.Field("reason"),
             });
-            return (new(refresh ? MapService.Refresh : MapService.Correct, "window")
-                { Key = press.OperationId, Request = true, Deadline = deadline, Body = body }, null);
+            return Send(refresh ? MapService.Refresh : MapService.Correct, body);
         }
         if (press.Row == "home" && press.Verb is "preview" or "start")
         {
@@ -94,10 +93,7 @@ static class Presses
         else return Reject("views.invalid");
         var writing = kind is RuntimeProtocol.Start or RuntimeProtocol.Say;
         if (writing && string.IsNullOrWhiteSpace(text)) return Reject("views.needText");
-        return (new(kind, subject)
-        {
-            Key = press.OperationId, Request = true, Deadline = deadline, Attrs = attrs, Body = writing ? text! : "",
-        }, null);
+        return Send(kind, writing ? text! : "", subject);
     }
 
     static readonly Dictionary<string, Func<Message, string, PressReply>> replies = new()

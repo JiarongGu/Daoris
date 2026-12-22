@@ -175,20 +175,8 @@ public sealed class ConfigurationService
                         if (taken.Request && taken.Message.Message.Kind is Write or ReadScope)
                             editor = EditAsync(editor, () => ServeAsync(taken));
                         else if (taken.Request && taken.Message.Message.Kind == Prepare && WantsStarters(taken.Message.Message))
-                            editor = EditAsync(editor, () => PrepareWithStartersAsync(taken));
-                        else
-                        {
-                            await state.WaitAsync().ConfigureAwait(false);
-                            try
-                            {
-                                if (taken.Request && taken.Message.Message.Kind == Kinds.Ask) asks.Add(AskAsync(taken));
-                                else
-                                {
-                                    await ServedAsync(taken).ConfigureAwait(false);
-                                }
-                            }
-                            finally { state.Release(); }
-                        }
+                            editor = EditAsync(editor, () => ServeSessionAsync(taken, asks, starters: true));
+                        else await ServeSessionAsync(taken, asks).ConfigureAwait(false);
                         read = handle.ReadAsync();
                     }
                     else if (next == change)
@@ -236,27 +224,30 @@ public sealed class ConfigurationService
     /// <summary>A prepare where no settings declare a role: the starter templates copied into the machine file first, by the one writer, as a write is, then
     /// `config.changed@1` told with the cause `starter`, naming the templates and the file; then the prepare served from the settings in force. A copy that
     /// cannot be written leaves the prepare as it was, refused for want of a cast.</summary>
-    async Task PrepareWithStartersAsync(Read read)
+    async Task ServeSessionAsync(Read read, List<Task<Func<Task>>> asks, bool starters = false)
     {
-        await Quietly(TakeStartersAsync(read.Message.Message)).ConfigureAwait(false);
+        if (starters) await Quietly(TakeStartersAsync(read.Message.Message)).ConfigureAwait(false);
         await state.WaitAsync().ConfigureAwait(false);
-        try { await ServedAsync(read).ConfigureAwait(false); }
+        try
+        {
+            if (read.Request && read.Message.Message.Kind == Kinds.Ask) asks.Add(AskAsync(read));
+            else
+            {
+                await Quietly(ServeAsync(read)).ConfigureAwait(false);
+                // Releasing or reusing a consumer can retire stale rules. Report the remaining failures.
+                if (settings.HasFailedSwitches && read.Message.Message.Kind is Release or Prepare)
+                    await Quietly(settings.TellChangedAsync("""{"is":"session"}""", sessions.Failures)).ConfigureAwait(false);
+            }
+        }
         finally { state.Release(); }
-    }
-
-    /// <summary>A read served, held under the state; releasing a consumer or reusing it for the next attempt can retire stale rules, which is then told.</summary>
-    async Task ServedAsync(Read read)
-    {
-        await Quietly(ServeAsync(read)).ConfigureAwait(false);
-        if (settings.HasFailedSwitches && read.Message.Message.Kind is Release or Prepare)
-            await Quietly(settings.TellChangedAsync("""{"is":"session"}""", sessions.Failures)).ConfigureAwait(false);
     }
 
     async Task TakeStartersAsync(Message m)
     {
         var name = Scope.Machine.File(false);
         var disk = await settings.OnDiskAsync(name).ConfigureAwait(false);
-        if (!Starters.Needed(settings.Files, Sessions.Where(m).Place) || Starters.Copy(settings.Files, Sessions.Where(m).Place, disk) is not { } copy) return;
+        var place = Sessions.Where(m).Place;
+        if (!Starters.Needed(settings.Files, place) || Starters.Copy(settings.Files, place, disk) is not { } copy) return;
         if (copy.Text is null)
         {
             // No cast can be filled: said once, since the need stays while no account is ready; the role is refused as before.
@@ -267,9 +258,7 @@ public sealed class ConfigurationService
             return;
         }
         unfilledTold = false;
-        var (file, text) = SettingsFile.Replacing(settings.Services, copy.Text, name, Hashes.Of(disk!), disk);
-        await settings.ExtendAsync(file, settings.Files.Where(f => f.Name != name && f.Scope.Depth <= file.Scope.Depth), closing.Token).ConfigureAwait(false);
-        await settings.WriteAsync(name, text).ConfigureAwait(false);
+        await settings.ReplaceAsync(name, copy.Text, Hashes.Of(disk!), disk, closing.Token).ConfigureAwait(false);
         var cause = JsonSerializer.Serialize(new { @is = "starter", session = m.Subject, templates = copy.Copied, unfilled = copy.Unfilled, file = name });
         var held = kept is not null;
         // An earlier write's or grant's cause kept after a failed read is told with the next change in force; the copy is then told by its own record too.
@@ -317,13 +306,10 @@ public sealed class ConfigurationService
         try
         {
             name = Scope.Named(Sessions.Text(m, "scope"));
-            var (file, replacement) = SettingsFile.Replacing(settings.Services, m.Body, name, Sessions.Text(m, "replaces") ?? "",
-                await settings.OnDiskAsync(name).ConfigureAwait(false), Sessions.Text(m, "editor") == "settings");
-            text = replacement;
+            var disk = await settings.OnDiskAsync(name).ConfigureAwait(false);
             using var cancel = CancellationTokenSource.CreateLinkedTokenSource(read.Ended, closing.Token);
-            await settings.ExtendAsync(file, settings.Files.Where(f => f.Name != name && f.Scope.Depth <= file.Scope.Depth), cancel.Token).ConfigureAwait(false);
-            cancel.Token.ThrowIfCancellationRequested();
-            await settings.WriteAsync(name, text).ConfigureAwait(false);
+            text = await settings.ReplaceAsync(name, m.Body, Sessions.Text(m, "replaces") ?? "", disk, cancel.Token,
+                Sessions.Text(m, "editor") == "settings", checkCancellation: true).ConfigureAwait(false);
         }
         catch (Exception e)
         {

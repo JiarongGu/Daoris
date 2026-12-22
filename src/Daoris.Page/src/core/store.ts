@@ -35,6 +35,9 @@ export class Store {
   readonly tasks: ReturnType<typeof taskActions>;
   readonly editor: ReturnType<typeof settingsEditor>;
   private readings = new Map<string, Reading>();
+  async visitTask(key: string) {
+    if (await this.open({ place: "home" })) this.actions.edit("board", { text: "", key });
+  }
   pane() { return this.reading(this.screen.place).pane; }
   choosePane(pane?: Pane) {
     this.reading(this.screen.place).pane = pane;
@@ -51,7 +54,11 @@ export class Store {
     this.ask = ask;
     this.schedule = schedule;
     this.context = context;
-    this.actions = new Actions(invoke, () => this.visitStarted());
+    this.actions = new Actions(invoke, () => this.visitStarted(), () => {
+      // Local edits are visible immediately, even while a watch paint is queued.
+      this.screen = { ...this.screen };
+      this.notify();
+    });
     this.tasks = taskActions(this.actions);
     this.editor = settingsEditor(this.actions, this.read, settings => {
       this.settingsStream = this.screen.status?.stream;
@@ -79,6 +86,10 @@ export class Store {
     return () => { this.listeners.delete(listener); };
   };
 
+  private notify() {
+    this.listeners.forEach(listener => listener());
+  }
+
   private show(values: Partial<Screen>) {
     const refresh = values.rows?.has("settings") &&
       (values.rows.get("settings")!.version !== this.screen.rows.get("settings")?.version ||
@@ -92,7 +103,7 @@ export class Store {
     const schedule = this.schedule;
     schedule(() => {
       this.pending = false;
-      this.listeners.forEach(listener => listener());
+      this.notify();
     });
   }
 

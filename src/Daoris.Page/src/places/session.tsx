@@ -57,9 +57,7 @@ export function Session({ session, rows, store }: { session: Row; rows: Readonly
           <Age iso={session.quiet ?? session.at} />
         </Box>
         {assigned && <Box layout="toolbar">
-          <Button onClick={async () => {
-            if (await store.open({ place: "home" })) store.actions.edit("board", { text: "", key: assigned.id });
-          }}>{ui("views.board")} · {assigned.text}</Button>
+          <Button onClick={() => store.visitTask(assigned.id)}>{ui("views.board")} · {assigned.text}</Button>
           <Text tone="state">{label(assigned.state)}</Text>
         </Box>}
         <Fold summary={ui("evidence")}>

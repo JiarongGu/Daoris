@@ -62,11 +62,10 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
     /// <summary>The files in force as told: each by its name and the SHA-256 of its bytes.</summary>
     string listing = "{}";
 
-    public IReadOnlyList<SettingsFile> Files => [.. inForce.Values.Select(f => f.File)];
+    public IReadOnlyList<SettingsFile> Files { get; private set; } = [];
 
     /// <summary>The files in force, each by its name with the SHA-256 of its bytes.</summary>
-    public ImmutableSortedDictionary<string, string> Hashed => inForce.ToImmutableSortedDictionary(f => f.Key, f => f.Value.Hash, StringComparer.Ordinal)
-        .SetItems(Files.SelectMany(f => f.Sources));
+    public ImmutableSortedDictionary<string, string> Hashed { get; private set; } = ImmutableSortedDictionary<string, string>.Empty;
 
     /// <summary>The SHA-256 of the files in force as told.</summary>
     public string Revision => Hashes.Of(Encoding.UTF8.GetBytes(listing));
@@ -134,13 +133,13 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
             ReadFailure = null;
             problems = rejected;
             inForce = next;
-            if (accounts is not null)
-            {
-                var path = Scope.Machine.File(false);
-                if (inForce.TryGetValue(path, out var item))
-                    inForce[path] = (item.File with { Catalog = accounts }, item.Hash, item.Text);
-                accounts.Configure(new(Files));
-            }
+            var path = Scope.Machine.File(false);
+            if (accounts is not null && next.TryGetValue(path, out var item))
+                next[path] = (item.File with { Catalog = accounts }, item.Hash, item.Text);
+            Files = [.. next.Values.Select(f => f.File)];
+            Hashed = next.ToImmutableSortedDictionary(f => f.Key, f => f.Value.Hash, StringComparer.Ordinal)
+                .SetItems(Files.SelectMany(f => f.Sources));
+            accounts?.Configure(new(Files));
             listing = JsonSerializer.Serialize(Hashed);
         };
     }
@@ -156,7 +155,18 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
         catch (JsonException) { return false; }
     }
 
-    public async Task<SettingsFile> ExtendAsync(SettingsFile file, IEnumerable<SettingsFile> others, CancellationToken until)
+    public async Task<string> ReplaceAsync(string name, string text, string replaces, byte[]? disk, CancellationToken until,
+        bool editor = false, bool checkCancellation = false)
+    {
+        var (file, replacement) = SettingsFile.Replacing(Services, text, name, replaces, disk, editor);
+        var peers = Files.Where(f => f.Name != name && f.Scope.Depth <= file.Scope.Depth);
+        await ExtendAsync(file, peers, until).ConfigureAwait(false);
+        if (checkCancellation) until.ThrowIfCancellationRequested();
+        await WriteAsync(name, replacement).ConfigureAwait(false);
+        return replacement;
+    }
+
+    async Task<SettingsFile> ExtendAsync(SettingsFile file, IEnumerable<SettingsFile> others, CancellationToken until)
     {
         var root = file.RepositoryFolder?.TrimEnd('/');
         // One folder is one repository: two names for it would give a task two destinations and the map two repositories.
@@ -205,7 +215,7 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
     }
 
     /// <summary>A file, by its name under Daoris's home, written whole through the lease, its folder made first where there is none.</summary>
-    public async Task WriteAsync(string name, string text)
+    async Task WriteAsync(string name, string text)
     {
         var path = Path(name);
         await lease.CreateFolderAsync(path[..Math.Max(path.LastIndexOf('/'), 0)]).ConfigureAwait(false);

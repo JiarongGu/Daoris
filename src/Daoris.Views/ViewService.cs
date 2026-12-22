@@ -58,15 +58,15 @@ public sealed class ViewService : IDisposable
 
     /// <summary>How long a working session waiting on nothing stays silent before its row says so.</summary>
     public static readonly TimeSpan QuietAfter = TimeSpan.FromMinutes(10);
-    // One timer for the earliest session that would turn quiet. It writes nothing and stops nothing:
-    // the record's own times say when progress last came, so a restart replays the same silence.
-    ITimer? quietTimer;
-    DateTimeOffset? quietDue;
+    // One timer for the next visible change without a record write. A restart uses the
+    // recorded progress times, and neither silence nor an account reset stops a session.
+    ITimer? timer;
+    DateTimeOffset? due;
 
     public ViewService(Broadcasts record, TimeProvider? clock = null)
     {
         time = clock ?? TimeProvider.System;
-        accounts = new(time, RefreshAccounts);
+        accounts = new(time, Schedule);
         this.record = record;
         Watch = new([.. SessionFact.Watched, .. PermissionReceipts.Watched, .. Board.Watched, .. Map.RepositoryMap.Watched,
             ConfigurationService.Rejected, WindowAsks.Navigation], Apply, CaughtUp);
@@ -197,18 +197,7 @@ public sealed class ViewService : IDisposable
         lock (gate)
         {
             closed = true;
-            accounts.Dispose();
-            quietTimer?.Dispose();
-        }
-    }
-
-    void RefreshAccounts()
-    {
-        lock (gate)
-        {
-            if (closed) return;
-            accounts.Refresh();
-            if (shown is not null) changed.TrySetResult();
+            timer?.Dispose();
         }
     }
 
@@ -256,38 +245,35 @@ public sealed class ViewService : IDisposable
         }
     }
 
-    void Quieted()
-    {
-        lock (gate)
-        {
-            if (closed) return;
-            quietDue = null;
-            Sweep();
-        }
-    }
-
     void Sweep()
     {
         var now = time.GetUtcNow();
-        var flipped = false;
+        due = null;
+        var refresh = accounts.NextRefresh <= now;
+        if (refresh) accounts.Refresh();
+        else Schedule(accounts.NextRefresh);
         foreach (var header in headers.Values)
+        {
             if (header.Tick(now))
             {
                 dirty.Add(header);
-                flipped = true;
+                refresh = true;
             }
-        quietDue = null;
-        foreach (var header in headers.Values) Schedule(header.QuietDue);
-        if (flipped && shown is not null) changed.TrySetResult();
+            Schedule(header.QuietDue);
+        }
+        if (refresh && shown is not null) changed.TrySetResult();
     }
 
-    void Schedule(DateTimeOffset? due)
+    void Schedule(DateTimeOffset? next)
     {
-        if (due is null || quietDue <= due) return;
-        quietDue = due;
-        quietTimer ??= time.CreateTimer(_ => Quieted(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-        var wait = (due.Value - time.GetUtcNow()).TotalMilliseconds;
-        quietTimer.Change(TimeSpan.FromMilliseconds(Math.Clamp(wait, 1, int.MaxValue)), Timeout.InfiniteTimeSpan);
+        if (next is null || due <= next || closed) return;
+        due = next;
+        timer ??= time.CreateTimer(_ =>
+        {
+            lock (gate) if (!closed) Sweep();
+        }, null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        var wait = (next.Value - time.GetUtcNow()).TotalMilliseconds;
+        timer.Change(TimeSpan.FromMilliseconds(Math.Clamp(wait, 1, int.MaxValue)), Timeout.InfiniteTimeSpan);
     }
 
     void Apply(Read read)

@@ -8,7 +8,7 @@ namespace Daoris.Work;
 
 public sealed partial class WorkService
 {
-    Task RetrospectiveAsync(Read read, string id, JsonElement input)
+    BoardItem ReviewItem(Read read, JsonElement input)
     {
         var source = RecordQuery.Read(input);
         string? Field(string name) => input.TryGetProperty(name, out var value) ? value.GetString() : null;
@@ -36,13 +36,7 @@ public sealed partial class WorkService
             Then hand_back the proposal text for a separate writer to implement.
             If there is no change, report abandoned and hand_back your reason.
             """;
-        var item = new BoardItem(source.Repository, folder, branch, Field("title")!, brief, Field("role")!, workspace,
-            Retrospective: source);
-        // Accept the opening and the obligation together. The usual staffing watch
-        // dispatches after earlier stops, even when the caller has already gone.
-        var opening = Opening(id, item);
-        return AnswerAsync(read, board.After(opening) with { Status = "staffing" },
-            opening, new(Staffing, id) { Text = "retrospective" });
+        return new(source.Repository, folder, branch, Field("title")!, brief, Field("role")!, workspace, Retrospective: source);
     }
 
     public static string ProposalId(BoardItem review) => review.Id + ".proposal";

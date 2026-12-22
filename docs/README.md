@@ -62,6 +62,7 @@ below lists every current note, by subject. The order of the work is `../ROADMAP
 |`rebuild/67-recall.md`|How a new team finds and checks earlier work in its project (D52)
 |`rebuild/68-unfinished.md`|How a question survives a restart and one answer gets the card finished (D53)
 |`rebuild/69-whole.md`|Where shared work, agent instructions and the name a person sees belong (D54)
+|`rebuild/70-scale.md`|What rooms and checkouts share, and which repeated work the desktop and tests can drop (D55)
 
 ## The rebuild's old notes (history)
 

@@ -21,7 +21,7 @@ public static partial class Machine
         if (s.State == Stopped) return lost;
         if (s.Leased && s.RequestedAt <= boot && !Waits(s, interrupted))
             return Fail(s, null, Protocol.RuntimeProtocol.LeaseEnded, before: [.. lost.Written]);
-        if (s.TakenQuestion is { Work.Group: not null } offer && s.Waiting.Contains(offer.Entry.N))
+        if (s.QuestionQueued && s.TakenQuestion?.Work?.Group is not null)
             return Write(s, [.. lost.Written], WaitingOnPerson, []);
         if (s.State is Working or Acting && s.Runs.LastOrDefault()?.Summary is not null)
             return Write(s, [.. lost.Written], s.Waiting.IsEmpty ? WaitingOnPerson : Starting, []);
@@ -31,7 +31,7 @@ public static partial class Machine
     // Copies keeps the task's folder and Work keeps its holder. After a completed turn, that writer
     // can wait for the next message without a run. Work still replaces interrupted writers and readers.
     static bool Waits(Session s, bool interrupted) => !interrupted && !s.ReadOnly && s.Parent is null
-        && s.EndReason == "yielded" && s.Listening && s.Idle && !s.HasChildren && s.Waiting.IsEmpty
+        && s.EndReason == "yielded" && s.Idle && !s.HasChildren && s.Waiting.IsEmpty
         && s.TakenQuestion is null && s.Questions.IsEmpty && s.Limits.Wait is null
         // Losing the run can settle an outstanding steer as unconfirmed. Work has the person's words for the next writer.
         && !s.Offers.Values.Any(offer => offer.Outcome == OfferOutcome.Unconfirmed);

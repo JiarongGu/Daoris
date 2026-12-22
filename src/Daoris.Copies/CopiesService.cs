@@ -209,19 +209,16 @@ public sealed partial class CopiesService
         var message = read.Message.Message;
         var ask = JsonSerializer.Deserialize<Request>(message.Body, Wire);
         var work = read.Sender is { Parent: null } sender && sender.Attrs["service"] is Value.Text("work");
-        if (message.Kind == Take && work && ask is { Repository.Length: 0, Branch.Length: 0, Commit: null, Task.Length: > 0 })
-        {
-            await CreateRoomAsync(read, ask, ct);
-            return;
-        }
-        if (ask is not { Repository.Length: > 0, Task.Length: > 0, Branch.Length: > 0 } ||
-            (message.Kind == Proof ? ask.Commit is null : ask.Commit is not null))
+        var task = message.Kind == Take && work;
+        var room = task && ask is { Repository.Length: 0, Branch.Length: 0, Commit: null, Task.Length: > 0 };
+        if (ask is null || !room && (ask is not { Repository.Length: > 0, Task.Length: > 0, Branch.Length: > 0 } ||
+            (message.Kind == Proof ? ask.Commit is null : ask.Commit is not null)))
             throw new ArgumentException("Name a repository, task, branch and, for a proof, commit");
         await CheckBudgetAsync(ct);
         var began = writes.Clock.GetTimestamp();
-        var commit = await trees.ResolveAsync(ask.Repository, ask.Branch, ask.Commit, ct);
+        var commit = room ? "" : await trees.ResolveAsync(ask.Repository, ask.Branch, ask.Commit, ct);
         var id = Guid.NewGuid().ToString("N");
-        var branch = ask.Commit is null && !ask.Detached ? await trees.UnusedAsync(ask.Repository, $"daoris/{ask.Task}", ct) : null;
+        var branch = !room && ask.Commit is null && !ask.Detached ? await trees.UnusedAsync(ask.Repository, $"daoris/{ask.Task}", ct) : null;
         var copy = new CopyLease(id, ask.Repository, ask.Task, $"{root}/{id}", branch, ask.Branch, commit);
         var state = new Occupant(copy);
         await RecordAsync(Reserved, state);
@@ -230,11 +227,13 @@ public sealed partial class CopiesService
             var identity = await trees.MakeAsync(copy, ct);
             state = state with { Identity = identity };
             await RecordAsync(Reserved, state);
-            var carried = await trees.PrepareAsync(copy, identity, ct);
-            var task = message.Kind == Take && work;
-            // Only a task's copy keeps its writer's ignored files, so only it needs the record of what was brought.
-            if (task) state = state with { Brought = await CheckoutFiles.BroughtAsync(programs, copy, carried, ct) };
-            await CheckBudgetAsync(ct);
+            if (!room)
+            {
+                var carried = await trees.PrepareAsync(copy, identity, ct);
+                // Only a task's checkout keeps its writer's ignored files.
+                if (task) state = state with { Brought = await CheckoutFiles.BroughtAsync(programs, copy, carried, ct) };
+                await CheckBudgetAsync(ct);
+            }
             ct.ThrowIfCancellationRequested();
             await RecordAsync(Held, state with
             {
@@ -245,58 +244,6 @@ public sealed partial class CopiesService
         {
             await CleanupAsync(id);
             throw;
-        }
-    }
-
-    // A room is a folder of its own for work with no repository: no branch, commit or save. Its result travels in the
-    // record, so returning it deletes the folder; the identity recorded at creation binds every step to that folder.
-    async Task CreateRoomAsync(Read read, Request ask, CancellationToken ct)
-    {
-        await CheckBudgetAsync(ct);
-        var began = writes.Clock.GetTimestamp();
-        var id = Guid.NewGuid().ToString("N");
-        var room = new CopyLease(id, "", ask.Task, $"{root}/{id}", null, "", "");
-        var state = new Occupant(room);
-        await RecordAsync(Reserved, state);
-        try
-        {
-            Programs.Check(await programs.Hal.CreateFolderAsync(room.Path, writes.Deadline, cancel: ct));
-            using (var files = await programs.OpenAsync(room.Path, ct))
-                state = state with { Identity = (await files.StatAsync(""))?.Identity ?? throw new IOException($"No folder at {room.Path}") };
-            // Recorded before anything else can fail, so a cancelled or interrupted creation is still cleaned up by its identity.
-            await RecordAsync(Reserved, state);
-            ct.ThrowIfCancellationRequested();
-            await RecordAsync(Held, state with { Creation = writes.Clock.GetElapsedTime(began), TaskOwned = true }, read);
-        }
-        catch
-        {
-            await CleanupAsync(id);
-            throw;
-        }
-    }
-
-    async Task CleanupRoomAsync(string kind, Occupant state, CopyReturn result, CancellationToken ct)
-    {
-        var room = state.Copy;
-        var trash = Worktrees.Trash(room);
-        try
-        {
-            if (kind != Deleting && await trees.PresentAsync(room.Path, ct))
-            {
-                using (var files = await programs.OpenAsync(room.Path, ct))
-                    if ((await files.StatAsync(""))?.Identity is not { } identity || identity != state.Identity)
-                        throw new IOException($"A different folder is at {room.Path}");
-                Programs.Check(await programs.Hal.MoveAsync(room.Path, trash, writes.Deadline, cancel: ct));
-                await RecordAsync(Deleting, state);
-                kind = Deleting;
-            }
-            if (await trees.PresentAsync(trash, ct))
-                Programs.Check(await programs.Hal.DeleteAsync(trash, writes.Deadline, recursive: true, cancel: ct, identity: state.Identity));
-            await RecordAsync(Removed, state with { Return = result with { Pending = null } });
-        }
-        catch (Exception failure)
-        {
-            await RecordAsync(kind, state with { Return = result with { Pending = failure.Message } });
         }
     }
 
@@ -317,13 +264,31 @@ public sealed partial class CopiesService
         var (kind, state) = occupants[id];
         var copy = state.Copy;
         var result = state.Return ?? new CopyReturn(id, null, []);
-        if (copy.Repository.Length == 0)
-        {
-            await CleanupRoomAsync(kind, state, result, ct);
-            return;
-        }
         var trash = Worktrees.Trash(copy);
         try
+        {
+            // A plain room's result is in the record. Only a checkout needs a save and a registration.
+            if (copy.Repository.Length == 0)
+            {
+                if (kind != Deleting && await trees.PresentAsync(copy.Path, ct))
+                {
+                    await trees.MoveAsync(copy, Identity(), ct);
+                    await RecordAsync(Deleting, state);
+                    kind = Deleting;
+                }
+                if (await trees.PresentAsync(trash, ct)) await trees.DeleteAsync(copy, Identity(), ct);
+            }
+            else if (!await RetireCheckoutAsync()) return;
+            await RecordAsync(Removed, state with { Return = result with { Pending = null }, Brought = null });
+        }
+        catch (Exception failure)
+        {
+            await RecordAsync(kind, state with { Return = result with { Pending = failure.Message } });
+        }
+
+        string Identity() => state.Identity ?? throw new IOException($"Unknown directory at {trash}");
+
+        async Task<bool> RetireCheckoutAsync()
         {
             var started = kind == Deleting;
             Worktrees.Save? before = null;
@@ -332,18 +297,18 @@ public sealed partial class CopiesService
                 var identity = await trees.VerifyAsync(copy, state.Identity, ct);
                 state = state with { Identity = identity };
                 before = await trees.SaveAsync(copy, state.TaskOwned, state.Brought ?? [], ct);
-                if (!await KeepAsync(before)) return;
+                if (!await KeepAsync(before)) return false;
                 await trees.MoveAsync(copy, identity, ct);
             }
             if (started || before is not null || await trees.PresentAsync(trash, ct))
             {
-                var identity = state.Identity ?? throw new IOException($"Unknown directory at {trash}");
+                var identity = Identity();
                 if (!started)
                 {
                     // A writer can finish during the move. Only the final save of the moved checkout authorizes deletion.
                     await trees.VerifyAsync(copy, identity, ct, aside: true);
                     var after = await trees.SaveAsync(copy with { Path = trash }, state.TaskOwned, state.Brought ?? [], ct, before);
-                    if (!await KeepAsync(after)) return;
+                    if (!await KeepAsync(after)) return false;
                     await trees.VerifyAsync(copy, identity, ct, aside: true);
                     await RecordAsync(Deleting, state);
                     kind = Deleting;
@@ -356,11 +321,7 @@ public sealed partial class CopiesService
             await trees.UnregisterAsync(copy, ct);
             if (state.Creation is null) await trees.UndoReservationAsync(copy, ct);
             else if (state.Proven is { } tip) await trees.RetireAsync(copy, tip, ct);
-            await RecordAsync(Removed, state with { Return = result with { Pending = null }, Brought = null });
-        }
-        catch (Exception failure)
-        {
-            await RecordAsync(kind, state with { Return = result with { Pending = failure.Message } });
+            return true;
         }
 
         async Task<bool> KeepAsync(Worktrees.Save save)

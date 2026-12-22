@@ -9,7 +9,6 @@ import { Settings } from "./settings.tsx";
 
 export function Window({ store }: { store: Store }) {
   const screen = useSyncExternalStore(store.subscribe, store.read, store.read);
-  useSyncExternalStore(store.actions.subscribe, store.actions.read, store.actions.read);
   const { place, rows, status } = screen;
   const home = rows.get("place/home");
   const session = rows.get(place);

@@ -36,7 +36,7 @@ public sealed partial class WorkService
             DeliveryService.Prove => new Message(call.Kind, task.Id) { Re = task.Claim,
                 Body = JsonSerializer.Serialize(new Submission(task.Repository, task.Folder, job.Copy!.Branch!, task.Branch,
                     job.Builder!, job.Copy.Id, StartBrief(task), task.Affected, task.Coverage, task.Expected), Wire) },
-            Start => StartRequest(task.Plain ? task : WithDependencies(task), call),
+            Start => StartRequest(WithDependencies(task), call),
             Say when call.Replies => new Message(Say, call.Session!) { Body = call.Text!, Attrs = Attrs.None.With("delivery", "next") },
             _ => new Message(call.Kind, call.Session!) { Body = call.Text ?? "" },
         };
@@ -50,17 +50,12 @@ public sealed partial class WorkService
     {
         var task = board[id];
         if (dispatch[id].Owed.Find(c => c.Id == attempt) is not { } call || InFlight(call)) return;
-        if (call.Kind is CopiesService.Return or DeliveryService.Prove && writers.TryGetValue(id, out var family))
+        var prior = replay ? interrupted.GetValueOrDefault(id) : null;
+        // A folder is busy until the last helper closes. Its close sends the deferred return, proof or new start.
+        var needsFolder = call.Kind is CopiesService.Return or DeliveryService.Prove || call.Kind == Start && prior is null && task.Settling;
+        if (needsFolder && writers.TryGetValue(id, out var family))
         {
             family.Deferred = attempt;
-            return;
-        }
-        var prior = replay ? interrupted.GetValueOrDefault(id) : null;
-        // The folder is not free until the last writer's helpers have gone; their close starts the next writer, as it sends a
-        // deferred return or proof.
-        if (call.Kind == Start && prior is null && task.Settling && writers.TryGetValue(id, out var leaving))
-        {
-            leaving.Deferred = attempt;
             return;
         }
         if (call.Staffing && prior is null && Cancelled(task))

@@ -35,6 +35,12 @@ sealed class Worktrees(Programs programs, RecordWrites writes)
 
     public async Task<string> MakeAsync(CopyLease copy, CancellationToken ct)
     {
+        if (copy.Repository.Length == 0)
+        {
+            Programs.Check(await programs.Hal.CreateFolderAsync(copy.Path, writes.Deadline, cancel: ct));
+            using var files = await programs.OpenAsync(copy.Path, ct);
+            return (await files.StatAsync(""))?.Identity ?? throw new IOException($"No folder at {copy.Path}");
+        }
         // A worktree add -b can fail after creating the branch. Give even that first step
         // an owner recoverable from Git, without adopting a branch at the same commit.
         if (copy.Branch is { } branch)
@@ -90,6 +96,9 @@ sealed class Worktrees(Programs programs, RecordWrites writes)
     {
         var path = aside ? Trash(copy) : copy.Path;
         using var work = await programs.OpenAsync(path, ct);
+        if (copy.Repository.Length == 0)
+            return (await work.StatAsync(""))?.Identity is { } room && room == expected ? room :
+                throw new IOException($"A different folder is at {path}");
         using var admin = await programs.OpenAsync(Admin(copy), ct);
         if (await work.StatAsync("") is not { Link: false, Identity: { } id } || expected is not null && id != expected ||
             await admin.StatAsync("") is not { Link: false } ||

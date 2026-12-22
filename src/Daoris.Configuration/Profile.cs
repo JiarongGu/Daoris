@@ -118,13 +118,8 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
 
     /// <summary>The doors every role is given before any file: `hand_back` and Work's `status`, declared in `BuiltIn.json`, each allowed until a setting
     /// refuses it with `false` or a file redeclares it. A built-in declaration has no origin, as no other default has.</summary>
-    public static ImmutableSortedDictionary<string, Door> BuiltInDoors { get; } = ReadBuiltIn();
-
-    static ImmutableSortedDictionary<string, Door> ReadBuiltIn()
-    {
-        using var reader = new StreamReader(typeof(Profile).Assembly.GetManifestResourceStream("Daoris.Configuration.BuiltIn.json")!);
-        return SettingsFile.Read(new Services(), reader.ReadToEnd(), Scope.Machine).Doors;
-    }
+    public static ImmutableSortedDictionary<string, Door> BuiltInDoors { get; } =
+        SettingsFile.ReadDoors(typeof(Profile), new(), "BuiltIn.json");
 
     internal string? Refusal { get; init; }
     internal Account? Selected { get; init; }

@@ -882,7 +882,8 @@ public sealed class HelperTests
 
         await using var again = await rig.Restart(machine: Settings.Replace("\"allow\"", "\"ask\""), runtimeLease: Rig.Ending);
         var held = await again.Asked();
-        await again.Advance(Rig.Ending);
+        // The parent's approval can outlive a runtime lease. Its lookup has no retry timer.
+        again.Clock.Now += Rig.Ending;
         await again.Answer(held, "once");
         var next = (await again.Until(m => m.Seq > held.Message.Seq && m.Message.Kind is ConfigurationService.Ask or Closed))[^1];
         Assert.True(next.Message.Kind == ConfigurationService.Ask, next.Message.Body);
