@@ -56,6 +56,19 @@ async function snapshot(place: string, rows: Row[], invoke?: ConstructorParamete
   return store;
 }
 
+test("a native panel follows changes and withdrawal without leaving Home", async () => {
+  const panel = row("panel/gallery", "panel", { version: 2, panel: { title: "Field report", text: "# Cherry", file: "notes.md" } });
+  const store = await snapshot("home", [list, session, row("place/home", "page"), row("panels","panels", { children: [panel.id] }), panel]);
+  const html = () => renderToStaticMarkup(createElement(Window, { store }));
+  assert.match(html(), /Field report.*<h3>Cherry<\/h3>/s);
+  store.receive({ stream: 1, change: { seq: 2, upsert: [{ ...panel, version: 3,
+    panel: { title: "Field report", text: "Apricot" } }], remove: [] } });
+  assert.match(html(), /Apricot/);
+  assert.doesNotMatch(html(), /Cherry/);
+  store.receive({ stream: 1, change: { seq: 3, upsert: [], remove: [{ id: panel.id, version: 4 }] } });
+  assert.doesNotMatch(html(), /Field report/);
+});
+
 test("back and forward follow opened places, survive refresh and retry, and fork only on a new visit", async () => {
   let refused = false;
   const store = new Store(async request => refused ? { status } : {

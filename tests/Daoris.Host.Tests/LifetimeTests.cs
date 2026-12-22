@@ -578,7 +578,8 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
         driver.Current.Report(new Report.ActDone(id, "saved"));
         var intent = Assert.IsType<SessionFact.ActIntended>(SessionFact.Read((await Written(ActIntent)).Message));
         Assert.Equal([@"draft\notes", "/WORK/other", "todo"], intent.Files!.Select(f => f.Path));
-        await Written(ActOutcome);
+        // The inspector reads the window's fold. A committed outcome can still be ahead of that watch.
+        await Observe(window, rows => rows.SingleOrDefault(r => r.Evidence.Intent?.Act == id && r.Evidence.Entry is not null), row);
         var index = (await Press(window, row, "inspect", new { mode = "index", path = "" })).Index!;
         var output = Assert.Single(index.Artifacts, o => o.Path == @"draft\notes" && o.Line == 3);
         await files.WriteWholeAsync(FilePath.Parse("/work") / output.Path!, "draft"u8.ToArray());

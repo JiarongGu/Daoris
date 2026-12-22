@@ -316,6 +316,13 @@ async function navigation() {
     if (await key("Enter", false, true)) throw Error("Held Enter could activate " + name);
     if (!await key("Enter")) throw Error("A fresh Enter could not activate " + name);
   }
+  const panel = document.querySelector<HTMLElement>("[data-region=panels]")!;
+  if (!panel?.textContent?.includes("Planting journal")) throw Error("No live panel in the session");
+  await click(panel.querySelector("summary")!);
+  if (!panel.querySelector("h3")?.textContent?.includes("March")) throw Error("Missing journal content");
+  await click(button(ui("inspect.show"), panel));
+  if (!document.querySelector("main h1")?.textContent.includes("整理花园笔记")) throw Error("Panel missed the linked session");
+  await click(button(ui("goBack")));
   const input = await find("greenhouse");
   if (document.querySelectorAll("nav [data-region=session-item]").length !== 1) throw Error("Last words did not filter sessions");
   await key("Enter", true);

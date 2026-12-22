@@ -14,6 +14,34 @@ namespace Daoris.Views.Tests;
 public sealed class SnapshotTests
 {
     [Fact]
+    public void An_extension_follows_its_kinds_on_replay_and_replaces_or_withdraws_its_panel_in_the_same_watch()
+    {
+        const string said = "gallery.said@1";
+        const string clear = "gallery.clear@1";
+        var gallery = new DisplaySource("gallery", [said, clear], (prior, read) =>
+            read.Message.Message.Kind == clear ? null : new("Album", (prior?.Text ?? "") + read.Message.Message.Text,
+                Place: "home", Target: "session/s"));
+        using var views = new ViewService((_, _, _) => [], displays: [gallery]);
+        long pos = 0;
+        void Send(Message message)
+        {
+            Assert.Contains(message.Kind, views.Watch.Kinds);
+            views.Watch.Row(new(new(++pos, null, default, message), pos, 0, 0, null, false, default, false));
+        }
+        Send(new(said, "item") { Text = "First" });
+        views.Watch.CaughtUp(pos);
+        var first = Assert.Single(views.Open(new("home")).Rows, r => r.Panel is not null);
+        Assert.Equal("First", first.Panel!.Text);
+        Send(new(said, "item") { Text = " edition" });
+        var next = Assert.Single(views.Paint()!.Upsert);
+        Assert.Equal((first.Id, "First edition", "session/s"), (next.Id, next.Panel?.Text, next.Panel?.Target));
+        Assert.DoesNotContain(views.Open(new("settings")).Rows, r => r.Panel is not null);
+        Assert.Contains(views.Open(new("home")).Rows, r => r.Panel?.Text == "First edition");
+        Send(new(clear, "item"));
+        Assert.Equal(["panels", first.Id], views.Paint()!.Remove.Select(r => r.Id));
+    }
+
+    [Fact]
     public void Home_opens_another_page_of_edges_or_evidence_without_shipping_the_whole_fold()
     {
         var (views, fold) = Watch();
