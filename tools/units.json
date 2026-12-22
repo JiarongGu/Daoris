@@ -80,7 +80,7 @@
       ],
       "tests": [],
       "ceiling": {
-        "production": 441,
+        "production": 442,
         "tests": 0
       }
     },
@@ -148,9 +148,8 @@
       ],
       "tests": [],
       "ceiling": {
-        "production": 73,
-        "tests": 0,
-        "ratio": 0
+        "production": 94,
+        "tests": 0
       }
     },
     {
@@ -192,15 +191,47 @@
         "tests/Daoris.Runtime.Tests/"
       ],
       "ceiling": {
-        "production": 6296,
-        "tests": 8659,
-        "ratio": 1.38
+        "production": 5949,
+        "tests": 8755,
+        "ratio": 1.48
+      }
+    },
+    {
+      "id": "driver",
+      "references": [
+        "runtime"
+      ],
+      "paths": [
+        "src/Daoris.Driver/"
+      ],
+      "tests": [],
+      "ceiling": {
+        "production": 429,
+        "tests": 0
+      }
+    },
+    {
+      "id": "driver-grok",
+      "references": [
+        "driver",
+        "hal-service"
+      ],
+      "paths": [
+        "src/Daoris.Driver.Grok/"
+      ],
+      "tests": [
+        "tests/Daoris.Driver.Grok.Tests/"
+      ],
+      "ceiling": {
+        "production": 667,
+        "tests": 749,
+        "ratio": 1.13
       }
     },
     {
       "id": "driver-claude",
       "references": [
-        "runtime",
+        "driver",
         "hal-service"
       ],
       "paths": [
@@ -210,15 +241,15 @@
         "tests/Daoris.Driver.Claude.Tests/"
       ],
       "ceiling": {
-        "production": 1385,
+        "production": 1361,
         "tests": 1658,
-        "ratio": 1.2
+        "ratio": 1.22
       }
     },
     {
       "id": "driver-codex",
       "references": [
-        "runtime",
+        "driver",
         "hal-service"
       ],
       "paths": [
@@ -236,6 +267,7 @@
     {
       "id": "driver-cross",
       "references": [
+        "driver",
         "runtime",
         "hal-service",
         "driver-claude",
@@ -247,7 +279,7 @@
       ],
       "ceiling": {
         "production": 0,
-        "tests": 112
+        "tests": 131
       }
     },
     {
@@ -256,7 +288,8 @@
         "driver-claude",
         "driver-codex",
         "hal-windows",
-        "doctrine"
+        "doctrine",
+        "driver-grok"
       ],
       "paths": [
         "src/Daoris.Capture/"
@@ -265,9 +298,9 @@
         "tests/Daoris.Capture.Tests/"
       ],
       "ceiling": {
-        "production": 668,
+        "production": 669,
         "tests": 1149,
-        "ratio": 1.73
+        "ratio": 1.72
       }
     },
     {
@@ -356,7 +389,7 @@
       ],
       "ceiling": {
         "production": 2731,
-        "tests": 4442,
+        "tests": 4443,
         "ratio": 1.63
       }
     },
@@ -421,14 +454,15 @@
         "hal",
         "hal-windows",
         "driver-claude",
-        "driver-codex"
+        "driver-codex",
+        "driver-grok"
       ],
       "paths": [
         "src/Daoris.Drivers/"
       ],
       "tests": [],
       "ceiling": {
-        "production": 21,
+        "production": 22,
         "tests": 0
       }
     },
@@ -476,8 +510,8 @@
         "tests/Daoris.Views.Tests/"
       ],
       "ceiling": {
-        "production": 2424,
-        "tests": 2843,
+        "production": 2425,
+        "tests": 2847,
         "ratio": 1.18
       }
     },
