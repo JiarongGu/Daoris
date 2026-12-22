@@ -171,7 +171,7 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
         var root = file.RepositoryFolder?.TrimEnd('/');
         // One folder is one repository: two names for it would give a task two destinations and the map two repositories.
         if (file.Registration is { } mine && others.FirstOrDefault(o => o.Registration is { } other && other.Name != mine.Name
-            && folders.Equals(other.Folder.TrimEnd('/'), root))?.Registration is { } taken)
+            && other.At(mine.Folder, folders))?.Registration is { } taken)
             throw new TakenFolderException($"{file.Name} is refused: {mine.Folder} is already registered as {taken.Name}");
         async Task Include(string path, bool repository)
         {

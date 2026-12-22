@@ -4,7 +4,7 @@
 
 Historical design of the previous executable. [Note 46](46-thin-window.md#opening-and-quitting)
 describes the current Host, lock, record and lifetime. [Note 51](51-surface.md#3-console)
-describes the current console entry.
+describes the console. [Note 72](72-drivers.md) locates the shared Host library and the executable in Daoris.Drivers.
 
 Purpose: one process that composes the units over one home, runs their bus, recovers what a crash left, and answers
 presses from root’s seat and, anonymously, over a local pipe. It has no window of its own: `Daoris.Desktop`, a Shenora app (D7), runs its composition (`HostRuntime`) in process and shows the page, and `daoris-host serve` is the same composition headless. Ceiling 1,500 / 1,035 lines, the tests raised by the measured 35 of the desk's read tools and the reader's yes or no (one test that reads who holds each role with its mode, the declaration and the accounts through the desk's agent, sets whether changes are read and applies with a skipped step unmarked, its desk call shared with the tools' test). There is no old code to read; the harvests of

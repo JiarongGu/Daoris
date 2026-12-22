@@ -32,28 +32,27 @@ static class Starters
         if (files.FirstOrDefault(f => f.Scope == Scope.Machine && !f.Grants) is not { } machine) return null;
         // The disk can be ahead of what is in force (an edit not read yet, a read that failed): roles already there are the person's, and are not replaced.
         if (JsonNode.Parse(SettingsFile.Content(disk)) is not JsonObject root || root["roles"] is JsonObject { Count: > 0 }) return null;
-        var plain = Profile.Resolve(files, place, null, new Cast());
-        var ready = machine.Accounts.SelectMany(p => p.Value.Where(a => a.Enabled && machine.Catalog?.Check(p.Key, plain.Effective(a), null)?.Refusal is null)
-            .Select(a => (Provider: p.Key, Account: a.Name))).ToList();
-        if (ready.Count == 0) return (null, [], [.. Templates.Select(t => t.Key)]);
         var primary = machine.Defaults.Cast;
-        Cast[] chosen = [primary, .. machine.Defaults.Next ?? []];
-        static bool Serves(Cast c, (string Provider, string Account) r) => c.Provider == r.Provider && (c.Account is null || c.Account == r.Account);
-        var ranked = chosen.SelectMany(c => ready.Where(r => Serves(c, r))).Concat(ready).Distinct().ToList();
+        var remaining = machine.Accounts.Keys.Select(provider => primary.Provider is null || primary.Provider == provider
+            ? primary with { Provider = provider, Account = null } : new Cast(provider));
+        Cast[] choices = [primary, .. machine.Defaults.Next ?? [], .. remaining];
+        var ranked = choices.Where(c => c.Provider is not null).Distinct()
+            .Select(c => Profile.Resolve(files, place, null, c))
+            .Where(p => p.Refusal is null && p.Selected is not null)
+            .Select(p => p.Cast).DistinctBy(c => c.Provider).ToList();
+        if (ranked.Count == 0) return (null, [], [.. Templates.Select(t => t.Key)]);
         var (roles, doors, refused) = (new JsonObject(), Within(root, "doors"), Within(Within(root, "defaults"), "doors"));
-        var casts = new Dictionary<string, (string Provider, string Account)>();
+        var casts = new Dictionary<string, Cast>();
         foreach (var (name, template) in Templates)
         {
             var cast = template!["checks"]?.GetValue<string>() is { } checks
                 ? ranked.FirstOrDefault(r => r.Provider != casts[checks].Provider, casts[checks]) : ranked[0];
             casts[name] = cast;
             var choice = new JsonObject { ["provider"] = cast.Provider, ["account"] = cast.Account };
-            // Omitted fields inherit. Keep the selected alternative's tier even on the same provider.
-            var other = chosen.FirstOrDefault(c => Serves(c, cast));
-            if (other is not null ? other != primary : primary.Provider is { } provider && provider != cast.Provider)
+            if (cast.Provider != primary.Provider || cast.Model != primary.Model || cast.Effort != primary.Effort)
             {
-                choice["model"] = other?.Model is { } model ? model : false;
-                choice["effort"] = other?.Effort is { } effort ? effort : false;
+                choice["model"] = cast.Model is { } model ? model : false;
+                choice["effort"] = cast.Effort is { } effort ? effort : false;
             }
             var role = new JsonObject { ["cast"] = choice };
             var held = template["doors"]!.AsArray().Select(d => d!.GetValue<string>()).ToList();

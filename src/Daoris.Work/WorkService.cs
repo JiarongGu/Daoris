@@ -17,15 +17,16 @@ public sealed partial class WorkService
     readonly RepositoryMap map = new();
     Handle Handle => writes.Handle;
     static JsonSerializerOptions Wire => JsonSerializerOptions.Web;
-    WorkService(RecordWrites writes) => this.writes = writes;
+    readonly StringComparer folders;
+    WorkService(RecordWrites writes, StringComparer folders) => (this.writes, this.folders) = (writes, folders);
 
     // Every role is given status by default, so its declaration is Configuration's built-in.
     public static IReadOnlyDictionary<string, Door> Doors => field ??=
         SettingsFile.ReadDoors(typeof(WorkService), new(Member)).Add("status", Profile.BuiltInDoors["status"]);
 
-    public static async Task<WorkService> OpenAsync(Handle handle, TimeSpan lease, TimeProvider clock, CancellationToken until)
+    public static async Task<WorkService> OpenAsync(Handle handle, TimeSpan lease, TimeProvider clock, CancellationToken until, StringComparer? folders = null)
     {
-        var service = new WorkService(new(handle, clock, lease, TimeSpan.FromMilliseconds(100)));
+        var service = new WorkService(new(handle, clock, lease, TimeSpan.FromMilliseconds(100)), folders ?? StringComparer.Ordinal);
         const string watch = "work.facts";
         service.historyThrough = await service.writes.RetryAsync(() => handle.DeclareAndJoinAsync(watch,
             [.. Board.Watched, .. DispatchFacts, .. ReaderFacts, .. RepositoryMap.Watched, CopiesService.Take, Start,
@@ -333,7 +334,7 @@ public sealed partial class WorkService
             Materials = Material.Replaced([], Supplied(input) ?? [], author) };
         if (repository is null) return item with { Repository = "", Folder = "", Branch = "", Affected = [] };
         var registration = Registration(repository);
-        if (item.Folder is { } folder && !string.Equals(folder.TrimEnd('/'), registration.Folder.TrimEnd('/'), StringComparison.OrdinalIgnoreCase))
+        if (item.Folder is { } folder && !registration.At(folder, folders))
             throw new Refusal($"{repository} is registered at {registration.Folder}, not {folder}. Leave the folder out or change the registration.");
         if (item.Branch is { } branch && branch != registration.Line)
             throw new Refusal($"{repository} is registered with main line {registration.Line}, not {branch}. Leave the branch out or change the registration.");

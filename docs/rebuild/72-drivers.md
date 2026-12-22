@@ -34,13 +34,14 @@ ran. A driver translates its provider's tools, reports and controls.
   The desktop uses the same registration in process.
 - The development recorder compiles probes from each driver's `Capture/`
   and an open watch from Hal. Its help and options come from the probes.
-  Product assemblies exclude the probes. The build plan and the reference
+  Only referenced projects contribute probes. Product assemblies exclude them. The build plan and the reference
   check share one reader for direct imports in project files.
 
 ## Evidence
 
 On first use the starter roles rank ready accounts in the configured order,
-then consider the remaining ready accounts. A checking role prefers a different
+then consider the remaining ready accounts. Each candidate goes through
+the same profile resolution as a session, including the account's model list. A checking role prefers a different
 provider from the one it checks. A person's existing roles stay theirs.
 Tests cover three providers, one ready provider and none. Switching provider
 in the editor clears that entry's previous account, model and effort.
@@ -49,6 +50,6 @@ The Host dependency manifest contains no concrete provider or Windows
 implementation. The desktop carries both installed providers and the
 system implementation. Registration now uses the platform's folder
 comparison just like session ownership. The case-sensitive test system
-accepted both `next` and `NEXT`. The new console reopened the
+accepted both `next` and `NEXT`. Work uses the same comparison when opening a task or taking a registration reply. The new console reopened the
 [notice](71-relay.md) with the same four results. This was record replay.
 The person's run at the window remains open in the roadmap.

@@ -6,7 +6,10 @@ using Daoris.Runtime.Protocol;
 namespace Daoris.Configuration;
 
 public sealed record Plugin(string Id, string Tool, string Folder, ImmutableArray<string> Command);
-public sealed record Repository(string Name, string Folder, string Line, string? Workspace);
+public sealed record Repository(string Name, string Folder, string Line, string? Workspace)
+{
+    public bool At(string folder, StringComparer folders) => folders.Equals(Folder.TrimEnd('/'), folder.TrimEnd('/'));
+}
 
 public sealed partial record SettingsFile
 {

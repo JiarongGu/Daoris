@@ -185,7 +185,7 @@ public sealed partial class WorkService
     // The registration a part asked to make, where one stands already: in its workspace, and at the folder made, or any where none was made yet.
     Repository? Reached(BoardItem task, string? folder) =>
         map.Repositories.Contains(task.Repository) && map.Registration(task.Repository) is var there && there.Workspace == task.Workspace
-            && (folder is null || string.Equals(there.Folder.TrimEnd('/', '\\'), folder.TrimEnd('/', '\\'), StringComparison.OrdinalIgnoreCase))
+            && (folder is null || there.At(folder, folders))
             ? there : null;
 
     // Validate before committing. Work needs the same lease on replay.

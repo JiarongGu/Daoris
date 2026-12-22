@@ -47,6 +47,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
     async Task<bool> RunOnceAsync(SeatOperations operations, Action<HostWindow> opened,
         Action<RuntimeService.RestartRequired> report, CancellationToken quit)
     {
+        var folders = home.Platform.Paths.FolderComparer;
         using var store = OpenStore(Path.Combine(home.Folder, "record.db"));
         await using var kernel = Microkernel.Open(store, clock, Wiring.Core.Charter, retry, leases.Direct);
         var members = Wiring.Core.Attach(kernel);
@@ -88,7 +89,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
             // Hal's independent act limit bounds concurrent file and process calls.
             var platform = await HalService.OpenAsync(members[HalService.Member.Name], files, programs, load, 4, leases.Runtime, clock, until).ConfigureAwait(false);
             readers.Add(HalService.Member.Name, platform.RunAsync());
-            var configuration = await ConfigurationService.OpenAsync(members[ConfigurationService.Member.Name], Wiring.Core, home.Path.Text, leases.Queue, clock, until, claim.CheckLaunch, accounts, home.Platform.Paths.FolderComparer)
+            var configuration = await ConfigurationService.OpenAsync(members[ConfigurationService.Member.Name], Wiring.Core, home.Path.Text, leases.Queue, clock, until, claim.CheckLaunch, accounts, folders)
                 .ConfigureAwait(false);
             readers.Add(ConfigurationService.Member.Name, configuration.RunAsync());
             var records = await TaskHistory.OpenAsync(members[RecordService.Member.Name], store, leases.Runtime, clock, until).ConfigureAwait(false);
@@ -103,7 +104,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
                 operations, store, until, accounts, home.Path.Text, Handed).ConfigureAwait(false);
             stream.Admission = admission;
             readers.Add(WindowAsks.Member.Name, stream.ReadAsync(recovered.Task, Watch?.Invoke(views.Watch)));
-            return await claim.OpenAsync(folder => FilePath.Parse(folder).Text, home.Platform.Paths.FolderComparer, OpenBlobs).ConfigureAwait(false);
+            return await claim.OpenAsync(folder => FilePath.Parse(folder).Text, folders, OpenBlobs).ConfigureAwait(false);
         }
 
         // Recovery can settle a helper's large result before the first live turn.
@@ -128,7 +129,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
             var delivery = await DeliveryService.OpenAsync(members[DeliveryService.Member.Name], copyLease, clock, quit,
                 Handed).ConfigureAwait(false);
             readers.Add(DeliveryService.Member.Name, delivery.RunAsync());
-            var work = await WorkService.OpenAsync(members[WorkService.Member.Name], copyLease * 2, clock, quit).ConfigureAwait(false);
+            var work = await WorkService.OpenAsync(members[WorkService.Member.Name], copyLease * 2, clock, quit, folders).ConfigureAwait(false);
             readers.Add(WorkService.Member.Name, work.RunAsync());
             recovered.SetResult();
             var ended = Task.WhenAny(readers.Values);
