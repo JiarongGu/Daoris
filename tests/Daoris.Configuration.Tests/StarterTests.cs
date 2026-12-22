@@ -75,6 +75,18 @@ public sealed class StarterTests
     }
 
     [Theory]
+    [InlineData("""{"next":[{"provider":"gamma","model":"backup"}]}""")]
+    [InlineData("""{"provider":"gamma","account":"offline","model":"first","next":[{"provider":"gamma","account":"g1","model":"backup"}]}""")]
+    public async Task The_first_ready_alternative_keeps_its_own_model(string choices)
+    {
+        var settings = JsonNode.Parse(ThreeMakers)!;
+        settings["defaults"] = new JsonObject { ["cast"] = JsonNode.Parse(choices) };
+        await using var rig = await Rig.WithSettings((Machine, settings.ToJsonString()));
+        var writer = Given.FromBody((await rig.Served(Prepare, "session=w attempt=1 role=writer")).Body);
+        Assert.Equal(("gamma", "g1", "backup"), (writer.Cast.Provider, writer.Cast.Account, writer.Cast.Model));
+    }
+
+    [Theory]
     [InlineData("""[{ "provider": "gamma", "model": "reader-model" }]""", "gamma", "reader-model")]
     [InlineData("""[{ "provider": "beta" }, { "provider": "gamma", "model": "reader-model" }]""", "beta", null)]
     [InlineData(null, "beta", null)]
