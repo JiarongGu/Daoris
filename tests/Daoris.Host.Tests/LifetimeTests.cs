@@ -190,9 +190,9 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
         public IReadOnlyDictionary<string, string> ProgramEnvironment { get; } =
             new Dictionary<string, string> { ["PATH"] = "/tools", ["USERPROFILE"] = "/profile" };
         public StringComparer FolderComparer => test.folders;
-        public FilePath FromSystem(string text) => FilePath.Parse(text.Replace(Path.DirectorySeparatorChar, '/'));
+        public FilePath FromSystem(string text) => FilePath.Parse(text);
         public string ToSystem(FilePath path) => path.Text.Replace('/', Path.DirectorySeparatorChar);
-        public FilePath ResolveHome(string? folder) => folder is null ? FilePath.Parse("/portable/state") : FromSystem(Path.GetFullPath(folder));
+        public FilePath ResolveHome(string? folder) => folder is null ? FilePath.Parse("/portable/state") : FromSystem(Path.GetFullPath(folder).Replace(Path.DirectorySeparatorChar, '/'));
         public string FolderKey(FilePath folder) => folder.Text.ToUpperInvariant();
         public IDisposable Hold(FilePath file)
         {
@@ -563,7 +563,10 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
         Assert.Equal([@"draft\notes", "/WORK/other", "todo"], intent.Files!.Select(f => f.Path));
         await Written(ActOutcome);
         var index = (await Press(window, row, "inspect", new { mode = "index", path = "" })).Index!;
-        Assert.Contains(index.Artifacts, o => o.Path == @"draft\notes" && o.Line == 3);
+        var output = Assert.Single(index.Artifacts, o => o.Path == @"draft\notes" && o.Line == 3);
+        await files.WriteWholeAsync(FilePath.Parse("/work") / output.Path!, "draft"u8.ToArray());
+        var preview = await Press(window, row, "inspect", new { mode = "preview", path = output.Path });
+        Assert.Equal("draft", preview.Page?.Text);
     }
 
     [Fact]

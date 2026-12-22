@@ -431,7 +431,7 @@ test("choosing another driver for a cast entry keeps none of the earlier driver'
 });
 
 test("Account edits show a driver's own variables in the system's spelling", () => {
-  const text = JSON.stringify([{ name: "day", env: { Profile: "other", PROFILE: "right", PATH: "unrelated", Route: "alias" } }]);
+  const text = JSON.stringify([{ name: "day", env: { Profile: "other", PROFILE: "right", PATH: "unrelated", Route: "alias", ROUTE: "shadowed" } }]);
   const form = (ignoreCase: boolean) => renderToStaticMarkup(createElement(AccountDraft, {
     provider: { variables: [ignoreCase ? "ROUTE" : "PROFILE"], ignoreCase }, text, edit: assert.fail,
   }));

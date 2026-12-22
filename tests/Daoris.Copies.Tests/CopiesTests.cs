@@ -53,7 +53,7 @@ public sealed class CopiesTests : IAsyncLifetime
     }
 
     Handle delivery = null!;
-    async Task Open(long budget = 1024, bool work = false)
+    async Task Open(long budget = 1024, bool work = false, string home = "/agent-home")
     {
         var owner = work ? Attrs.None.With("service", "work") : Attrs.None;
         kernel = Microkernel.Open(record, clock, new([Attrs.None, Attrs.None, owner, Attrs.None.With("service", "delivery")],
@@ -73,7 +73,7 @@ public sealed class CopiesTests : IAsyncLifetime
         });
         var hal = await HalService.OpenAsync(kernel.Attach(kernel.Members[0]), files, processes, null, 2, FakeClock.Lease, clock, Until);
         var platform = hal.RunAsync();
-        var copies = await CopiesService.OpenAsync(kernel.Attach(kernel.Members[1]), "/agent-home", budget, FakeClock.Lease, clock, Until, new(Handed));
+        var copies = await CopiesService.OpenAsync(kernel.Attach(kernel.Members[1]), home, budget, FakeClock.Lease, clock, Until, new(Handed), path => path);
         services = Task.WhenAll(platform, copies.RunAsync());
         caller = kernel.Attach(kernel.Members[2]);
         delivery = kernel.Attach(kernel.Members[3]);
@@ -94,6 +94,14 @@ public sealed class CopiesTests : IAsyncLifetime
     }
 
     Task<CopyLease> Take(string task = "T1") => client.TakeAsync(Ask with { Task = task }, task, By, Until).WaitAsync(Until);
+
+    [Fact]
+    public async Task A_worktree_under_a_home_with_a_literal_backslash_keeps_its_git_directory()
+    {
+        await Open(home: @"/work/draft\notes");
+        var copy = await Take();
+        Assert.StartsWith(@"/work/draft\notes/copies/", copy.Path);
+    }
 
     async Task<CopyLease> OpenCopy(bool work = false)
     {
