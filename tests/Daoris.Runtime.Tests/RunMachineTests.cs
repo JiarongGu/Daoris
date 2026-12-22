@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Daoris.Hal.Protocol;
+using Daoris.Runtime.Protocol;
 
 namespace Daoris.Runtime.Tests;
 
@@ -45,7 +46,7 @@ public sealed class RunMachineTests
         await rig.Files.CreateFolderAsync(Hal.FilePath.Parse("/work"));
         var start = machine.StartAsync("probe", [], "/work", new Dictionary<string, string>(), Patience.Token);
         await machine.RegisterAsync(request, new Session("s"), 1, _ => Task.CompletedTask);
-        var tree = StreamRun.Value(await start.WaitAsync(Patience.Token));
+        var tree = (await start.WaitAsync(Patience.Token)).Required();
         using var streams = tree.Streams;
         await machine.SettleAsync().WaitAsync(Patience.Token);
         routes.Ended(rig.Window.Consumer, tree.Tree, 99);

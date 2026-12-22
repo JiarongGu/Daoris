@@ -22,6 +22,6 @@ public sealed class ReaderChoiceTests
         var avoid = makers.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(m => m == "?" ? null : m).ToList();
         var pick = await RuntimeService.PickAsync(casts.ToAsyncEnumerable(), avoid);
         Assert.Equal(chosen, pick?.Choice);
-        Assert.Equal(fallback, pick?.Fallback ?? false);
+        Assert.Equal(fallback, pick is { } p && RuntimeService.FallsBack(avoid, p.Family));
     }
 }

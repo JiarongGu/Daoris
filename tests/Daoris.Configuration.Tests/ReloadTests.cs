@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Daoris.Hal;
 using Daoris.Kernel;
 using Xunit;
+using Daoris.Runtime.Protocol;
 using static Daoris.Configuration.ConfigurationService;
 
 namespace Daoris.Configuration.Tests;

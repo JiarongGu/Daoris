@@ -25,6 +25,7 @@
     <ProjectReference Include="..\Daoris.Testing\Daoris.Testing.csproj" />
     <ProjectReference Include="..\..\src\Daoris.Hal.Service\Daoris.Hal.Service.csproj" />
     <ProjectReference Include="..\..\src\Daoris.Runtime\Daoris.Runtime.csproj" />
+    <ProjectReference Include="..\..\src\Daoris.Driver\Daoris.Driver.csproj" />
     <ProjectReference Include="..\..\src\Daoris.Driver.Claude\Daoris.Driver.Claude.csproj" />
     <ProjectReference Include="..\..\src\Daoris.Driver.Codex\Daoris.Driver.Codex.csproj" />
   </ItemGroup>

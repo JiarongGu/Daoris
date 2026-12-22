@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
-using static Daoris.Configuration.LimitStep;
+using Daoris.Runtime.Protocol;
+using static Daoris.Runtime.Protocol.LimitStep;
 
 namespace Daoris.Runtime.Tests;
 
@@ -45,7 +46,7 @@ public sealed class MoveTests
         };
         var s = new Session("s") { Entries = [new(1, Entry.Brief, "build", Tokens: tokens)], Delivered = [1] };
         var plan = MovePlan.Choose(s, current, Reset("scripted", "day", 60).Next, [first, second], given, now, 4096,
-            cast => cast.Provider == "missing" ? null : new Scripted(cast.Provider!).Describe());
+            cast => cast.Provider == "missing" ? null : new Scripted(cast.Provider!).Describe(), []);
         while (plan is MovePlan.Candidate candidate)
         {
             plan = candidate.Check(spent);

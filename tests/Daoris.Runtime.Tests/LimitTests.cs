@@ -552,6 +552,58 @@ public sealed class LimitTests
         Assert.Equal(2, builder.Turns.Count);
     }
 
+    // A reading at its limit takes over only on a cast that could have started it: never on the maker it avoids, never on a driver
+    // that cannot keep it read-only. With no such cast left it waits for its own account.
+    [Theory]
+    [InlineData("another-maker", true, true)]
+    [InlineData("model-that-ran", true, false)]
+    [InlineData("another-maker", false, false)]
+    public async Task A_reading_at_its_limit_moves_only_to_a_cast_that_could_start_it(string model, bool restrictable, bool moves)
+    {
+        var writer = Held();
+        var reading = new Scripted("second", new TaskCompletionSource().Task, handsBack: false, model: "reading-maker");
+        var next = new Scripted("third", new TaskCompletionSource().Task, handsBack: false, model: model, restrictable: restrictable);
+        await using var rig = await Rig.Open(WaitFixture.Settings.Replace("\"cast\": { \"provider\": \"second\" }",
+            """ "onLimit": ["agent", "wait"], "cast": { "provider": "second", "next": [{ "provider": "third" }] } """), null, writer, reading, next);
+        var written = await rig.Running();
+        var start = rig.Starting("review", role: "reviewer", folder: "/agent-home/copies/copy");
+        var id = (await rig.Work.CallAsync(start with
+        {
+            Attrs = start.Attrs.With("lease", "copy").With("readOnly", "true").With("avoid", Value.List([written])),
+        }).WaitAsync(Patience.Token)).Reply!.Message.Subject;
+        await rig.Ran(id, 1);
+
+        Limit(reading, rig.Clock.Now.AddMinutes(30));
+
+        await Decision(rig, id, moves ? Moved : Waiting);
+        if (moves) await rig.Ran(id, 2);
+        Assert.Equal(moves ? 1 : 0, next.Starts.Count);
+        Assert.Single(reading.Starts);
+    }
+
+    // Only its writer's maker could read it, so the reading is a fall-back; on another account of that maker it still is.
+    [Fact]
+    public async Task A_reading_that_fell_back_stays_a_fall_back_on_another_account_of_the_same_maker()
+    {
+        await using var rig = await Rig.Open(WaitFixture.Accounts.Replace("\"cast\": { \"provider\": \"second\" }",
+            """ "onLimit": ["account", "wait"], "cast": { "provider": "scripted" } """), null, builder);
+        var written = await rig.Running();
+        var start = rig.Starting("review", role: "reviewer", folder: "/agent-home/copies/copy");
+        var id = (await rig.Work.CallAsync(start with
+        {
+            Attrs = start.Attrs.With("lease", "copy").With("readOnly", "true").With("avoid", Value.List([written])),
+        }).WaitAsync(Patience.Token)).Reply!.Message.Subject;
+        await rig.Ran(id, 1);
+
+        Limit(builder, rig.Clock.Now.AddMinutes(30));
+        await Decision(rig, id, Moved);
+        await rig.Ran(id, 2);
+
+        var opened = rig.Record().Where(Rig.Written(Opened, id)).Select(m => Rig.Body(m)["fallback"]?.GetValue<bool>() ?? false).ToList();
+        Assert.Equal([true, true], opened);
+        Assert.NotEqual(builder.Starts.ElementAt(1).Cast.Account, builder.Starts.Last().Cast.Account);
+    }
+
     const string OnlyDay = "{ \"name\": \"spare\", \"enabled\": false, \"env\": {} }";
 
     static string OnLimit(string steps, string? next = null) => Accounts

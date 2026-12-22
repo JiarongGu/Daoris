@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Daoris.Hal.Protocol;
 using Daoris.Testing;
+using Daoris.Runtime.Protocol;
 using static Daoris.Runtime.Protocol.RuntimeProtocol;
 
 namespace Daoris.Runtime.Tests;

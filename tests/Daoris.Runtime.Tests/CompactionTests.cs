@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json.Nodes;
 using Daoris.Hal;
+using Daoris.Runtime.Protocol;
 using static Daoris.Runtime.Protocol.RuntimeProtocol;
 
 namespace Daoris.Runtime.Tests;

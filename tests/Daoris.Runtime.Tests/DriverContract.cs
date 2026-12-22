@@ -147,8 +147,8 @@ public abstract class DriverContract : IRunSink
             Assert.Equal((of, 1, 1, door ? Session.HandBack : null), (act.Class, act.Act.Run, act.Act.Turn, act.Door));
             ids.Add(act.Act);
             var allow = !door && ids.Count == 2;
-            if (caught == Catch.Seen || allow) outstanding.Add(act.Act);
-            if (caught == Catch.Seen) continue;
+            if (!card.Decides(act) || allow) outstanding.Add(act.Act);
+            if (!card.Decides(act)) continue;
             Assert.Empty(trial.Happened());
             Assert.False(reports.Reader.TryPeek(out var pending) && pending is Report.TurnEnded);
             if (door) await run.Result(act.Act, ActEnd.Refused, why, ct).WaitAsync(ct);

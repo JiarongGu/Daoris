@@ -11,6 +11,7 @@ using Daoris.Runtime;
 using Daoris.Runtime.Tests;
 using Daoris.Testing;
 using Xunit;
+using Daoris.Runtime.Protocol;
 using static Daoris.Driver.Claude.Tests.Recordings;
 using static Daoris.Runtime.Protocol.RuntimeProtocol;
 

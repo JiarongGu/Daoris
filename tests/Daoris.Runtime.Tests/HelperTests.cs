@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Daoris.Hal;
 using Daoris.Hal.Protocol;
+using Daoris.Runtime.Protocol;
 using static Daoris.Runtime.Protocol.RuntimeProtocol;
 
 namespace Daoris.Runtime.Tests;
@@ -9,6 +10,42 @@ namespace Daoris.Runtime.Tests;
 public sealed class HelperTests
 {
     const string Door = "helper.start";
+
+    [Theory]
+    [InlineData("p", null, false, "day", false)]
+    [InlineData("p", null, true, "day", true)]
+    [InlineData("p", "day", false, "day", true)]
+    [InlineData("p", "other", false, null, false, "another account")]
+    [InlineData("q", null, true, "first", false)]
+    [InlineData("q", "night", false, "night", true)]
+    [InlineData("q", "off", false, null, false, "no account ready")]
+    [InlineData("bare", null, true, null, false)]
+    public async Task ForRun_keeps_the_attempt_home_only_on_its_provider(string provider, string? pin, bool pinned,
+        string? account, bool selectedPin, string? refusal = null)
+    {
+        var settings = SettingsFile.Read(Host.Wiring.Core, """
+            { "version": 1, "defaults": { "env": { "MODE": "build" } }, "accounts": {
+              "p": [{ "name":"day", "env":{"HOME":"day"} }],
+              "q": [{ "name":"first", "env":{"HOME":"first"} }, { "name":"night", "env":{"HOME":"night"} }] } }
+            """, Scope.Machine);
+        Given Resolve(Cast cast) => Given.Of(null, Profile.Resolve([settings], new(), "builder", cast), "revision");
+        var attempt = Resolve(new("p", Account: pinned ? "day" : null));
+        var request = new Cast(provider, "model", "high", pin);
+        var run = await RuntimeService.ForRunAsync(attempt, request, cast =>
+        {
+            Assert.NotEqual(attempt.Cast.Provider, cast.Provider);
+            return Task.FromResult<(Given?, string?)>((Resolve(cast), null));
+        });
+        if (refusal is not null) Assert.Contains(refusal, run.Refusal);
+        else
+        {
+            Assert.Null(run.Refusal);
+            Assert.Equal((request with { Account = account }, selectedPin), (run.Cast, run.Pinned));
+            Assert.Equal(("build", account), (run.Env["MODE"], run.Env.GetValueOrDefault("HOME")));
+            var expected = Profile.Resolve([settings], new(), "builder", request) with { Pinned = selectedPin };
+            Assert.Equal(expected.GivenHash, run.GivenHash);
+        }
+    }
 
     [Fact]
     public void A_stopped_root_waits_for_its_own_helper_to_settle_before_resuming()

@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using System.Text.Json;
 using Daoris.Configuration;
 using Daoris.Hal.Protocol;
+using Daoris.Runtime.Protocol;
 
 namespace Daoris.Runtime.Tests;
 

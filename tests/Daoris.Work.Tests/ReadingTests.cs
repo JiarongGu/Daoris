@@ -10,6 +10,7 @@ using Daoris.Runtime;
 using Daoris.Runtime.Tests;
 using Daoris.Testing;
 using Xunit;
+using Daoris.Runtime.Protocol;
 using static Daoris.Runtime.Protocol.RuntimeProtocol;
 
 namespace Daoris.Work.Tests;

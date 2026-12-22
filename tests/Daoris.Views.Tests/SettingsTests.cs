@@ -3,6 +3,7 @@ using Daoris.Configuration;
 using Daoris.Kernel;
 using Daoris.Runtime.Tests;
 using Xunit;
+using Daoris.Runtime.Protocol;
 
 namespace Daoris.Views.Tests;
 

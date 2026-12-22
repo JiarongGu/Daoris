@@ -28,7 +28,7 @@ public sealed class LaunchTests : IDisposable
         public async Task<IRun> Open(RunStart start, IRunSink sink, IMachine machine, CancellationToken ct)
         {
             Machines.Add(machine);
-            var program = StreamRun.Value(await machine.StartAsync("probe", [], start.Folder, start.Env, ct));
+            var program = (await machine.StartAsync("probe", [], start.Folder, start.Env, ct)).Required();
             Programs.Add(program);
             return await script.Open(start, sink, machine, ct);
         }
@@ -733,7 +733,7 @@ public sealed class LaunchTests : IDisposable
         await using var rig = await Launch();
         var id = await StartWithFailedKill(rig);
         var other = await driver.Machines.Single().StartAsync("probe", [], "/work/w", new Dictionary<string, string>(), Patience.Token);
-        var second = StreamRun.Value(other);
+        var second = (other).Required();
         using var streams = second.Streams;
         var group = second.Tree.Split('/')[0];
         var drained = GroupEnded(rig, group);
