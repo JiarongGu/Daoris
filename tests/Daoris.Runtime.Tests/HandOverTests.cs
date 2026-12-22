@@ -30,6 +30,7 @@ public sealed class HandOverTests
         var body = Rig.Body(moved);
         Assert.Equal(("scripted", "second", true), (body["from"]!["provider"]!.ToString(), body["to"]!["provider"]!.ToString(), body["byPerson"]!.GetValue<bool>()));
         var started = (await rig.Until(Rig.Written(TurnStarted, id), moved.Seq))[^1];
+        await rig.Ran(id, 3);
         var start = Assert.Single(other.Starts);
         Assert.Equal(["build", "which colour?", "the blue one", "noted, blue"], start.Window.Where(e => e.Kind != Entry.Instructions).Select(e => e.Text));
         Assert.Equal(Entry.Continue, Assert.Single(other.Turns).Input.Kind);
@@ -76,7 +77,7 @@ public sealed class HandOverTests
 
         Assert.Equal(CarriedOut, (await rig.Call(Move, id)).Reply?.Message.Kind);
 
-        await rig.Until(Rig.Written(TurnStarted, id) is var started ? m => started(m) && Rig.Body(m)["run"]!.GetValue<int>() == 2 : null!);
+        Assert.Equal(2, Rig.Body(await rig.Ran(id, 2))["run"]!.GetValue<int>());
         Assert.Equal(["build", "drafted"], Assert.Single(other.Starts).Window.Where(e => e.Kind != Entry.Instructions).Select(e => e.Text));
         Assert.Equal(Entry.Continue, Assert.Single(other.Turns).Input.Kind);
         Assert.Single(builder.Starts);

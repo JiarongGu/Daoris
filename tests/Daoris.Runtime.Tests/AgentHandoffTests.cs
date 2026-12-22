@@ -43,7 +43,7 @@ public sealed class AgentHandoffTests
         Assert.Equal(("scripted", "second", true), (moved["from"]!["provider"]!.ToString(), moved["to"]!["provider"]!.ToString(),
             moved["byAgent"]!.GetValue<bool>()));
         Assert.Null(moved["byPerson"]);
-        await rig.Until(m => Rig.Written(TurnStarted, id)(m) && Rig.Body(m)["run"]!.GetValue<int>() == 2);
+        Assert.Equal(2, Rig.Body(await rig.Ran(id, 3))["run"]!.GetValue<int>());
         var start = Assert.Single(other.Starts);
         var said = start.Window.Where(e => e.Kind != Entry.Instructions).Select(e => e.Text).ToList();
         Assert.Equal(["build", "which colour?", "the blue one"], said.Take(3));
@@ -63,7 +63,8 @@ public sealed class AgentHandoffTests
         var id = await rig.Running();
         await HandOver(rig, id, builder, 1, 1, "half done", 0);
         await Decision(rig, id, Moved);
-        var started = (await rig.Until(m => Rig.Written(TurnStarted, id)(m) && Rig.Body(m)["run"]!.GetValue<int>() == 2))[^1];
+        var started = await rig.Ran(id, 2);
+        Assert.Equal(2, Rig.Body(started)["run"]!.GetValue<int>());
         var second = started.Seq;
 
         var refused = await HandOver(rig, id, other, 2, Rig.Body(started)["turn"]!.GetValue<int>(), "back to you", second);
