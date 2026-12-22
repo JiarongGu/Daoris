@@ -38,7 +38,7 @@ sealed class Captured(Recording tape)
         var start = new RunStart("capture", number, new("codex", "gpt-6.3-astra"), Harness.Full,
             ImmutableSortedDictionary<string, RunDoor>.Empty.Add(Session.HandBack, new("return", "Finish", "result")),
             [], null, mark, "$work", ImmutableSortedDictionary<string, string>.Empty.Add("CODEX_HOME", "$home"));
-        var launch = Launch.For(start, start.Env);
+        var launch = Launch.For(start, new(start.Env));
         Assert.Equal(tape.Arguments, launch.Arguments);
         var outgoing = new Queue<JsonNode>();
         var ids = new Dictionary<string, string>();

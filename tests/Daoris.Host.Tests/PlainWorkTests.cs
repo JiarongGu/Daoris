@@ -119,6 +119,27 @@ public sealed partial class LifetimeTests
     }
 
     [Fact]
+    public async Task A_third_driver_without_a_login_reads_when_two_providers_serve_the_writers_family()
+    {
+        await files.WriteWholeAsync(home.Path / Scope.Machine.File(false), """
+            { "version": 1, "defaults": { "cast": { "provider": "first", "next": [
+                { "provider": "second" }, { "provider": "third" } ] } } }
+            """u8.ToArray());
+        driver = new("first", plain: true, model: "shared") { HandBackText = () => Notice };
+        var mirror = new Scripted("second", model: "shared");
+        var third = new Scripted("third", model: "other") { HandBackText = () => Pass };
+        host = WithDriver(FakeClock.Lease, mirror, third);
+        var window = await Open();
+        var opened = await Press(window, "home", "open", new { brief = Words });
+        Assert.Null(opened.Refusal);
+        var result = (await Shown(window, "task/" + opened.TaskId, t => t.Outcome?.Key == "views.record.done")).Task!.Result!;
+        Assert.Equal(("third", "other", false), (result.Reader!.Provider, result.Reader.Model, result.Reader.Fallback));
+        Assert.Empty(mirror.Starts);
+        Assert.Contains(Notice, Said(third));
+        Assert.True(Assert.Single(third.Starts).ReadOnly);
+    }
+
+    [Fact]
     public async Task Plain_words_from_the_window_reach_a_writer_and_a_reader_of_another_maker_and_the_checked_result_comes_back()
     {
         var window = await TwoMakers();

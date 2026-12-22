@@ -17,6 +17,7 @@ public sealed class LandingTest
         public readonly TaskCompletionSource Resume = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public bool Armed;
         public IReadOnlyDictionary<string, string> RequiredEnvironment => system.RequiredEnvironment;
+        public StringComparison VariableNames => system.VariableNames;
         public IGroup OpenGroup() => system.OpenGroup();
         public StartResult Start(StartSpec spec)
         {

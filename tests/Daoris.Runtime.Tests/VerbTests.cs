@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Daoris.Hal.Protocol;
 using Daoris.Testing;
 using static Daoris.Runtime.Protocol.RuntimeProtocol;
@@ -70,6 +71,28 @@ public sealed class VerbTests
         unit.Start((await runtime.ReadAsync().WaitAsync(Patience.Token))!.Receipt);
         await unit.CommitAsync().WaitAsync(Patience.Token);
         return seq;
+    }
+
+    sealed class NeedsPath : IDriver
+    {
+        public Card Describe() => new(Rig.Provider) { Models = [new("m", 1)], Seeding = Seeding.Plain, LaunchVariables = ["PATH"] };
+        public Task<IRun> Open(RunStart start, IRunSink sink, IMachine machine, CancellationToken ct) => throw new NotSupportedException();
+    }
+
+    [Theory]
+    [InlineData(StringComparison.OrdinalIgnoreCase, new string[0])]
+    [InlineData(StringComparison.Ordinal, new[] { "PATH" })]
+    public async Task A_launch_variable_counts_as_set_only_under_a_name_the_system_takes_for_it(StringComparison names, string[] missing)
+    {
+        var clock = new FakeClock();
+        using var store = new SqliteStore(":memory:");
+        await using var kernel = Microkernel.Open(store, clock, Host.Wiring.Core.Charter, FakeClock.Retry, FakeClock.Lease);
+        using var claim = await RuntimeService.ClaimAsync(kernel.Attach(kernel.Members[2]), Rig.Home, (id, _) => new(kernel.Attach(id)), [new NeedsPath()],
+            new(Rig.Ending), new(FakeClock.Lease, FakeClock.Lease, FakeClock.Lease), clock, variables: StringComparer.FromComparison(names));
+        var given = new Given(null, Harness.Full, ImmutableSortedDictionary<string, Door>.Empty, ImmutableSortedDictionary<string, string>.Empty.Add("Path", "/tools"),
+            new(Rig.Provider, "m"), ImmutableSortedDictionary<string, string>.Empty, "", "r");
+
+        Assert.Equal(missing, claim.CheckLaunch(given)!.MissingVariables);
     }
 
     [Theory, ClassData(typeof(Both))]

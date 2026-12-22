@@ -20,7 +20,7 @@ sealed class Replay : Captures.Machine
 
     Replay(Recording recording, MemoryFiles files) : this(recording, files, new FakeProcesses(files)) { }
 
-    Replay(Recording recording, MemoryFiles files, FakeProcesses processes) : base(files, processes)
+    Replay(Recording recording, MemoryFiles files, FakeProcesses processes) : base(files, processes, new MemoryPaths())
     {
         this.recording = recording;
         this.files = files;

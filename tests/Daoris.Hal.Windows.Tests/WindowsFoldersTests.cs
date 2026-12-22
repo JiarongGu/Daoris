@@ -2,22 +2,15 @@ using Xunit;
 
 namespace Daoris.Hal.Windows.Tests;
 
-/// <summary>Daoris's own folders on Windows: where it keeps an application's files, or all under one home when one is set.</summary>
 public sealed class WindowsFoldersTests
 {
-    static readonly IPaths Paths = new WindowsPaths();
-    static FilePath[] All(Folders f) => [f.Config, f.State, f.Cache, f.Logs, f.Run];
-
     [Fact]
-    public void A_set_home_holds_them_all_and_none_set_puts_them_where_windows_keeps_an_applications_files()
+    public void The_home_uses_the_supplied_folder_or_the_persons_windows_setting()
     {
-        Assert.Equal(Folders.Under(FilePath.Parse("D:/x")), WindowsFolders.For(@"D:\x"));
-
-        var folders = WindowsFolders.For(null);
-        var roaming = Paths.FromSystem(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData));
-        var local = Paths.FromSystem(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
-        Assert.True(folders.Config.IsUnder(roaming) && folders.Config != roaming);
-        Assert.All(new[] { folders.State, folders.Cache, folders.Logs, folders.Run }, f => Assert.True(f.IsUnder(local) && f != local));
-        Assert.Equal(5, All(folders).Distinct().Count());
+        var platform = new WindowsPlatform();
+        Assert.Equal(FilePath.Parse("D:/x"), platform.ResolveHome(@"D:\x\"));
+        var expected = Environment.GetEnvironmentVariable("DAORIS_HOME") is { Length: > 0 } folder
+            ? Path.GetFullPath(folder) : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Daoris-Rebuild");
+        Assert.Equal(platform.Paths.FromSystem(expected), platform.ResolveHome(null));
     }
 }

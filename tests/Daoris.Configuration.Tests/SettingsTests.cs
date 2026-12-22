@@ -65,6 +65,23 @@ public sealed class SettingsTests
     }
 
     [Theory]
+    [InlineData(StringComparison.OrdinalIgnoreCase, "PATH=/narrow home=/mine", "env.PATH=settings/repositories/r.json env.home=settings/machine.json")]
+    [InlineData(StringComparison.Ordinal, "HOME=/role PATH=/narrow Path=/wide home=/mine",
+        "env.HOME=settings/machine.json env.PATH=settings/repositories/r.json env.Path=settings/machine.json env.home=settings/machine.json")]
+    public void A_variable_is_replaced_and_shadowed_only_where_the_system_takes_two_names_for_one(StringComparison names, string env, string origins)
+    {
+        var machine = SettingsFile.Read(Host.Wiring.Core, Text(""" "accounts": { "q": [{ "name": "mine", "env": { "home": "/mine" } }] } """,
+            """ "defaults": { "env": { "Path": "/wide", "HOME": "/role" }, "cast": { "provider": "q" } } """), Scope.Machine);
+        var repository = SettingsFile.Read(Host.Wiring.Core, Text(""" "defaults": { "env": { "PATH": "/narrow" } } """), Scope.Repository("r"));
+
+        var profile = Profile.Resolve([machine, repository], new Place("w", Repository: "r"), "builder", variables: StringComparer.FromComparison(names));
+
+        Assert.Equal("mine", profile.Cast.Account);
+        Assert.Equal(env, string.Join(" ", profile.Env.Select(e => $"{e.Key}={e.Value}")));
+        Assert.Equal(origins, string.Join(" ", profile.Origins.Where(o => o.Key.StartsWith("env.", StringComparison.Ordinal)).Select(o => $"{o.Key}={o.Value.File}")));
+    }
+
+    [Theory]
     [InlineData(""" "doors": { "d": { "kind": "act.d*", "is": "mcp" } } """, "d=act.d* Mcp Allow; " + BuiltIns, "declared.doors.d=settings/repositories/r.json doors.d")]
     [InlineData(""" "defaults": { "doors": { "x": "ask" } } """, "d=act.d@1 Tool Allow; " + BuiltIns, "declared.doors.d=settings/machine.json doors.d")]
     [InlineData(""" "doors": { "e": { "kind": "act.e@1", "is": "mcp" } } """, "d=act.d@1 Tool Allow; e=act.e@1 Mcp Allow; " + BuiltIns,

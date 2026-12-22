@@ -177,6 +177,31 @@ public sealed class StarterTests
             new(null, accounts.Contains(account.Name) ? "signed out" : null, null);
     }
 
+    /// <summary>The driver of the provider named has no sign-in: it runs with no account at all.</summary>
+    sealed class NoSignIn(string provider) : IAccountCatalog
+    {
+        public void Configure(AccountSettings settings) { }
+        public AccountCheck Check(string provider, Account account, string? model) => new(null, null, null);
+        public bool ReadyWithoutAccount(string name, string? model) => name == provider;
+    }
+
+    [Theory]
+    [InlineData("local", true)]
+    [InlineData("alpha", false)]
+    public async Task A_chosen_maker_with_no_sign_in_fills_the_templates_with_no_account_and_one_that_signs_in_is_never_assumed_ready(
+        string chosen, bool filled)
+    {
+        var machine = $$"""{ "version": 1, "defaults": { "cast": { "provider": "{{chosen}}" } } }""";
+        await using var rig = await Rig.Open(await Rig.Holding((Machine, Encoding.UTF8.GetBytes(machine))), accounts: new NoSignIn("local"));
+        await rig.Served(Prepare, Builder);
+        var roles = JsonNode.Parse((await rig.OnDisk(Machine))!)!["roles"];
+        Assert.Equal(filled, roles is not null);
+        if (!filled) return;
+        var lead = Given.FromBody((await rig.Served(Prepare, Lead)).Body);
+        Assert.Equal(("local", null), (lead.Cast.Provider, lead.Cast.Account));
+        Assert.All([.. Working, .. Checking], role => Assert.Equal("local", Maker(roles!, role)));
+    }
+
     [Fact]
     public async Task Accounts_the_driver_finds_all_signed_out_leave_the_casts_unfilled_and_nothing_is_copied()
     {

@@ -11,7 +11,7 @@ public sealed class ActTests : Rows
     [Fact]
     public void A_dynamic_call_received_without_arguments_proposes_the_checked_empty_object()
     {
-        var launch = Launch.For(Start with { Doors = Start.Doors.Add("status", DriverContract.Status()) }, Launching.Environment);
+        var launch = Launch.For(Start with { Doors = Start.Doors.Add("status", DriverContract.Status()) }, Required);
         // The recorded server schema requires arguments. Exercise the codec's raw input when a sender omits them.
         var raw = JsonSerializer.Serialize(new { method = "item/tool/call", id = 1, @params = new { threadId, turnId, callId = "call", tool = "status" } });
         var call = Codec.Read(Begin(Open(launch: launch).State).State, raw);
@@ -21,7 +21,7 @@ public sealed class ActTests : Rows
     [Fact]
     public void The_dynamic_schema_describes_and_checks_calls_before_proposing_them()
     {
-        var launch = Launch.For(Start with { Doors = Start.Doors.Clear().Add("split", DriverContract.Split()) }, Launching.Environment);
+        var launch = Launch.For(Start with { Doors = Start.Doors.Clear().Add("split", DriverContract.Split()) }, Required);
         var tools = Request(Checked(launch: launch), "ThreadStartParams").GetProperty("dynamicTools");
         DriverContract.CheckSplit(Assert.Single(tools.EnumerateArray()));
         string Call(int id, object parts) => Event("DynamicToolCallParams",
@@ -72,7 +72,7 @@ public sealed class ActTests : Rows
     public void Wire_safe_door_names_stay_callable_as_written_even_when_an_alias_would_collide()
     {
         var doors = Start.Doors.Add("daoris_0", new("another", "Another", "input"));
-        var launch = Launch.For(Start with { Doors = doors }, Launching.Environment);
+        var launch = Launch.For(Start with { Doors = doors }, Required);
         var names = Request(Checked(launch: launch), "ThreadStartParams").GetProperty("dynamicTools")
             .EnumerateArray().ToDictionary(t => t.GetProperty("name").GetString()!, t => t.GetProperty("description").GetString());
         Assert.Equal("Send", names["hand_back"]);
@@ -110,7 +110,7 @@ public sealed class ActTests : Rows
     [Fact]
     public void A_reader_approval_ends_the_run_before_a_later_completion_can_pass()
     {
-        var launch = Launch.For(Start with { ReadOnly = true }, Launching.Environment);
+        var launch = Launch.For(Start with { ReadOnly = true }, Required);
         var ready = Reply(Thread(Checked(launch: launch), policy: "never"), new { data = Array.Empty<object>() });
         var command = Item(Begin(ready.State).State, Command("inProgress"), true);
         var request = Ask(command.State, escalation: true);
@@ -151,7 +151,7 @@ public sealed class ActTests : Rows
     public void Outside_Windows_the_configured_Windows_level_has_no_effect(string os, string level)
     {
         var ready = Open(level, os: os);
-        Assert.Null(Assert.IsType<Ready>(Assert.Single(ready.Reports)).WindowsSandbox);
+        Assert.Null(Launch.SandboxOf(Assert.IsType<Ready>(Assert.Single(ready.Reports))));
         var command = Item(Begin(ready.State).State, Command("inProgress"), true);
         Accepted(Ask(command.State, false), "rpc", ActClass.Write);
     }

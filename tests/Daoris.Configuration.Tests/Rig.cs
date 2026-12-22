@@ -57,10 +57,13 @@ sealed class Rig : IAsyncDisposable
         IAccountCatalog? accounts = null)
     {
         var rig = new Rig(files ?? new MemoryFiles(), store, charter ?? Host.Wiring.Core.Charter);
-        rig.runs.Add((await HalService.OpenAsync(rig.Hal, rig.Platform, new FakeProcesses(rig.Files), new FakeLoad(rig.Files, rig.Clock), 1, FakeClock.Lease, rig.Clock)).RunAsync());
+        var processes = new FakeProcesses(rig.Files);
+        rig.runs.Add((await HalService.OpenAsync(rig.Hal, rig.Platform, processes, new FakeLoad(rig.Files, rig.Clock), 1, FakeClock.Lease, rig.Clock)).RunAsync());
         try
         {
-            var service = await ConfigurationService.OpenAsync(rig.Config, Host.Wiring.Core, Home, FakeClock.Lease, rig.Clock, accounts: accounts);
+            // As the host does, configuration names variables as the system's programs do.
+            var service = await ConfigurationService.OpenAsync(rig.Config, Host.Wiring.Core, Home, FakeClock.Lease, rig.Clock, accounts: accounts,
+                variables: StringComparer.FromComparison(processes.VariableNames));
             rig.runs.Add(service.RunAsync());
         }
         catch

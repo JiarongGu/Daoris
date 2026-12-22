@@ -22,7 +22,7 @@ public sealed class InspectionTests
         Send(new Reported("other", 1, 3, Patch: "unrelated"));
         var id = new ActId(1, 4, "write");
         Send(new ActIntended("s", id, ActClass.Write, null, "{}", Catch.Seen)
-            { Files = [new("/work/copy/page.md", 31)] });
+            { Files = [new("page.md", 31)] });
         var open = views.Open(new("session/s", Tail: 1));
         Assert.Equal("page.md", open.Rows.Single(r => r.Kind == "act").Evidence.Intent!.Files!.Single().Path);
         var saved = views.Inspect("session/s", new(""))!;

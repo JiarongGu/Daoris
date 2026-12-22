@@ -25,7 +25,7 @@ public sealed class AccountsTests
         var (views, _) = SnapshotTests.Watch();
         views.Accounts([new("first", "HOME", [
             new("night", true, new(AccountPhase.SignedIn, "Night", ["large", "shared"])),
-            new("day", true, new(AccountPhase.SignedIn, "Day", ["small", "shared", "small"]), Home: "/day"),
+            new("day", true, new(AccountPhase.SignedIn, "Day", ["small", "shared", "small"]), Home: "/day") { CanConnect = true },
             new("off", false, new(AccountPhase.Expired))])]);
         var provider = Assert.Single(views.Open(new("settings")).Rows.Single(r => r.Id == "accounts").Providers!);
         Assert.Equal(["night", "day", "off"], provider.Accounts.Select(a => a.Name));
@@ -35,6 +35,28 @@ public sealed class AccountsTests
         Assert.False(provider.Accounts[2].CanConnect);
         Assert.Equal(["small", "shared"], day.Models);
         Assert.False(provider.Accounts[2].Ready);
+    }
+
+    [Fact]
+    public void An_account_with_no_sign_in_is_ready_until_a_turn_on_it_is_limited()
+    {
+        var (views, fold) = SnapshotTests.Watch();
+        views.Accounts([new("plain", null, [new("key", true, new(AccountPhase.NoSignIn))]),
+            new("absent", null, []) { Problem = "accounts.noDriver" }]);
+        ProviderView[] Providers() => [.. views.Open(new("home")).Rows.Single(r => r.Id == "accounts").Providers!];
+        Assert.True(Providers()[0].Accounts[0].Ready);
+        Assert.Equal([null, "accounts.noDriver"], Providers().Select(p => p.Problem?.Key));
+
+        var cast = new Cast("plain", Account: "key");
+        void Send(SessionFact fact) => fold(fact.ToMessage());
+        Send(new Requested("s", "builder", new(), "/work", "work", cast));
+        Send(new RunOpened("s", 1, cast, null, Opening.Cold, Seeding.Native, [], null, 0));
+        Send(new Limited("s", 1, "key", DateTimeOffset.UtcNow.AddHours(1)));
+        Send(new TurnEnded("s", 1, 1, null, "limited") { LimitedAt = DateTimeOffset.UtcNow });
+        var key = Providers()[0].Accounts[0];
+        Assert.Equal(AccountPhase.Limited, key.Phase);
+        Assert.False(key.Ready);
+        Assert.Empty(Providers()[0].Reported);
     }
 
     [Fact]

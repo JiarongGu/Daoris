@@ -362,16 +362,32 @@ public sealed class HalServiceTests
         await Echoes(echo, line);
 
         var required = (await hal.EnvironmentAsync(rig.Until)).Value!;   // the caller copies what the platform needs into its start
-        var given = new Dictionary<string, string>(required) { ["DAORIS_VALUE"] = value };
+        var given = required.Start(new Dictionary<string, string> { ["DAORIS_VALUE"] = value });
         using var env = (await hal.StartAsync(Stub, ["env SystemRoot; env DAORIS_VALUE; exit 0"], "/work", given, rig.Until)).Value!.Streams!;
         var output = new StreamReader(env.Output);
-        Assert.Equal(new string?[] { required["SystemRoot"], value }, new[] { await output.ReadLineAsync(Patience.Token), await output.ReadLineAsync(Patience.Token) });
+        Assert.Equal(new string?[] { required.Variables["SystemRoot"], value }, new[] { await output.ReadLineAsync(Patience.Token), await output.ReadLineAsync(Patience.Token) });
         var split = await hal.StartAsync(Stub, ["exit 0"], "/work", new Dictionary<string, string> { ["A=B"] = "c" }, rig.Until);
 
         var record = rig.Record();   // each variable split at its first `=`: the value keeps its own, and a name holding one is never sent
         Assert.Equal((Fault.Unrepresentable, 2), (split.Fault, record.Count(m => m.Kind == HalProtocol.Start)));
         Assert.Contains(record, m => m.Kind == HalProtocol.Start && m.Attrs[HalProtocol.AttrNames.Env] is Value.Texts names && names.V.Contains($"DAORIS_VALUE={value}"));
         Assert.All(record, m => Assert.DoesNotContain(line, m.Body + m.Text + m.Attrs.ToJson()));
+    }
+
+    [Theory]
+    [InlineData(StringComparison.OrdinalIgnoreCase)]
+    [InlineData(StringComparison.Ordinal)]
+    public async Task A_start_built_over_the_environment_tells_its_variables_apart_as_the_system_does(StringComparison names)
+    {
+        await using var rig = await Rig.Open(around: processes => { ((FakeProcesses)processes).VariableNames = names; return processes; });
+        var system = (await rig.Hal.EnvironmentAsync(rig.Until)).Value!;
+        var env = system.Start(new Dictionary<string, string> { ["Path"] = "/wide" }, new Dictionary<string, string> { ["PATH"] = "/narrow" });
+
+        // Windows takes the two spellings for one variable, the later laid winning; a case-sensitive system keeps both.
+        Assert.Equal(names, system.Names);
+        Assert.Equal(names == StringComparison.Ordinal ? new[] { "PATH", "Path", "SystemRoot" } : ["Path", "SystemRoot"], env.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal("/narrow", env["PATH"]);
+        Assert.Equal(names == StringComparison.Ordinal ? null : "/narrow", ProgramEnvironment.Binding(env, "path", system.Comparer)?.Value);
     }
 
     [Fact]
@@ -1110,6 +1126,7 @@ public sealed class HalServiceTests
         }
 
         public IReadOnlyDictionary<string, string> RequiredEnvironment => inner.RequiredEnvironment;
+        public StringComparison VariableNames => inner.VariableNames;
 
         public IGroup OpenGroup()
         {
@@ -1123,6 +1140,7 @@ public sealed class HalServiceTests
             public StartResult Start(StartSpec spec) => owner.Start(group, spec);
 
             public IReadOnlyDictionary<string, string> RequiredEnvironment => group.RequiredEnvironment;
+            public StringComparison VariableNames => group.VariableNames;
             public IGroup OpenGroup() => new Handing(group.OpenGroup(), owner);
             public void RequestStop() => group.RequestStop();
             public void Kill() => group.Kill();

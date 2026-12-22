@@ -231,7 +231,8 @@ sealed class Rig : IAsyncDisposable
 
     async Task RunRuntime(RuntimeService.Claim claim)
     {
-        Service = await claim.OpenAsync(folder => FilePath.Parse(folder).Text, Store.Folders,
+        IPaths paths = new MemoryPaths(Store.Folders);
+        Service = await claim.OpenAsync(paths.Folder, paths.FolderComparer, paths.ReportedFile,
             _ => Task.FromResult<RuntimeService.ResultBlob>((bytes, _, _) =>
                 Task.FromResult(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)))));
         running = Service.RunAsync(stopping.Token);

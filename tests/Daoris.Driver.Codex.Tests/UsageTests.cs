@@ -57,7 +57,7 @@ public sealed class UsageTests : Rows
     static Reading Resuming()
     {
         var mark = Assert.IsType<Ready>(Assert.Single(Open().Reports)).Mark;
-        return Checked(launch: Launch.For(Start with { Mark = mark }, Launching.Environment));
+        return Checked(launch: Launch.For(Start with { Mark = mark }, Required));
     }
 
     static Protocol Resume(Reading? start = null)

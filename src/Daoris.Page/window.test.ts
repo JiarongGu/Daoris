@@ -29,11 +29,12 @@ async function loadWindow() {
       const { Casting } = await vite.ssrLoadModule("/src/molecules/casting.tsx");
       const { Diff } = await vite.ssrLoadModule("/src/atoms/diff.tsx");
       const { setLanguage, ui } = await vite.ssrLoadModule("/src/core/translate.ts");
-      return { Window, Casting, Diff, setLanguage, ui };
+      const { AccountDraft } = await vite.ssrLoadModule("/src/organisms/accounts.tsx");
+      return { Window, Casting, Diff, AccountDraft, setLanguage, ui };
     } finally { await vite.close(); }
   } finally { rmSync(cacheDir, { recursive: true, force: true, maxRetries: 5 }); }
 }
-const { Window, Casting, Diff, setLanguage, ui } = await loadWindow();
+const { Window, Casting, Diff, AccountDraft, setLanguage, ui } = await loadWindow();
 const at = "2026-12-01T04:12:00Z";
 const gallery = (state: string) => openFixture(state, paint => paint());
 const id = "session/7", page = "place/" + id;
@@ -429,6 +430,16 @@ test("choosing another driver for a cast entry keeps none of the earlier driver'
   assert.deepEqual(recast(entry, { model: "Spring" }), { ...entry, model: "Spring" });
 });
 
+test("Account edits show a driver's own variables in the system's spelling", () => {
+  const text = JSON.stringify([{ name: "day", env: { Profile: "other", PROFILE: "right", PATH: "unrelated", Route: "alias" } }]);
+  const form = (ignoreCase: boolean) => renderToStaticMarkup(createElement(AccountDraft, {
+    provider: { variables: [ignoreCase ? "ROUTE" : "PROFILE"], ignoreCase }, text, edit: assert.fail,
+  }));
+  assert.match(form(false), /value="right"/);
+  assert.doesNotMatch(form(false), /value="other"|value="unrelated"/);
+  assert.match(form(true), /value="alias"/);
+});
+
 test("Accounts draws every driver the row carries, each by what its driver can do", async () => {
   const store = await gallery("settings-accounts");
   const providers = store.read().rows.get("accounts")!.providers!;
@@ -436,7 +447,8 @@ test("Accounts draws every driver the row carries, each by what its driver can d
   setLanguage("en");
   const html = renderToStaticMarkup(createElement(Window, { store }));
   for (const { provider } of providers) assert.ok(html.includes(`>${provider}</h`), provider);
-  assert.equal(html.split(ui("accounts.noDriver")).length - 1, providers.filter(p => !p.homeVariable).length);
+  assert.equal(html.split(ui("accounts.noDriver")).length - 1, providers.filter(p => p.problem).length);
+  assert.equal(html.split(ui("accounts.noSignIn")).length - 1, providers.flatMap(p => p.accounts).filter(a => a.phase === "noSignIn").length);
 });
 
 test("a signed-out account and a missing model are both explained in the cast editor", () => {

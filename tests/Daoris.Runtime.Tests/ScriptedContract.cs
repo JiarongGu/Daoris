@@ -20,8 +20,8 @@ public sealed class ScriptedContract : DriverContract, IMachine
 
     public Task<CallResult<FileEntry>> StatAsync(string path, CancellationToken ct) => throw new NotSupportedException();
     public Task<IReadOnlyList<byte[]>> ReadFilesAsync(string folder, string suffix, CancellationToken ct) => throw new NotSupportedException();
-    public Task<CallResult<IReadOnlyDictionary<string, string>>> EnvironmentAsync(CancellationToken ct) =>
-        Task.FromResult(new CallResult<IReadOnlyDictionary<string, string>>(null, Value: ImmutableDictionary<string, string>.Empty));
+    public Task<CallResult<ProgramEnvironment>> EnvironmentAsync(CancellationToken ct) =>
+        Task.FromResult(new CallResult<ProgramEnvironment>(null, Value: new(ImmutableDictionary<string, string>.Empty)));
     public Task<CallResult<ProgramStarted>> StartAsync(string program, IReadOnlyList<string> args, string folder,
         IReadOnlyDictionary<string, string> env, CancellationToken ct)
     {

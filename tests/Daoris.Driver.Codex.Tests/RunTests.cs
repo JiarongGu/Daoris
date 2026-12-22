@@ -31,7 +31,7 @@ public sealed class RunTests : Rows, IRunSink, IAsyncLifetime
         server.Turns = play;
         var run = await Launch();
         var ready = await Next<Ready>();
-        Assert.Equal(("elevated", false), (ready.WindowsSandbox, ready.Seeded));
+        Assert.Equal(("elevated", false), (Codex.Launch.SandboxOf(ready), ready.Seeded));
         Assert.StartsWith(threadId + ":", ready.Mark);
         await run.Turn(7, new(1, Entry.Brief, "go"), ct).WaitAsync(ct);
         return run;

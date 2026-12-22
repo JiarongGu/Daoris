@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.Json;
 using Daoris.Configuration;
+using Daoris.Hal.Protocol;
 using Daoris.Runtime;
 using Daoris.Runtime.Protocol;
 using Xunit;
@@ -34,7 +35,9 @@ public abstract class Rows : Testing.CodexRows
         ImmutableSortedDictionary<string, RunDoor>.Empty.Add("hand.back", new("return", "Finish", "result"))
             .Add("hand_back", new("send", "Send", "input")), [], "seed", null, "/work",
         ImmutableSortedDictionary<string, string>.Empty.Add("codex_home", "/cast").Add("PATH", "given"));
-    protected static readonly Launch Launching = Launch.For(Start, new Dictionary<string, string> { ["SystemRoot"] = "required", ["Path"] = "base" });
+    protected static readonly ProgramEnvironment Required =
+        new(new Dictionary<string, string> { ["SystemRoot"] = "required", ["Path"] = "base" }, StringComparison.OrdinalIgnoreCase);
+    protected static readonly Launch Launching = Launch.For(Start, Required);
 
     protected static Reading Initialized(Launch? launch = null, string os = "windows") => Reply(Codec.Open(launch ?? Launching, "tree"),
         new { codexHome = "/cast", platformFamily = os == "windows" ? "windows" : "unix", platformOs = os, userAgent = "codex" });

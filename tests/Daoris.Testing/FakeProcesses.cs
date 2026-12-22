@@ -60,6 +60,9 @@ public sealed class FakeProcesses(MemoryFiles files) : IProcesses
 
     public IReadOnlyDictionary<string, string> RequiredEnvironment { get; set; } = new Dictionary<string, string>();
 
+    /// <summary>As Windows, the system that ships, unless a test stands in for a case-sensitive one.</summary>
+    public StringComparison VariableNames { get; set; } = StringComparison.OrdinalIgnoreCase;
+
     public TimeProvider Clock { get; init; } = new FakeClock();
     public IGroup OpenGroup() => new Group(new FakePlace(this, null), this, Clock);
 

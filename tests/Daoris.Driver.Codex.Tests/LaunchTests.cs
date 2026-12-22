@@ -10,7 +10,7 @@ public sealed class LaunchTests : Rows
     [Fact]
     public void A_reader_never_approves_an_escalation_and_checks_the_echo()
     {
-        var launch = Launch.For(Start with { ReadOnly = true }, Launching.Environment);
+        var launch = Launch.For(Start with { ReadOnly = true }, Required);
         var start = Checked(launch: launch);
         Assert.Equal("never", Request(start, "ThreadStartParams").GetProperty("approvalPolicy").GetString());
         Assert.Equal(threadId, Request(Thread(start, policy: "never"), "ListMcpServerStatusParams").GetProperty("threadId").GetString());
@@ -23,7 +23,7 @@ public sealed class LaunchTests : Rows
         Assert.Equal(("codex", Start.Folder), (Launching.Program, Launching.Folder));
         Assert.Equal(("required", "given", "/cast", 3), (Launching.Environment["systemroot"], Launching.Environment["Path"],
             Launching.Environment["CODEX_HOME"], Launching.Environment.Count));
-        Assert.ThrowsAny<ArgumentException>(() => Launch.For(Start with { Env = Start.Env.Clear() }, Launching.Environment));
+        Assert.ThrowsAny<ArgumentException>(() => Launch.For(Start with { Env = Start.Env.Clear() }, new(Launching.Environment, Required.Names)));
         Assert.Equal(["app-server", "--strict-config"], Launching.Arguments.Take(2));
         var settings = Launching.Arguments.Skip(2).Chunk(2).Select(pair => { Assert.Equal("-c", pair[0]); return pair[1]; }).ToArray();
         Assert.Contains("project_doc_max_bytes=0", settings);
@@ -63,8 +63,29 @@ public sealed class LaunchTests : Rows
         Assert.Empty(config.Reports.Concat(start.Reports).Concat(thread.Reports));
         var ready = Open(level);
         var report = Assert.IsType<Ready>(Assert.Single(ready.Reports));
-        Assert.Equal(("tree", false, level ?? "disabled"), (report.Tree, report.Seeded, report.WindowsSandbox));
+        Assert.Equal(("tree", false, level ?? "disabled"), (report.Tree, report.Seeded, Launch.SandboxOf(report)));
         Assert.Equal("account/rateLimits/read", JsonElement.Parse(Assert.Single(ready.Lines)).GetProperty("method").GetString());
+    }
+
+    [Fact]
+    public void On_a_case_sensitive_system_the_launch_keeps_each_spelling_and_reads_the_home_by_its_exact_name()
+    {
+        var system = Required with { Names = StringComparison.Ordinal };
+        var exact = Start with { Env = Start.Env.Remove("codex_home").Add(Launch.AccountHome, "/cast") };
+        var launch = Launch.For(exact, system);
+        Assert.Equal(("base", "given", "/cast"), (launch.Environment["Path"], launch.Environment["PATH"], launch.Environment[Launch.AccountHome]));
+        Assert.ThrowsAny<ArgumentException>(() => Launch.For(Start, system));   // `codex_home` is another variable there
+    }
+
+    [Fact]
+    public void On_a_case_sensitive_server_distinct_layers_keep_their_names()
+    {
+        object[] layers = [Layer(new { type = "project", dotCodexFolder = "/CAST" }),
+            Layer(new { type = "project", dotCodexFolder = @"/work/draft\notes" })];
+        var scan = Reply(Initialized(os: "linux"), new { config = new { }, origins = new { }, layers });
+        Assert.Contains("/CAST/rules", scan.RuleFolders);
+        Assert.Contains("/cast/rules", scan.RuleFolders);
+        Assert.Contains(@"/work/draft\notes/rules", scan.RuleFolders);
     }
 
     [Fact]
@@ -153,7 +174,7 @@ public sealed class LaunchTests : Rows
     {
         string? Mark(RunStart start)
         {
-            var launch = Launch.For(start, Launching.Environment);
+            var launch = Launch.For(start, Required);
             var ready = Open(launch: launch);
             return Assert.IsType<Ready>(Assert.Single(ready.Reports)).Mark;
         }

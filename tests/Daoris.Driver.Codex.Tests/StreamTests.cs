@@ -347,7 +347,7 @@ public sealed class StreamTests : Rows
     [InlineData("future/call", true)]
     public void An_unknown_method_changes_nothing_in_a_reader_or_with_a_foreign_thread(string method, bool request)
     {
-        var launch = Launch.For(Start with { ReadOnly = true }, Launching.Environment);
+        var launch = Launch.For(Start with { ReadOnly = true }, Required);
         var ready = Reply(Thread(Checked(launch: launch), policy: "never"), new { data = Array.Empty<object>() });
         foreach (var state in new[] { ready.State, Begin(ready.State).State, Begin().State })
         {
@@ -389,7 +389,7 @@ public sealed class StreamTests : Rows
     [Fact]
     public void An_approval_request_in_a_read_only_launch_ends_it_even_when_the_codec_does_not_list_it()
     {
-        var launch = Launch.For(Start with { ReadOnly = true }, Launching.Environment);
+        var launch = Launch.For(Start with { ReadOnly = true }, Required);
         var ready = Reply(Thread(Checked(launch: launch), policy: "never"), new { data = Array.Empty<object>() });
         var read = Codec.Read(ready.State, """{"id":"r1","method":"execCommandApproval","params":{"threadId":"thread"}}""");
         Assert.Contains(read.Reports, report => report is Report.RunEnded);

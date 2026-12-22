@@ -20,7 +20,7 @@ public sealed class RunMachineTests
         {
             if (ended) opening.Report(death);
             else machine.Seal();
-        }, _ => Task.FromResult<GroupUsage?>(null));
+        }, _ => Task.FromResult<GroupUsage?>(null), StringComparer.Ordinal, path => path);
         var cast = new Cast(Rig.Provider);
         var start = new RunStart("s", 1, cast, Harness.Full, ImmutableSortedDictionary<string, RunDoor>.Empty,
             [], null, null, "/work", ImmutableSortedDictionary<string, string>.Empty);
@@ -40,7 +40,7 @@ public sealed class RunMachineTests
         var routes = new RunExits();
         RunMachine.Registration request = null!;
         var machine = new RunMachine(rig.Window, routes, default, Writes(rig),
-            item => request = (RunMachine.Registration)item, _ => Task.FromResult<GroupUsage?>(null));
+            item => request = (RunMachine.Registration)item, _ => Task.FromResult<GroupUsage?>(null), StringComparer.Ordinal, path => path);
         rig.Processes.Register("probe", (_, _) => Task.FromResult(0));
         await rig.Files.CreateFolderAsync(Hal.FilePath.Parse("/work"));
         var start = machine.StartAsync("probe", [], "/work", new Dictionary<string, string>(), Patience.Token);
@@ -78,7 +78,7 @@ public sealed class RunMachineTests
     {
         using var stop = new CancellationTokenSource();
         var lease = new TestLease(reading: stop.Cancel);
-        var check = RunMachine.ReadFromAsync(lease, ".rules", stop.Token);
+        var check = RunMachine.ReadFromAsync(lease, ".rules", StringComparer.Ordinal, stop.Token);
         try
         {
             Assert.True(stop.IsCancellationRequested);

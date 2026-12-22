@@ -39,12 +39,15 @@ public sealed partial class CaptureTests : IDisposable
 
     public void Dispose() => Directory.Delete(root, true);
 
+    static IPlatform Platform(IFiles files, IProcesses processes) =>
+        new Hal.Windows.WindowsPlatform { Files = files, Processes = processes };
+
     async Task<CaptureSet> Run(IFiles? storage = null)
     {
         var processes = new FakeProcesses(files);
         processes.Register("claude", Claude);
         var provider = Command.Choose(dedicatedHome ? ["claude", home, "requested", "--dedicated-home"] : ["claude", home, "requested"])!;
-        return await Capture.Run(provider, root, home, "requested", storage ?? files, processes, watch ?? SystemWatch, ct, TimeSpan.Zero)
+        return await Capture.Run(provider, root, home, "requested", Platform(storage ?? files, processes), watch ?? SystemWatch, ct, TimeSpan.Zero)
             .WaitAsync(ct);
     }
 

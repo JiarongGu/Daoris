@@ -160,20 +160,6 @@ public sealed class FakeLoadTests : LoadChecks
     }
 }
 
-/// <summary>Daoris's own folders under one home, whatever the system.</summary>
-public sealed class FoldersTests
-{
-    [Fact]
-    public void Under_a_home_each_folder_is_its_own_place_inside_it()
-    {
-        var home = FilePath.Parse("/agent-home");
-        var f = Folders.Under(home);
-        FilePath[] all = [f.Config, f.State, f.Cache, f.Logs, f.Run];
-        Assert.All(all, f => Assert.True(f.IsUnder(home) && f != home));
-        Assert.Equal(5, all.Distinct().Count());
-    }
-}
-
 /// <summary>The paths stand-in the layers above test on, held to the paths contract.</summary>
 public sealed class MemoryPathsTests : PathsChecks
 {

@@ -25,6 +25,14 @@ public sealed class WindowsPathsTests : PathsChecks
     public void A_windows_spelling_reads_into_the_one_value_as_windows_reads_it(string system, string text) =>
         Assert.Equal(text, Paths.FromSystem(system).Text);
 
+    [Fact]
+    public void A_tool_can_use_a_verbatim_name_and_another_case_under_the_session_folder()
+    {
+        Assert.Equal("file.txt", Open().ReportedFile("C:/Work", @"\\?\C:\work\file.txt"));
+        Assert.Equal("dir/file.txt", Open().ReportedFile("C:/Work", @".\dir\file.txt"));
+        Assert.Equal("C:/worker/file.txt", Open().ReportedFile("C:/Work", @"C:\worker\file.txt"));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("C:a")]

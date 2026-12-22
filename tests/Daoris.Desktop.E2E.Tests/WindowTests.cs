@@ -82,11 +82,11 @@ public sealed class WindowTests : DesktopFixture
         try
         {
             Assert.Equal("minimized", await first.StandardOutput.ReadLineAsync(bound.Token));
-            Assert.True(Directory.Exists(home.WebViewData));
+            Assert.True(Directory.Exists(Path.Combine(home.Folder, "webview2")));
             using var second = Start("dotnet", assembly, "second");
             await Passed(second);
             await Passed(first);
-            Assert.True(File.Exists(home.WindowState));
+            Assert.True(File.Exists(Path.Combine(home.Folder, "window-state.json")));
             using var released = File.Open(Path.Combine(home.Folder, "host.lock"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
         }
         finally { await End(first); }
@@ -118,11 +118,11 @@ public sealed class WindowTests : DesktopFixture
 
     static (int, Process?) RunWindow(string[] args)
     {
-        var profile = Home.Resolve(Drivers.Installed.Platform);
+        var machine = new Machine();
+        var profile = machine.Profile();
         if (!profile.Folder.StartsWith(Path.Combine(Root(), "_fixtures") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return (2, null);
         bool verified = false, opened = false, reported = false;
         Process? browser = null;
-        var machine = new Machine();
         var calendar = Hal.FilePath.Parse("/work/garden/calendar.md");
         if (args is not ["fault"]) Application.Idle += Inspect;
         if (args is ["inspect" or "previous"])

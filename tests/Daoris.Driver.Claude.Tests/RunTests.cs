@@ -33,7 +33,7 @@ public sealed class RunTests : IRunSink
     [Fact]
     public void A_reader_has_only_native_file_reads_and_the_supplied_doors()
     {
-        var args = Launch.For(Start with { ReadOnly = true }, "/agent-home", new Dictionary<string, string>()).Arguments;
+        var args = Launch.For(Start with { ReadOnly = true }, "/agent-home", new(new Dictionary<string, string>())).Arguments;
         Assert.Contains("--tools", args);
         Assert.Equal("Read,Glob,Grep", args[args.IndexOf("--tools") + 1]);
     }
@@ -103,7 +103,7 @@ public sealed class RunTests : IRunSink
     {
         machine.Failed = error => reports.Writer.TryWrite(error);
         var run = await Driver.Open(start ?? Start, this, machine, ct).WaitAsync(ct);
-        Assert.Equal(new Report.Ready(machine.Session, machine.Tree, false, WindowsSandbox: null), await Next<Report.Ready>());
+        Assert.Equal(new Report.Ready(machine.Session, machine.Tree, false), await Next<Report.Ready>());
         return run;
     }
 
@@ -421,7 +421,7 @@ public sealed class RunTests : IRunSink
     public void A_long_project_keeps_200_characters_and_the_hash_of_the_whole_folder()
     {
         var stem = new string('a', 195);
-        var launch = Launch.For(Start with { Folder = $"/{stem}🪐test", Mark = Mark }, "/account", new Dictionary<string, string>());
+        var launch = Launch.For(Start with { Folder = $"/{stem}🪐test", Mark = Mark }, "/account", new(new Dictionary<string, string>()));
         // claude-agent-sdk-python@fbab8c5abe4a _internal/sessions.py _simple_hash
         Assert.Equal($"/account/projects/-{stem}-tes-kvsc40/{Mark}.jsonl", launch.Transcript);
     }

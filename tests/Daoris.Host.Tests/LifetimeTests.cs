@@ -179,6 +179,8 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
         Assert.Equal(("views.moveNone", null), (refused.Refusal?.Words.Key, refused.Refusal?.Text));
     }
 
+    StringComparer folders = StringComparer.OrdinalIgnoreCase;
+
     sealed class TestPlatform(LifetimeTests test) : IPlatform, IPaths
     {
         public IPaths Paths => this;
@@ -187,9 +189,10 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
         public ILoad Load => test.load;
         public IReadOnlyDictionary<string, string> ProgramEnvironment { get; } =
             new Dictionary<string, string> { ["PATH"] = "/tools", ["USERPROFILE"] = "/profile" };
-        public StringComparer FolderComparer => StringComparer.OrdinalIgnoreCase;
+        public StringComparer FolderComparer => test.folders;
         public FilePath FromSystem(string text) => FilePath.Parse(text.Replace(Path.DirectorySeparatorChar, '/'));
         public string ToSystem(FilePath path) => path.Text.Replace('/', Path.DirectorySeparatorChar);
+        public FilePath ResolveHome(string? folder) => folder is null ? FilePath.Parse("/portable/state") : FromSystem(Path.GetFullPath(folder));
         public string FolderKey(FilePath folder) => folder.Text.ToUpperInvariant();
         public IDisposable Hold(FilePath file)
         {
@@ -250,7 +253,7 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
     }
 
     HostRuntime WithDriver(TimeSpan lease, params Scripted[] others) =>
-        new(home, files, programs, load, [driver, .. others], policy, new(lease, FakeClock.Lease, FakeClock.Lease), clock, FakeClock.Retry)
+        new(home, [driver, .. others], policy, new(lease, FakeClock.Lease, FakeClock.Lease), clock, FakeClock.Retry)
             { OpenStore = path => new Record(this, path), Watch = watch => watch with { Row = read =>
             {
                 if (read.Message.Message.Kind == Opened && replay is { Task.IsCompleted: false } held)
@@ -547,6 +550,23 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
     }
 
     [Fact]
+    public async Task File_evidence_uses_the_system_that_ran_the_turn_before_the_record_is_read()
+    {
+        folders = StringComparer.Ordinal;
+        var (window, _, row) = await InteractiveSession();
+        window.Open(new(row));
+        var id = new ActId(1, 1, "observed");
+        driver.Current.Report(new Report.ActProposed(id, ActClass.Other, null, "list")
+            { Files = [new(@"/work/draft\notes", 3), new("/WORK/other"), new("./todo")] });
+        driver.Current.Report(new Report.ActDone(id, "saved"));
+        var intent = Assert.IsType<SessionFact.ActIntended>(SessionFact.Read((await Written(ActIntent)).Message));
+        Assert.Equal([@"draft\notes", "/WORK/other", "todo"], intent.Files!.Select(f => f.Path));
+        await Written(ActOutcome);
+        var index = (await Press(window, row, "inspect", new { mode = "index", path = "" })).Index!;
+        Assert.Contains(index.Artifacts, o => o.Path == @"draft\notes" && o.Line == 3);
+    }
+
+    [Fact]
     public async Task Inspection_reads_only_the_open_session_and_rejects_a_replaced_folder()
     {
         var window = await Interactive();
@@ -648,14 +668,13 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
     }
 
     [Fact]
-    public void Instance_and_desktop_state_follow_the_resolved_home()
+    public void Instance_follows_the_systems_resolved_home()
     {
+        Assert.Equal("/portable/state", Home.Resolve(home.Platform).Path.Text);
         var same = Home.Resolve(home.Platform, Path.Combine(home.Folder, "other", ".."));
         var other = Home.Resolve(home.Platform, Path.Combine(home.Folder, "other"));
         Assert.Equal(home.Instance, same.Instance);
         Assert.NotEqual(home.Instance, other.Instance);
-        Assert.Equal(home.Folder, Path.GetDirectoryName(home.WebViewData));
-        Assert.Equal(home.Folder, Path.GetDirectoryName(home.WindowState));
     }
 
     [Fact]
