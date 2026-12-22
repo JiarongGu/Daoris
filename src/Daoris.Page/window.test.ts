@@ -93,6 +93,7 @@ test("a session's list entry is named by its title alone, its preview and state 
   const entry = markup.match(/<button[^>]*aria-label="Plant the beds \(#4\)"[^>]*>/)?.[0];
   assert.ok(entry, "the entry's accessible name is the title");
   assert.ok(markup.includes(">tender · orchard · apple"), "long folders must not hide who worked on the task");
+  assert.match(entry, /aria-description="[^"]*tender · orchard · apple/, "the reader and writer can share a title");
   assert.ok(!entry.includes("Composed material"), "the preview is not part of the entry's name or tooltip");
   assert.ok(markup.includes(preview.split("\n")[0]), "the preview is still shown");
 });

@@ -62,17 +62,18 @@ the same facts after a restart.
 * A person quoted the complete lost-writer notice. Counting the text made
   the second replacement stall. Counting actual replacements lets both
   run. An ordinary resume has no lost predecessor.
-* A part completing for a waiting lead records how many changes and
-  messages from the person that lead has seen. A fresh input lets the
-  lead ask again. An unchanged request with an answer uses that answer.
+* A part's draft records the changes and messages its lead had when
+  the writer handed it back. A change while the room is being returned
+  lets the lead ask again. An unchanged request uses the existing answer.
   A late landing still leaves the requested correction outstanding.
 * An automatic start carries a reason. An explicit claim has no reason.
   Updating the dispatch rules no longer requires updating a second list
   of automatic reasons.
 
 For the session list we followed the [Orca activity row](https://github.com/stablyai/orca/blob/94436098b37/src/renderer/src/components/activity/thread-list/activity-thread-row.tsx).
-The title names the button. State, unread status and preview have their
-own places. The board and session can arrive in either order. A late
+The title names the button. Its description identifies the agent,
+role and state, so a screen reader can distinguish agents on the same
+task. The board and session can arrive in either order. A late
 task updates only the sessions waiting for its title.
 
 ## Scale and remaining evidence

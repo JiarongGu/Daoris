@@ -136,7 +136,7 @@ public sealed partial class WorkService
                 continue;
             if (!earlier.Settled && (!earlier.Stopping || earlier.Paused))
                 return $"Task {earlier.Id} ({earlier.Title}) already has this request out with {to}; its answer comes back to you. Nothing was handed out.";
-            if (earlier.Status == "done" && !earlier.LandedLate && earlier.AnsweredFor == parent.Inputs)
+            if (earlier.Status == "done" && !earlier.LandedLate && earlier.Draft?.AnsweredFor == parent.Inputs)
                 return $"Task {earlier.Id} ({earlier.Title}) already answered this request from {to}, and its answer is in your brief; "
                     + "nothing was handed out. Use that answer, or ask something else or do it another way.";
         }

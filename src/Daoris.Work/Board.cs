@@ -58,6 +58,8 @@ public sealed record Draft(string Text, string Writer, int Changes)
     [JsonInclude] public Runtime.Protocol.ReaderCompletion? Ran { get; internal init; }
     /// <summary>The writer's session was opened with its role's reviseOnce: a read fix of this draft can go back to the role once.</summary>
     internal bool Revise { get; init; }
+    // The lead can change its request while the room is being returned.
+    internal int? AnsweredFor { get; init; }
     /// <summary>The files in their versions when it was written, which a part's reply names as received.</summary>
     internal ImmutableList<Material> Materials { get; init; } = [];
 }
@@ -74,7 +76,6 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
     internal int Replacements { get; init; }
     internal bool LandedLate { get; init; }
     internal int Inputs => Notes.Count(n => n.Action == "redirect" || n.Author == Runtime.Protocol.RuntimeProtocol.Person && n.Action is null);
-    internal int? AnsweredFor { get; init; }
     public string? LastSession { get; internal init; }
     internal string? RetryReason { get; init; }
     internal bool Settling { get; init; }
@@ -332,7 +333,10 @@ public sealed partial class Board
             // press resubmits unchanged.
             Checking => Unpinned(task) with { Holder = null, Status = "checking", Delivery = null,
                 Draft = change.Text is { } text ? new Draft(text, change.Body, Changes(task.Part ? items[task.Parent!] : task))
-                    { Revise = change.Attrs["reviseOnce"] is Value.Text { V: "true" }, Materials = task.Materials } : task.Draft, Revising = null,
+                    {
+                        AnsweredFor = task.Part ? items[task.Parent!].Inputs : null,
+                        Revise = change.Attrs["reviseOnce"] is Value.Text { V: "true" }, Materials = task.Materials,
+                    } : task.Draft, Revising = null,
                 Affected = ((Value.Texts)change.Attrs["affected"]!).V,
                 Coverage = JsonSerializer.Deserialize<DependencyCoverage>(((Value.Text)change.Attrs["coverage"]!).V, JsonSerializerOptions.Web),
                 Claim = change.Re ?? task.Claim, Expected = task.CanLand ? task.Commit : null, Stopping = false },
@@ -410,10 +414,6 @@ public sealed partial class Board
         if (change is { Kind: Staffing, Text: "open" or "resume" or "redirect" or "woken" or "revise" }) next = next with { Claim = version };
         var prior = Find(change.Subject);
         if (ReferenceEquals(next, prior)) return next;
-        // The reply goes to the waiting lead in this same write. Remember which request it answered.
-        if (next is { Part: true, Status: "done", Settled: true, Parent: { } parent } && prior?.Settled != true
-            && Find(parent) is { } lead && lead.WaitingFor.Contains(next.Id))
-            next = next with { AnsweredFor = lead.Inputs };
         if (prior is null || prior.WaitingFor != next.WaitingFor || prior.Settled != next.Settled)
         {
             dependents = null;

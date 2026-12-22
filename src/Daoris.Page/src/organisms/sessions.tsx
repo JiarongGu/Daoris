@@ -20,7 +20,7 @@ function SessionItem({ row, display, current, visit }: Listing & { current: bool
   // The title alone names the entry; the preview is an agent's words and the state line its own text.
   return (
     <Button variant="ghost" full aria-current={current ? "page" : undefined} aria-label={title}
-      aria-description={[unread, muted, detail].filter(Boolean).join(" · ")}
+      aria-description={[meta, unread, muted, detail].filter(Boolean).join(" · ")}
       onClick={() => visit(row.id)} title={[title, meta, folder].filter(Boolean).join("\n")}>
       <Box as="span" region="session-item">
         <Text tone="title">{title}</Text><Time brief iso={row.quiet ?? row.at} />

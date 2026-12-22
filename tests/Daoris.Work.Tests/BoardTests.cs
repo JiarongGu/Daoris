@@ -3512,6 +3512,8 @@ public sealed class BoardTests : IAsyncLifetime
         var again = await Begin(await Take(runtime, Start), "lead2");
         Assert.Contains(Change, again);
         Assert.Contains("18:10 松塔门集合。\n(This reply was given before the latest change.)", again);
+        await using var next = await Lead("lead2", Events, Rides);
+        await Ask("split", new { task, children = new[] { Delegations[0] } }, from: next);
     }
 
     [Fact]
