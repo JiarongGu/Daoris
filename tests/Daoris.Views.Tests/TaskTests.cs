@@ -82,11 +82,21 @@ public sealed class TaskTests
         if (!earlyReply) Assert.Equal("views.state.WaitingOnTeam", waiting.Detail?.Key);
 
         fold(new("task.woken@1", "lead") { Body = "station" });
-        if (earlyReply) fold(new SessionFact.Became("42", SessionState.WaitingOnPerson).ToMessage());
+        fold(new("task.offered@1", "lead") { Body = "42", Text = "answer", Re = 5 });
+        if (earlyReply)
+        {
+            fold(new SessionFact.Entered("42", new(1, Entry.Message, "change", From: "service:work") { OperationId = "work/99" }, 1).ToMessage());
+            fold(new SessionFact.Taken("42", 1).ToMessage());
+            fold(new SessionFact.Became("42", SessionState.WaitingOnPerson).ToMessage());
+        }
         // Work owes the writer a wake even if the last colleague finished before the writer went idle.
         var transit = views.Open(new("home")).Rows.Single(r => r.Id == waiting.Id);
         Assert.Equal(SessionSection.Active, transit.Section);
         Assert.Equal("views.state.WaitingOnTeam", transit.Detail?.Key);
+        var input = earlyReply ? 2 : 1;
+        fold(new SessionFact.Entered("42", new(input, Entry.Message, "answer", From: "service:work")
+            { OperationId = earlyReply ? "work/7" : "work/8" }).ToMessage());
+        fold(new SessionFact.TurnStarted("42", 1, 2, input).ToMessage());
         fold(new SessionFact.Became("42", SessionState.Working).ToMessage());
         fold(new SessionFact.Became("42", SessionState.WaitingOnPerson).ToMessage());
         var next = views.Paint()!.Upsert.Single(r => r.Id == waiting.Id);

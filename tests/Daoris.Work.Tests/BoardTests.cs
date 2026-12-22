@@ -3191,8 +3191,10 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.DoesNotContain("内部电话", reading);
     }
 
-    [Fact]
-    public async Task Waiting_on_the_line_after_reading_a_colleague_does_not_offer_the_old_reply_again()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Waiting_on_the_line_after_a_colleague_replied_continues_with_only_the_unread_input(bool read)
     {
         var (task, holder) = await Staffed("site");
         await using var lead = await Seated(holder, [Scope.Repository("lib").Name], [Events]);
@@ -3201,11 +3203,24 @@ public sealed class BoardTests : IAsyncLifetime
         var reply = await Take(runtime, Say);
         await Receive(reply);
         await Restart();
-        await runtime.SendAdmittedAsync(new SessionFact.TurnStarted(holder, 1, 2, 5).ToMessage());
+        if (read) await runtime.SendAdmittedAsync(new SessionFact.TurnStarted(holder, 1, 2, 5).ToMessage());
 
         var line = Id((await Ask("split", new { task, children = Parts[..1] }, from: lead))[0]);
         await Ask("wait", new { task }, from: lead);
+        if (!read)
+        {
+            await Yielded(holder);
+            await Unheld(task, "waiting");
+            await Restart();
+        }
         await Ask("status", new { task = line, status = "abandoned" });
+        if (!read)
+        {
+            Assert.Equal("staffing", await Status(task));
+            var start = await StartIn("site", later: true);
+            Assert.Equal(1, Times(start.Message.Message.Body, "蓝鲸厅"));
+            return;
+        }
         var wake = await Command(Say, holder);
         Assert.Contains(line, wake.Body);
         Assert.DoesNotContain("蓝鲸厅", wake.Body);
