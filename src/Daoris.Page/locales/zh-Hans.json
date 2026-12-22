@@ -118,6 +118,8 @@
   "inspect.large": "此来源超过查看大小限制。",
   "inspect.link": "此路径经过链接。请选择副本中的文件。",
   "state.waiting-for-exit": "等待程序退出",
+  "views.panel": "插件面板",
+  "views.panels": "插件面板",
   "views.shell": "道衍",
   "views.home": "主页",
   "views.board": "任务看板",

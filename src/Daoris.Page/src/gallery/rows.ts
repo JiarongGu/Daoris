@@ -282,6 +282,10 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     const rows = [row("sessions", "list", { groupBy, children: sessions.map(s => s.id) }), ...sessions, ...transcript,
       row("place/" + place, "page", { children: transcript.map(r => r.id),
         detail: state === "empty" ? { key: "empty" } : undefined })];
+    if (state === "navigation" && place === "session/7")
+      rows.push(row("panels", "panels", { children: ["panel/journal"] }), row("panel/journal", "panel", {
+        panel: { title: "Planting journal", text: "# March\nCheck the greenhouse.", file: "journal.md", target: "session/4" },
+      }));
     if (selected && state.startsWith("inspect-")) rows.push(row("task/2", "task", { text: "Review the changes" }));
     if (place === "settings") rows.push(row("settings", "settings", { acts: ["read", "write"] }));
     if (selected && state === "inspect-terminal") rows.push(row("terminal/7", "terminal", {

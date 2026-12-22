@@ -51,12 +51,13 @@ export function NewSession({ page, store }: { page: Row; store: Store }) {
   const { folder, preview: check, start } = startControls(name => command(actions, "home", page.version, name));
   const preview = actions.operation("home", "preview")?.reply?.preview;
   const project = draft.repository?.trim();
+  const input = fileInput(store, "home");
   const brief = <Field multiline label={ui("brief")} value={draft.text} edit={text => actions.edit("home", { text })} submit={draft.task ? undefined : start.submit} />;
   const rolePicker = <Box region="role-picker">
     <RoleField store={store} value={draft.role} edit={role => actions.edit("home", { role })} submit={check.submit} />
     {check.button}
   </Box>;
-  return <Box as="section" edge="section" layout="stack" {...fileInput(store, "home")}>
+  return <Box as="section" edge="section" layout="stack" onDragOver={input.onDragOver} onDrop={input.onDrop} onPaste={input.onPaste}>
     <Box layout="toolbar">
       <Button variant={!draft.task ? "primary" : "default"} onClick={() => actions.edit("home", { task: false })}>{ui("newSession")}</Button>
       <Button command="newTask" variant={draft.task ? "primary" : "default"}
@@ -130,6 +131,7 @@ export function Composer({ session, store, receipt }: { session: Row; store: Sto
   const send = commands.find(item => item.name === "send");
   if (!send && !asks.length && !receipt && !session.limit &&
       !actions.operation(row, "send") && !actions.operation(row, "interrupt")) return null;
+  const input = fileInput(store, row);
   return <Box region="dock" edge="top">
     <Box column="compact" layout="stack">
       {asks.map(card => <Box key={card.version}>
@@ -144,7 +146,7 @@ export function Composer({ session, store, receipt }: { session: Row; store: Sto
               <Text tone="caption">{say(item.state)} · {say(item.author)}</Text>
               <Box layout="grow"><Text tone="preview">{item.text}</Text></Box>
             </Box>)}</Box>}
-          <Box layout="compose" region="message-editor" {...fileInput(store, row)}>
+          <Box layout="compose" region="message-editor" onDragOver={input.onDragOver} onDrop={input.onDrop} onPaste={input.onPaste}>
             <Field multiline label={ui("message")} value={actions.draft(row).text} edit={text => actions.edit(row, { text })} submit={send.submit} />
             <Box region="message-tools">
               <Picked store={store} row={row} />

@@ -68,6 +68,7 @@ public sealed record Row(string Id, string Kind, long Version, Words Words, Date
     public Words? Title => Kind == "session" && string.IsNullOrWhiteSpace(Text) ? Words : null;
     public string? Folder => Evidence.Request?.Folder;
     public string? Latest { get; init; }
+    public Panel? Panel { get; init; }
     public SessionNavigation? Navigation { get; init; }
     public IReadOnlyList<ProviderView>? Providers { get; init; }
     public UsageDay? Usage { get; init; }

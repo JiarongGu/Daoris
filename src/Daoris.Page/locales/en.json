@@ -118,6 +118,8 @@
   "inspect.large": "This source exceeds the inspection limit.",
   "inspect.link": "This path passes through a link. Choose a file in the copy.",
   "state.waiting-for-exit": "Waiting for program exit",
+  "views.panel": "Plugin panel",
+  "views.panels": "Plugin panels",
   "views.shell": "Daoris",
   "views.home": "Home",
   "views.board": "Work board",

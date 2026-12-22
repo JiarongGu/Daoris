@@ -5,6 +5,7 @@ import { Box } from "../atoms/box.tsx";
 import { Button } from "../atoms/button.tsx";
 import { Text } from "../atoms/text.tsx";
 import { Feedback } from "../molecules/press.tsx";
+import { Panels } from "../organisms/panels.tsx";
 import { Sessions } from "../organisms/sessions.tsx";
 import { TitleStrip } from "../organisms/title-strip.tsx";
 import { AccountMenu } from "../organisms/account-menu.tsx";
@@ -166,7 +167,10 @@ export function Shell({ screen, store, children }: { screen: Screen; store: Stor
       <Box region="workspace">
         {shown && <Sessions screen={screen} actions={store.actions} visit={visit} search={search} />}
         {drawer && <Box region="backdrop" onPointerDown={dismissSearch} />}
-        <Box as="main" region="main" reference={main} tabIndex={-1} inert={drawer || overlay}>{children}</Box>
+        <Box as="main" region="main" reference={main} tabIndex={-1} inert={drawer || overlay}>
+          <Panels rows={rows} visit={visit} />
+          {children}
+        </Box>
         {session && pane && !drawer && <>
           {!overlay && <Splitter width={size} max={width - 352} resize={resize} />}
           <Sheet width={size} overlay={overlay} close={close}>

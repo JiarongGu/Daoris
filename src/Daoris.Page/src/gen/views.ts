@@ -224,6 +224,7 @@ export interface Row {
   limit?: Waiting;
   missingReset?: Words;
   navigation?: SessionNavigation;
+  panel?: Panel;
   providers?: ProviderView[];
   queue?: PendingInput[];
   quiet?: string;
@@ -557,6 +558,14 @@ export interface SessionNavigation {
   position: number;
   seen: number;
   unread: boolean;
+}
+
+export interface Panel {
+  file?: string;
+  place?: string;
+  target?: string;
+  text: string;
+  title: string;
 }
 
 export interface ProviderView {

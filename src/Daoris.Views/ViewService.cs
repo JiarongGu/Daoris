@@ -52,6 +52,8 @@ public sealed class ViewService : IDisposable
 
     readonly AccountRows accounts;
     readonly TurnUsage usage = new();
+    readonly ILookup<string, DisplaySource> sources;
+    readonly Dictionary<string, Row> panels = [];
     readonly Dictionary<string, TerminalRow> terminals = [];
     readonly TimeProvider time;
     bool closed;
@@ -63,12 +65,13 @@ public sealed class ViewService : IDisposable
     ITimer? timer;
     DateTimeOffset? due;
 
-    public ViewService(Broadcasts record, TimeProvider? clock = null)
+    public ViewService(Broadcasts record, TimeProvider? clock = null, IEnumerable<DisplaySource>? displays = null)
     {
         time = clock ?? TimeProvider.System;
         accounts = new(time, Schedule);
         this.record = record;
-        Watch = new([.. SessionFact.Watched, .. PermissionReceipts.Watched, .. Board.Watched, .. Board.OfferFacts, .. Map.RepositoryMap.Watched,
+        sources = (displays ?? []).SelectMany(d => d.Kinds.Distinct().Select(kind => (kind, d))).ToLookup(p => p.kind, p => p.d);
+        Watch = new([.. sources.Select(group => group.Key), .. SessionFact.Watched, .. PermissionReceipts.Watched, .. Board.Watched, .. Board.OfferFacts, .. Map.RepositoryMap.Watched,
             ConfigurationService.Rejected, WindowAsks.Navigation], Apply, CaughtUp);
     }
 
@@ -283,6 +286,17 @@ public sealed class ViewService : IDisposable
             if (read.Pos <= position) return;
             position = read.Pos;
             at = read.Message.At;
+            foreach (var source in sources[read.Message.Message.Kind])
+            {
+                var id = $"panel/{source.Id}";
+                var prior = panels.GetValueOrDefault(id);
+                var panel = source.Apply(prior?.Panel, read);
+                if (panel == prior?.Panel) continue;
+                if (panel is null) panels.Remove(id);
+                else panels[id] = new(id, "panel", position, new("views.panel"), prior?.Since ?? at, at,
+                    new(read.Message.Seq, read.Message.Message.Re)) { Panel = panel };
+                if (shown is not null) changed.TrySetResult();
+            }
             if (read.Message.Message is { Kind: WindowAsks.Navigation } navigation)
             {
                 var edit = JsonSerializer.Deserialize<NavigationEdit>(navigation.Body, Messages.Json)!;
@@ -360,6 +374,7 @@ public sealed class ViewService : IDisposable
                     && shown is not null) changed.TrySetResult();
                 return;
             }
+            if (!SessionFact.Watched.Contains(message.Kind)) return;
             var fact = SessionFact.Read(read.Message.Message);
             if (board.Observe(fact, read.Message.Seq) is { } observedTask)
             {
@@ -616,6 +631,15 @@ public sealed class ViewService : IDisposable
         var page = $"place/{request.Place}";
         order ??= [.. recent.Select(id => $"session/{id}")];
         List<Row> rows = [Group("place/shell", "shell", ["sessions", page]), Group("sessions", "list", order, grouping: groupBy)];
+        if (panels.Count > 0)
+        {
+            var here = panels.Values.Where(p => p.Panel!.Place is null || p.Panel.Place == request.Place).ToArray();
+            if (here.Length > 0)
+            {
+                rows.Add(Group("panels", "panels", [.. here.Select(p => p.Id)]));
+                rows.AddRange(here);
+            }
+        }
         if (settings is not null) rows.Add(settings);
         if (accounts.Row is { } reading) rows.Add(reading);
         var children = new List<string>();
