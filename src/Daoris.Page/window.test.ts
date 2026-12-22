@@ -56,6 +56,33 @@ async function snapshot(place: string, rows: Row[], invoke?: ConstructorParamete
   return store;
 }
 
+test("back and forward follow opened places, survive refresh and retry, and fork only on a new visit", async () => {
+  let refused = false;
+  const store = new Store(async request => refused ? { status } : {
+    status, snapshot: { place: request.place === "workspace" ? "session/7" : request.place, seq: 1, rows: [] }
+  }, paint => paint(), context);
+  await store.open({ place: "workspace" });
+  assert.equal(store.canTravel(-1), false);
+  await store.open({ place: "session/9" });
+  await store.retry();
+  await store.more();
+  refused = true;
+  assert.equal(await store.travel(-1), false);
+  assert.equal(store.read().place, "session/9");
+  assert.equal(store.canTravel(1), false);
+  refused = false;
+  await store.retry();
+  assert.equal(store.read().place, "session/7");
+  assert.equal(store.canTravel(-1), false);
+  await store.travel(1);
+  assert.equal(store.read().place, "session/9");
+  await store.travel(-1);
+  await store.open({ place: "settings" });
+  assert.equal(store.canTravel(1), false);
+  await store.travel(-1);
+  assert.equal(store.read().place, "session/7");
+});
+
 test("a final newline adds no selectable diff line", () => {
   const count = (text: string) => renderToStaticMarkup(createElement(Diff, { text, send() {} })).match(/type="checkbox"/g)?.length;
   assert.equal(count("+one\n \n-two\n"), count("+one\n \n-two"));
@@ -150,6 +177,26 @@ test("the person's words alone open plain work: nothing left empty is sent and n
 });
 
 const file = (name: string, body: string | Uint8Array) => new File([body], name);
+
+test("a conversation waits for files, sends them once and keeps later edits", async () => {
+  const sent: PressRequest[] = [];
+  const store = await snapshot(id, [{ ...session, acts: ["send"] }, row("place/" + id, "page")],
+    async request => { sent.push(request); return { retryable: false }; });
+  const { actions } = store;
+  actions.edit(id, { text: "Use the table" });
+  const picking = attach(actions, id, [file("table.csv", "1,中\r\n")]);
+  await actions.run(id, 7, "send");
+  assert.equal(sent.length, 0);
+  await picking;
+  assert.match(await render(store, "en"), /table\.csv/);
+  await actions.run(id, 7, "send");
+  assert.deepEqual((sent[0]!.payload as { materials: unknown }).materials, [{ name: "table.csv", text: "1,中\r\n" }]);
+  assert.equal(actions.draft(id).materials, undefined);
+  actions.edit(id, { text: "Next" });
+  await attach(actions, id, [file("next.txt", "later")]);
+  await actions.sendLines(session, "notes", "separate");
+  assert.equal(actions.draft(id).materials?.[0]?.name, "next.txt");
+});
 
 test("picked files join the opening by name, an unreadable one is named instead of dropped, and only the unchanged draft is cleared", async () => {
   const sent: unknown[] = [], replies: PromiseWithResolvers<PressReply>[] = [];
@@ -525,7 +572,7 @@ test("a watch refresh and a stale write keep the draft on its original hash and 
 });
 
 test("only a focused, uncovered foot reports a visible position and a new manual mark survives that visit", () => {
-  const nav = { position: 47, seen: 35, completed: 46, unread: true, muted: false, pinned: false };
+  const nav = { position: 47, seen: 35, completed: 46, unread: true, archived: false, muted: false, pinned: false };
   const visible = { focused: true, visible: true, foot: true, ready: true };
   for (const flag of Object.keys(visible))
     assert.equal(navigation.readPosition(nav, { ...visible, [flag]: false }), undefined);
@@ -574,7 +621,7 @@ test("a fresh visit can spend its manual mark while the same position awaits ret
 test("a failed read offers recovery with options closed and retries its own key automatically", async t => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const sent: PressRequest[] = [];
-  const current = { ...session, navigation: { position: 7, seen: 0, unread: true, muted: false, pinned: false } };
+  const current = { ...session, navigation: { position: 7, seen: 0, unread: true, archived: false, muted: false, pinned: false } };
   const store = new Store(async () => ({ status, snapshot: { place: id, seq: 1, rows: [list, current] } }),
     f => f(), context, async press => {
       if (sent.push(press) === 1) throw Error("offline");
@@ -595,7 +642,7 @@ test("the watch confirms a lost read only when it covers the position and any ma
   const actions = new Actions(async press => { sent.push(press); throw Error("lost reply"); }, assert.fail);
   await actions.run(id, 7, "seen", { mark: 9 });
   function watch(seen: number, marked?: number) {
-    const navigation = { position: 7, seen, marked, unread: !!marked, muted: false, pinned: false };
+    const navigation = { position: 7, seen, marked, unread: !!marked, archived: false, muted: false, pinned: false };
     actions.reconcile(new Map([[id, { ...session, version: 13, navigation }]]));
   }
   watch(6);
@@ -642,7 +689,7 @@ test("a return visit records its selection even while the first receipt is missi
 
 test("the palette matches the displayed effort, missing provider and translated session status", async t => {
   const current = { ...session, evidence: { ...session.evidence, resolved: { effort: "thorough" },
-    missingProvider: { key: "views.unreported" } }, navigation: { position: 7, seen: 7, pinned: false, muted: true, unread: false } };
+    missingProvider: { key: "views.unreported" } }, navigation: { position: 7, seen: 7, pinned: false, archived: false, muted: true, unread: false } };
   const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows: [list, current] } }), f => f(), context);
   await store.open({ place: "workspace" });
   t.after(() => searchLanguage("en"));
@@ -781,10 +828,28 @@ async function render(store: Store, language: string) {
   return renderToStaticMarkup(createElement(Window, { store })).replace(/<[^>]+>/g, " ");
 }
 
+test("archive keeps pins and messages searchable without hiding a request for the person", async () => {
+  const saved = { ...session, latest: "calendar", navigation: {
+    archived: true, pinned: true, muted: false, unread: true, position: 9, seen: 8,
+  } };
+  const place = "home";
+  const store = await snapshot(place, [list, { ...saved, section: "earlier" }]);
+  const view = (query = "") => navigation.find(store.read(), query).groups.map(g => g.key);
+  assert.deepEqual(view(), ["archived"]);
+  assert.deepEqual(view("calendar"), ["archived"]);
+  assert.doesNotMatch(await render(store, "en"), /calendar/);
+  const waiting = await snapshot(place, [list, { ...saved, section: "needsYou" }]);
+  const groups = () => navigation.find(waiting.read(), "").groups.map(g => g.key);
+  assert.deepEqual(groups(), ["archived"], "A conversation at rest also waits for its next message");
+  waiting.status({ ...status, revision: 2, asks: [{ ...status.asks[0]!, session: "7" }] });
+  assert.deepEqual(groups(), ["needsYou"]);
+  assert.match(await render(waiting, "en"), /calendar/);
+});
+
 test("pinning moves the only copy above the named groups, preserving unread and authored text", async () => {
   const second = row("session/8", "session", { ...session, id: "session/8", text: "Ice",
-    navigation: { pinned: false, muted: false, unread: false, group: "Winter", position: 7, seen: 7 } });
-  const pinned = { ...session, navigation: { pinned: true, muted: true, unread: true, group: "Summer", position: 7, seen: 0 } };
+    navigation: { pinned: false, archived: false, muted: false, unread: false, group: "Winter", position: 7, seen: 7 } });
+  const pinned = { ...session, navigation: { pinned: true, archived: false, muted: true, unread: true, group: "Summer", position: 7, seen: 0 } };
   const store = new Store(async () => ({ status, snapshot: { place: "home", seq: 1, rows: [
     { ...list, children: [second.id, id], groupBy: "named" }, second, pinned, row("place/home", "page"),
   ] } }), f => f(), context);

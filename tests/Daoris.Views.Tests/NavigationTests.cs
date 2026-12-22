@@ -17,7 +17,7 @@ public sealed class NavigationTests
     {
         const long completed = 22;
         var messages = new[] { Start("a"), new Became("a", SessionState.Stopped).ToMessage(), Start("b"),
-            Edit("pin"), Edit("mute"), Edit("rename", "Review {枝}"), Edit("group", "春"),
+            Edit("pin"), Edit("mute"), Edit("rename", "Review {枝}"), Edit("group", "春"), Edit("archive"),
             Edit("groupBy", "named", row: "sessions"), Edit("select"), Edit("seen", position: completed) };
         var log = messages.Select((m, i) => (Pos: completed - 1 + i, Message: new Stored(i + 1, null, default, m))).ToList();
         var views = new ViewService((_, _, through) => log.Where(item => item.Pos <= through));
@@ -34,7 +34,7 @@ public sealed class NavigationTests
         Assert.Equal(SessionSection.Earlier, first.Section);
         Assert.Equal("Review {枝}", first.Text);
         Assert.Equal("Check {枝}", first.Evidence.Request!.Brief);
-        Assert.True(first.Navigation is { Pinned: true, Muted: true, Group: "春", Position: completed,
+        Assert.True(first.Navigation is { Pinned: true, Muted: true, Archived: true, Group: "春", Position: completed,
             Completed: completed, Seen: completed, Unread: false });
 
         var queued = log[^1].Pos + 1;
@@ -47,6 +47,10 @@ public sealed class NavigationTests
         Assert.Equal(queued, after.Navigation!.Position);
         Assert.Equal(before.Navigation, after.Navigation);
         Assert.Null(views.Navigation(new(after.Id, after.Version, "seen", null, "ahead")));
+        var restore = views.Navigation(new(after.Id, queued, "unarchive", null, "bring-back"));
+        Assert.NotNull(restore);
+        Watch((queued + 1, new(log.Count + 1, null, default, restore)));
+        Assert.True(Assert.Single(views.Paint()!.Upsert).Navigation is { Archived: false, Pinned: true, Muted: true, Seen: completed });
     }
 
     [Fact]

@@ -171,7 +171,10 @@ public sealed partial class LifetimeTests
         // The room was given back: nothing is left under the managed copies.
         await Written("copies.removed@1");
         // Done offers one thing to change: the request itself. A repository's checks and retrospective are not offered.
-        var returned = await Shown(window, row, t => t.Outcome?.Key == "views.record.done" && t.Steering.Any());
+        // A verdict precedes the room's return. The completed task carries the revision for the next press.
+        Task<Views.Row> Delivered(int changes) => Observe(window, rows => rows.SingleOrDefault(r =>
+            r.Id == row && r.State?.Key == "views.task.done" && r.Task?.Outcome?.Key == "views.record.done" && r.Task.Result?.Changes == changes));
+        var returned = await Delivered(0);
         Assert.Equal(["redirect"], returned.Task!.Steering.Select(s => s.Action));
         Assert.DoesNotContain("retrospective", returned.Acts);
 
@@ -180,7 +183,7 @@ public sealed partial class LifetimeTests
         const string Again = "周六下午三点，欢迎来三楼阅览室参加读书会。请带一本读过的书，或带一份手写摘录来分享。";
         alpha.HandBackText = () => Again;
         Assert.Null((await Press(window, row, "redirect", new { text = Later }, version: returned.Task.Revision)).Refusal);
-        var redone = await Shown(window, row, t => t.Outcome?.Key == "views.record.done" && t.Result is { Changes: 1 });
+        var redone = await Delivered(1);
         Assert.Equal((Again, "views.review.pass"), (redone.Task!.Result!.Text, redone.Task.Result.Verdict?.Key));
         Assert.Contains(Later, alpha.Turns.Last().Input.Text);
         Assert.Contains(Words, alpha.Turns.Last().Input.Text);

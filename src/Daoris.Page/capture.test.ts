@@ -14,4 +14,5 @@ test("navigation, transcript anchors, drafts and scoped settings work in every g
     "--to", basename(output), ...Object.keys(checks), "approval-replay"],
     { timeout: 120_000, encoding: "utf8" });
   assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.doesNotMatch(result.stdout, /left the run folder/);
 });

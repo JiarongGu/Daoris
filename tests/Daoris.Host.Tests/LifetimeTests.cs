@@ -93,6 +93,22 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
             Assert.Equal(won == results[0] ? "first" : "second", Assert.Single(r.Task!.Notes).Text));
     }
 
+    [Theory]
+    [InlineData("home", "start")]
+    [InlineData("session/8", "send")]
+    public void Conversations_deliver_files_with_the_words_even_without_a_task(string row, string verb)
+    {
+        var payload = JsonSerializer.SerializeToElement(new
+        {
+            role = "editor", folder = "/work", text = "Check",
+            materials = new[] { new { name = "潮.csv", text = "1,中\r\n" }, new { name = "empty", text = "" } },
+        });
+        var (request, error) = Presses.Request(new(row, 1, verb, payload, "letter"), default);
+        Assert.Null(error);
+        Assert.Equal("Check\n\n[Material 潮.csv, version 1]\n1,中\r\n\n[End of material 潮.csv]" +
+            "\n\n[Material empty, version 1]\n\n[End of material empty]", request!.Body);
+    }
+
     [Fact]
     public void The_window_requests_landing_through_Work_with_only_the_displayed_task_and_revision()
     {
