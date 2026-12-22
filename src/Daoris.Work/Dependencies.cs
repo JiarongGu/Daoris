@@ -136,9 +136,7 @@ public sealed partial class WorkService
                 continue;
             if (!earlier.Settled && (!earlier.Stopping || earlier.Paused))
                 return $"Task {earlier.Id} ({earlier.Title}) already has this request out with {to}; its answer comes back to you. Nothing was handed out.";
-            var answer = parent.Notes.FindIndex(n => n.Action == Replied && n.Text.StartsWith($"Task {earlier.Id} (", StringComparison.Ordinal));
-            if (earlier.Status == "done" && !earlier.Notes.Contains(Note.TooLate) && answer >= 0 &&
-                !parent.Notes.Take(answer).Any(n => n.Action == "redirect" || n.Author == Person && n.Action is null))
+            if (earlier.Status == "done" && !earlier.LandedLate && earlier.AnsweredFor == parent.Inputs)
                 return $"Task {earlier.Id} ({earlier.Title}) already answered this request from {to}, and its answer is in your brief; "
                     + "nothing was handed out. Use that answer, or ask something else or do it another way.";
         }

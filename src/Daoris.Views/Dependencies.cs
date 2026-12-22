@@ -77,6 +77,7 @@ sealed class MapRows
 
     public BoardImpact? Impact(BoardItem task, BoardImpact? prior)
     {
+        if (task.Plain) return null;
         if (prior?.Version == version && prior.Selection == shown) return prior;
         var id = $"impact/{task.Id}";
         var report = map.Impact(task.Repository, task.Workspace, WorkService.StartBrief(task))

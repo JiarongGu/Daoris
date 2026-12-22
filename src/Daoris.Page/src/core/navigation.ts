@@ -8,11 +8,11 @@ type Destination = { place: string; target?: string; title: string };
 export type Listing = { row: Row; display: ReturnType<typeof describe> };
 type Group = { key: string; title: string; sessions: Listing[] };
 
-function describe(row: Row, repository?: string) {
+function describe(row: Row) {
   const { request, resolved, missingProvider } = row.evidence;
   return {
     title: label(row.title, row.text), latest: row.latest, folder: row.folder,
-    meta: [repository, request?.role, cast(resolved, missingProvider)].filter(Boolean).join(" · "),
+    meta: [request?.role, cast(resolved, missingProvider), request?.place.repository ?? request?.place.workspace].filter(Boolean).join(" · "),
     unread: row.navigation?.unread ? ui("unread") : undefined,
     muted: row.navigation?.muted ? ui("muted") : undefined,
     detail: label(row.detail),
@@ -61,7 +61,7 @@ export function find(screen: Screen, query: string) {
     const { navigation: nav, evidence: { request } } = row;
     const section = request && asks.has(request.session) ? "needsYou" : row.section;
     const repository = request?.place.repository ?? row.folder;
-    const display = describe(row, repository);
+    const display = describe(row);
     const name = by === "repository" ? repository : by === "role" ? request?.role : nav?.group;
     const bucket = nav?.pinned ? pinned : by === "attention" && section ? sections.get(section)!
       : name ? group(by + "/" + name, name) : group("ungrouped", ui("ungrouped"));

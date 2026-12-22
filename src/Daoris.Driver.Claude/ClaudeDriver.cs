@@ -18,11 +18,10 @@ public sealed class ClaudeDriver(string accountHome, ImmutableArray<Model> model
     public AccountAccess Accounts { get; } = new(Launch.Home, new Login(clock).ReadAsync);
 
     public Task<IRun> Open(RunStart start, IRunSink sink, IMachine machine, CancellationToken ct) =>
-        StreamRun.StartAsync(machine, clock, async token =>
+        StreamRun.StartAsync(machine, clock, async (required, token) =>
         {
             if (start.Mark != null && !Guid.TryParseExact(start.Mark, "D", out _)) throw new MarkRefusedException();
-            var required = await machine.EnvironmentAsync(token).ConfigureAwait(false);
-            var launch = Launch.For(start, accountHome, StreamRun.Value(required));
+            var launch = Launch.For(start, accountHome, required);
             if (start.Mark != null)
             {
                 var stat = await machine.StatAsync(launch.Transcript, token).ConfigureAwait(false);

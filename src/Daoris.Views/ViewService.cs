@@ -25,6 +25,7 @@ public sealed class ViewService : IDisposable
     public delegate IEnumerable<(long Pos, Stored Message)> Broadcasts(string subject, string links, long through);
     readonly Broadcasts record;
     readonly Dictionary<string, SessionHeader> headers = [];
+    readonly Dictionary<string, List<SessionHeader>> awaitingTitle = [];
     readonly Dictionary<string, int> cards = [];
     readonly Dictionary<string, RoomWait> waiting = [];
     readonly LinkedList<string> recent = [];
@@ -379,8 +380,18 @@ public sealed class ViewService : IDisposable
             {
                 if (!headers.TryGetValue(id, out var header))
                 {
-                    headers[id] = header = new((SessionFact.Requested)fact, read.Message.At, waiting);
+                    var start = (SessionFact.Requested)fact;
+                    headers[id] = header = new(start, read.Message.At, waiting);
                     if (cards.ContainsKey(id)) header.Cover(true);
+                    if (start.Task is { } key)
+                    {
+                        if (tasks.TryGetValue($"task/{key}", out var task)) header.SetTaskTitle(task.Text);
+                        else
+                        {
+                            if (!awaitingTitle.TryGetValue(key, out var list)) awaitingTitle[key] = list = [];
+                            list.Add(header);
+                        }
+                    }
                 }
                 header.Observe(observation);
                 header.Tick(time.GetUtcNow());
@@ -451,6 +462,12 @@ public sealed class ViewService : IDisposable
                 task.After is { } after ? new("views.task.after", new Dictionary<string, string> { ["task"] = Name(after) }) : null)
                 with { Bookmark = prior?.Task?.Bookmark, Blockers = Blockers(task) },
         });
+        if (awaitingTitle.Remove(task.Id, out var early))
+            foreach (var header in early)
+            {
+                header.SetTaskTitle(Name(task.Id));
+                dirty.Add(header);
+            }
         RefreshControls(task);
         if (openings.Remove(id, out var opening)) opening.TrySetResult();
     }

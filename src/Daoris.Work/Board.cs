@@ -71,12 +71,16 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
     /// <summary>The files handed over with this request, each in its current version.</summary>
     [JsonInclude] public ImmutableList<Material> Materials { get; internal init; } = [];
     internal bool RestartWriter { get; init; }
+    internal int Replacements { get; init; }
+    internal bool LandedLate { get; init; }
+    internal int Inputs => Notes.Count(n => n.Action == "redirect" || n.Author == Runtime.Protocol.RuntimeProtocol.Person && n.Action is null);
+    internal int? AnsweredFor { get; init; }
     public string? LastSession { get; internal init; }
     internal string? RetryReason { get; init; }
     internal bool Settling { get; init; }
     public string DisplayState => Paused ? "paused" : Status;
     /// <summary>Work with no repository: no registration, copy history or checks, only a room, a writer and a reader.</summary>
-    internal bool Plain => Repository.Length == 0;
+    [JsonIgnore] public bool Plain => Repository.Length == 0;
     /// <summary>Work its parent handed to a role at a place: it starts at once with only its own words, works where it was sent
     /// (a room, or a checkout of a registered repository under that repository's checks and landing) and owes its result to the
     /// parent. A child that is not a part shares its parent's line.</summary>
@@ -253,8 +257,7 @@ public sealed partial class Board
             {
                 var history = task.Landings;
                 var proof = Read<LandingProof>();
-                return task with { Landings = !history.IsEmpty && history[0].State is "waiting" or "running"
-                    ? history.SetItem(0, proof) : history.Insert(0, proof) };
+                return task with { Landings = Landing(history) ? history.SetItem(0, proof) : history.Insert(0, proof) };
             }
             if (change.Kind == DeliveryService.Pinned)
             {
@@ -278,8 +281,8 @@ public sealed partial class Board
             if (task.Stopping && change.Body != "landed") return Stopped(task);
             // A changed request is written again; only a landing, which cannot be taken back, still stands, with the change unmet.
             if (task.Redirecting && change.Body != "landed") return Stopped(task) with { Delivery = "redirected", Redirecting = false };
-            if (task.Redirecting) task = task with { Redirecting = false, Notes = task.Notes.Insert(0, Note.TooLate) };
-            if (change.Body == "stale") task = task with { Previous = task.Pin ?? task.Previous, Pin = null, Requirements = [] };
+            if (task.Redirecting) task = task with { Redirecting = false, LandedLate = true, Notes = task.Notes.Insert(0, Note.TooLate) };
+            if (change.Body == "stale") task = Unpinned(task);
             // Delivery names the requirements behind its findings. A landing
             // failure can request a fix even when every requirement passed.
             if (change.Body == "fix" && task.Pin is { } origin)
@@ -315,10 +318,11 @@ public sealed partial class Board
         return change.Kind switch
         {
             // Staffing ends any earlier holder's tenure: a writer lost to a restart is not a holder a stop could reach.
-            Staffing => task with { Status = "staffing", Holder = null, Draft = null, Stopping = false, Redirecting = false, Claim = change.Re!.Value, RetryReason = null,
+            Staffing => Unpinned(task) with { Status = "staffing", Holder = null, Draft = null, Stopping = false, Redirecting = false, Claim = change.Re!.Value, RetryReason = null,
+                // A replacement names the lost session. Resuming after a pause has no such predecessor.
+                Replacements = task.Replacements + (change.Text == "resume" && change.Body.Length > 0 ? 1 : 0),
                 LastApproved = task.Draft?.Verdict == "pass" ? task.Draft.Text : task.LastApproved,
-                Delivery = task.Delivery == "fix" ? "fix" : null,
-                Previous = task.Pin ?? task.Previous, Pin = null, Requirements = [] },
+                Delivery = task.Delivery == "fix" ? "fix" : null },
             Claimed => task with { Holder = change.Body, LastSession = change.Body, Status = "working", RetryReason = null,
                 Fix = task.Fix is { Submitted: null } attempt ? attempt with { Session = change.Body } : task.Fix },
             Waiting => task with { Status = "waiting", WaitingFor = Read<ImmutableList<string>>() },
@@ -326,13 +330,12 @@ public sealed partial class Board
             Changed => task with { Status = change.Body, WaitingFor = [] },
             // What a writer handed back: plain work's result, or a part's summary of the change it submitted, which a landing
             // press resubmits unchanged.
-            Checking => task with { Holder = null, Status = "checking", Delivery = null,
+            Checking => Unpinned(task) with { Holder = null, Status = "checking", Delivery = null,
                 Draft = change.Text is { } text ? new Draft(text, change.Body, Changes(task.Part ? items[task.Parent!] : task))
                     { Revise = change.Attrs["reviseOnce"] is Value.Text { V: "true" }, Materials = task.Materials } : task.Draft, Revising = null,
                 Affected = ((Value.Texts)change.Attrs["affected"]!).V,
                 Coverage = JsonSerializer.Deserialize<DependencyCoverage>(((Value.Text)change.Attrs["coverage"]!).V, JsonSerializerOptions.Web),
-                Claim = change.Re ?? task.Claim, Expected = task.CanLand ? task.Commit : null, Stopping = false,
-                Previous = task.Pin ?? task.Previous, Pin = null, Requirements = [] },
+                Claim = change.Re ?? task.Claim, Expected = task.CanLand ? task.Commit : null, Stopping = false },
             // An accepted submission still owns the copy until Finished. Only an unsent
             // submission can be dropped here. A racing acceptance is settled by its reply.
             DeliveryService.Cancelled => change.Text == "unsent" ? Stopped(task) with { Status = "ready" } : task,
@@ -378,11 +381,16 @@ public sealed partial class Board
     /// <summary>The changes to a request in effect when a draft or a part's answer was written.</summary>
     internal static int Changes(BoardItem task) => task.Notes.Count(n => n.Action == "redirect");
 
+    /// <summary>The newest landing is still under way: a later proof of it replaces it, and a stop ends it.</summary>
+    static bool Landing(ImmutableList<LandingProof> history) => history is [{ State: "waiting" or "running" }, ..];
+
+    /// <summary>The checked candidate no longer stands: it is kept as the previous one, and its requirements go with it.</summary>
+    static BoardItem Unpinned(BoardItem task) => task with { Previous = task.Pin ?? task.Previous, Pin = null, Requirements = [] };
+
     static BoardItem Stopped(BoardItem task) => task with
     {
         Delivery = "stopped",
-        Landings = !task.Landings.IsEmpty && task.Landings[0].State is "waiting" or "running"
-            ? task.Landings.SetItem(0, task.Landings[0] with { State = "stopped" }) : task.Landings,
+        Landings = Landing(task.Landings) ? task.Landings.SetItem(0, task.Landings[0] with { State = "stopped" }) : task.Landings,
         Requirements = [.. task.Requirements.Select(r => r.State is "running" or "pending"
             ? r with { State = "notRun", Reason = "Stopped.", Interrupted = true } : r)],
     };
@@ -402,6 +410,10 @@ public sealed partial class Board
         if (change is { Kind: Staffing, Text: "open" or "resume" or "redirect" or "woken" or "revise" }) next = next with { Claim = version };
         var prior = Find(change.Subject);
         if (ReferenceEquals(next, prior)) return next;
+        // The reply goes to the waiting lead in this same write. Remember which request it answered.
+        if (next is { Part: true, Status: "done", Settled: true, Parent: { } parent } && prior?.Settled != true
+            && Find(parent) is { } lead && lead.WaitingFor.Contains(next.Id))
+            next = next with { AnsweredFor = lead.Inputs };
         if (prior is null || prior.WaitingFor != next.WaitingFor || prior.Settled != next.Settled)
         {
             dependents = null;

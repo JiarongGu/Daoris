@@ -19,12 +19,9 @@ public sealed partial class WorkService
     readonly CancellationTokenSource closing = new();
 
     // The watch can see the close before the start reply reaches the worker.
-    sealed class Reading(BoardItem task, long claim, ReadingRequest request, string? builder)
+    sealed record Reading(BoardItem Task, long Claim, string? Builder, CopyLease Copy, string Role,
+        string Brief, IReadOnlyList<string> Avoid, DateTimeOffset Deadline)
     {
-        internal readonly BoardItem Task = task;
-        internal readonly string? Builder = builder;
-        internal readonly long Claim = claim;
-        internal readonly ReadingRequest Request = request;
         /// <summary>The project's guidance pinned when the reading was asked for, never a role's practice; its start, however
         /// late or often retried, hands this snapshot.</summary>
         internal string? Lessons { get; init; }
@@ -36,10 +33,10 @@ public sealed partial class WorkService
         internal int Starts, Stops, Lost;
         internal bool Sent;
         internal string? Session;
-        internal string Id => Request.Copy.Id;
+        internal string Id => Copy.Id;
         /// <summary>Where the reader works: a project's proof copy, or plain work's room of the reader's own.</summary>
-        internal CopyLease Room = request.Copy;
-        internal bool OwnRoom => Room != Request.Copy;
+        internal CopyLease Room = Copy;
+        internal bool OwnRoom => Room != Copy;
 
         string? failure;
 
@@ -61,10 +58,10 @@ public sealed partial class WorkService
             {
                 case SessionFact.Requested start:
                     Session = start.Session;
-                    if (!start.ReadOnly || start.Parent is not null || start.Role != Request.Check.Role ||
-                        !start.Avoid.SequenceEqual(Request.Avoid) ||
+                    if (!start.ReadOnly || start.Parent is not null || start.Role != Role ||
+                        !start.Avoid.SequenceEqual(Avoid) ||
                         start.Folder != Room.Path || (start.Place.Repository ?? "") != Task.Repository ||
-                        start.Place.Workspace != Task.Workspace || start.Brief != Request.Brief ||
+                        start.Place.Workspace != Task.Workspace || start.Brief != Brief ||
                         Session == Builder) failure = "Wrong reader or proof.";
                     break;
                 case SessionFact.ActEnded { HandedBack: true }:
@@ -93,7 +90,8 @@ public sealed partial class WorkService
                 var request = JsonSerializer.Deserialize<ReadingRequest>(m.Body, Wire)!;
                 var task = board[m.Subject];
                 var job = dispatch[task.Id];
-                var seat = readings[request.Copy.Id] = new(task, m.Re!.Value, request, job.Builder) { Lessons = board.Pinned(task, reader: true) };
+                var seat = readings[request.Copy.Id] = new(task, m.Re!.Value, job.Builder, request.Copy,
+                    request.Check.Role!, request.Brief, request.Avoid, request.Deadline) { Lessons = board.Pinned(task, reader: true) };
                 if (task.Status != "checking" || task.Stopping || task.Claim != seat.Claim || job.Copy is null || job.Copy.Id == seat.Id ||
                     task.Commit != request.Copy.Commit || request.Copy.Branch is not null ||
                     !task.Requirements.Any(r => r.Check == request.Check && r.State == "running") ||
@@ -169,8 +167,8 @@ public sealed partial class WorkService
             + (notes.Length == 0 ? "" : "\n\nThe task record confirms these note calls by this writer, quoted in the request or result."
                 + "\n[Recorded notes in order]\n" + string.Join("\n", notes))
             + "\n\nResult:\n" + draft.Text;
-        var seat = readings[copy.Id] = new(task, task.Claim, new(new("plain", null, 0, ReaderRole), copy, brief,
-            [draft.Writer], writes.Clock.GetUtcNow() + ReaderTime), draft.Writer) { Lessons = board.Pinned(task, reader: true) };
+        var seat = readings[copy.Id] = new(task, task.Claim, draft.Writer, copy, ReaderRole, brief,
+            [draft.Writer], writes.Clock.GetUtcNow() + ReaderTime) { Lessons = board.Pinned(task, reader: true) };
         if (!replay) pending.Add(ReadAsync(seat));
     }
 
@@ -180,9 +178,8 @@ public sealed partial class WorkService
 
     async Task ReadAsync(Reading seat)
     {
-        var request = seat.Request;
         var task = seat.Task;
-        var left = request.Deadline - writes.Clock.GetUtcNow();
+        var left = seat.Deadline - writes.Clock.GetUtcNow();
         using var expiry = new CancellationTokenSource(left > TimeSpan.Zero ? left : TimeSpan.Zero, writes.Clock);
         using var until = CancellationTokenSource.CreateLinkedTokenSource(seat.Stop.Token, expiry.Token, closing.Token);
         var ct = until.Token;
@@ -191,7 +188,7 @@ public sealed partial class WorkService
         ReadReport report;
         if (task.Plain && !seat.OwnRoom)
         {
-            try { await RoomAsync(); }
+            try { await RoomAsync(returning: false); }
             catch (OperationCanceledException) when (!closing.IsCancellationRequested) { }
             if (!seat.OwnRoom)
             {
@@ -199,19 +196,19 @@ public sealed partial class WorkService
                 return;
             }
         }
-        var start = Attrs.None.With("role", request.Check.Role!).With("folder", seat.Room.Path).With("lease", seat.Room.Id)
+        var start = Attrs.None.With("role", seat.Role).With("folder", seat.Room.Path).With("lease", seat.Room.Id)
             .With("readOnly", "true").With("onLimit", Value.List(["stop"]))
             // The project's past work, where the reader's role is allowed it; a reader without it still reads.
             .With("readerMay", Value.List([Records.RecordService.Name]));
         if (!task.Plain) start = start.With("repository", task.Repository);
         if (task.Workspace is not null) start = start.With("workspace", task.Workspace);
-        if (request.Avoid.Count > 0) start = start.With("avoid", Value.List(request.Avoid));
+        if (seat.Avoid.Count > 0) start = start.With("avoid", Value.List(seat.Avoid));
         if (seat.Lessons is { } lessons) start = start.With("lessons", lessons);
         try
         {
             if (session is null)
             {
-                var answer = await CallAsync(new(Start, task.Id) { Attrs = start, Re = seat.Claim, Body = request.Brief },
+                var answer = await CallAsync(new(Start, task.Id) { Attrs = start, Re = seat.Claim, Body = seat.Brief },
                     seat.Starts, ct, seat.Sent);
                 session = answer?.Subject;
             }
@@ -245,57 +242,46 @@ public sealed partial class WorkService
             return;
         }
         // The reader's room goes back before its verdict is folded, so a done task holds no room.
-        if (seat.OwnRoom) await GiveBackAsync();
+        if (seat.OwnRoom && !await RoomAsync(returning: true))
+            report = report with { Reason = $"Could not confirm return of reader room {seat.Room.Id}. {report.Reason}".TrimEnd() };
         await Publish(DeliveryService.ReadBack, JsonSerializer.Serialize(report, Wire));
 
-        // Keyed by the reading and its claim, so a restart collects the same room rather than taking another.
-        async Task RoomAsync()
+        string Key(string operation, int attempt) => $"reading/{seat.Id}/{seat.Claim}/{operation}/{attempt}";
+
+        // Taking ends at the reader's deadline or an explicit refusal. Even a stopped reader
+        // owes its room back, with three chances to confirm the return before reporting failure.
+        async Task<bool> RoomAsync(bool returning)
         {
+            var copies = new CopyClient(Handle);
+            var token = returning ? closing.Token : ct;
+            const int returnAttempts = 3;
             for (var attempt = 0; ; attempt++)
             {
-                ct.ThrowIfCancellationRequested();
+                token.ThrowIfCancellationRequested();
                 try
                 {
-                    var answer = await Handle.CallAsync(CopyClient.TakeRequest(new("", $"{Checkout(task)}-reader", ""), writes.Deadline) with
+                    if (returning)
                     {
-                        Request = true, Key = $"reading/{seat.Id}/{seat.Claim}/room/{attempt}", Deadline = writes.Deadline,
-                    }, cancel: ct);
-                    answer.Attachment?.Dispose();
-                    if (answer.Reply?.Message is { Kind: CopiesService.Done } done &&
-                        JsonSerializer.Deserialize<CopyLease>(done.Body, Wire) is { Id.Length: > 0, Path.Length: > 0 } room)
+                        if (await copies.ReturnRoomAsync(seat.Room.Id, Key("return", attempt), writes.Deadline, token)) return true;
+                    }
+                    else if (await copies.TakeRoomAsync($"{Checkout(task)}-reader", Key("room", attempt), writes.Deadline, token)
+                        is { Id.Length: > 0, Path.Length: > 0 } room)
                     {
+                        // The ordered watch registers the room before it can see the session request.
                         await Publish(ReadRoom, JsonSerializer.Serialize(room, Wire));
                         seat.Room = room;
-                        // The ordered watch registers the room before it can see the session request.
-                        return;
+                        return true;
                     }
-                    reason = answer.Reply?.Message.Text ?? answer.Reason ?? answer.Word ?? "No room.";
-                    if (answer.Reply?.Message.Kind == CopiesService.Refused) return;
+                    else reason = "No room.";
                 }
-                catch (Exception e) when (e is not (ObjectDisposedException or OperationCanceledException)) { reason = e.Message; }
-                await Task.Delay(writes.Backoff, writes.Clock, ct);
-            }
-        }
-
-        async Task GiveBackAsync()
-        {
-            const int attempts = 3;
-            for (var attempt = 0; attempt < attempts; attempt++)
-            {
-                closing.Token.ThrowIfCancellationRequested();
-                try
+                catch (Exception e) when (e is not (ObjectDisposedException or OperationCanceledException))
                 {
-                    var answer = await Handle.CallAsync(CopyClient.ReturnRequest(seat.Room.Id, writes.Deadline) with
-                    {
-                        Request = true, Key = $"reading/{seat.Id}/{seat.Claim}/return/{attempt}", Deadline = writes.Deadline,
-                    }, cancel: closing.Token);
-                    answer.Attachment?.Dispose();
-                    if (answer.Reply?.Message is { Kind: CopiesService.Done } done && done.Subject == seat.Room.Id) return;
+                    reason = e.Message;
+                    if (!returning && e is CopyRefusedException { Explicit: true }) return false;
                 }
-                catch (Exception e) when (e is not (ObjectDisposedException or OperationCanceledException)) { }
-                if (attempt + 1 < attempts) await Task.Delay(writes.Backoff, writes.Clock, closing.Token);
+                if (returning && attempt + 1 == returnAttempts) return false;
+                await Task.Delay(writes.Backoff, writes.Clock, token);
             }
-            report = report with { Reason = $"Could not confirm return of reader room {seat.Room.Id}. {report.Reason}".TrimEnd() };
         }
 
         Task Publish(string kind, string body) => writes.RetryAsync(() => Handle.SendAdmittedAsync(
@@ -314,7 +300,7 @@ public sealed partial class WorkService
                 {
                     var answer = await Handle.CallAsync(message with
                     {
-                        Request = true, Key = $"reading/{seat.Id}/{seat.Claim}/{message.Kind}/{attempt}", Deadline = writes.Deadline,
+                        Request = true, Key = Key(message.Kind, attempt), Deadline = writes.Deadline,
                     }, cancel: token);
                     answer.Attachment?.Dispose();
                     if (answer.Reply?.Message is { } reply && (stopping

@@ -170,15 +170,9 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
             {
                 // Hal reports exits through runtime shutdown and drains the programs here.
                 // Runtime and started work stay attached until kernel disposal, before store disposal.
-                await members[WorkService.Member.Name].DisposeAsync().ConfigureAwait(false);
-                await members[MapService.Member.Name].DisposeAsync().ConfigureAwait(false);
-                await members[RecordService.Member.Name].DisposeAsync().ConfigureAwait(false);
-                await members[DeliveryService.Member.Name].DisposeAsync().ConfigureAwait(false);
-                await members[PluginService.Member.Name].DisposeAsync().ConfigureAwait(false);
-                await members[ConfigurationService.Member.Name].DisposeAsync().ConfigureAwait(false);
-                await members[CopiesService.Member.Name].DisposeAsync().ConfigureAwait(false);
-                await members[AdmissionService.Member.Name].DisposeAsync().ConfigureAwait(false);
-                await members[HalService.Member.Name].DisposeAsync().ConfigureAwait(false);
+                Service[] drain = [WorkService.Member, MapService.Member, RecordService.Member, DeliveryService.Member,
+                    PluginService.Member, ConfigurationService.Member, CopiesService.Member, AdmissionService.Member, HalService.Member];
+                foreach (var service in drain) await members[service.Name].DisposeAsync().ConfigureAwait(false);
                 readers.Remove(RuntimeService.Member.Name); // RuntimeClosed observes the restart.
                 await Task.WhenAll(readers.Values).ConfigureAwait(false);
             }

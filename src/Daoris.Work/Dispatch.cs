@@ -78,7 +78,7 @@ public sealed partial class WorkService
             + (draft is not null ? $", replied:\n{draft.Text}"
                     + (part.Landings.FirstOrDefault() is { State: "landed" } landed
                         ? $"\nLanded on {landed.Line} as {landed.Commit}."
-                            + (part.Notes.Contains(Note.TooLate) || draft.Changes < Board.Changes(lead) ? "\n" + Note.TooLate.Text : "")
+                            + (part.LandedLate || draft.Changes < Board.Changes(lead) ? "\n" + Note.TooLate.Text : "")
                         : "")
                     + (draft.Changes < Board.Changes(lead) ? Earlier : "")
                 : $", came back {part.Status}" + (part.Notes.FirstOrDefault(n => n.Text.Length > 0 && !Said(n)) is { } why ? $": {why.Text}" : ".")), Replied);
@@ -154,7 +154,8 @@ public sealed partial class WorkService
             }
             return change.Kind switch
             {
-                Staffing => new(Copy, Copy is null, change.Text is "open" or "fix" or "retrospective" or "proposal" or "resume" or "redirect" or "woken" or "revise")
+                // Every staffing Work starts names its cause; only a claim, which its claimant waits on, names none.
+                Staffing => new(Copy, Copy is null, Automatic: change.Text is not null)
                     {
                         Owed = [Copy is not null ? StartCall() : new(seq, task.Unmade ? CopiesService.Init : CopiesService.Take)],
                         Previous = change.Text == "resume" ? change.Body : null,

@@ -322,7 +322,8 @@ public sealed partial class WorkService
         return [.. files];
     }
 
-    static string TitleOf(string brief)
+    /// <summary>A short title for a request that came without a name, on the board or in the session list.</summary>
+    public static string TitleOf(string brief)
     {
         var line = brief.TrimStart().Split('\n', 2)[0].Trim();
         return line.Length <= 60 ? line : line[..60] + "…";

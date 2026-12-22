@@ -20,8 +20,8 @@ export function land(branch: string, o: Options): { ok: boolean; message: string
     const r = spawnTimed(cmd[0], cmd.slice(1), { cwd, encoding: "utf8", timeout, maxBuffer: 256 * 1024 * 1024,
       env: { ...process.env, DAORIS_LAND_LOCK: undefined } });
     const out = ((r.stdout ?? "") + (r.stderr ?? "")).trim();
-    appendFileSync(logFile, `$ ${cmd.join(" ")}\n${out}\n`);
-    return { ok: r.status === 0, out };
+    appendFileSync(logFile, `$ ${cmd.join(" ")}\n${out.replaceAll("\0", "\n")}\n`);
+    return { ok: r.status === 0, out, stdout: r.stdout ?? "" };
   };
   const git = (cwd: string, ...args: string[]) => run(["git", ...args], cwd);
   const refuse = (message: string) => ({ ok: false, message });
@@ -83,23 +83,28 @@ export function land(branch: string, o: Options): { ok: boolean; message: string
   // What is judged is this sha, and what lands is this sha: a branch that moves during the checks lands nothing unchecked.
   const tip = expected?.candidate ?? git(worktree, "rev-parse", "HEAD").out;
 
-  const commits =git(worktree, "log", `main..${tip}`, "--format=%H%x09%s").out.split(/\r?\n/).filter(Boolean);
-  for (const line of commits) {
-    const [sha, subject] = line.split("\t");
-    if (!/^Co-Authored-By:/im.test(git(worktree, "log", "-1", "--format=%B", sha).out))
-      return refuse(`commit ${sha.slice(0, 10)} (${subject}) has no Co-Authored-By line`);
+  // Read each message once. The same bodies go to the name check, without the commit ids.
+  const history = git(worktree, "log", "-z", "--format=%H%x00%B", `main..${tip}`);
+  if (!history.ok) return refuse(history.out);
+  const fields = history.stdout.split("\0");
+  const bodies: string[] = [];
+  let first: string | undefined;
+  for (let i = 0; i + 1 < fields.length; i += 2) {
+    const body = fields[i + 1];
+    first = fields[i];
+    if (!/^Co-Authored-By:/im.test(body))
+      return refuse(`commit ${first.slice(0, 10)} (${body.split(/\r?\n/, 1)[0]}) has no Co-Authored-By line`);
+    bodies.push(body);
   }
 
-  // Tests first, by shape: a slice that changes production opens with a commit that touches none.
-  const production = existsSync(join(main, "tools", "units.json")) ? isProductionFile(loadConfig(main)) : null;   // none declared: no check
-  if (production) {
-    const order = commits.map((line) => line.split("\t")[0]).reverse();
-    const filesOf = (sha: string) => git(worktree, "diff-tree", "--no-commit-id", "--name-only", "-r", "--root", sha).out.split(/\r?\n/).filter(Boolean);
-    const touches = order.some((sha) => filesOf(sha).some(production));
-    const firstProduction = order.length > 0 ? filesOf(order[0]).filter(production) : [];
-    if (touches && firstProduction.length > 0 && !o.waiveTestsFirst)
-      return refuse(`tests first: the branch's first commit touches production files (${firstProduction.join(", ")}); commit the tests alone first, or land with --waive-tests-first "<why>"`);
-    if (touches && firstProduction.length > 0) appendFileSync(logFile, `tests first waived: ${o.waiveTestsFirst}\n`);
+  // Only a production change in the opening commit can violate tests first.
+  if (first && existsSync(join(main, "tools", "units.json"))) {
+    const files = git(worktree, "diff-tree", "-z", "--no-commit-id", "--name-only", "-r", "--root", first);
+    if (!files.ok) return refuse(files.out);
+    const touched = files.stdout.split("\0").filter(isProductionFile(loadConfig(main)));
+    if (touched.length && !o.waiveTestsFirst)
+      return refuse(`tests first: the branch's first commit touches production files (${touched.join(", ")}); commit the tests alone first, or land with --waive-tests-first "<why>"`);
+    if (touched.length) appendFileSync(logFile, `tests first waived: ${o.waiveTestsFirst}\n`);
   }
 
   // Land already decided whether to reuse. A rebase or --recheck must reach the actual checks.
@@ -115,7 +120,7 @@ export function land(branch: string, o: Options): { ok: boolean; message: string
   if (!o.checks && existsSync(doctrine)) {
     const messages = join(worktree, "local", "land-messages.txt");
     mkdirSync(join(worktree, "local"), { recursive: true });
-    writeFileSync(messages, git(worktree, "log", "--format=%B", `main..${tip}`).out);
+    writeFileSync(messages, bodies.join("\n"));
     if (!run(["dotnet", doctrine, "check", "names", "--message", messages], worktree, 120_000).ok) return refuse(`a commit message names something private; see ${logFile}`);
   }
   if (expected && !matches(expected)) return refuse("expected candidate, tree or destination changed during checks");

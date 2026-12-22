@@ -107,7 +107,7 @@ export function selection(options: Options, projects: string[], changed: string[
   const generator = projects.find((p) => endsWith(p, "/Daoris.Views.Generator.csproj"));
   return {
     projects: projects.filter((p) => endsWith(p, ".Tests.csproj")).map((p) => choose(p, () => inputsOf(p))),
-    page: choose("page-tests", () => ["src/Daoris.Page/", "tools/timed.mjs", ...(generator ? inputsOf(generator) : [])]),
+    page: choose("page-tests", () => ["src/Daoris.Page/", "tools/timed.mjs", "tools/rebuild/fixture.ts", ...(generator ? inputsOf(generator) : [])]),
     // The lean suite (tools/rebuild/lean-bin.test.mjs) evaluates and builds these projects, so a change to one is a change to it.
     kit: choose("kit-tests", () => ["tools/", ...leanProjects]),
   };

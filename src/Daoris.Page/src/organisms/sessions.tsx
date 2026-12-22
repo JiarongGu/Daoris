@@ -17,9 +17,11 @@ type Visit = (place: string, target?: string) => void;
 
 function SessionItem({ row, display, current, visit }: Listing & { current: boolean; visit: Visit }) {
   const { title, latest, meta, folder, unread, muted, detail } = display;
+  // The title alone names the entry; the preview is an agent's words and the state line its own text.
   return (
-    <Button variant="ghost" full aria-current={current ? "page" : undefined}
-      onClick={() => visit(row.id)} title={[title, latest, meta, folder].filter(Boolean).join("\n")}>
+    <Button variant="ghost" full aria-current={current ? "page" : undefined} aria-label={title}
+      aria-description={[unread, muted, detail].filter(Boolean).join(" · ")}
+      onClick={() => visit(row.id)} title={[title, meta, folder].filter(Boolean).join("\n")}>
       <Box as="span" region="session-item">
         <Text tone="title">{title}</Text><Time brief iso={row.quiet ?? row.at} />
         {latest && <Box as="span" region="session-preview"><Text tone="preview">{latest}</Text></Box>}

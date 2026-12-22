@@ -59,7 +59,7 @@ public sealed partial class DeliveryService
                     var reply = await copies.CandidateAsync(ask, source.Line, Key(n), writes.Deadline, ct);
                     return reply is { Commit.Length: > 0, Tree.Length: > 0, Head.Length: > 0 }
                         ? reply : throw new CopyRefusedException("Expected a candidate commit, tree and destination head.");
-                }, ct, n => $"{CopiesService.Candidate}/{Key(n)}");
+                }, ct, n => CopyClient.RequestKey(CopiesService.Candidate, Key(n)));
                 if (source.Expected is { } expected && expected != pin.Commit)
                 {
                     await ConcludeAsync(job, new("stale", source.Line, pin.Commit, pin.Head, null, [],
@@ -191,7 +191,7 @@ public sealed partial class DeliveryService
                         lease.Task != ask.Task || lease.Source != ask.Branch)
                         throw new CopyRefusedException("Expected a detached proof of the candidate.");
                     return lease;
-                }, ct, n => $"{CopiesService.Proof}/{Key(n)}");
+                }, ct, n => CopyClient.RequestKey(CopiesService.Proof, Key(n)));
                 await RecordAsync(job, Held, proof, check.Key);
             }
             if (check.Role is null) return await RunProgramAsync(job, proof.Path, pending, ct);
@@ -209,11 +209,8 @@ public sealed partial class DeliveryService
         {
             // Withdrawal cancels work, never the debt for a successful hand-off.
             if (proof is not null)
-                await OwedAsync(job, $"{CopiesService.Return}/{key}", async n =>
-                {
-                    var report = await copies.ReturnAsync(proof.Id, writes.Deadline, closing.Token, $"{key}/{n}");
-                    return report?.Id == proof.Id ? report : throw new CopyRefusedException("Wrong proof returned.");
-                }, closing.Token);
+                await OwedAsync(job, $"{CopiesService.Return}/{key}",
+                    n => copies.ReturnAsync(proof.Id, writes.Deadline, closing.Token, $"{key}/{n}"), closing.Token);
         }
     }
 

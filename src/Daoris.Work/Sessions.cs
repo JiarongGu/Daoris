@@ -132,7 +132,7 @@ public sealed partial class WorkService
                         ? [new(Released, id), new(Staffing, id) { Re = task.Claim, Text = "woken" }] : [new(Released, id)]);
                 else if (family.Close is not { Failed: null } closed)
                 {
-                    var lost = Lost(family) ? task.Notes.Count(n => n.Text == LostWriter) : -1;
+                    var lost = Lost(family) ? task.Replacements : -1;
                     if (lost is >= 0 and < LostWriters)
                         await CommitAsync([new(Noted, id) { Body = JsonSerializer.Serialize(new Note("service:work", LostWriter), Wire) },
                             new(Staffing, id) { Re = task.Claim, Text = "resume", Body = family.Root }]);

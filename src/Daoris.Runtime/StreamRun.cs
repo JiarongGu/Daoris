@@ -45,15 +45,20 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
     public sealed record Prepared(string Program, IReadOnlyList<string> Arguments, string Folder,
         IReadOnlyDictionary<string, string> Environment, Func<ProgramStarted, StreamRun> Create);
 
-    public static async Task<IRun> StartAsync(IMachine machine, TimeProvider clock, Func<CancellationToken, Task<Prepared>> prepare,
-        CancellationToken ct)
+    /// <summary>Every driver launches over the environment Hal requires. Prepare receives it with the opening token.</summary>
+    public static async Task<IRun> StartAsync(IMachine machine, TimeProvider clock,
+        Func<IReadOnlyDictionary<string, string>, CancellationToken, Task<Prepared>> prepare, CancellationToken ct)
     {
         var since = clock.GetTimestamp();
         using var deadline = new CancellationTokenSource(OpeningTimeout, clock);
         using var opening = CancellationTokenSource.CreateLinkedTokenSource(ct, deadline.Token);
         var token = opening.Token;
         Prepared plan;
-        try { plan = await Task.Run(() => prepare(token), token).WaitAsync(token).ConfigureAwait(false); }
+        try
+        {
+            plan = await Task.Run(async () => await prepare(Value(await machine.EnvironmentAsync(token).ConfigureAwait(false)), token)
+                .ConfigureAwait(false), token).WaitAsync(token).ConfigureAwait(false);
+        }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested && deadline.IsCancellationRequested)
         {
             throw new TimeoutException(TimedOut);

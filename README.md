@@ -12,6 +12,22 @@ It uses a draft announcement to test how agents handle a change of mind, indepen
 [The earlier runs](docs/rebuild/55-own-work.md) used software development as their example. Repository
 registration, checks and landing belong to that use of Daoris.
 
+## Open the desktop on Windows
+
+With Node 26 and the .NET 10 SDK, run these commands from the checkout.
+The first prepares a fresh worktree.
+
+```powershell
+node tools/worktree-setup.mjs
+dotnet run --project src/Daoris.Desktop
+```
+
+On Home, use **New task** to give the team a request and materials.
+Open a task on the work board to see its assignments and result. **New
+session** opens a conversation with one role. Settings holds the accounts
+and roles. The default home is `%LOCALAPPDATA%\Daoris-Rebuild`. Set
+`DAORIS_HOME` to keep another project's desktop data separately.
+
 ## Use Daoris from a terminal
 
 Close the desktop and run `daoris-host serve --seat console` with the same `DAORIS_HOME`.

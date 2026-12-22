@@ -7,6 +7,10 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- Find sessions by task name and see the role and maker first in the sidebar.
+  A writer can receive a quoted restart message without losing a retry.
+  A team recognises an earlier answer even when the wording of its notice changes.
+
 - Close Daoris while a writer waits for your reply on an ordinary task. Come
   back to the same question and answer it there. The team can finish the work
   and check it without asking you again. When a writer is waiting for a colleague,

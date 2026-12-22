@@ -33,7 +33,8 @@ pane choice across visits.
 
 **Sidebar.** One searchable list holds builders, helpers, readers and stopped sessions. Group by
 attention, repository, role or named group. Pin, rename for display, mark unread or mute notifications.
-Show title, last words, repository, agent, state and time. Follow Orca's
+Show the [task or conversation title](69-whole.md), latest unpinned words,
+role and maker, project, state and time. The folder is in the tooltip. Follow Orca's
 [thread row](https://github.com/stablyai/orca/blob/94436098b37/src/renderer/src/components/activity/thread-list/activity-thread-row.tsx)
 and [attention policy](https://github.com/stablyai/orca/blob/94436098b37/src/renderer/src/attention/agent-attention-policy.ts).
 Views records local preferences and the last visible record position per session. A focused, visible

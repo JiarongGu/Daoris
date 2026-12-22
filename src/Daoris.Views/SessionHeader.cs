@@ -3,6 +3,7 @@ using Daoris.Admission;
 using Daoris.Configuration;
 using Daoris.Runtime;
 using Daoris.Runtime.Protocol;
+using Daoris.Work;
 
 namespace Daoris.Views;
 
@@ -40,6 +41,13 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
     bool covered;
     bool waitingForTasks;
     bool replyInTransit;
+    string? task;
+
+    public void SetTaskTitle(string? name)
+    {
+        task = name;
+        Refresh();
+    }
 
     public bool WaitForTasks(bool value)
     {
@@ -166,9 +174,9 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
         };
         return (new($"session/{session.Id}", "session", version, new("views.session"), since, at, evidence)
         {
-            Text = Navigation.Name ?? start.Brief,
+            Text = Navigation.Name ?? task ?? WorkService.TitleOf(start.Brief),
             Navigation = Navigation,
-            Latest = session.Entries.FindLast(e => e.Reference is null)?.Text,
+            Latest = session.Entries.FindLast(e => e.Reference is null && !e.Pinned)?.Text,
             Section = session.State switch
             {
                 SessionState.WaitingOnPerson when wait is null && !session.ExitWait && !team => SessionSection.NeedsYou,
