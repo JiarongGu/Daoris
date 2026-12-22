@@ -143,7 +143,7 @@ sealed class Rig : IAsyncDisposable
         await files.WriteWholeAsync(FilePath.Parse(Home) / name, content);
     }
 
-    /// <summary>A request of the runtime's, its attributes written `name=value` apart by spaces (one with no value left out, `attempt` a number), its
+    /// <summary>A request of the runtime's, its attributes written `name=value` apart by spaces (one with no value left out, `attempt` and `reuse` numeric), its
     /// subject its session, and its body as given.</summary>
     Message Request(string kind, string attrs, string body = "")
     {
@@ -151,7 +151,7 @@ sealed class Rig : IAsyncDisposable
         return new Message(kind, named.FirstOrDefault(a => a[0] == "session")?[1] ?? kind)
         {
             Request = true, Deadline = Clock.Now.AddHours(1), Body = body,
-            Attrs = named.Aggregate(Attrs.None, (all, a) => a[0] == "attempt" ? all.With(a[0], int.Parse(a[1], CultureInfo.InvariantCulture)) : all.With(a[0], a[1])),
+            Attrs = named.Aggregate(Attrs.None, (all, a) => a[0] is "attempt" or "reuse" ? all.With(a[0], long.Parse(a[1], CultureInfo.InvariantCulture)) : all.With(a[0], a[1])),
         };
     }
 

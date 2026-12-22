@@ -39,7 +39,10 @@ records removal.
   switching and ending a session into seven kinds of instruction, interpreted
   once in production and again by the tests. Sessions now performs these
   operations directly. The tests observe their effects in the kernel record,
-  including a refused join and retirement of a shared profile.
+  including a refused join and retirement of a shared profile. A queue whose
+  message kind changed could be refused by the kernel while a replacement
+  still reported success. Checking every queue declaration before changing
+  membership also keeps a refused replacement from joining part of its new set.
 * Capture walks both makers' recordings
   once per pass with the respective field and text rules.
 * The window store notifies the page of local edits as well as changes from

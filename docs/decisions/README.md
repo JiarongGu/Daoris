@@ -71,4 +71,4 @@ read it before relying on the decision.
 | D52 | live | ROADMAP, rebuild/67-recall | Consult earlier work in its own project |
 | D53 | live | ROADMAP, rebuild/68-unfinished | Keep the conversation while the person decides |
 | D54 | live | ROADMAP, rebuild/69-whole | A recorded action decides what happens next |
-| D55 | live | ROADMAP | The task owns its space across restarts |
+| D55 | live | ROADMAP, rebuild/70-scale | The task owns its space across restarts |

@@ -233,12 +233,8 @@ public sealed class ReloadTests
         Assert.Empty(Allowed(rig));
         var profile = rig.Opened().Single().Attrs["profile"];
 
-        var reopened = await rig.Runtime.CallAsync(new Message(Prepare, "s")
-        {
-            Request = true, Deadline = rig.Clock.Now.AddHours(1),
-            Attrs = Attrs.None.With("session", "s").With("role", "writer").With("workspace", "w").With("attempt", 2).With("reuse", first.Consumer!.Value),
-        }).WaitAsync(Patience.Token);
-        Assert.Equal(first.Consumer, Given.FromBody(reopened.Reply!.Message.Body).Consumer);
+        var reopened = await rig.Served(Prepare, $"session=s role=writer workspace=w attempt=2 reuse={first.Consumer}");
+        Assert.Equal(first.Consumer, Given.FromBody(reopened.Body).Consumer);
         Assert.Equal(profile, rig.Opened().Single().Attrs["profile"]);
         Assert.Empty(Allowed(rig));
     }

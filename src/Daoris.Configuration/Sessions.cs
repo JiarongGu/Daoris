@@ -146,9 +146,8 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
                 AskSeconds = profile.AskSeconds, Instructions = profile.Instructions, Delegates = profile.Delegates, ReviseOnce = profile.ReviseOnce };
 }
 
-/// <summary>An attempt prepared: its role and place, which a reload resolves it from again; its consumer's attributes, which name its profile; whether that
-/// profile's set holds a rule, so is registered while a live session carries it; what it is given, as its reply carries it; and whether a reply of it was
-/// accepted for this consumer, including on an earlier attempt, after which it is the runtime's to release.</summary>
+/// <summary>An attempt keeps its role and place for reload, the consumer attributes and the reply given to the runtime.
+/// Once the runtime has accepted the consumer on any attempt, it owns the release.</summary>
 sealed record Session(string Role, Place Place, Attrs Attrs, Given Given, Account? Selected)
 {
     public bool Accepted { get; set; }
@@ -349,11 +348,11 @@ sealed class Sessions(Handle handle, TimeSpan lease)
     {
         Task Change(string kind, string group) => handle.SendAdmittedAsync(new Message(kind, group)
             { Body = JsonSerializer.Serialize(new { group, consumer = session.Consumer }) });
-        foreach (var queue in session.Joined.Except(joined))
-        {
+        // Reusing a queue name can hide a refused change of kind. Check the whole role before changing any membership.
+        foreach (var queue in session.Joined)
             if (queues.GetValueOrDefault(queue).Refused is { } why) throw new InvalidOperationException(why);
+        foreach (var queue in session.Joined.Except(joined))
             await Change(Kinds.GroupJoin, Group(queue)).ConfigureAwait(false);
-        }
         foreach (var queue in joined.Except(session.Joined))
             await Change(Kinds.GroupLeave, Group(queue)).ConfigureAwait(false);
     }

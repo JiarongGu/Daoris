@@ -65,6 +65,29 @@ public sealed class QueueTests
         Assert.Equal(work.Seq, (await session.ReadAsync().WaitAsync(Patience.Token))!.Message.Seq);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_rejected_queue_blocks_reuse_before_any_membership_changes(bool alreadyJoined)
+    {
+        var initial = alreadyJoined ? Reviews : Reviews.Replace("\"reviews\": true", "\"reviews\": false");
+        await using var rig = await Rig.Open(await Rig.Holding((Machine, Encoding.UTF8.GetBytes(initial))));
+        await using var first = await Session(rig, "a");
+        const string changed = """
+            { "version": 1, "queues": { "bonus": "work.bonus@1", "reviews": "work.other@1" },
+              "roles": { "reviewer": { "queues": { "bonus": true, "reviews": true } } } }
+            """;
+        await rig.Edit(Machine, changed);
+        Assert.Equal(Rejected, (await rig.Told()).Kind);
+        Assert.Equal(Changed, (await rig.Told()).Kind);
+
+        var answer = await rig.Served(Prepare, $"session=a role=reviewer attempt=2 reuse={first.Consumer}");
+        Assert.Equal(Refused, answer.Kind);
+        Assert.Contains("reads other kinds", answer.Text);
+        Assert.DoesNotContain(rig.Record(), m => m.Message.Kind == Kinds.GroupJoin && m.Message.Subject == "queue/bonus");
+        Assert.Null(Assert.Single(rig.Opened()).Ended);
+    }
+
     [Fact]
     public async Task Cancellation_during_a_refused_declaration_prevents_a_rejection_commit()
     {

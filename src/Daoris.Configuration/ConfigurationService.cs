@@ -221,9 +221,8 @@ public sealed class ConfigurationService
         finally { state.Release(); }
     }
 
-    /// <summary>A prepare where no settings declare a role: the starter templates copied into the machine file first, by the one writer, as a write is, then
-    /// `config.changed@1` told with the cause `starter`, naming the templates and the file; then the prepare served from the settings in force. A copy that
-    /// cannot be written leaves the prepare as it was, refused for want of a cast.</summary>
+    /// <summary>Handle requests and permission asks against the settings in force. A prepare that needs starter roles
+    /// first tries to copy them through the settings writer. A failed copy leaves the cast unfilled.</summary>
     async Task ServeSessionAsync(Read read, List<Task<Func<Task>>> asks, bool starters = false)
     {
         if (starters) await Quietly(TakeStartersAsync(read.Message.Message)).ConfigureAwait(false);
