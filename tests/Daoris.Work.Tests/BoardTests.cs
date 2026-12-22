@@ -3172,6 +3172,23 @@ public sealed class BoardTests : IAsyncLifetime
         await using var desk = await Lead("d3", Rides);
         await Ask("split", new { children = new[] { question } }, from: desk, refused: true);
         Assert.Equal(count + 1, Openings());
+
+        await Ask("note", new { text = "内部电话" }, from: rides);
+        await Yielded();
+        await Yielded("d1");
+        await Yielded("d2");
+        await PartBack("d3", "场馆台账：末班车为 20:05。");
+        await Begin(await Take(runtime, Start), "rides2", room: "d2");
+        await PartBack("rides2", "20:05，西口发车。", room: "d2");
+        await Begin(await Take(runtime, Start), "events2", room: "d1");
+        await PartBack("events2", "可赶上接驳。", room: "d1");
+        await Begin(await Take(runtime, Start), "lead2");
+        await Restart();
+        var reading = await Drafted("lead2", Notice, "reader");
+        Assert.Contains("rides in valley", reading);
+        Assert.Equal(1, Times(reading, "场馆台账"));
+        Assert.Equal(1, Times(reading, "西口发车"));
+        Assert.DoesNotContain("内部电话", reading);
     }
 
     [Fact]
