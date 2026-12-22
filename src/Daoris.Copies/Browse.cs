@@ -9,7 +9,7 @@ public sealed partial class CopiesService
     async Task<CopyPage> BrowseAsync(BrowseRequest ask, CancellationToken ct)
     {
         var read = ask.Read;
-        if (read.Offset < 0 || !CopyFiles.Relative(read.Path)) return new("invalid");
+        if (read.Offset < 0 || !CopyFiles.Relative(programs, read.Path)) return new("invalid");
         Occupant? held = null;
         if (ask.Lease is { } id)
         {

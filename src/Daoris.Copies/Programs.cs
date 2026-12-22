@@ -9,6 +9,7 @@ namespace Daoris.Copies;
 /// next group take can arrive among direct notices while the cleanup program runs.</summary>
 sealed class Programs(RecordWrites writes, ProgramEnvironment? handed, ChannelReader<Message>? exits = null)
 {
+    public Func<string, string> Portable { get; init; } = path => path;
     public HalClient Hal { get; } = new(writes.Handle);
     ProgramEnvironment? system;
     readonly Queue<Read> waiting = new();

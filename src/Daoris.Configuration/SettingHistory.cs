@@ -41,7 +41,7 @@ public sealed record ResolvedSetting(string Key, IReadOnlyList<string>? Path, Se
 
 /// <summary>Collect declarations only during an editor read. The profile resolver records applied,
 /// removed and ignored cells as it encounters them, including those absent from the final profile.</summary>
-sealed class SettingHistory(ScopeChoice selected, Dictionary<string, JsonElement> sources, string? role)
+sealed class SettingHistory(ScopeChoice selected, Dictionary<string, JsonElement> sources, string? role, StringComparer? variables)
 {
     sealed record Entry(Origin Origin, JsonElement Value, Contribution Effect, bool Local = false)
     {
@@ -58,7 +58,7 @@ sealed class SettingHistory(ScopeChoice selected, Dictionary<string, JsonElement
         if (active is null && origin is not null) entries.Add(active = new(origin, value, Contribution.Sets));
         if (value.ValueKind == JsonValueKind.Undefined && active is not null) value = active.Value;
         var effective = SettingValue.Of(active?.Origin ?? new("", key), value);
-        var localJson = entries.LastOrDefault(e => e.Local)?.Value.GetRawText();
+        var localJson = entries.LastOrDefault(e => e.Local && (!key.Contains(".env.", StringComparison.Ordinal) || e.Origin.Path == key))?.Value.GetRawText();
         var json = localJson ?? initial ?? (value.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null ? null : value.GetRawText());
         var additive = entries.Any(e => e.Effect is Contribution.Adds or Contribution.Constrains);
         return new(key, writable ? path : null, effective,
@@ -70,12 +70,18 @@ sealed class SettingHistory(ScopeChoice selected, Dictionary<string, JsonElement
     static readonly Dictionary<string, JsonElement> builtIn = Given.BuiltIn.Values();
     readonly Dictionary<string, List<Entry>> cells = [];
     readonly Dictionary<string, (string[] Path, List<Entry> Entries)> declarations = [];
-    readonly Dictionary<string, string> accountKeys = [];
+    // Keep the editable spelling of every declaration while following one history per system variable.
+    readonly Dictionary<string, List<Entry>> environment = new(variables);
     bool Personal => selected.Kind == ScopeKind.Person && !selected.Grants;
 
     List<Entry> Cell(string key)
     {
         if (cells.TryGetValue(key, out var cell)) return cell;
+        if (key.StartsWith("env.", StringComparison.Ordinal))
+        {
+            if (!environment.TryGetValue(key, out cell)) environment[key] = cell = [];
+            return cells[key] = cell;
+        }
         cells[key] = cell = new();
         if (builtIn.TryGetValue(key, out var value) && value.ValueKind != JsonValueKind.Null)
             cell.Add(new(new("", key), value, Contribution.Sets));
@@ -90,8 +96,6 @@ sealed class SettingHistory(ScopeChoice selected, Dictionary<string, JsonElement
         Cell(key).Add(new(new(file.Name, $"{at}.{key}"), value, effect,
             file.Name == selected.File && (role is null || at != "defaults")));
     }
-
-    public void Shadow(string name, string key) => accountKeys["env." + name] = "env." + key;
 
     // A door declaration replaces its predecessor. Queue declarations agree on the kind and
     // plugins contribute distinct tools. Outside files each enforce their own constraints.
@@ -155,9 +159,10 @@ sealed class SettingHistory(ScopeChoice selected, Dictionary<string, JsonElement
     {
         string[] prefix = role is null ? ["defaults"] : ["roles", role];
         var values = Given.Of(null, profile, "").Values();
+        var names = profile.Env.Keys.ToHashSet(profile.Variables);
         foreach (var key in values.Keys.Union(cells.Keys))
         {
-            var resolved = accountKeys.GetValueOrDefault(key, key);
+            var resolved = key.StartsWith("env.", StringComparison.Ordinal) && names.TryGetValue(key[4..], out var name) ? $"env.{name}" : key;
             var origin = profile.Origins.GetValueOrDefault(resolved);
             var value = values.GetValueOrDefault(resolved);
             var external = origin is not null && !sources.ContainsKey(origin.File);
@@ -178,7 +183,7 @@ sealed class SettingHistory(ScopeChoice selected, Dictionary<string, JsonElement
     public static IReadOnlyList<ResolvedSetting> Read(ScopeChoice selected, Dictionary<string, JsonElement> sources,
         List<SettingsFile> chain, Place place, string? extraRole, Action<string?, Profile> include, StringComparer? variables = null)
     {
-        var defaults = new SettingHistory(selected, sources, null);
+        var defaults = new SettingHistory(selected, sources, null, variables);
         var rows = new List<ResolvedSetting>();
         if (defaults.Personal) rows.AddRange(defaults.General());
         void Include(SettingHistory history, string? role)
@@ -190,7 +195,7 @@ sealed class SettingHistory(ScopeChoice selected, Dictionary<string, JsonElement
         Include(defaults, null);
         var roles = chain.SelectMany(f => f.Roles.Keys);
         if (!string.IsNullOrWhiteSpace(extraRole)) roles = roles.Append(extraRole);
-        foreach (var role in roles.Distinct()) Include(new(selected, sources, role), role);
+        foreach (var role in roles.Distinct()) Include(new(selected, sources, role, variables), role);
         rows.AddRange(defaults.Top());
         if (!defaults.Personal) rows.AddRange(defaults.General());
         return rows;

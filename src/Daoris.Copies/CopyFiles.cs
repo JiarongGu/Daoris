@@ -21,7 +21,8 @@ sealed class CopyFiles(Programs programs)
     static readonly UTF8Encoding Utf8 = new(false, true);
     internal static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
 
-    internal static bool Relative(string path) => path == "" || !path.AsSpan().ContainsAny('\\', ':', '\0') &&
+    internal static bool Relative(Programs programs, string path) => path == "" ||
+        programs.Portable(path) == path && !path.AsSpan().ContainsAny(':', '\0') &&
         path.Split('/').All(p => p is not ("" or "." or "..") && !p.Equals(".git", StringComparison.OrdinalIgnoreCase));
 
     public async Task<CopyPage> ReadAsync(ILease files, string folder, BrowseRequest ask, string checkout, CancellationToken ct)
@@ -48,7 +49,7 @@ sealed class CopyFiles(Programs programs)
                 if (ask.Blob is not null) return new("changed");
                 var entries = await files.ListAsync(path, 32769);
                 if (entries.Count > 32768) return new("large");
-                var items = entries.Where(e => !e.Entry.Link && Relative(e.Path))
+                var items = entries.Where(e => !e.Entry.Link && Relative(programs, e.Path))
                     .Select(e => new CopyItem(e.Path, e.Entry.Folder, e.Entry.Length))
                     .OrderByDescending(e => e.Folder).ThenBy(e => e.Path, StringComparer.Ordinal).ToArray();
                 page = List(items, read, $"{key}/{entry.Identity}");

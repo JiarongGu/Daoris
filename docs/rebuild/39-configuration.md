@@ -143,7 +143,7 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   setting's. Rejected: a list of kinds, since work for a role is one kind (note 40) and a glob reads its versions; and
   a block's list of the queues it serves, which a narrower block could only replace whole.
 - **Combining.** Machine, workspace, repository or room, each scope's file then its grants; within each, `defaults`
-  then the role's block; later wins by key. A variable's `false` in `env` removes it and a narrower entry restores it; a
+  then the role's block; later wins by key. Environment names follow the system's comparison in both the effective settings and their history. A variable's `false` in `env` removes it and a narrower entry restores it; a
   door's `false` stays in the profile, refused, for the compiler's deny, until a narrower cell says otherwise; a
   queue's `false` leaves it out of the profile, unserved, and a narrower `true` serves it again. Each resolved key
   keeps its origin (the file and the key's path in it, as `roles.<role>.doors.<door>`), so a loosening is never

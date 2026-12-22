@@ -112,7 +112,7 @@ public sealed class HostRuntime(Home home, IReadOnlyList<IDriver> drivers,
         async Task<RuntimeService.ResultBlob> OpenBlobs(CancellationToken until)
         {
             var copies = await CopiesService.OpenAsync(members[CopiesService.Member.Name], home.Path.Text, CopyBudgetBytes,
-                copyLease, clock, until, Handed).ConfigureAwait(false);
+                copyLease, clock, until, Handed, Paths.Portable).ConfigureAwait(false);
             readers.Add(CopiesService.Member.Name, copies.RunAsync());
             var blobs = new CopyClient(members[RuntimeService.Member.Name]);
             return (bytes, by, ct) => blobs.BlobAsync(home.Path.Text, bytes, by, ct);

@@ -61,9 +61,14 @@ The system also says how to compare environment names. That choice is
 independent of file names. [ProgramEnvironment](../../src/Daoris.Hal.Protocol/ProgramEnvironment.cs)
 combines the layers for each start. Which variables to pass belongs to the
 caller. A declared program gets the person's program environment, a session
-gets its attempt's settings and the driver's adjustments, and Daoris's Git
-uses its own Git settings. A case-sensitive platform can keep both `Path`
-and `PATH`. The editor uses the variables declared by the driver.
+gets its attempt's settings and the driver's adjustments, and Copies uses
+its own Git settings. A delivery command keeps the person's program environment. A case-sensitive platform can keep both `Path`
+and `PATH`. The editor uses the variables declared by the driver and follows the
+same ordinal key order for aliases as the settings reader. The history
+shows the winning spelling across scopes, including a later removal.
+Preview, directory listing and checkout use the same path separators.
+A host test opens the actual file in the index, and the Git fixture
+checks a worktree whose parent contains a literal backslash.
 
 These are extension tests. The installed product still ships two model
 drivers and one Windows platform. The person's [window run](../../ROADMAP.md)

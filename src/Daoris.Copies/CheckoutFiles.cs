@@ -60,8 +60,7 @@ static class CheckoutFiles
             using var target = await programs.OpenAsync(copy.Path, ct, write: true);
             foreach (var path in carry)
             {
-                if (string.IsNullOrEmpty(path) || path.Contains('\\') || path.Contains(':') ||
-                    path.Split('/').Any(part => part is "" or "." or ".." || part.Equals(".git", StringComparison.OrdinalIgnoreCase))) continue;
+                if (string.IsNullOrEmpty(path) || !CopyFiles.Relative(programs, path)) continue;
                 if (!await Plain(source, path) || !await Plain(target, path)) continue;
                 // check-ignore omits tracked files, even if a pattern would otherwise match.
                 if (!await programs.Matches(copy.Path, ct, "check-ignore", "-q", "--", path)) continue;

@@ -276,7 +276,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
             { AskSeconds = askSeconds, Instructions = Team(files, instructions, delegates), Description = description, Delegates = delegates, ReviseOnce = reviseOnce,
               Variables = variables };
         if (chain.Select(f => f.Refusal).OfType<string>().FirstOrDefault() is { } reason) return profile with { Refusal = reason };
-        if (live is null) return profile.ChooseAccount(new(chain, variables), except, load, history);
+        if (live is null) return profile.ChooseAccount(new(chain, variables), except, load);
 
         // Reapply the live cast's home over the new ordinary environment.
         return live.Selected is { } selected ? profile.WithAccount(selected) with { AccountId = live.Given.AccountId } : profile;
@@ -284,13 +284,10 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
 
     internal Account Effective(Account account) => account with { Env = WithAccount(account).Env };
 
-    Profile WithAccount(Account account, SettingHistory? history = null)
+    Profile WithAccount(Account account)
     {
         var names = account.Env.Keys.ToHashSet(Variables);
         var shadowed = Env.Keys.Where(names.Contains).ToArray();
-        if (history is not null)
-            foreach (var name in shadowed)
-                if (names.TryGetValue(name, out var key) && key != name) history.Shadow(name, key);
         return this with
         {
             Selected = account,
@@ -299,7 +296,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
         };
     }
 
-    Profile ChooseAccount(AccountSettings settings, IReadOnlyCollection<string>? except, AccountLoad[]? load, SettingHistory? history)
+    Profile ChooseAccount(AccountSettings settings, IReadOnlyCollection<string>? except, AccountLoad[]? load)
     {
         var provider = Cast.Provider;
         if (string.IsNullOrWhiteSpace(provider)) return Pinned ? this with { Refusal = "an account needs its provider" } : this;
@@ -316,7 +313,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
         if (eligible.Count == 0) return this with { Refusal = reason ?? $"no account ready for {provider}" };
         var (account, evidence) = eligible.MinBy(a => load?.FirstOrDefault(n => n.Provider == provider && n.Account == a.Account.Name)?.Sessions ?? 0);
         var path = $"accounts.{provider}[{machine.Accounts[provider].IndexOf(account)}]";
-        var selected = WithAccount(account, history) with { Cast = Cast.OnAccount(account.Name)!, AccountId = evidence?.Id };
+        var selected = WithAccount(account) with { Cast = Cast.OnAccount(account.Name)!, AccountId = evidence?.Id };
         if (evidence?.Binding is { } binding)
             selected = selected with { Selected = account with { Env = account.Env.SetItem(binding.Key, binding.Value) } };
         var origins = selected.Origins.ToBuilder();

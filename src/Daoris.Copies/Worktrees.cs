@@ -88,8 +88,11 @@ sealed class Worktrees(Programs programs, RecordWrites writes)
 
     public async Task<bool> PresentAsync(string path, CancellationToken ct) => await Stat(path, ct) is not null;
 
-    static async Task<string> Read(ILease lease, string file, CancellationToken ct) =>
-        Encoding.UTF8.GetString(await lease.ReadAsync(file, ct) ?? []).TrimEnd('\r', '\n').Replace('\\', '/');
+    async Task<string> Read(ILease lease, string file, CancellationToken ct)
+    {
+        var text = Encoding.UTF8.GetString(await lease.ReadAsync(file, ct) ?? []).TrimEnd('\r', '\n');
+        return file == "locked" ? text : programs.Portable(text);
+    }
 
     // The registration and the checkout must point at each other. The lock binds them to this reservation.
     public async Task<string> VerifyAsync(CopyLease copy, string? expected, CancellationToken ct, bool aside = false)

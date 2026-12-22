@@ -24,7 +24,9 @@ export function AccountDraft({ provider, text, edit }: {
     {items.map((item, index) => {
       const update = (patch: Partial<Definition>) => save(items.with(index, { ...item, ...patch }));
       const variable = (key: string, label: string) => {
-        const spelling = provider?.ignoreCase ? Object.keys(item.env).findLast(k => k.toUpperCase() === key.toUpperCase()) ?? key : key;
+        // Settings reads account variables in ordinal key order, including aliases of the same name.
+        const spelling = provider?.ignoreCase
+          ? Object.keys(item.env).sort().findLast(k => k.toUpperCase() === key.toUpperCase()) ?? key : key;
         return <Field key={key} label={label} value={item.env[spelling]} edit={value => {
           const env = { ...item.env, [spelling]: value };
           if (!value) delete env[spelling];
