@@ -179,20 +179,21 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
         Assert.Equal(("views.moveNone", null), (refused.Refusal?.Words.Key, refused.Refusal?.Text));
     }
 
-    StringComparer folders = StringComparer.OrdinalIgnoreCase;
+    IPaths? paths;
 
     sealed class TestPlatform(LifetimeTests test) : IPlatform, IPaths
     {
-        public IPaths Paths => this;
+        public IPaths Paths => test.paths ?? this;
         public IFiles Files => test.files;
         public IProcesses Processes => test.programs;
         public ILoad Load => test.load;
         public IReadOnlyDictionary<string, string> ProgramEnvironment { get; } =
             new Dictionary<string, string> { ["PATH"] = "/tools", ["USERPROFILE"] = "/profile" };
-        public StringComparer FolderComparer => test.folders;
-        public FilePath FromSystem(string text) => FilePath.Parse(text);
+        public StringComparer FolderComparer => StringComparer.OrdinalIgnoreCase;
+        public string Portable(string text) => text.Replace(Path.DirectorySeparatorChar, '/');
+        public FilePath FromSystem(string text) => FilePath.Parse(Portable(text));
         public string ToSystem(FilePath path) => path.Text.Replace('/', Path.DirectorySeparatorChar);
-        public FilePath ResolveHome(string? folder) => folder is null ? FilePath.Parse("/portable/state") : FromSystem(Path.GetFullPath(folder).Replace(Path.DirectorySeparatorChar, '/'));
+        public FilePath ResolveHome(string? folder) => folder is null ? FilePath.Parse("/portable/state") : FromSystem(Path.GetFullPath(folder));
         public string FolderKey(FilePath folder) => folder.Text.ToUpperInvariant();
         public IDisposable Hold(FilePath file)
         {
@@ -552,7 +553,7 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
     [Fact]
     public async Task File_evidence_uses_the_system_that_ran_the_turn_before_the_record_is_read()
     {
-        folders = StringComparer.Ordinal;
+        paths = new MemoryPaths();
         var (window, _, row) = await InteractiveSession();
         window.Open(new(row));
         var id = new ActId(1, 1, "observed");
