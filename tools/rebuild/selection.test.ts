@@ -75,7 +75,8 @@ test("the node suites follow their own inputs, including the generator itself", 
     assert.deepEqual(runs([path]), ["page-tests"]);
   assert.deepEqual(runs(["tools/units.json"]), ["kit-tests"]);
   assert.deepEqual(runs(["docs/README.md"]), []);
-  assert.deepEqual(runs(["tools/timed.mjs"]), ["page-tests", "kit-tests"]);
+  for (const shared of ["tools/timed.mjs", "tools/rebuild/fixture.ts"])
+    assert.deepEqual(runs([shared]), ["page-tests", "kit-tests"]);
 });
 
 // The lean suite in tools/rebuild evaluates and builds these projects itself, so a change to one is a change to what it judges.

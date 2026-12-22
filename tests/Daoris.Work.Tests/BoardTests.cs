@@ -541,8 +541,7 @@ public sealed class BoardTests : IAsyncLifetime
         await runtime.SendAdmittedAsync(new SessionFact.Became(sibling, SessionState.Stopped).ToMessage());
         await runtime.SendAdmittedAsync(new SessionFact.Became(holder, SessionState.Stopped).ToMessage());
         await Unheld(task, "ready");
-        await Detach();
-        await StartWork(bus.Attach(work.Consumer));
+        await Restart();
         await Ask("claim", new { task = idle }, refused: true);
         await Ask("redirect", new { task, text = "more" });
         await Ask("resume", new { task, subtree = true });
@@ -663,8 +662,7 @@ public sealed class BoardTests : IAsyncLifetime
         await Ask("wait", new { task, tasks = new[] { other } });
         await Ask("status", new { task = other, status = "abandoned" });
         var wake = await Take(runtime, Say);
-        await Detach();
-        await StartWork(bus.Attach(work.Consumer));
+        await Restart();
         await Ask("redirect", new { task, text = Brief });
         Assert.Equal(Brief, (await Command(Say, holder)).Body);
         await Answer(runtime, wake, new(Refused, holder) { Text = "busy" });
@@ -684,8 +682,7 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.True(offer.Ended.IsCancellationRequested);
         await Answer(runtime, stop, new(Refused, holder) { Text = "try again" });
         await Ask("status", new { task });
-        await Detach();
-        await StartWork(bus.Attach(work.Consumer));
+        await Restart();
         await Command(Stop, holder);
         Assert.Single(store.Broadcasts(0, long.MaxValue), m => m.Kind == Say);
     }
@@ -1016,8 +1013,7 @@ public sealed class BoardTests : IAsyncLifetime
         await Ask("claim", new { task = second }, refused: true);
         await AcceptReturn(back, "a");
         await Unheld(second, "ready");
-        await Detach();
-        await StartWork(bus.Attach(work.Consumer));
+        await Restart();
         Assert.Equal(first, Id((await Ask("split", split, "parts", writer))[0]));
         var last = await Staff(second, "b", branch: line, brief: children[1].GetProperty("brief").GetString()!);
         await Ask("status", new { task = second, status = "abandoned" });
@@ -1149,12 +1145,9 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task A_lead_steers_the_parts_it_handed_out_and_a_part_cannot_steer_its_sibling()
     {
-        var task = await OpenWork();
-        await Begin(await Room(), "lead");
+        var task = await Leading();
         await using var lead = await Lead("lead", Events, Rides);
-        var ids = await Delegated(task, lead);
-        await Delegate("d1");
-        await Delegate("d2");
+        var ids = await HandedOut(task, lead);
         await using var d1 = await Plain("d1");
         await Ask("pause", new { task = ids[1] }, from: d1, refused: true);
         const string text = "只问雨天场";
@@ -1173,7 +1166,7 @@ public sealed class BoardTests : IAsyncLifetime
         await runtime.SendAdmittedAsync(new SessionFact.Closed("d1", "晴天去鹭岛。").ToMessage());
         var changed = await Begin(await Take(runtime, Start), "rain", room: "d1");
         Assert.Contains(text, changed);
-        await PartBack("rain", "雨天去石洞。");
+        await PartBack("rain", "雨天去石洞。", room: "d1");
         var final = await Begin(await Take(runtime, Start), "lead2");
         Assert.Contains("雨天去石洞", final);
         Assert.Contains(text + " — session:lead", final);
@@ -1804,7 +1797,7 @@ public sealed class BoardTests : IAsyncLifetime
     {
         var task = await Open();
         await Finished(task, "used", outcome);
-        Assert.Equal(outcome, (await Ask("status", new { task })).GetProperty("status").GetString());
+        Assert.Equal(outcome, await Status(task));
         await Staff(task, "used", reuse: true);
         Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), m => m.Kind == CopiesService.Return);
     }
@@ -1825,14 +1818,14 @@ public sealed class BoardTests : IAsyncLifetime
         var task = await Open();
         await Finished(task, "used", "readyToLand");
         await Ask("redirect", new { task, text = "Fix the findings" });
-        Assert.Equal("staffing", (await Ask("status", new { task })).GetProperty("status").GetString());
+        Assert.Equal("staffing", await Status(task));
         await Ask("land", new { task }, refused: true);
         var start = await StartIn("used", Brief + "\n\n[person]\nFix the findings");
         await Answer(runtime, start, new(Started, "again"));
         Assert.Equal("again", (await Ask("status", new { task })).GetProperty("holder").GetString());
         await Ask("redirect", new { task, text = "And the nit" });
         Assert.Equal("And the nit", (await Command(Say, "again")).Body);
-        Assert.Equal(2, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
+        Assert.Equal(2, Starts());
     }
 
     [Fact]
@@ -1954,8 +1947,7 @@ public sealed class BoardTests : IAsyncLifetime
             Body = """{"state":"running","line":"line","commit":"abc","head":"tip","tree":"checked","paths":[]}""" });
         await Ask("stop", new { task });
         await Unheld(task, "checking");
-        await Detach();
-        await StartWork(bus.Attach(work.Consumer));
+        await Restart();
         await Ask("claim", new { task }, refused: true);
         await Ask("status", new { task, status = "abandoned" }, refused: true);
         await delivery.SendAdmittedAsync(new("delivery.finished@1", task) { Re = proof.Re, Body = "stopped" });
@@ -2030,7 +2022,7 @@ public sealed class BoardTests : IAsyncLifetime
         var again = Retry();
         Assert.Same(again, await Task.WhenAny(claim, again));
         await again;
-        Assert.Equal("staffing", (await Ask("status", new { task })).GetProperty("status").GetString());
+        Assert.Equal("staffing", await Status(task));
         await Answer(runtime, await OfferCopy("unused"), new(Refused, task) { Text = "busy" });
         await Retry();
         var retryStart = await StartIn("unused");
@@ -2176,30 +2168,37 @@ public sealed class BoardTests : IAsyncLifetime
         (await Ask("open", workspace is null ? new { title = "读书会通知", brief = Words, role = "writer" }
             : (object)new { title = "读书会通知", brief = Words, role = "writer", workspace }, seat: "desktop")).GetProperty("id").GetString()!;
 
-    async Task<Read> Room(string lease = "room")
+    // A room with no repository, then the start in it: the writer's, a part's, or a reader's, which is its own, named here by
+    // its session: never the writer's room or anything the writer left in it.
+    async Task<Read> Room(string lease = "room", bool reader = false)
     {
         var take = await Take(copies, CopiesService.Take);
         var request = JsonSerializer.Deserialize<CopyRequest>(take.Message.Message.Body, Wire)!;
         Assert.Equal("", request.Repository);
+        if (reader) Assert.EndsWith("-reader", request.Task);
         var copy = new CopyLease(lease, "", request.Task, $"/agent-home/copies/{lease}", null, "", "");
         await Answer(copies, take, new("copies.done@1", request.Task) { Body = JsonSerializer.Serialize(copy, Wire) });
         return await Take(runtime, Start);
     }
 
-    // A reader's room is its own, named here by its session: never the writer's room or anything the writer left in it.
-    async Task<Read> ReaderRoom(string lease)
+    // The next room Work gives back, the one named when a lease is given; a reader's goes back before its verdict decides the task.
+    async Task RoomBack(string? lease = null)
     {
-        var take = await Take(copies, CopiesService.Take);
-        var request = JsonSerializer.Deserialize<CopyRequest>(take.Message.Message.Body, Wire)!;
-        Assert.Equal("", request.Repository);
-        Assert.EndsWith("-reader", request.Task);
-        var copy = new CopyLease(lease, "", request.Task, $"/agent-home/copies/{lease}", null, "", "");
-        await Answer(copies, take, new("copies.done@1", request.Task) { Body = JsonSerializer.Serialize(copy, Wire) });
-        return await Take(runtime, Start);
+        var back = await Take(copies, CopiesService.Return);
+        var id = back.Message.Message.Subject;
+        if (lease is not null) Assert.Equal(lease, id);
+        await Answer(copies, back, new("copies.done@1", id));
     }
 
-    // The reader's room goes back before its verdict decides the task.
-    async Task ReaderBack(string lease) => await Answer(copies, await Take(copies, CopiesService.Return), new("copies.done@1", lease));
+    async Task<string?> Status(string task) => (await Ask("status", new { task })).GetProperty("status").GetString();
+
+    int Starts() => store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start);
+
+    async Task Restart()
+    {
+        await Detach();
+        await StartWork(bus.Attach(work.Consumer));
+    }
 
     async Task<string> Begin(Read start, string session, bool reader = false, string? room = null)
     {
@@ -2222,7 +2221,7 @@ public sealed class BoardTests : IAsyncLifetime
     async Task<string> Drafted(string writer, string text, string reader)
     {
         await runtime.SendAdmittedAsync(new SessionFact.Closed(writer, text).ToMessage());
-        var read = await ReaderRoom(reader);
+        var read = await Room(reader, reader: true);
         Assert.Equal([writer], ((Value.Texts)read.Message.Message.Attrs["avoid"]!).V.ToArray());
         var asked = await Begin(read, reader, reader: true);
         Assert.Contains(Words, asked);
@@ -2254,7 +2253,7 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Equal("r1", stop.Message.Message.Subject);
         await runtime.SendAdmittedAsync(new SessionFact.Closed("r1", """{"verdict":"pass","findings":""}""").ToMessage());
         await Answer(runtime, stop, new(CarriedOut, "r1"));
-        await ReaderBack("r1");
+        await RoomBack("r1");
         var again = await Begin(both.Single(r => r.Message.Message.Kind == Start), "w2");
         Assert.Contains(Words, again);
         Assert.Contains(Change, again);
@@ -2268,7 +2267,7 @@ public sealed class BoardTests : IAsyncLifetime
         // And its reader holds the result to the request: an account of what is missing is not the work, unless it was asked for.
         Assert.Contains(OnlyThePerson, reading);
         await runtime.SendAdmittedAsync(new SessionFact.Closed("r2", """{"verdict":"pass","findings":"清楚，无内部记录。"}""", Reader: Clean).ToMessage());
-        await ReaderBack("r2");
+        await RoomBack("r2");
         var giveBack = await Take(copies, CopiesService.Return);
         await Answer(copies, giveBack, new("copies.done@1", "room"));
 
@@ -2278,7 +2277,7 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Equal((Notice, "w2", "r2", "pass", 1), (draft.GetProperty("text").GetString(), draft.GetProperty("writer").GetString(),
             draft.GetProperty("reader").GetString(), draft.GetProperty("verdict").GetString(), draft.GetProperty("changes").GetInt32()));
         Assert.Equal(Words, done.GetProperty("brief").GetString());
-        Assert.Equal(4, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
+        Assert.Equal(4, Starts());
     }
 
     const string Passing = """{"verdict":"pass","findings":""}""";
@@ -2299,13 +2298,12 @@ public sealed class BoardTests : IAsyncLifetime
         await Begin(await Room(), "w1");
         await Drafted("w1", Notice, "r1");
         await runtime.SendAdmittedAsync(new SessionFact.Closed("r1", Passing, Reader: Clean).ToMessage());
-        await ReaderBack("r1");
-        await Answer(copies, await Take(copies, CopiesService.Return), new("copies.done@1", "room"));
-        Assert.Equal("done", (await Ask("status", new { task = first })).GetProperty("status").GetString());
+        await RoomBack("r1");
+        await RoomBack("room");
+        Assert.Equal("done", await Status(first));
         var learned = await Ask("learn", new { task = first, audience = "project", text = Sign, why = "人说以后每份都这样。" }, seat: "desktop");
 
-        await Detach();
-        await StartWork(bus.Attach(work.Consumer));
+        await Restart();
         var next = await OpenWork("lake");
         var start = await Room("room2");
         var given = Assert.Single(Lessons(start));
@@ -2313,7 +2311,7 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Equal((Id(learned), first, "lake", "", null, Person, Sign), (given.Id, given.Task, given.Workspace, given.Repository, given.Role, given.Author, given.Text));
         await Begin(start, "w2", room: "room2");
         await runtime.SendAdmittedAsync(new SessionFact.Closed("w2", Notice).ToMessage());
-        Assert.Equal([Sign], Lessons(await ReaderRoom("r2")).Select(l => l.Text));
+        Assert.Equal([Sign], Lessons(await Room("r2", reader: true)).Select(l => l.Text));
 
         await OpenWork("reed");
         Assert.Empty(Lessons(await Room("room3")));
@@ -2348,7 +2346,7 @@ public sealed class BoardTests : IAsyncLifetime
         await Ask("learn", new { task, audience = "role", text = "z", why = "z", replaces = Id(first) }, from: writer, refused: true);
 
         await runtime.SendAdmittedAsync(new SessionFact.Closed("w1", Notice).ToMessage());
-        var read = Lessons(await ReaderRoom("r1"));
+        var read = Lessons(await Room("r1", reader: true));
         Assert.Equal([Mine, Quote, Sign], read.Select(l => l.Text));
         Assert.All(read, l => Assert.Null(l.Role));
         Assert.False(read[0].PersonSaid);
@@ -2393,7 +2391,7 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Equal(Id(carried), replaced.GetProperty("replaces").GetString());
 
         await runtime.SendAdmittedAsync(new SessionFact.Closed("w2", Notice).ToMessage());
-        var read = Assert.Single(Lessons(await ReaderRoom("r2")));
+        var read = Assert.Single(Lessons(await Room("r2", reader: true)));
         Assert.Equal((New, "session:w2", next), (read.Text, read.Author, read.Task));
         Assert.Contains(next, read.Why);
         Assert.DoesNotContain("这次", read.Why);
@@ -2430,7 +2428,7 @@ public sealed class BoardTests : IAsyncLifetime
         // Nothing is left waiting on the clock to start it again.
         clock.Now += FakeClock.Retry * 4;
         await Ask("status", new { task });
-        Assert.Equal(2, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
+        Assert.Equal(2, Starts());
     }
 
     [Theory]
@@ -2444,8 +2442,8 @@ public sealed class BoardTests : IAsyncLifetime
         await runtime.SendAdmittedAsync(new SessionFact.Closed("writer", Notice).ToMessage());
         if (hasRoom)
         {
-            await Answer(runtime, await ReaderRoom("reader"), new(Refused, task) { Text = why });
-            await ReaderBack("reader");
+            await Answer(runtime, await Room("reader", reader: true), new(Refused, task) { Text = why });
+            await RoomBack("reader");
         }
         else await Answer(copies, await Take(copies, CopiesService.Take), new(CopiesService.Refused, task) { Text = why });
         var draft = (await Settles(task, "person")).GetProperty("draft");
@@ -2489,7 +2487,7 @@ public sealed class BoardTests : IAsyncLifetime
         await Begin(await Room(), "w1");
         await Drafted("w1", "周六下午两点，一楼小厅。", "r1");
         await runtime.SendAdmittedAsync(new SessionFact.Closed("r1", $$"""{"verdict":"fix","findings":"{{Findings}}"}""", Reader: Clean).ToMessage());
-        await ReaderBack("r1");
+        await RoomBack("r1");
         await Settles(task, "person");
         var claiming = Ask("claim", new { task }, seat: "desktop");
         var again = await Begin(await Take(runtime, Start), "w2");
@@ -2517,12 +2515,12 @@ public sealed class BoardTests : IAsyncLifetime
         await runtime.SendAdmittedAsync(new SessionFact.Opened("w1", 1, "writer", new(), null, 0) { ReviseOnce = allowed }.ToMessage());
         await Drafted("w1", First, "r1");
         await runtime.SendAdmittedAsync(new SessionFact.Closed("r1", $$"""{"verdict":"fix","findings":"{{findings}}"}""", Reader: Clean).ToMessage());
-        await ReaderBack("r1");
+        await RoomBack("r1");
         if (!allowed)
         {
             var held = await Settles(task, "person");
             Assert.Equal("fix", held.GetProperty("draft").GetProperty("verdict").GetString());
-            Assert.Equal(2, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
+            Assert.Equal(2, Starts());
             return;
         }
         var again = await Begin(await Take(runtime, Start), "w2");
@@ -2540,13 +2538,13 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.DoesNotContain(First, reread);
         await runtime.SendAdmittedAsync(new SessionFact.Closed("r2", secondPasses ? Passing
             : """{"verdict":"fix","findings":"还要写结束时间。"}""", Reader: Clean).ToMessage());
-        await ReaderBack("r2");
-        if (secondPasses) await Answer(copies, await Take(copies, CopiesService.Return), new("copies.done@1", "room"));
+        await RoomBack("r2");
+        if (secondPasses) await RoomBack("room");
         var done = await Settles(task, secondPasses ? "done" : "person");
         var draft = done.GetProperty("draft");
         Assert.Equal((Notice, "w2", "r2"), (draft.GetProperty("text").GetString(), draft.GetProperty("writer").GetString(),
             draft.GetProperty("reader").GetString()));
-        Assert.Equal(4, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
+        Assert.Equal(4, Starts());
         // The first reading and the revision stay on the task.
         Assert.Contains(done.GetProperty("notes").EnumerateArray(), n => n.GetProperty("text").GetString()!.Contains(Findings));
     }
@@ -2611,8 +2609,8 @@ public sealed class BoardTests : IAsyncLifetime
         await Begin(await Room(), writer);
         await Drafted(writer, text, reader);
         await runtime.SendAdmittedAsync(new SessionFact.Closed(reader, Passing, Reader: Clean).ToMessage());
-        await ReaderBack(reader);
-        await Answer(copies, await Take(copies, CopiesService.Return), new("copies.done@1", "room"));
+        await RoomBack(reader);
+        await RoomBack("room");
     }
 
     async Task<Handle> Placed(string id, params string[] scopes)
@@ -2633,13 +2631,13 @@ public sealed class BoardTests : IAsyncLifetime
         await Ask("pause", new { task }, seat: "desktop");
         var stop = await Take(runtime, Stop);
         await Ask("redirect", new { task, text = Change }, seat: "desktop");
-        Assert.Equal("checking", (await Ask("status", new { task })).GetProperty("status").GetString());
+        Assert.Equal("checking", await Status(task));
         await Answer(runtime, stop, new(CarriedOut, "r1"));
-        await ReaderBack("r1");
-        await ReaderBack("room");
+        await RoomBack("r1");
+        await RoomBack("room");
         var paused = await Settles(task, "ready");
         Assert.True(paused.GetProperty("paused").GetBoolean());
-        Assert.Equal(2, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
+        Assert.Equal(2, Starts());
         await Ask("resume", new { task }, seat: "desktop");
         Assert.Contains(Change, await Begin(await Room(), "w2"));
     }
@@ -2656,9 +2654,9 @@ public sealed class BoardTests : IAsyncLifetime
         await Begin(await Room(), "w1");
         await Drafted("w1", First, "r1");
         await runtime.SendAdmittedAsync(new SessionFact.Closed("r1", """{"verdict":"pass","findings":"一致。"}""", Reader: Clean).ToMessage());
-        await ReaderBack("r1");
-        await Answer(copies, await Take(copies, CopiesService.Return), new("copies.done@1", "room"));
-        Assert.Equal("done", (await Ask("status", new { task })).GetProperty("status").GetString());
+        await RoomBack("r1");
+        await RoomBack("room");
+        Assert.Equal("done", await Status(task));
 
         await Ask("redirect", new { task, text = Later }, seat: "desktop");
         var again = await Begin(await Room(), "w2");
@@ -2669,8 +2667,8 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Contains(Later, reading);
         Assert.Contains(First, reading);
         await runtime.SendAdmittedAsync(new SessionFact.Closed("r2", """{"verdict":"pass","findings":"改口已体现。"}""", Reader: Clean).ToMessage());
-        await ReaderBack("r2");
-        await Answer(copies, await Take(copies, CopiesService.Return), new("copies.done@1", "room"));
+        await RoomBack("r2");
+        await RoomBack("room");
         var done = await Ask("status", new { task });
         Assert.Equal(("done", 1), (done.GetProperty("status").GetString(), done.GetProperty("draft").GetProperty("changes").GetInt32()));
         Assert.Equal(Words, done.GetProperty("brief").GetString());
@@ -2703,7 +2701,7 @@ public sealed class BoardTests : IAsyncLifetime
             _ => Clean,
         };
         await runtime.SendAdmittedAsync(new SessionFact.Closed("r1", Passing, flaw == "failed" ? "the driver failed" : null, ran).ToMessage());
-        await ReaderBack("r1");
+        await RoomBack("r1");
         var held = await Settles(task, "person");
         var draft = held.GetProperty("draft");
         Assert.Equal(JsonValueKind.Null, draft.GetProperty("verdict").ValueKind);
@@ -2742,7 +2740,7 @@ public sealed class BoardTests : IAsyncLifetime
         var giveBack = await Take(copies, CopiesService.Return);
         await Answer(copies, giveBack, new("copies.done@1", "room"));
         var other = await Open();
-        Assert.Equal("ready", (await Ask("status", new { task = other })).GetProperty("status").GetString());
+        Assert.Equal("ready", await Status(other));
         var stopped = await Ask("status", new { task });
         Assert.Equal(("ready", "stopped"), (stopped.GetProperty("status").GetString(), stopped.GetProperty("delivery").GetString()));
     }
@@ -2785,6 +2783,9 @@ public sealed class BoardTests : IAsyncLifetime
     {
         var task = await Open();
         var id = await Staff(task, "one");
+        // Quoting the notice in conversation must not count as a lost run.
+        await runtime.SendAdmittedAsync(new SessionFact.Entered(id, new(1, Entry.Message,
+            "The writer was lost when Daoris restarted. It starts again with the same request.", From: Person)).ToMessage());
         for (var i = 0; i < 2; i++) id = await Lost(task, id, "one");
         await Detach();
         await runtime.SendAdmittedAsync(new SessionFact.Closed(id, Failed: LeaseEnded).ToMessage());
@@ -2795,7 +2796,7 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Contains("checkout", note);
         clock.Now += FakeClock.Retry * 4;
         await Ask("status", new { task });
-        Assert.Equal(3, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
+        Assert.Equal(3, Starts());
     }
 
     // A stop the person gave before Daoris quit still holds after it: the lost writer is not started again.
@@ -2811,7 +2812,7 @@ public sealed class BoardTests : IAsyncLifetime
         await Unheld(task, "ready");
         clock.Now += FakeClock.Retry * 4;
         await Ask("status", new { task });
-        Assert.Equal(1, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
+        Assert.Equal(1, Starts());
     }
 
     // A start the person claimed that Runtime refuses twice for the same reason answers the claim with it, instead of
@@ -2829,7 +2830,7 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Contains(Why, (await staffing).GetString());
         clock.Now += FakeClock.Retry * 4;
         await Ask("status", new { task });
-        Assert.Equal(2, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
+        Assert.Equal(2, Starts());
     }
 
     // A team, from settings alone: the lead's role names whom it may hand parts to and where they work. Nothing below
@@ -2858,32 +2859,47 @@ public sealed class BoardTests : IAsyncLifetime
     // A delegate starts at once in a room of its own, in its own role and workspace, with only the words it was given.
     async Task<(string Brief, Message Start)> Delegate(string session)
     {
-        var take = await Take(copies, CopiesService.Take);
-        var request = JsonSerializer.Deserialize<CopyRequest>(take.Message.Message.Body, Wire)!;
-        Assert.Equal("", request.Repository);
-        var copy = new CopyLease(session, "", request.Task, $"/agent-home/copies/{session}", null, "", "");
-        await Answer(copies, take, new("copies.done@1", request.Task) { Body = JsonSerializer.Serialize(copy, Wire) });
-        var start = await Take(runtime, Start);
+        var start = await Room(session);
         return (await Begin(start, session, room: session), start.Message.Message);
     }
 
-    async Task<string[]> Delegated(string task, Handle lead)
+    // The person's plain request, its writer "lead" started in the writer's room.
+    async Task<string> Leading()
     {
-        var parts = await Ask("split", new { task, children = Delegations }, from: lead);
-        return [.. parts.EnumerateArray().Select(Id)];
+        var task = await OpenWork();
+        await Begin(await Room(), "lead");
+        return task;
+    }
+
+    // The lead hands out the first parts of Delegations and each starts as d1, d2, ...
+    async Task<string[]> HandedOut(string task, Handle lead, int parts = 2)
+    {
+        string[] ids = [.. (await Ask("split", new { task, children = Delegations[..parts] }, from: lead)).EnumerateArray().Select(Id)];
+        for (var i = 1; i <= parts; i++) await Delegate($"d{i}");
+        return ids;
+    }
+
+    // A session's turn ends, the lead's by default while its parts are out.
+    async Task Yielded(string session = "lead", string? said = "已分头去问。") =>
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(session, said).ToMessage());
+
+    // A part's session ends with its reply or failure, and its room, named by the session unless it went on in another's, goes back.
+    async Task PartBack(string session, string? reply = null, string? failed = null, string? room = null)
+    {
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(session, reply, Failed: failed).ToMessage());
+        await RoomBack(room ?? session);
     }
 
     [Fact]
     public async Task A_lead_delegates_across_two_places_yields_its_seat_and_brings_the_replies_with_their_source_to_an_independent_reading()
     {
         await StartRecords();
-        var task = await OpenWork();
-        await Begin(await Room(), "lead");
+        var task = await Leading();
         await using var lead = await Lead("lead", Events, Rides);
         await using var narrow = await Lead("lead", Events);
         // The lead's setting bounds what it may hand out; a refused split opens nothing.
         await Ask("split", new { task, children = Delegations }, from: narrow, refused: true);
-        var ids = await Delegated(task, lead);
+        var ids = (await Ask("split", new { task, children = Delegations }, from: lead)).EnumerateArray().Select(Id).ToArray();
         Assert.Equal(2, ids.Length);
 
         var (campBrief, campStart) = await Delegate("d1");
@@ -2899,21 +2915,18 @@ public sealed class BoardTests : IAsyncLifetime
         await Ask("status", new { task }, from: d1, refused: true);
 
         // The lead ends its turn while it waits: no session is held for the replies and nothing goes to a reader.
-        await runtime.SendAdmittedAsync(new SessionFact.Closed("lead", "已分头去问。").ToMessage());
+        await Yielded();
         Assert.Equal(("waiting", null), Held(await Ask("status", new { task })));
 
-        await runtime.SendAdmittedAsync(new SessionFact.Closed("d1", "17:45 蓝鲸厅集合，19:50 散场。").ToMessage());
         // The reply goes straight back: the delegate's room is returned, and no reader is seated for a part.
-        await Answer(copies, await Take(copies, CopiesService.Return), new("copies.done@1", "d1"));
-        Assert.Equal("done", (await Ask("status", new { task = ids[0] })).GetProperty("status").GetString());
+        await PartBack("d1", "17:45 蓝鲸厅集合，19:50 散场。");
+        Assert.Equal("done", await Status(ids[0]));
 
         // A restart while one part is still out keeps the wait and the reply already given.
-        await Detach();
-        await StartWork(bus.Attach(work.Consumer));
-        Assert.Equal("waiting", (await Ask("status", new { task })).GetProperty("status").GetString());
+        await Restart();
+        Assert.Equal("waiting", await Status(task));
 
-        await runtime.SendAdmittedAsync(new SessionFact.Closed("d2", "20:05 连廊西口，云雀号。").ToMessage());
-        await Answer(copies, await Take(copies, CopiesService.Return), new("copies.done@1", "d2"));
+        await PartBack("d2", "20:05 连廊西口，云雀号。");
         // Both back: the lead starts again in its own room with each reply and where it came from.
         var again = await Begin(await Take(runtime, Start), "lead2");
         Assert.Contains(Words, again);
@@ -2924,13 +2937,13 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Contains("17:45 蓝鲸厅集合", reading);
         Assert.Contains("d2", reading);
         await runtime.SendAdmittedAsync(new SessionFact.Closed("r1", Passing, Reader: Clean).ToMessage());
-        await ReaderBack("r1");
-        await Answer(copies, await Take(copies, CopiesService.Return), new("copies.done@1", "room"));
+        await RoomBack("r1");
+        await RoomBack("room");
         var done = await Ask("status", new { task });
         Assert.Equal(("done", "lead2", "r1"), (done.GetProperty("status").GetString(),
             done.GetProperty("draft").GetProperty("writer").GetString(), done.GetProperty("draft").GetProperty("reader").GetString()));
         // One reading for the whole request: lead, two parts, lead again and one reader; the parts were not each read.
-        Assert.Equal(5, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
+        Assert.Equal(5, Starts());
     }
 
     // Files handed over with the request are kept as given beside the brief, each by its name: the writer and its reader get the
@@ -2961,14 +2974,13 @@ public sealed class BoardTests : IAsyncLifetime
         var stop = both.Single(r => r.Message.Message.Kind == Stop);
         await runtime.SendAdmittedAsync(new SessionFact.Closed("r1", Passing).ToMessage());
         await Answer(runtime, stop, new(CarriedOut, "r1"));
-        await ReaderBack("r1");
+        await RoomBack("r1");
         var again = await Begin(both.Single(r => r.Message.Message.Kind == Start), "w2");
         Assert.Contains(NewTides, again);
         Assert.DoesNotContain(Tides, again);
         Assert.Contains("note.txt", again);
 
-        await Detach();
-        await StartWork(bus.Attach(work.Consumer));
+        await Restart();
         var kept = await Ask("status", new { task });
         Assert.Equal(Words, kept.GetProperty("brief").GetString());
         Assert.Equal([("tide.csv", NewTides, 2), ("note.txt", "", 1)], Materials(kept));
@@ -2979,7 +2991,7 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Contains("tide.csv, version 2", asked);
         await runtime.SendAdmittedAsync(new SessionFact.Closed("w2", "Waiting for confirmation.").ToMessage());
         await runtime.SendAdmittedAsync(new SessionFact.Closed("station", "07:15").ToMessage());
-        await Answer(copies, await Take(copies, CopiesService.Return), new("copies.done@1", "station"));
+        await RoomBack("station");
         var back = await Begin(await Take(runtime, Start), "w3");
         Assert.Contains("received tide.csv, version 2", back);
         var reading = await Drafted("w3", Notice, "r2");
@@ -3096,22 +3108,18 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task A_change_while_parts_are_out_stops_them_as_stale_and_a_late_reply_does_not_count()
     {
-        var task = await OpenWork();
-        await Begin(await Room(), "lead");
+        var task = await Leading();
         await using var lead = await Lead("lead", Events, Rides);
-        var ids = await Delegated(task, lead);
-        await Delegate("d1");
-        await Delegate("d2");
-        await runtime.SendAdmittedAsync(new SessionFact.Closed("lead", "已分头去问。").ToMessage());
-        await runtime.SendAdmittedAsync(new SessionFact.Closed("d1", "18:10 松塔门集合。").ToMessage());
-        await Answer(copies, await Take(copies, CopiesService.Return), new("copies.done@1", "d1"));
+        var ids = await HandedOut(task, lead);
+        await Yielded();
+        await PartBack("d1", "18:10 松塔门集合。");
 
         await Ask("redirect", new { task, text = Change }, seat: "desktop");
         var stop = await Take(runtime, Stop);
         Assert.Equal("d2", stop.Message.Message.Subject);
         await runtime.SendAdmittedAsync(new SessionFact.Closed("d2", "20:40 石桥南站，鹭羽号。").ToMessage());
         await Answer(runtime, stop, new(CarriedOut, "d2"));
-        await Answer(copies, await Take(copies, CopiesService.Return), new("copies.done@1", "d2"));
+        await RoomBack("d2");
 
         var stale = await Ask("status", new { task = ids[1] });
         Assert.Equal("abandoned", stale.GetProperty("status").GetString());
@@ -3139,8 +3147,7 @@ public sealed class BoardTests : IAsyncLifetime
         const string Said = "雨天场照常办，地点改到二楼。";
         const string Aside = "只问你：蓝鲸厅能坐几个人？";
         await StartRecords();
-        var task = await OpenWork();
-        await Begin(await Room(), "lead");
+        var task = await Leading();
         await using var lead = await Lead("lead", Events);
         // The person answers a question the writer asked, so its claim is on record first.
         while (Held(await Ask("status", new { task })).Item2 != "lead") await Task.Yield();
@@ -3150,12 +3157,10 @@ public sealed class BoardTests : IAsyncLifetime
         var (brief, _) = await Delegate("d1");
         Assert.DoesNotContain(Said, brief);
         await runtime.SendAdmittedAsync(new SessionFact.Entered("d1", new(3, Entry.Message, Aside, From: Person)).ToMessage());
-        await runtime.SendAdmittedAsync(new SessionFact.Closed("lead", "等活动那边回话。").ToMessage());
+        await Yielded(said: "等活动那边回话。");
 
-        await Detach();
-        await StartWork(bus.Attach(work.Consumer));
-        await runtime.SendAdmittedAsync(new SessionFact.Closed("d1", "17:45 蓝鲸厅集合，19:50 散场。").ToMessage());
-        await Answer(copies, await Take(copies, CopiesService.Return), new("copies.done@1", "d1"));
+        await Restart();
+        await PartBack("d1", "17:45 蓝鲸厅集合，19:50 散场。");
         var again = await Begin(await Take(runtime, Start), "lead2");
         Assert.Equal(1, Times(again, Said));
         Assert.True(again.IndexOf(Said) < again.IndexOf("17:45 蓝鲸厅集合"));
@@ -3177,8 +3182,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task A_part_cannot_hand_its_own_request_back_up_the_chain_unchanged()
     {
-        var task = await OpenWork();
-        await Begin(await Room(), "lead");
+        var task = await Leading();
         await using var lead = await Lead("lead", Events);
         await Ask("split", new { task, children = new[] { Delegations[0] } }, from: lead);
         var (first, _) = await Delegate("d1");
@@ -3211,17 +3215,14 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task A_lead_cannot_hand_out_an_answered_request_again_until_the_person_has_spoken()
     {
-        var task = await OpenWork();
-        await Begin(await Room(), "lead");
+        var task = await Leading();
         await using var lead = await Lead("lead", Events, Target("valley", "events"));
         var before = Openings();
         await Ask("split", new { task, children = new[] { Delegations[0], Delegations[0] } }, from: lead, refused: true);
         Assert.Equal(before, Openings());
-        var ids = (await Ask("split", new { task, children = new[] { Delegations[0] } }, from: lead)).EnumerateArray().Select(Id).ToArray();
-        await Delegate("d1");
-        await runtime.SendAdmittedAsync(new SessionFact.Closed("lead", "等活动那边回话。").ToMessage());
-        await runtime.SendAdmittedAsync(new SessionFact.Closed("d1", "17:45 蓝鲸厅集合。").ToMessage());
-        await Answer(copies, await Take(copies, CopiesService.Return), new("copies.done@1", "d1"));
+        var ids = await HandedOut(task, lead, 1);
+        await Yielded(said: "等活动那边回话。");
+        await PartBack("d1", "17:45 蓝鲸厅集合。");
         await Begin(await Take(runtime, Start), "lead2");
         await using var lead2 = await Lead("lead2", Events, Target("valley", "events"));
 
@@ -3242,17 +3243,12 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task A_failed_part_wakes_the_lead_with_the_reason()
     {
-        var task = await OpenWork();
-        await Begin(await Room(), "lead");
+        var task = await Leading();
         await using var lead = await Lead("lead", Events, Rides);
-        await Delegated(task, lead);
-        await Delegate("d1");
-        await Delegate("d2");
-        await runtime.SendAdmittedAsync(new SessionFact.Closed("lead", "已分头去问。").ToMessage());
-        await runtime.SendAdmittedAsync(new SessionFact.Closed("d1", "17:45 蓝鲸厅集合。").ToMessage());
-        await Answer(copies, await Take(copies, CopiesService.Return), new("copies.done@1", "d1"));
-        await runtime.SendAdmittedAsync(new SessionFact.Closed("d2", Failed: "the driver could not sign in").ToMessage());
-        await Answer(copies, await Take(copies, CopiesService.Return), new("copies.done@1", "d2"));
+        await HandedOut(task, lead);
+        await Yielded();
+        await PartBack("d1", "17:45 蓝鲸厅集合。");
+        await PartBack("d2", failed: "the driver could not sign in");
         var again = await Begin(await Take(runtime, Start), "lead2");
         Assert.Contains("the driver could not sign in", again);
         Assert.Contains("17:45 蓝鲸厅集合", again);
@@ -3271,12 +3267,6 @@ public sealed class BoardTests : IAsyncLifetime
         return [.. sent];
     }
 
-    async Task PartBack(string session, string? reply = null, string? failed = null)
-    {
-        await runtime.SendAdmittedAsync(new SessionFact.Closed(session, reply, Failed: failed).ToMessage());
-        await ReturnRoom();
-    }
-
     async Task Receive(Read call, int entry = 5)
     {
         var message = call.Message.Message;
@@ -3288,8 +3278,7 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task A_reader_can_check_which_quoted_notes_the_writer_recorded_without_seeing_its_other_notes()
     {
-        var task = await OpenWork();
-        await Begin(await Room(), "lead");
+        var task = await Leading();
         await using var lead = await Lead("lead", Events);
         foreach (var text in new[] { "分拣种子", "我的备忘", "分装纸袋" })
             await Ask("note", new { task, text }, from: lead);
@@ -3303,16 +3292,13 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task The_last_reply_reaches_a_lead_still_in_its_session_and_the_turn_it_starts_can_finish_the_request()
     {
-        var task = await OpenWork();
-        await Begin(await Room(), "lead");
+        var task = await Leading();
         await using var lead = await Lead("lead", Events, Rides);
-        await Delegated(task, lead);
-        await Delegate("d1");
-        await Delegate("d2");
+        await HandedOut(task, lead);
         await runtime.SendAdmittedAsync(new SessionFact.Became("lead", SessionState.WaitingOnPerson).ToMessage());
         await PartBack("d1", "17:45 蓝鲸厅集合。");
         await PartBack("d2", "20:05 连廊西口。");
-        while ((await Ask("status", new { task })).GetProperty("status").GetString() == "waiting") await Task.Yield();
+        while (await Status(task) == "waiting") await Task.Yield();
         Assert.Single(store.Broadcasts(0, long.MaxValue), m => m.Kind == "task.offered@1");
         var reply = await Take(runtime, Say);
         var message = reply.Message.Message;
@@ -3321,11 +3307,10 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Contains("17:45 蓝鲸厅集合", message.Body);
         Assert.Contains("20:05 连廊西口", message.Body);
         await Receive(reply);
-        await Detach();
-        await StartWork(bus.Attach(work.Consumer));
+        await Restart();
         await runtime.SendAdmittedAsync(new SessionFact.TurnStarted("lead", 1, 2, 5).ToMessage());
         await Drafted("lead", Notice, "r1");
-        Assert.Equal(4, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
+        Assert.Equal(4, Starts());
     }
 
     // Seen on a real run: the parts answered while the lead was still up, and the lead's hand_back, which only said it had
@@ -3334,12 +3319,9 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task Replies_back_before_the_lead_yields_start_one_lead_with_them_and_the_yield_is_never_read()
     {
-        var task = await OpenWork();
-        await Begin(await Room(), "lead");
+        var task = await Leading();
         await using var lead = await Lead("lead", Events, Rides);
-        await Delegated(task, lead);
-        await Delegate("d1");
-        await Delegate("d2");
+        await HandedOut(task, lead);
         await PartBack("d1", "17:45 蓝鲸厅集合，19:50 散场。");
         await PartBack("d2", "20:05 连廊西口，云雀号。");
         await Receive(await Take(runtime, Say));
@@ -3348,13 +3330,13 @@ public sealed class BoardTests : IAsyncLifetime
         await Receive(await Take(runtime, Say), 6);
         await runtime.SendAdmittedAsync(new SessionFact.Taken("lead", 6).ToMessage());
         await runtime.SendAdmittedAsync(new SessionFact.Closed("lead", "我已派工，在等回复。").ToMessage());
-        Assert.Equal("staffing", (await Ask("status", new { task })).GetProperty("status").GetString());
+        Assert.Equal("staffing", await Status(task));
         var again = await Begin(await Take(runtime, Start), "lead2");
         Assert.Contains("17:45 蓝鲸厅集合", again);
         Assert.Contains("20:05 连廊西口", again);
         Assert.False((await Ask("status", new { task })).TryGetProperty("draft", out var draft) && draft.ValueKind != JsonValueKind.Null);
         await Drafted("lead2", Notice, "r1");
-        Assert.Equal(5, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
+        Assert.Equal(5, Starts());
     }
 
     // The same run's other half, with a single part: the person changes the request while the lead is still up, Work stops
@@ -3362,24 +3344,22 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task A_change_while_the_lead_is_up_stops_its_single_part_and_its_yield_starts_one_lead_with_the_change()
     {
-        var task = await OpenWork();
-        await Begin(await Room(), "lead");
+        var task = await Leading();
         await using var lead = await Lead("lead", Events);
-        var ids = await Ask("split", new { task, children = Delegations[..1] }, from: lead);
-        await Delegate("d1");
+        var ids = await HandedOut(task, lead, 1);
         await Ask("redirect", new { task, text = Change }, seat: "desktop");
         var sent = await Carried(2);
         Assert.Equal([(Say, "lead"), (Stop, "d1")], sent.Select(m => (m.Kind, m.Subject)).Order());
         Assert.DoesNotContain(sent, m => m.Kind == Say && m.Subject == "d1");
         await PartBack("d1", "18:10 松塔门集合。");
-        Assert.Equal("abandoned", (await Ask("status", new { task = Id(ids[0]) })).GetProperty("status").GetString());
+        Assert.Equal("abandoned", await Status(ids[0]));
         Assert.DoesNotContain("18:10 松塔门集合", Assert.Single(await Carried(1)).Body);
         await runtime.SendAdmittedAsync(new SessionFact.Closed("lead", "我已派工，在等回复。").ToMessage());
         var again = await Begin(await Take(runtime, Start), "lead2");
         Assert.Contains(Change, again);
         Assert.DoesNotContain("18:10 松塔门集合", again);
         await Drafted("lead2", Notice, "r1");
-        Assert.Equal(4, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
+        Assert.Equal(4, Starts());
     }
 
     // The person's stop of the request is an ordinary stop: it reaches the parts still out though the lead has yielded,
@@ -3387,56 +3367,43 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task Stopping_a_request_whose_lead_yielded_stops_its_parts_and_starts_nothing_again()
     {
-        var task = await OpenWork();
-        await Begin(await Room(), "lead");
+        var task = await Leading();
         await using var lead = await Lead("lead", Events, Rides);
-        var ids = await Delegated(task, lead);
-        await Delegate("d1");
-        await Delegate("d2");
-        await runtime.SendAdmittedAsync(new SessionFact.Closed("lead", "已分头去问。").ToMessage());
+        var ids = await HandedOut(task, lead);
+        await Yielded();
         await Ask("stop", new { task }, seat: "desktop");
         Assert.Equal([(Stop, "d1"), (Stop, "d2")], (await Carried(2)).Select(m => (m.Kind, m.Subject)).Order());
         // The lead's room goes back at once; it has no session left to end.
-        await Answer(copies, await Take(copies, CopiesService.Return), new("copies.done@1", "room"));
+        await RoomBack("room");
         await PartBack("d1", "17:45 蓝鲸厅集合。");
         await PartBack("d2");
         foreach (var part in ids)
-            Assert.Equal("abandoned", (await Ask("status", new { task = part })).GetProperty("status").GetString());
+            Assert.Equal("abandoned", await Status(part));
         var stopped = await Ask("status", new { task });
         Assert.Equal(("ready", "stopped"), (stopped.GetProperty("status").GetString(), stopped.GetProperty("delivery").GetString()));
-        Assert.Equal(3, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
+        Assert.Equal(3, Starts());
     }
 
     // A pause holds the lead, not the parts already at work: their replies wait for the resume, which starts the lead once.
     [Fact]
     public async Task A_paused_request_keeps_its_parts_replies_and_its_resume_starts_the_lead_with_them()
     {
-        var task = await OpenWork();
-        await Begin(await Room(), "lead");
+        var task = await Leading();
         await using var lead = await Lead("lead", Events, Rides);
-        await Delegated(task, lead);
-        await Delegate("d1");
-        await Delegate("d2");
-        await runtime.SendAdmittedAsync(new SessionFact.Closed("lead", "已分头去问。").ToMessage());
+        await HandedOut(task, lead);
+        await Yielded();
         await Ask("pause", new { task }, seat: "desktop");
         await PartBack("d1", "17:45 蓝鲸厅集合。");
         await PartBack("d2", "20:05 连廊西口。");
         // A restart keeps the held lead, its replies and what its resume owes.
-        await Detach();
-        await StartWork(bus.Attach(work.Consumer));
+        await Restart();
         var held = await Ask("status", new { task });
         Assert.Equal(("ready", null, true), (held.GetProperty("status").GetString(), held.GetProperty("holder").GetString(), held.GetProperty("paused").GetBoolean()));
         await Ask("resume", new { task }, seat: "desktop");
         var again = await Begin(await Take(runtime, Start), "lead2");
         Assert.Contains("17:45 蓝鲸厅集合", again);
         Assert.Contains("20:05 连廊西口", again);
-        Assert.Equal(4, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
-    }
-
-    async Task ReturnRoom()
-    {
-        var back = await Take(copies, CopiesService.Return);
-        await Answer(copies, back, new("copies.done@1", back.Message.Message.Subject));
+        Assert.Equal(4, Starts());
     }
 
     // A part Work cannot start, with a room or without one, comes back to its lead as a failure with the reason;
@@ -3447,22 +3414,16 @@ public sealed class BoardTests : IAsyncLifetime
     public async Task A_part_that_cannot_start_comes_back_failed_and_wakes_its_lead(bool hasRoom)
     {
         const string Why = "No cast is ready for the role events.";
-        var task = await OpenWork();
-        await Begin(await Room(), "lead");
+        var task = await Leading();
         await using var lead = await Lead("lead", Events);
-        var ids = await Ask("split", new { task, children = Delegations[..1] }, from: lead);
-        var part = Id(ids[0]);
-        await runtime.SendAdmittedAsync(new SessionFact.Closed("lead", "已分头去问。").ToMessage());
+        var part = Id((await Ask("split", new { task, children = Delegations[..1] }, from: lead))[0]);
+        await Yielded();
         if (hasRoom)
         {
-            var take = await Take(copies, CopiesService.Take);
-            var request = JsonSerializer.Deserialize<CopyRequest>(take.Message.Message.Body, Wire)!;
-            await Answer(copies, take, new("copies.done@1", request.Task)
-                { Body = JsonSerializer.Serialize(new CopyLease("d1", "", request.Task, "/agent-home/copies/d1", null, "", ""), Wire) });
-            await Answer(runtime, await Take(runtime, Start), new(Refused, part) { Text = Why });
+            await Answer(runtime, await Room("d1"), new(Refused, part) { Text = Why });
             await Retry();
             await Answer(runtime, await Take(runtime, Start), new(Refused, part) { Text = Why });
-            await ReturnRoom();
+            await RoomBack();
         }
         else
         {
@@ -3472,12 +3433,12 @@ public sealed class BoardTests : IAsyncLifetime
         }
         var again = await Begin(await Take(runtime, Start), "lead2");
         Assert.Contains(Why, again);
-        Assert.Equal("abandoned", (await Ask("status", new { task = part })).GetProperty("status").GetString());
+        Assert.Equal("abandoned", await Status(part));
         await Drafted("lead2", "活动安排待确认。", "r1");
         await runtime.SendAdmittedAsync(new SessionFact.Closed("r1", Passing, Reader: Clean).ToMessage());
-        await ReaderBack("r1");
-        await ReturnRoom();
-        Assert.Equal("done", (await Ask("status", new { task })).GetProperty("status").GetString());
+        await RoomBack("r1");
+        await RoomBack();
+        Assert.Equal("done", await Status(task));
     }
 
     // A part that handed out parts of its own and yielded is stopped by the change of the request as any part is: it comes back
@@ -3485,71 +3446,63 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task A_change_reaches_through_a_part_that_yielded_and_its_lead_starts_again()
     {
-        var task = await OpenWork();
-        await Begin(await Room(), "lead");
+        var task = await Leading();
         await using var lead = await Lead("lead", Events);
-        var ids = await Ask("split", new { task, children = Delegations[..1] }, from: lead);
-        await Delegate("d1");
+        var ids = await HandedOut(task, lead, 1);
         await using var middle = await Lead("d1", Rides);
-        var below = await Ask("split", new { task = Id(ids[0]), children = Delegations[1..] }, from: middle);
+        var below = await Ask("split", new { task = ids[0], children = Delegations[1..] }, from: middle);
         await Delegate("c1");
-        await runtime.SendAdmittedAsync(new SessionFact.Closed("d1", "已转交接驳。").ToMessage());
-        await runtime.SendAdmittedAsync(new SessionFact.Closed("lead", "已分头去问。").ToMessage());
+        await Yielded("d1", "已转交接驳。");
+        await Yielded();
         await Ask("redirect", new { task, text = Change }, seat: "desktop");
         Assert.Equal([(Stop, "c1")], (await Carried(1)).Select(m => (m.Kind, m.Subject)));
-        await ReturnRoom();
+        await RoomBack();
         await PartBack("c1", "20:40 石桥南站，鹭羽号。");
         var again = await Begin(await Take(runtime, Start), "lead2");
         Assert.Contains(Change, again);
         Assert.DoesNotContain("鹭羽号", again);
-        Assert.Equal("abandoned", (await Ask("status", new { task = Id(below[0]) })).GetProperty("status").GetString());
-        Assert.Equal("abandoned", (await Ask("status", new { task = Id(ids[0]) })).GetProperty("status").GetString());
+        Assert.Equal("abandoned", await Status(Id(below[0])));
+        Assert.Equal("abandoned", await Status(ids[0]));
     }
 
     // A stop after a pause ends a lead whose parts all came back while it was held: it is stopped and its room goes back.
     [Fact]
     public async Task Stopping_a_paused_lead_after_its_parts_came_back_stops_it_and_gives_its_room_back()
     {
-        var task = await OpenWork();
-        await Begin(await Room(), "lead");
+        var task = await Leading();
         await using var lead = await Lead("lead", Events);
-        await Ask("split", new { task, children = Delegations[..1] }, from: lead);
-        await Delegate("d1");
-        await runtime.SendAdmittedAsync(new SessionFact.Closed("lead", "已分头去问。").ToMessage());
+        await HandedOut(task, lead, 1);
+        await Yielded();
         await Ask("pause", new { task }, seat: "desktop");
         await PartBack("d1", "17:45 蓝鲸厅集合。");
         await Ask("stop", new { task }, seat: "desktop");
-        await ReturnRoom();
+        await RoomBack();
         var stopped = await Ask("status", new { task });
         Assert.Equal(("ready", "stopped", false), (stopped.GetProperty("status").GetString(), stopped.GetProperty("delivery").GetString(),
             stopped.GetProperty("paused").GetBoolean()));
-        Assert.Equal(2, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
+        Assert.Equal(2, Starts());
     }
 
     // A stop is on record before the lead's session has ended: what the lead still sends cannot hand out more work.
     [Fact]
     public async Task A_lead_being_stopped_cannot_hand_out_parts()
     {
-        var task = await OpenWork();
-        await Begin(await Room(), "lead");
+        var task = await Leading();
         await using var lead = await Lead("lead", Events);
         await Ask("stop", new { task }, seat: "desktop");
         await Take(runtime, Stop);
         await Ask("split", new { task, children = Delegations[..1] }, from: lead, refused: true);
-        Assert.Single(store.Broadcasts(0, long.MaxValue), m => m.Kind == "task.opened@1");
+        Assert.Equal(1, Openings());
     }
 
     // A reply given for the old request stays the old request's even when its room comes back after the change.
     [Fact]
     public async Task A_reply_given_before_a_change_is_marked_though_its_room_came_back_after_it()
     {
-        var task = await OpenWork();
-        await Begin(await Room(), "lead");
+        var task = await Leading();
         await using var lead = await Lead("lead", Events, Rides);
-        await Delegated(task, lead);
-        await Delegate("d1");
-        await Delegate("d2");
-        await runtime.SendAdmittedAsync(new SessionFact.Closed("lead", "已分头去问。").ToMessage());
+        await HandedOut(task, lead);
+        await Yielded();
         await runtime.SendAdmittedAsync(new SessionFact.Closed("d1", "18:10 松塔门集合。").ToMessage());
         var held = await Take(copies, CopiesService.Return);
         await Ask("redirect", new { task, text = Change }, seat: "desktop");
@@ -3564,16 +3517,14 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task Changing_the_request_releases_a_part_paused_before_its_room_arrived()
     {
-        var task = await OpenWork();
-        await Begin(await Room(), "lead");
+        var task = await Leading();
         await using var lead = await Lead("lead", Events);
-        var parts = await Ask("split", new { task, children = Delegations[..1] }, from: lead);
-        var part = Id(parts[0]);
+        var part = Id((await Ask("split", new { task, children = Delegations[..1] }, from: lead))[0]);
         var take = await Take(copies, CopiesService.Take);
         await Ask("pause", new { task = part }, seat: "desktop");
         Assert.True(take.Ended.IsCancellationRequested);
         Assert.True((await Settles(part, "ready")).GetProperty("paused").GetBoolean());
-        await runtime.SendAdmittedAsync(new SessionFact.Closed("lead", "已分头去问。").ToMessage());
+        await Yielded();
         await Ask("redirect", new { task, text = Change }, seat: "desktop");
         var again = await Begin(await Take(runtime, Start), "lead2");
         Assert.Contains(Change, again);
@@ -3585,12 +3536,9 @@ public sealed class BoardTests : IAsyncLifetime
     [InlineData(true)]
     public async Task A_paused_part_owes_an_answer_until_it_resumes_or_its_lead_changes_direction(bool redirect)
     {
-        var task = await OpenWork();
-        await Begin(await Room(), "lead");
+        var task = await Leading();
         await using var lead = await Lead("lead", Events, Rides);
-        var ids = await Delegated(task, lead);
-        await Delegate("d1");
-        await Delegate("d2");
+        var ids = await HandedOut(task, lead);
         await Ask("pause", new { task = ids[0] }, seat: "desktop");
         Assert.Equal([(Stop, "d1")], (await Carried(1)).Select(m => (m.Kind, m.Subject)));
         var count = Openings();
@@ -3598,19 +3546,19 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.Equal(count, Openings());
         await runtime.SendAdmittedAsync(new SessionFact.Closed("d1").ToMessage());
         Assert.True((await Settles(ids[0], "ready")).GetProperty("paused").GetBoolean());
-        await runtime.SendAdmittedAsync(new SessionFact.Closed("lead", "已分头去问。").ToMessage());
+        await Yielded();
         await PartBack("d2", "20:05 连廊西口。");
         if (redirect)
         {
             await Ask("redirect", new { task, text = Change }, seat: "desktop");
-            await ReturnRoom();
+            await RoomBack();
         }
         else
         {
             await Ask("resume", new { task = ids[0] }, seat: "desktop");
             await Begin(await Take(runtime, Start), "resumed", room: "d1");
             await runtime.SendAdmittedAsync(new SessionFact.Closed("resumed", "17:45 蓝鲸厅集合。").ToMessage());
-            await ReturnRoom();
+            await RoomBack();
         }
         var again = await Begin(await Take(runtime, Start), "lead2");
         Assert.Contains(redirect ? Change : "17:45 蓝鲸厅集合", again);
@@ -3621,13 +3569,10 @@ public sealed class BoardTests : IAsyncLifetime
     [InlineData(false)]
     public async Task A_person_can_stop_one_part_and_redirect_another_and_the_turn_that_reads_it_can_finish(bool live)
     {
-        var task = await OpenWork();
-        await Begin(await Room(), "lead");
+        var task = await Leading();
         await using var lead = await Lead("lead", Events, Rides);
-        var ids = await Delegated(task, lead);
-        await Delegate("d1");
-        await Delegate("d2");
-        await runtime.SendAdmittedAsync(new SessionFact.Closed("lead", "已分头去问。").ToMessage());
+        var ids = await HandedOut(task, lead);
+        await Yielded();
         await Ask("redirect", new { task = ids[1], text = Change }, seat: "desktop");
         var call = await Take(runtime, Say);
         var message = call.Message.Message;
@@ -3650,12 +3595,11 @@ public sealed class BoardTests : IAsyncLifetime
     [Fact]
     public async Task Plain_work_cannot_wait_on_another_request()
     {
-        var task = await OpenWork();
-        await Begin(await Room(), "lead");
+        var task = await Leading();
         await using var lead = await Lead("lead", Events);
         var other = await OpenWork();
         await Ask("wait", new { task, tasks = new[] { other } }, from: lead, refused: true);
-        Assert.Equal("working", (await Ask("status", new { task })).GetProperty("status").GetString());
+        Assert.Equal("working", await Status(task));
     }
 
     // One request across kinds of project. The site is a registered repository in a workspace of its own; the events group has
@@ -3677,8 +3621,7 @@ public sealed class BoardTests : IAsyncLifetime
     {
         await config.DeclareAndJoinAsync("config", [ConfigurationService.Write], 1, FakeClock.Lease, until: until);
         await RegisterSite();
-        var task = await OpenWork();
-        await Begin(await Room(), "lead");
+        var task = await Leading();
         await using var lead = await Lead("lead", Daoris.Configuration.Delegate.ProjectsTarget("web", "builder")!);
         object Part(string repository, bool create = false) =>
             new { title = "改页", brief = Page, role = "builder", workspace = "web", repository, create };
@@ -3758,8 +3701,7 @@ public sealed class BoardTests : IAsyncLifetime
     public async Task A_plain_request_has_its_page_changed_in_the_site_and_goes_on_with_only_what_landed(string at)
     {
         await RegisterSite();
-        var task = await OpenWork();
-        await Begin(await Room(), "lead");
+        var task = await Leading();
         // The setting names the site's builder; that role in that workspace with no repository is someone else.
         await using var narrow = await Lead("lead", Target("web", "builder"));
         await Ask("split", new { task, children = new[] { Site } }, from: narrow, refused: true);
@@ -3789,7 +3731,7 @@ public sealed class BoardTests : IAsyncLifetime
             await delivery.SendAdmittedAsync(new("delivery.candidate@1", part) { Re = proof.Re,
                 Body = """{"commit":"c0ffee","tree":"checked","head":"base","checks":[]}""" });
             await delivery.SendAdmittedAsync(new("delivery.finished@1", part) { Re = proof.Re, Body = "readyToLand" });
-            Assert.Equal("readyToLand", (await Ask("status", new { task = part })).GetProperty("status").GetString());
+            Assert.Equal("readyToLand", await Status(part));
         }
         if (at is "pause" or "pausedLanding")
         {
@@ -3797,8 +3739,7 @@ public sealed class BoardTests : IAsyncLifetime
             if (at == "pausedLanding") await Ask("redirect", new { task = part, text = Change }, seat: "desktop");
             else await delivery.SendAdmittedAsync(new("delivery.finished@1", part) { Re = proof.Re, Body = "stopped" });
         }
-        await Detach();
-        await StartWork(bus.Attach(work.Consumer));
+        await Restart();
         Assert.Equal(("waiting", null), Held(await Ask("status", new { task })));
         if (at is "pause" or "pausedLanding")
         {
@@ -3807,7 +3748,7 @@ public sealed class BoardTests : IAsyncLifetime
             Assert.True(held.GetProperty("paused").GetBoolean());
             Assert.Equal(at == "pause" ? "ready" : "readyToLand", held.GetProperty("status").GetString());
             await Ask("resume", new { task = part }, seat: "desktop");
-            Assert.Equal("staffing", (await Ask("status", new { task = part })).GetProperty("status").GetString());
+            Assert.Equal("staffing", await Status(part));
             var resumed = (await Take(runtime, Start)).Message.Message;
             Assert.Equal(("builder", "/agent-home/copies/page"), (((Value.Text)resumed.Attrs["role"]!).V, ((Value.Text)resumed.Attrs["folder"]!).V));
             Assert.Contains(at == "pause" ? Hours : Change, resumed.Body);
@@ -3833,7 +3774,7 @@ public sealed class BoardTests : IAsyncLifetime
         else if (at == "blocked")
         {
             await delivery.SendAdmittedAsync(new("delivery.finished@1", part) { Re = proof.Re, Body = "blocked", Text = Unchecked });
-            Assert.Equal("returning", (await Ask("status", new { task = part })).GetProperty("status").GetString());
+            Assert.Equal("returning", await Status(part));
         }
         else
         {
@@ -3862,7 +3803,7 @@ public sealed class BoardTests : IAsyncLifetime
         var reading = await Drafted("lead2", Notice, "r1");
         Assert.Contains(Built, reading);
         Assert.Contains("c0ffee", reading);
-        Assert.Equal(4, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
+        Assert.Equal(4, Starts());
     }
 
     // The editor hands back the old page while the change is still on its way: nothing is submitted, and it writes again with the change.
@@ -3870,8 +3811,7 @@ public sealed class BoardTests : IAsyncLifetime
     public async Task A_site_part_that_hands_back_before_reading_its_change_writes_again_instead_of_submitting()
     {
         await RegisterSite();
-        var task = await OpenWork();
-        await Begin(await Room(), "lead");
+        var task = await Leading();
         await using var lead = await Lead("lead", Target("web", "builder", "site"));
         var part = Id((await Ask("split", new { task, children = new[] { Site } }, from: lead))[0]);
         await SiteBuilder("page", "b1");
@@ -3893,8 +3833,7 @@ public sealed class BoardTests : IAsyncLifetime
         var task = await Open();
         var holder = await Staff(task, "site");
         await using var lead = await Seated(holder, [Scope.Repository("lib").Name], [Events]);
-        await Ask("split", new { task, children = Delegations[..1] }, from: lead);
-        await Delegate("d1");
+        await HandedOut(task, lead, 1);
         await runtime.SendAdmittedAsync(new SessionFact.Requested("helper", "maker", new(), "/agent-home/copies/site", "help", null,
             new(holder, new(1, 1, "help"))).ToMessage());
         if (answeredFirst)
@@ -3908,10 +3847,10 @@ public sealed class BoardTests : IAsyncLifetime
             await runtime.SendAdmittedAsync(new SessionFact.Closed(holder, "等活动组回话。").ToMessage());
             await PartBack("d1", "17:45 蓝鲸厅集合。");
         }
-        Assert.Equal("staffing", (await Ask("status", new { task })).GetProperty("status").GetString());
+        Assert.Equal("staffing", await Status(task));
         // The second read is served after the dispatch the first one overtook.
         await Ask("status", new { task });
-        Assert.Equal(2, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
+        Assert.Equal(2, Starts());
         await runtime.SendAdmittedAsync(new SessionFact.Closed("helper").ToMessage());
         Assert.Contains("17:45 蓝鲸厅集合", (await StartIn("site", Brief, later: true)).Message.Message.Body);
     }
@@ -3933,8 +3872,7 @@ public sealed class BoardTests : IAsyncLifetime
         Assert.DoesNotContain(Brief, brief);
         // The turn ends while the answer is out: the seat is yielded, nothing is submitted and no reason is held against it.
         await runtime.SendAdmittedAsync(new SessionFact.Closed(holder, "等活动组回话。").ToMessage());
-        await Detach();
-        await StartWork(bus.Attach(work.Consumer));
+        await Restart();
         var yielded = await Ask("status", new { task });
         Assert.Equal(("waiting", null), Held(yielded));
         Assert.Empty(yielded.GetProperty("notes").EnumerateArray());
@@ -3951,7 +3889,7 @@ public sealed class BoardTests : IAsyncLifetime
             // A change of the writer's request stops the question still out; its late answer does not count.
             await Command(Stop, "d1");
             await PartBack("d1", "18:10 松塔门集合。");
-            Assert.Equal("abandoned", (await Ask("status", new { task = part })).GetProperty("status").GetString());
+            Assert.Equal("abandoned", await Status(part));
         }
         // The next writer goes on in the same checkout, with no new take.
         var again = await StartIn("site", Brief, later: true);
@@ -3975,6 +3913,6 @@ public sealed class BoardTests : IAsyncLifetime
         // The project's checks read the colleague's answer with the request it served.
         var read = JsonElement.Parse((await Accept(task)).Body).GetProperty("brief").GetString()!;
         Assert.Contains(step == "pause" ? "17:45 蓝鲸厅集合" : Moved, read);
-        Assert.Equal(3, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == Start));
+        Assert.Equal(3, Starts());
     }
 }

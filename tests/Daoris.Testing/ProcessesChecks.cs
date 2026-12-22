@@ -17,9 +17,15 @@ public abstract class ProcessesChecks
 
     protected ITree Start(string script)
     {
+        var (processes, spec) = Scripted();
+        return Assert.IsType<StartResult.Started>(processes.Start(spec(script))).Tree;
+    }
+
+    /// <summary>The implementation under test, and the start of one stub script in its folder under its environment.</summary>
+    (IProcesses Processes, Func<string, StartSpec> Spec) Scripted()
+    {
         var (processes, stub, folder, environment) = Open();
-        var started = processes.Start(new StartSpec(stub, [script], environment, folder));
-        return Assert.IsType<StartResult.Started>(started).Tree;
+        return (processes, script => new(stub, [script], environment, folder));
     }
 
     protected static async Task<string?> Line(Stream stream)
@@ -58,15 +64,14 @@ public abstract class ProcessesChecks
     [Fact]
     public async Task Killing_a_group_ends_every_program_in_it_and_in_its_groups_and_nothing_outside_it()
     {
-        var (processes, stub, folder, environment) = Open();
-        StartSpec Spec(string script) => new(stub, [script], environment, folder);
+        var (processes, spec) = Scripted();
         await using var outer = processes.OpenGroup();
         await using var group = outer.OpenGroup();
         await using var inner = group.OpenGroup();
-        await using var helper = Started(inner.Start(Spec("hang")));   // the first program of all three groups
-        await using var mine = Started(group.Start(Spec("hang")));
-        await using var around = Started(outer.Start(Spec("echo")));
-        await using var loose = Started(processes.Start(Spec("echo")));
+        await using var helper = Started(inner.Start(spec("hang")));   // the first program of all three groups
+        await using var mine = Started(group.Start(spec("hang")));
+        await using var around = Started(outer.Start(spec("echo")));
+        await using var loose = Started(processes.Start(spec("echo")));
         group.Kill();
         Assert.Equal(ExitKind.Killed, (await helper.Exited.WaitAsync(Bound)).Kind);
         Assert.Equal(ExitKind.Killed, (await mine.Exited.WaitAsync(Bound)).Kind);
@@ -77,18 +82,17 @@ public abstract class ProcessesChecks
     [Fact]
     public async Task A_group_starts_on_at_once_after_a_kill_in_it_and_in_its_groups_and_its_programs_end_by_themselves()
     {
-        var (processes, stub, folder, environment) = Open();
-        StartSpec Spec(string script) => new(stub, [script], environment, folder);
+        var (processes, spec) = Scripted();
         await using var group = processes.OpenGroup();
         await using var inner = group.OpenGroup();
         // the system takes a moment to end what a kill ends: a start must not wait on it
         for (var round = 0; round < 5; round++)
         {
             List<ITree> running = [];
-            for (var each = 0; each < 3; each++) running.AddRange([Started(group.Start(Spec("hang"))), Started(inner.Start(Spec("hang")))]);
+            for (var each = 0; each < 3; each++) running.AddRange([Started(group.Start(spec("hang"))), Started(inner.Start(spec("hang")))]);
             group.Kill();
-            await using var next = Started(group.Start(Spec("exit 5")));
-            await using var nextHelper = Started(inner.Start(Spec("exit 6")));
+            await using var next = Started(group.Start(spec("exit 5")));
+            await using var nextHelper = Started(inner.Start(spec("exit 6")));
             Assert.Equal(new Exit(ExitKind.Finished, 5), await next.Exited.WaitAsync(Bound));
             Assert.Equal(new Exit(ExitKind.Finished, 6), await nextHelper.Exited.WaitAsync(Bound));
             foreach (var tree in running) await tree.DisposeAsync();
@@ -98,17 +102,16 @@ public abstract class ProcessesChecks
     [Fact]
     public async Task Disposing_a_group_ends_what_runs_in_it_waits_for_it_and_refuses_what_comes_after()
     {
-        var (processes, stub, folder, environment) = Open();
-        StartSpec Spec(string script) => new(stub, [script], environment, folder);
+        var (processes, spec) = Scripted();
         var group = processes.OpenGroup();
         var inner = group.OpenGroup();
-        var running = Started(inner.Start(Spec("hang")));
+        var running = Started(inner.Start(spec("hang")));
         await group.DisposeAsync().AsTask().WaitAsync(Bound);
         Assert.True(running.Exited.IsCompleted);   // the disposal waited for it
         Assert.Equal(ExitKind.Killed, (await running.Exited).Kind);
-        Refused(group.Start(Spec("exit 0")));
-        Refused(inner.Start(Spec("exit 0")));
-        Refused(group.OpenGroup().Start(Spec("exit 0")));   // a group opened in it after
+        Refused(group.Start(spec("exit 0")));
+        Refused(inner.Start(spec("exit 0")));
+        Refused(group.OpenGroup().Start(spec("exit 0")));   // a group opened in it after
         await group.DisposeAsync();   // again: nothing more
         await running.DisposeAsync();
     }
@@ -133,15 +136,14 @@ public abstract class ProcessesChecks
             Assert.InRange(ended.MemoryPeak, 64 * Megabyte, long.MaxValue);
             Assert.InRange(ended.Processor, running.Processor, TimeSpan.MaxValue);
         }
-        var (processes, stub, folder, environment) = Open();
-        StartSpec Spec(string script) => new(stub, [script], environment, folder);
+        var (processes, spec) = Scripted();
         await using var outer = processes.OpenGroup();
         await using var inner = outer.OpenGroup();
         Assert.Equal(default(Usage), outer.Measure());   // nothing started yet
-        await using (var done = Started(inner.Start(Spec("alloc 32; busy 200; exit 0"))))
+        await using (var done = Started(inner.Start(spec("alloc 32; busy 200; exit 0"))))
             await done.Exited.WaitAsync(Bound);
-        await using var live = Started(inner.Start(Spec("alloc 24; print ready; hang")));
-        await using var mine = Started(outer.Start(Spec("alloc 16; print ready; hang")));
+        await using var live = Started(inner.Start(spec("alloc 24; print ready; hang")));
+        await using var mine = Started(outer.Start(spec("alloc 16; print ready; hang")));
         Assert.Equal("ready", await Line(live.Output));
         Assert.Equal("ready", await Line(mine.Output));
         var (innerUse, outerUse) = (inner.Measure(), outer.Measure());
@@ -154,7 +156,7 @@ public abstract class ProcessesChecks
         Assert.InRange(outerUse.Processor, innerUse.Processor, TimeSpan.MaxValue);
 
         var group = processes.OpenGroup();
-        var last = Started(group.Start(Spec("alloc 16; busy 100; print ready; hang")));
+        var last = Started(group.Start(spec("alloc 16; busy 100; print ready; hang")));
         Assert.Equal("ready", await Line(last.Output));
         await group.DisposeAsync().AsTask().WaitAsync(Bound);
         var groupEnd = group.Measure();
@@ -185,21 +187,20 @@ public abstract class ProcessesChecks
     [Fact]
     public async Task A_memory_notice_holds_nothing_back_and_tells_once_until_it_is_set_anew()
     {
-        var (processes, stub, folder, environment) = Open();
-        StartSpec Spec(string script) => new(stub, [script], environment, folder);
+        var (processes, spec) = Scripted();
         await using var group = processes.OpenGroup();
         var told = new Told(group);
         group.Cap(new Caps(MemoryNotice: 48 * Megabyte));
-        await using var first = Started(group.Start(Spec("alloc 64; print ready; hang")));
+        await using var first = Started(group.Start(spec("alloc 64; print ready; hang")));
         Assert.Equal("ready", await Line(first.Output));   // past the notice, and it ran on
         Assert.Equal(CapKind.MemoryNotice, await told.Next());
-        await using var second = Started(group.Start(Spec("alloc 16; print ready; hang")));
+        await using var second = Started(group.Start(spec("alloc 16; print ready; hang")));
         Assert.Equal("ready", await Line(second.Output));
         group.Cap(new Caps(MemoryNotice: 48 * Megabyte, Processors: 2));   // the group slowed, its notice as it was: not armed again
-        await using var third = Started(group.Start(Spec("alloc 8; print ready; hang")));
+        await using var third = Started(group.Start(spec("alloc 8; print ready; hang")));
         Assert.Equal("ready", await Line(third.Output));
         group.Cap(new Caps(MemoryNotice: 64 * Megabyte, Processors: 2));   // a notice of another value, already passed: armed again
-        await using var fourth = Started(group.Start(Spec("alloc 8; print ready; hang")));
+        await using var fourth = Started(group.Start(spec("alloc 8; print ready; hang")));
         Assert.Equal("ready", await Line(fourth.Output));
         Assert.Equal(CapKind.MemoryNotice, await told.Next());
         Assert.False(told.Any());   // two in all: the second, third and fourth allocations past a notice told it, once
@@ -208,34 +209,33 @@ public abstract class ProcessesChecks
     [Fact]
     public async Task A_process_cap_refuses_a_start_past_it_and_takes_one_again_once_one_ended_or_the_cap_went()
     {
-        var (processes, stub, folder, environment) = Open();
-        StartSpec Spec(string script) => new(stub, [script], environment, folder);
+        var (processes, spec) = Scripted();
         await using var group = processes.OpenGroup();
         var told = new Told(group);
         group.Cap(new Caps(Processes: 1));
-        await using var first = Started(group.Start(Spec("print ready; hang")));
+        await using var first = Started(group.Start(spec("print ready; hang")));
         Assert.Equal("ready", await Line(first.Output));
         Assert.False(told.Any());   // a start under the cap tells nothing
-        Assert.Equal(StartFailure.AtCap, Assert.IsType<StartResult.NotStarted>(group.Start(Spec("exit 0"))).Why);
-        Assert.Equal(StartFailure.AtCap, Assert.IsType<StartResult.NotStarted>(group.Start(Spec("exit 0"))).Why);
+        Assert.Equal(StartFailure.AtCap, Assert.IsType<StartResult.NotStarted>(group.Start(spec("exit 0"))).Why);
+        Assert.Equal(StartFailure.AtCap, Assert.IsType<StartResult.NotStarted>(group.Start(spec("exit 0"))).Why);
         first.Kill();
         await first.Exited.WaitAsync(Bound);   // ended, not yet disposed
-        await using var next = Started(group.Start(Spec("print ready; hang")));
+        await using var next = Started(group.Start(spec("print ready; hang")));
         Assert.Equal("ready", await Line(next.Output));
         group.Cap(new Caps());   // the cap went: what it refused starts
-        await using var more = Started(group.Start(Spec("exit 5")));
+        await using var more = Started(group.Start(spec("exit 5")));
         Assert.Equal(new Exit(ExitKind.Finished, 5), await more.Exited.WaitAsync(Bound));
     }
 
     [Fact]
     public async Task A_handler_that_throws_keeps_no_other_from_being_told_and_ends_nothing()
     {
-        var (processes, stub, folder, environment) = Open();
+        var (processes, spec) = Scripted();
         await using var group = processes.OpenGroup();
         group.Reached += _ => throw new InvalidOperationException("a handler's own fault");
         var told = new Told(group);
         group.Cap(new Caps(MemoryNotice: 32 * Megabyte));
-        await using var tree = Started(group.Start(new StartSpec(stub, ["alloc 48; print ready; hang"], environment, folder)));
+        await using var tree = Started(group.Start(spec("alloc 48; print ready; hang")));
         Assert.Equal("ready", await Line(tree.Output));
         Assert.Equal(CapKind.MemoryNotice, await told.Next());
     }
@@ -270,12 +270,11 @@ public abstract class ProcessesChecks
     [Fact]
     public async Task A_groups_ask_to_stop_reaches_every_program_in_it_and_in_a_group_inside_it()
     {
-        var (processes, stub, folder, environment) = Open();
-        StartSpec Spec(string script) => new(stub, [script], environment, folder);
+        var (processes, spec) = Scripted();
         await using var group = processes.OpenGroup();
         await using var inner = group.OpenGroup();
-        await using var mine = Started(group.Start(Spec("onbreak 41; print ready; hang")));
-        await using var theirs = Started(inner.Start(Spec("onbreak 42; print ready; hang")));
+        await using var mine = Started(group.Start(spec("onbreak 41; print ready; hang")));
+        await using var theirs = Started(inner.Start(spec("onbreak 42; print ready; hang")));
         Assert.Equal(new string?[] { "ready", "ready" }, new[] { await Line(mine.Output), await Line(theirs.Output) });   // each took the signal before the ask
         group.RequestStop();
         Assert.Equal(new Exit(ExitKind.Stopped, 41), await mine.Exited.WaitAsync(Bound));

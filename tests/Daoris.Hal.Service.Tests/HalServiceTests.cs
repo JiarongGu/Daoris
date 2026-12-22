@@ -49,8 +49,8 @@ public sealed class HalServiceTests
     [Fact]
     public async Task Measuring_a_group_does_not_block_killing_another_group()
     {
-        Loose loose = null!;
-        await using var rig = await Rig.Open(many: 2, around: p => loose = new Loose(p) { HoldMeasure = true });
+        await using var rig = await Rig.Open(many: 2, around: p => new Loose(p) { HoldMeasure = true });
+        var loose = rig.Loose;
         var group = (await rig.Hal.OpenGroupAsync("job", rig.Until)).Value!.Group;
         var other = (await rig.Hal.OpenGroupAsync("other", rig.Until)).Value!.Group;
         var reading = rig.Hal.LoadAsync([group], rig.Until, Patience.Token);
@@ -492,8 +492,8 @@ public sealed class HalServiceTests
     [Fact]
     public async Task An_end_cannot_overtake_the_open_on_its_own_name()
     {
-        Loose loose = null!;
-        await using var rig = await Rig.Open(many: 2, around: p => loose = new Loose(p) { HoldOpen = true });
+        await using var rig = await Rig.Open(many: 2, around: p => new Loose(p) { HoldOpen = true });
+        var loose = rig.Loose;
         var open = rig.Hal.OpenGroupAsync("launch", rig.Until);
         await loose.Began.WaitAsync(Patience.Token);
         var taken = rig.Store.Taken(HalProtocol.EndGroup);
@@ -522,11 +522,10 @@ public sealed class HalServiceTests
     [InlineData("end")]
     public async Task A_failed_disposal_keeps_the_name_through_a_sweep_or_withdrawal(string cause)
     {
-        Loose loose = null!;
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var attempts = 0;
-        await using var rig = await Rig.Open(around: p => loose = new Loose(p)
+        await using var rig = await Rig.Open(around: p => new Loose(p)
         {
             HoldOpen = cause == "open",
             Releasing = async () =>
@@ -536,6 +535,7 @@ public sealed class HalServiceTests
                 throw new IOException("release failed");
             },
         });
+        var loose = rig.Loose;
         var caller = await rig.Caller("opener");
         using var cancel = new CancellationTokenSource();
         var open = caller.Hal.OpenGroupAsync("launch", rig.Until, cancel: cancel.Token);
@@ -639,8 +639,8 @@ public sealed class HalServiceTests
     [Fact]
     public async Task A_start_withdrawn_while_its_platform_call_runs_holds_hals_one_place_until_answered_and_leaves_nothing_running()
     {
-        Loose loose = null!;
-        await using var rig = await Rig.Open(around: processes => loose = new Loose(processes, hold: true));   // one act at once
+        await using var rig = await Rig.Open(around: processes => new Loose(processes, hold: true));   // one act at once
+        var loose = rig.Loose;
         using var withdraw = new CancellationTokenSource();
         var start = rig.Hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until, cancel: withdraw.Token);
         await loose.Began.WaitAsync(Patience.Token);
@@ -664,8 +664,8 @@ public sealed class HalServiceTests
     [Fact]
     public async Task A_group_end_waits_for_a_withdrawn_start_through_its_rejected_reply()
     {
-        Loose loose = null!;
-        await using var rig = await Rig.Open(many: 2, around: processes => loose = new Loose(processes, hold: true));
+        await using var rig = await Rig.Open(many: 2, around: processes => new Loose(processes, hold: true));
+        var loose = rig.Loose;
         var hal = rig.Hal;
         var group = (await hal.OpenGroupAsync("launch", rig.Until)).Value!.Group;
         using var withdraw = new CancellationTokenSource();
@@ -700,13 +700,13 @@ public sealed class HalServiceTests
     [Fact]
     public async Task A_kill_overlapping_a_withdrawn_ungrouped_start_cannot_see_the_tree_during_cleanup()
     {
-        Loose loose = null!;
         var exit = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var rig = await Rig.Open(many: 2, around: processes =>
         {
             ((FakeProcesses)processes).Register(Stub, (_, _) => exit.Task.WaitAsync(Patience.Token));
-            return loose = new Loose(processes, hold: true);
+            return new Loose(processes, hold: true);
         });
+        var loose = rig.Loose;
         using var withdraw = new CancellationTokenSource();
         var start = rig.Hal.StartAsync(Stub, [], "/work", NoVariables, rig.Until, cancel: withdraw.Token);
         try
@@ -732,17 +732,17 @@ public sealed class HalServiceTests
     [Fact]
     public async Task A_rejected_tree_that_cannot_exit_fails_the_overlapping_end_and_allows_a_retry()
     {
-        Loose loose = null!;
         var exit = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         var releasing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var rig = await Rig.Open(many: 2, around: processes =>
         {
             ((FakeProcesses)processes).Register(Stub, (_, _) => exit.Task.WaitAsync(Patience.Token));
-            return loose = new Loose(processes, hold: true)
+            return new Loose(processes, hold: true)
             {
                 Releasing = () => { releasing.TrySetResult(); return Task.CompletedTask; },
             };
         });
+        var loose = rig.Loose;
         var group = (await rig.Hal.OpenGroupAsync("launch", rig.Until)).Value!.Group;
         using var withdraw = new CancellationTokenSource();
         var start = rig.Hal.StartAsync(Stub, [], "/work", NoVariables, rig.Until, group, cancel: withdraw.Token);
@@ -768,8 +768,8 @@ public sealed class HalServiceTests
     public async Task An_act_taken_when_hals_handle_is_disposed_is_interrupted_and_a_starts_tree_is_released()
     {
         var held = new Held(new MemoryFiles());
-        Loose loose = null!;
-        await using var rig = await Rig.Open(held, many: 2, around: processes => loose = new Loose(processes, hold: true));
+        await using var rig = await Rig.Open(held, many: 2, around: processes => new Loose(processes, hold: true));
+        var loose = rig.Loose;
         var write = rig.Hal.WriteWholeAsync("/a.txt", Content("x"), rig.Until);
         var start = rig.Hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until);
         var writing = await held.Next();
@@ -797,8 +797,8 @@ public sealed class HalServiceTests
     [Fact]
     public async Task Once_hals_reads_end_nothing_it_started_runs_no_watch_is_held_and_every_lease_refuses()
     {
-        Loose loose = null!;
-        await using var rig = await Rig.Open(around: processes => loose = new Loose(processes));
+        await using var rig = await Rig.Open(around: processes => new Loose(processes));
+        var loose = rig.Loose;
         var hal = rig.Hal;
         var group = (await hal.OpenGroupAsync("launch", rig.Until)).Value!.Group;
         using var inGroup = (await hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until, group: group)).Value!.Streams!;
@@ -926,8 +926,8 @@ public sealed class HalServiceTests
     public async Task After_a_restart_a_taken_write_is_interrupted_an_untaken_one_ends_with_its_maker_and_never_runs_and_the_old_tree_is_gone()
     {
         var held = new Held(new MemoryFiles());
-        Loose loose = null!;
-        await using var rig = await Rig.Open(held, around: processes => loose = new Loose(processes));   // the first run's stand-in alone
+        await using var rig = await Rig.Open(held, around: processes => new Loose(processes));   // the first run's stand-in alone
+        var loose = rig.Loose;
         var started = (await rig.Hal.StartAsync(Stub, ["hang"], "/work", NoVariables, rig.Until)).Value!;
         using var streams = started.Streams!;
         var tree = await loose.Next();
@@ -1193,6 +1193,9 @@ public sealed class HalServiceTests
         public Handle HalHandle { get; private set; } = null!;
         public long CallerId => asker.Consumer;
         public DateTimeOffset Until => Clock.Now.AddHours(1);
+
+        /// <summary>The wrapper this run's <c>around</c> made of the processes stand-in.</summary>
+        public Loose Loose => wrapper ?? throw new InvalidOperationException("this run's processes are not wrapped");
 
         /// <summary><paramref name="around"/>, where given, wraps the processes stand-in the service is handed.</summary>
         public static async Task<Rig> Open(IFiles? files = null, bool serve = true, int many = 1, Func<IProcesses, IProcesses>? around = null)

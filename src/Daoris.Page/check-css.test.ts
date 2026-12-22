@@ -2,22 +2,13 @@
 // held equal; the ported palette keeps its contrast.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { fixture } from "../../tools/rebuild/fixture.ts";
 import { join } from "node:path";
 import { contrast, palettes, violations } from "./check-css.ts";
 
 const src = join(import.meta.dirname, "src");
-const scratch = join(import.meta.dirname, "..", "..", "_fixtures", "page-css");
-
-function page(files: Record<string, string>): string {
-  mkdirSync(scratch, { recursive: true });
-  const root = mkdtempSync(join(scratch, "p-"));
-  for (const [name, text] of Object.entries(files)) {
-    mkdirSync(join(root, name, ".."), { recursive: true });
-    writeFileSync(join(root, name), text);
-  }
-  return root;
-}
+const page = (files: Record<string, string>) => fixture("page-css", files);
 
 function compare(name: string, count: number, bad: string, good: string, reason = "") {
   test(name, () => {

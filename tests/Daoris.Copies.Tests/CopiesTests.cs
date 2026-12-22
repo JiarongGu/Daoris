@@ -46,10 +46,10 @@ public sealed class CopiesTests : IAsyncLifetime
         }
     }
 
-    public async Task InitializeAsync()
+    public Task InitializeAsync()
     {
         files.CreateFolder(FilePath.Parse("/work/.git/worktrees"));
-        await Open();
+        return Task.CompletedTask;
     }
 
     Handle delivery = null!;
@@ -88,17 +88,23 @@ public sealed class CopiesTests : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
-        await Close();
+        if (kernel is not null) await Close();
         record.Dispose();
         bound.Dispose();
     }
 
     Task<CopyLease> Take(string task = "T1") => client.TakeAsync(Ask with { Task = task }, task, By, Until).WaitAsync(Until);
 
+    async Task<CopyLease> OpenCopy(bool work = false)
+    {
+        await Open(work: work);
+        return await Take();
+    }
+
     [Fact]
     public async Task Changes_use_the_reserved_base_and_refuse_a_moved_checkout_or_a_different_patch_between_pages()
     {
-        var copy = await Take();
+        var copy = await OpenCopy();
         Task<CopyPage> Read(CopyRead query) => client.BrowseAsync(new(copy.Path, copy.Id, null, "main", query), By, Until);
         var query = new CopyRead("source", Mode: "changes");
         patchText = "+one\n-" + new string('x', 24000) + "\n+" + new string('y', 48000);
@@ -121,6 +127,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task An_oversized_patch_line_cannot_be_sent_as_separate_fragments()
     {
+        await Open();
         patchText = "+" + new string('x', 65536) + "\n";
         var page = await client.BrowseAsync(new("/work", null, null, null, new("a", Mode: "changes")), By, Until);
         Assert.Equal("large", page.Issue);
@@ -130,6 +137,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task A_page_continues_across_utf8_but_never_into_a_replacement_or_missing_file()
     {
+        await Open();
         var root = FilePath.Parse("/work/copy");
         var request = new CopyRead("note.md");
         var file = root / request.Path;
@@ -166,6 +174,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [InlineData("preview", "image.png")]
     public async Task Browse_delivers_the_page_only_to_its_caller_and_records_the_reference(string mode, string name)
     {
+        await Open();
         const string content = "Only the inspecting window needs these bytes.";
         await Write("/work/" + name, content);
         var replies = new List<Message>();
@@ -183,6 +192,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [InlineData("visible", 1)]
     public async Task A_line_link_or_first_page_cannot_skip_binary_bytes(string text, int line)
     {
+        await Open();
         await Write("/work/blob", line == 2 ? text : text + new string('x', 70000) + "\0");
         var page = await client.BrowseAsync(new("/work", null, null, null, new("blob", Line: line)), By, Until);
         Assert.Equal("binary", page.Issue);
@@ -201,6 +211,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task A_key_replays_one_locked_branch_and_only_the_declared_ignored_file_reaches_setup()
     {
+        await Open();
         await Write("/work/settings", "carried");
         await Write("/work/source", "never overwrite");
         var copy = await Take();
@@ -223,6 +234,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task Setup_runs_with_the_profile_folders_the_host_handed_over_and_git_with_its_path_alone()
     {
+        await Open();
         await Take();
         Assert.All(Handed, variable => Assert.Equal(variable.Value, setupEnvironment![variable.Key]));
         Assert.All(runs, git => Assert.Equal(["PATH"], git.Environment.Keys.Where(Handed.ContainsKey)));
@@ -232,6 +244,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task A_detached_task_reads_the_branch_tip_without_creating_a_writer_branch()
     {
+        await Open();
         var copy = await client.TakeAsync(Ask with { Detached = true }, "read", By, Until).WaitAsync(Until);
         Assert.Null(copy.Branch);
         Assert.Equal(Tip, copy.Commit);
@@ -242,6 +255,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task Cancellation_after_commit_cannot_hide_the_lease_from_its_caller()
     {
+        await Open();
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Until);
         record.HandedOff = cancel.Cancel;
         var copy = await client.TakeAsync(Ask, "handoff", By, cancel.Token).WaitAsync(Until);
@@ -252,6 +266,8 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task A_take_queued_before_restart_cannot_create_a_checkout_for_a_dead_holder()
     {
+        // Register the consumer before queuing work while it is down.
+        await Open();
         await Close();
         await using (var waiting = Microkernel.Open(record, clock, new([Attrs.None],
             [new(0, Effect.Allow, new("*", []))]), FakeClock.Retry, FakeClock.Lease))
@@ -271,9 +287,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task A_task_checkout_survives_the_Work_consumer_until_the_task_returns_it()
     {
-        await Close();
-        await Open(work: true);
-        var copy = await Take();
+        var copy = await OpenCopy(work: true);
         await Write(copy.Path + "/progress", "first pass");
         await Close();
         await Open(work: true);
@@ -286,7 +300,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task Recovery_returns_a_lease_with_no_surviving_holder_and_saves_its_work()
     {
-        var copy = await Take();
+        var copy = await OpenCopy();
         dirty = true;
         await Close();
         await Open();
@@ -299,6 +313,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task An_ended_holder_releases_only_its_own_copy()
     {
+        await Open();
         var live = await Take();
         var child = (await caller.SendAdmittedAsync(new(Kinds.ConsumerOpen, "holder") { Body = "{}" })).Made!.Value;
         await using var holder = kernel.Attach(child);
@@ -312,6 +327,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task Inspection_requires_the_same_held_detached_commit_with_no_index_or_file_changes()
     {
+        await Open();
         var proof = await client.ProofAsync(Ask, Earlier, "inspect", By, Until);
         async Task<bool> Clean()
         {
@@ -337,6 +353,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task Proof_pins_an_ancestor_and_return_never_deletes_the_builders_branch()
     {
+        await Open();
         var proof = await client.ProofAsync(Ask, Earlier, "check", By, Until).WaitAsync(Until);
         Assert.Equal(Earlier, proof.Commit);
         Assert.Contains(runs, r => r.Arguments.Contains("--detach") && r.Arguments.Contains(Earlier));
@@ -350,7 +367,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task Failed_save_keeps_the_checkout_and_restart_finishes_the_return_with_its_evidence()
     {
-        var copy = await Take();
+        var copy = await OpenCopy();
         dirty = true;
         await Write("/work/settings", "same");
         await Write(copy.Path + "/settings", "same");
@@ -378,9 +395,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task A_lock_names_its_path_and_another_occupant_cannot_inherit_the_pending_removal()
     {
-        await Close();
-        await Open(work: true);
-        var copy = await Take();
+        var copy = await OpenCopy(work: true);
         var indexLock = admin / "index.lock";
         await Write(indexLock.Text, "held");
         Assert.Contains(indexLock.Text, (await Give(copy)).Pending);
@@ -402,9 +417,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [InlineData(false)]
     public async Task A_nested_repository_survives_even_when_status_ignores_the_submodule(bool changed)
     {
-        await Close();
-        await Open(work: true);
-        var copy = await Take();
+        var copy = await OpenCopy(work: true);
         dirty = changed;
         var nested = FilePath.Parse(copy.Path) / "nested/.git";
         files.CreateFolder(nested);
@@ -421,7 +434,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [InlineData("save")]
     public async Task An_incomplete_snapshot_records_why_the_checkout_must_stay(string cause)
     {
-        var copy = await Take();
+        var copy = await OpenCopy();
         dirty = cause != "status";
         conflict = cause == "conflict";
         lostSave = cause == "save";
@@ -435,9 +448,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task A_return_has_already_answered_when_the_save_begins()
     {
-        await Close();
-        await Open(work: true);
-        var copy = await Take();
+        var copy = await OpenCopy(work: true);
         bool? answered = null;
         beforeMove = () =>
         {
@@ -451,6 +462,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task A_subfolder_of_a_checkout_cannot_leave_a_worktree_registered_against_its_parent()
     {
+        await Open();
         files.CreateFolder(FilePath.Parse("/work/sub"));
         await Assert.ThrowsAsync<CopyRefusedException>(() => client.TakeAsync(Ask with { Repository = "/work/sub" }, "sub", By, Until));
         Assert.DoesNotContain(runs, r => r.Arguments.Contains("add"));
@@ -459,6 +471,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task A_setup_that_switches_branches_at_the_same_commit_cannot_hand_out_the_wrong_checkout()
     {
+        await Open();
         switched = "other";
         var why = await Assert.ThrowsAsync<CopyRefusedException>(() => Take());
         Assert.Contains("branch", why.Message);
@@ -468,6 +481,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task A_replacement_with_the_original_git_file_is_never_cleanup_for_a_failed_setup()
     {
+        await Open();
         duringSetup = async path =>
         {
             var aside = FilePath.Parse("/agent-home/aside");
@@ -485,6 +499,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task Setup_cancellation_leaves_cleanup_its_own_deadline()
     {
+        await Open();
         duringSetup = _ =>
         {
             clock.Now += FakeClock.Lease * 0.91;
@@ -498,9 +513,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task An_ignored_folder_is_compared_file_by_file_without_counting_generated_output()
     {
-        await Close();
-        await Open(work: true);
-        var copy = await Take();
+        var copy = await OpenCopy(work: true);
         var path = FilePath.Parse(copy.Path);
         files.CreateFolder(path / "config/node_modules");
         files.CreateFolder(FilePath.Parse("/work/config"));
@@ -519,7 +532,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task A_blocked_move_cannot_let_a_stale_snapshot_destroy_later_edits()
     {
-        var copy = await Take();
+        var copy = await OpenCopy();
         var blocked = FilePath.Parse(copy.Path + ".trash");
         files.CreateFolder(blocked);
         Assert.NotNull((await Give(copy)).Pending);
@@ -534,7 +547,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task A_retry_cannot_unregister_a_repository_with_submodule_history()
     {
-        var copy = await Take();
+        var copy = await OpenCopy();
         fail = "remove";
         Assert.NotNull((await Give(copy)).Pending);
         fail = null;
@@ -546,7 +559,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task Restart_after_move_only_retires_the_original_registration_and_keeps_the_return_report()
     {
-        var copy = await Take();
+        var copy = await OpenCopy();
         dirty = true;
         fail = "remove";
         var first = await Give(copy);
@@ -565,6 +578,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task Failed_add_leaves_only_its_own_branch_to_retire_even_if_cleanup_was_interrupted()
     {
+        await Open();
         fail = "add";
         await Assert.ThrowsAsync<CopyRefusedException>(() => Take());
         Assert.Contains("refs/heads/daoris/T1", branches.Keys);
@@ -582,6 +596,7 @@ public sealed class CopiesTests : IAsyncLifetime
     public async Task A_take_beside_branches_an_earlier_home_left_makes_the_first_free_name_and_leaves_them_untouched(
         string expected, params string[] left)
     {
+        await Open();
         // A fresh home restarts the record's numbers, so its task ids can name a branch an earlier home kept.
         foreach (var branch in left) branches.Add(branch, "an earlier home");
         var copy = await Take();
@@ -596,6 +611,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task A_branch_made_between_the_check_and_the_create_refuses_the_take_and_the_next_take_passes_it()
     {
+        await Open();
         const string raced = "refs/heads/daoris/T1";
         appears = raced;
         await Assert.ThrowsAsync<CopyRefusedException>(() => Take());
@@ -608,9 +624,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task Each_save_clears_abandoned_private_indexes_and_its_own_even_on_failure()
     {
-        await Close();
-        await Open(work: true);
-        var copy = await Take();
+        var copy = await OpenCopy(work: true);
         dirty = true;
         ignored = "local-only\0";
         await Write(copy.Path + "/local-only", "mine");
@@ -632,9 +646,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task Retrying_a_save_never_replaces_its_predecessor()
     {
-        await Close();
-        await Open(work: true);
-        var copy = await Take();
+        var copy = await OpenCopy(work: true);
         dirty = true;
         ignored = ".unique\0";
         await Write(copy.Path + "/.unique", "local");
@@ -655,6 +667,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task A_consumer_copy_is_returned_whole_with_its_ignored_output_and_carried_files_when_it_is_given_back()
     {
+        await Open();
         await Write("/work/settings", "carried");
         ignored = "settings\0";
         var copy = await Take();
@@ -671,6 +684,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task A_consumer_copy_with_ignored_output_and_carried_files_is_removed_when_its_consumer_ends()
     {
+        await Open();
         await Write("/work/settings", "carried");
         ignored = "settings\0";
         var child = (await caller.SendAdmittedAsync(new(Kinds.ConsumerOpen, "holder") { Body = "{}" })).Made!.Value;
@@ -688,6 +702,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task A_consumer_copy_with_ignored_output_and_carried_files_is_removed_at_the_next_open_after_a_restart()
     {
+        await Open();
         await Write("/work/settings", "carried");
         ignored = "settings\0";
         var copy = await Take();
@@ -705,8 +720,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [InlineData(true, false)]
     public async Task A_repository_inside_ignored_output_is_returned_with_a_consumer_copy_and_kept_with_a_task_copy(bool task, bool returned)
     {
-        if (task) { await Close(); await Open(work: true); }
-        var copy = await Take();
+        var copy = await OpenCopy(task);
         ignored = "node_modules/\0";
         var nested = FilePath.Parse(copy.Path) / "node_modules/pkg/.git";
         files.CreateFolder(nested);
@@ -718,7 +732,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task A_consumer_copy_still_stays_pending_for_a_populated_submodule()
     {
-        var copy = await Take();
+        var copy = await OpenCopy();
         files.CreateFolder(FilePath.Parse(copy.Path) / "nested/.git");
         var result = await Give(copy);
         Assert.Contains("nested", result.Pending);
@@ -728,7 +742,6 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task What_a_task_copy_was_brought_is_kept_across_a_restart()
     {
-        await Close();
         await Open(work: true);
         await Write("/work/settings", "carried");
         ignored = "settings\0";
@@ -744,7 +757,6 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task A_set_up_folder_past_the_listing_budget_is_one_entry_so_a_writer_file_in_it_is_not_at_risk()
     {
-        await Close();
         await Open(1 << 20, work: true);
         ignored = "bin/\0";
         duringSetup = async path =>
@@ -761,7 +773,6 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task Set_up_folders_each_under_the_listing_limit_keep_a_writer_file_beside_them_at_risk()
     {
-        await Close();
         await Open(1 << 20, work: true);
         ignored = "bin/\0obj/\0";
         duringSetup = async path =>
@@ -785,9 +796,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task A_task_copy_keeps_a_file_its_writer_made_with_its_reason()
     {
-        await Close();
-        await Open(work: true);
-        var copy = await Take();
+        var copy = await OpenCopy(work: true);
         ignored = "mine\0";
         await Write(copy.Path + "/mine", "writer's work");
         var result = await Give(copy);
@@ -799,7 +808,6 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task Carried_files_and_set_up_output_alone_do_not_keep_a_task_copy()
     {
-        await Close();
         await Open(work: true);
         await Write("/work/settings", "carried");
         ignored = "settings\0";
@@ -819,7 +827,6 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task A_file_the_writer_adds_to_a_folder_the_set_up_made_stays_at_risk()
     {
-        await Close();
         await Open(work: true);
         ignored = "bin/\0";
         duringSetup = async path =>
@@ -837,7 +844,6 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task Set_up_output_beside_a_carried_file_in_an_ignored_folder_does_not_keep_a_task_copy()
     {
-        await Close();
         await Open(work: true);
         declared = "cfg/settings";
         files.CreateFolder(FilePath.Parse("/work/cfg"));
@@ -853,7 +859,6 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task A_carried_file_in_an_ignored_folder_does_not_hide_the_writers_files_there()
     {
-        await Close();
         await Open(work: true);
         declared = "cfg/settings";
         files.CreateFolder(FilePath.Parse("/work/cfg"));
@@ -870,6 +875,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task A_proof_must_name_a_commit_reachable_from_its_source_branch()
     {
+        await Open();
         fail = "merge-base";
         await Assert.ThrowsAsync<CopyRefusedException>(() => client.ProofAsync(Ask, Earlier, "other", By, Until));
         Assert.DoesNotContain(runs, r => r.Arguments.Contains("add"));
@@ -878,7 +884,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task Growth_counts_at_the_next_request_and_a_refused_creation_frees_the_queue()
     {
-        var copy = await Take();
+        var copy = await OpenCopy();
         var held = (await client.UsageAsync(By, Until)).Bytes;
         await Write(copy.Path + "/output", new string('x', 1024));
         var usage = await client.UsageAsync(By, Until);
@@ -896,7 +902,6 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task A_task_copy_that_fails_before_it_is_held_is_returned_whole_even_with_set_up_output()
     {
-        await Close();
         await Open(1, work: true);
         ignored = "out.txt\0";
         duringSetup = path => Write((path / "out.txt").Text, "set-up output");
@@ -908,7 +913,6 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task A_copy_that_would_cross_the_budget_is_removed_before_it_is_ever_handed_out()
     {
-        await Close();
         await Open(1);
         await Assert.ThrowsAsync<CopyRefusedException>(() => Take());
         Assert.Equal(0, (await client.UsageAsync(By, Until)).Bytes);
@@ -923,9 +927,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task Stopping_preparation_ends_the_git_process_that_owns_the_merge()
     {
-        await Close();
-        await Open(work: true);
-        var copy = await Take();
+        var copy = await OpenCopy(work: true);
         changed = "src/a";
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(Until);
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -970,9 +972,7 @@ public sealed class CopiesTests : IAsyncLifetime
     public async Task A_generated_path_takes_the_lines_entry_only_when_the_line_changed_it(
         string before, string line, string task, bool moved, bool takesLine)
     {
-        await Close();
-        await Open(work: true);
-        var copy = await Take();
+        var copy = await OpenCopy(work: true);
         changed = Generated;
         merged = moved ? "moved" : null;
         var mergeBase = Tip;
@@ -995,9 +995,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [InlineData("a", "a", "")]
     public async Task A_conflicted_generated_path_the_line_left_as_it_was_keeps_the_tasks_entry(string before, string line, string task)
     {
-        await Close();
-        await Open(work: true);
-        var copy = await Take();
+        var copy = await OpenCopy(work: true);
         changed = Generated;
         merged = "moved";
         conflicting = Generated;
@@ -1013,9 +1011,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task A_changed_task_tip_reports_movement_before_preparation()
     {
-        await Close();
-        await Open(work: true);
-        var copy = await Take();
+        var copy = await OpenCopy(work: true);
         changed = "src/a";
         var result = await new CopyClient(delivery).PrepareAsync(copy.Id, Earlier, Tip, new([], []), "prepare", By, Until);
         Assert.Equal("moved", result.State);
@@ -1024,9 +1020,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [Fact]
     public async Task An_identical_result_before_launch_is_nothing_to_land_even_with_a_different_candidate()
     {
-        await Close();
-        await Open(work: true);
-        var copy = await Take();
+        var copy = await OpenCopy(work: true);
         changed = "src/a";
         merged = "landed";
         var proof = await new CopyClient(delivery).PrepareAsync(copy.Id, Change, Earlier, new([], []), "already", By, Until);
@@ -1042,9 +1036,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [InlineData("src/a", "ready")]
     public async Task Configuration_and_empty_patches_are_never_prepared(string path, string expected)
     {
-        await Close();
-        await Open(work: true);
-        var copy = await Take();
+        var copy = await OpenCopy(work: true);
         changed = path;
         var land = new CopyClient(delivery);
         var result = await land.PrepareAsync(copy.Id, Change, Tip, new(["*.lock"], []), "prepare", By, Until);
@@ -1058,9 +1050,7 @@ public sealed class CopiesTests : IAsyncLifetime
     [InlineData("notLanded")]
     public async Task Only_a_content_proof_authorizes_removing_the_same_tip_after_return(string outcome)
     {
-        await Close();
-        await Open(work: true);
-        var copy = await Take();
+        var copy = await OpenCopy(work: true);
         changed = "src/a";
         var land = new CopyClient(delivery);
         var ready = await land.PrepareAsync(copy.Id, Change, Tip, new([], []), "prepare", By, Until);

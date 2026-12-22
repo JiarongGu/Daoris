@@ -45,6 +45,26 @@ public sealed class TaskTests
         Assert.Equal("b", task.Brief);
     }
 
+    // The brief Work composes is the agent's material: the list, its tooltip and its accessible name show the
+    // title the person knows, and the composed words stay readable in the transcript and the evidence.
+    [Fact]
+    public void A_session_is_titled_by_what_the_person_knows_and_keeps_its_brief_as_evidence()
+    {
+        var (views, fold) = SnapshotTests.Watch();
+        const string composed = "You are the writer.\nTask: Change schema words\nMaterials: ...";
+        fold(new SessionFact.Requested("42", "writer", new(), "/work", composed, null) { Task = "a" }.ToMessage());
+        fold(new SessionFact.Entered("42", new(1, Entry.Brief, composed)).ToMessage());
+        fold(new SessionFact.Requested("7", "reader", new(), "/work", "\n  Read the tide log\nthen the notes", null).ToMessage());
+        Row Session(string id) => views.Open(new("home")).Rows.Single(r => r.Id == $"session/{id}");
+        Assert.Equal("Read the tide log", Session("7").Text);
+        fold(Open());
+        var titled = Session("42");
+        Assert.Equal(("Same (#a)", composed), (titled.Text, titled.Evidence.Request!.Brief));
+        Assert.Null(titled.Latest);
+        fold(new("window.navigation@1", "session/42") { Body = """{"verb":"rename","text":"Mine","position":0}""" });
+        Assert.Equal("Mine", Session("42").Text);
+    }
+
     [Fact]
     public void Waiting_for_a_colleague_needs_no_reply_from_the_person()
     {

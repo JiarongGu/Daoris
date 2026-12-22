@@ -7,19 +7,13 @@ import { join } from "node:path";
 import { land, parseArgs } from "../land.ts";
 import { check, runWithReceipt, steps } from "../rebuild-checks.ts";
 import { checksVersion, findReceipt, receiptFile, treeOf, writeReceipt } from "../receipt.ts";
-import { fixture } from "./fixture.ts";
+import { fixture, git } from "./fixture.ts";
 
 Object.assign(process.env, {
   GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t",
   GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "commit.gpgsign", GIT_CONFIG_VALUE_0: "false",
 });
 const ok = [process.execPath, "-e", "", "--"];
-
-function git(cwd: string, ...args: string[]) {
-  const r = spawnSync("git", args, { cwd, encoding: "utf8", timeout: 60_000 });
-  assert.equal(r.status, 0, r.stderr);
-  return r.stdout.trim();
-}
 
 function commit(dir: string, file: string, text: string, message: string) {
   mkdirSync(join(dir, file, ".."), { recursive: true });
@@ -154,13 +148,16 @@ test("a slice whose first commit touches production is refused: its tests come f
   assert.match(r.message, /src\/U\/a\.cs/);
 });
 
-test("a slice whose first commit holds its tests alone lands", () => {
+test("one history read and only the first file list suffice to land a branch with tests first", () => {
   const { main, tree } = scratch();
   declareUnit(main);
   commit(tree, "tests/U.Tests/t.cs", "test\n", "test: t" + trailer);
   commit(tree, "src/U/a.cs", "code\n", "feat: code" + trailer);
   const r = land("rw/x", { main, checks: ok });
   assert.equal(r.ok, true, r.message);
+  const log = readFileSync(join(main, "local", "land", "rw-x.log"), "utf8").split("$ git merge --ff-only")[0];
+  assert.equal(log.match(/^\$ git log /gm)?.length, 1);
+  assert.equal(log.match(/^\$ git diff-tree /gm)?.length, 1);
 });
 
 // The land lock is the checks' lock by another name: a holder whose pid is gone is taken over, a live one is named in the refusal.
@@ -211,6 +208,7 @@ test("a branch without a worktree refuses", () => {
 test("a commit without the Co-Authored-By line refuses and names it", () => {
   const { main, tree } = scratch();
   commit(tree, "b.txt", "b\n", "feat: bare");
+  commit(tree, "b.txt", "later", "a different message\n\nsecond paragraph" + trailer);
   const r = land("rw/x", { main, checks: ok });
   assert.equal(r.ok, false);
   assert.match(r.message, /feat: bare.*no Co-Authored-By|bare\)/);

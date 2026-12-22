@@ -34,6 +34,14 @@ public sealed class MicrokernelTests : IDisposable
             Assert.Equal(Verdict.Admitted, (await tester.SendAsync(Verb(Kinds.GroupJoin, new { group = name, consumer }))).Verdict);
     }
 
+    /// <summary>The act fails while the record refuses every batch, and the record takes batches again after it.</summary>
+    async Task WhileRefused(Func<Task> act)
+    {
+        store.Refuse = true;
+        await Assert.ThrowsAsync<IOException>(act);
+        store.Refuse = false;
+    }
+
     static Task<Sent> Allow(Handle tester, string kind) => Register(tester, Rule(Effect.Allow, kind));
 
     [Fact]
@@ -286,9 +294,7 @@ public sealed class MicrokernelTests : IDisposable
         var message = Verb(Kinds.ConsumerOpen, new { }) with { Key = "held" };
         var call = sender.CallAsync(message);
         var ask = await Next(tester);
-        store.Refuse = true;
-        await Assert.ThrowsAsync<IOException>(() => tester.Acknowledge(ask.Receipt, Said("once")).WaitAsync(Patience.Token));
-        store.Refuse = false;
+        await WhileRefused(() => tester.Acknowledge(ask.Receipt, Said("once")).WaitAsync(Patience.Token));
         await tester.Acknowledge(ask.Receipt, Said("once")).WaitAsync(Patience.Token);
         var first = await call.WaitAsync(Patience.Token);
         Assert.Equal(Kinds.Released, first.Word);
@@ -604,9 +610,7 @@ public sealed class MicrokernelTests : IDisposable
             unit.Acknowledge(take.Receipt, Answered(), reader);
             return unit.CommitAsync().WaitAsync(Patience.Token);
         }
-        store.Refuse = true;
-        await Assert.ThrowsAsync<IOException>(Reply);
-        store.Refuse = false;
+        await WhileRefused(Reply);
         var late = (await Reply())[1];
         var decision = Assert.Single(store.Last!.Decisions, d => d.Seq == late.Seq);
         Assert.Equal(("late", late.Seq, late.Reason), (decision.Outcome, decision.Seq, decision.Error));
@@ -1077,9 +1081,7 @@ public sealed class MicrokernelTests : IDisposable
     {
         await using var kernel = Open(store);
         var tester = await Tester(kernel);
-        store.Refuse = true;
-        await Assert.ThrowsAsync<IOException>(() => Start(tester));
-        store.Refuse = false;
+        await WhileRefused(() => Start(tester));
         var id = await Start(tester);
         Assert.Equal(2, id);   // the tester is 1; the refused start minted nothing that stayed
     }

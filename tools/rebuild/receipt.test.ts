@@ -4,12 +4,12 @@ import { mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { acquireLock, breakStale } from "../receipt.ts";
-import { fixture } from "./fixture.ts";
+import { fixture, git } from "./fixture.ts";
 
 // A scratch repository: its .git is the common git directory the lock lives in.
 function common() {
   const dir = fixture("lock");
-  assert.equal(spawnSync("git", ["init", "-q"], { cwd: dir, timeout: 30_000 }).status, 0);
+  git(dir, "init", "-q");
   return dir;
 }
 const gonePid = () => spawnSync(process.execPath, ["-e", ""], { timeout: 30_000 }).pid;

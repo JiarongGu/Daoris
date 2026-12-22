@@ -83,6 +83,20 @@ test("the session keeps one pane through visits and sending a selection preserve
   assert.equal(store.actions.draft(id).text, "unfinished");
 });
 
+test("a session's list entry is named by its title alone, its preview and state stay apart from that name", async () => {
+  const preview = "Composed material the agent was given\nwith every line of it";
+  const titled = { ...session, text: "Plant the beds (#4)", latest: preview };
+  const store = new Store(async request => ({ status, snapshot: { place: request.place, seq: 1, rows: [titled, list] } }),
+    f => f(), context, async () => ({ retryable: false }));
+  await store.open({ place: "home" });
+  const markup = renderToStaticMarkup(createElement(Window, { store }));
+  const entry = markup.match(/<button[^>]*aria-label="Plant the beds \(#4\)"[^>]*>/)?.[0];
+  assert.ok(entry, "the entry's accessible name is the title");
+  assert.ok(markup.includes(">tender · orchard · apple"), "long folders must not hide who worked on the task");
+  assert.ok(!entry.includes("Composed material"), "the preview is not part of the entry's name or tooltip");
+  assert.ok(markup.includes(preview.split("\n")[0]), "the preview is still shown");
+});
+
 test("the opening carries the request to start or just records the work for later", async () => {
   const calls: PressRequest[] = [];
   const { actions, tasks } = new Store(assert.fail, f => f(), context, async request => {

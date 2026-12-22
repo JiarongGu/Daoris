@@ -16,6 +16,9 @@ public abstract class FilesChecks
     public static async Task Refused(FileFaultKind kind, Func<ValueTask> act) =>
         Assert.Equal(kind, (await Assert.ThrowsAsync<FileFault>(async () => await act())).Kind);
 
+    /// <summary>That the act is refused at once, before any await, as a <see cref="FileFault"/> of the kind.</summary>
+    static void Refused(FileFaultKind kind, Action act) => Assert.Equal(kind, Assert.Throws<FileFault>(act).Kind);
+
     static byte[] Bytes(string text) => Encoding.UTF8.GetBytes(text);
 
     static async Task<string[]> Names(IFiles files, FilePath folder)
@@ -214,8 +217,8 @@ public abstract class FilesChecks
         var (files, root) = Open();
         await files.WriteWholeAsync(root / "a.txt", Bytes("content"));
         using (var text = new StreamReader(files.OpenRead(root / "a.txt"))) Assert.Equal("content", await text.ReadToEndAsync());
-        Assert.Equal(FileFaultKind.NotFound, Assert.Throws<FileFault>(() => files.OpenRead(root / "none.txt")).Kind);
-        Assert.Equal(FileFaultKind.NotFound, Assert.Throws<FileFault>(() => files.OpenRead(root / "none" / "a.txt")).Kind);
+        Refused(FileFaultKind.NotFound, () => files.OpenRead(root / "none.txt"));
+        Refused(FileFaultKind.NotFound, () => files.OpenRead(root / "none" / "a.txt"));
         await files.CreateFolderAsync(root / "f");
         await Refused(FileFaultKind.Taken, async () => await files.ReadAsync(root / "f"));   // a folder is no file
     }
@@ -296,8 +299,8 @@ public abstract class FilesChecks
     {
         var (files, root) = Open();
         await files.WriteWholeAsync(root / "a.txt", Bytes("a"));
-        Assert.Equal(FileFaultKind.NotFound, Assert.Throws<FileFault>(() => files.Watch(root / "not-there", most: 10)).Kind);
-        Assert.Equal(FileFaultKind.Taken, Assert.Throws<FileFault>(() => files.Watch(root / "a.txt", most: 10)).Kind);
+        Refused(FileFaultKind.NotFound, () => files.Watch(root / "not-there", most: 10));
+        Refused(FileFaultKind.Taken, () => files.Watch(root / "a.txt", most: 10));
         Assert.Throws<ArgumentOutOfRangeException>(() => files.Watch(root, most: 0));
     }
 }

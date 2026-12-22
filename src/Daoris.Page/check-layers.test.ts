@@ -2,21 +2,11 @@
 // it stands.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { fixture } from "../../tools/rebuild/fixture.ts";
 import { join } from "node:path";
 import { violations } from "./check-layers.ts";
 
-const scratch = join(import.meta.dirname, "..", "..", "_fixtures", "page-layers");
-
-function page(files: Record<string, string>): string {
-  mkdirSync(scratch, { recursive: true });
-  const root = mkdtempSync(join(scratch, "p-"));
-  for (const [name, text] of Object.entries(files)) {
-    mkdirSync(join(root, name, ".."), { recursive: true });
-    writeFileSync(join(root, name), text);
-  }
-  return root;
-}
+const page = (files: Record<string, string>) => fixture("page-layers", files);
 
 test("an upward import is a violation naming both files", () => {
   const root = page({

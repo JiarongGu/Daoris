@@ -1,25 +1,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { spawnSync } from "node:child_process";
 import { census, loadConfig, run } from "../size-census.ts";
 import { count, run as sleeps } from "../sleeps-census.ts";
 import { blocks, judge, run as duplicates, type Block } from "../duplicates-census.ts";
 import { table } from "../decision-status.ts";
-import { fixture } from "./fixture.ts";
+import { fixture, git } from "./fixture.ts";
 
 // A scratch git repository with config as its tools/units.json and the files given (a number is that many lines):
 // every file is staged except those named in untracked.
 function tree(config: object, files: Record<string, string | number>, untracked: string[] = []) {
-  const root = fixture("census");
-  for (const [path, text] of Object.entries({ "tools/units.json": JSON.stringify(config), ...files })) {
-    mkdirSync(join(root, path, ".."), { recursive: true });
-    writeFileSync(join(root, path), typeof text === "number" ? "x\n".repeat(text) : text);
-  }
-  const git = (...args: string[]) => assert.equal(spawnSync("git", args, { cwd: root, timeout: 60000 }).status, 0);
-  git("init", "-q");
-  git("add", "--", ".", ...untracked.map((p) => `:!${p}`));
+  const root = fixture("census", { "tools/units.json": JSON.stringify(config), ...files });
+  git(root, "init", "-q");
+  git(root, "add", "--", ".", ...untracked.map((p) => `:!${p}`));
   return root;
 }
 
