@@ -676,11 +676,20 @@ public sealed class HelperTests
     public async Task Stopping_the_helper_during_its_open_leaves_the_brief_for_resume_under_the_same_parent(bool backoff)
     {
         var settings = Settings.Replace("\"defaults\": {", """ "defaults": { "instructions":"Follow the plan.", """);
-        await using var rig = await Rig.Open(backoff ? settings : settings.Replace("\"allow\"", "\"ask\""), null, parent, child);
+        var policy = new Policy(Rig.Ending) { Backoff = Testing.FakeClock.Retry * 2 };
+        await using var rig = await Rig.Open(backoff ? settings : settings.Replace("\"allow\"", "\"ask\""), policy, parent, child);
         var id = await rig.Running();
         if (backoff) rig.Store.FailOnce(Kinds.ConsumerOpen, new Rig.Recorded.Busy());
-        var helper = await Spawn(rig, id, parent);
-        if (backoff) await rig.Clock.UntilWaiting(rig.Clock.Now + rig.Backoff, Patience.Token);
+        var spawning = Spawn(rig, id, parent);
+        if (backoff)
+        {
+            await rig.Clock.UntilWaiting(rig.Clock.Now + rig.Backoff, Patience.Token);
+            // The failed batch can park the watch that Spawn reads. Let the kernel retry before the helper retries.
+            var due = rig.Clock.Now + Testing.FakeClock.Retry;
+            if (!spawning.IsCompleted && await Task.WhenAny(spawning, rig.Clock.UntilWaiting(due, Patience.Token)) != spawning)
+                rig.Clock.Now = due;
+        }
+        var helper = await spawning;
         var first = backoff ? null : await rig.Asked();
         var sent = rig.Call(Say, helper, "more");
         var stopping = rig.Call(Stop, helper);
