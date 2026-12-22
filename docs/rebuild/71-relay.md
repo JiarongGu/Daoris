@@ -25,7 +25,7 @@ assignment. The translator and independent reader ran on Codex
 | Trial | What the record showed |
 | --- | --- |
 | Baseline `019829a` | The field team's lookup was refused as a loop. The desk's own draft failed independent reading. |
-| Matching one assignment | All four assignments finished. The reader could see the translator's account but could not verify the field team's answer. |
+| Matching one assignment | The lookup reached the desk and its answer came back through the team. The reader could see the translator's account but could not verify the field team's answer. |
 | Following the returned answers | The reader saw that the field team had merely forwarded the desk's reply. It requested the missing confirmation. The field team's instructions had only asked it to relay messages. |
 | Checking against the field team's duty record | The field team received its own independent record and instructions to compare both entries. The request, reader and product code stayed the same. The independent reader passed the notice. |
 
@@ -43,13 +43,15 @@ Work uses the requests on the board for both an ancestor and a direct
 assignment. A repeat of the actual question at that same desk with those
 files still fails the whole split. A paraphrase is outside this comparison.
 
-A delegated wait identifies the current batch. Closing before reading an
-offer and waking on the last reply use the same choice of recipient.
-The writer's turn or live receipt still has to consume the entry. A later
-wait for work on a shared line gets the name of the task that finished.
-It used to receive the old batch again. Views covers the gap between the
-wake and the writer continuing even when the wake arrives before the
-writer goes idle.
+The board follows an offered answer through its operation key to the
+writer's input. Only the turn or live receipt that consumed that input
+can retire the offer. An unrelated steer leaves the answer pending.
+Closing before reading an offer and waking on the last reply use the
+same choice of recipient. Starting another wait or shortening its list
+cannot discard an unread answer. Once the writer reads the answer, a
+later wait for work on a shared line gets the name of the task that
+finished. It used to receive the old batch again. Views uses the same
+receipt even when the wake arrives before the writer goes idle.
 
 Replay uses the calls Dispatch still owes. For a take or start, match the
 sender and kind at the outstanding key, then drop that key when the call
@@ -63,6 +65,8 @@ branch that no longer answers its lead's input. No second history is stored.
 
 The Work tests exercise the chain through a restart, a genuine return
 attempt, a mixed list, a private note and a later unrelated wait. The Views
-test runs both orders of the writer going idle and the colleague finishing.
+test runs both orders of the writer going idle and the colleague finishing,
+including an unrelated live receipt. Work also exercises the writer
+leaving with a reply unread and another task still outstanding.
 The console trials used real providers and a scripted requester. The
 person's [full window run](../../ROADMAP.md) remains open.

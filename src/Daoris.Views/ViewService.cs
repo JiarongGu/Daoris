@@ -68,7 +68,7 @@ public sealed class ViewService : IDisposable
         time = clock ?? TimeProvider.System;
         accounts = new(time, Schedule);
         this.record = record;
-        Watch = new([.. SessionFact.Watched, .. PermissionReceipts.Watched, .. Board.Watched, .. Map.RepositoryMap.Watched,
+        Watch = new([.. SessionFact.Watched, .. PermissionReceipts.Watched, .. Board.Watched, .. Board.OfferFacts, .. Map.RepositoryMap.Watched,
             ConfigurationService.Rejected, WindowAsks.Navigation], Apply, CaughtUp);
     }
 
@@ -342,6 +342,11 @@ public sealed class ViewService : IDisposable
                 if (map.Apply(read) && shown?.Place == "home") changed.TrySetResult();
                 return;
             }
+            if (Board.OfferFacts.Contains(message.Kind))
+            {
+                board.ObserveOffer(read.Message);
+                return;
+            }
             if (Board.Watched.Contains(read.Message.Message.Kind))
             {
                 if (message.Kind == WorkService.Learned) lessonRows.Clear();
@@ -359,6 +364,8 @@ public sealed class ViewService : IDisposable
             if (board.Observe(fact, read.Message.Seq) is { } observedTask)
             {
                 if (fact is SessionFact.Entered) ApplyTask(read.Message, observedTask);
+                else if (fact is SessionFact.TurnStarted or SessionFact.Taken)
+                    headers[fact.Session].WaitForTasks(board.WaitingOnTeam(observedTask));
                 else RefreshControls(observedTask);
             }
             var observation = new Observation(fact, position, read.Message.Seq, read.Message.Message.Re, at);
@@ -434,7 +441,8 @@ public sealed class ViewService : IDisposable
         if (task.Holder is { } session)
         {
             assignments[$"session/{session}"] = id;
-            if (headers.TryGetValue(session, out var header) && header.WaitForTasks(!task.WaitingFor.IsEmpty))
+            // A wake and its offer share a commit. Keep the wait until the writer consumes the input.
+            if (headers.TryGetValue(session, out var header) && !task.WaitingFor.IsEmpty && header.WaitForTasks(true))
                 dirty.Add(header);
         }
         string Name(string key) => $"{board[key].Title} (#{key})";

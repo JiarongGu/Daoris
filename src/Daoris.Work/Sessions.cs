@@ -17,8 +17,6 @@ public sealed partial class WorkService
         internal bool ReviseOnce;
         internal Retrospective? Review;
         internal long? End;
-        // An offer keeps its identity across retries. Each receipt settles only its own entry.
-        internal readonly Dictionary<long, int?> Pending = [];
     }
 
     readonly Dictionary<string, Family> families = [];
@@ -42,10 +40,7 @@ public sealed partial class WorkService
         var before = dispatch.GetValueOrDefault(task.Id);
         var after = dispatch[task.Id] = change.Kind == Opened ? new() : before!.After(task, change, version, board);
         if (replay) Track(before, after, row.From);
-        // Words the holder must read before its turn can count: the replies to the parts it handed out, and any change of plain
-        // work or of a part, whose submission otherwise goes on to its project unread.
-        if (change.Kind == Offered && (task.Plain || task.Part || change.Re is not null) && change.Body == task.Holder && change.Text is not null)
-            Root(change.Body).Pending.Add(version, null);
+        if (Board.OfferFacts.Contains(change.Kind)) board.ObserveOffer(row);
         if (change.Kind == Claimed)
         {
             // Replay can span several writers before recovery settles the last one.
@@ -77,20 +72,6 @@ public sealed partial class WorkService
         if (family.Root == fact.Session)
         {
             if (fact is SessionFact.Opened opened) family.ReviseOnce = opened.ReviseOnce;
-            // A live steer has a receipt. Queued directions and batches of replies start a turn on that entry.
-            if (fact is SessionFact.Entered { Entry: { Kind: Entry.Message, OperationId: { } key } input }
-                && family.Task is { } id && input.From == Runtime.Protocol.RuntimeProtocol.ServicePrefix + Member.Name
-                && dispatch[id].Owed.Find(c => c.Key == key) is { } offer && family.Pending.ContainsKey(offer.Original))
-                family.Pending[offer.Original] = input.N;
-            int? received = fact switch
-            {
-                SessionFact.TurnStarted turn => turn.Input,
-                SessionFact.Taken live => live.Entry,
-                _ => null,
-            };
-            if (received is not null)
-                foreach (var (sent, entry) in family.Pending)
-                    if (entry == received) family.Pending.Remove(sent);
             if (family.End is not null || fact is not (SessionFact.Closed or SessionFact.Became { State: SessionState.Stopped })) return null;
             family.Close = fact as SessionFact.Closed;
             if (family.Review is { } review && fact is SessionFact.Closed { Failed: null } closed)
@@ -125,7 +106,7 @@ public sealed partial class WorkService
                 if (task.Status == "abandoned") await RecordAsync(new(Returning, id) { Body = task.Status });
                 else if (task.Stopping) await RecordAsync(new(Released, id));
                 // An unread offer or outstanding part leaves the writer's space with the task.
-                else if (family.Pending.Count != 0 || task.Yielding && !task.WaitingFor.IsEmpty)
+                else if (board.Unread(family.Root) || task.Yielding && !task.WaitingFor.IsEmpty)
                     await CommitAsync([new(Released, id), .. ContinueWriter(task with { Holder = null })]);
                 else if (family.Close is not { Failed: null } closed)
                 {

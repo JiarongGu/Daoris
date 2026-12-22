@@ -40,7 +40,6 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
     (Row Row, Words? Wait)? painted;
     bool covered;
     bool waitingForTasks;
-    bool replyInTransit;
     string? task;
 
     public void SetTaskTitle(string? name)
@@ -53,8 +52,6 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
     {
         if (waitingForTasks == value) return false;
         waitingForTasks = value;
-        // A colleague can finish while the writer is still in the turn that asked.
-        replyInTransit = !value;
         if (Current.State != SessionState.WaitingOnPerson) return false;
         Refresh();
         return true;
@@ -78,9 +75,6 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
     {
         var (fact, version, seq, re, at) = read;
         var session = Session.FoldStatus(latest.Session, fact, seq);
-        if (fact is SessionFact.TurnStarted or SessionFact.Taken ||
-            fact is SessionFact.Became { State: SessionState.Working } && Current.State == SessionState.WaitingOnPerson)
-            replyInTransit = false;
         Navigation = Navigation.Observe(read);
         latest = (session, Math.Max(version, latest.Version + 1), at, new(seq, re));
         if (fact is not (SessionFact.Used or SessionFact.AccountUsed or SessionFact.Filled)) (progress, quiet) = (at, false);
@@ -164,7 +158,7 @@ sealed class SessionHeader(SessionFact.Requested start, DateTimeOffset since, IR
         var wait = session.ExitWait ? null : session.LimitWait;
         var reason = Wait(session, wait);
         var team = session.State == SessionState.WaitingOnPerson && wait is null && !session.ExitWait
-            && (waitingForTasks || replyInTransit || !session.Questions.IsEmpty);
+            && (waitingForTasks || !session.Questions.IsEmpty);
         var evidence = source with
         {
             Request = start, Close = close, Why = session.Why, Waiting = session.Limits.Wait,

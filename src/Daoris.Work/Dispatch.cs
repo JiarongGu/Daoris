@@ -10,15 +10,16 @@ namespace Daoris.Work;
 
 public sealed partial class WorkService
 {
+    internal static string CallKey(long id) => FormattableString.Invariant($"work/{id}");
+
     // The fact creating a call identifies its attempt across restart.
     // Only a recorded failure gives it a new key.
     sealed record Call(long Id, string Kind, string? Session = null, string? Text = null, int Notes = 0, bool Retried = false)
     {
-        internal long Original { get; } = Id;
         internal bool Replies { get; init; }
         /// <summary>A start's lessons, pinned at the fact that made the call, as its brief is: a lesson recorded later is the next start's.</summary>
         internal string? Lessons { get; init; }
-        internal string Key => FormattableString.Invariant($"work/{Id}");
+        internal string Key => CallKey(Id);
         internal bool Staffing => Kind is CopiesService.Take or Start or CopiesService.Init or ConfigurationService.Write;
     }
 

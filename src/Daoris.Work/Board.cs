@@ -92,7 +92,7 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
     internal bool Unmade => Create && Folder.Length == 0;
     internal Note? Direction => Notes.FirstOrDefault(n => n.Action == "redirect");
     internal string Request => Direction?.Text ?? Brief;
-    /// <summary>The current wait for delegated parts. A later wait on the same project's line starts its own batch.</summary>
+    /// <summary>The last assignment this writer handed out, until the corresponding input was read.</summary>
     internal long Handed { get; init; }
     internal bool Yielding => Handed > Claim;
     internal bool Answers(BoardItem lead) =>
@@ -179,6 +179,55 @@ public sealed partial class Board
     internal IEnumerable<BoardItem> All => items.Values;
     internal BoardItem? Find(string id) => items.GetValueOrDefault(id);
 
+    // Replay the writer's input from the same offer, operation key and turn in Work and Views.
+    // Only a receipt for that input can retire it. Retries change the key of the same offer.
+    public static IReadOnlyList<string> OfferFacts { get; } = [Offered, Retrying];
+    sealed record Input(string Task, long? Batch, bool Required, int? Entry = null);
+    readonly Dictionary<string, Dictionary<string, Input>> pending = [];
+
+    public void ObserveOffer(Stored row)
+    {
+        var change = row.Message;
+        if (this[change.Subject] is not { Holder: { } session } task) return;
+        if (change.Kind == Offered && change.Body == session && change.Text is not null)
+        {
+            if (!pending.TryGetValue(session, out var inputs)) pending[session] = inputs = [];
+            inputs[CallKey(row.Seq)] = new(task.Id, change.Re, task.Plain || task.Part || change.Re is not null);
+        }
+        else if (change.Kind == Retrying && pending.TryGetValue(session, out var prior)
+            && prior.Remove(CallKey(change.Re!.Value), out var input))
+            prior[CallKey(row.Seq)] = input;
+    }
+
+    public bool WaitingOnTeam(BoardItem task) => !task.WaitingFor.IsEmpty ||
+        task.Holder is { } holder && pending.ContainsKey(holder);
+
+    internal bool Unread(string holder) => pending.TryGetValue(holder, out var inputs) && inputs.Values.Any(i => i.Required);
+
+    BoardItem? Receive(SessionFact fact, Dictionary<string, Input> inputs)
+    {
+        if (fact is SessionFact.Entered { Entry: { Kind: Entry.Message, OperationId: { } key } message }
+            && message.From == Runtime.Protocol.RuntimeProtocol.ServicePrefix + Member.Name && inputs.TryGetValue(key, out var offer))
+            inputs[key] = offer with { Entry = message.N };
+        int? received = fact switch
+        {
+            SessionFact.TurnStarted turn => turn.Input,
+            SessionFact.Taken live => live.Entry,
+            _ => null,
+        };
+        if (received is null) return null;
+        foreach (var (sent, input) in inputs)
+        {
+            if (input.Entry != received) continue;
+            inputs.Remove(sent);
+            var task = this[input.Task];
+            if (input.Batch == task.Handed) items[task.Id] = task = task with { Handed = 0 };
+            if (inputs.Count == 0) pending.Remove(fact.Session);
+            return task;
+        }
+        return null;
+    }
+
     // A helper can outlive its parent. Keep its root until its own close, including
     // helpers started before the writer's claim made it onto the board.
     readonly Dictionary<string, string> helpers = [];
@@ -196,6 +245,7 @@ public sealed partial class Board
         if (fact is SessionFact.Entered { Entry: { Kind: Entry.Message, From: Runtime.Protocol.RuntimeProtocol.Person } said })
             return Holding(fact.Session) is { } held
                 ? Update(held with { Notes = held.Notes.Insert(0, new(said.From, said.Text, Seat: said.Seat) { Session = fact.Session }) }, version) : null;
+        if (pending.TryGetValue(fact.Session, out var inputs) && Receive(fact, inputs) is { } delivered) return delivered;
         if (fact is SessionFact.Requested { Parent: { } parent })
             helpers.Add(fact.Session, RootOf(parent.Session));
         if (fact is not SessionFact.Closed || !helpers.Remove(fact.Session, out var root) || helpers.ContainsValue(root))
@@ -319,12 +369,6 @@ public sealed partial class Board
                 Materials = materials,
             };
         }
-        if (change.Kind == Waiting)
-        {
-            var waits = Read<ImmutableList<string>>();
-            var parts = waits.Any(child => Find(child) is { Part: true } part && part.Parent == id);
-            return task with { Status = "waiting", WaitingFor = waits, Handed = parts ? version : 0 };
-        }
         return change.Kind switch
         {
             // Staffing ends any earlier holder's tenure: a writer lost to a restart is not a holder a stop could reach.
@@ -335,6 +379,7 @@ public sealed partial class Board
                 Delivery = task.Delivery == "fix" ? "fix" : null },
             Claimed => task with { Holder = change.Body, LastSession = change.Body, Status = "working", RetryReason = null,
                 Fix = task.Fix is { Submitted: null } attempt ? attempt with { Session = change.Body } : task.Fix },
+            Waiting => task with { Status = "waiting", WaitingFor = Read<ImmutableList<string>>() },
             Woken => task with { Status = task.Holder is null ? "ready" : "working", WaitingFor = [] },
             Changed => task with { Status = change.Body, WaitingFor = [] },
             // What a writer handed back: plain work's result, or a part's summary of the change it submitted, which a landing
@@ -428,7 +473,10 @@ public sealed partial class Board
             targets.Clear();
         }
         if (prior?.Holder is { } holder && next.Holder is null)
+        {
+            pending.Remove(holder);
             next = next with { Settling = helpers.ContainsValue(holder) };
+        }
         return Update(next, version, change.Kind == Opened);
     }
 
@@ -438,7 +486,7 @@ public sealed partial class Board
         // A record question can select just the child.
         if (task.Parent is not { } id || !items.ContainsKey(id)) return task;
         if (opened)
-            items[id] = items[id] with { Children = items[id].Children.Add(task.Id) };
+            items[id] = items[id] with { Children = items[id].Children.Add(task.Id), Handed = task.Part ? version : items[id].Handed };
         // Every ancestor is a selectable subtree. A change below it invalidates
         // an earlier steering preview, even if the list of children is unchanged.
         foreach (var ancestor in Lineage(items[id]))
