@@ -77,6 +77,28 @@ public sealed class WindowReaderTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Another_window_can_replay_a_different_selection_from_the_same_record()
+    {
+        await config.SendAdmittedAsync(new("row@1", "first")).WaitAsync(Patience.Token);
+        await config.SendAdmittedAsync(new("note@1", "second")).WaitAsync(Patience.Token);
+        Assert.Equal(["first"], await Replay(reader, ["row@1"]));
+        await using var again = kernel.Attach(window.Consumer);
+        var next = await WindowAsks.OpenAsync(again, PressSeat.Desktop, FakeClock.Lease, clock).WaitAsync(Patience.Token);
+        Assert.Equal(["first", "second"], await Replay(next, ["row@1", "note@1"]));
+
+        static async Task<string[]> Replay(WindowAsks asks, string[] kinds)
+        {
+            var rows = new List<string>();
+            var caught = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var run = asks.RunAsync(_ => Assert.Fail(), new(kinds, row => rows.Add(row.Message.Message.Subject), _ => caught.SetResult()));
+            await await Task.WhenAny(caught.Task, run).WaitAsync(Patience.Token);
+            await asks.CloseAsync(Task.CompletedTask).WaitAsync(Patience.Token);
+            await run.WaitAsync(Patience.Token);
+            return [.. rows];
+        }
+    }
+
+    [Fact]
     public async Task Serving_other_takes_leaves_the_earlier_watch_row_for_the_follower()
     {
         await window.DeclareAndJoinAsync("feed", ["row@1"], fromStart: false, until: Patience.Token);
