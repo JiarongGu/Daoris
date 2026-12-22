@@ -7,6 +7,8 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- Roles can use a driver without a sign-in or an account directory. The editor shows the driver's models and launch variables.
+  File evidence keeps the spelling from the system that ran the action. Program starts use that system's environment rules.
 - Starter roles use the configured choices and ready accounts. A reader can use a different provider from the writer.
   Changing provider in the editor clears the previous provider's account, model and effort.
 - The host builds independently of the installed drivers. Start the console from `src/Daoris.Drivers`.

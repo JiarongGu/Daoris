@@ -16,23 +16,22 @@ namespace Daoris.Host;
 
 /// <summary>One seat's services over one home. The same clock times the kernel, platform
 /// service, configuration, permission cards and runtime.</summary>
-public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, ILoad load, IReadOnlyList<IDriver> drivers,
+public sealed class HostRuntime(Home home, IReadOnlyList<IDriver> drivers,
     Policy policy, TakeLeases leases, TimeProvider clock, TimeSpan retry)
 {
-    public static HostRuntime Create(Home home, IReadOnlyList<IDriver> drivers, TimeProvider clock) =>
-        Create(home, home.Platform.Files, home.Platform.Processes, home.Platform.Load, drivers, clock);
-
-    public static HostRuntime Create(Home home, IFiles files, IProcesses programs, ILoad load, IReadOnlyList<IDriver> drivers, TimeProvider clock)
+    public static HostRuntime Create(Home home, IReadOnlyList<IDriver> drivers, TimeProvider clock)
     {
         var lease = TimeSpan.FromSeconds(30);
-        return new(home, files, programs, load, drivers,
+        return new(home, drivers,
             new(TimeSpan.FromSeconds(5)), new(lease, lease, lease), clock, TimeSpan.FromMilliseconds(100));
     }
 
+    internal IPaths Paths => home.Platform.Paths;
     internal Func<string, IStore> OpenStore { get; init; } = path => new SqliteStore(path);
     internal Func<RecordWatch, RecordWatch>? Watch { get; init; }
     // The repository's and the person's declared programs find the person's profile as the host does.
-    internal Daoris.Hal.Protocol.ProgramEnvironment Handed { get; init; } = new(home.Platform.ProgramEnvironment);
+    internal Daoris.Hal.Protocol.ProgramEnvironment Handed { get; init; } =
+        new(home.Platform.ProgramEnvironment, home.Platform.Processes.VariableNames);
     public long CopyBudgetBytes { get; init; } = 10L << 30;
 
     /// <summary>Publish a fresh stream for each replay. A restart is reported with its
@@ -47,8 +46,10 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
     async Task<bool> RunOnceAsync(SeatOperations operations, Action<HostWindow> opened,
         Action<RuntimeService.RestartRequired> report, CancellationToken quit)
     {
-        var folders = home.Platform.Paths.FolderComparer;
-        using var store = OpenStore(Path.Combine(home.Folder, "record.db"));
+        var system = home.Platform;
+        var folders = Paths.FolderComparer;
+        var variables = StringComparer.FromComparison(system.Processes.VariableNames);
+        using var store = OpenStore(home.File("record.db"));
         await using var kernel = Microkernel.Open(store, clock, Wiring.Core.Charter, retry, leases.Direct);
         var members = Wiring.Core.Attach(kernel);
         using var closing = CancellationTokenSource.CreateLinkedTokenSource(quit);
@@ -82,14 +83,14 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
         async Task<RuntimeService> StartAsync()
         {
             quit.ThrowIfCancellationRequested();
-            using var claim = await RuntimeService.ClaimAsync(members[RuntimeService.Member.Name], home.Path.Text, Attach, drivers, policy, leases, clock, quit).ConfigureAwait(false);
+            using var claim = await RuntimeService.ClaimAsync(members[RuntimeService.Member.Name], home.Path.Text, Attach, drivers, policy, leases, clock, quit, variables).ConfigureAwait(false);
             var until = claim.Starting;
             accounts = claim.ConnectAccounts(views.Accounts, closing.Token);
             // Each open owns cancellation and cleanup through its last commit.
             // Hal's independent act limit bounds concurrent file and process calls.
-            var platform = await HalService.OpenAsync(members[HalService.Member.Name], files, programs, load, 4, leases.Runtime, clock, until).ConfigureAwait(false);
+            var platform = await HalService.OpenAsync(members[HalService.Member.Name], system.Files, system.Processes, system.Load, 4, leases.Runtime, clock, until).ConfigureAwait(false);
             readers.Add(HalService.Member.Name, platform.RunAsync());
-            var configuration = await ConfigurationService.OpenAsync(members[ConfigurationService.Member.Name], Wiring.Core, home.Path.Text, leases.Queue, clock, until, claim.CheckLaunch, accounts, folders)
+            var configuration = await ConfigurationService.OpenAsync(members[ConfigurationService.Member.Name], Wiring.Core, home.Path.Text, leases.Queue, clock, until, claim.CheckLaunch, accounts, folders, variables)
                 .ConfigureAwait(false);
             readers.Add(ConfigurationService.Member.Name, configuration.RunAsync());
             var records = await TaskHistory.OpenAsync(members[RecordService.Member.Name], store, leases.Runtime, clock, until).ConfigureAwait(false);
@@ -104,7 +105,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
                 operations, store, until, accounts, home.Path.Text, Handed).ConfigureAwait(false);
             stream.Admission = admission;
             readers.Add(WindowAsks.Member.Name, stream.ReadAsync(recovered.Task, Watch?.Invoke(views.Watch)));
-            return await claim.OpenAsync(folder => FilePath.Parse(folder).Text, folders, OpenBlobs).ConfigureAwait(false);
+            return await claim.OpenAsync(Paths.Folder, folders, Paths.ReportedFile, OpenBlobs).ConfigureAwait(false);
         }
 
         // Recovery can settle a helper's large result before the first live turn.

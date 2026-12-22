@@ -5,6 +5,8 @@ the per-task record. Entries preserve their original wording so the archive stay
 
 Rows finished before the rebuild (D4) are in the reference area's copy of this file (`local/reference/docs/task-archive.md`).
 
+- **A third driver at work (2026-12-22).** [Three providers](rebuild/73-ports.md) share a reading task in the host test.
+  The driver declares its account needs. Hal supplies the naming rules for file evidence and program starts.
 - **The driver boundary (2026-12-22).** [One host](rebuild/72-drivers.md) serves different driver sets and both entry points. Registration uses the platform's folder comparison.
 - **A question for the desk (2026-12-22).** [The bilingual notice](rebuild/71-relay.md) follows a lookup through three projects and checks the answer at its source.
 - **Shared lifetimes (2026-12-22).** [The same task through a restart](rebuild/70-scale.md) exercises both a plain room and a checkout. The window schedules silence and account refreshes together.

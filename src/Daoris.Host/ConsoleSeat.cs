@@ -31,7 +31,9 @@ public sealed class ConsoleSeat
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(quit);
         try
         {
-            var running = seat.feed.RunAsync(create(), Daoris.Configuration.PressSeat.Console, stop.Token);
+            var host = create();
+            seat.paths = host.Paths;
+            var running = seat.feed.RunAsync(host, Daoris.Configuration.PressSeat.Console, stop.Token);
             try
             {
                 // A failed host (including a busy home) cannot wait for a terminal keystroke.
@@ -58,6 +60,7 @@ public sealed class ConsoleSeat
 
     readonly TextWriter output;
     readonly WindowFeed feed;
+    IPaths paths = null!;
     readonly Channel<object> events = Channel.CreateUnbounded<object>();
     ConsoleLayout current = new(new());
     OpenRequest place = new("workspace");
@@ -145,7 +148,7 @@ public sealed class ConsoleSeat
                     string? path = null;
                     if (press is { Row: "home", Verb: "folder" })
                     {
-                        try { path = FilePath.Parse((press.Field("path") ?? "").Replace('\\', '/')).Text; }
+                        try { path = paths.Folder(press.Field("path") ?? ""); }
                         catch (ArgumentException) { return new(json, name, PressReply.Denied("console.path"), key, layout); }
                     }
                     var call = feed.PressAsync(press, () => Task.FromResult(path));

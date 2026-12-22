@@ -411,8 +411,8 @@ driver only when Codex becomes its second user.
 
 1. Landed this note and the shared contract corrections for parallel acts, turn identity and
    refusal after launch.
-2. Extend the [driver contract](41-runtime.md#the-driver-interface) with the effective Windows
-   sandbox level on `Ready` and a card capability saying whether a refusal reason reaches
+2. The driver keeps the effective Windows sandbox level in its mark. The capture probe reads it
+   there ([note 73](73-ports.md)). A [card capability](41-runtime.md#the-driver-interface) says whether a refusal reason reaches
    the agent. In [DriverContract.Acts](../../tests/Daoris.Runtime.Tests/DriverContract.cs#L133)
    check the reason only when the card promises delivery. Build the codec and launch from
    schema rows for opening, text, usage, turn ends, limits, malformed input and death.

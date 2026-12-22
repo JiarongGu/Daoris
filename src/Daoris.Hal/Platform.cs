@@ -9,6 +9,8 @@ public interface IPlatform
     ILoad Load { get; }
     IReadOnlyDictionary<string, string> ProgramEnvironment { get; }
 
+    /// <summary>The supplied home, or this system's home for the current person.</summary>
+    FilePath ResolveHome(string? folder);
     string FolderKey(FilePath folder);
     IDisposable Hold(FilePath file);
 }

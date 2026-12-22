@@ -280,7 +280,7 @@ export interface ModelChoice {
   unavailable?: string;
 }
 
-export type AccountPhase = "unchecked" | "signedOut" | "signingIn" | "signedIn" | "expired" | "limited";
+export type AccountPhase = "unchecked" | "signedOut" | "signingIn" | "signedIn" | "expired" | "limited" | "noSignIn";
 
 export interface CopyReturn {
   atRisk: string[];
@@ -561,9 +561,12 @@ export interface SessionNavigation {
 export interface ProviderView {
   accounts: AccountView[];
   homeVariable?: string;
+  ignoreCase: boolean;
+  problem?: Words;
   provider: string;
   reported: ReportedAccount[];
   sharedResets: SharedReset[];
+  variables: string[];
 }
 
 export interface PendingInput {

@@ -30,7 +30,7 @@ public sealed class AccountReadings
     public AccountPhase PhaseAt(AccountPhase phase, DateTimeOffset now)
     {
         bool Active(DateTimeOffset? reset) => reset is null || reset > now;
-        return phase is AccountPhase.SignedIn or AccountPhase.Unchecked &&
+        return phase is AccountPhase.SignedIn or AccountPhase.Unchecked or AccountPhase.NoSignIn &&
             (limitedSince.HasValue && Active(Limit?.Resets) || Windows.Any(w => w.Quota.Blocks && Active(w.Quota.Resets)))
             ? AccountPhase.Limited : phase;
     }

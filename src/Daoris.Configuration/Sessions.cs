@@ -179,6 +179,7 @@ sealed record Session(string Role, Place Place, Attrs Attrs, Given Given, Accoun
 sealed class Sessions(Handle handle, TimeSpan lease)
 {
     readonly Dictionary<Key, Session> live = [];
+    public StringComparer Variables { get; init; } = StringComparer.Ordinal;
 
     // Only sessions left on older profiles can still hold a grant absent from the listing.
     public SwitchFailure[] Failures => [.. live.Where(p => p.Value.SwitchError is not null)
@@ -230,7 +231,7 @@ sealed class Sessions(Handle handle, TimeSpan lease)
             if (!live.TryGetValue(key, out session!))
             {
                 var profile = Profile.Resolve(settings, place, role, ConfigurationService.RequestedCast(m), except,
-                    Text(m, "selection") == "automatic", load);
+                    Text(m, "selection") == "automatic", load, Variables);
                 session = await OpenAsync(key, m, role, place, profile, revision, reuse).ConfigureAwait(false);
             }
             else if (reuse is not null && Text(m, "kind") != "helper") live.Remove((key.Session, key.Attempt - 1));
@@ -277,7 +278,7 @@ sealed class Sessions(Handle handle, TimeSpan lease)
             {
                 var was = live[key];
                 if (was.Given.Revision == revision) { was.SwitchError = null; continue; }
-                var profile = Profile.Reload(settings, was);
+                var profile = Profile.Reload(settings, was, Variables);
                 var given = Plans.ForRun(was.Consumer, profile, revision);
                 var attrs = given.Delegating(was.Attrs.With("profile", given.ProfileHash).With("revision", revision));
                 var next = was.WithRules(profile) with { Attrs = attrs, Given = given };

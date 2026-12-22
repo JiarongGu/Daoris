@@ -213,8 +213,8 @@ end, the service waits for the acts in flight, then ends all it holds (sections 
     as every path, is parsed to its printed form. Done: `{tree, pid}`, and beside the reply the program's streams
     (`ProgramStreams`).
   - `proc.stop@1` asks a program to stop, `proc.kill@1` ends it: `tree`. A tree that ended is forgotten: `NotFound`.
-  - `proc.environment@1`: the platform's required environment in the body, which the caller copies into its starts: the
-    service adds nothing to a start's environment.
+  - `proc.environment@1`: the platform's required variables and the comparison for their names in the body.
+    Callers [assemble the environment](73-ports.md) before a start. The service adds nothing.
   - A start the platform refuses answers its kind (`NotRunnable`, `NoWorkingFolder`, `Unrepresentable`, `GroupEnded`,
     `AtCap`, `System`), which the protocol's faults hold after the files' seven and before the kernel's words, the client
     reading each by its name; `AtCap` is sent again by its caller as a timer, as `Busy` is. Other acts that

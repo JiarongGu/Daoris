@@ -172,7 +172,6 @@ sealed class SessionRows
                 EntryRow(e.Entry, evidence with { OfferedTo = e.Turn });
                 break;
             case F.ActIntended intent:
-                if (intent.Files is { } files) intent = intent with { Files = [.. files.Select(f => f.RelativeTo(session.Folder))] };
                 Put(Act(intent.Act) with { State = new("status.pending"), Evidence = evidence with { Intent = intent, IntentSeq = seq } });
                 break;
             case F.ActEnded outcome:

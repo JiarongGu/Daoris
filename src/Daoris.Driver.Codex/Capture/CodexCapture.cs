@@ -36,7 +36,7 @@ sealed class Scenario(int number, string folder, string model, TimeSpan hold, IF
     protected override IDriver Driver => new CodexDriver([], TimeProvider.System);
     protected override string[] Targets => Step.Files;
     protected override IEnumerable<ProbeStep> Steps() => Number == 1
-        ? Step.Cold.Select(s => s.ForSandbox(Opening?.WindowsSandbox)) : Step.Warm;
+        ? Step.Cold.Select(s => s.ForSandbox(Launch.SandboxOf(Opening))) : Step.Warm;
 
     // The raw opening reply survives cancellation, failure and a refused resume.
     public FilePath? Rollout()

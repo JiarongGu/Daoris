@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using System.Text;
 using Daoris.Doctrine;
 using Daoris.Hal;
@@ -39,12 +38,14 @@ abstract class Provider(string name, Findings findings)
 
 static class Capture
 {
-    public static async Task<CaptureSet> Run(Provider provider, string root, string account, string model, IFiles files,
-        IProcesses processes, Func<IEnumerable<string>, IOpenWatch> watch, CancellationToken ct, TimeSpan? hold = null,
+    public static async Task<CaptureSet> Run(Provider provider, string root, string account, string model, IPlatform platform,
+        Func<IEnumerable<string>, IOpenWatch> watch, CancellationToken ct, TimeSpan? hold = null,
         TimeProvider? clock = null)
     {
-        var home = Path.TrimEndingDirectorySeparator(Path.GetFullPath(account)).Replace('\\', '/');
-        var repo = FilePath.Parse(Path.GetFullPath(root).Replace('\\', '/'));
+        var files = platform.Files;
+        var paths = platform.Paths;
+        var home = paths.FromSystem(Path.GetFullPath(account)).Text;
+        var repo = paths.FromSystem(Path.GetFullPath(root));
         var scratch = repo / "_fixtures" / ("capture-" + Guid.NewGuid().ToString("N"));
         var work = scratch / "work";
         Func<string, bool> scan;
@@ -55,10 +56,7 @@ static class Capture
         }
         var scrub = provider.Scrubber(work.Text, home, scan);
         scrub.Identifier(model, "model");
-        var env = ImmutableSortedDictionary.CreateBuilder<string, string>();
-        foreach (var key in new[] { "PATH", "PATHEXT", "COMSPEC", "ProgramFiles" })
-            if (Environment.GetEnvironmentVariable(key) is { } value) env[key] = value;
-        foreach (var key in new[] { "HOME", "USERPROFILE", "TEMP", "TMP" }) env[key] = scratch.Text;
+        var env = CapturePlatform.EnvironmentFor(scratch);
         var findings = provider.Findings;
         var tapes = new List<Recording>();
         string? mark = null;
@@ -69,7 +67,7 @@ static class Capture
             await using var monitor = provider.Prepare(home, scratch.Text, work.Text, env, watch);
             for (var number = 1; number <= 2; number++)
             {
-                await using var machine = new Machine(files, processes);
+                await using var machine = new Machine(files, platform.Processes, paths);
                 var run = provider.Scenario(number, home, work.Text, model, hold ?? TimeSpan.FromMilliseconds(400), files);
                 try { await run.Play(machine, mark, env.ToImmutable(), ct, clock); }
                 catch (MarkRefusedException)

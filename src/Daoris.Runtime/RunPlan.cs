@@ -1,4 +1,5 @@
 using Daoris.Configuration;
+using Daoris.Hal.Protocol;
 
 namespace Daoris.Runtime;
 
@@ -150,8 +151,7 @@ public sealed partial class RuntimeService
     LaunchCheck? CheckLaunch(Given given)
     {
         if (Describe(given.Cast) is not { } card) return null;
-        bool Missing(string name) => string.IsNullOrWhiteSpace(given.Env.LastOrDefault(
-            pair => name.Equals(pair.Key, StringComparison.OrdinalIgnoreCase)).Value);
+        bool Missing(string name) => string.IsNullOrWhiteSpace(ProgramEnvironment.Binding(given.Env, name, variables)?.Value);
         return new(card.Supports(given.Harness), card.Resolve(given.Cast.Model) is not null,
             [.. card.LaunchVariables.Where(Missing)]);
     }
@@ -191,7 +191,7 @@ public sealed partial class RuntimeService
     {
         var place = life.Place;
         life.Open(seed, driver, card,
-            send => new RunMachine(life.Agent!, exits, life.Token, writes, send, name => EndLaunchAsync(name, life.Token, place: place), place));
+            send => new RunMachine(life.Agent!, exits, life.Token, writes, send, name => EndLaunchAsync(name, life.Token, place: place), table.Writers.KeyComparer, canonicalFolder, place));
         if (seed.Opened.Summary is not null)
             life.Current!.Bound(new Life.SummaryDue(), policy.SummaryTimeout, clock);
     }

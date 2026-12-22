@@ -239,7 +239,7 @@ public sealed partial class Codec
             case "mcpServerStatus/list" when state.Stage == Stage.Mcp:
                 if (result.GetProperty("data").GetArrayLength() != 0 || result.Has("nextCursor")) throw new Broken("unexpected MCP registration");
                 return new(state with { Stage = Stage.Ready, AwaitingLimits = true },
-                    [new Ready(launch.Mark(state.Thread!, state.Sandbox), state.Tree, WindowsSandbox: state.Sandbox)],
+                    [new Ready(launch.Mark(state.Thread!, state.Sandbox), state.Tree)],
                     [Call("account/rateLimits/read", null)]);
             case "account/rateLimits/read" when state.AwaitingLimits:
                 state = state with { AwaitingLimits = false };

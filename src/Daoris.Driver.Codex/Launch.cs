@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Security.Cryptography;
 using System.Text.Json;
+using Daoris.Hal.Protocol;
 using Daoris.Runtime;
 
 namespace Daoris.Driver.Codex;
@@ -19,27 +20,33 @@ public sealed record Launch(string Program, ImmutableArray<string> Arguments, st
     public const string AccountHome = "CODEX_HOME";
     internal JsonElement Approvals => Start.ReadOnly ? JsonSerializer.SerializeToElement("never") : Policy;
 
-    public static Launch For(RunStart start, IReadOnlyDictionary<string, string> required)
+    public static Launch For(RunStart start, ProgramEnvironment required)
     {
-        var env = ImmutableDictionary.CreateBuilder<string, string>(StringComparer.OrdinalIgnoreCase);
-        env.AddRange(required);
-        env.Remove(AccountHome);
-        foreach (var pair in start.Env) env[pair.Key] = pair.Value;
-        ArgumentException.ThrowIfNullOrWhiteSpace(env.GetValueOrDefault(AccountHome));
+        // The home is the cast's, never one the system's environment carries.
+        ArgumentException.ThrowIfNullOrWhiteSpace(ProgramEnvironment.Binding(start.Env, AccountHome, required.Comparer)?.Value);
+        var env = required.Start(start.Env).ToImmutableDictionary(required.Comparer);
         ArgumentException.ThrowIfNullOrWhiteSpace(start.Cast.Model);
         string[] settings = ["project_doc_max_bytes=0", "history.persistence=\"none\"", "hooks.PermissionRequest=[]",
             "hooks.PreToolUse=[]", "tools.experimental_request_user_input.enabled=false", .. Disabled.Select(f => $"features.{f}=false")];
         var launch = new Launch("codex", ["app-server", "--strict-config", .. settings.SelectMany(s => new[] { "-c", s })],
-            start.Folder, env.ToImmutable(), start);
+            start.Folder, env, start);
         if (start.Mark is not { } mark) return launch;
         // The effective sandbox is known only after config/read. Reject a different offer before starting a tree.
+        var (thread, sandbox) = ReadMark(mark);
+        if (mark != launch.Mark(thread, sandbox)) throw new MarkRefusedException();
+        return launch with { ResumeThread = thread, ExpectedSandbox = sandbox };
+    }
+
+    // The capture probe reads the same evidence that a resume checks.
+    public static string? SandboxOf(Report.Ready? opening) =>
+        opening?.Mark is { } mark && ReadMark(mark).Sandbox is { Length: > 0 } level ? level : null;
+
+    static (string Thread, string Sandbox) ReadMark(string mark)
+    {
         var last = mark.LastIndexOf(':');
         var split = last > 0 ? mark.LastIndexOf(':', last - 1) : -1;
         if (split <= 0 || string.IsNullOrWhiteSpace(mark[..split])) throw new MarkRefusedException();
-        var thread = mark[..split];
-        var sandbox = mark[(split + 1)..last];
-        if (mark != launch.Mark(thread, sandbox)) throw new MarkRefusedException();
-        return launch with { ResumeThread = thread, ExpectedSandbox = sandbox };
+        return (mark[..split], mark[(split + 1)..last]);
     }
 
     internal string? ResumeThread { get; private init; }

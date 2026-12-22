@@ -606,6 +606,7 @@
   "accounts.noDriver": "No account driver is installed for this provider.",
   "accounts.noHome": "Set an account home before signing in.",
   "accounts.unchecked": "Not checked",
+  "accounts.noSignIn": "No sign-in needed",
   "accounts.signedOut": "Signed out",
   "accounts.signingIn": "Signing in",
   "accounts.signedIn": "Signed in",

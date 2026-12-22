@@ -4,7 +4,7 @@ namespace Daoris.Runtime;
 /// The machine settles acts and gives entries their next numbers.</summary>
 static class RunReports
 {
-    public static Input? Read(Session s, Life.FromRun sent, DateTimeOffset now)
+    public static Input? Read(Session s, Life.FromRun sent, DateTimeOffset now, Func<string, string, string> reportedFile)
     {
         var opening = sent.From.Opened;
         if (!s.Resident && opening.Summary is { } pressure && sent.What is not Report.Ready)
@@ -35,7 +35,8 @@ static class RunReports
             Report.SayTaken taken => new SessionFact.Taken(s.Id, taken.Entry),
             Report.SayNotTaken missed => new SessionFact.Deferred(s.Id, missed.Entry),
             Report.ActProposed act => new SessionFact.ActIntended(s.Id, act.Act, act.Class, act.Door, act.Input,
-                sent.From.Card.Caught(act.Class) == Catch.Decided ? Catch.Decided : Catch.Seen) { Files = act.Files },
+                sent.From.Card.Caught(act.Class) == Catch.Decided ? Catch.Decided : Catch.Seen)
+                { Files = act.Files?.Select(f => f with { Path = reportedFile(s.Folder, f.Path) }).ToArray() },
             Report.Progress p => new SessionFact.Reported(s.Id, run, p.Turn, p.Steps, p.Patch),
             Report.Usage usage => new SessionFact.Used(s.Id, run, usage.Turn, usage),
             Report.Quota quota => new SessionFact.AccountUsed(s.Id, run, opening.Cast.Account, quota),

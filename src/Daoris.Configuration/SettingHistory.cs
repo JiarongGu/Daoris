@@ -176,14 +176,14 @@ sealed class SettingHistory(ScopeChoice selected, Dictionary<string, JsonElement
     }
 
     public static IReadOnlyList<ResolvedSetting> Read(ScopeChoice selected, Dictionary<string, JsonElement> sources,
-        List<SettingsFile> chain, Place place, string? extraRole, Action<string?, Profile> include)
+        List<SettingsFile> chain, Place place, string? extraRole, Action<string?, Profile> include, StringComparer? variables = null)
     {
         var defaults = new SettingHistory(selected, sources, null);
         var rows = new List<ResolvedSetting>();
         if (defaults.Personal) rows.AddRange(defaults.General());
         void Include(SettingHistory history, string? role)
         {
-            var profile = Profile.Inspect(chain, place, role, history);
+            var profile = Profile.Inspect(chain, place, role, history, variables);
             include(role, profile);
             rows.AddRange(history.Block(profile));
         }

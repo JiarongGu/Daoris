@@ -70,9 +70,9 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   second) in a whole write's rename, a folder move and a delete without a supplied identity. Ten waits double from 1 ms to 512 ms.
   A whole write or delete can be cancelled during the wait,
   then a sharing hold is told `Busy` and a denial `Denied`.
-- **Folders** (`Folders`): config, state, cache, logs and run, where each system expects an application's files, or all
-  under one home (`DAORIS_HOME`). On Windows config is in the roaming application data and the rest in the local one,
-  each in a folder of its own.
+- **Home.** The [platform](../../src/Daoris.Hal/Platform.cs) resolves one home before the lock.
+  Windows uses the supplied folder or `DAORIS_HOME`, defaulting to `Daoris-Rebuild` in local application data.
+  Settings, the record and the desktop's state all live there ([note 73](73-ports.md)).
 - **Processes** (`IProcesses`, `StartSpec`, `StartResult`, `ITree`, `Exit`): a program and all it starts is a tree in a
   kill-on-close job named at its creation, held by Daoris alone, and dies with its root or with Daoris. A group
   (`IGroup`, `Group`) is programs that share a fate: it stands on a place the system gives it (`IGroupPlace`), inside
@@ -216,9 +216,8 @@ Known limits of the files, from slice 1's reviews, each with no path in the desi
 - A folder moved between two drive letters of one volume (`subst`) is refused, as .NET compares the roots first.
 - A path deleted, emptied by another and made again within a delete's second of patience is taken as the same entry.
 - On Linux and macOS a name may hold `\`, which the value carries; their `IPaths` brings its own spelling when it comes.
-  A relative path in a system's spelling (a tool's output, say) is split by the layer that reads it: `IPaths` reads
-  absolute paths only. There the dead
-  temp sweep cannot tell a live writer by share modes, so it brings a lock or the writer's id in the temp's name, and a
+  `IPaths.ReportedFile` uses the system's separators for a relative tool path and its folder comparison for an
+  absolute one. `FromSystem` takes absolute paths only. On those systems the dead temp sweep cannot tell a live writer by share modes, so it brings a lock or the writer's id in the temp's name, and a
   whole write flushes the folder after its rename, best-effort, as atomicwrites and Orca do.
 - A device name such as `nul` passes as a path (`ToSystem` does not look for one).
 - A folder move raced into a file between the look and the move may copy across a mount under one drive's root, not

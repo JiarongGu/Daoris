@@ -56,7 +56,7 @@ public sealed class SessionOutputs
                 if (before?.Open.GetValueOrDefault(end.Act)?.Intent is { Files: { } files } intent)
                     for (var i = files.Count - 1; i >= 0; i--)
                         Add(new(seq, end.Act.Turn, at, intent.Class == ActClass.Read ? "read" : "output",
-                            Path: files[i].RelativeTo(after.Folder).Path, Line: files[i].Line), files.Count - i);
+                            Path: files[i].Path, Line: files[i].Line), files.Count - i);
                 break;
             case SessionFact.Closed { Result: { } words }:
                 Add(new(seq, after.Turn, at, "handBack", words));

@@ -17,10 +17,8 @@ public sealed partial class DeliveryService
         Task<Requirement> Interrupted(Requirement r) => launch is null ? ResultAsync(job, r) : Task.FromResult(r);
         Task Retry(string operation, string reason, CancellationToken until) => RecordAsync(job, Retrying, operation, reason, until);
         Task OpeningGroup(string group, CancellationToken until) => RecordAsync(job, Opening, group, launch is null ? check.Key : null, until);
-        var inherited = await programs.EnvironmentAsync(ct, Retry);
-        var env = new Dictionary<string, string>(inherited.Where(e => !e.Key.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)),
-            StringComparer.OrdinalIgnoreCase);
-        handed?.Over(env);
+        // A check or landing in a copy reads no Git variable it did not set, as Copies' own Git does not.
+        var env = (await programs.EnvironmentAsync(ct, Retry)).Except("GIT_").Start(handed?.Variables);
         if (landLock is not null) env["DAORIS_LAND_LOCK"] = landLock;
         else env.Remove("DAORIS_LAND_LOCK");
         var demand = new Demand(Demand.ProgramKind, check.Name, job.Source.Repository, job.Source.Session, Span: TimeSpan.FromMinutes(check.Minutes));

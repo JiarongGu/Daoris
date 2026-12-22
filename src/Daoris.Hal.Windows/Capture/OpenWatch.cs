@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Microsoft.Win32.SafeHandles;
@@ -11,6 +12,15 @@ static class CapturePlatform
 {
     public static bool Available => OperatingSystem.IsWindows();
     public static IPlatform Open() => new WindowsPlatform();
+    public static ImmutableSortedDictionary<string, string>.Builder EnvironmentFor(FilePath scratch)
+    {
+        var env = ImmutableSortedDictionary.CreateBuilder<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var key in new[] { "PATH", "PATHEXT", "COMSPEC", "ProgramFiles" })
+            if (Environment.GetEnvironmentVariable(key) is { } value) env[key] = value;
+        foreach (var key in new[] { "HOME", "USERPROFILE", "TEMP", "TMP" }) env[key] = scratch.Text;
+        return env;
+    }
+
     public static IOpenWatch Watch(IEnumerable<string> paths) => new OpenWatch(paths);
 }
 

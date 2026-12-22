@@ -21,7 +21,7 @@ with [measured admission](50-admission.md), a five-second
 ending bound, thirty-second service leases (ten minutes for Copies, Map, Delivery and Plugins and twenty for Work) and a 100 ms retry. The [answer time](39-configuration.md#asks-and-always)
 defaults to five minutes.
 
-1. [Resolve the home](../../src/Daoris.Host/Home.cs) from `DAORIS_HOME`, defaulting to
+1. [The Windows platform](../../src/Daoris.Hal.Windows/WindowsPlatform.cs) resolves the home from `DAORIS_HOME`, defaulting to
    `Daoris-Rebuild` under local application data. It determines activation, webview storage
    and window state. A second desktop launch activates the first window. A console and
    a desktop or two consoles contend for the same home lock. Following

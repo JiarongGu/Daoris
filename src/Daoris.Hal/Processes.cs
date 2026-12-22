@@ -76,6 +76,10 @@ public interface IProcesses
     /// <summary>What the system needs in a program's environment; never added to a start.</summary>
     IReadOnlyDictionary<string, string> RequiredEnvironment { get; }
 
+    /// <summary>How the system tells two variables of an environment apart: Windows takes `Path` and `PATH` for one, a case-sensitive
+    /// system for two. The environment's own rule, never assumed to be the file names' (<see cref="IPaths.FolderComparer"/>).</summary>
+    StringComparison VariableNames { get; }
+
     /// <summary>A group in this place: what starts in it, and in its own groups, shares its fate.</summary>
     IGroup OpenGroup();
 }

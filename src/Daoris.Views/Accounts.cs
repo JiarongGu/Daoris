@@ -12,7 +12,7 @@ public sealed record ReportedAccount(string? Name, IReadOnlyList<UsageWindow> Us
 public sealed record ResetAccount(string? Name, IReadOnlyList<string?> Windows, bool Turn);
 public sealed record SharedReset(DateTimeOffset At, IReadOnlyList<ResetAccount> Accounts);
 public sealed record ProviderView(string Provider, string? HomeVariable, IReadOnlyList<AccountView> Accounts,
-    IReadOnlyList<ReportedAccount> Reported, IReadOnlyList<SharedReset> SharedResets);
+    IReadOnlyList<ReportedAccount> Reported, IReadOnlyList<SharedReset> SharedResets, IReadOnlyList<string> Variables, bool IgnoreCase, Words? Problem = null);
 
 /// <summary>Join transient driver reports with the window's ordered account.usage facts.
 /// The same row follows every place, including sessions without their transcript open.</summary>
@@ -25,6 +25,8 @@ sealed class AccountRows(TimeProvider clock, Action<DateTimeOffset?> schedule)
     public Row? Row { get; private set; }
 
     AccountReadings For(AccountScope scope) => facts.TryGetValue(scope, out var found) ? found : facts[scope] = new();
+    // An account with no home is known by its name alone, as its runs record it.
+    static AccountScope Scope(string provider, AccountReading account) => AccountScope.Of(provider, account.Name, account.AccountId);
 
     IEnumerable<SharedReset> Shared(Dictionary<AccountScope, string?> visible)
     {
@@ -68,10 +70,10 @@ sealed class AccountRows(TimeProvider clock, Action<DateTimeOffset?> schedule)
     {
         foreach (var provider in readings)
         foreach (var account in provider.Accounts)
-            if (account.AccountId is { } id && account.Report.Usage is { } quotas && account.ReadAt is { } at &&
+            if (account.Report.Usage is { } quotas && account.ReadAt is { } at &&
                 providers?.FirstOrDefault(p => p.Provider == provider.Provider)?.Accounts.Any(a =>
-                    a.AccountId == id && a.ReadAt == at && a.Report.Usage == quotas) != true)
-                foreach (var quota in quotas) For(new(provider.Provider, null, id)).Record(quota, at);
+                    Scope(provider.Provider, a) == Scope(provider.Provider, account) && a.ReadAt == at && a.Report.Usage == quotas) != true)
+                foreach (var quota in quotas) For(Scope(provider.Provider, account)).Record(quota, at);
         providers = readings;
         Refresh();
     }
@@ -93,8 +95,8 @@ sealed class AccountRows(TimeProvider clock, Action<DateTimeOffset?> schedule)
             AccountView ProjectAccount(AccountReading account)
             {
                 var report = account.Report;
-                var scope = new AccountScope(provider.Provider, null, account.AccountId);
-                var found = scope.Id is null ? null : facts.GetValueOrDefault(scope);
+                var scope = Scope(provider.Provider, account);
+                var found = facts.GetValueOrDefault(scope);
                 if (found is not null) visible.TryAdd(scope, account.Name);
                 var windows = Windows(found);
                 var limit = found?.Limit;
@@ -116,7 +118,8 @@ sealed class AccountRows(TimeProvider clock, Action<DateTimeOffset?> schedule)
                 var report = facts[scope];
                 if (report.Windows.Any() || report.Limit is not null) others.Add(new(name, Windows(report), report.Limit));
             }
-            return new(provider.Provider, provider.HomeVariable, accounts, others, [.. Shared(visible)]);
+            return new(provider.Provider, provider.HomeVariable, accounts, others, [.. Shared(visible)],
+                provider.Variables, provider.IgnoreCase, provider.Problem is { } problem ? new(problem) : null);
         }
         Row = new("accounts", "accounts", (Row?.Version ?? 0) + 1, new("accounts.title"), Row?.Since ?? now, now, new(0))
         {

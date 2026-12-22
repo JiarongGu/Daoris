@@ -61,7 +61,7 @@ sealed class CodexFindings(bool scrubbed = false) : Findings("Codex")
         var reply = open.Reply(frames)!;
         var result = reply.Result!;
         var ready = evidence.Reports.OfType<Ready>().FirstOrDefault();
-        var sandbox = ready?.WindowsSandbox;
+        var sandbox = Launch.SandboxOf(ready);
         CheckPolicy(result, "sandbox", $"run {evidence.Run} thread reply line {reply.Line}");
         foreach (var update in frames.Where(f => !f.Sent && f.Method == "thread/settings/updated"))
             CheckPolicy(update.Params?["threadSettings"] as JsonObject, "sandboxPolicy", $"run {evidence.Run} settings line {update.Line}");

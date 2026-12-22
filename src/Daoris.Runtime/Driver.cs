@@ -103,17 +103,7 @@ public sealed class MarkRefusedException : Exception;
 /// <summary>An act's run, turn and the driver's id within that turn. The driver may reuse the id in another turn.</summary>
 public sealed record ActId(int Run, int Turn, string Id);
 public sealed record PlanStep(string Text, string? Status = null);
-public sealed record FileLocation(string Path, int? Line = null)
-{
-    public FileLocation RelativeTo(string folder)
-    {
-        var prefix = folder.TrimEnd('/') + "/";
-        var path = Path.Replace('\\', '/');
-        if (path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) path = path[prefix.Length..];
-        if (path.StartsWith("./", StringComparison.Ordinal)) path = path[2..];
-        return this with { Path = path };
-    }
-}
+public sealed record FileLocation(string Path, int? Line = null);
 
 /// <summary>The operation paired with its result or cut-off note. Only a result has a known end.</summary>
 public sealed record Call(ActClass Class, string? Door, string Input, ActEnd? End);
@@ -160,8 +150,7 @@ public abstract record Report
     public abstract record ForTurn([property: JsonIgnore] int Turn) : Report;
     public abstract record ForAct(ActId Act) : Report;
 
-    /// <summary>WindowsSandbox is the effective level, absent for providers without one.</summary>
-    public sealed record Ready(string? Mark, string? Tree = null, bool Seeded = false, string? WindowsSandbox = null) : Report;
+    public sealed record Ready(string? Mark, string? Tree = null, bool Seeded = false) : Report;
     /// <summary>Evidence from provider output that the turn input and any deferred seed reached the provider.</summary>
     public sealed record Ran(int Turn, string Provider, string? Account, string? Model, string? Effort) : ForTurn(Turn)
     {

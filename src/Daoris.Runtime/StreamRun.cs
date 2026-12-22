@@ -45,9 +45,10 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
     public sealed record Prepared(string Program, IReadOnlyList<string> Arguments, string Folder,
         IReadOnlyDictionary<string, string> Environment, Func<ProgramStarted, StreamRun> Create);
 
-    /// <summary>Every driver launches over the environment Hal requires. Prepare receives it with the opening token.</summary>
+    /// <summary>Every driver launches over the environment Hal requires, building its own on it (<see cref="ProgramEnvironment.Start"/>) so its
+    /// variables are named as the system names them. Prepare receives it with the opening token.</summary>
     public static async Task<IRun> StartAsync(IMachine machine, TimeProvider clock,
-        Func<IReadOnlyDictionary<string, string>, CancellationToken, Task<Prepared>> prepare, CancellationToken ct)
+        Func<ProgramEnvironment, CancellationToken, Task<Prepared>> prepare, CancellationToken ct)
     {
         var since = clock.GetTimestamp();
         using var deadline = new CancellationTokenSource(OpeningTimeout, clock);

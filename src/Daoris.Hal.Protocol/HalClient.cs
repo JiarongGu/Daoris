@@ -86,10 +86,10 @@ public sealed class HalClient(Handle handle)
     public Task<CallResult> KillAsync(string tree, DateTimeOffset deadline, CancellationToken cancel = default) =>
         Plain(On(HalProtocol.KillTree, HalProtocol.AttrNames.Tree, tree), deadline, null, null, cancel);
 
-    /// <summary>What the platform needs in every program's environment, for the caller to copy into its starts: the service adds nothing the gate did not read.</summary>
-    public Task<CallResult<IReadOnlyDictionary<string, string>>> EnvironmentAsync(DateTimeOffset deadline, CancellationToken cancel = default) =>
-        Call<IReadOnlyDictionary<string, string>>(Act(HalProtocol.Environment, HalProtocol.Machine, []), deadline, null, null, cancel,
-            HalProtocol.FromBody<Dictionary<string, string>>);
+    /// <summary>What the platform needs in every program's environment and how it names variables, for the caller to build its starts over
+    /// (<see cref="ProgramEnvironment.Start"/>): the service adds nothing the gate did not read.</summary>
+    public Task<CallResult<ProgramEnvironment>> EnvironmentAsync(DateTimeOffset deadline, CancellationToken cancel = default) =>
+        Call(Act(HalProtocol.Environment, HalProtocol.Machine, []), deadline, null, null, cancel, HalProtocol.FromBody<ProgramEnvironment>);
 
     /// <summary>A service's own lease on the folder, which need not be there yet: its open is judged and recorded, its uses never; with `write` it writes
     /// whole files and makes folders under it. Done: the lease, the caller's to dispose. Its end is told the consumer `tell` names, or the caller.</summary>

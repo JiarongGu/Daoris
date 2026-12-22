@@ -8,7 +8,8 @@ gives the commit boundaries for each choice and its recovery.
 ## Which account runs
 
 Only `settings/machine.json` declares accounts. Each provider has its own ordered list of names
-and environments. An account has its own home on that machine. Signing in belongs to the provider.
+and environments. The driver declares whether it signs in and whether it keeps a login in a directory.
+An account without a directory is known by provider and account name.
 The runtime holds no credentials.
 
 ```json
@@ -39,7 +40,8 @@ model for the driver to check. Interrupted discovery after sign-in requires a re
 Take the eligible account with the fewest live
 sessions. The provider's configured order breaks ties. Enabled
 defaults to true. Naming an account pins it. No eligible choice gives the reason or “no account ready”.
-With no list and no pin the driver keeps its usual home. Removing the last account leaves an
+With no list and no pin the driver uses its own defaults. [A driver without sign-in](73-ports.md)
+can serve a named account directly. Discovery can also run without an account directory. Removing the last account leaves an
 empty list, so even an automatic cast has no eligible account.
 
 The runtime's [session table](../../src/Daoris.Runtime/SessionTable.cs) folds the resolved
@@ -57,7 +59,7 @@ without a snapshot gets configured order.
 
 The given distinguishes a pin from automatic selection. Configuration stamps `provider` and
 any `account` on the consumer. The kernel treats both as attributes. Account variables
-override ordinary settings by name, ignoring case. For [Claude](42-claude-driver.md) this
+override ordinary settings by the system's variable name comparison. For [Claude](42-claude-driver.md) this
 keeps launch and transcript lookup on the same `CLAUDE_CONFIG_DIR`. Reload and resend keep
 the live attempt's cast, pin status and account environment even if its account disappears.
 A fresh attempt can take edited settings.

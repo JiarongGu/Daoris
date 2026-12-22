@@ -43,7 +43,8 @@ sealed class Programs(Table table, IProcesses processes, ILoad? load, TimeProvid
                 case HalProtocol.Start: return Start(m, seq, asker);
                 case HalProtocol.StopTree: Tree(m).RequestStop(); break;
                 case HalProtocol.KillTree: Tree(m).Kill(); break;
-                case HalProtocol.Environment: return new(null, HalProtocol.ToBody(processes.RequiredEnvironment));
+                case HalProtocol.Environment:
+                    return new(null, HalProtocol.ToBody(new ProgramEnvironment(processes.RequiredEnvironment, processes.VariableNames)));
                 default: throw new UnreachableException($"{m.Kind} passed the service's kinds");
             }
             return new(null, "");

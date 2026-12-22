@@ -14,7 +14,8 @@ public interface IMachine
     /// A failed listing or a missing listed file fails the reading.</summary>
     Task<IReadOnlyList<byte[]>> ReadFilesAsync(string folder, string suffix, CancellationToken ct);
 
-    Task<CallResult<IReadOnlyDictionary<string, string>>> EnvironmentAsync(CancellationToken ct);
+    /// <summary>Hal's required variables and the system's rule for their names, which a launch is built over.</summary>
+    Task<CallResult<ProgramEnvironment>> EnvironmentAsync(CancellationToken ct);
 
     /// <summary>Start in a fresh group registered to this run. Closing bars further starts.</summary>
     Task<CallResult<ProgramStarted>> StartAsync(string program, IReadOnlyList<string> args, string folder,
@@ -71,7 +72,7 @@ sealed class RunExits
 }
 
 sealed class RunMachine(Handle agent, RunExits routes, CancellationToken detached, RecordWrites writes,
-    Action<object> send, Func<string, Task<GroupUsage?>> end, Ticket? place = null) : IMachine
+    Action<object> send, Func<string, Task<GroupUsage?>> end, IEqualityComparer<string> names, Func<string, string> folderName, Ticket? place = null) : IMachine
 {
     readonly HalClient hal = new(agent);
     readonly ConcurrentDictionary<string, RunExits.Exit> exits = new();
@@ -115,16 +116,16 @@ sealed class RunMachine(Handle agent, RunExits routes, CancellationToken detache
     }
 
     public Task<CallResult<FileEntry>> StatAsync(string path, CancellationToken ct) =>
-        writes.RetryAsync(() => hal.StatAsync(path, writes.Deadline, cancel: ct), ct);
+        writes.RetryAsync(() => hal.StatAsync(folderName(path), writes.Deadline, cancel: ct), ct);
 
     public async Task<IReadOnlyList<byte[]>> ReadFilesAsync(string folder, string suffix, CancellationToken ct)
     {
-        var opened = await writes.RetryAsync(() => hal.OpenLeaseAsync(folder, writes.Deadline, cancel: ct), ct).ConfigureAwait(false);
+        var opened = await writes.RetryAsync(() => hal.OpenLeaseAsync(folderName(folder), writes.Deadline, cancel: ct), ct).ConfigureAwait(false);
         using var held = StreamRun.Value(opened);
-        return await ReadFromAsync(held, suffix, ct).ConfigureAwait(false);
+        return await ReadFromAsync(held, suffix, names, ct).ConfigureAwait(false);
     }
 
-    internal static async Task<IReadOnlyList<byte[]>> ReadFromAsync(ILease held, string suffix, CancellationToken ct)
+    internal static async Task<IReadOnlyList<byte[]>> ReadFromAsync(ILease held, string suffix, IEqualityComparer<string> names, CancellationToken ct)
     {
         // Keep the lease and the opening drain attached to an operation already in flight.
         ct.ThrowIfCancellationRequested();
@@ -134,14 +135,14 @@ sealed class RunMachine(Handle agent, RunExits routes, CancellationToken detache
         foreach (var (path, entry) in await held.ListAsync().ConfigureAwait(false))
         {
             ct.ThrowIfCancellationRequested();
-            if (entry.Folder || !path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) continue;
+            if (entry.Folder || path.Length < suffix.Length || !names.Equals(path[^suffix.Length..], suffix)) continue;
             files.Add(await held.ReadAsync(path, ct).ConfigureAwait(false) ?? throw new IOException("a listed file disappeared"));
         }
         ct.ThrowIfCancellationRequested();
         return files;
     }
 
-    public Task<CallResult<IReadOnlyDictionary<string, string>>> EnvironmentAsync(CancellationToken ct) =>
+    public Task<CallResult<ProgramEnvironment>> EnvironmentAsync(CancellationToken ct) =>
         writes.RetryAsync(() => hal.EnvironmentAsync(writes.Deadline, ct), ct);
 
     public async Task<CallResult<ProgramStarted>> StartAsync(string program, IReadOnlyList<string> args, string folder,

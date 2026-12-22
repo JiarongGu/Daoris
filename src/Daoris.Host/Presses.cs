@@ -81,7 +81,7 @@ static class Presses
             {
                 if (press.Field("folder")?.Trim() is not { Length: > 0 } folder) return Reject("views.needFolder");
                 // The picker already returns Hal's spelling. A direct Start can use the system separator.
-                attrs = attrs.With("folder", folder.Replace(Path.DirectorySeparatorChar, '/'));
+                attrs = attrs.With("folder", folder);
             }
         }
         else if (press.Row.StartsWith(prefix, StringComparison.Ordinal) && press.Row.Length > prefix.Length

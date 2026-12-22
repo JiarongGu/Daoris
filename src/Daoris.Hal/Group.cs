@@ -53,6 +53,7 @@ public sealed class Group : IGroup
         (this.place, this.around, this.origin, this.clock) = (place, around, origin, clock);
 
     public IReadOnlyDictionary<string, string> RequiredEnvironment => origin.RequiredEnvironment;
+    public StringComparison VariableNames => origin.VariableNames;
 
     public StartResult Start(StartSpec spec) => StartIn(place, spec);
 

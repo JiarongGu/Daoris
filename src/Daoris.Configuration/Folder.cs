@@ -10,10 +10,12 @@ namespace Daoris.Configuration;
 /// scope's left out. Check wider scopes first so a repository conflict stays with that repository.
 /// Refuse conflicts and keep the last good settings where they still fit. With no good snapshot a failed extension blocks
 /// that scope. Publish the whole read together and compare it with what was last told.</summary>
-sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites writes, IAccountCatalog? accounts, StringComparer folders)
+sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites writes, IAccountCatalog? accounts, StringComparer folders,
+    StringComparer variables)
 {
     readonly HalClient hal = new(handle);
     public Services Services { get; } = services;
+    public StringComparer Variables { get; } = variables;
     SortedDictionary<string, (SettingsFile File, string Hash, string Text)> inForce = new(StringComparer.Ordinal);
     Dictionary<string, string> problems = [];
     public string? ReadFailure { get; set; }
@@ -46,7 +48,7 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
             if ((role ?? "") == permissionRole)
                 permissions = RolePermissions.Inspect(Services, profile, place, permissionRole, Revision,
                     Scope.Stem(scope.File(!selected.Grants)), chain, request);
-        });
+        }, Variables);
         return new(selected, workspace, groups, workspaces,
             bytes is null ? "" : Encoding.UTF8.GetString(SettingsFile.Content(bytes)),
             bytes is null ? "" : Hashes.Of(bytes), ActiveHash(name), issues,
@@ -139,7 +141,7 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
             Files = [.. next.Values.Select(f => f.File)];
             Hashed = next.ToImmutableSortedDictionary(f => f.Key, f => f.Value.Hash, StringComparer.Ordinal)
                 .SetItems(Files.SelectMany(f => f.Sources));
-            accounts?.Configure(new(Files));
+            accounts?.Configure(new(Files, Variables));
             listing = JsonSerializer.Serialize(Hashed);
         };
     }

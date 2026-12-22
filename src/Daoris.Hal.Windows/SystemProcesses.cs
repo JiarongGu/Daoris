@@ -34,6 +34,9 @@ public sealed partial class SystemProcesses(StartSpec? helper = null, TimeProvid
 
     public IReadOnlyDictionary<string, string> RequiredEnvironment => Required;
 
+    /// <summary>Windows looks a variable up ignoring case, and its environment block holds one of each such name (<see cref="CommandLines"/>).</summary>
+    public StringComparison VariableNames => StringComparison.OrdinalIgnoreCase;
+
     static readonly IReadOnlyDictionary<string, string> Required = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
         ["SystemRoot"] = Path.GetDirectoryName(Environment.SystemDirectory)!,

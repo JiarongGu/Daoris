@@ -10,8 +10,9 @@ namespace Daoris.Copies;
 sealed class Programs(RecordWrites writes, ProgramEnvironment? handed, ChannelReader<Message>? exits = null)
 {
     public HalClient Hal { get; } = new(writes.Handle);
-    Dictionary<string, string>? environment;
+    ProgramEnvironment? system;
     readonly Queue<Read> waiting = new();
+    static readonly Dictionary<string, string> Quiet = new() { ["GIT_TERMINAL_PROMPT"] = "0", ["GIT_NO_LAZY_FETCH"] = "1" };
 
     public Task<Read?> NextAsync() => waiting.TryDequeue(out var next) ? Task.FromResult<Read?>(next) : writes.Handle.ReadAsync();
 
@@ -68,17 +69,10 @@ sealed class Programs(RecordWrites writes, ProgramEnvironment? handed, ChannelRe
         Action<ReadOnlyMemory<byte>>? chunk = null, bool browsing = false)
     {
         ct.ThrowIfCancellationRequested();
-        if (environment is null)
-        {
-            var inherited = Required(await Hal.EnvironmentAsync(writes.Deadline, ct));
-            environment = new(inherited.Where(e => !e.Key.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)), StringComparer.OrdinalIgnoreCase);
-            if (handed?.Path is { } path) environment["PATH"] = path;
-        }
-        var env = new Dictionary<string, string>(environment, StringComparer.OrdinalIgnoreCase)
-        {
-            ["GIT_TERMINAL_PROMPT"] = "0", ["GIT_NO_LAZY_FETCH"] = "1",
-        };
-        if (setup) handed?.Over(env);
+        // Git reads only the Git variables set here; a setup program the repository declares takes the person's whole environment.
+        system ??= Required(await Hal.EnvironmentAsync(writes.Deadline, ct)).Except("GIT_");
+        var person = setup ? handed?.Variables : handed?.Path is { } path ? new Dictionary<string, string> { ["PATH"] = path } : null;
+        var env = system.Start(person, Quiet);
         if (index is not null) env["GIT_INDEX_FILE"] = index;
         if (browsing) env["GIT_LITERAL_PATHSPECS"] = "1";
         var blob = !setup && arguments[0] == "cat-file";

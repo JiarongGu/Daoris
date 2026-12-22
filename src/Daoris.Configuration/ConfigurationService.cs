@@ -96,17 +96,19 @@ public sealed class ConfigurationService
     /// subject the file, its text the sentence), a failed extension blocking that scope. Each queue is declared as a taking group, then `config.loaded@1` told, with
     /// each file loaded by its name and the SHA-256 of its bytes, and the revision, the SHA-256 of that list as told. `config.asks` takes as many asks as the kernel lets a group hold, since each waits only on
     /// a person. <paramref name="lease"/> is how long a take of its groups holds unrenewed and how soon Hal must take its lease's and its watch's opens;
-    /// <paramref name="clock"/> is the kernel's.
+    /// <paramref name="clock"/> is the kernel's; <paramref name="variables"/> is how the system tells two variables apart, names as written where
+    /// none is given.
     /// A declaration, a join, a rule or a tell the gate refuses,
     /// or a lease or a watch Hal does not give, is refused.</summary>
     public static async Task<ConfigurationService> OpenAsync(Handle handle, Services services, string home, TimeSpan lease, TimeProvider clock,
         CancellationToken until = default, Func<Given, LaunchCheck?>? checkLaunch = null, IAccountCatalog? accounts = null,
-        StringComparer? folders = null)
+        StringComparer? folders = null, StringComparer? variables = null)
     {
         await handle.DeclareAndJoinAsync(Requests, Served, int.MaxValue, lease, until: until).ConfigureAwait(false);
         await handle.DeclareAndJoinAsync(Asks, [Kinds.Ask], int.MaxValue, lease, until: until).ConfigureAwait(false);
         until.ThrowIfCancellationRequested();
-        var sessions = new Sessions(handle, lease);
+        variables ??= StringComparer.Ordinal;
+        var sessions = new Sessions(handle, lease) { Variables = variables };
         await sessions.RegisterStandingAsync().ConfigureAwait(false);
         until.ThrowIfCancellationRequested();
         var (hal, folder) = (new HalClient(handle), $"{home.TrimEnd('/')}/{Scope.Folder}");
@@ -125,7 +127,8 @@ public sealed class ConfigurationService
             until.ThrowIfCancellationRequested();
             watch = Require(await hal.WatchAsync(folder, 1, clock.GetUtcNow() + lease, cancel: until).ConfigureAwait(false), "watch");
             until.ThrowIfCancellationRequested();
-            var settings = new Folder(handle, held, services, new(handle, clock, lease, TimeSpan.FromMilliseconds(100)), accounts, folders ?? StringComparer.Ordinal);
+            var settings = new Folder(handle, held, services, new(handle, clock, lease, TimeSpan.FromMilliseconds(100)), accounts, folders ?? StringComparer.Ordinal,
+                variables);
             (await settings.ReadAsync(until).ConfigureAwait(false))();
             until.ThrowIfCancellationRequested();
             await sessions.DeclareAsync(settings.Files, until).ConfigureAwait(false);
@@ -247,7 +250,7 @@ public sealed class ConfigurationService
         var name = Scope.Machine.File(false);
         var disk = await settings.OnDiskAsync(name).ConfigureAwait(false);
         var place = Sessions.Where(m).Place;
-        if (!Starters.Needed(settings.Files, place) || Starters.Copy(settings.Files, place, disk) is not { } copy) return;
+        if (!Starters.Needed(settings.Files, place) || Starters.Copy(settings.Files, place, disk, settings.Variables) is not { } copy) return;
         if (copy.Text is null)
         {
             // No cast can be filled: said once, since the need stays while no account is ready; the role is refused as before.
@@ -335,7 +338,7 @@ public sealed class ConfigurationService
         {
             var (role, place) = Sessions.Where(m);
             var profile = Profile.Resolve(settings.Files, place, role, RequestedCast(m), Sessions.Except(m),
-                Sessions.Text(m, "selection") == "automatic", AccountLoad.Read(m.Body));
+                Sessions.Text(m, "selection") == "automatic", AccountLoad.Read(m.Body), settings.Variables);
             var given = Given.Of(null, profile, settings.Revision);
             var explanation = Plans.Preview(given, profile, role, place, settings.Services) with
             {

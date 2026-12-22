@@ -605,6 +605,7 @@
   "accounts.disabled": "已停用",
   "accounts.noDriver": "此提供方没有可用的账户驱动程序。",
   "accounts.noHome": "请先设置账户目录，再登录。",
+  "accounts.noSignIn": "无需登录",
   "accounts.unchecked": "尚未检查",
   "accounts.signedOut": "未登录",
   "accounts.signingIn": "正在登录",

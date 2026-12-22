@@ -6,15 +6,22 @@ namespace Daoris.Hal.Windows;
 public sealed class WindowsPlatform : IPlatform
 {
     public IPaths Paths { get; } = new WindowsPaths();
-    public IFiles Files { get; } = new SystemFiles();
-    public IProcesses Processes { get; } = new SystemProcesses();
-    public ILoad Load { get; } = new SystemLoad();
+    public IFiles Files { get; init; } = new SystemFiles();
+    public IProcesses Processes { get; init; } = new SystemProcesses();
+    public ILoad Load { get; init; } = new SystemLoad();
 
     static readonly string[] Names =
         ["PATH", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "ProgramData", "ProgramFiles", "ProgramFiles(x86)", "HOME"];
 
     public IReadOnlyDictionary<string, string> ProgramEnvironment => Names.Select(name => (name, value: Environment.GetEnvironmentVariable(name)))
         .Where(v => v.value is not null).ToDictionary(v => v.name, v => v.value!, StringComparer.OrdinalIgnoreCase);
+
+    public FilePath ResolveHome(string? folder)
+    {
+        var path = (folder ?? Environment.GetEnvironmentVariable("DAORIS_HOME")) is { Length: > 0 } set ? set
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Daoris-Rebuild");
+        return Paths.FromSystem(Path.GetFullPath(path));
+    }
 
     public string FolderKey(FilePath folder) => Paths.ToSystem(folder).ToUpperInvariant();
 

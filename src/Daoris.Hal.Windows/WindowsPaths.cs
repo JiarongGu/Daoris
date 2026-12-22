@@ -4,11 +4,13 @@ public sealed class WindowsPaths : IPaths
 {
     public StringComparer FolderComparer => StringComparer.OrdinalIgnoreCase;
 
+    public string Portable(string text) => text.Replace('\\', '/');
+
     public FilePath FromSystem(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
         if (text.Contains('\0')) return FilePath.Parse(text);   // Parse refuses it: a NUL ends the string Windows reads
-        var s = text.Replace('\\', '/');
+        var s = Portable(text);
         var verbatim = s.StartsWith("//?/", StringComparison.Ordinal);
         if (s.StartsWith("//?/UNC/", StringComparison.OrdinalIgnoreCase)) s = "//" + s[8..];
         else if (verbatim) s = s[4..];

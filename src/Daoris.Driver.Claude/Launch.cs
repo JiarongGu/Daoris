@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text;
 using System.Text.Json;
+using Daoris.Hal.Protocol;
 using Daoris.Runtime;
 
 namespace Daoris.Driver.Claude;
@@ -10,12 +11,9 @@ public sealed record Launch(string Program, ImmutableArray<string> Arguments, st
 {
     internal const string Home = "CLAUDE_CONFIG_DIR";
 
-    public static Launch For(RunStart start, string accountHome, IReadOnlyDictionary<string, string> required)
+    public static Launch For(RunStart start, string accountHome, ProgramEnvironment required)
     {
-        var env = ImmutableDictionary.CreateBuilder<string, string>(StringComparer.OrdinalIgnoreCase);
-        env.AddRange(required);
-        env[Home] = accountHome;
-        foreach (var pair in start.Env) env[pair.Key] = pair.Value;
+        var env = required.Start(new Dictionary<string, string> { [Home] = accountHome }, start.Env);
         ArgumentException.ThrowIfNullOrWhiteSpace(env[Home]);
         env.Remove("CLAUDE_AUTO_BACKGROUND_TASKS");
         env["DISABLE_AUTO_COMPACT"] = "1";
@@ -42,7 +40,7 @@ public sealed record Launch(string Program, ImmutableArray<string> Arguments, st
             .. start.ReadOnly ? new[] { "--tools", string.Join(',', Codec.Reads) } : [],
             "--model", start.Cast.Model ?? throw new ArgumentException("the cast needs a model"),
             .. start.Cast.Effort is { } effort ? new[] { "--effort", effort } : [],
-            start.Mark is null ? "--session-id" : "--resume", session], start.Folder, env.ToImmutable(), session, start.Doors);
+            start.Mark is null ? "--session-id" : "--resume", session], start.Folder, env.ToImmutableDictionary(required.Comparer), session, start.Doors);
     }
 
     public string Transcript => $"{TranscriptFolder(Environment[Home], Folder)}/{SessionId}.jsonl";

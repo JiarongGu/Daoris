@@ -36,6 +36,7 @@ public sealed partial class RuntimeService
     readonly RecordWrites writes;
     readonly string home;
     Func<string, string> canonicalFolder = null!;
+    Func<string, string, string> reportedFile = null!;
     ILease results = null!; // Acquired after claiming receipts, before OpenAsync returns.
     public delegate Task<string> ResultBlob(byte[] bytes, DateTimeOffset by, CancellationToken until);
     ResultBlob resultBlob = null!;
@@ -48,6 +49,8 @@ public sealed partial class RuntimeService
     readonly ConcurrentDictionary<string, Life> living = new();
     readonly RunExits exits = new();
     readonly Admission.ProgramRunner programs;
+    // How the system tells two variables apart, which a role's launch variables are looked up by.
+    StringComparer variables = StringComparer.Ordinal;
     ProviderAccounts? logins;
     readonly CancellationTokenSource stop = new();
     DateTimeOffset recoveredUntil;
@@ -72,9 +75,10 @@ public sealed partial class RuntimeService
     }
 
     /// <summary>Claim the runtime group's committed requests before any service reads history or opens files.
-    /// The caller holds the claim while starting the other services, then opens the runtime through it.</summary>
+    /// The caller holds the claim while starting the other services, then opens the runtime through it. The wiring gives the system's rule for
+    /// variable names (names as written where it gives none).</summary>
     public static async Task<Claim> ClaimAsync(Handle handle, string home, Func<long, CancellationToken, ValueTask<Handle>> attach, IEnumerable<IDriver> drivers, Policy policy,
-        TakeLeases leases, TimeProvider clock, CancellationToken quit = default)
+        TakeLeases leases, TimeProvider clock, CancellationToken quit = default, StringComparer? variables = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(policy.Retries);
         ArgumentOutOfRangeException.ThrowIfNegative(policy.Reserve);
@@ -90,7 +94,7 @@ public sealed partial class RuntimeService
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(leases.Queue, TimeSpan.Zero);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(leases.Direct, TimeSpan.Zero);
         var writes = new RecordWrites(handle, clock, leases.Runtime, policy.Backoff);
-        var service = new RuntimeService(writes, home.TrimEnd('/'), attach, policy, leases);
+        var service = new RuntimeService(writes, home.TrimEnd('/'), attach, policy, leases) { variables = variables ?? StringComparer.Ordinal };
         var (boot, held) = handle.AtOpen(new(Requests));
         var claim = new Claim(service, boot, quit);
         try
@@ -170,11 +174,12 @@ public sealed partial class RuntimeService
         /// After the other services have started, acquire the results lease and replay.
         /// Both the blob service and the runtime can replay a history spanning many renewals.
         /// Recovery writes have their own deadline.</summary>
-        public async Task<RuntimeService> OpenAsync(Func<string, string> canonicalFolder, StringComparer folders,
+        public async Task<RuntimeService> OpenAsync(Func<string, string> canonicalFolder, StringComparer folders, Func<string, string, string> reportedFile,
             Func<CancellationToken, Task<ResultBlob>> openBlobs)
         {
             Starting.ThrowIfCancellationRequested();
             service.canonicalFolder = canonicalFolder;
+            service.reportedFile = reportedFile;
             service.table = new(folders);
             var writes = service.writes;
             var folder = $"{service.home}/{Results}";
@@ -487,7 +492,7 @@ public sealed partial class RuntimeService
             Receipt { Read.Message.Message: { Kind: Reset } m } => ReadReset(s, m),
             SessionTable.Wake wake => wake.Read(s),
             Receipt => null,
-            Life.FromRun sent => RunReports.Read(s, sent, clock.GetUtcNow()),
+            Life.FromRun sent => RunReports.Read(s, sent, clock.GetUtcNow(), reportedFile),
             _ => item,
         };
         var (before, transition) = await LimitInputAsync(s, life, input).ConfigureAwait(false);

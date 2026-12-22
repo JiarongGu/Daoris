@@ -2,7 +2,7 @@ import type { AccountView, ProviderView, SettingsView } from "../gen/views.ts";
 import type { Draft } from "../core/press.ts";
 import { change, matching } from "../core/settings.ts";
 import type { Store } from "../core/store.ts";
-import { ui } from "../core/translate.ts";
+import { say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
 import { Button } from "../atoms/button.tsx";
 import { Choice, Field } from "../atoms/field.tsx";
@@ -14,15 +14,18 @@ import { Feedback } from "../molecules/press.tsx";
 
 type Definition = { name: string; env: Record<string, string>; enabled?: boolean };
 
-export function AccountDraft({ home, text, edit }: { home: string; text: string; edit: (text: string) => void }) {
+export function AccountDraft({ provider, text, edit }: {
+  provider?: ProviderView; text: string; edit: (text: string) => void;
+}) {
+  const home = provider?.homeVariable;
   const items: Definition[] = JSON.parse(text);
   const save = (items: Definition[]) => edit(JSON.stringify(items));
   return <>
     {items.map((item, index) => {
       const update = (patch: Partial<Definition>) => save(items.with(index, { ...item, ...patch }));
       const variable = (key: string, label: string) => {
-        const spelling = Object.keys(item.env).find(k => k.toUpperCase() === key.toUpperCase()) ?? key;
-        return <Field label={label} value={item.env[spelling]} edit={value => {
+        const spelling = provider?.ignoreCase ? Object.keys(item.env).findLast(k => k.toUpperCase() === key.toUpperCase()) ?? key : key;
+        return <Field key={key} label={label} value={item.env[spelling]} edit={value => {
           const env = { ...item.env, [spelling]: value };
           if (!value) delete env[spelling];
           update({ env });
@@ -34,8 +37,8 @@ export function AccountDraft({ home, text, edit }: { home: string; text: string;
           <Choice label={ui("state")} options={["enabled", "disabled"]} value={item.enabled === false ? "disabled" : "enabled"}
             display={v => ui(v === "enabled" ? "accounts.enabled" : "accounts.disabled")} edit={v => update({ enabled: v === "enabled" })} />
         </Box>
-        {variable(home, ui("accounts.home") + " · " + home)}
-        {variable("PATH", ui("accounts.tools"))}
+        {home && variable(home, ui("accounts.home") + " · " + home)}
+        {provider?.variables.filter(key => key !== home).map(key => variable(key, key === "PATH" ? ui("accounts.tools") : key))}
         <Order index={index} count={items.length} move={to => save(reorder(items, index, to))} />
       </Box>;
     })}
@@ -73,21 +76,21 @@ export function Accounts({ store, view, providers, start, query }: {
     <Feedback actions={store.actions} row="accounts" names={["inspect", "login", "cancel", "refresh"]} />
     {!personal && <Button onClick={() => void store.editor.inspect("machine")}>{ui("settings.person")}</Button>}
     {providers.map(group => {
-      const { provider, accounts, homeVariable } = group;
+      const { provider, accounts, problem } = group;
       const edit = () => {
         const row = view.settings.find(r => r.path?.[0] === "accounts" && r.path[1] === provider);
         start?.({ ...change(view, row), path: ["accounts", provider], key: provider, kind: "accounts",
-          provider: homeVariable, text: row?.json ?? '[{"name":"","env":{}}]' });
+          text: row?.json ?? '[{"name":"","env":{}}]' });
       };
       if (!matches(provider, ui("accounts.title"), ...accounts.flatMap(a => [a.identity, a.name, ...a.models ?? []]))) return null;
       return <Box key={provider} layout="stack">
         <Box layout="split">
           <Heading>{provider}</Heading>
-          {personal && homeVariable && <Button disabled={!start} onClick={edit}>
+          {personal && !problem && <Button disabled={!start} onClick={edit}>
             {ui(accounts.length ? "accounts.order" : "accounts.register")}
           </Button>}
         </Box>
-        {!homeVariable && <Text tone="warning">{ui("accounts.noDriver")}</Text>}
+        {problem && <Text tone="warning">{say(problem)}</Text>}
         {!accounts.length && <Text tone="soft">{ui("accounts.empty")}</Text>}
         <Resets shared={group.sharedResets} />
         {accounts.map((item, index) => <Account key={item.name} item={item} provider={group} order={index + 1} store={store} />)}

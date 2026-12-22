@@ -12,7 +12,7 @@ try
 {
     var platform = CapturePlatform.Open();
     var capture = await Capture.Run(provider, Directory.GetCurrentDirectory(), args[1], args[2],
-        platform.Files, platform.Processes, CapturePlatform.Watch, deadline.Token);
+        platform, CapturePlatform.Watch, deadline.Token);
     foreach (var line in capture.Report) Console.WriteLine(line);
     Console.WriteLine(provider.Output(capture.Runs[0]));
     return capture.Passed ? 0 : 1;

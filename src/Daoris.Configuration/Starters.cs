@@ -22,10 +22,10 @@ static class Starters
         place.Chain(files).All(f => f.Refusal is null && (f.Grants || f.Roles.Count == 0));
 
     /// <summary>The machine file's text with the templates copied into it, and the names copied; no text where no account is ready (the templates then left out, named as unfilled), and none where the file is not there to
-    /// write into or already declares roles. The ready accounts are ranked in the person's order: their default cast, its alternatives, then the rest, makers by name and each one's accounts in file order. A template
+    /// write into or already declares roles. A maker the person chose whose driver has no sign-in is ready with no account. The ready accounts are ranked in the person's order: their default cast, its alternatives, then the rest, makers by name and each one's accounts in file order. A template
     /// is cast on the first; one that checks another template's work is cast on the first of another maker, else on the same, so none is made up and no maker is named. The doors a
     /// template holds are declared beside it, from Work's own declarations, and refused by default so no other role gains them.</summary>
-    public static (string? Text, string[] Copied, string[] Unfilled)? Copy(IReadOnlyList<SettingsFile> files, Place place, byte[]? disk)
+    public static (string? Text, string[] Copied, string[] Unfilled)? Copy(IReadOnlyList<SettingsFile> files, Place place, byte[]? disk, StringComparer variables)
     {
         // A home with no machine file has no account signed in: the casts cannot be filled, and it is said as when the accounts are none ready.
         if (disk is null) return (null, [], [.. Templates.Select(t => t.Key)]);
@@ -36,9 +36,10 @@ static class Starters
         var remaining = machine.Accounts.Keys.Select(provider => primary.Provider is null || primary.Provider == provider
             ? primary with { Provider = provider, Account = null } : new Cast(provider));
         Cast[] choices = [primary, .. machine.Defaults.Next ?? [], .. remaining];
+        // A choice is ready on an account the catalog checked, or with none where its driver has no sign-in.
         var ranked = choices.Where(c => c.Provider is not null).Distinct()
-            .Select(c => Profile.Resolve(files, place, null, c))
-            .Where(p => p.Refusal is null && p.Selected is not null)
+            .Select(c => Profile.Resolve(files, place, null, c, variables: variables))
+            .Where(p => p.Refusal is null && (p.Selected is not null || machine.Catalog?.ReadyWithoutAccount(p.Cast.Provider!, p.Cast.Model) == true))
             .Select(p => p.Cast).DistinctBy(c => c.Provider).ToList();
         if (ranked.Count == 0) return (null, [], [.. Templates.Select(t => t.Key)]);
         var (roles, doors, refused) = (new JsonObject(), Within(root, "doors"), Within(Within(root, "defaults"), "doors"));
@@ -48,7 +49,8 @@ static class Starters
             var cast = template!["checks"]?.GetValue<string>() is { } checks
                 ? ranked.FirstOrDefault(r => r.Provider != casts[checks].Provider, casts[checks]) : ranked[0];
             casts[name] = cast;
-            var choice = new JsonObject { ["provider"] = cast.Provider, ["account"] = cast.Account };
+            // With no account, an account the defaults name is not inherited.
+            var choice = new JsonObject { ["provider"] = cast.Provider, ["account"] = cast.Account is { } account ? account : false };
             if (cast.Provider != primary.Provider || cast.Model != primary.Model || cast.Effort != primary.Effort)
             {
                 choice["model"] = cast.Model is { } model ? model : false;

@@ -3,7 +3,7 @@ using Daoris.Hal.Protocol;
 
 namespace Daoris.Runtime;
 
-public enum AccountPhase { Unchecked, SignedOut, SigningIn, SignedIn, Expired, Limited }
+public enum AccountPhase { Unchecked, SignedOut, SigningIn, SignedIn, Expired, Limited, NoSignIn }
 public sealed record SignInPrompt(string Link, string? Code = null);
 public sealed record AccountReport(AccountPhase Phase, string? Identity = null, IReadOnlyList<string>? Models = null,
     IReadOnlyList<Report.Quota>? Usage = null, DateTimeOffset? Expires = null)
@@ -17,9 +17,11 @@ public sealed record AccountReport(AccountPhase Phase, string? Identity = null, 
         Phase == AccountPhase.SignedIn && Expires <= now ? AccountPhase.Expired : Phase;
 }
 
-/// <summary>A driver can inspect or sign in to one configured home without opening a session.
-/// Only the public challenge and account facts leave the driver's stream protocol.</summary>
-public sealed record AccountAccess(string HomeVariable,
+/// <summary>A driver that signs in can inspect or sign in to one configured account without opening a session.
+/// Only the public challenge and account facts leave the driver's stream protocol. A provider that keeps each login
+/// in a folder names the variable holding it, and an account without that home cannot be read; with no home variable
+/// the account's whole environment is what the provider reads. A driver with no sign-in declares no access.</summary>
+public sealed record AccountAccess(string? HomeVariable,
     Func<AccountProcess, bool, Action<SignInPrompt>, CancellationToken, Task<AccountReport>> Read,
     bool ReportsPercent = false);
 
@@ -36,8 +38,7 @@ public sealed class AccountProcess(ProgramRunner programs, string folder, string
     public async Task<T> RunAsync<T>(string[] command, Func<ProgramStreams, Func<Task<double?>>, CancellationToken, Task<T>> exchange,
         CancellationToken ct)
     {
-        var env = new Dictionary<string, string>(await programs.EnvironmentAsync(ct).ConfigureAwait(false), StringComparer.OrdinalIgnoreCase);
-        foreach (var (key, value) in variables) env[key] = value;
+        var env = (await programs.EnvironmentAsync(ct).ConfigureAwait(false)).Start(variables);
         var demand = new Demand(Demand.ProgramKind, $"account.{provider}", "", "window", Span: TimeSpan.FromMinutes(10));
         return await programs.RunAsync(demand, "account", async run =>
         {

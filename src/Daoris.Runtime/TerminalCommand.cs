@@ -154,10 +154,7 @@ sealed class TerminalCommand
                 var exit = await runner.RunAsync(demand, "terminal", async run =>
                 {
                     Publish(command with { Phase = CommandPhase.Starting });
-                    var env = new Dictionary<string, string>(await runner.EnvironmentAsync(run.Until).ConfigureAwait(false),
-                        StringComparer.OrdinalIgnoreCase);
-                    handed?.Over(env);
-                    foreach (var (name, value) in variables) env[name] = value;
+                    var env = (await runner.EnvironmentAsync(run.Until).ConfigureAwait(false)).Start(handed?.Variables, variables);
                     var program = (await run.StartAsync(argv, session.Folder, env).ConfigureAwait(false)).OrThrow()!;
                     using var streams = program.Streams!;
                     Publish(command with { Phase = CommandPhase.Running });

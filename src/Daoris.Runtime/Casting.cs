@@ -57,9 +57,12 @@ public sealed partial class ProviderAccounts
                 "accounts.noHome" => $"{name} needs an account home",
                 _ when slot.State.Report.Incomplete is not null => $"{name} needs account discovery to finish",
                 _ => $"{name} needs sign-in",
-            }, slot.Access?.HomeVariable);
+            }, Binding(account, slot.Access));
         }
     }
+
+    public bool ReadyWithoutAccount(string provider, string? model) =>
+        providers.TryGetValue(provider, out var driver) && driver.Driver.Accounts is null && driver.Card.Resolve(model) is not null;
 
     public CastVerdict[] Judge(string scope, string? workspace, RoleCast role, string key)
     {
@@ -80,7 +83,10 @@ public sealed partial class ProviderAccounts
                 var choice = entry with { Account = draft.Account };
                 var all = accounts.Values.Where(s => s.Provider == provider);
                 var candidates = settings.Eligible(choice)?.Select(a => accounts[(provider, a.Name)]).ToArray();
-                var discovered = candidates is { Length: > 0 } && candidates.All(s => s.State.Report.Models is not null);
+                // A driver with no sign-in is never read: its card is all there is to know, unless it takes any name.
+                var (driver, card) = providers.GetValueOrDefault(provider);
+                var discovered = driver is not null && driver.Accounts is null ? !card.AcceptsNamedModels
+                    : candidates is { Length: > 0 } && candidates.All(s => s.State.Report.Models is not null);
                 string? Reason(string? model)
                 {
                     if (candidates is null) return Problem(provider, null, model);
@@ -88,7 +94,7 @@ public sealed partial class ProviderAccounts
                     var reasons = candidates.Select(s => Problem(provider, s, model)).ToArray();
                     return reasons.Contains(null) ? null : reasons[0];
                 }
-                var names = all.SelectMany(s => s.State.Report.Models ?? []).Distinct();
+                var names = all.SelectMany(s => s.State.Report.Models ?? []).Concat(card?.Models.Select(m => m.Name) ?? []).Distinct();
                 var phases = all.Where(s => s != slots[(provider, s.State.Name)])
                     .ToDictionary(s => s.State.Name, s => s.State.Report.PhaseAt(clock.GetUtcNow()));
                 return draft with

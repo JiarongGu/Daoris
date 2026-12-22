@@ -18,7 +18,7 @@ public sealed class CodexDriver(ImmutableArray<Model> models, TimeProvider clock
     public Task<IRun> Open(RunStart start, IRunSink sink, IMachine machine, CancellationToken ct) =>
         StreamRun.StartAsync(machine, clock, async (required, token) =>
         {
-            var launch = Launch.For(await Home.ResolveAsync(start, machine, token).ConfigureAwait(false), required);
+            var launch = Launch.For(await Home.ResolveAsync(start, required, machine, token).ConfigureAwait(false), required);
             return new(launch.Program, launch.Arguments, launch.Folder, launch.Environment,
                 program => new CodexRun(launch, sink, machine, program, clock));
         }, ct);

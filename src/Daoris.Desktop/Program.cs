@@ -53,7 +53,7 @@ static class Program
         {
             Environment = new WebViewEnvironmentOptions
             {
-                UserDataFolder = home.WebViewData,
+                UserDataFolder = Path.Combine(home.Folder, "webview2"),
                 IsDevelopment = sp.GetRequiredService<ShenoraEnvironment>().IsDevelopment,
             },
             Pipeline = sp.GetRequiredService<WebViewPipeline>(),
@@ -79,7 +79,7 @@ static class Program
                 created?.Invoke(form);
                 return form;
             },
-            WindowState = new WindowStateHostOptions { Store = _ => new JsonFileWindowStateStore(home.WindowState) },
+            WindowState = new WindowStateHostOptions { Store = _ => new JsonFileWindowStateStore(Path.Combine(home.Folder, "window-state.json")) },
         });
         using var app = builder.Build();
         app.Run();

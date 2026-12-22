@@ -1,17 +1,37 @@
+using System.Text.Json.Serialization;
+
 namespace Daoris.Hal.Protocol;
 
-/// <summary>What the host hands a service for the programs it starts through Hal, laid over Hal's own environment: the search path and the folders a
-/// system's tools find the person's profile and programs by, as the host itself was started with them (NuGet, and so `dotnet restore`, fails without
-/// them). A program the repository or the person declares takes it whole, as in direct use; Daoris's own Git takes <see cref="Path"/> alone, so no
-/// global Git configuration of the person's reaches it. An agent's session never starts from it.</summary>
-public sealed record ProgramEnvironment(IReadOnlyDictionary<string, string> Variables)
+/// <summary>Variables as the system names them. Hal answers one for every start (`proc.environment@1`): what each program needs, and the system's
+/// rule for telling two variables apart, which on Windows ignores case (`Path` sets `PATH`) and on a case-sensitive system does not (`Path` beside
+/// `PATH`), never assumed to be the file names'. Every start Daoris makes lays its own layers over Hal's here, so no caller picks a comparer.
+/// The host hands a service one too: the search path and the folders a system's tools find the person's profile and programs by, as the host itself
+/// was started with them (NuGet, and so `dotnet restore`, fails without them). A program the repository or the person declares takes it whole, as in
+/// direct use; Daoris's own Git takes <see cref="Path"/> alone, so no global Git configuration of the person's reaches it. An agent's session never
+/// starts from it.</summary>
+public sealed record ProgramEnvironment(IReadOnlyDictionary<string, string> Variables,
+    [property: JsonConverter(typeof(JsonStringEnumConverter<StringComparison>))] StringComparison Names = StringComparison.Ordinal)
 {
-    /// <summary>The search path alone.</summary>
-    public string? Path => Variables.GetValueOrDefault("PATH");
+    [JsonIgnore] public StringComparer Comparer => StringComparer.FromComparison(Names);
 
-    /// <summary>Lays these over a program's environment.</summary>
-    public void Over(IDictionary<string, string> environment)
+    /// <summary>The search path alone.</summary>
+    [JsonIgnore] public string? Path => Binding(Variables, "PATH", Comparer)?.Value;
+
+    /// <summary>The winning spelling and value under the system's comparison, even for a layer read from a record.</summary>
+    public static KeyValuePair<string, string>? Binding(IEnumerable<KeyValuePair<string, string>> entries, string name, StringComparer names) =>
+        entries.LastOrDefault(p => names.Equals(p.Key, name)) is { Key: not null } match ? match : null;
+
+    /// <summary>These variables less each whose name begins with the prefix, as the system reads names.</summary>
+    public ProgramEnvironment Except(string prefix) =>
+        this with { Variables = new Dictionary<string, string>(Variables.Where(v => !v.Key.StartsWith(prefix, Names))) };
+
+    /// <summary>A start's environment: these variables, then each layer over them in turn, a later value replacing that of any name the system
+    /// takes for the same variable.</summary>
+    public Dictionary<string, string> Start(params IEnumerable<KeyValuePair<string, string>>?[] layers)
     {
-        foreach (var (name, value) in Variables) environment[name] = value;
+        var environment = new Dictionary<string, string>(Comparer);
+        foreach (var layer in layers.Prepend(Variables))
+            foreach (var (name, value) in layer ?? []) environment[name] = value;
+        return environment;
     }
 }

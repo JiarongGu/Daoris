@@ -39,8 +39,8 @@ ran. A driver translates its provider's tools, reports and controls.
 
 ## Evidence
 
-On first use the starter roles rank ready accounts in the configured order,
-then consider the remaining ready accounts. Each candidate goes through
+On first use the starter roles rank the configured choices, including an
+[accountless driver](73-ports.md), then consider remaining ready accounts. Each candidate goes through
 the same profile resolution as a session, including the account's model list. A checking role prefers a different
 provider from the one it checks. A person's existing roles stay theirs.
 Tests cover three providers, one ready provider and none. Switching provider

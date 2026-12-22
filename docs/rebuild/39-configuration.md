@@ -244,19 +244,20 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   with `selection=automatic`. It must still be eligible. The given keeps `pinned` false.
   Configuration resolves discovery and launch from the same profile. For each account it overlays
   the account variables after applying defaults, roles and removals at every scope of the place.
-  Runtime checks that environment's home and model. Among enabled accounts for the provider
+  Runtime checks the model and any account requirements the driver declares. Among enabled accounts for the provider
   outside `except`, Configuration skips any that need sign-in, a completed discovery after
   an interruption, a home or the requested model. It takes the one with the fewest live sessions, breaking ties
   in file order. The runtime sends [the counts](44-limits.md#which-account-runs) in the body
   of prepare and explain as a list of `provider`, `account` and `sessions`. An absent count
   is zero. A pin needs a provider and admits only its named account. With no eligible
   account prepare refuses before opening anything, giving the known reason or “no account ready”. With no declaration for this
-  provider and no pin, the driver supplies its usual home. A prepare first copies the starter templates into the machine file
+  provider and no pin, the driver uses its own defaults. A prepare first copies the starter templates into the machine file
   ([note 56 G](56-sustained-use.md#g-starter-roles-piece-5)) only where a machine file is on disk with no `roles` in it,
-  no settings at any scope declare a role and an account is ready; a person who deletes every role gets them again, and
-  once any role is declared none is copied. The casts are chosen from the accounts in force, so a machine file edited on disk ahead of its reload can be
+  no settings at any scope declare a role and a cast is ready. The catalog's `ReadyWithoutAccount` includes an
+  explicitly chosen [driver with no sign-in](73-ports.md). A person who deletes every role gets them again, and
+  once any role is declared none is copied. The casts are chosen from the settings in force, so a machine file edited on disk ahead of its reload can be
   given roles cast to an account it no longer declares, and the prepare is then refused until the reload. An account variable overrides every spelling
-  of the same name that differs only in case. Explain gives the winning spelling and its machine file origin.
+  the system takes for the same name. Explain gives the winning spelling and its machine file origin.
   Configuration registers the rule set if no live session carries that profile yet. It opens the session's
   consumer as its own child, living at most one kernel run. Its attributes are `kind=agent`, `role`,
   `place` (the named scopes widest first, omitting the machine), `session`, `profile` (the profile hash), `revision`

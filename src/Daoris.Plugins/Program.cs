@@ -11,9 +11,7 @@ public sealed partial class PluginService
     async Task<string> RunProgramAsync(Plugin plugin, string repository, Read read, JsonElement input, CancellationToken ct)
     {
         var call = read.Message;
-        var env = await programs.EnvironmentAsync(ct);
-        var environment = new Dictionary<string, string>(env, StringComparer.OrdinalIgnoreCase);
-        handed?.Over(environment);
+        var environment = (await programs.EnvironmentAsync(ct)).Start(handed?.Variables);
         var span = TimeSpan.FromMinutes(5);
         var demand = new Demand(Demand.ProgramKind, $"plugin.{plugin.Id}.{plugin.Tool}", repository, call.Message.Subject, Span: span);
         return await programs.RunAsync(demand, "plugin", async run =>

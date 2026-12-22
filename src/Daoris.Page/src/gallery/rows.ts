@@ -299,9 +299,9 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
       const base: AccountView = { name: "day", enabled: true, phase: "signedIn", identity: "Garden", readAt: at,
         ready: true, busy: false, canConnect: true, models: ["Spring", "Summer"], usage: [] };
       rows.push(row("accounts", "accounts", { acts: ["inspect", "login", "cancel", "refresh"], providers: [
-        // Three drivers that differ in what they can do: Meadow reports windows in percent that reset together, Grove reports a
-        // quota with overage and signs in by a link, and no installed driver serves Heath.
-        { provider: "Meadow", reported: [], sharedResets: [{ at: next, accounts: [
+        // Four drivers that differ in what they can do: Meadow reports windows in percent that reset together, Grove reports a
+        // quota with overage and signs in by a link, Brook has no sign-in at all, and no installed driver serves Heath.
+        { provider: "Meadow", ignoreCase: true, variables: ["PATH"], reported: [], sharedResets: [{ at: next, accounts: [
           { name: "day", windows: ["meadow/300m"], turn: false }, { name: "night", windows: ["meadow/10080m"], turn: true },
         ] }], homeVariable: "MEADOW_HOME", accounts: [
           { ...base, models: ["Spring"],
@@ -309,10 +309,13 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
           { ...base, name: "night", identity: "Orchard", phase: "limited", ready: false, limit: { at, resets: next },
             usage: [{ at, percent: true, quota: { window: "meadow/10080m", status: "rejected", blocks: true, utilization: 1, resets: next } }] },
         ] },
-        { provider: "Heath", reported: [], sharedResets: [], accounts: [
+        { provider: "Brook", ignoreCase: false, variables: ["PROFILE"], reported: [], sharedResets: [], accounts: [
+          { ...base, name: "local", canConnect: false, phase: "noSignIn", identity: undefined, models: undefined },
+        ] },
+        { provider: "Heath", ignoreCase: false, variables: [], reported: [], sharedResets: [], problem: { key: "accounts.noDriver" }, accounts: [
           { ...base, name: "dawn", ready: false, canConnect: false, phase: "unchecked", identity: undefined, models: undefined },
         ] },
-        { provider: "Grove", reported: [], sharedResets: [], homeVariable: "GROVE_HOME", accounts: [
+        { provider: "Grove", ignoreCase: false, variables: ["PATH"], reported: [], sharedResets: [], homeVariable: "GROVE_HOME", accounts: [
           { ...base, identity: undefined, ready: false, phase: "signingIn", busy: true, models: undefined,
             prompt: { link: "https://example.org/login", code: "ABCD" } },
           { ...base, name: "night", ready: false, phase: "expired", models: ["Autumn"],

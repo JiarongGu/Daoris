@@ -83,7 +83,7 @@ export function Settings({ store }: { store: Store }) {
             : stale && <Text tone="warning">{ui("settings.stale")} {ui("settings.repair")}</Text>}
           <SettingDraft store={store} view={view} item={editing && !draft.kind ? settingsRows(view, "").find(i => i.row.key === draft.key) : undefined}
             close={store.editor.discard}>
-            {draft.kind === "accounts" ? <AccountDraft home={draft.provider!} text={draft.text}
+            {draft.kind === "accounts" ? <AccountDraft provider={providers.find(p => p.provider === draft.key)} text={draft.text}
               edit={text => store.editor.edit({ text })} /> : undefined}
           </SettingDraft>
           {!editing && actions.operation("settings", "write")?.draft.scope === view.selected.id &&

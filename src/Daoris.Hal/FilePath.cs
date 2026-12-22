@@ -68,16 +68,24 @@ public readonly record struct FilePath
     }
 
     /// <summary>The folder itself counts as under it; never across roots.</summary>
-    public bool IsUnder(FilePath folder) =>
-        rootLength == folder.rootLength
-        && (Text == folder.Text || Text.StartsWith(folder.Text, StringComparison.Ordinal) && (folder.IsRoot || Text[folder.Text.Length] == '/'));
+    public bool IsUnder(FilePath folder) => RelativeStart(folder, StringComparer.Ordinal) >= 0;
 
-    /// <summary>Empty for the folder itself.</summary>
-    public string RelativeTo(FilePath folder)
+    int RelativeStart(FilePath folder, StringComparer names)
     {
-        if (!IsUnder(folder)) throw new ArgumentException($"'{Text}' is not under '{folder.Text}'", nameof(folder));
-        return Text == folder.Text ? "" : Text[(folder.IsRoot ? folder.Text.Length : folder.Text.Length + 1)..];
+        var n = folder.Text.Length;
+        if (rootLength != folder.rootLength || Text.Length < n || !names.Equals(Text[..n], folder.Text)) return -1;
+        return n == Text.Length || folder.IsRoot ? n : Text[n] == '/' ? n + 1 : -1;
     }
+
+    /// <summary>Empty for the folder itself. The system comparison returns null outside it.</summary>
+    public string? RelativeTo(FilePath folder, StringComparer names)
+    {
+        var start = RelativeStart(folder, names);
+        return start < 0 ? null : Text[start..];
+    }
+
+    public string RelativeTo(FilePath folder) => RelativeTo(folder, StringComparer.Ordinal)
+        ?? throw new ArgumentException($"'{Text}' is not under '{folder.Text}'", nameof(folder));
 
     public override string ToString() => Text;
 

@@ -11,7 +11,7 @@ public sealed partial class ProviderAccounts
 
     void Inspect(Slot slot, Account resolved, string key)
     {
-        if (slot.State.Report.Phase == AccountPhase.Unchecked && slot.State.Problem is null && slot.Stop is null)
+        if (slot.State.CanConnect && slot.State.Report.Phase == AccountPhase.Unchecked && slot.State.Problem is null && slot.Stop is null)
             Start(slot, resolved, false, key);
     }
 

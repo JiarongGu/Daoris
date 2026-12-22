@@ -68,8 +68,11 @@ public sealed record Origin(string File, string Path);
 
 /// <summary>Resolve discovery against the same snapshot and blocks as a launch.
 /// An empty request leaves the provider open so every account, even a disabled one, can be inspected.</summary>
-public sealed class AccountSettings(IReadOnlyList<SettingsFile> files)
+public sealed class AccountSettings(IReadOnlyList<SettingsFile> files, StringComparer? variables = null)
 {
+    /// <summary>How the system tells two variables apart, which the host gives (names as written when it gives none).</summary>
+    public StringComparer Variables { get; } = variables ?? StringComparer.Ordinal;
+
     internal SettingsFile? Machine { get; } = files.FirstOrDefault(f => f.Scope == Scope.Machine && !f.Grants);
 
     // Null leaves the driver its own home. A declared list, even [], requires a match.
@@ -85,7 +88,7 @@ public sealed class AccountSettings(IReadOnlyList<SettingsFile> files)
     public IEnumerable<(string Provider, Account Account)> Resolve(Place place, string? role)
     {
         if (Machine is null) yield break;
-        var ordinary = Profile.Resolve(files, place, role, new Cast());
+        var ordinary = Profile.Resolve(files, place, role, new Cast(), variables: Variables);
         foreach (var (provider, accounts) in Machine.Accounts)
         foreach (var account in accounts)
             yield return (provider, ordinary.Effective(account));
@@ -124,6 +127,8 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
     internal string? Refusal { get; init; }
     internal Account? Selected { get; init; }
     internal string? AccountId { get; init; }
+    /// <summary>How the system tells two variables apart, as the profile was resolved under it.</summary>
+    internal StringComparer Variables { get; init; } = StringComparer.Ordinal;
 
     public const int DefaultAskSeconds = 300;
     public int AskSeconds { get; init; } = DefaultAskSeconds;
@@ -148,24 +153,27 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
     /// refused; a queue's `false` leaves it unserved. Before all, the full harness, the built-in doors, every declared door `"allow"`, no queue served and nothing in
     /// `env`. Only ordinary declarations can replace a wider door. Independent outside constraints survive even grants.
     /// A queue's declaration says the one kind every file gives it (`SettingsFile.Clash`). A
-    /// cell of a door, or a queue served, that no file here declares is not in the profile.</summary>
+    /// cell of a door, or a queue served, that no file here declares is not in the profile.
+    /// A variable's names are told apart as <paramref name="variables"/> says, the system's rule: where it takes two names for one variable, a
+    /// later name replaces the earlier, and an account's shadows the role's (names as written where none is given).</summary>
     public static Profile Resolve(IEnumerable<SettingsFile> files, Place place, string? role, Cast? requested = null,
-        IReadOnlyCollection<string>? except = null, bool automatic = false, AccountLoad[]? load = null)
+        IReadOnlyCollection<string>? except = null, bool automatic = false, AccountLoad[]? load = null, StringComparer? variables = null)
     {
         // A recorded choice must still resolve to that exact account before it can be used without a pin.
-        var profile = Resolve(files, place, role, requested, except, null, load);
+        var profile = Resolve(files, place, role, requested, except, null, load, variables);
         return automatic ? profile with { Pinned = false } : profile;
     }
 
-    internal static Profile Reload(IEnumerable<SettingsFile> files, Session live) =>
-        Resolve(files, live.Place, live.Role, live.Given.Cast, null, live, null);
+    internal static Profile Reload(IEnumerable<SettingsFile> files, Session live, StringComparer? variables = null) =>
+        Resolve(files, live.Place, live.Role, live.Given.Cast, null, live, null, variables);
 
-    internal static Profile Inspect(IEnumerable<SettingsFile> files, Place place, string? role, SettingHistory history) =>
-        Resolve(files, place, role, null, null, null, null, history);
+    internal static Profile Inspect(IEnumerable<SettingsFile> files, Place place, string? role, SettingHistory history, StringComparer? variables = null) =>
+        Resolve(files, place, role, null, null, null, null, variables, history);
 
     static Profile Resolve(IEnumerable<SettingsFile> files, Place place, string? role, Cast? requested, IReadOnlyCollection<string>? except,
-        Session? live, AccountLoad[]? load, SettingHistory? history = null)
+        Session? live, AccountLoad[]? load, StringComparer? given, SettingHistory? history = null)
     {
+        var variables = given ?? StringComparer.Ordinal;
         var chain = place.Chain(files);
         var (harness, cast, declared, cells, env, origins) = (Harness.Full, requested ?? new Cast(), new Dictionary<string, Door>(BuiltInDoors), new Dictionary<string, Cell>(),
             new Dictionary<string, string>(), new Dictionary<string, Origin>());
@@ -218,6 +226,12 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
             }
             foreach (var (name, value) in block.Env)
             {
+                // Another spelling of the same variable is replaced, its origin with it.
+                if (env.Keys.FirstOrDefault(key => key != name && variables.Equals(key, name)) is { } spelled)
+                {
+                    env.Remove(spelled);
+                    origins.Remove($"env.{spelled}");
+                }
                 if (value is null) env.Remove(name);
                 else env[name] = value;
                 Set($"env.{name}", remove: value is null);
@@ -259,9 +273,10 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
         var profile = new Profile(harness, doors, env.ToImmutableSortedDictionary(StringComparer.Ordinal), cast, queues,
             origins.ToImmutableSortedDictionary(StringComparer.Ordinal), compact == new CompactionSettings() ? null : compact, onLimit, next,
             live?.Given.Pinned ?? cast.Account is not null)
-            { AskSeconds = askSeconds, Instructions = Team(files, instructions, delegates), Description = description, Delegates = delegates, ReviseOnce = reviseOnce };
+            { AskSeconds = askSeconds, Instructions = Team(files, instructions, delegates), Description = description, Delegates = delegates, ReviseOnce = reviseOnce,
+              Variables = variables };
         if (chain.Select(f => f.Refusal).OfType<string>().FirstOrDefault() is { } reason) return profile with { Refusal = reason };
-        if (live is null) return profile.ChooseAccount(new(chain), except, load, history);
+        if (live is null) return profile.ChooseAccount(new(chain, variables), except, load, history);
 
         // Reapply the live cast's home over the new ordinary environment.
         return live.Selected is { } selected ? profile.WithAccount(selected) with { AccountId = live.Given.AccountId } : profile;
@@ -271,7 +286,7 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
 
     Profile WithAccount(Account account, SettingHistory? history = null)
     {
-        var names = account.Env.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var names = account.Env.Keys.ToHashSet(Variables);
         var shadowed = Env.Keys.Where(names.Contains).ToArray();
         if (history is not null)
             foreach (var name in shadowed)
@@ -302,12 +317,8 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
         var (account, evidence) = eligible.MinBy(a => load?.FirstOrDefault(n => n.Provider == provider && n.Account == a.Account.Name)?.Sessions ?? 0);
         var path = $"accounts.{provider}[{machine.Accounts[provider].IndexOf(account)}]";
         var selected = WithAccount(account, history) with { Cast = Cast.OnAccount(account.Name)!, AccountId = evidence?.Id };
-        // A home inherited from an ordinary block also belongs to the prepared attempt.
-        if (evidence?.HomeVariable is { } home && account.Variable(home) is null)
-        {
-            var pair = selected.Env.Last(p => p.Key.Equals(home, StringComparison.OrdinalIgnoreCase));
-            selected = selected with { Selected = account with { Env = account.Env.Add(pair.Key, pair.Value) } };
-        }
+        if (evidence?.Binding is { } binding)
+            selected = selected with { Selected = account with { Env = account.Env.SetItem(binding.Key, binding.Value) } };
         var origins = selected.Origins.ToBuilder();
         if (!Pinned) origins["cast.account"] = new(machine.Name, $"{path}.name");
         foreach (var key in account.Env.Keys) origins[$"env.{key}"] = new(machine.Name, $"{path}.env.{key}");

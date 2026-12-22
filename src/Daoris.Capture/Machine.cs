@@ -4,7 +4,7 @@ using Daoris.Runtime;
 
 namespace Daoris.Captures;
 
-class Machine(IFiles files, IProcesses processes) : IMachine, IAsyncDisposable
+class Machine(IFiles files, IProcesses processes, IPaths paths) : IMachine, IAsyncDisposable
 {
     ITree? tree;
     Task? release;
@@ -14,29 +14,30 @@ class Machine(IFiles files, IProcesses processes) : IMachine, IAsyncDisposable
 
     public virtual async Task<CallResult<FileEntry>> StatAsync(string path, CancellationToken ct)
     {
-        var entry = await files.StatAsync(FilePath.Parse(path.Replace('\\', '/'))).AsTask().WaitAsync(ct);
+        var entry = await files.StatAsync(FilePath.Parse(paths.Folder(path))).AsTask().WaitAsync(ct);
         return new(null, Value: entry is { } item ? new(item.Kind == EntryKind.Folder, item.Length, item.Modified, item.Resolved?.Text) : null);
     }
 
     public virtual async Task<IReadOnlyList<byte[]>> ReadFilesAsync(string folder, string suffix, CancellationToken ct)
     {
-        var path = FilePath.Parse(folder.Replace('\\', '/'));
+        var path = FilePath.Parse(paths.Folder(folder));
         if (await files.StatAsync(path).AsTask().WaitAsync(ct) is null) return [];
         var contents = new List<byte[]>();
         await foreach (var entry in files.ListAsync(path).WithCancellation(ct))
-            if (entry.Kind == EntryKind.File && entry.Path.Name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+            if (entry.Kind == EntryKind.File && entry.Path.Name.Length >= suffix.Length &&
+                paths.FolderComparer.Equals(entry.Path.Name[^suffix.Length..], suffix))
                 contents.Add(await files.ReadAsync(entry.Path, ct) ?? throw new IOException("a listed file disappeared"));
         return contents;
     }
 
-    public virtual Task<CallResult<IReadOnlyDictionary<string, string>>> EnvironmentAsync(CancellationToken ct) =>
-        Task.FromResult(new CallResult<IReadOnlyDictionary<string, string>>(null, Value: processes.RequiredEnvironment));
+    public virtual Task<CallResult<ProgramEnvironment>> EnvironmentAsync(CancellationToken ct) =>
+        Task.FromResult(new CallResult<ProgramEnvironment>(null, Value: new(processes.RequiredEnvironment, processes.VariableNames)));
 
     public virtual Task<CallResult<ProgramStarted>> StartAsync(string program, IReadOnlyList<string> args, string folder,
         IReadOnlyDictionary<string, string> env, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        Start = new(program, args, env, FilePath.Parse(folder.Replace('\\', '/')));
+        Start = new(program, args, env, FilePath.Parse(paths.Folder(folder)));
         var start = processes.Start(Start);
         if (start is StartResult.NotStarted no) throw new InvalidDataException($"Cannot start {program} ({no.Why}). Check PATH and the working folder.");
         tree = ((StartResult.Started)start).Tree;

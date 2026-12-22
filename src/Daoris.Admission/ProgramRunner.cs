@@ -105,7 +105,7 @@ public sealed class ProgramRunner(RecordWrites writes, CancellationTokenSource l
         }
     }
 
-    public Task<IReadOnlyDictionary<string, string>> EnvironmentAsync(CancellationToken ct, Retrying? report = null) =>
+    public Task<ProgramEnvironment> EnvironmentAsync(CancellationToken ct, Retrying? report = null) =>
         RetryAsync(HalProtocol.Environment, async () =>
             (await hal.EnvironmentAsync(writes.Deadline, ct).ConfigureAwait(false)).OrThrow() ?? throw new IOException("No environment."), ct, report);
 

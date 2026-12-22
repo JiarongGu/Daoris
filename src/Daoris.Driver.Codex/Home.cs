@@ -10,9 +10,10 @@ namespace Daoris.Driver.Codex;
 internal static class Home
 {
     // Codex reports canonical paths. Bind both the launch and its resume mark to the folders actually selected.
-    internal static async Task<RunStart> ResolveAsync(RunStart start, IMachine machine, CancellationToken ct)
+    internal static async Task<RunStart> ResolveAsync(RunStart start, ProgramEnvironment system, IMachine machine, CancellationToken ct)
     {
-        var home = start.Env.LastOrDefault(p => p.Key.Equals(Launch.AccountHome, StringComparison.OrdinalIgnoreCase));
+        var home = ProgramEnvironment.Binding(start.Env, Launch.AccountHome, system.Comparer)
+            ?? throw new ArgumentException("Missing account home.");
         ArgumentException.ThrowIfNullOrWhiteSpace(home.Value);
         return start with
         {
@@ -22,7 +23,7 @@ internal static class Home
 
         async Task<string> Resolve(string path)
         {
-            var stat = await machine.StatAsync(path.Replace('\\', '/'), ct).ConfigureAwait(false);
+            var stat = await machine.StatAsync(path, ct).ConfigureAwait(false);
             if (stat.Fault is { } fault) throw new HalFault(fault, stat.Reason);
             return stat.Value?.Resolved ?? path;
         }
@@ -44,8 +45,10 @@ internal static class Home
         var config = reply.GetProperty("config");
         Check(config);
         if (!reply.Has("layers")) throw new Broken("config layers unavailable");
-        var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var disabled = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var names = windows ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        string Key(string path) => windows ? PathKey(path) : path.TrimEnd('/');
+        var folders = new HashSet<string>(names);
+        var disabled = new HashSet<string>(names);
         foreach (var layer in reply.GetProperty("layers").EnumerateArray())
         {
             var source = layer.GetProperty("name");
@@ -55,10 +58,10 @@ internal static class Home
             {
                 case "sessionFlags": break;
                 case "project":
-                    (enabled ? folders : disabled).Add(PathKey(source.Name("dotCodexFolder")));
+                    (enabled ? folders : disabled).Add(Key(source.Name("dotCodexFolder")));
                     break;
                 case "user" or "system" or "packagedDefaults" or "legacyManagedConfigTomlFromFile":
-                    var file = PathKey(source.Name("file"));
+                    var file = Key(source.Name("file"));
                     var slash = file.LastIndexOf('/');
                     if (slash < 0) throw new JsonException();
                     if (enabled) folders.Add(file[..slash]);
@@ -66,8 +69,8 @@ internal static class Home
                 default: throw new Broken("uncontrolled config layer");
             }
         }
-        folders.Add(PathKey(launch.Environment[Launch.AccountHome]));
-        var work = PathKey(launch.Folder) + "/.codex";
+        folders.Add(Key(launch.Environment[Launch.AccountHome]));
+        var work = Key(launch.Folder) + "/.codex";
         if (!disabled.Contains(work)) folders.Add(work);
         return (windows ? WindowsSandbox(config) : null, [.. folders.Select(f => f + "/rules")]);
     }

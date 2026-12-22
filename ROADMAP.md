@@ -11,6 +11,10 @@ and a change to a program are all ordinary work.
 
 ## The order by goal
 
+**Run with a different driver.** [A third driver at work](docs/rebuild/73-ports.md)
+follows a reading across three providers. Check account capabilities, file names and program
+environments against the system that runs them ([D58](docs/decisions/D58.md)).
+
 **Change the drivers without changing the team.** [The driver boundary](docs/rebuild/72-drivers.md)
 keeps a maker's protocol and an operating system's calls outside the shared host ([D57](docs/decisions/D57.md)).
 

@@ -468,7 +468,7 @@ Quota, limits, provider compaction and diagnostics belong to the run.
 
   | Report or runtime deadline | Where it goes |
   |---|---|
-  | `Ready(mark, tree?, seeded, windowsSandbox?)` | The opening with its mark, launched tree, seed confirmation and effective Windows sandbox level where applicable |
+  | `Ready(mark, tree?, seeded)` | The opening with its driver-owned mark, launched tree and seed confirmation |
   | `Ran(turn, provider, account, model, effort)` | Each observation in `turn.ran` selects the reported work model without changing any measurement. A driver declaring `ReportsFullTier` replaces the model and effort together, even when a field becomes unknown. Other drivers can supply one field at a time. The fact carries this distinction through replay. |
   | `Partial(turn, part)`, `Text(turn, said, tokens?)`, `Thought(turn, content, tokens?)` | Live text to the stream, completed texts and thoughts to entries by the agent |
   | `Progress(turn, steps?, patch?)` | `turn.reported` replaces the reported plan or that turn's patch. An omitted field leaves the previous value alone. |
@@ -485,6 +485,11 @@ Quota, limits, provider compaction and diagnostics belong to the run.
   | `TurnEnded(turn, reason, detail?)` | The end of this turn alone, including a provider failure |
   | `RunEnded(reason, exit?, last lines)` | The owner keeps the evidence until settlement writes `run.closed`. Only a death spends a retry |
 
+A driver's `Accounts` can be absent. Such a driver requires no sign-in. A driver offering
+account discovery can do so without a home variable ([note 73](73-ports.md)).
+
+The runtime resolves tool file names through the [system's paths](73-ports.md) when recording
+an action. The activity row and output index use that fact directly.
 [SessionOutputs](../../src/Daoris.Runtime/SessionOutputs.cs) folds the session record for
 inspection. It keeps the last reported plan and each turn's latest patch alongside completed
 action results, their file locations and hand-backs. Each carries its source sequence and
