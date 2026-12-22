@@ -63,10 +63,23 @@ export function Shell({ screen, store, children }: { screen: Screen; store: Stor
     setDrawer(false);
     setFocus("return");
   };
+  const travel = (step: -1 | 1) => {
+    if (!store.canTravel(step)) return;
+    setDrawer(false);
+    setFocus("main");
+    void store.travel(step);
+  };
   useEffect(() => { if (!narrow) setDrawer(false); }, [narrow]);
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
       if (event.isComposing || event.keyCode === 229) return;
+      if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
+        (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!event.repeat) travel(event.key === "ArrowLeft" ? -1 : 1);
+        return;
+      }
       if (event.key === "Escape" && pane && !drawer && !event.defaultPrevented && !event.repeat) {
         event.preventDefault();
         event.stopPropagation();
@@ -134,7 +147,8 @@ export function Shell({ screen, store, children }: { screen: Screen; store: Stor
       if (event.key === "Enter" && event.repeat) event.preventDefault();
       if (event.key === "Escape" && (drawer || !pane && search.current === event.target)) dismissSearch();
     }}>
-      <TitleStrip shown={shown} search={openSearch} updates={updates} visit={visit} toggle={() => {
+      <TitleStrip back={store.canTravel(-1)} forward={store.canTravel(1)} travel={travel}
+        shown={shown} search={openSearch} updates={updates} visit={visit} toggle={() => {
         if (shown && narrow) dismissSearch();
         else if (shown) setWide(false);
         else openSearch();

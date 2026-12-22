@@ -13,4 +13,5 @@ a.button { text-decoration: none; }
 .button.primary:active { background: var(--ink); }
 .button.danger { color: var(--fail-ink); }
 .button.danger:hover { background: var(--fail-soft); }
+.button.ghost:disabled { background: transparent; border-color: transparent; opacity: 0.55; }
 .button:disabled { color: var(--ink-faint); background: var(--sunken); border-color: var(--line); cursor: default; }

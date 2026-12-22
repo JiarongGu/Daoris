@@ -53,6 +53,7 @@ export function find(screen: Screen, query: string) {
     if (!sections.has(key)) sections.set(key, { key, title, sessions: [] });
     return sections.get(key)!;
   }
+  const archived: Group = { key: "archived", title: ui("archived"), sessions: [] };
   const pinned = group("pinned", ui("pinnedSessions"));
   const asks = new Set(status?.asks.map(card => card.session));
   for (const state of ["needsYou", "active", "earlier"] as const) group(state, ui(state));
@@ -60,17 +61,20 @@ export function find(screen: Screen, query: string) {
     const row = rows.get(id);
     if (!row) continue;
     const { navigation: nav, evidence: { request } } = row;
-    const section = request && asks.has(request.session) ? "needsYou" : row.section;
+    const asking = request && asks.has(request.session);
+    const section = asking ? "needsYou" : row.section;
     const repository = request?.place.repository ?? row.folder;
     const display = describe(row);
     const name = by === "repository" ? repository : by === "role" ? request?.role : nav?.group;
-    const bucket = nav?.pinned ? pinned : by === "attention" && section ? sections.get(section)!
+    // An idle chat also waits for the person. Only an outstanding decision needs to break through an archive.
+    const bucket = nav?.archived ? asking ? sections.get("needsYou")! : archived
+      : nav?.pinned ? pinned : by === "attention" && section ? sections.get(section)!
       : name ? group(by + "/" + name, name) : group("ungrouped", ui("ungrouped"));
     if (terms && !matches(...Object.values(display), id, request?.brief, request?.place.workspace,
       nav?.group, section && ui(section), bucket.title)) continue;
     bucket.sessions.push({ row, display });
   }
-  const groups = [...sections.values()].filter(g => g.sessions.length);
+  const groups = [...sections.values(), archived].filter(g => g.sessions.length);
   const links: Destination[] = [];
   function link(title: string, place: string, target?: string) {
     if (matches(title, target)) links.push({ title, place, target });

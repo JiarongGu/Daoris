@@ -1,3 +1,14 @@
 [data-region="title-strip"] { flex: none; position: relative; display: flex; align-items: center; gap: var(--space-2); height: var(--size-strip); }
+[data-region="title-brand"] { display: flex; align-items: center; gap: var(--space-2); }
+[data-region="title-history"] { display: flex; margin-left: var(--space-2); }
+[data-region="title-search"] { width: min(32%, var(--size-side)); }
+@media (min-width: 960px) {
+  [data-region="title-search"] { margin-left: auto; margin-right: auto; }
+}
+@media (max-width: 704px) {
+  [data-region="title-brand"], [data-region="title-hint"] { display: none; }
+  [data-region="title-search"] { width: var(--size-control); }
+  [data-region="title-history"] { margin-left: 0; }
+}
 [data-region="title-strip-room"] { flex: none; display: flex; height: 100%; margin-left: auto; }
 [data-region="caption-slot"] { width: var(--size-caption); height: 100%; }

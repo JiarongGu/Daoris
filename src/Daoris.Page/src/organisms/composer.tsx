@@ -7,7 +7,7 @@ import { Box } from "../atoms/box.tsx";
 import { Choice, Field } from "../atoms/field.tsx";
 import { Button } from "../atoms/button.tsx";
 import { Requirements, RoleField } from "../molecules/task.tsx";
-import { Picked } from "../molecules/materials.tsx";
+import { fileInput, Picked } from "../molecules/materials.tsx";
 import { typedRepository } from "../core/tasks.ts";
 import { Text } from "../atoms/text.tsx";
 import { Time } from "../atoms/time.tsx";
@@ -56,7 +56,7 @@ export function NewSession({ page, store }: { page: Row; store: Store }) {
     <RoleField store={store} value={draft.role} edit={role => actions.edit("home", { role })} submit={check.submit} />
     {check.button}
   </Box>;
-  return <Box as="section" edge="section" layout="stack">
+  return <Box as="section" edge="section" layout="stack" {...fileInput(store, "home")}>
     <Box layout="toolbar">
       <Button variant={!draft.task ? "primary" : "default"} onClick={() => actions.edit("home", { task: false })}>{ui("newSession")}</Button>
       <Button command="newTask" variant={draft.task ? "primary" : "default"}
@@ -92,7 +92,7 @@ export function NewSession({ page, store }: { page: Row; store: Store }) {
     </Fold>}
     {preview && <Preview preview={preview} />}
     <Feedback actions={actions} row="home" names={["folder", "preview"]} />
-    {!draft.task && brief}
+    {!draft.task && <>{brief}<Picked store={store} row="home" /></>}
     <Affected store={store} />
     {draft.task ? <Box layout="actions">
       {project && <Button disabled={opening} onClick={() => void store.tasks.open(page.version, false)}>{ui("press.open")}</Button>}
@@ -144,10 +144,13 @@ export function Composer({ session, store, receipt }: { session: Row; store: Sto
               <Text tone="caption">{say(item.state)} · {say(item.author)}</Text>
               <Box layout="grow"><Text tone="preview">{item.text}</Text></Box>
             </Box>)}</Box>}
-          <Field multiline label={ui("message")} value={actions.draft(row).text} edit={text => actions.edit(row, { text })} submit={send.submit} />
-          <Box layout="split">
-            <Text tone="caption">{ui("newLine")}</Text>
-            <Box layout="actions">{commands.toReversed().map(item => item.button)}</Box>
+          <Box layout="compose" region="message-editor" {...fileInput(store, row)}>
+            <Field multiline label={ui("message")} value={actions.draft(row).text} edit={text => actions.edit(row, { text })} submit={send.submit} />
+            <Box region="message-tools">
+              <Picked store={store} row={row} />
+              <Box region="message-hint"><Text tone="caption">{ui("newLine")}</Text></Box>
+              <Box layout="actions">{commands.toReversed().map(item => item.button)}</Box>
+            </Box>
           </Box>
         </>}
       <Feedback actions={actions} row={row} names={["send", "interrupt"]} />

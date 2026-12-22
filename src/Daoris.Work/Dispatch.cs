@@ -32,7 +32,7 @@ public sealed partial class WorkService
     // every later start, which adds the other notes after it, so the person is not asked again.
     // Plain work also carries each part's reply in order with the changes, one given before the latest change marked as such.
     // The files handed over with it follow, each in its current version, whole.
-    public static string StartBrief(BoardItem task) => Directions(task) + Files(task.Materials);
+    public static string StartBrief(BoardItem task) => Directions(task) + Material.Render(task.Materials);
 
     // The words alone, which a child on the task's line takes before its own; it carries the files as the task's own.
     static string Directions(BoardItem task) =>
@@ -40,14 +40,8 @@ public sealed partial class WorkService
             + (task.LastApproved is { } text ? $"\n\n[Previously approved result, for reference]\n{text}" : "")
             + BriefNotes(task);
 
-    static string Source(Material file) => $"{file.Name}, version {file.Revision}";
-
-    // Each file under its name, version and who handed it over; its text exactly as given.
-    static string Files(IEnumerable<Material> materials) => string.Concat(materials.Select(m =>
-        $"\n\n[Material {Source(m)}{(m.From is { } from ? $", from {from}" : "")}]\n{m.Text}\n[End of material {m.Name}]"));
-
     // A change's words with the versions it brought, as its note settled them, for a session already working.
-    static string Directed(Note change) => change.Text + Files(change.Materials ?? []);
+    static string Directed(Note change) => change.Text + Material.Render(change.Materials ?? []);
 
     static string BriefNotes(BoardItem task, bool repliesOnly = false)
     {
@@ -75,7 +69,7 @@ public sealed partial class WorkService
         return new(ServicePrefix + Member.Name,
             $"Task {part.Id} ({(part.Direction is { } change ? $"{change.Text} — {change.Author}" : part.Title)}): "
             + To(part.Role, part.Workspace, part.Repository) + (part.LastSession is { } run ? $", run by {run}" : "")
-            + (received.IsEmpty ? "" : $", received {string.Join("; ", received.Select(Source))}")
+            + (received.IsEmpty ? "" : $", received {string.Join("; ", received.Select(m => m.Label))}")
             + (draft is not null ? $", replied:\n{draft.Text}"
                     + (part.Landings.FirstOrDefault() is { State: "landed" } landed
                         ? $"\nLanded on {landed.Line} as {landed.Commit}."

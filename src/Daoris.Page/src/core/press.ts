@@ -53,7 +53,7 @@ export type Operation = {
 
 export const definite = (reply?: PressReply) => !!reply && !(reply.refusal && reply.retryable);
 export const waitsForHost = (verb: string) => ["folder", "stop", "interrupt", "resume", "move"].includes(verb);
-export const sessionEdits = ["pin", "unpin", "mute", "unmute", "unread", "seen", "rename", "group"];
+export const sessionEdits = ["pin", "unpin", "archive", "unarchive", "mute", "unmute", "unread", "seen", "rename", "group"];
 
 // A dialog may still be open, or its reply may have been lost. The host
 // joins the same dialog or returns the choice already made for this key.
@@ -201,13 +201,18 @@ export class Actions {
     if (live) for (const row of this.drafts.keys())
       if (row.startsWith("ask/") && !live.has(row)) this.drafts.delete(row);
   }
+  private readingFiles(row: string, verb: string) {
+    return !!this.drafts.get(row)?.reading && ["send", "start", "open", "redirect"].includes(verb);
+  }
   busy(row: string, verb: string) {
+    if (this.readingFiles(row, verb)) return true;
     const action = this.operation(row, verb);
     return !!action && !definite(action.reply);
   }
   async run(row: string, version: number, verb: string, payload?: unknown, settled?: Operation["settled"],
     lifetime: Operation["lifetime"] = "row",
     { related, navigate = verb === "start" }: { related?: (op: Operation) => boolean; navigate?: boolean } = {}) {
+    if (this.readingFiles(row, verb) && !(verb === "send" && payload)) return;
     // Selection belongs to the window. A late receipt for a previous place
     // must neither hold up the next visit nor offer a retry back to it.
     if (verb === "select") for (const op of this.operations.values())
@@ -250,7 +255,7 @@ export class Actions {
   }
   private clearSubmitted({ request: { row, verb }, draft }: Operation) {
     if ((verb === "start" || verb === "send" || row.startsWith("map/") && verb !== "refresh") && draft === this.drafts.get(row))
-      this.drafts.set(row, { ...draft, text: "" });
+      this.drafts.set(row, { ...draft, text: "", materials: undefined, unreadable: undefined });
   }
   private completed(operation: Operation, reply: PressReply) {
     const { row, verb, operationId } = operation.request;

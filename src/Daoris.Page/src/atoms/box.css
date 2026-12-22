@@ -19,6 +19,7 @@
 [data-main] { overflow-wrap: anywhere; }
 [data-main]:focus-visible, [data-scroll="true"]:focus-visible { outline-offset: calc(-1 * var(--size-edge)); }
 [data-layout="stack"], [data-layout="panel"] { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+[data-layout="compose"] { display: grid; gap: var(--space-1); padding: var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-overlay); background: var(--raised); box-shadow: var(--shadow-popover); }
 [data-layout="panel"] { padding: var(--space-3); background: var(--page); border: 1px solid var(--line); border-radius: var(--radius-card); }
 [data-tone="prompt"] { background: var(--you-soft); border-color: var(--you); }
 [data-tone="accent"] { border-inline-start: var(--size-edge) solid var(--accent); }

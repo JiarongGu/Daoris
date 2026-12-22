@@ -31,6 +31,12 @@ public sealed record Material(string Name, string Text)
     /// <summary>Who handed it over: the person, or the agent that opened or changed the request.</summary>
     [JsonInclude] public string? From { get; internal init; }
 
+    internal string Label => $"{Name}, version {Revision}";
+
+    // Each file under its name, version and who handed it over; its text exactly as given.
+    public static string Render(IEnumerable<Material> materials) => string.Concat(materials.Select(m =>
+        $"\n\n[Material {m.Label}{(m.From is { } from ? $", from {from}" : "")}]\n{m.Text}\n[End of material {m.Name}]"));
+
     /// <summary>The files after a change: each given replaces the one of its name, a new revision only if its text differs; the rest stay.</summary>
     internal static ImmutableList<Material> Replaced(ImmutableList<Material> kept, IEnumerable<Material> given, string from)
     {

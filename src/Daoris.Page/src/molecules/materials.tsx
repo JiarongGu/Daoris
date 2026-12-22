@@ -1,3 +1,4 @@
+import type { ClipboardEvent, DragEvent } from "react";
 import type { Store } from "../core/store.ts";
 import { attach, detach } from "../core/materials.ts";
 import { ui } from "../core/translate.ts";
@@ -6,9 +7,22 @@ import { Button, FilePick } from "../atoms/button.tsx";
 import { Paragraph, Text } from "../atoms/text.tsx";
 import { Fold } from "./facts.tsx";
 
+export function fileInput(store: Store, row: string) {
+  const receive = (event: DragEvent | ClipboardEvent) => {
+    const files = "dataTransfer" in event ? event.dataTransfer.files : event.clipboardData.files;
+    if (!files.length) return;
+    event.preventDefault();
+    void attach(store.actions, row, Array.from(files));
+  };
+  return {
+    onDragOver(event: DragEvent) { if (event.dataTransfer.types.includes("Files")) event.preventDefault(); },
+    onDrop: receive, onPaste: receive,
+  };
+}
+
 type Current = { name: string; text: string; revision: number };
 
-/// The files picked for this opening or redirect, each by its own name: removable, marked when empty or when it replaces the task's current version.
+/// The files picked for this draft, each by its own name: removable, marked when empty or when it replaces the task's current version.
 export function Picked({ store, row, current = [] }: { store: Store; row: string; current?: readonly Current[] }) {
   const { actions } = store;
   const { materials = [], unreadable, reading } = actions.draft(row);

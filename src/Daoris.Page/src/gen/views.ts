@@ -547,6 +547,7 @@ export interface Waiting {
 }
 
 export interface SessionNavigation {
+  archived: boolean;
   completed?: number;
   group?: string;
   marked?: number;

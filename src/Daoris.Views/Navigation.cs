@@ -9,7 +9,7 @@ namespace Daoris.Views;
 /// <summary>Positions belong to the session's record. Painting a room reading or changing a
 /// preference can advance a row version without advancing what the person has read.</summary>
 public sealed record SessionNavigation(long Position = 0, long Seen = 0, long? Completed = null, long? Marked = null,
-    bool Pinned = false, bool Muted = false, string? Name = null, string? Group = null)
+    bool Pinned = false, bool Muted = false, bool Archived = false, string? Name = null, string? Group = null)
 {
     public bool Unread => Marked.HasValue || Completed > Seen;
 
@@ -25,6 +25,7 @@ public sealed record SessionNavigation(long Position = 0, long Seen = 0, long? C
     internal SessionNavigation Apply(NavigationEdit edit, long pos) => edit.Verb switch
     {
         "pin" or "unpin" => this with { Pinned = edit.Verb == "pin" },
+        "archive" or "unarchive" => this with { Archived = edit.Verb == "archive" },
         "mute" or "unmute" => this with { Muted = edit.Verb == "mute" },
         "rename" => this with { Name = edit.Text },
         "group" => this with { Group = edit.Text },
@@ -76,6 +77,7 @@ sealed record NavigationEdit(string Verb, string? Text, long Position, long? Mar
             "groupBy" => press.Row == "sessions" && text is "attention" or "repository" or "role" or "named",
             "rename" or "group" => session is not null && text is not null,
             "pin" or "unpin" => session is not null && (retry || session.Pinned != (press.Verb == "pin")),
+            "archive" or "unarchive" => session is not null && (retry || session.Archived != (press.Verb == "archive")),
             "mute" or "unmute" => session is not null && (retry || session.Muted != (press.Verb == "mute")),
             "unread" => session is not null && (retry || !session.Unread),
             "seen" => press.Version > 0 && press.Version <= session?.Position,

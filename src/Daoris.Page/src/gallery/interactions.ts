@@ -270,6 +270,14 @@ async function draft(ask: boolean) {
   const draft = document.querySelector("textarea")!;
   if (!draft?.value) throw Error("Missing refused draft");
   const original = draft.value;
+  const dataTransfer = new DataTransfer();
+  dataTransfer.items.add(new File(["1,red"], "colours.csv"));
+  const drop = new DragEvent("drop", { dataTransfer, bubbles: true, cancelable: true });
+  if (draft.dispatchEvent(drop)) throw Error("A file drop would navigate away from the draft");
+  await frame();
+  const dock = document.querySelector("[data-region=dock]")!;
+  while (dock.textContent?.includes(ui("materials.reading"))) await frame();
+  if (!dock.textContent?.includes("colours.csv") || draft.value !== original) throw Error("File did not join the draft");
   if (!await key("Enter", true, false, draft)) throw Error("The IME lost Enter");
   if (draft.value !== original) throw Error("Composition submitted the draft");
   await key("Enter", false, true, draft);
@@ -278,6 +286,7 @@ async function draft(ask: boolean) {
   entry.open = true;
   setLanguage(lang === "en" ? "zh-Hans" : "en");
   if (await key("Enter", false, false, draft)) throw Error("Enter did not submit");
+  if (dock.textContent?.includes("colours.csv")) throw Error("Submitted file stayed in the draft");
   if (draft.value || !document.querySelector('[role="status"]')) throw Error("A successful Send did not clear the draft");
   if (!entry.isConnected || !entry.open || !entry.querySelector("summary")!.textContent.includes(ui("views.attempt", { number: "1" }))
     || entry.querySelector("dt")!.textContent !== ui("record")) throw Error("The open transcript kept the previous language");
@@ -286,6 +295,10 @@ async function draft(ask: boolean) {
 async function navigation() {
   const toggle = button(ui("sidebar"));
   const narrow = toggle.ariaExpanded === "false";
+  if (!narrow) for (const detail of document.querySelectorAll<HTMLElement>("[data-region=session-detail]")) {
+    const line = Math.max(...Array.from(detail.children, child => parseFloat(getComputedStyle(child).lineHeight)));
+    if (detail.offsetHeight > line + 1) throw Error("Agent metadata squeezed a status into multiple lines");
+  }
   async function find(text: string) {
     await key("k");
     const input = await editText(ui("searchAll"), text);
@@ -311,7 +324,23 @@ async function navigation() {
   if (!document.querySelector("main h1")?.textContent.includes("整理花园笔记")) throw Error("Wrong session opened");
   if (narrow && document.querySelector("nav")) throw Error("The drawer covered the selected session");
   if (document.activeElement !== document.querySelector("main")) throw Error("Lost focus after selection");
+  await click(button(ui("goBack")));
+  if (!document.querySelector("main h1")?.textContent.includes("Check the planting calendar")) throw Error("Back missed the prior session");
+  window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", altKey: true, cancelable: true }));
+  await frame();
+  if (!document.querySelector("main h1")?.textContent.includes("整理花园笔记")) throw Error("Alt+Right missed the visited session");
   await key("k");
+  const nav = document.querySelector("nav")!;
+  const name = "Irrigation log";
+  const options = ui("sessionOptions", { title: name });
+  await click(button(options, nav));
+  await click(button(ui("press.archive"), nav));
+  if (nav.textContent?.includes(name)) throw Error("Archived session stayed in recents");
+  await click(button(ui("archived"), nav));
+  if (!nav.querySelector('[data-section="archived"]')?.textContent?.includes(name)) throw Error("Archive lost a session");
+  if (button(options, nav).ariaExpanded !== "true") await click(button(options, nav));
+  await click(button(ui("press.unarchive"), nav));
+  if (nav.querySelector('[data-section="archived"]')?.textContent?.includes(name)) throw Error("Unarchive kept a copy in the archive");
   await click(button(ui("newSession")));
   if (!document.activeElement?.matches("main textarea")) throw Error("New session missed the brief");
 }

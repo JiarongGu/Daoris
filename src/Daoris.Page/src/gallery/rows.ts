@@ -131,7 +131,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     session("1", "Seed inventory", "Missing stock count", "earlier", "Failed")];
   if (state === "navigation") for (const row of sessions) {
     const id = row.evidence.request!.session;
-    row.navigation = { position: 8, pinned: id === "7", muted: id === "2", group: "Green team",
+    row.navigation = { position: 8, archived: id === "1", pinned: id === "7", muted: id === "2", group: "Green team",
       seen: id === "4" ? 0 : 8, completed: 8, unread: id === "4" };
     row.evidence.request!.place.repository = "garden";
   }
@@ -589,6 +589,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
       if (verb === "rename") nav.name = text || undefined;
       if (verb === "group") nav.group = text;
       if (verb === "pin" || verb === "unpin") nav.pinned = verb === "pin";
+      if (verb === "archive" || verb === "unarchive") nav.archived = verb === "archive";
       if (verb === "mute" || verb === "unmute") nav.muted = verb === "mute";
       if (verb === "seen" || verb === "unread") {
         nav.unread = verb === "unread";

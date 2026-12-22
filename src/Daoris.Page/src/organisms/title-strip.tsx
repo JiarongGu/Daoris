@@ -9,7 +9,8 @@ import { ResizeHandle } from "../atoms/resize-handle.tsx";
 import { Text } from "../atoms/text.tsx";
 import "./title-strip.css";
 
-export function TitleStrip({ shown, toggle, search, updates, visit }: {
+export function TitleStrip({ shown, toggle, search, updates, visit, back, forward, travel }: {
+  back: boolean; forward: boolean; travel: (step: -1 | 1) => void;
   shown: boolean; toggle: () => void; search: () => void; updates: Row[]; visit: (place: string) => void;
 }) {
   const caption = useCaption();
@@ -19,8 +20,18 @@ export function TitleStrip({ shown, toggle, search, updates, visit }: {
       {caption.hosted && !caption.maximized &&
         <ResizeHandle edge="top" onPointerDown={caption.onResize} />}
       <Button size="square" variant="ghost" onClick={toggle} aria-expanded={shown} title={ui("sidebar")} aria-label={ui("sidebar")}><Icon name="side" /></Button>
-      <Mark /><Text tone="strong">{ui("views.shell")}</Text>
-      <Button variant="ghost" onClick={search} title={ui("searchAll")}><Icon name="search" /><Text tone="preview">{ui("search")}</Text></Button>
+      <Box region="title-brand"><Mark /><Text tone="strong">{ui("views.shell")}</Text></Box>
+      <Box region="title-history">
+        <Button size="square" variant="ghost" disabled={!back} onClick={() => travel(-1)}
+          title={ui("goBack")} aria-label={ui("goBack")}><Icon name="back" /></Button>
+        <Button size="square" variant="ghost" disabled={!forward} onClick={() => travel(1)}
+          title={ui("goForward")} aria-label={ui("goForward")}><Icon name="forward" /></Button>
+      </Box>
+      <Box region="title-search">
+        <Button full onClick={search} title={ui("searchAll")} aria-label={ui("searchAll")}>
+          <Icon name="search" /><Box as="span" region="title-hint"><Text tone="preview">{ui("search")}</Text></Box>
+        </Button>
+      </Box>
       <Box aria-live="polite">
         {updates[0] && <Button variant="ghost" onClick={() => visit(updates[0]!.id)}
           title={ui("sessionUpdate", { title: updates[0].text ?? ui("views.session") })}>

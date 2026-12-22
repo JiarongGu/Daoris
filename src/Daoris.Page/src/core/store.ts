@@ -120,18 +120,30 @@ export class Store {
   }
 
   private anchor?: Anchor;
-  retry = () => this.open(this.request, this.anchor);
+  // Only a delivered OPEN moves the cursor. Reloads and reading older rows stay on this visit.
+  private trail: string[] = [];
+  private cursor = -1;
+  private destination?: number;
+  canTravel(step: -1 | 1) { return this.trail[this.cursor + step] !== undefined; }
+  travel(step: -1 | 1) {
+    const destination = this.cursor + step;
+    const place = this.trail[destination];
+    return place ? this.open({ place }, undefined, destination) : Promise.resolve(false);
+  }
+
+  retry = () => this.open(this.request, this.anchor, this.destination);
   more = (anchor?: Anchor) => this.open({ place: this.screen.place, tail: (this.tail ?? 50) + 50 }, anchor);
   dependencyPage = (id: string, page: number) =>
     this.open({ place: "home", pages: { ...this.request.pages, [id]: page } });
 
-  open(request: OpenRequest, anchor?: Anchor) {
+  open(request: OpenRequest, anchor?: Anchor, destination?: number) {
     if (request.place !== "home") this.actions.leaveHome();
     const reading = this.readings.get(request.place);
     if (reading?.tail && !request.tail) request = { ...request, tail: reading.tail };
     if (reading?.row) request = { ...request, anchor: reading.row };
     this.request = request;
     this.anchor = anchor;
+    this.destination = destination;
     if (this.screen.refusal) this.show({ refusal: undefined });
     const load = () => this.load(request);
     return anchor ? anchor(load) : load();
@@ -165,6 +177,11 @@ export class Store {
         const omitted = history.length && rows.get(history[0]!)?.kind === "earlier" ? 1 : 0;
         this.tail = this.reading(snapshot.place).tail = Math.max(request.tail ?? 50, history.length - omitted);
       }
+      if (this.destination !== undefined && this.trail[this.destination] === snapshot.place)
+        this.cursor = this.destination;
+      else if (this.trail[this.cursor] !== snapshot.place)
+        this.trail.splice(++this.cursor, Infinity, snapshot.place);
+      this.destination = undefined;
       // An explicit visit can win the race with workspace before any place has painted.
       const moved = request.place !== "workspace" && this.screen.place !== snapshot.place;
       this.show({ place: snapshot.place, rows, status: latest, refusal: undefined });

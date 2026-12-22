@@ -92,6 +92,8 @@ static class Presses
         }
         else return Reject("views.invalid");
         var writing = kind is RuntimeProtocol.Start or RuntimeProtocol.Say;
+        if (writing && press.Value("materials") is { ValueKind: JsonValueKind.Array } files)
+            text += Material.Render(files.Deserialize<Material[]>(Messages.Json)!);
         if (writing && string.IsNullOrWhiteSpace(text)) return Reject("views.needText");
         return Send(kind, writing ? text! : "", subject);
     }

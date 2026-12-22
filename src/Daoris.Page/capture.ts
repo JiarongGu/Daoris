@@ -7,6 +7,7 @@
 // `after`), every fixture unless ids are named; a name that is not one folder, or an id the gallery does not hold, is refused.
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, watch, writeFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { createServer, type AddressInfo } from "node:net";
 import { join, relative } from "node:path";
 import { parseArgs } from "node:util";
@@ -165,8 +166,12 @@ const end = () => ending ??= (async () => {
   if (!closed) killHolding(`--user-data-dir=${profile}`);   // the folder is this run's own, so whatever holds it is ours
   for (const child of [...started].reverse()) stop(child);   // Edge's launcher if it is still the browser, then the dev server
 })();
-const tidy = () => { try { rmSync(run, { recursive: true, force: true, maxRetries: 5 }); } catch (fault) { console.log(`left the run folder ${relative(process.cwd(), run)}: ${(fault as Error).message}`); } };
-process.on("SIGINT", () => { void end().finally(() => { tidy(); process.exit(130); }); });
+// The DevTools socket can close before Edge releases the profile files on Windows.
+const tidy = async () => {
+  try { await rm(run, { recursive: true, force: true, maxRetries: 5 }); }
+  catch (fault) { console.log(`left the run folder ${relative(process.cwd(), run)}: ${(fault as Error).message}`); }
+};
+process.on("SIGINT", () => { void end().finally(tidy).finally(() => process.exit(130)); });
 try {
   const port = await within(startMs, freePort());
   const server = start(process.execPath, [join(page, "node_modules", "vite", "bin", "vite.js"), "--host", "127.0.0.1", "--port", String(port), "--strictPort", "--clearScreen", "false"],
@@ -197,7 +202,7 @@ try {
 } finally {
   await end();
 }
-tidy();
+await tidy();
 for (const line of missed) console.log(`not captured: ${line}`);
 console.log(`gallery: ${taken.length} of ${shots.length} pictures in ${relative(process.cwd(), out) || "."}`);
 process.exit(taken.length === shots.length && missed.length === 0 ? 0 : 1);

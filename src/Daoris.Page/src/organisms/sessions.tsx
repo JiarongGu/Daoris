@@ -25,11 +25,11 @@ function SessionItem({ row, display, current, visit }: Listing & { current: bool
       <Box as="span" region="session-item">
         <Text tone="title">{title}</Text><Time brief iso={row.quiet ?? row.at} />
         {latest && <Box as="span" region="session-preview"><Text tone="preview">{latest}</Text></Box>}
-        <Box as="span" region="session-meta"><Text tone="preview">{meta}</Text></Box>
         <Box as="span" region="session-detail">
           {unread && <Text tone="live">● {unread}</Text>}
           {muted && <Text tone="faint">{muted}</Text>}
           <Text tone={row.section === "needsYou" || row.quiet ? "attention" : "state"}>{detail}</Text>
+          {meta && <Box as="span" region="session-meta" layout="grow"><Text tone="meta">{meta}</Text></Box>}
         </Box>
       </Box>
     </Button>
@@ -41,7 +41,7 @@ export function Sessions({ screen, actions, visit, search }: {
 }) {
   const [query, edit] = useState("");
   const [options, show] = useState<string>();
-  const [closed, collapse] = useState(new Set<string>());
+  const [closed, collapse] = useState(() => new Set(["archived"]));
   const { place, rows } = screen;
   const list = rows.get("sessions");
   const { groups, links, by } = find(screen, query);
@@ -51,7 +51,7 @@ export function Sessions({ screen, actions, visit, search }: {
     if (target === "groupBy") search.current?.closest("nav")?.querySelector("select")?.focus();
     else visit(next, target);
   }
-  const first = groups[0]?.sessions[0]?.row;
+  const first = groups.find(g => query || !closed.has(g.key))?.sessions[0]?.row;
   const enter = () => {
     if (first) select(first.id);
     else if (links[0]) select(links[0].place, links[0].target);
@@ -79,7 +79,7 @@ export function Sessions({ screen, actions, visit, search }: {
             onClick={() => select("home")}><Icon name="home" />{ui("views.home")}</Button>
         </Box>
         <Field search={search} label={ui("searchAll")} value={query} edit={edit} submit={enter} />
-        <Choice label={ui("press.groupBy")} options={["attention", "repository", "role", "named"]} display={key => say({ key })}
+        <Choice compact label={ui("press.groupBy")} options={["attention", "repository", "role", "named"]} display={key => say({ key })}
           value={by} edit={text => void actions.run("sessions", list?.version ?? 0, "groupBy", { text })} />
         <Feedback actions={actions} row="sessions" names={["groupBy"]} />
       </Box>

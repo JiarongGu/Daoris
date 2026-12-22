@@ -11,13 +11,14 @@ const optionEdits = sessionEdits.filter(name => name !== "seen");
 
 export function SessionOptions({ row, actions }: { row: Row; actions: Actions }) {
   const nav = row.navigation!;
-  const button = (verb: "pin" | "unpin" | "mute" | "unmute" | "unread" | "seen") =>
+  const button = (verb: "pin" | "unpin" | "archive" | "unarchive" | "mute" | "unmute" | "unread" | "seen") =>
     <Button disabled={actions.busy(row.id, verb)}
       onClick={() => void actions.run(row.id, nav.position, verb, { mark: nav.marked })}>{ui(`press.${verb}`)}</Button>;
   return <Box layout="panel">
     <Box layout="toolbar">
       {button(nav.pinned ? "unpin" : "pin")}
       {button(nav.unread ? "seen" : "unread")}
+      {button(nav.archived ? "unarchive" : "archive")}
       {button(nav.muted ? "unmute" : "mute")}
     </Box>
     <Edit key={"name/" + nav.name} row={row} actions={actions} name="rename" value={nav.name} />

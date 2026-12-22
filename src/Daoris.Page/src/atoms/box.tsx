@@ -10,7 +10,7 @@ type Structure =
 /// Only a structural Box emits the layout attribute.
 export function Box({ as: As = "div", region, layout, tone, label, data, reference, children,
   fill, padding, shadow, selectable, edge, column, scroll, ...rest }: Structure & {
-  layout?: "stack" | "split" | "toolbar" | "grow" | "actions" | "panel";
+  layout?: "stack" | "split" | "toolbar" | "grow" | "actions" | "panel" | "compose";
   tone?: "prompt" | "accent";
   label?: string;
   data?: string;
