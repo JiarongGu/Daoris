@@ -3,6 +3,8 @@
        with .NET's own libraries first and the system's calls where they lack one. -->
   <Import Project="..\Rebuild.props" />
   <ItemGroup>
+    <!-- The capture tool's system watch: Daoris.Capture compiles it, the product never carries it. -->
+    <Compile Remove="Capture\**" />
     <ProjectReference Include="..\Daoris.Hal\Daoris.Hal.csproj" />
     <InternalsVisibleTo Include="Daoris.Hal.Windows.Tests" />
     <InternalsVisibleTo Include="Daoris.Capture" />

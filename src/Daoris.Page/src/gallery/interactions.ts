@@ -51,7 +51,7 @@ async function usage() {
   if (monitor().querySelectorAll("[data-row=shared-reset]").length !== 1 || !monitor().querySelector("meter"))
     throw Error("Missing usage or repeated shared reset");
   const shared = monitor().querySelector("[data-row=shared-reset]")!.textContent;
-  if (!shared.includes("codex/300m") || !shared.includes("codex/10080m") || !monitor().querySelector("[data-row=turn-limit]"))
+  if (!shared.includes("meadow/300m") || !shared.includes("meadow/10080m") || !monitor().querySelector("[data-row=turn-limit]"))
     throw Error("Missing reset windows or separate turn limit");
   await click(monitor().querySelector("summary")!);
   const text = monitor().querySelector("details")!.innerText;

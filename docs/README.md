@@ -63,6 +63,7 @@ below lists every current note, by subject. The order of the work is `../ROADMAP
 |`rebuild/68-unfinished.md`|How a question survives a restart and one answer gets the card finished (D53)
 |`rebuild/69-whole.md`|Where shared work, agent instructions and the name a person sees belong (D54)
 |`rebuild/70-scale.md`|What rooms and checkouts share, and which repeated work the desktop and tests can drop (D55)
+|`rebuild/72-drivers.md`|Where a provider and platform enter the program and how starter roles choose providers (D57)
 |`rebuild/71-relay.md`|How a question returns to the desk and the independent reader checks the answer (D56)
 
 ## The rebuild's old notes (history)

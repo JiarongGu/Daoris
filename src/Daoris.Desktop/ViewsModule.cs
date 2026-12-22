@@ -22,7 +22,7 @@ sealed class ViewsModule
         async Task<string?> Pick()
         {
             var result = await (dialogs ?? new Shenora.Windows.FileDialogs()).OpenFolderAsync(new()).ConfigureAwait(false);
-            return result.Success && result.FilePath is { } path ? new Hal.Windows.WindowsPaths().FromSystem(path).Text : null;
+            return result.Success && result.FilePath is { } path ? Drivers.Installed.Platform.Paths.FromSystem(path).Text : null;
         }
         dispatcher.MapModule(Name, routes =>
         {

@@ -7,6 +7,10 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- Starter roles use the configured choices and ready accounts. A reader can use a different provider from the writer.
+  Changing provider in the editor clears the previous provider's account, model and effort.
+- The host builds independently of the installed drivers. Start the console from `src/Daoris.Drivers`.
+  Folder registration follows the operating system's case rules.
 - A colleague can now refer a new question to a role already helping on the same request.
   The independent reader sees who supplied the supporting answers. A later wait names
   the task that finished. A reply on its way to the writer no longer asks you to step in

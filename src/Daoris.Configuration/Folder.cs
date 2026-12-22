@@ -10,7 +10,7 @@ namespace Daoris.Configuration;
 /// scope's left out. Check wider scopes first so a repository conflict stays with that repository.
 /// Refuse conflicts and keep the last good settings where they still fit. With no good snapshot a failed extension blocks
 /// that scope. Publish the whole read together and compare it with what was last told.</summary>
-sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites writes, IAccountCatalog? accounts)
+sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites writes, IAccountCatalog? accounts, StringComparer folders)
 {
     readonly HalClient hal = new(handle);
     public Services Services { get; } = services;
@@ -171,7 +171,7 @@ sealed class Folder(Handle handle, ILease lease, Services services, RecordWrites
         var root = file.RepositoryFolder?.TrimEnd('/');
         // One folder is one repository: two names for it would give a task two destinations and the map two repositories.
         if (file.Registration is { } mine && others.FirstOrDefault(o => o.Registration is { } other && other.Name != mine.Name
-            && string.Equals(other.Folder.TrimEnd('/'), root, StringComparison.OrdinalIgnoreCase))?.Registration is { } taken)
+            && folders.Equals(other.Folder.TrimEnd('/'), root))?.Registration is { } taken)
             throw new TakenFolderException($"{file.Name} is refused: {mine.Folder} is already registered as {taken.Name}");
         async Task Include(string path, bool repository)
         {

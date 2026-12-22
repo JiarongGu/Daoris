@@ -2,8 +2,8 @@ using System.Text.Json.Nodes;
 
 namespace Daoris.Configuration;
 
-/// <summary>The starter roles (note 56 G, D39 point 3): a lead, a builder and a reviewer for project work, and a writer and a reader for plain work (note 49), each a template of instructions and the doors it needs, with the
-/// maker it prefers. A template is never read as a setting. It is copied once into the person's machine file, its cast written from the accounts signed in
+/// <summary>The starter roles (note 56 G, D39 point 3): a lead, a builder and a reviewer for project work, and a writer and a reader for plain work (note 49), each a template of instructions and the doors it needs, and the
+/// template whose work it checks, if any; none names a maker. A template is never read as a setting. It is copied once into the person's machine file, its cast written from the accounts signed in
 /// then, and from then on the role is the person's: a new build changes none. The doors every role holds by build, `hand_back` and `status`, are not a
 /// template.</summary>
 static class Starters
@@ -22,8 +22,9 @@ static class Starters
         place.Chain(files).All(f => f.Refusal is null && (f.Grants || f.Roles.Count == 0));
 
     /// <summary>The machine file's text with the templates copied into it, and the names copied; no text where no account is ready (the templates then left out, named as unfilled), and none where the file is not there to
-    /// write into or already declares roles. A template's cast is the first ready account of the maker it prefers, else the first ready one, so none is made up. The doors a template
-    /// holds are declared beside it, from Work's own declarations, and refused by default so no other role gains them.</summary>
+    /// write into or already declares roles. The ready accounts are ranked in the person's order: their default cast, its alternatives, then the rest, makers by name and each one's accounts in file order. A template
+    /// is cast on the first; one that checks another template's work is cast on the first of another maker, else on the same, so none is made up and no maker is named. The doors a
+    /// template holds are declared beside it, from Work's own declarations, and refused by default so no other role gains them.</summary>
     public static (string? Text, string[] Copied, string[] Unfilled)? Copy(IReadOnlyList<SettingsFile> files, Place place, byte[]? disk)
     {
         // A home with no machine file has no account signed in: the casts cannot be filled, and it is said as when the accounts are none ready.
@@ -35,17 +36,21 @@ static class Starters
         var ready = machine.Accounts.SelectMany(p => p.Value.Where(a => a.Enabled && machine.Catalog?.Check(p.Key, plain.Effective(a), null)?.Refusal is null)
             .Select(a => (Provider: p.Key, Account: a.Name))).ToList();
         if (ready.Count == 0) return (null, [], [.. Templates.Select(t => t.Key)]);
+        Cast[] chosen = [machine.Defaults.Cast, .. machine.Defaults.Next ?? []];
+        static bool Serves(Cast c, (string Provider, string Account) r) => c.Provider == r.Provider && (c.Account is null || c.Account == r.Account);
+        var ranked = chosen.SelectMany(c => ready.Where(r => Serves(c, r))).Concat(ready).Distinct().ToList();
         var (roles, doors, refused) = (new JsonObject(), Within(root, "doors"), Within(Within(root, "defaults"), "doors"));
+        var casts = new Dictionary<string, (string Provider, string Account)>();
         foreach (var (name, template) in Templates)
         {
-            var prefers = template!["prefers"]!.GetValue<string>();
-            var cast = ready.Any(r => r.Provider == prefers) ? ready.First(r => r.Provider == prefers) : ready[0];
+            var cast = template!["checks"]?.GetValue<string>() is { } checks
+                ? ranked.FirstOrDefault(r => r.Provider != casts[checks].Provider, casts[checks]) : ranked[0];
+            casts[name] = cast;
             var choice = new JsonObject { ["provider"] = cast.Provider, ["account"] = cast.Account };
             // Omitted fields inherit. A template choosing another maker must not inherit the first maker's tier.
             if (machine.Defaults.Cast.Provider is { } primary && primary != cast.Provider)
             {
-                var other = machine.Defaults.Next?.FirstOrDefault(c => c.Provider == cast.Provider &&
-                    (c.Account is null || c.Account == cast.Account));
+                var other = machine.Defaults.Next?.FirstOrDefault(c => Serves(c, cast));
                 choice["model"] = other?.Model is { } model ? model : false;
                 choice["effort"] = other?.Effort is { } effort ? effort : false;
             }

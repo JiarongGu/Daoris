@@ -17,7 +17,8 @@
     "views-generator",
     "driver-claude",
     "driver-codex",
-    "driver-cross"
+    "driver-cross",
+    "host"
   ],
   "coreWhy": "A core unit's projects and test projects never reference the system layer (the references census).",
   "units": [
@@ -387,8 +388,6 @@
     {
       "id": "host",
       "references": [
-        "driver-claude",
-        "driver-codex",
         "map",
         "kernel",
         "plugins",
@@ -397,7 +396,6 @@
         "delivery",
         "work",
         "hal",
-        "hal-windows",
         "hal-service",
         "admission",
         "configuration",
@@ -417,6 +415,25 @@
       }
     },
     {
+      "id": "drivers",
+      "references": [
+        "host",
+        "runtime",
+        "hal",
+        "hal-windows",
+        "driver-claude",
+        "driver-codex"
+      ],
+      "paths": [
+        "src/Daoris.Drivers/"
+      ],
+      "tests": [],
+      "ceiling": {
+        "production": 0,
+        "tests": 0
+      }
+    },
+    {
       "id": "desktop",
       "references": [
         "host",
@@ -425,7 +442,7 @@
         "configuration",
         "kernel",
         "hal",
-        "hal-windows"
+        "drivers"
       ],
       "paths": [
         "src/Daoris.Desktop/"

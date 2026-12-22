@@ -16,7 +16,7 @@ export const height = 720;
 
 export const homes = ["home", "empty", "sessions", "board", "task-open", "task-split", "task-steer",
   "task-output", "task-timeline", "task-landing", "task-proposal",
-  "dependencies", "machine", "usage", "preview", "missing", "codex-preview", "codex-incomplete",
+  "dependencies", "machine", "usage", "preview", "missing", "meadow-preview", "meadow-incomplete",
   "replay", "approval-replay"];
 export const states = [...homes, "navigation", "settings", "settings-conflict", "settings-rejected",
   "settings-accounts", "settings-roles", "account-menu",

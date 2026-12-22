@@ -21,7 +21,7 @@
     <ProjectReference Include="..\Daoris.Views\Daoris.Views.csproj" />
     <ProjectReference Include="..\Daoris.Host\Daoris.Host.csproj" />
     <ProjectReference Include="..\Daoris.Hal\Daoris.Hal.csproj" />
-    <ProjectReference Include="..\Daoris.Hal.Windows\Daoris.Hal.Windows.csproj" />
+    <ProjectReference Include="..\Daoris.Drivers\Daoris.Drivers.csproj" />
   </ItemGroup>
   <!-- The Views generator runs independently of this shell. -->
   <ItemGroup>

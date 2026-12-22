@@ -1,0 +1,11 @@
+<Project>
+  <ItemGroup>
+    <ProjectReference Include="..\Daoris.Hal.Windows\Daoris.Hal.Windows.csproj" />
+    <ProjectReference Include="..\Daoris.Driver.Codex\Daoris.Driver.Codex.csproj" />
+    <ProjectReference Include="..\Daoris.Driver.Claude\Daoris.Driver.Claude.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Daoris.Capture'">
+    <Compile Include="..\Daoris.Driver.*\Capture\**\*.cs" />
+    <Compile Include="..\Daoris.Hal.Windows\Capture\**\*.cs" />
+  </ItemGroup>
+</Project>

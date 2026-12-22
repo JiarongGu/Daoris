@@ -28,38 +28,38 @@ const repoPath = (path: string) => posix.normalize(path.replaceAll("\\", "/"));
 const pathKey = (path: string) => process.platform === "win32" ? repoPath(path).toLowerCase() : repoPath(path);
 const endsWith = (path: string, suffix: string) => pathKey(path).endsWith(pathKey(suffix));
 
-// Read each project once. Keep globs as patterns so a deleted file still matches.
-export function projectInputs(root: string) {
-  const graph = new Map<string, { files: string[]; references: string[] }>();
+export function projectItems(root: string, project: string) {
   function source(path: string) {
     try { return readFileSync(join(root, path), "utf8").replace(/<!--[\s\S]*?-->/g, ""); }
     catch (e) { if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e; return ""; }
   }
-  function read(project: string) {
-    const folder = posix.dirname(project);
-    const files = [folder + "/"], references: string[] = [];
-    // Includes in directly imported props are relative to the importing project, just as in MSBuild.
-    const xml = source(project).replace(/<Import\s+Project="([^"$]+\.props)"[^>]*>/g, (_, path) => {
-      const input = repoPath(folder + "/" + path);
-      files.push(input);
-      return source(input);
-    });
-    const items = /<(ProjectReference|Compile|Content|None|EmbeddedResource|AdditionalFiles|PageInput)\b[^>]*?\bInclude="([^"]+)"/g;
-    for (const [, kind, paths] of xml.matchAll(items)) {
-      for (const path of paths.split(";")) {
-        if (path.includes("$(")) continue; // generated build outputs
-        const target = repoPath(folder + "/" + path.trim());
-        (kind === "ProjectReference" ? references : files).push(target);
-      }
+  const folder = posix.dirname(project);
+  const files = [folder + "/"], references: string[] = [];
+  // Includes in directly imported props are relative to the importing project, just as in MSBuild.
+  const xml = source(project).replace(/<Import\s+Project="([^"$]+\.props)"[^>]*>/g, (_, path) => {
+    const input = repoPath(folder + "/" + path);
+    files.push(input);
+    return source(input);
+  });
+  const items = /<(ProjectReference|Compile|Content|None|EmbeddedResource|AdditionalFiles|PageInput)\b[^>]*?\bInclude="([^"]+)"/g;
+  for (const [, kind, paths] of xml.matchAll(items)) {
+    for (const path of paths.split(";")) {
+      if (path.includes("$(")) continue; // generated build outputs
+      const target = repoPath(folder + "/" + path.trim());
+      (kind === "ProjectReference" ? references : files).push(target);
     }
-    const inputs = { files, references };
-    graph.set(pathKey(project), inputs);
-    return inputs;
   }
+  return { files, references };
+}
+
+// Read each project once. Keep globs as patterns so a deleted file still matches.
+export function projectInputs(root: string) {
+  const graph = new Map<string, { files: string[]; references: string[] }>();
   return (project: string) => {
     const projects = new Map([[pathKey(project), repoPath(project)]]), files: string[] = [];
     for (const [key, path] of projects) {
-      const inputs = graph.get(key) ?? read(path);
+      const inputs = graph.get(key) ?? projectItems(root, path);
+      graph.set(key, inputs);
       files.push(...inputs.files);
       for (const ref of inputs.references) projects.set(pathKey(ref), ref);
     }
@@ -80,7 +80,7 @@ const windowsSources = new Map([
 
 const leanProjects = ["src/Daoris.Kernel/Daoris.Kernel.csproj", "src/Daoris.Capture/Daoris.Capture.csproj",
   "src/Daoris.Desktop/Daoris.Desktop.csproj", "tests/Daoris.Kernel.Tests/Daoris.Kernel.Tests.csproj",
-  "tests/Daoris.Desktop.Tests/Daoris.Desktop.Tests.csproj", "src/Daoris.Host/Daoris.Host.csproj"];
+  "tests/Daoris.Desktop.Tests/Daoris.Desktop.Tests.csproj", "src/Daoris.Drivers/Daoris.Drivers.csproj"];
 
 export function selection(options: Options, projects: string[], changed: string[] | null, inputsOf: (project: string) => string[]) {
   const changes = changed?.map((file) => ({ file, key: pathKey(file) }));

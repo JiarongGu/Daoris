@@ -7,15 +7,15 @@ using Daoris.Views;
 namespace Daoris.Host;
 
 /// <summary>D8. The exact launch selects the root entry for this home. No line supplies an actor.</summary>
-sealed class ConsoleSeat
+public sealed class ConsoleSeat
 {
-    static async Task<int> Main(string[] args)
+    public static async Task<int> RunAsync(string[] args, Func<HostRuntime> create)
     {
         Console.InputEncoding = Console.OutputEncoding = new UTF8Encoding(false);
         using var stop = new CancellationTokenSource();
         void Cancel(object? sender, ConsoleCancelEventArgs e) { e.Cancel = true; stop.Cancel(); }
         Console.CancelKeyPress += Cancel;
-        try { return await ServeAsync(args, () => HostRuntime.Create(Home.Resolve()), Console.In, Console.Out, Console.Error, stop.Token); }
+        try { return await ServeAsync(args, create, Console.In, Console.Out, Console.Error, stop.Token); }
         finally { Console.CancelKeyPress -= Cancel; }
     }
 

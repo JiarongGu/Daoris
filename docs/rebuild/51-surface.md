@@ -160,7 +160,7 @@ Home uses the session list, role suggestions and [paged task history](#delivery-
 ## 3. Console
 
 Close the desktop and run `daoris-host serve --seat console` with the same `DAORIS_HOME`.
-From a checkout use `dotnet run --project src/Daoris.Host -- serve --seat console`.
+From a checkout use `dotnet run --project src/Daoris.Drivers -- serve --seat console`.
 Only this invocation opens standard input for presses ([D8](../decisions/D8.md)).
 The [entry](../../src/Daoris.Host/ConsoleSeat.cs) judges a press once as root with every act.
 The channel establishes the actor. No command names one.

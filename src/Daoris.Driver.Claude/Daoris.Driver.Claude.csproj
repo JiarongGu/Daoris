@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="..\Rebuild.props" />
   <ItemGroup>
+    <!-- The capture probe is development code: Daoris.Capture compiles it, the product never carries it. -->
+    <Compile Remove="Capture\**" />
     <ProjectReference Include="..\Daoris.Runtime\Daoris.Runtime.csproj" />
   </ItemGroup>
 </Project>

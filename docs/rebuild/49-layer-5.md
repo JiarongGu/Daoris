@@ -48,7 +48,7 @@ For a claim about recording notes, Work confirms the
 current writer's actual note entries whose entire text already appears in the original request or the draft,
 in the order recorded. The writer's role instructions, other notes and process stay in its room. The reader
 hands back `{"verdict": "pass"|"fix", "findings"}`. `writer` and `reader` are ordinary roles in the person's settings (a
-first-use home gets them as starters, the writer preferring Claude and the reader Codex, beside the project starters);
+first-use home gets them as starters, the reader preferring a different provider from the writer, beside the project starters);
 a repository's roles (this one's `builder` and `reader`) apply only to work in that repository. A pass sets the outcome
 `done`, gives the room back and shows the text, its writer, the reader's session, maker, model and effort, and how many
 of the person's changes were in effect when it was written. The pass needs the evidence a project's reading needs, judged by

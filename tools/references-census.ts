@@ -1,7 +1,8 @@
 // Project references as the layering rule: each unit's projects may reference only what its `references` in tools/units.json allow
 // (docs/rebuild/00-loop-kit.md).
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync, statSync } from "node:fs";
+import { basename, join, relative } from "node:path";
+import { projectItems } from "./rebuild-checks.ts";
 import { loadConfig, type Config, type Unit } from "./size-census.ts";
 
 type Scope = Pick<Unit, "id" | "references" | "paths" | "tests">;
@@ -19,9 +20,6 @@ function filesOf(root: string, dir: string, extension: string): string[] {
 }
 
 const csprojs = (root: string, dir: string) => filesOf(root, dir, ".csproj");
-
-const referencesOf = (file: string) =>
-  [...readFileSync(file, "utf8").matchAll(/<ProjectReference\s+Include="([^"]+)"/g)].map((m) => m[1].replaceAll("\\", "/").split("/").at(-1)!.replace(/\.csproj$/, ""));
 
 // Each reference a project of a unit holds that the unit may not: one line each, naming both projects. The table is the units' own
 // `references` in tools/units.json: "any" for a unit that composes the others (the host), and a unit without the field fails, so a
@@ -44,7 +42,9 @@ export function violations(root: string, config: { units: Scope[]; testStub?: st
     for (const [dir, isTest] of [...unit.paths.map((p) => [p, false] as const), ...unit.tests.map((p) => [p, true] as const)]) {
       for (const file of csprojs(root, dir)) {
         const name = file.replaceAll("\\", "/").split("/").at(-1)!.replace(/\.csproj$/, "");
-        for (const ref of referencesOf(file)) {
+        const project = relative(root, file).replaceAll("\\", "/");
+        for (const path of projectItems(root, project).references) {
+          const ref = basename(path, ".csproj");
           if (ref === layer && core.includes(unit.id)) {
             found.push(`${name} references ${ref}, the system layer, which no project or test project of a core unit references (core in tools/units.json)`);
             continue;

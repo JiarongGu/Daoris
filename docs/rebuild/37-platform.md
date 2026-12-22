@@ -8,7 +8,7 @@ families, then compared with the old Hal, Orca's process host and the platforms'
 - `Daoris.Hal` is the contract, in words no system owns, and references nothing. The Hal service and the surface that
   composes it reference it; every other layer asks the service through Hal's protocol (D24).
 - `Daoris.Hal.Windows` implements it on Windows and references only the contract; Linux and macOS will each add one
-  project beside it and change nothing above. Only the surface composes an implementation (the census's `system`).
+  project beside it and change nothing above. The [driver assembly](72-drivers.md) selects the platform at startup.
 - `Daoris.Testing` holds the stand-ins the layers above test on, and each contract's checks, written once: the
   stand-in's tests and each system's tests derive the same checks, so a stand-in cannot drift from the real thing.
 - The logic is apart from the dependency: an implementation's rules (quoting, the environment block, finding a
@@ -23,7 +23,7 @@ families, then compared with the old Hal, Orca's process host and the platforms'
   between names, a root of `C:/`, `//server/share/` or `/`; a NUL, which a system's call reads as the end, and a name
   `.` or `..` refused; a `\` is a character of a name), compared ordinally (D23; names differing in case are two
   values, though one file where a system folds case; the drive letter is made upper case, repeated and trailing `/`
-  dropped). For checkout ownership, `IPaths.FolderComparer` compares printed folder names ignoring case
+  dropped). For checkout ownership and repository registration, `IPaths.FolderComparer` compares printed folder names ignoring case
   on Windows and matching case in memory. Each system reads and writes its own spelling at its own door
   (`IPaths`: `FromSystem`, `ToSystem`);
   Windows' (`WindowsPaths`) reads a plain path as Windows reads it (either separator, `.` and `..` resolved, a name's

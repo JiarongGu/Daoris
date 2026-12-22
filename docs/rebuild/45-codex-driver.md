@@ -159,7 +159,7 @@ Answer each decision with plain `accept` or `decline` only. Never grant
 reusable permission or accept an exec-policy amendment that writes an allow rule.
 A decline carries no reason. See the [capture requirement](#slices-and-proof) for enabling reason delivery.
 
-While `write` is seen, production answers immediately. The [capture scenario](../../src/Daoris.Capture/Codex/CodexCapture.cs)
+While `write` is seen, production answers immediately. The [capture scenario](../../src/Daoris.Driver.Codex/Capture/CodexCapture.cs)
 withholds the outgoing `accept` at the [stream tap](../../src/Daoris.Runtime/StreamRun.cs) before the driver
 queues it. Capture pairs that line with the proposal from the same read. It matches the approval
 by RPC id and the started item by turn and item id.
@@ -378,8 +378,8 @@ reply gives no valid rollout path, the command reports that cleanup needs attent
 deletes a file named only by resume.
 Allow two minutes per turn and ten minutes overall plus bounded cleanup.
 
-[Codex's scenario](../../src/Daoris.Capture/Codex/CodexCapture.cs) supplies the probes.
-The [findings](../../src/Daoris.Capture/Codex/CodexFindings.cs) cite one-based wire lines per run.
+[Codex's scenario](../../src/Daoris.Driver.Codex/Capture/CodexCapture.cs) supplies the probes.
+The [findings](../../src/Daoris.Driver.Codex/Capture/CodexFindings.cs) cite one-based wire lines per run.
 
 | Finding | Evidence sought |
 |---|---|
@@ -394,7 +394,7 @@ The [findings](../../src/Daoris.Capture/Codex/CodexFindings.cs) cite one-based w
 
 Keep `thread.cliVersion`, the reported model, launch arguments, decisions, effects and wire order.
 If the CLI refuses resume before opening the thread, keep its exchange with version `unreported`.
-The [Codex scrubber](../../src/Daoris.Capture/Codex/CodexScrub.cs) replaces identifiers consistently
+The [Codex scrubber](../../src/Daoris.Driver.Codex/Capture/CodexScrub.cs) replaces identifiers consistently
 across the two runs, masks paths and removes account fields, configuration details, free prose
 and diagnostics before the shared private-name scan. On approval requests keep only presence
 markers for `additionalPermissions`, `networkApprovalContext` and `grantRoot`. Record `true` for

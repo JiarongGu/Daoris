@@ -15,8 +15,8 @@ static class Program
     {
         try
         {
-            var home = Home.Resolve();
-            Run(home, HostRuntime.Create(home), args);
+            var home = Home.Resolve(Drivers.Installed.Platform);
+            Run(home, Drivers.Installed.Start(home), args);
             return 0;
         }
         catch (Exception e)

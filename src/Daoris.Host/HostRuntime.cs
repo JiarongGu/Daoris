@@ -2,11 +2,8 @@ using Daoris.Admission;
 using Daoris.Configuration;
 using Daoris.Copies;
 using Daoris.Delivery;
-using Daoris.Driver.Claude;
-using Daoris.Driver.Codex;
 using Daoris.Hal;
 using Daoris.Hal.Service;
-using Daoris.Hal.Windows;
 using Daoris.Kernel;
 using Daoris.Map;
 using Daoris.Plugins;
@@ -22,21 +19,20 @@ namespace Daoris.Host;
 public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, ILoad load, IReadOnlyList<IDriver> drivers,
     Policy policy, TakeLeases leases, TimeProvider clock, TimeSpan retry)
 {
-    public static HostRuntime Create(Home home) =>
-        Create(home, new SystemFiles(), new SystemProcesses(), new SystemLoad(), TimeProvider.System);
+    public static HostRuntime Create(Home home, IReadOnlyList<IDriver> drivers, TimeProvider clock) =>
+        Create(home, home.Platform.Files, home.Platform.Processes, home.Platform.Load, drivers, clock);
 
-    // Both entries deploy the same services. Only the platform and clock change for scripted runs.
-    public static HostRuntime Create(Home home, IFiles files, IProcesses programs, ILoad load, TimeProvider clock)
+    public static HostRuntime Create(Home home, IFiles files, IProcesses programs, ILoad load, IReadOnlyList<IDriver> drivers, TimeProvider clock)
     {
         var lease = TimeSpan.FromSeconds(30);
-        return new(home, files, programs, load, [new CodexDriver([], clock), new ClaudeDriver("", [], clock)],
+        return new(home, files, programs, load, drivers,
             new(TimeSpan.FromSeconds(5)), new(lease, lease, lease), clock, TimeSpan.FromMilliseconds(100));
     }
 
     internal Func<string, IStore> OpenStore { get; init; } = path => new SqliteStore(path);
     internal Func<RecordWatch, RecordWatch>? Watch { get; init; }
     // The repository's and the person's declared programs find the person's profile as the host does.
-    internal Daoris.Hal.Protocol.ProgramEnvironment Handed { get; init; } = Daoris.Hal.Protocol.ProgramEnvironment.OfHost();
+    internal Daoris.Hal.Protocol.ProgramEnvironment Handed { get; init; } = new(home.Platform.ProgramEnvironment);
     public long CopyBudgetBytes { get; init; } = 10L << 30;
 
     /// <summary>Publish a fresh stream for each replay. A restart is reported with its
@@ -92,7 +88,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
             // Hal's independent act limit bounds concurrent file and process calls.
             var platform = await HalService.OpenAsync(members[HalService.Member.Name], files, programs, load, 4, leases.Runtime, clock, until).ConfigureAwait(false);
             readers.Add(HalService.Member.Name, platform.RunAsync());
-            var configuration = await ConfigurationService.OpenAsync(members[ConfigurationService.Member.Name], Wiring.Core, home.Path.Text, leases.Queue, clock, until, claim.CheckLaunch, accounts)
+            var configuration = await ConfigurationService.OpenAsync(members[ConfigurationService.Member.Name], Wiring.Core, home.Path.Text, leases.Queue, clock, until, claim.CheckLaunch, accounts, home.Platform.Paths.FolderComparer)
                 .ConfigureAwait(false);
             readers.Add(ConfigurationService.Member.Name, configuration.RunAsync());
             var records = await TaskHistory.OpenAsync(members[RecordService.Member.Name], store, leases.Runtime, clock, until).ConfigureAwait(false);
@@ -107,7 +103,7 @@ public sealed class HostRuntime(Home home, IFiles files, IProcesses programs, IL
                 operations, store, until, accounts, home.Path.Text, Handed).ConfigureAwait(false);
             stream.Admission = admission;
             readers.Add(WindowAsks.Member.Name, stream.ReadAsync(recovered.Task, Watch?.Invoke(views.Watch)));
-            return await claim.OpenAsync(folder => FilePath.Parse(folder).Text, home.FolderComparer, OpenBlobs).ConfigureAwait(false);
+            return await claim.OpenAsync(folder => FilePath.Parse(folder).Text, home.Platform.Paths.FolderComparer, OpenBlobs).ConfigureAwait(false);
         }
 
         // Recovery can settle a helper's large result before the first live turn.

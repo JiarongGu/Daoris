@@ -33,7 +33,7 @@ sealed class SessionRows
         }
     }
 
-    // The maker and model as run when reported, else as cast: "claude · claude-opus-5-5".
+    // The maker and model as run when reported, else as cast.
     static string Model(Report.Ran? ran, Daoris.Configuration.Cast? cast) =>
         string.Join(" · ", new[] { ran?.Provider ?? cast?.Provider, ran?.Model ?? cast?.Model }.Where(s => !string.IsNullOrWhiteSpace(s)));
 

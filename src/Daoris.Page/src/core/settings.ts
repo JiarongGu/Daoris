@@ -1,4 +1,4 @@
-import type { ResolvedSetting, RoleCast, ScopeChoice, SettingValue, SettingsView } from "../gen/views.ts";
+import type { Cast, ResolvedSetting, RoleCast, ScopeChoice, SettingValue, SettingsView } from "../gen/views.ts";
 import type { Actions, Draft } from "./press.ts";
 import type { Screen } from "./store.ts";
 import { languageNames, say, ui } from "./translate.ts";
@@ -87,6 +87,12 @@ export function change(view: SettingsView, row?: ResolvedSetting, reset = false)
   return { scope: view.selected.id, workspace: view.workspace, replaces: view.hash, revision: view.revision,
     source, key: row?.key, path: row?.path, reset,
     text: row ? row.json ?? JSON.stringify(row.effective.value ?? "") : source };
+}
+
+/// One entry of a cast after the person changes a field of it. An account, a model and an effort belong to the driver they were chosen
+/// for, so choosing another driver starts the entry over rather than carry them to a driver that may not offer them.
+export function recast(entry: Cast, change: Cast): Cast {
+  return "provider" in change && change.provider !== entry.provider ? { ...change } : { ...entry, ...change };
 }
 
 export function castDraft(view: SettingsView, item: RoleCast): Draft {

@@ -195,8 +195,9 @@ finds no role declared at any scope copies them, so a person who deletes every r
 templates again, and once any role is declared none is copied. A repository, workspace or room that declares its own roles takes no copy, and neither does a
 machine file that already declares roles on disk, whether or not they are in force yet.
 
-The cast is the first ready account signed in of the maker the template prefers (the reviewer prefers another maker
-than the builder's), else the first ready one. If the template chooses another provider than the machine default,
+[Starters](72-drivers.md) use ready accounts in the order of the person's default cast and alternatives,
+then the remaining ready accounts. The reviewer prefers a different provider from the builder and the reader
+a different provider from the writer. With one provider both roles can use it. If the template chooses another provider than the machine default,
 copy the model and effort of the first alternative for that provider and account. Clear either field that is
 absent, including both when there is no matching alternative. With no ready account or no machine file yet, nothing is copied, no cast
 is made up, and the record says so once each time the service starts (what it has told is not kept, so a restart says it

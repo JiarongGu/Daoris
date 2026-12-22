@@ -1,20 +1,30 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Microsoft.Win32.SafeHandles;
+using Daoris.Hal;
+using Daoris.Hal.Windows;
 using static Daoris.Hal.Windows.Native;
 
-namespace Daoris.Captures.Claude;
+namespace Daoris.Captures;
 
-sealed class ConfigurationReads : IAsyncDisposable
+static class CapturePlatform
+{
+    public static bool Available => OperatingSystem.IsWindows();
+    public static IPlatform Open() => new WindowsPlatform();
+    public static IOpenWatch Watch(IEnumerable<string> paths) => new OpenWatch(paths);
+}
+
+/// <summary>The capture tool's watch on Windows: a level-one oplock on each file that is there, and absence kept for each that is not.</summary>
+sealed class OpenWatch : IOpenWatch
 {
     readonly CancellationTokenSource closing = new();
     readonly List<Task<bool>> watches = [];
     readonly List<string> absent = [];
 
-    [SupportedOSPlatform("windows")]
-    public void Begin(string home, string scratch, string work)
+    public OpenWatch(IEnumerable<string> paths)
     {
-        foreach (var path in Candidates(home, scratch, work).Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase))
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("The open watch holds Windows oplocks.");
+        foreach (var path in paths.Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase))
         {
             var file = CreateFileW(path, GenericRead, Everything, 0, FileMode.Open, (uint)FileOptions.Asynchronous, 0);
             if (!file.IsInvalid) watches.Add(Watch(file, closing.Token));
@@ -25,16 +35,6 @@ sealed class ConfigurationReads : IAsyncDisposable
                 file.Dispose();
             }
         }
-    }
-
-    static IEnumerable<string> Candidates(string home, string scratch, string work)
-    {
-        yield return Path.Combine(home, "CLAUDE.md");
-        yield return Path.Combine(home, "settings.json");
-        yield return Path.Combine(home, "settings.local.json");
-        foreach (var folder in new[] { scratch, work })
-            foreach (var name in new[] { "CLAUDE.md", "CLAUDE.local.md", ".claude/CLAUDE.md", ".claude/settings.json", ".claude/settings.local.json" })
-                yield return Path.Combine(folder, name);
     }
 
     public async Task<bool> Unopened()

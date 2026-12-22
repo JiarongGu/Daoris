@@ -100,7 +100,8 @@ public sealed class ConfigurationService
     /// A declaration, a join, a rule or a tell the gate refuses,
     /// or a lease or a watch Hal does not give, is refused.</summary>
     public static async Task<ConfigurationService> OpenAsync(Handle handle, Services services, string home, TimeSpan lease, TimeProvider clock,
-        CancellationToken until = default, Func<Given, LaunchCheck?>? checkLaunch = null, IAccountCatalog? accounts = null)
+        CancellationToken until = default, Func<Given, LaunchCheck?>? checkLaunch = null, IAccountCatalog? accounts = null,
+        StringComparer? folders = null)
     {
         await handle.DeclareAndJoinAsync(Requests, Served, int.MaxValue, lease, until: until).ConfigureAwait(false);
         await handle.DeclareAndJoinAsync(Asks, [Kinds.Ask], int.MaxValue, lease, until: until).ConfigureAwait(false);
@@ -124,7 +125,7 @@ public sealed class ConfigurationService
             until.ThrowIfCancellationRequested();
             watch = Require(await hal.WatchAsync(folder, 1, clock.GetUtcNow() + lease, cancel: until).ConfigureAwait(false), "watch");
             until.ThrowIfCancellationRequested();
-            var settings = new Folder(handle, held, services, new(handle, clock, lease, TimeSpan.FromMilliseconds(100)), accounts);
+            var settings = new Folder(handle, held, services, new(handle, clock, lease, TimeSpan.FromMilliseconds(100)), accounts, folders ?? StringComparer.Ordinal);
             (await settings.ReadAsync(until).ConfigureAwait(false))();
             until.ThrowIfCancellationRequested();
             await sessions.DeclareAsync(settings.Files, until).ConfigureAwait(false);

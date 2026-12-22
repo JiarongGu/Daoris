@@ -21,7 +21,8 @@ sealed class CodexCapture() : Provider("Codex", new CodexFindings())
 
     public override void Launched(StartSpec start) => ((CodexFindings)Findings).LaunchHome = start.Environment[Launch.AccountHome];
 
-    public override IAsyncDisposable? Prepare(string home, string scratch, string work, IDictionary<string, string> env)
+    public override IAsyncDisposable? Prepare(string home, string scratch, string work, IDictionary<string, string> env,
+        Func<IEnumerable<string>, IOpenWatch> watch)
     {
         env[Launch.AccountHome] = home;
         return null;

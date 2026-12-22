@@ -6,24 +6,42 @@ using Daoris.Runtime;
 
 namespace Daoris.Captures;
 
+/// <summary>The system's watch on files a capture must prove no process opened, from its start until asked.</summary>
+interface IOpenWatch : IAsyncDisposable
+{
+    Task<bool> Unopened();
+}
+
+/// <summary>One driver's probe. The tool finds each in its own assembly; its word on the command line is its name.</summary>
 abstract class Provider(string name, Findings findings)
 {
     public Findings Findings => findings;
+    public string Word => name.ToLowerInvariant();
+    /// <summary>Its usage after the account folder and model: its word and the options it reads.</summary>
+    public virtual string Help => Word;
+    /// <summary>Takes the options after the account folder and model; false refuses them.</summary>
+    public virtual bool Options(IReadOnlyList<string> options) => options.Count == 0;
     readonly string file = Guid.NewGuid().ToString();
     public string Output(Recording first) => $"tests/Daoris.Driver.{name}.Tests/Captures/{FileName(first)}.json";
     protected virtual string FileName(Recording first) => file;
     public abstract Scrub Scrubber(string work, string home, Func<string, bool> scan);
     public abstract Probe Scenario(int number, string home, string work, string model, TimeSpan hold, IFiles files);
     public virtual void Launched(StartSpec start) { }
-    public virtual IAsyncDisposable? Prepare(string home, string scratch, string work, IDictionary<string, string> env) => null;
+    public virtual IAsyncDisposable? Prepare(string home, string scratch, string work, IDictionary<string, string> env,
+        Func<IEnumerable<string>, IOpenWatch> watch) => null;
     public virtual Task Finish() => Task.CompletedTask;
     public abstract (FilePath Path, bool Tree)? Transcript(string home, string work);
+
+    public static IEnumerable<Provider> All() => typeof(Provider).Assembly.GetTypes()
+        .Where(type => type.IsSubclassOf(typeof(Provider)) && !type.IsAbstract).OrderBy(type => type.Name)
+        .Select(type => (Provider)Activator.CreateInstance(type)!);
 }
 
 static class Capture
 {
     public static async Task<CaptureSet> Run(Provider provider, string root, string account, string model, IFiles files,
-        IProcesses processes, CancellationToken ct, TimeSpan? hold = null, TimeProvider? clock = null)
+        IProcesses processes, Func<IEnumerable<string>, IOpenWatch> watch, CancellationToken ct, TimeSpan? hold = null,
+        TimeProvider? clock = null)
     {
         var home = Path.TrimEndingDirectorySeparator(Path.GetFullPath(account)).Replace('\\', '/');
         var repo = FilePath.Parse(Path.GetFullPath(root).Replace('\\', '/'));
@@ -48,7 +66,7 @@ static class Capture
         try
         {
             await files.CreateFolderAsync(work).AsTask().WaitAsync(ct);
-            await using var monitor = provider.Prepare(home, scratch.Text, work.Text, env);
+            await using var monitor = provider.Prepare(home, scratch.Text, work.Text, env, watch);
             for (var number = 1; number <= 2; number++)
             {
                 await using var machine = new Machine(files, processes);

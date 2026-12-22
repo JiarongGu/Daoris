@@ -1,13 +1,8 @@
-using Daoris.Captures.Claude;
-using Daoris.Captures.Codex;
-using Daoris.Hal.Windows;
-
 var provider = Command.Choose(args);
 if (provider == null || !Directory.Exists(args[1]) || !File.Exists("Daoris.Rebuild.slnx")
-    || string.IsNullOrWhiteSpace(args[2]) || !OperatingSystem.IsWindows())
+    || string.IsNullOrWhiteSpace(args[2]) || !CapturePlatform.Available)
 {
-    Console.Error.WriteLine("From the repository root on Windows, supply claude or codex, a signed-in account folder and a model.");
-    Console.Error.WriteLine("For Claude only, append --dedicated-home if no other session uses that home during capture.");
+    foreach (var line in Command.Help()) Console.Error.WriteLine(line);
     return 2;
 }
 
@@ -15,8 +10,9 @@ using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(10));
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; deadline.Cancel(); };
 try
 {
+    var platform = CapturePlatform.Open();
     var capture = await Capture.Run(provider, Directory.GetCurrentDirectory(), args[1], args[2],
-        new SystemFiles(), new SystemProcesses(), deadline.Token);
+        platform.Files, platform.Processes, CapturePlatform.Watch, deadline.Token);
     foreach (var line in capture.Report) Console.WriteLine(line);
     Console.WriteLine(provider.Output(capture.Runs[0]));
     return capture.Passed ? 0 : 1;
@@ -37,10 +33,12 @@ static class Command
         _ => $"Capture failed ({error.GetType().Name}). Check the account folder, PATH and repository access."
     };
 
-    public static Provider? Choose(string[] args) => args switch
-    {
-        ["claude", _, _] or ["claude", _, _, "--dedicated-home"] => new ClaudeCapture(args.Length == 4),
-        ["codex", _, _] => new CodexCapture(),
-        _ => null
-    };
+    public static Provider? Choose(string[] args) => args is [var word, _, _, .. var options]
+        && Provider.All().FirstOrDefault(p => p.Word == word) is { } provider && provider.Options(options) ? provider : null;
+
+    public static IEnumerable<string> Help() =>
+    [
+        "From the repository root, supply a driver, a signed-in account folder and a model, then that driver's options:",
+        .. Provider.All().Select(p => "  " + p.Help)
+    ];
 }

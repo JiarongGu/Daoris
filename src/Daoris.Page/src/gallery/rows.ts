@@ -23,8 +23,8 @@ const night = { account: "night", discovered: true, canSave: true, models: [{ na
 const day = { ...night, account: "day", problem: "accounts.notOffered",
   models: [{ name: "Spring" }, { name: "Summer", unavailable: "accounts.notOffered" }] };
 const builder = (account: string, model?: string): RoleCast => ({
-  role: "builder", cast: { provider: "codex", account, model: "Summer" },
-  next: [{ provider: "claude", model: "Autumn" }, { provider: "codex", model }],
+  role: "builder", cast: { provider: "Meadow", account, model: "Summer" },
+  next: [{ provider: "Grove", model: "Autumn" }, { provider: "Meadow", model }],
 });
 const defaults: RoleCast = { cast: {}, next: [] };
 const saved = builder("day", "Summer");
@@ -71,8 +71,8 @@ export async function openFixture(id: string, frame: (paint: () => void) => void
       scope: "workspaces/garden", replaces: "earlier", text: '{"version":1,"defaults":{"instructions":"夏天"}}',
     });
   }
-  if (id === "preview" || id === "missing" || id.startsWith("codex-")) {
-    store.actions.edit("home", id.startsWith("codex-")
+  if (id === "preview" || id === "missing" || id.startsWith("meadow-")) {
+    store.actions.edit("home", id.startsWith("meadow-")
       ? { role: "builder", folder: "/garden", text: "Remember the word violet. Call hand_back once with the result violet." }
       : { role: "reviewer", folder: "/garden", text: "Check the planting calendar" });
     await store.actions.run("home", 1, "preview");
@@ -98,9 +98,10 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
   const exiting = state === "exit";
   const evidence = state === "evidence";
   const handBack = state.startsWith("hand-back");
-  const codex = handBack || state.startsWith("codex-");
-  const limit = codex ? undefined : 8192;
-  const resolved = codex ? { provider: "codex", model: "Spring", effort: "high", account: "day" } : orchard;
+  // Meadow's driver reports no context limit and delivers no refusal reason; Orchard's does both.
+  const meadow = handBack || state.startsWith("meadow-");
+  const limit = meadow ? undefined : 8192;
+  const resolved = meadow ? { provider: "Meadow", model: "Spring", effort: "high", account: "day" } : orchard;
   const active = session("7", "Check the planting calendar", "The autumn dates have moved.", "active", exiting ? "Stopping" : "Working");
   active.acts = ["send", "interrupt", "stop"];
   if (exiting || state === "stopped") {
@@ -143,7 +144,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
   });
   const card: Permission = { seq: 28, version: 101, gate: 27, held: 26, kind: "act.publish@1", subject: "calendar",
     action: { key: "views.action", args: { name: "publish" } },
-    deliversRefusalReason: !codex,
+    deliversRefusalReason: !meadow,
     session: state === "home" ? "4" : "7", input: "Publish the autumn planting dates.", doors: ["all"],
     deadline: "2026-12-01T12:10:00Z", choices: [{ key: "once" }, { key: "refuse" }, always] };
   if (handBack) {
@@ -271,9 +272,9 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
       active.acts = ["send", "stop", "move"];
       active.section = "needsYou";
       active.detail = { key: "views.state.WaitingOnPerson" };
-      active.evidence.resolved = { provider: "codex", model: "Spring", effort: "high" };
+      active.evidence.resolved = { provider: "Meadow", model: "Spring", effort: "high" };
       transcript.push(row("handover", "limit", { words: { key: "views.limit.handover" },
-        detail: { key: "views.move.ran", args: { from: "Orchard · Summer", to: "codex · Spring" } },
+        detail: { key: "views.move.ran", args: { from: "Orchard · Summer", to: "Meadow · Spring" } },
         evidence: { seq: 30, move: { session, from: resolved, to: active.evidence.resolved, why: "agent", pinned: false, except: [], byPerson: true } } }),
         entry("text", "April matches March; the autumn dates stand.", 9));
     }
@@ -288,7 +289,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
       text: "Checking the calendar…\n24 entries.\nWhich month?", acts: ["input", "eof", "cancel"], state: { key: "terminal.running" },
     }));
     if (state === "usage") rows.push(row("usage/2", "usage", { usage: {
-      day: at.slice(0, 10), provider: "claude", account: "day", repository: "garden", role: "builder",
+      day: at.slice(0, 10), provider: "Grove", account: "day", repository: "garden", role: "builder",
       model: "Autumn", input: 213, output: 0, readings: [
         { session: "7", turn: 1, at, ended: at, input: 213, output: 0, cost: { currency: "USD", amount: "0.0081" } },
         { session: "7", turn: 2, ended: at },
@@ -298,15 +299,20 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
       const base: AccountView = { name: "day", enabled: true, phase: "signedIn", identity: "Garden", readAt: at,
         ready: true, busy: false, canConnect: true, models: ["Spring", "Summer"], usage: [] };
       rows.push(row("accounts", "accounts", { acts: ["inspect", "login", "cancel", "refresh"], providers: [
-        { provider: "codex", reported: [], sharedResets: [{ at: next, accounts: [
-          { name: "day", windows: ["codex/300m"], turn: false }, { name: "night", windows: ["codex/10080m"], turn: true },
-        ] }], homeVariable: "CODEX_HOME", accounts: [
+        // Three drivers that differ in what they can do: Meadow reports windows in percent that reset together, Grove reports a
+        // quota with overage and signs in by a link, and no installed driver serves Heath.
+        { provider: "Meadow", reported: [], sharedResets: [{ at: next, accounts: [
+          { name: "day", windows: ["meadow/300m"], turn: false }, { name: "night", windows: ["meadow/10080m"], turn: true },
+        ] }], homeVariable: "MEADOW_HOME", accounts: [
           { ...base, models: ["Spring"],
-            usage: [{ at, percent: true, quota: { window: "codex/300m", status: "allowed", blocks: false, utilization: .35, resets: next } }] },
+            usage: [{ at, percent: true, quota: { window: "meadow/300m", status: "allowed", blocks: false, utilization: .35, resets: next } }] },
           { ...base, name: "night", identity: "Orchard", phase: "limited", ready: false, limit: { at, resets: next },
-            usage: [{ at, percent: true, quota: { window: "codex/10080m", status: "rejected", blocks: true, utilization: 1, resets: next } }] },
+            usage: [{ at, percent: true, quota: { window: "meadow/10080m", status: "rejected", blocks: true, utilization: 1, resets: next } }] },
         ] },
-        { provider: "claude", reported: [], sharedResets: [], homeVariable: "CLAUDE_CONFIG_DIR", accounts: [
+        { provider: "Heath", reported: [], sharedResets: [], accounts: [
+          { ...base, name: "dawn", ready: false, canConnect: false, phase: "unchecked", identity: undefined, models: undefined },
+        ] },
+        { provider: "Grove", reported: [], sharedResets: [], homeVariable: "GROVE_HOME", accounts: [
           { ...base, identity: undefined, ready: false, phase: "signingIn", busy: true, models: undefined,
             prompt: { link: "https://example.org/login", code: "ABCD" } },
           { ...base, name: "night", ready: false, phase: "expired", models: ["Autumn"],
@@ -600,17 +606,17 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
       rules: [],
       next: [],
     };
-    if (verb === "preview" && codex) {
-      const complete = state !== "codex-incomplete";
+    if (verb === "preview" && meadow) {
+      const complete = state !== "meadow-incomplete";
       const file = "machine.json";
       return { ...ok, preview: {
         ...policy, cast: resolved, doors: ["hand_back"], asking: ["hand_back"], queues: [],
         origins: {
-          "cast.account": { file, path: "accounts.codex[0].name", value: "day" },
+          "cast.account": { file, path: "accounts.Meadow[0].name", value: "day" },
           "cast.model": { file, path: "roles.builder.cast.model", value: resolved.model },
           "declared.doors.hand_back": { file, path: "doors.hand_back", value: "act.hand_back@1 · tool" },
           "doors.hand_back": { file, path: "roles.builder.doors.hand_back", value: "ask" },
-          "env.CODEX_HOME": { file, path: "accounts.codex[0].env.CODEX_HOME", value: "/cast" },
+          "env.MEADOW_HOME": { file, path: "accounts.Meadow[0].env.MEADOW_HOME", value: "/cast" },
           ...(complete && { "env.PATH": { file, path: "roles.builder.env.PATH", value: "/tools" } }),
         },
         missing: complete ? undefined : { key: "views.needEnvironment", args: { variables: "PATH" } },

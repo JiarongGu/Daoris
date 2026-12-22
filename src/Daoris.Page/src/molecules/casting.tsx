@@ -1,5 +1,6 @@
 import { useQuery } from "../core/query.ts";
 import type { Cast, CastVerdict, ProviderView, RoleCast } from "../gen/views.ts";
+import { recast } from "../core/settings.ts";
 import type { Store } from "../core/store.ts";
 import { cast, say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
@@ -89,7 +90,7 @@ export function Casting({ value, store, verdicts, edit }: {
           {edit && i > 0 && <Order index={i - 1} count={next.length} move={to => edit({ ...value, next: reorder(next, i - 1, to) })} />}
         </Box>
         <Entry providers={providers} verdict={verdicts?.[i]} value={item} edit={edit && (change => edit(i
-          ? { ...value, next: next.with(i - 1, { ...item, ...change }) } : { ...value, cast: { ...cast, ...change } }))} />
+          ? { ...value, next: next.with(i - 1, recast(item, change)) } : { ...value, cast: recast(cast, change) }))} />
       </Box>;
     })}
     {edit && <Button onClick={() => edit({ ...value, next: [...next, {}] })}>{ui("roles.add")}</Button>}

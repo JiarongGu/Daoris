@@ -56,7 +56,7 @@ A successful top-level `TodoWrite` reports the ordered steps and their states th
 An unfamiliar list shape leaves the previous plan intact and still delivers the tool result.
 
 For a seen class the driver reports the act and immediately returns the input as allowed if asked.
-The runtime never sends it a decision. The [capture scenario](../../src/Daoris.Capture/Claude/Scenario.cs)
+The runtime never sends it a decision. The [capture scenario](../../src/Daoris.Driver.Claude/Capture/Scenario.cs)
 uses the [stream tap](../../src/Daoris.Runtime/StreamRun.cs) to withhold that automatic allow.
 It releases the original line or substitutes a denial with the same request id. The driver still
 reports the resulting tool error as `ActDone`. For a decided write the driver itself waits, so
@@ -508,7 +508,7 @@ even after failure, remove both the scratch tree and its project folder under th
 
 The [shared recorder](../../src/Daoris.Capture/Probe.cs) owns the line order, file observations,
 deadlines and run lifetime. Both providers use the same recording, check report and final
-private-name scan. [Claude](../../src/Daoris.Capture/Claude/) supplies its scenario, wire
+private-name scan. [Claude](../../src/Daoris.Driver.Claude/Capture/) supplies its scenario, wire
 fields and findings, including the configuration monitor.
 
 Seven prompts do one job each. The cold seed gives a word. Allow Write, refuse Write, allow

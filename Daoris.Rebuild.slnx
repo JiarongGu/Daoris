@@ -36,6 +36,7 @@
     <Project Path="tests/Daoris.Views.Tests/Daoris.Views.Tests.csproj" />
     <Project Path="src/Daoris.Views.Generator/Daoris.Views.Generator.csproj" />
     <Project Path="tests/Daoris.Views.Generator.Tests/Daoris.Views.Generator.Tests.csproj" />
+    <Project Path="src/Daoris.Drivers/Daoris.Drivers.csproj" />
     <Project Path="src/Daoris.Host/Daoris.Host.csproj" />
     <Project Path="tests/Daoris.Host.Tests/Daoris.Host.Tests.csproj" />
     <Project Path="src/Daoris.Desktop/Daoris.Desktop.csproj" />
