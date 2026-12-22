@@ -1,4 +1,5 @@
 using Daoris.Configuration;
+using Daoris.Runtime.Protocol;
 
 namespace Daoris.Runtime;
 
@@ -11,18 +12,11 @@ public sealed record CastVerdict(string? Account, string? Problem, string? SaveP
     // An unavailable model can still be named. A driver default never completes a draft.
     public static CastVerdict Draft(Cast entry, Cast? primary = null)
     {
-        var bound = primary is null ? entry : Casting.Bind(primary, entry);
+        var bound = primary is null ? entry : primary.Binding(entry);
         var conflict = bound is null ? "roles.pinned" : null;
         var missing = string.IsNullOrWhiteSpace(entry.Provider) || string.IsNullOrWhiteSpace(entry.Model);
         return new(bound?.Account, conflict, missing ? "roles.resolve" : conflict, false, []);
     }
-}
-
-/// <summary>Use the same pin binding for a move, a reader and the Roles editor.</summary>
-internal static class Casting
-{
-    public static Cast? Bind(Cast primary, Cast next) => primary.Account is not null && primary.Provider == next.Provider
-        ? next.OnAccount(primary.Account) : next;
 }
 
 public sealed partial class ProviderAccounts

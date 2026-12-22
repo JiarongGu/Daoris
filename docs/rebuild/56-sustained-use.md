@@ -51,7 +51,7 @@ branch. The numbering preserves links to the original evidence. The current orde
 6. A quiet writer (H).
 7. A child lands on its parent's line, and the holder steers what it split (I).
 8. The goal check (J).
-9. Unknown lines and tools in both drivers (K).
+9. Unknown lines and tools in the Claude and Codex drivers (K).
 10. The count of step-ins as a reading in Records (L).
 
 Why this order: the bound comes before staffing by itself, since a board that staffs what is ready without a bound
@@ -262,7 +262,7 @@ a child can meet its brief while the wish goes unmet.
 ## K. Unknown lines and tools (piece 9)
 
 A line the codec does not know is recorded and changes nothing. A tool the table does not know is classed "other", in
-both drivers, except in a read-only launch, where the launch policy decides first. Claude classes an unknown tool so
+the Claude and Codex drivers, except in a read-only launch, where the launch policy decides first. Claude classes an unknown tool so
 ([`Tools.cs`](../../src/Daoris.Driver.Claude/Tools.cs):69), and a Codex item of an unknown kind is classed so too
 ([`Acts.cs`](../../src/Daoris.Driver.Codex/Acts.cs):116). Each codec checks the kind of a line or notification
 before any session, thread or turn check, so one it does not know is `Malformed` and changes no state; a Codex server

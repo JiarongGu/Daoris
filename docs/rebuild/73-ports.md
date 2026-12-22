@@ -70,6 +70,6 @@ Preview, directory listing and checkout use the same path separators.
 A host test opens the actual file in the index, and the Git fixture
 checks a worktree whose parent contains a literal backslash.
 
-These are extension tests. The installed product still ships two model
-drivers and one Windows platform. The person's [window run](../../ROADMAP.md)
+These were extension tests with two model drivers installed. [Grok](74-grok.md)
+then joined the installation on the Windows platform. The person's [window run](../../ROADMAP.md)
 remains open.

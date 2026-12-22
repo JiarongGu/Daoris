@@ -2,8 +2,9 @@ using System.Buffers;
 using System.Text;
 using System.Threading.Channels;
 using Daoris.Hal.Protocol;
+using Daoris.Runtime;
 
-namespace Daoris.Runtime;
+namespace Daoris.Driver;
 
 public abstract partial class StreamRun
 {
@@ -34,8 +35,6 @@ public abstract partial class StreamRun
 
     async Task Serve()
     {
-        using var stopping = new CancellationTokenSource();
-        Stopping = stopping.Token;
         using var reading = new CancellationTokenSource();
         var errors = ReadLines(streams.Error, false, reading.Token);
         var output = ReadLines(streams.Output, true, reading.Token);
@@ -62,6 +61,7 @@ public abstract partial class StreamRun
         }
         finally
         {
+            stopping.Dispose();
             reading.Cancel();
             streams.Dispose();
             lock (gate)

@@ -11,6 +11,10 @@ and a change to a program are all ordinary work.
 
 ## The order by goal
 
+**Carry one session between makers.** [A session changes hands](docs/rebuild/74-grok.md)
+follows Claude handing a library notice to Grok and a separate Codex reader checking both
+lines. Runtime owns the handover and the driver translates the turn ([D59](docs/decisions/D59.md)).
+
 **Run with a different driver.** [A third driver at work](docs/rebuild/73-ports.md)
 follows a reading across three providers. Check account capabilities, file names and program
 environments against the system that runs them ([D58](docs/decisions/D58.md)).

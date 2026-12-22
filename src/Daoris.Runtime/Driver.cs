@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.Json.Serialization;
-using Daoris.Configuration;
+using Daoris.Runtime.Protocol;
 
 namespace Daoris.Runtime;
 
@@ -17,7 +17,7 @@ public interface IDriver
 
 /// <summary>One life of a provider's conversation. A turn, by its number, starts from its input and its reports follow, <see cref="Report.Ran"/> first and
 /// <see cref="Report.TurnEnded"/> last unless the run dies or an interrupt expires first. An act it proposes on one of Daoris's doors waits for its result.
-/// An act of the provider's own that its card calls decided waits for its decision. On allow the provider does it and reports it done.
+/// An own act waits for its decision where the card promises this or the provider asks on this call. On allow the provider does it and reports it done.
 /// On refusal the act does not happen. The card says whether the reason reaches the agent. A message
 /// is reported as <see cref="Report.SayTaken"/> on provider confirmation or <see cref="Report.SayNotTaken"/> on a miss, even if the turn just ended.
 /// An interrupt honoured in time ends its turn as `interrupted` and keeps the run. A late interrupt or decision does nothing. Disposed, it closes and reports
@@ -64,6 +64,8 @@ public sealed record Card(string Provider)
     /// <summary>Explicit model metadata wins. A driver serving one family can name it once.</summary>
     public string? Family { get; init; }
     public string FamilyOf(string model) => Resolve(model)?.Family ?? Family ?? model;
+    /// <summary>The family of the model a cast asking for this name would run, none where the card offers no such model.</summary>
+    public string? Maker(string? model) => Resolve(model) is { } resolved ? FamilyOf(resolved.Name) : null;
     internal bool Supports(Harness harness) => harness != Harness.Restricted || Restrictable;
     public bool DeliversRefusalReason { get; init; }
     public ImmutableDictionary<ActClass, Catch> Catches { get; init; } = ImmutableDictionary<ActClass, Catch>.Empty;
@@ -74,6 +76,7 @@ public sealed record Card(string Provider)
 
     /// <summary>How far an act of the class is caught: a door's always decided, a class the card does not name unseen.</summary>
     public Catch Caught(ActClass of) => of == ActClass.Door ? Catch.Decided : Catches.GetValueOrDefault(of, Catch.Unseen);
+    public bool Decides(Report.ActProposed act) => act.NeedsDecision || Caught(act.Class) == Catch.Decided;
 }
 
 /// <summary>A model offered by the provider and its context window in tokens.</summary>
@@ -164,6 +167,8 @@ public abstract record Report
     public sealed record Progress(int Turn, IReadOnlyList<PlanStep>? Steps = null, string? Patch = null) : ForTurn(Turn);
     public sealed record ActProposed(ActId Act, ActClass Class, string? Door, string Input) : ForAct(Act)
     {
+        /// <summary>The provider is holding this particular call, even if it only promises observation for the class.</summary>
+        public bool NeedsDecision { get; init; }
         public IReadOnlyList<FileLocation>? Files { get; init; }
     }
     public sealed record ActDone(ActId Act, string Result, int? Tokens = null) : ForAct(Act);

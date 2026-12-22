@@ -127,7 +127,7 @@ stays unknown.
 One searchable editor shows scope, effective value, origin, override, reset and validation together.
 
 - **General** holds language, theme, layout and notifications.
-- **Accounts** registers both drivers. The provider signs the person in through its driver. Daoris
+- **Accounts** registers the installed drivers. The provider signs the person in through its driver. Daoris
   never holds a credential. Support cancellation, identity and model discovery. Follow Orca's
   [Codex](https://github.com/stablyai/orca/blob/94436098b37/src/main/codex-accounts/login/codex-login-session.ts)
   and [Claude](https://github.com/stablyai/orca/blob/94436098b37/src/main/claude-accounts/sign-in/claude-login-session.ts)
@@ -362,7 +362,7 @@ choices, leaving [prepared attempts](44-limits.md#which-account-runs) intact.
 
 | Piece | Behaviour |
 |---|---|
-| Accounts | Person lists both drivers even before the first account. Add a name, dedicated home and tool search path. Enable, disable, remove or move an account earlier or later. Save the ordered list with the scoped editor. Show the configured position, identity, readiness, available model ids and last check. A missing driver or home explains the disabled actions. |
+| Accounts | Person lists the installed drivers even before the first account. Add a name, dedicated home and tool search path. Enable, disable, remove or move an account earlier or later. Save the ordered list with the scoped editor. Show the configured position, identity, readiness, available model ids and last check. A missing driver or home explains the disabled actions. |
 | Account phases | Opening Accounts, Roles or the menu checks unread accounts. Distinguish Not checked, Signed out, Signing in, Signed in, Expired and Limited in words. Sign in shows the provider's selectable link and optional code. Cancel addresses just that attempt. Refresh checks without signing in. A reported sign-out stands. Expiry requires a provider report or a reached login deadline. |
 | Usage meter | Give each reported window its own label, status, value and accessible meter. Keep Codex used percent and Claude utilization in their respective forms. Show overage, reset and reading time when present. Without a value omit the bar. Without a reading show Unreported. Never combine allowances or infer a price. |
 | Account menu | Open from the status bar by click, Enter or an arrow. Focus Manage accounts, then offer Refresh for each enabled account alongside its summary. Up and Down wrap among available commands. Home and End jump. Escape closes and returns focus to the button. Leaving the menu closes it. Ignore composing keys. |

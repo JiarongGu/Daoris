@@ -72,6 +72,7 @@ public record CallResult(Fault? Fault, string Reason = "")
 /// platform's required environment.</summary>
 public sealed record CallResult<T>(Fault? Fault, string Reason = "", T? Value = null) : CallResult(Fault, Reason) where T : class
 {
+    public T Required() => OrThrow() ?? throw new InvalidOperationException("missing Hal reply");
     public T? OrThrow() => Fault is { } fault ? throw new HalFault(fault, $"{fault}: {Reason}") : Value;
 }
 

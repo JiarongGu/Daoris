@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Daoris.Runtime;
 
 namespace Daoris.Driver.Claude;
@@ -8,22 +7,7 @@ sealed class Login(TimeProvider clock)
 {
     public async Task<AccountReport> ReadAsync(AccountProcess process, bool login, Action<SignInPrompt> show, CancellationToken ct)
     {
-        if (login) await process.RunAsync(["claude", "auth", "login"], async (streams, exit, until) =>
-        {
-            async Task Follow(Stream stream)
-            {
-                using var reader = new StreamReader(stream, leaveOpen: true);
-                while (await reader.ReadLineAsync(until).ConfigureAwait(false) is { } line)
-                {
-                    var link = Regex.Match(line, @"https://[^\s\x1b]+");
-                    if (link.Success) show(new(link.Value));
-                }
-            }
-            await Task.WhenAll(Follow(streams.Output), Follow(streams.Error)).ConfigureAwait(false);
-            if (await exit().ConfigureAwait(false) != 0) throw new IOException();
-            process.Authenticated();
-            return true;
-        }, ct).ConfigureAwait(false);
+        if (login) await SignIn.ViaLink(process, ["claude", "auth", "login"], show, ct).ConfigureAwait(false);
 
         var status = await process.RunAsync(["claude", "auth", "status"], async (streams, exit, until) =>
         {

@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.Json.Nodes;
 using Daoris.Kernel;
+using Daoris.Runtime.Protocol;
 using Key = (string Session, double Attempt);
 
 namespace Daoris.Configuration;

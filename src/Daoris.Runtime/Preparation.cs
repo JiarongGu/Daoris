@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using static Daoris.Runtime.Protocol.RuntimeProtocol;
 using Daoris.Configuration;
+using Daoris.Runtime.Protocol;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
 
@@ -228,7 +229,7 @@ public sealed partial class RuntimeService
         async Task<Given> Choose(CancellationToken ct)
         {
             if (session.Selected is not { } selected)
-                return await attempt.Given.ForRunAsync(asked, ExplainCast(session, ct)).ConfigureAwait(false);
+                return await ForRunAsync(attempt.Given, asked, cast => ExplainAsync(session, cast, null, ct)).ConfigureAwait(false);
             var (choice, why) = await ExplainAsync(session, selected.Cast, session.Limits.Moving?.Except, ct,
                 automatic: selected is { Pinned: false, Cast.Account: not null }).ConfigureAwait(false);
             return choice is null ? attempt.Given with { Refusal = why } : attempt.Given.WithCastFrom(choice);
@@ -252,7 +253,6 @@ public sealed partial class RuntimeService
         var id = session.Id;
         var selected = session.Selected;
         Answer prepared = null!;
-        bool fallback = false;
         string? vacancy = null;
         (SessionFact.Waiting, bool)? held = null;
         var given = await AssignAsync(id, async ct =>
@@ -262,7 +262,6 @@ public sealed partial class RuntimeService
                 var choice = await ReaderAsync(session, ct).ConfigureAwait(false);
                 if (choice.Given is not { } reader) { vacancy = choice.Why; return null; }
                 selected = (reader.Cast, reader.Pinned);
-                fallback = choice.Fallback;
             }
             var cast = selected?.Cast ?? p.Asked;
             var automatic = selected is { Pinned: false, Cast.Account: not null };
@@ -287,7 +286,8 @@ public sealed partial class RuntimeService
             var (looked, _) = decides ? await ExplainAsync(session, target.Cast, target.Except, ct).ConfigureAwait(false) : default;
             if (looked is not null && Known(looked.Cast) is { } first)
             {
-                var plan = MovePlan.Choose(session, looked.Cast, first.Next, session.Limits.OnLimit ?? looked.OnLimit, looked, clock.GetUtcNow(), policy.Reserve, Describe);
+                var plan = MovePlan.Choose(session, looked.Cast, first.Next, session.Limits.OnLimit ?? looked.OnLimit, looked, clock.GetUtcNow(), policy.Reserve,
+                    Describe, [.. Avoided(session).OfType<string>()]);
                 var choice = plan as MovePlan.Decision ?? await ResolveAsync(session, plan, ct).ConfigureAwait(false);
                 earlier = choice.Earlier;
                 if (choice.Move is { } move) target = (move.To, move.Except, !move.Pinned && move.To.Account is not null);
@@ -307,6 +307,7 @@ public sealed partial class RuntimeService
             return (null, null, prepared.Reply?.Message.Text ?? Machine.Why(prepared), null, false, null);
         }
         var agent = reuse ?? await attach(given.Consumer!.Value, life.Token).ConfigureAwait(false);
+        var fallback = session.ReadOnly && FallsBack(Avoided(session), Describe(given.Cast)?.Maker(given.Cast.Model));
         return (session.Parent is null ? given : life.Given!.WithCastFrom(given), agent, null, prepared.Seq, fallback, held);
     }
 
@@ -338,8 +339,18 @@ public sealed partial class RuntimeService
         return (null, answer.Reply?.Message.Text ?? Machine.Why(answer));
     }
 
-    Func<Cast, Task<Answer>> ExplainCast(Session session, CancellationToken stopped) =>
-        cast => Configured(ConfigurationService.Explain, session.Id, session.Attempt, session.Role, session.Place, stopped, cast);
+    // A helper or summary keeps the attempt's account unless it changes provider.
+    internal static async Task<Given> ForRunAsync(Given attempt, Cast? request, Func<Cast, Task<(Given? Choice, string? Error)>> explain)
+    {
+        if (request is null) return attempt;
+        if (request.Provider == attempt.Cast.Provider)
+            return request.OnAccount(attempt.Cast.Account) is { } cast
+                ? attempt with { Cast = cast, Pinned = attempt.Pinned || request.Account is not null }
+                : attempt with { Cast = request, Refusal = "the same provider cannot use another account in this attempt" };
+        if (request.Provider is null) return attempt with { Cast = request, Refusal = "no provider is cast for it" };
+        var (choice, why) = await explain(request).ConfigureAwait(false);
+        return choice is null ? attempt with { Cast = request, Refusal = why } : attempt.WithCastFrom(choice);
+    }
 
     /// <summary>Configuration's answer to a request about the session's attempt, a prepare naming its role and its place, withdrawn where it is stopped.</summary>
     Task<Answer> Configured(string kind, string id, int attempt, string? role = null, Place? place = null, CancellationToken stopped = default, Cast? cast = null,

@@ -1,5 +1,6 @@
 using Daoris.Configuration;
 using Daoris.Hal.Protocol;
+using Daoris.Runtime.Protocol;
 
 namespace Daoris.Runtime;
 
@@ -18,6 +19,10 @@ public abstract record RunPlan
         : card is null ? $"no driver serves the provider {provider}"
         : !card.Supports(given.Harness)
             ? $"it is restricted, and the driver of {provider} cannot switch its provider's own tools off" : null;
+
+    /// <summary>Why the driver cannot carry the session as it must run, none where it can: a reading needs a driver that keeps it read-only.</summary>
+    internal static string? Unfit(Session session, Card card) =>
+        session.ReadOnly && !card.ReadOnly && !card.Restrictable ? "cannot run read-only" : null;
 
     internal static string? Excess(Window window, Entry? next, int? limit, Report.Fill? live = null)
     {
@@ -60,7 +65,7 @@ public abstract record RunPlan
         var harness = given.Harness;
         if (session.ReadOnly)
         {
-            if (!card.ReadOnly && !card.Restrictable) return new Failure("The driver cannot run read-only.");
+            if (Unfit(session, card) is { } unfit) return new Failure($"The driver {unfit}.");
             if (!card.ReadOnly) harness = Harness.Restricted;
             // Only Work can start a leased reader. Intersect its list with the
             // role's offered doors. Proof readers need only the hand-back.
@@ -101,49 +106,55 @@ public sealed partial class RuntimeService
     string? MakerOf(string id) => Table().GetValueOrDefault(id) is { LastWork: { } work } s && Describe(work.Cast) is { } card
         && (s.WorkModel ?? work.Cast.Model ?? card.Resolve(null)?.Name) is { } model ? card.FamilyOf(model) : null;
 
+    /// <summary>The makers a reading avoids, in order, each the family of the model its session last ran; none for one not known.</summary>
+    IReadOnlyList<string?> Avoided(Session session) => [.. session.Avoid.Select(MakerOf)];
+
+    /// <summary>Whether a reading on a maker is a fall-back: the maker is one it avoids, or it reads beside a session whose maker is not
+    /// known, since that one cannot be shown avoided. Every attempt of a reading is judged by the cast it actually prepared.</summary>
+    internal static bool FallsBack(IReadOnlyList<string?> avoided, string? family) =>
+        avoided.Contains(null) || family is not null && avoided.Contains(family);
+
     /// <summary>A reader's cast from the ready ones in cast order: the first on none of the avoided makers; failing that, the one
-    /// whose maker comes latest in their order, the first among equals, as a fall-back. A maker not known (null) cannot be
-    /// shown avoided, so a reading beside one is a fall-back too. Reads no further cast once one avoids them all.</summary>
-    internal static async Task<(T Choice, bool Fallback)?> PickAsync<T>(IAsyncEnumerable<(T Choice, string Family)> ready,
+    /// whose maker comes latest in their order, the first among equals. Reads no further cast once one avoids them all.</summary>
+    internal static async Task<(T Choice, string Family)?> PickAsync<T>(IAsyncEnumerable<(T Choice, string Family)> ready,
         IReadOnlyList<string?> makers)
     {
         var known = makers.OfType<string>().Distinct().ToList();
-        (T Choice, int Rank)? best = null;
+        (T Choice, string Family, int Rank)? best = null;
         await foreach (var (choice, family) in ready.ConfigureAwait(false))
         {
             var rank = known.IndexOf(family);
-            if (rank < 0) return (choice, makers.Contains(null));
-            if (best is null || rank > best.Value.Rank) best = (choice, rank);
+            if (rank < 0) return (choice, family);
+            if (best is null || rank > best.Value.Rank) best = (choice, family, rank);
         }
-        return best is { } chosen ? (chosen.Choice, true) : null;
+        return best is { } chosen ? (chosen.Choice, chosen.Family) : null;
     }
 
     // A reading can use the role's next cast before a limit. Resolve each through
     // configuration under the same assignment lock as an ordinary automatic start.
-    async Task<(Given? Given, bool Fallback, string? Why)> ReaderAsync(Session session, CancellationToken ct)
+    async Task<(Given? Given, string? Why)> ReaderAsync(Session session, CancellationToken ct)
     {
         var (profile, why) = await ExplainAsync(session, session.Asked, null, ct).ConfigureAwait(false);
-        if (profile is null) return (null, false, why ?? "No reader profile.");
+        if (profile is null) return (null, why ?? "No reader profile.");
         if (!profile.OfferedDoors().Any(d => d.Key == Session.HandBack))
-            return (null, false, "A reading needs hand_back.");
+            return (null, "A reading needs hand_back.");
         var accounts = AccountsAt(session);
         var now = clock.GetUtcNow();
         var primary = profile.Pinned ? profile.Cast : profile.Cast with { Account = null };
-        var picked = await PickAsync(Ready(), [.. session.Avoid.Select(MakerOf)]).ConfigureAwait(false);
-        return picked is { } p ? (p.Choice, p.Fallback, null) : (null, false, "No read-only cast is ready for " + session.Role);
+        var picked = await PickAsync(Ready(), Avoided(session)).ConfigureAwait(false);
+        return picked is { } p ? (p.Choice, null) : (null, "No read-only cast is ready for " + session.Role);
 
         async IAsyncEnumerable<(Given, string)> Ready()
         {
-            foreach (var cast in profile.Next.Select(c => Casting.Bind(primary, c)).OfType<Cast>().Prepend(primary))
+            foreach (var cast in profile.Cast.Following(profile.Next, profile.Pinned).Prepend(primary))
             {
-                if (Describe(cast) is not { } card || !(card.ReadOnly || card.Restrictable)
-                    || card.Resolve(cast.Model) is not { } model) continue;
+                if (Describe(cast) is not { } card || RunPlan.Unfit(session, card) is not null || card.Maker(cast.Model) is not { } maker) continue;
                 var spent = accounts.Where(a => a.Key.Provider == cast.Provider && a.Value.Limit?.Next > now)
                     .Select(a => a.Key.Account).ToArray();
                 var (choice, _) = await ExplainAsync(session, cast, spent.OfType<string>(), ct).ConfigureAwait(false);
                 if (choice is null || spent.Contains(choice.Cast.Account) || RunPlan.Unavailable(choice, card) is not null ||
                     CheckLaunch(choice) is not { MissingVariables.Length: 0 }) continue;
-                yield return (choice, card.FamilyOf(model.Name));
+                yield return (choice, maker);
             }
         }
     }
@@ -165,7 +176,8 @@ public sealed partial class RuntimeService
             if (life.Summary is { } cached) given = cached;
             else
             {
-                var (summary, stopped) = await life.PrepareAsync(opening, ct => given.ForSummaryAsync(policy.CompactionCast, ExplainCast(session, ct))).ConfigureAwait(false);
+                var (summary, stopped) = await life.PrepareAsync(opening, ct =>
+                    ForRunAsync(given, given.Compaction?.Cast ?? policy.CompactionCast, cast => ExplainAsync(session, cast, null, ct))).ConfigureAwait(false);
                 if (stopped) return;
                 given = summary with { Doors = summary.Doors.Clear() };
                 if (given.Refusal is null) life.Summary = given;

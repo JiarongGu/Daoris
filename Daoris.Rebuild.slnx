@@ -42,10 +42,13 @@
     <Project Path="src/Daoris.Desktop/Daoris.Desktop.csproj" />
     <Project Path="tests/Daoris.Desktop.Tests/Daoris.Desktop.Tests.csproj" />
     <Project Path="tests/Daoris.Desktop.E2E.Tests/Daoris.Desktop.E2E.Tests.csproj" />
+    <Project Path="src/Daoris.Driver/Daoris.Driver.csproj" />
     <Project Path="src/Daoris.Driver.Claude/Daoris.Driver.Claude.csproj" />
     <Project Path="tests/Daoris.Driver.Claude.Tests/Daoris.Driver.Claude.Tests.csproj" />
     <Project Path="src/Daoris.Driver.Codex/Daoris.Driver.Codex.csproj" />
     <Project Path="tests/Daoris.Driver.Codex.Tests/Daoris.Driver.Codex.Tests.csproj" />
+    <Project Path="src/Daoris.Driver.Grok/Daoris.Driver.Grok.csproj" />
+    <Project Path="tests/Daoris.Driver.Grok.Tests/Daoris.Driver.Grok.Tests.csproj" />
     <Project Path="tests/Daoris.Driver.Cross.Tests/Daoris.Driver.Cross.Tests.csproj" />
     <Project Path="src/Daoris.Capture/Daoris.Capture.csproj" />
     <Project Path="tests/Daoris.Capture.Tests/Daoris.Capture.Tests.csproj" />

@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using System.Text.Json;
 using Daoris.Configuration;
 using Daoris.Kernel;
+using Daoris.Runtime.Protocol;
 
 namespace Daoris.Runtime;
 
@@ -54,7 +55,7 @@ public sealed partial class RuntimeService
     }
 
     // The person's hand-over takes the next cast of the role that can run now: nothing waits for a reset,
-    // and an account at its limit stays excluded. A reading keeps away from the makers its start avoided.
+    // and an account at its limit stays excluded. An agent's goes only to a cast that has not worked on the session.
     async Task<MovePlan.Decision> HandOverAsync(Session s, Life life, string? handover = null)
     {
         var given = life.Given;
@@ -65,19 +66,11 @@ public sealed partial class RuntimeService
             if (role is null) return new(null, null, [error ?? "the role is unavailable"]);
             given = role;
         }
-        var avoided = s.Avoid.Select(MakerOf).OfType<string>().ToHashSet();
-        string? Maker(Cast cast) => Describe(cast) is { } card && card.Resolve(cast.Model) is { } model ? card.FamilyOf(model.Name) : null;
-        var kept = avoided.Count == 0 ? given.Next : [.. given.Next.Where(c => Maker(c) is not { } maker || !avoided.Contains(maker))];
-        string[] avoiding = [.. given.Next.Except(kept).Select(c => $"{c.Provider} is a maker this reading avoids")];
-        if (handover is not null)
-        {
-            var left = HandOffs.Left(s, given, s.Runs[^1].Cast, Describe);
-            kept = [.. kept.Where(left.Contains)];
-        }
+        if (handover is not null) given = given with { Next = HandOffs.Left(s, given, s.Runs[^1].Cast, Describe) };
         var now = clock.GetUtcNow();
-        var choice = await ChooseAsync(s, life, [LimitStep.Agent], now, now, given with { Next = kept }, handover).ConfigureAwait(false);
+        var choice = await ChooseAsync(s, life, [LimitStep.Agent], now, now, given, handover).ConfigureAwait(false);
         return choice.Move is { } chosen ? choice with { Move = handover is not null ? chosen with { ByAgent = true } : chosen with { ByPerson = true } }
-            : choice with { Passed = [.. avoiding, .. choice.Passed.IsDefault ? [] : choice.Passed] };
+            : choice;
     }
 
     Task<MovePlan.Decision> ChooseAsync(Session s, Life life, ImmutableArray<LimitStep> steps, DateTimeOffset now, DateTimeOffset beat,
@@ -85,7 +78,7 @@ public sealed partial class RuntimeService
     {
         var role = given ?? life.Given!;
         var plan = MovePlan.Choose(s, s.LastWork?.Cast ?? role.Cast, beat, steps, role, now, policy.Reserve,
-            Describe, handover);
+            Describe, [.. Avoided(s).OfType<string>()], handover);
         return plan is MovePlan.Decision done ? Task.FromResult(done)
             : AssignAsync(s.Id, ct => ResolveAsync(s, plan, ct), decision => decision.Move?.To, life.Token);
     }

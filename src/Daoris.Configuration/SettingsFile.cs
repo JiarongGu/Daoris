@@ -5,9 +5,6 @@ using Daoris.Runtime.Protocol;
 
 namespace Daoris.Configuration;
 
-/// <summary>`"full"`, the agent's own harness as free as without Daoris, or `"restricted"`, only Daoris's doors and never asked.</summary>
-public enum Harness { Full, Restricted }
-
 /// <summary>A door's cell: `false` (not provided, refused), `"ask"` or `"allow"`.</summary>
 public enum Cell { Refused, Ask, Allow }
 
@@ -19,12 +16,6 @@ public sealed record Declaration(string Kind, DoorIs Is);
 
 /// <summary>Authored cells apply by name. A grant allows only its approved declaration.</summary>
 public sealed record DoorSetting(Cell Cell, Declaration? Approved = null);
-
-/// <summary>Who plays the role.</summary>
-public sealed record Cast(string? Provider = null, string? Model = null, string? Effort = null, string? Account = null)
-{
-    public Cast? OnAccount(string? name) => Account is null ? this with { Account = name } : Account == name ? this : null;
-}
 
 public sealed record Account(string Name, ImmutableSortedDictionary<string, string> Env, bool Enabled)
 {
@@ -56,8 +47,6 @@ public sealed record GeneralSettings(string Language = "system", string Theme = 
         ["notifications"] = ["true", "false"],
     };
 }
-
-public enum LimitStep { Account, Agent, Wait, Stop }
 
 /// <summary>Whom a role may hand work to: a role at a workspace, in a repository or not.</summary>
 public sealed record Delegate(string Role, string? Workspace = null, string? Repository = null)

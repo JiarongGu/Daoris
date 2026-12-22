@@ -1,5 +1,5 @@
 using System.Text.Json;
-using Daoris.Configuration;
+using Daoris.Runtime.Protocol;
 
 namespace Daoris.Runtime;
 

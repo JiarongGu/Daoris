@@ -57,7 +57,7 @@ An unfamiliar list shape leaves the previous plan intact and still delivers the 
 
 For a seen class the driver reports the act and immediately returns the input as allowed if asked.
 The runtime never sends it a decision. The [capture scenario](../../src/Daoris.Driver.Claude/Capture/Scenario.cs)
-uses the [stream tap](../../src/Daoris.Runtime/StreamRun.cs) to withhold that automatic allow.
+uses the [stream tap](../../src/Daoris.Driver/StreamRun.cs) to withhold that automatic allow.
 It releases the original line or substitutes a denial with the same request id. The driver still
 reports the resulting tool error as `ActDone`. For a decided write the driver itself waits, so
 capture delays its call to `Decide`. Each finding distinguishes these two cases.
@@ -220,8 +220,8 @@ on Windows. The existing start attachment carries both directions of the convers
 driver needs to know how to frame the lines.
 
 ### The process
-Claude and Codex share [StreamRun](../../src/Daoris.Runtime/StreamRun.cs) and its
-[stream loops](../../src/Daoris.Runtime/Streams.cs). Each driver supplies the lines for its
+Claude, Codex and Grok share [StreamRun](../../src/Daoris.Driver/StreamRun.cs) and its
+[stream loops](../../src/Daoris.Driver/Streams.cs). Each driver supplies the lines for its
 protocol, including the interrupt, and translates replies under the run's lock.
 
 `IMachine.StartAsync` gives a `CallResult<ProgramStarted>`. The successful value names the tree and

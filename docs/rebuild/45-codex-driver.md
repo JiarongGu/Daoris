@@ -160,7 +160,7 @@ reusable permission or accept an exec-policy amendment that writes an allow rule
 A decline carries no reason. See the [capture requirement](#slices-and-proof) for enabling reason delivery.
 
 While `write` is seen, production answers immediately. The [capture scenario](../../src/Daoris.Driver.Codex/Capture/CodexCapture.cs)
-withholds the outgoing `accept` at the [stream tap](../../src/Daoris.Runtime/StreamRun.cs) before the driver
+withholds the outgoing `accept` at the [stream tap](../../src/Daoris.Driver/StreamRun.cs) before the driver
 queues it. Capture pairs that line with the proposal from the same read. It matches the approval
 by RPC id and the started item by turn and item id.
 Each hold requires a single proposal. Output before approval disqualifies a hold even if
@@ -417,7 +417,7 @@ driver only when Codex becomes its second user.
    check the reason only when the card promises delivery. Build the codec and launch from
    schema rows for opening, text, usage, turn ends, limits, malformed input and death.
 3. [Fake processes](../../tests/Daoris.Driver.Codex.Tests/RunTests.cs) exercise the run,
-   including doors, seen writes, interrupt, death and close. Both drivers use one stream
+   including doors, seen writes, interrupt, death and close. The installed drivers use one stream
    lifetime and Claude's tapes replay unchanged. [CodexContract](../../tests/Daoris.Driver.Codex.Tests/CodexContract.cs)
    runs `DriverContract`. [SessionTests](../../tests/Daoris.Driver.Codex.Tests/SessionTests.cs)
    opens a role on Codex through configuration, the runtime and Hal in memory.

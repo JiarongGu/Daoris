@@ -47,7 +47,7 @@ Tests cover three providers, one ready provider and none. Switching provider
 in the editor clears that entry's previous account, model and effort.
 
 The Host dependency manifest contains no concrete provider or Windows
-implementation. The desktop carries both installed providers and the
+implementation. The desktop carries the installed providers and the
 system implementation. Registration now uses the platform's folder
 comparison just like session ownership. The case-sensitive test system
 accepted both `next` and `NEXT`. Work uses the same comparison when opening a task or taking a registration reply. The new console reopened the

@@ -5,7 +5,7 @@ using Daoris.Runtime.Protocol;
 
 namespace Daoris.Runtime;
 
-/// <summary>The tool offered by both drivers and the reader for the same argument shape.</summary>
+/// <summary>The tool offered by each driver and the reader for the same argument shape.</summary>
 public sealed record RunDoor
 {
     readonly Door declaration;

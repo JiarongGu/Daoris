@@ -64,7 +64,7 @@ keeps launch and transcript lookup on the same `CLAUDE_CONFIG_DIR`. Reload and r
 the live attempt's cast, pin status and account environment even if its account disappears.
 A fresh attempt can take edited settings.
 
-`Given.ForRunAsync` in configuration's `Sessions.cs` binds a helper or summary. On the
+`RuntimeService.ForRunAsync` in the runtime's `Preparation.cs` binds a helper or summary. On the
 attempt's provider it keeps that account and home, even across a model or effort change.
 An explicit matching account pins it. A conflicting account is refused. On another provider
 explain uses that provider's counts and honours any pin. A helper inherits its parent's

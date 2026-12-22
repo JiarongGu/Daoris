@@ -40,7 +40,7 @@ holds replacement and a pending exit notice holds proof. Messages and outcomes
 can still reach the fold during cleanup.
 The runtime reads each driver's card at registration. The inbox starts run calls in order and
 arms the interrupt deadline before calling the driver. It waits for each call to return a task,
-so the synchronous part must never block. Claude and Codex complete these calls synchronously.
+so the synchronous part must never block. The installed drivers complete these calls synchronously.
 They encode and enqueue any lines for a separate writer to write and flush. If a driver returns
 an unfinished task, the inbox can take another input. A fault comes back as an input for that run.
 [Note 43](43-once.md) (D29) gives the commit boundaries in `Commit.cs`. `Facts.cs` names the facts.
@@ -406,7 +406,8 @@ limit fails the session for size.
 `Describe().Provider`. The card gives model windows, seeding, marks, mid-turn messages,
 restriction, delivery of refusal reasons to the agent and coverage of each act class.
 A decided class waits for permission or a door
-result. A seen class reports without waiting. Unnamed classes are unseen. Doors are always
+result. A seen class reports without waiting unless a particular call asks for a decision
+([Grok](74-grok.md)). That call follows the same permission path as a decided class. Unnamed classes are unseen. Doors are always
 decided. Restricted runs require a driver able to disable provider tools. Ordinary full
 runs leave them on. The driver suppresses automatic compaction where possible. When the provider compacts,
 the driver reports `ProviderCompacted` and the runtime retires the mark. The runtime owns retries and restarts.
@@ -418,7 +419,9 @@ The start's `avoid` names sessions in order; a session's maker is the family of 
 model it last ran. Take the first ready cast on none of their makers; failing that, the
 cast whose maker comes latest in that order, the first in cast order among equals, and
 record a fall-back. A session whose maker is unknown makes any reading a fall-back, since
-it cannot be shown avoided. Retry a proof vacancy under Work's deadline. A reader
+it cannot be shown avoided. Each attempt checks this against its prepared cast. A move at
+a limit preserves read-only capability and avoids introducing a family the reader should avoid.
+Retry a proof vacancy under Work's deadline. A reader
 needs `hand_back`. Work can also offer [project history](49-layer-5.md#reading-the-record)
 when the role has `record`. A [retrospective](49-layer-5.md#running-a-retrospective)
 requires both `record` and `status` in addition. Work lists its required and optional
@@ -437,7 +440,7 @@ single-family card and the model name when neither declares one.
 
 `Open` receives `RunStart` with cast, harness, read-only flag, folder, environment, seed, mark and offered
 doors. [RunDoor](../../src/Daoris.Runtime/RunDoor.cs) supplies the declaration's description
-and argument schema, with a default description when omitted. Both drivers supply
+and argument schema, with a default description when omitted. The installed drivers supply
 `{}` for omitted arguments and preserve an explicit `null`. `ReadInput` checks every
 door through [configuration's schema subset](39-configuration.md#the-settings).
 Validation decodes strings even without length bounds or a field schema. Invalid Unicode

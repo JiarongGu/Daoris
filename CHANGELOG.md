@@ -7,6 +7,9 @@ Changes before the rebuild (D379) are in the reference area's copy of this file 
 
 ## Unreleased
 
+- Grok Build can take over an ordinary session. Drivers share stream handling outside the session core.
+  At a limit a reader keeps its read-only requirement, and a change of account preserves evidence of a fallback.
+
 - Roles can use a driver without a sign-in or an account directory. The editor shows the driver's models and launch variables.
   File evidence keeps the spelling from the system that ran the action. Program starts use that system's environment rules.
 - Starter roles use the configured choices and ready accounts. A reader can use a different provider from the writer.

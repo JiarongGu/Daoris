@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Daoris.Runtime;
+namespace Daoris.Driver;
 
 /// <summary>JSON fields on driver messages. Text may be empty, identifiers must have a value.</summary>
 public static class DriverFields

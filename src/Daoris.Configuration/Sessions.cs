@@ -112,35 +112,13 @@ public sealed record Given(long? Consumer, Harness Harness, ImmutableSortedDicti
             : kept.With("delegates", Value.List([.. Delegates.Select(d => d.Carried).OfType<string>()]));
     }
 
-    /// <summary>A helper or summary can ask for its own model and effort. Only a different provider needs another
-    /// resolution at this role and place, from ordinary settings before either account's environment is applied.</summary>
-    public async Task<Given> ForRunAsync(Cast? requested, Func<Cast, Task<Answer>> explain)
-    {
-        if (requested is null) return this;
-        if (requested.Provider == Cast.Provider)
-        {
-            if (requested.OnAccount(Cast.Account) is not { } cast)
-                return this with { Cast = requested, Refusal = "the same provider cannot use another account in this attempt" };
-            return this with { Cast = cast, Pinned = Pinned || requested.Account is not null };
-        }
-        if (requested.Provider is null) return this with { Cast = requested, Refusal = "no provider is cast for it" };
-
-        var answer = await explain(requested).ConfigureAwait(false);
-        if (answer.Reply?.Message is not { Kind: ConfigurationService.Explained } reply)
-            return this with { Cast = requested, Refusal = answer.Reply?.Message.Text ?? answer.Reason ?? "configuration could not resolve the cast" };
-        return WithCastFrom(FromBody(reply.Body));
-    }
-
     /// <summary>Keep the attempt's permissions and queues when binding a separately resolved cast.</summary>
     public Given WithCastFrom(Given choice) => this with
     {
         Cast = choice.Cast, Env = choice.Env, AccountId = choice.AccountId, Pinned = choice.Pinned, Refusal = choice.Refusal,
     };
 
-    public Task<Given> ForSummaryAsync(Cast? fallback, Func<Cast, Task<Answer>> explain) =>
-        ForRunAsync(Compaction?.Cast ?? fallback, explain);
-
-    internal static Given Of(long? consumer, Profile profile, string revision) =>
+    public static Given Of(long? consumer, Profile profile, string revision) =>
         new(consumer, profile.Harness, profile.Doors, profile.Env, profile.Cast, profile.Queues, profile.ProfileHash, revision, profile.Compaction)
             { Pinned = profile.Pinned, AccountId = profile.AccountId, Refusal = profile.Refusal, OnLimit = profile.OnLimit, Next = profile.Next,
                 AskSeconds = profile.AskSeconds, Instructions = profile.Instructions, Delegates = profile.Delegates, ReviseOnce = profile.ReviseOnce };

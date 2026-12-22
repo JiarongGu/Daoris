@@ -34,7 +34,7 @@ sealed class SessionRows
     }
 
     // The maker and model as run when reported, else as cast.
-    static string Model(Report.Ran? ran, Daoris.Configuration.Cast? cast) =>
+    static string Model(Report.Ran? ran, Daoris.Runtime.Protocol.Cast? cast) =>
         string.Join(" · ", new[] { ran?.Provider ?? cast?.Provider, ran?.Model ?? cast?.Model }.Where(s => !string.IsNullOrWhiteSpace(s)));
 
     static Words Moving(string key, string from, string to) => new(key, new Dictionary<string, string> { ["from"] = from, ["to"] = to });

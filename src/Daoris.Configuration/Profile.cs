@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.Json;
 using Daoris.Kernel;
+using Daoris.Runtime.Protocol;
 
 namespace Daoris.Configuration;
 

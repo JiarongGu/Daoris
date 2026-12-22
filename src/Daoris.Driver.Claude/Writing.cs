@@ -22,7 +22,7 @@ public sealed partial class Codec
             : new { behavior = "deny", message = string.IsNullOrWhiteSpace(reason) ? $"Permission to use {use.Name} has been denied." : reason });
 
     public static string Result(Request request, ActEnd end, string text) =>
-        McpResult(request, new { content = new[] { new { type = "text", text } }, isError = end == ActEnd.Refused });
+        McpResult(request, Driver.Mcp.Result(end, text));
 
     public static string Answer(Request request, IReadOnlyDictionary<string, RunDoor> doors)
     {
@@ -42,16 +42,10 @@ public sealed partial class Codec
         }
         return request.Kind switch
         {
-            RequestKind.Initialize => McpResult(request, new
-            {
-                protocolVersion = "2025-11-25", capabilities = new { tools = new { } }, serverInfo = new { name = "daoris", version = "1" }
-            }),
+            RequestKind.Initialize => McpResult(request, Driver.Mcp.Initialize()),
             RequestKind.Notification => Success(request, new { mcp_response = new { jsonrpc = "2.0", result = new { } } }),
             RequestKind.Ping => McpResult(request, new { }),
-            RequestKind.ListTools => McpResult(request, new
-            {
-                tools = doors.Select(d => new { name = d.Key, description = d.Value.Description, inputSchema = d.Value.InputSchema })
-            }),
+            RequestKind.ListTools => McpResult(request, Driver.Mcp.List(doors)),
             _ => throw new ArgumentException("the tool still needs an answer", nameof(request))
         };
     }

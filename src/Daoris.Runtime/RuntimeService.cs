@@ -4,6 +4,7 @@ using System.Text.Json;
 using Daoris.Configuration;
 using Daoris.Hal.Protocol;
 using Daoris.Kernel;
+using Daoris.Runtime.Protocol;
 using static Daoris.Runtime.Protocol.RuntimeProtocol;
 
 namespace Daoris.Runtime;

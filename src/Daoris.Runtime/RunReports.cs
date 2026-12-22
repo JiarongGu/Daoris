@@ -35,7 +35,7 @@ static class RunReports
             Report.SayTaken taken => new SessionFact.Taken(s.Id, taken.Entry),
             Report.SayNotTaken missed => new SessionFact.Deferred(s.Id, missed.Entry),
             Report.ActProposed act => new SessionFact.ActIntended(s.Id, act.Act, act.Class, act.Door, act.Input,
-                sent.From.Card.Caught(act.Class) == Catch.Decided ? Catch.Decided : Catch.Seen)
+                sent.From.Card.Decides(act) ? Catch.Decided : Catch.Seen)
                 { Files = act.Files?.Select(f => f with { Path = reportedFile(s.Folder, f.Path) }).ToArray() },
             Report.Progress p => new SessionFact.Reported(s.Id, run, p.Turn, p.Steps, p.Patch),
             Report.Usage usage => new SessionFact.Used(s.Id, run, usage.Turn, usage),

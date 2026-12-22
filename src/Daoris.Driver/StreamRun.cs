@@ -1,6 +1,7 @@
 using Daoris.Hal.Protocol;
+using Daoris.Runtime;
 
-namespace Daoris.Runtime;
+namespace Daoris.Driver;
 
 /// <summary>A run sink can also observe the actual stdin writes and line reads, including the drain at close.
 /// Withhold runs before enqueueing. Release queues a held line without offering it to Withhold again.</summary>
@@ -30,7 +31,8 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
 
     protected string Tree => program.Tree;
     protected IMachine Machine => machine;
-    protected CancellationToken Stopping { get; private set; }
+    readonly CancellationTokenSource stopping = new();
+    protected CancellationToken Stopping => stopping.Token;
     protected abstract void Initialize();
     protected abstract void Read(string? line, string loss);
     protected abstract void Interrupt(int? turn);
@@ -38,9 +40,6 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
     protected abstract void Say(int turn, Entry message);
     protected abstract void Decide(ActId act, bool allow, string? reason);
     protected abstract void Result(ActId act, ActEnd end, string text);
-
-    public static T Value<T>(CallResult<T> result) where T : class => result.Fault is { } fault
-        ? throw new HalFault(fault, result.Reason) : result.Value ?? throw new InvalidOperationException("missing Hal reply");
 
     public sealed record Prepared(string Program, IReadOnlyList<string> Arguments, string Folder,
         IReadOnlyDictionary<string, string> Environment, Func<ProgramStarted, StreamRun> Create);
@@ -57,7 +56,7 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
         Prepared plan;
         try
         {
-            plan = await Task.Run(async () => await prepare(Value(await machine.EnvironmentAsync(token).ConfigureAwait(false)), token)
+            plan = await Task.Run(async () => await prepare((await machine.EnvironmentAsync(token).ConfigureAwait(false)).Required(), token)
                 .ConfigureAwait(false), token).WaitAsync(token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested && deadline.IsCancellationRequested)
@@ -81,12 +80,12 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
             if (!started.TrySetResult(result) && result.Value is { } late) await End(late).ConfigureAwait(false);
         });
         ProgramStarted program;
-        try { program = Value(await started.Task.ConfigureAwait(false)); }
+        try { program = (await started.Task.ConfigureAwait(false)).Required(); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested && deadline.IsCancellationRequested)
         {
             throw new TimeoutException(TimedOut);
         }
-        StreamRun run;
+        StreamRun? run = null;
         try
         {
             ct.ThrowIfCancellationRequested();
@@ -99,6 +98,8 @@ public abstract partial class StreamRun(IRunSink sink, IMachine machine, Program
         }
         catch
         {
+            run?.stopping.Cancel();
+            run?.stopping.Dispose();
             await End(program).ConfigureAwait(false);
             throw;
         }

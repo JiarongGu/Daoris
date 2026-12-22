@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.Json;
 using Daoris.Configuration;
+using Daoris.Runtime.Protocol;
 
 namespace Daoris.Runtime;
 
@@ -17,10 +18,10 @@ static class HandOffs
         (cast.Provider, card?.Resolve(cast.Model)?.Name ?? cast.Model);
 
     /// <summary>The casts that have worked on the session, every run of it, and the one about to.</summary>
-    internal static HashSet<(string?, string?)> Worked(Session s, Cast? current, Func<Cast, Card?> describe)
+    internal static HashSet<(string?, string?)> Worked(Session s, Cast current, Func<Cast, Card?> describe)
     {
         var worked = s.Workers.Select(cast => Used(cast, describe(cast))).ToHashSet();
-        if (current is not null) worked.Add(Used(current, describe(current)));
+        worked.Add(Used(current, describe(current)));
         return worked;
     }
 
@@ -29,19 +30,15 @@ static class HandOffs
     {
         bool Same(Cast cast) => describe(cast) is { } card && Used(cast, card) == Used(target, card);
         if (Same(role.Cast)) return null;
-        return role.Next.Select(c => role.Pinned ? Casting.Bind(role.Cast, c) : c)
-            .FirstOrDefault(c => c is not null && Same(c));
+        return role.Cast.Following(role.Next, role.Pinned).FirstOrDefault(Same);
     }
 
     /// <summary>The role's next casts a hand-over may name: with a driver, never one that has worked on the session.</summary>
-    internal static ImmutableArray<Cast> Left(Session s, Given given, Cast? current, Func<Cast, Card?> describe)
+    internal static ImmutableArray<Cast> Left(Session s, Given given, Cast current, Func<Cast, Card?> describe)
     {
         var worked = Worked(s, current, describe);
-        return [.. given.Next.Where(cast =>
-        {
-            var bound = given.Pinned && current is not null ? Casting.Bind(current, cast) : cast;
-            return bound is not null && describe(bound) is { } card && !worked.Contains(Used(bound, card));
-        })];
+        return [.. given.Next.Where(cast => (given.Pinned ? current.Binding(cast) : cast) is { } bound
+            && describe(bound) is { } card && !worked.Contains(Used(bound, card)))];
     }
 
     // A cast that already gave up the work must finish if the move fell through. It cannot offer it again,

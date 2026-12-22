@@ -3,7 +3,7 @@
   <ItemGroup>
     <!-- The capture probe is development code: Daoris.Capture compiles it, the product never carries it. -->
     <Compile Remove="Capture\**" />
-    <ProjectReference Include="..\Daoris.Runtime\Daoris.Runtime.csproj" />
+    <ProjectReference Include="..\Daoris.Driver\Daoris.Driver.csproj" />
     <InternalsVisibleTo Include="Daoris.Capture" />
   </ItemGroup>
 </Project>

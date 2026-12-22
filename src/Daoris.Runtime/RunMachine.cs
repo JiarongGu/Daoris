@@ -121,7 +121,7 @@ sealed class RunMachine(Handle agent, RunExits routes, CancellationToken detache
     public async Task<IReadOnlyList<byte[]>> ReadFilesAsync(string folder, string suffix, CancellationToken ct)
     {
         var opened = await writes.RetryAsync(() => hal.OpenLeaseAsync(folderName(folder), writes.Deadline, cancel: ct), ct).ConfigureAwait(false);
-        using var held = StreamRun.Value(opened);
+        using var held = opened.Required();
         return await ReadFromAsync(held, suffix, names, ct).ConfigureAwait(false);
     }
 
