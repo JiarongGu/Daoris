@@ -179,6 +179,25 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
         Assert.Equal(("views.moveNone", null), (refused.Refusal?.Words.Key, refused.Refusal?.Text));
     }
 
+    sealed class TestPlatform(LifetimeTests test) : IPlatform, IPaths
+    {
+        public IPaths Paths => this;
+        public IFiles Files => test.files;
+        public IProcesses Processes => test.programs;
+        public ILoad Load => test.load;
+        public IReadOnlyDictionary<string, string> ProgramEnvironment { get; } =
+            new Dictionary<string, string> { ["PATH"] = "/tools", ["USERPROFILE"] = "/profile" };
+        public StringComparer FolderComparer => StringComparer.OrdinalIgnoreCase;
+        public FilePath FromSystem(string text) => FilePath.Parse(text.Replace(Path.DirectorySeparatorChar, '/'));
+        public string ToSystem(FilePath path) => path.Text.Replace('/', Path.DirectorySeparatorChar);
+        public string FolderKey(FilePath folder) => folder.Text.ToUpperInvariant();
+        public IDisposable Hold(FilePath file)
+        {
+            Directory.CreateDirectory(ToSystem(file.Parent!.Value));
+            return File.Open(ToSystem(file), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        }
+    }
+
     readonly FakeClock clock = new();
     readonly FakeClock fileClock = new();
     MemoryFiles files = null!;
@@ -207,7 +226,7 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
         files = new(fileClock);
         var root = AppContext.BaseDirectory;
         while (!File.Exists(Path.Combine(root, "Daoris.Rebuild.slnx"))) root = Path.GetDirectoryName(root)!;
-        home = Home.Resolve(Path.Combine(root, "_fixtures", $"host-{Guid.NewGuid():N}"));
+        home = Home.Resolve(new TestPlatform(this), Path.Combine(root, "_fixtures", $"host-{Guid.NewGuid():N}"));
         var settings = home.Path / Scope.Machine.File(grants: false);
         await files.CreateFolderAsync(settings.Parent!.Value);
         await files.WriteWholeAsync(settings, Encoding.UTF8.GetBytes("""
@@ -232,7 +251,7 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
 
     HostRuntime WithDriver(TimeSpan lease, params Scripted[] others) =>
         new(home, files, programs, load, [driver, .. others], policy, new(lease, FakeClock.Lease, FakeClock.Lease), clock, FakeClock.Retry)
-            { Handed = new(new Dictionary<string, string> { ["PATH"] = "/tools", ["USERPROFILE"] = "/profile" }), OpenStore = path => new Record(this, path), Watch = watch => watch with { Row = read =>
+            { OpenStore = path => new Record(this, path), Watch = watch => watch with { Row = read =>
             {
                 if (read.Message.Message.Kind == Opened && replay is { Task.IsCompleted: false } held)
                 {
@@ -554,7 +573,7 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
     {
         var window = await Interactive();
         var id = await StartSession(window);
-        var folder = OperatingSystem.IsWindows() ? "/WORK" : "/work";
+        var folder = "/WORK";
         var reply = await Press(window, "home", "start", new { role = "builder", folder, text = "more" });
         Assert.Equal("views.folderHeld", reply.Refusal?.Words.Key);
         Assert.Equal(id, reply.Refusal!.Words.Args!["session"]);
@@ -631,8 +650,8 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
     [Fact]
     public void Instance_and_desktop_state_follow_the_resolved_home()
     {
-        var same = Home.Resolve(Path.Combine(home.Folder, "other", ".."));
-        var other = Home.Resolve(Path.Combine(home.Folder, "other"));
+        var same = Home.Resolve(home.Platform, Path.Combine(home.Folder, "other", ".."));
+        var other = Home.Resolve(home.Platform, Path.Combine(home.Folder, "other"));
         Assert.Equal(home.Instance, same.Instance);
         Assert.NotEqual(home.Instance, other.Instance);
         Assert.Equal(home.Folder, Path.GetDirectoryName(home.WebViewData));
@@ -643,7 +662,7 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
     public void The_home_excludes_another_writer_even_between_stores()
     {
         using (home.TakeLock())
-            Assert.Throws<IOException>(() => { using var other = Home.Resolve(home.Folder).TakeLock(); });
+            Assert.Throws<IOException>(() => { using var other = Home.Resolve(home.Platform, home.Folder).TakeLock(); });
         using var again = home.TakeLock();
     }
 
@@ -664,8 +683,7 @@ public sealed partial class LifetimeTests() : WindowFixture(20, "/work"), IAsync
     public async Task One_writer_quits_mid_turn_and_the_next_open_continues_it()
     {
         var window = await Open();
-        var held = await Assert.ThrowsAsync<IOException>(() => host.RunAsync(PressSeat.Desktop, _ => { }, faults.Add, quit.Token).WaitAsync(bound.Token));
-        if (OperatingSystem.IsWindows()) Assert.Contains(Environment.ProcessId.ToString(), held.Message);
+        await Assert.ThrowsAsync<IOException>(() => host.RunAsync(PressSeat.Desktop, _ => { }, faults.Add, quit.Token).WaitAsync(bound.Token));
         var id = await StartSession(window);
         await Written(TurnRan);
         Assert.Equal(1, programs.Alive);

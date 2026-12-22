@@ -43,7 +43,38 @@ public sealed partial class CaptureTests : IDisposable
     {
         var processes = new FakeProcesses(files);
         processes.Register("claude", Claude);
-        return await Capture.Run(new ClaudeCapture(dedicatedHome), root, home, "requested", storage ?? files, processes, ct, TimeSpan.Zero).WaitAsync(ct);
+        var provider = Command.Choose(dedicatedHome ? ["claude", home, "requested", "--dedicated-home"] : ["claude", home, "requested"])!;
+        return await Capture.Run(provider, root, home, "requested", storage ?? files, processes, watch ?? SystemWatch, ct, TimeSpan.Zero)
+            .WaitAsync(ct);
+    }
+
+    static readonly Func<IEnumerable<string>, IOpenWatch> SystemWatch = CapturePlatform.Watch;
+    Func<IEnumerable<string>, IOpenWatch>? watch;
+
+    sealed class SeenWatch(bool opened) : IOpenWatch
+    {
+        public readonly List<string> Paths = [];
+        public bool Asked { get; private set; }
+        public Task<bool> Unopened()
+        {
+            Asked = true;
+            return Task.FromResult(!opened);
+        }
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    [Fact]
+    public async Task A_dedicated_home_takes_the_systems_watch_over_the_home_and_work_configuration()
+    {
+        dedicatedHome = true;
+        var seen = new SeenWatch(opened: true);
+        watch = paths => { seen.Paths.AddRange(paths.Select(p => Path.GetFullPath(p).Replace('\\', '/'))); return seen; };
+        var result = await Run();
+        Assert.True(seen.Asked);
+        Assert.Contains(Path.GetFullPath(Path.Combine(home, "CLAUDE.md")).Replace('\\', '/'), seen.Paths);
+        var worked = Path.GetFullPath(root).Replace('\\', '/') + "/_fixtures/";
+        Assert.Contains(seen.Paths, p => p.StartsWith(worked, StringComparison.Ordinal) && p.EndsWith("/work/.claude/settings.json", StringComparison.Ordinal));
+        Assert.Contains("unopened", Assert.Single(result.Report, line => line.StartsWith("FAIL")));
     }
 
     [Fact]

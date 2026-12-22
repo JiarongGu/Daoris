@@ -41,7 +41,7 @@ public sealed class ProcessTest
         var serving = hal.RunAsync();
         var config = (await ConfigurationService.OpenAsync(handles["config"], services, home, lease, clock, ct)).RunAsync();
         var admission = (await AdmissionService.OpenAsync(handles["admission"], home, lease, clock, ct)).RunAsync();
-        var plugins = (await PluginService.OpenAsync(handles["plugins"], lease, clock, ct, ProgramEnvironment.OfHost())).RunAsync();
+        var plugins = (await PluginService.OpenAsync(handles["plugins"], lease, clock, ct, new(new WindowsPlatform().ProgramEnvironment))).RunAsync();
         try
         {
             var open = await handles["window"].CallAsync(new(ConfigurationService.Prepare, "s")

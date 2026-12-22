@@ -25,7 +25,7 @@ public sealed class WindowTests : DesktopFixture
     public async Task A_failed_host_closes_the_form_and_reaches_the_native_caller_without_a_form_dialog()
     {
         using var held = File.Open(Path.Combine(home.Folder, "host.lock"), FileMode.Create, FileAccess.Write, FileShare.Read);
-        held.Write(System.Text.Encoding.UTF8.GetBytes(Environment.ProcessId.ToString()));
+        held.Write("1234567"u8);
         held.Flush();
         using var child = Start("dotnet", typeof(WindowTests).Assembly.Location, "fault");
         await Passed(child);
@@ -118,7 +118,7 @@ public sealed class WindowTests : DesktopFixture
 
     static (int, Process?) RunWindow(string[] args)
     {
-        var profile = Home.Resolve();
+        var profile = Home.Resolve(Drivers.Installed.Platform);
         if (!profile.Folder.StartsWith(Path.Combine(Root(), "_fixtures") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return (2, null);
         bool verified = false, opened = false, reported = false;
         Process? browser = null;
@@ -135,7 +135,7 @@ public sealed class WindowTests : DesktopFixture
         try { Program.Run(profile, machine.Host(profile), args, Created); }
         catch (Exception error) when (args is ["fault"])
         {
-            reported = error is IOException && error.Message.Contains("Another host");
+            reported = error is IOException && error.Message.Contains("pid 1234567");
             if (!reported) Console.WriteLine(error);
         }
         if (args is ["fault"]) return (reported && browser is not null ? 0 : 4, browser);

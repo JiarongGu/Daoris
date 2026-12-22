@@ -83,7 +83,7 @@ test("the node suites follow their own inputs, including the generator itself", 
 test("a project the lean suite builds selects the kit's tests", () => {
   for (const path of ["src/Daoris.Capture/Daoris.Capture.csproj", "src/Daoris.Desktop/Daoris.Desktop.csproj",
     "tests/Daoris.Desktop.Tests/Daoris.Desktop.Tests.csproj", "tests/Daoris.Kernel.Tests/Daoris.Kernel.Tests.csproj", "src/Daoris.Kernel/Daoris.Kernel.csproj",
-    "src/Daoris.Host/Daoris.Host.csproj"])
+    "src/Daoris.Drivers/Daoris.Drivers.csproj"])
     assert.deepEqual(runs([path]), ["kit-tests"], path);
 });
 

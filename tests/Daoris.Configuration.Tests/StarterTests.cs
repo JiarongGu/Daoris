@@ -10,14 +10,55 @@ namespace Daoris.Configuration.Tests;
 public sealed class StarterTests
 {
     const string Machine = $"{Scope.Folder}/machine.json", Builder = "session=s attempt=1 role=builder", Lead = "session=t attempt=1 role=lead";
-    const string TwoMakers = """{ "version": 1, "accounts": { "claude": [{"name":"c1","env":{"HOME":"/c1"}}], "codex": [{"name":"x1","env":{"HOME":"/x1"}}] } }""";
+    // The makers are named by no driver Daoris has: a template knows none of them.
+    const string TwoMakers = """{ "version": 1, "accounts": { "alpha": [{"name":"c1","env":{"HOME":"/c1"}}], "beta": [{"name":"x1","env":{"HOME":"/x1"}}] } }""";
+    const string ThreeMakers = """{ "version": 1, "accounts": { "gamma": [{"name":"g1","env":{}}], "alpha": [{"name":"a1","env":{}}], "beta": [{"name":"b1","env":{}}] } }""";
+    static readonly string[] Working = ["lead", "builder", "writer"], Checking = ["reviewer", "reader"];
+
+    static string Maker(JsonNode roles, string role) => roles[role]!["cast"]!["provider"]!.GetValue<string>();
+
+    static async Task<JsonNode> CopiedRoles(string machine)
+    {
+        await using var rig = await Rig.WithSettings((Machine, machine));
+        await rig.Served(Prepare, Builder);
+        return JsonNode.Parse((await rig.OnDisk(Machine))!)!["roles"]!;
+    }
+
+    static string Choosing(string? provider, string next, string accounts = ThreeMakers)
+    {
+        var settings = JsonNode.Parse(accounts)!;
+        var cast = new JsonObject { ["next"] = new JsonArray([.. next.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(p => new JsonObject { ["provider"] = p })]) };
+        if (provider is not null) cast["provider"] = provider;
+        settings["defaults"] = new JsonObject { ["cast"] = cast };
+        return settings.ToJsonString();
+    }
+
+    [Theory]
+    [InlineData("beta", "gamma,alpha", "beta", "gamma")]
+    [InlineData("beta", "alpha,gamma", "beta", "alpha")]
+    [InlineData("gamma", "", "gamma", "alpha")]
+    [InlineData(null, "", "alpha", "beta")]
+    public async Task The_persons_maker_does_the_work_and_the_checking_roles_take_the_next_other_maker_they_listed(string? chosen, string next, string worker, string checker)
+    {
+        var roles = await CopiedRoles(Choosing(chosen, next));
+        Assert.All(Working, role => Assert.Equal(worker, Maker(roles, role)));
+        Assert.All(Checking, role => Assert.Equal(checker, Maker(roles, role)));
+    }
+
+    [Fact]
+    public async Task With_one_maker_ready_every_role_is_cast_on_it_and_the_persons_maker_with_no_ready_account_is_passed_over()
+    {
+        const string oneReady = """{ "version": 1, "accounts": { "alpha": [{"name":"a1","env":{},"enabled":false}], "beta": [{"name":"b1","env":{}}] } }""";
+        var roles = await CopiedRoles(Choosing("alpha", "alpha", oneReady));
+        Assert.All([.. Working, .. Checking], role => Assert.Equal("beta", Maker(roles, role)));
+    }
 
     [Fact]
     public async Task The_first_need_of_a_role_copies_the_five_templates_into_the_machine_file_with_a_cast_from_the_signed_in_accounts_and_says_so()
     {
         await using var rig = await Rig.WithSettings((Machine, TwoMakers));
         var given = Given.FromBody((await rig.Served(Prepare, Builder)).Body);
-        Assert.Equal(("claude", "c1"), (given.Cast.Provider, given.Cast.Account));
+        Assert.Equal(("alpha", "c1"), (given.Cast.Provider, given.Cast.Account));
         var told = await rig.Told();
         Assert.Equal(Changed, told.Kind);
         var cause = JsonNode.Parse(told.Body)!["cause"]!;
@@ -27,28 +68,26 @@ public sealed class StarterTests
         var file = JsonNode.Parse((await rig.OnDisk(Machine))!)!;
         var roles = file["roles"]!.AsObject();
         Assert.Equal(["builder", "lead", "reader", "reviewer", "writer"], roles.Select(r => r.Key).Order());
-        Assert.Equal("codex", roles["reviewer"]!["cast"]!["provider"]!.GetValue<string>());
+        Assert.Equal("beta", roles["reviewer"]!["cast"]!["provider"]!.GetValue<string>());
         Assert.Equal("x1", roles["reviewer"]!["cast"]!["account"]!.GetValue<string>());
         Assert.All(roles, r => Assert.False(string.IsNullOrWhiteSpace(r.Value!["instructions"]!.GetValue<string>())));
         Assert.NotNull(file["accounts"]);
     }
 
     [Theory]
-    [InlineData(true, "reader-model")]
-    [InlineData(false, null)]
-    public async Task Changing_maker_for_a_starter_never_sends_the_writers_model_to_the_reader(bool alternate, string? expected)
+    [InlineData("""[{ "provider": "gamma", "model": "reader-model" }]""", "gamma", "reader-model")]
+    [InlineData("""[{ "provider": "beta" }, { "provider": "gamma", "model": "reader-model" }]""", "beta", null)]
+    [InlineData(null, "beta", null)]
+    public async Task Changing_maker_for_a_starter_never_sends_the_writers_model_to_the_reader(string? next, string maker, string? expected)
     {
-        var settings = JsonNode.Parse(TwoMakers)!;
-        settings["defaults"] = JsonNode.Parse("""
-            { "cast": { "provider": "claude", "model": "writer-model", "effort": "medium",
-              "next": [{ "provider": "codex", "model": "reader-model" }] } }
-            """);
-        if (!alternate) settings["defaults"]!["cast"]!.AsObject().Remove("next");
+        var settings = JsonNode.Parse(ThreeMakers)!;
+        settings["defaults"] = JsonNode.Parse("""{ "cast": { "provider": "alpha", "model": "writer-model", "effort": "medium" } }""");
+        if (next is not null) settings["defaults"]!["cast"]!["next"] = JsonNode.Parse(next);
         await using var rig = await Rig.WithSettings((Machine, settings.ToJsonString()));
         var writer = Given.FromBody((await rig.Served(Prepare, "session=w attempt=1 role=writer")).Body);
         var reader = Given.FromBody((await rig.Served(Prepare, "session=r attempt=1 role=reader")).Body);
-        Assert.Equal(("claude", "writer-model", "medium"), (writer.Cast.Provider, writer.Cast.Model, writer.Cast.Effort));
-        Assert.Equal(("codex", expected), (reader.Cast.Provider, reader.Cast.Model));
+        Assert.Equal(("alpha", "writer-model", "medium"), (writer.Cast.Provider, writer.Cast.Model, writer.Cast.Effort));
+        Assert.Equal((maker, expected), (reader.Cast.Provider, reader.Cast.Model));
         Assert.Null(reader.Cast.Effort);
     }
 
@@ -84,12 +123,12 @@ public sealed class StarterTests
     }
 
     [Theory]
-    [InlineData(false, "claude", "c2")]
-    [InlineData(true, "codex", "x1")]
+    [InlineData(false, "alpha", "c2")]
+    [InlineData(true, "beta", "x1")]
     public async Task A_template_falls_back_to_the_first_ready_account_after_disabled_or_signed_out_homes(bool signedOut, string provider, string account)
     {
-        const string onlyClaude = """{ "version": 1, "accounts": { "claude": [{"name":"off","env":{},"enabled":false},{"name":"c2","env":{}}], "codex": [{"name":"x1","env":{},"enabled":false}] } }""";
-        var files = await Rig.Holding((Machine, Encoding.UTF8.GetBytes(signedOut ? TwoMakers : onlyClaude)));
+        const string onlyAlpha = """{ "version": 1, "accounts": { "alpha": [{"name":"off","env":{},"enabled":false},{"name":"c2","env":{}}], "beta": [{"name":"x1","env":{},"enabled":false}] } }""";
+        var files = await Rig.Holding((Machine, Encoding.UTF8.GetBytes(signedOut ? TwoMakers : onlyAlpha)));
         await using var rig = await Rig.Open(files, accounts: signedOut ? new SignedOut("c1") : null);
         await rig.Served(Prepare, Builder);
         var roles = JsonNode.Parse((await rig.OnDisk(Machine))!)!["roles"]!;
@@ -121,7 +160,7 @@ public sealed class StarterTests
         rig.Platform.FailNextRead("machine.json");
         Assert.Null(Given.FromBody((await rig.Served(Prepare, Builder)).Body).Cast.Provider);
         Assert.Equal(TwoMakers, await rig.OnDisk(Machine));
-        Assert.Equal("claude", Given.FromBody((await rig.Served(Prepare, Lead)).Body).Cast.Provider);
+        Assert.Equal("alpha", Given.FromBody((await rig.Served(Prepare, Lead)).Body).Cast.Provider);
         Assert.Equal("starter", JsonNode.Parse((await rig.Told()).Body)!["cause"]!["is"]!.GetValue<string>());
     }
 
@@ -134,7 +173,7 @@ public sealed class StarterTests
         Assert.Equal(Written, written.Kind);
         Assert.Equal(Rejected, (await rig.Told()).Kind);
         Assert.Equal(Rejected, (await rig.Told()).Kind);
-        Assert.Equal("claude", Given.FromBody((await rig.Served(Prepare, Builder)).Body).Cast.Provider);
+        Assert.Equal("alpha", Given.FromBody((await rig.Served(Prepare, Builder)).Body).Cast.Provider);
         var kept = JsonNode.Parse((await rig.Told()).Body)!;
         Assert.Equal("write", kept["cause"]!["is"]!.GetValue<string>());
         var starter = JsonNode.Parse((await rig.Told()).Body)!;
@@ -146,7 +185,7 @@ public sealed class StarterTests
     [Fact]
     public async Task With_no_ready_account_nothing_is_copied_the_role_is_refused_and_why_is_said_once_naming_the_templates()
     {
-        const string signedOut = """{ "version": 1, "accounts": { "claude": [{"name":"off","env":{},"enabled":false}] } }""";
+        const string signedOut = """{ "version": 1, "accounts": { "alpha": [{"name":"off","env":{},"enabled":false}] } }""";
         await using var rig = await Rig.WithSettings((Machine, signedOut));
         Assert.Null(Given.FromBody((await rig.Served(Prepare, Builder)).Body).Cast.Provider);
         Assert.Equal(signedOut, await rig.OnDisk(Machine));
@@ -167,7 +206,7 @@ public sealed class StarterTests
     public async Task Roles_on_disk_not_yet_in_force_are_never_replaced_by_a_copy()
     {
         await using var rig = await Rig.WithSettings((Machine, TwoMakers));
-        var own = TwoMakers.Replace("""{ "version": 1,""", """{ "version": 1, "roles": { "mine": { "cast": { "provider": "claude" } } },""");
+        var own = TwoMakers.Replace("""{ "version": 1,""", """{ "version": 1, "roles": { "mine": { "cast": { "provider": "alpha" } } },""");
         rig.Platform.FailNextRead("machine.json");
         await rig.Edit(Machine, own);
         Assert.Equal(Rejected, (await rig.Told()).Kind);
@@ -182,7 +221,7 @@ public sealed class StarterTests
     [InlineData(Machine, "")]
     public async Task A_scope_that_declares_its_own_roles_takes_no_copy(string declaring, string place)
     {
-        const string roles = """{ "version": 1, "roles": { "mine": { "cast": { "provider": "claude" } } },""";
+        const string roles = """{ "version": 1, "roles": { "mine": { "cast": { "provider": "alpha" } } },""";
         var machine = declaring == Machine ? TwoMakers.Replace("""{ "version": 1,""", roles) : TwoMakers;
         await using var rig = declaring == Machine ? await Rig.WithSettings((Machine, machine))
             : await Rig.WithSettings((Machine, TwoMakers), (declaring, roles.TrimEnd(',') + " }"));
@@ -226,6 +265,6 @@ public sealed class StarterTests
     {
         const string grants = """{ "version": 1, "roles": { "builder": { "doors": {} } } }""";
         await using var rig = await Rig.WithSettings((Machine, TwoMakers), ("settings/machine.grants.json", grants));
-        Assert.Equal("claude", Given.FromBody((await rig.Served(Prepare, Builder)).Body).Cast.Provider);
+        Assert.Equal("alpha", Given.FromBody((await rig.Served(Prepare, Builder)).Body).Cast.Provider);
     }
 }

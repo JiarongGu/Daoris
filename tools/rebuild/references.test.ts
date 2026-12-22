@@ -74,6 +74,13 @@ test("Views may reference the kernel alone, and Doctrine nothing", () => {
   assert.match(violations(planted, { units: more, testStub: stub }).join("\n"), /Daoris\.Views references Daoris\.Work[\s\S]*Daoris\.Doctrine references Daoris\.Kernel/);
 });
 
+test("a driver reference in shared wiring counts for every importing project", () => {
+  const root = tree({ "Daoris.Kernel": [], "Daoris.Drivers": [] });
+  writeFileSync(join(root, "src", "Installed.props"), '<Project><ItemGroup><ProjectReference Include="../Daoris.Drivers/Daoris.Drivers.csproj" /></ItemGroup></Project>');
+  writeFileSync(join(root, "src", "Daoris.Kernel", "Daoris.Kernel.csproj"), '<Project><Import Project="../Installed.props" /></Project>');
+  assert.match(violations(root, { units, testStub: stub }).join("\n"), /Daoris.Kernel references Daoris.Drivers/);
+});
+
 test("a project outside every unit, or of a unit whose references are any (one that composes the others), is not judged", () => {
   const root = tree({ "Daoris.Elsewhere": ["Daoris.Work"], "Daoris.Host": ["Daoris.Work", "Daoris.Delivery"] });
   assert.deepEqual(violations(root, { units, testStub: stub }), []);

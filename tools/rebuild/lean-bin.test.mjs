@@ -167,7 +167,7 @@ test('every staged file of both targets is within the bound that leaves room for
   const rid = evaluate(environment(['OS', 'CI'])).NETCoreSdkRuntimeIdentifier;
   const local = (list) => (list.ReferenceCopyLocalPaths ?? []).map((item) => ({ full: item.FullPath, key: item.DestinationSubPath }));
   const copied = (list) => list.map((item) => ({ full: item.FullPath, key: `${item.kind} ${item.target}` }));
-  for (const csproj of ['src/Daoris.Host/Daoris.Host.csproj', 'tests/Daoris.Desktop.Tests/Daoris.Desktop.Tests.csproj']) {
+  for (const csproj of ['src/Daoris.Drivers/Daoris.Drivers.csproj', 'tests/Daoris.Desktop.Tests/Daoris.Desktop.Tests.csproj']) {
     // The copy-local list before the stage already has the runtimes and the satellites filtered: the lean ResolveReferences.
     judgeStaged(`${csproj} copy-local`, local(items(csproj, 'ResolveReferences', ['ReferenceCopyLocalPaths'])),
       local(items(csproj, 'ResolveReferences;DaorisLeanStage', ['ReferenceCopyLocalPaths'])));
@@ -214,9 +214,11 @@ test('a source outside the package root has its own staged file, a drive path an
 // A staged package file must not be listed twice by the SDK's publish (NETSDK1152): the plain publish of the host succeeds.
 test('the host publishes under the lean build, each SQLite file once', { skip: !isWindows }, () => {
   const out = fixture('lean-publish');
-  execFileSync('dotnet', ['publish', join(root, 'src', 'Daoris.Host'), '-c', 'Release', ...buildOptions(), '-nologo', '-v:q', '-o', out],
+  execFileSync('dotnet', ['publish', join(root, 'src', 'Daoris.Drivers'), '-c', 'Release', ...buildOptions(), '-nologo', '-v:q', '-o', out],
     { env: environment(['OS', 'CI']), encoding: 'utf8', cwd: root, maxBuffer: 1 << 27 });
   const files = readdirSync(out, { recursive: true }).map((path) => path.replaceAll('\\', '/'));
+  assert.ok(files.includes('daoris-host.dll'));
+  assert.ok(files.includes('Daoris.Host.dll'));
   assert.ok(files.includes('Microsoft.Data.Sqlite.dll'));
   const rid = evaluate(environment(['OS', 'CI'])).NETCoreSdkRuntimeIdentifier;
   assert.deepEqual(nativeSqlite(files), [`runtimes/${rid}/native/e_sqlite3.dll`]);

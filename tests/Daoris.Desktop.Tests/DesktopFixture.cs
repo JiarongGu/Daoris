@@ -21,7 +21,7 @@ public abstract class DesktopFixture : Host.Tests.WindowFixture, IDisposable
         return at;
     }
 
-    protected DesktopFixture() : base(40, "/work/garden") => home = Home.Resolve(Directory.CreateDirectory(
+    protected DesktopFixture() : base(40, "/work/garden") => home = Home.Resolve(Drivers.Installed.Platform, Directory.CreateDirectory(
         Path.Combine(Root(), "_fixtures", $"desktop-{Guid.NewGuid():N}")).FullName);
 
     protected sealed class Machine
@@ -32,7 +32,7 @@ public abstract class DesktopFixture : Host.Tests.WindowFixture, IDisposable
         public Machine() => Programs = new(Files);
 
         public HostRuntime Host(Home profile) =>
-            HostRuntime.Create(profile, Files, Programs, new FakeLoad(Files, Programs.Clock), Programs.Clock);
+            HostRuntime.Create(profile, Files, Programs, new FakeLoad(Files, Programs.Clock), Drivers.Installed.Models(Programs.Clock), Programs.Clock);
     }
 
     protected async Task Visit(Func<Task> visit, Action<CancellationToken>? starting = null)

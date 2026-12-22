@@ -192,6 +192,9 @@ public sealed class OutsideTests
         var again = await Save("alias", """{"version":1,"repositoryFolder":"/work/next/"}""");
         Assert.Equal(Refused, again.Kind);
         Assert.Contains("studio", again.Text);
+        files.CreateFolder(FilePath.Parse("/work/NEXT"));
+        await files.WriteWholeAsync(FilePath.Parse("/work/NEXT/daoris.json"), "{}"u8.ToArray());
+        Assert.Equal(Written, (await Save("separate", """{"version":1,"repositoryFolder":"/work/NEXT"}""")).Kind);
         var missing = await Save("ghost", """{"version":1,"repositoryFolder":"/work/ghost"}""");
         Assert.Equal(Refused, missing.Kind);
         var outside = await Save("rules", """{"version":1,"repositoryFolder":"/work","outsideRules":["/work/daoris.json"]}""");

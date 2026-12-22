@@ -97,7 +97,7 @@ namespace Daoris.Driver.Claude.Tests
             var provider = Command.Choose(["codex", home, "requested"]);
             Assert.NotNull(provider);
             IFiles storage = fault == "junction home" ? new ProbeFiles(server.Files) { ResolvedHome = resolved } : server.Files;
-            var result = await Capture.Run(provider, root, home, "requested", storage, server.Processes, ct,
+            var result = await Capture.Run(provider, root, home, "requested", storage, server.Processes, SystemWatch, ct,
                 server.Hold, server.Clock).WaitAsync(ct);
             server.Verify();
             Assert.Equal(0, server.Processes.Alive);
@@ -179,8 +179,8 @@ namespace Daoris.Driver.Claude.Tests
             };
             await server.Files.CreateFolderAsync(resume.Parent!.Value);
             await server.Files.WriteWholeAsync(resume, new byte[1], ct);
-            var error = await Assert.ThrowsAsync<T>(() => Capture.Run(new Captures.Codex.CodexCapture(),
-                root, home, "requested", server.Files, server.Processes, ct, TimeSpan.Zero).WaitAsync(ct));
+            var error = await Assert.ThrowsAsync<T>(() => Capture.Run(Command.Choose(["codex", home, "requested"])!,
+                root, home, "requested", server.Files, server.Processes, SystemWatch, ct, TimeSpan.Zero).WaitAsync(ct));
             server.Verify();
             var message = Command.Failure(error);
             Assert.DoesNotContain(home, message);

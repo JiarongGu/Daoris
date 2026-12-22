@@ -9,7 +9,7 @@ import { configureBridge, IpcErrorCodes, ShenoraError } from "@shenora/react";
 import { connect } from "./src/core/host.ts";
 import { Store } from "./src/core/store.ts";
 import * as navigation from "./src/core/navigation.ts";
-import { castDraft, change } from "./src/core/settings.ts";
+import { castDraft, change, recast } from "./src/core/settings.ts";
 import { setLanguage as searchLanguage } from "./src/core/translate.ts";
 import { Actions } from "./src/core/press.ts";
 import { steering, typedRepository } from "./src/core/tasks.ts";
@@ -423,9 +423,25 @@ test("the gallery gives the saved builder verdict only to the full scripted cast
   assert.equal(await casting({ ...saved, next: [saved.next[0], { ...saved.next[1], account: "night" }] }), undefined);
 });
 
+test("choosing another driver for a cast entry keeps none of the earlier driver's account, model or effort", () => {
+  const entry = { provider: "Meadow", account: "day", model: "Summer", effort: "high" };
+  assert.deepEqual(recast(entry, { provider: "Grove" }), { provider: "Grove" });
+  assert.deepEqual(recast(entry, { model: "Spring" }), { ...entry, model: "Spring" });
+});
+
+test("Accounts draws every driver the row carries, each by what its driver can do", async () => {
+  const store = await gallery("settings-accounts");
+  const providers = store.read().rows.get("accounts")!.providers!;
+  assert.ok(providers.length > 2, "the example assumes no number of drivers");
+  setLanguage("en");
+  const html = renderToStaticMarkup(createElement(Window, { store }));
+  for (const { provider } of providers) assert.ok(html.includes(`>${provider}</h`), provider);
+  assert.equal(html.split(ui("accounts.noDriver")).length - 1, providers.filter(p => !p.homeVariable).length);
+});
+
 test("a signed-out account and a missing model are both explained in the cast editor", () => {
   const store = fixture("settings-roles", f => f());
-  const value = { cast: { provider: "codex", account: "day" }, next: [] };
+  const value = { cast: { provider: "Meadow", account: "day" }, next: [] };
   const verdicts = [{ problem: "accounts.signedOut", saveProblem: "roles.resolve", canSave: false, discovered: false, models: [] }];
   for (const language of ["en", "zh-Hans"]) {
     setLanguage(language);
@@ -1192,13 +1208,13 @@ for (const lang of ["en", "zh-Hans"]) {
   });
 
   test(lang + " preview pairs the account and door settings with their source", async () => {
-    const codex = await gallery("codex-preview");
-    codex.actions.operation("home", "preview")!.reply!.preview!.compaction = { threshold: 0 };
-    const configured = (await render(codex, lang)).replace(/\s+/g, " ");
+    const meadow = await gallery("meadow-preview");
+    meadow.actions.operation("home", "preview")!.reply!.preview!.compaction = { threshold: 0 };
+    const configured = (await render(meadow, lang)).replace(/\s+/g, " ");
     assert.match(configured, /0%/);
     assert.doesNotMatch(configured, /\{&quot;/);
     assert.match(configured, zh ? /300 秒.*切换账号/ : /300 seconds.*Switch account/);
-    for (const text of [zh ? "使用前询问" : "Ask before use", "hand_back", "CODEX_HOME", "/cast · machine.json", "ask · machine.json"])
+    for (const text of [zh ? "使用前询问" : "Ask before use", "hand_back", "MEADOW_HOME", "/cast · machine.json", "ask · machine.json"])
       assert.ok(configured.includes(text), text);
   });
   test(lang + " a live ask replaces the draft and the receipt restores it beside the limit", async () => {
