@@ -207,8 +207,9 @@ The sentence that ends the surface layer remains this one. On a real repository,
 window signs an account in, asks in their own words, a real agent builds, the checks and a reader of
 another maker pass, it lands, and that person saw and answered everything through the window.
 The new install then starts clean, with a fresh home, workspaces set up again and accounts signed in
-again (D4). This run is still open. The [console runs](docs/rebuild/52-real-run.md) and the new
-non-development example do not establish it.
+again (D4). [An automated window run](docs/rebuild/221-working-across-makers.md) reached a landing with a
+Claude builder and a Codex reader on accounts already signed in. The person's sign-in and run through
+the window, including starting again with the new install, remain open.
 
 ### S2. The documents tell the truth
 
