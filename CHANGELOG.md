@@ -9,6 +9,8 @@ Changes before the rebuild ([D4](docs/decisions/D4.md)) are in the reference are
 
 - Start this build with a fresh home (record version 46). Keep the previous folder for the
   build that created it. Set `DAORIS_HOME` separately for the new one.
+- In Settings, choose which roles a colleague can give work to, where they work and whether to ask you first.
+  It works in a new home, including projects without a repository. Results return to the conversation you started from.
 - Paste a Windows path when registering a repository in Settings. The folder and its branch
   watch work the same way as when you choose the folder in the window.
 - Keep newly added companions in order even when their identifiers start with eight digits.

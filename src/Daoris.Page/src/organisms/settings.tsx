@@ -1,14 +1,16 @@
 import { useMemo } from "react";
 import { Field, TextArea, TextField } from "@daoris/ui/forms";
-import { Badge, Button, Callout, InlineMessage, Row, Stack, Text, ToggleButton } from "@daoris/ui/foundation";
+import { Button, Callout, InlineMessage, Row, Stack, Text, ToggleButton } from "@daoris/ui/foundation";
 import { SettingsConfirm, SettingsEntry, SettingsPart, SettingsRow, SettingsRows, SettingsValue, type SettingsPage } from "@daoris/ui/preferences";
 import type { RoleCast, SettingsView } from "../gen/views.ts";
 import { canTry, castDraft, change, draftTitle, groupTitle, heldBy, lockOf, matching, needsPerson, sections, sectionTitle, settingsRows, type SettingItem } from "../core/settings.ts";
+import { handsTo } from "../core/delegating.ts";
 import { troubled } from "../core/extensions.ts";
 import type { Store } from "../core/store.ts";
 import { cast, say, ui } from "../core/translate.ts";
 import { useNewName } from "../core/typing.ts";
 import { Feedback, OperationFeedback } from "../molecules/press.tsx";
+import { Assigning } from "./setting/assigning.tsx";
 import { Casting, castProblem, Maker, useCasting } from "./setting/casting.tsx";
 import { Editor, Nothing, Saved, SettingRow, Unsaved } from "./setting/parts.tsx";
 import { RegularsHere } from "./setting/regulars.tsx";
@@ -65,15 +67,6 @@ function rowsOf(view: SettingsView, role?: string) {
 // What a role is told and may use, then whom it works with and what happens when its room runs out.
 const alone = ["instructions", "harness", "setup.personal", "setup.project"], together = ["description", "delegates", "reviseOnce", "onLimit"], roleSettings = [...alone, ...together];
 
-/// The two actions have separate permissions. Neither adding a colleague nor asking for advice grants the other action.
-function Collaboration({ at }: { at: (leaf: string) => SettingItem | undefined }) {
-  return <Row gap={2} wrap>{(["ask", "split"] as const).map(action => {
-    const cell = at("doors." + action)?.row.effective.value;
-    const state = cell === undefined ? ui("roles.unavailable") : say({ key: "status." + (cell === "false" ? "refused" : cell) });
-    return <Badge key={action} variant="outline">{ui(action === "ask" ? "roles.consult" : "roles.assign")} · {state}</Badge>;
-  })}</Row>;
-}
-
 function Agents({ store, view, item, from }: { store: Store; view: SettingsView; item: RoleCast; from?: string }) {
   const { actions, editor } = store, draft = actions.draft("settings"), prepared = castDraft(view, item);
   const opened = draft.scope === view.selected.id && draft.key === prepared.key;
@@ -101,12 +94,11 @@ function Role({ store, view, item, open, toggle }: { store: Store; view: Setting
   const at = view.casts.includes(item) ? rowsOf(view, role) : undefined;
   const own = role && view.settings.some(r => r.modified && r.path?.[0] === "roles" && r.path[1] === role);
   const path = ["roles", role!], casts = [item.cast, ...item.next].map(c => cast(c)).filter(Boolean);
-  const list = (leaves: string[]) => leaves.map(leaf => at?.(leaf)).filter(i => !!i).map(i => <SettingRow key={i.target} store={store} view={view} item={i}
-    note={say({ key: "roles.help." + i.leaf })}>
-    {i.leaf === "delegates" && at && <Collaboration at={at} />}
-  </SettingRow>);
+  const list = (leaves: string[]) => leaves.map(leaf => at?.(leaf)).filter(i => !!i).map(i => role && i.leaf === "delegates"
+    ? <Assigning key={i.target} store={store} view={view} role={role} team={i} may={at?.("doors.split")} />
+    : <SettingRow key={i.target} store={store} view={view} item={i} note={say({ key: "roles.help." + i.leaf })} />);
   return <SettingsEntry data-command={"role/" + (role ?? "")} title={role ?? ui("settings.defaults")} mark={<Maker name={role ?? "*"} size={28} />}
-    open={open} onOpenChange={toggle} summary={!role ? ui("roles.everyHelp") : !open && (casts.join(" → ") || ui("settings.none"))}>
+    open={open} onOpenChange={toggle} summary={!role ? ui("roles.everyHelp") : !open && [casts.join(" → ") || ui("settings.none"), handsTo(view, role)].filter(Boolean).join(" · ")}>
     <Agents store={store} view={view} item={item} from={at?.("cast.provider")?.current.from} />
     {at && <>
       <SettingsPart title={ui("roles.how")}><SettingsRows>{list(alone)}</SettingsRows></SettingsPart>

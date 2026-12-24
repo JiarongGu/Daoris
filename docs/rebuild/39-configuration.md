@@ -168,12 +168,15 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   Before any file every role holds the built-in doors `hand_back` and Work's `status`
   ([BuiltIn.json](../../src/Daoris.Configuration/BuiltIn.json)), each allowed and with no origin,
   as no other default has one. A block's cell refuses or asks for one, and a file's declaration replaces it.
+  The doors a starter role holds, `split` among them, are there in the same way but refused, until a cell gives one to a role.
+  Their declarations are those of whoever serves them, and no checkout or outside file may declare one
+  ([224](224-handing-work-on-from-settings.md)).
   An outside rule contributes an independent constraint after all settings and grants.
   Only ordinary settings can replace a wider door declaration. Its origin stays under
   `declared.doors.<door>`. Every declaration of a
   queue says one kind, and its origin is the narrowest's, `declared.queues.<queue>`, kept whether the role serves it or
   not, as a door's is; a cell of a door, or a queue served, that no file of the place declares is not in the profile, except the
-  built-in doors, which are in it with no declaring file.
+  built-in doors and the starters', which are in it with no declaring file.
 - **Reading to edit.** The gate judges `config.read@1` with `scope` named as for a write and an optional
   `workspace` for a repository or room. Omit the scope for the initial machine read. Supply `scopeKind`
   and `name` to open a new scope. A repository defaults to its registered workspace. Configuration

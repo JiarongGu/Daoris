@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Daoris.Runtime.Protocol;
@@ -7,12 +8,22 @@ namespace Daoris.Configuration;
 /// <summary>The starter roles (note 56 G, D39 point 3): a lead, a builder and a reviewer for project work, and a writer and a reader for plain work (note 49), each a template of instructions, what others read of it, the doors
 /// it needs, the templates it may hand parts to where it works and in any project, and the template whose work it checks, if any; none names a maker. A template is never read as a setting. It is copied once into the person's machine file, its cast written from the accounts signed in
 /// then, and from then on the role is the person's: a new build changes none. The doors every role holds by build, `hand_back` and `status`, are not a
-/// template.</summary>
+/// template. What a template's door is stays with whoever serves it (<see cref="Doors"/>).</summary>
 static class Starters
 {
     static readonly JsonObject Templates = Embedded("Starters.json")["roles"]!.AsObject();
     // The runtime serves hand_over and declares it in no file of its own, so its declaration stands beside the templates.
     static readonly JsonObject[] Declared = [.. new[] { "WorkDoors.json", "RecordDoors.json", "Starters.json" }.Select(f => Embedded(f)["doors"]!.AsObject())];
+
+    /// <summary>The doors a template holds, each as whoever serves it declares it. Any role can be given one: a setting says only its cell, whoever made the role.</summary>
+    public static ImmutableSortedDictionary<string, Door> Doors { get; } = SettingsFile.Read(new(), new JsonObject
+    {
+        ["version"] = 1,
+        ["doors"] = new JsonObject(Templates.SelectMany(t => Held(t.Value!)).Distinct()
+            .Select(door => KeyValuePair.Create(door, (JsonNode?)Declared.Select(d => d[door]).OfType<JsonNode>().First().DeepClone()))),
+    }.ToJsonString(), Scope.Machine).Doors;
+
+    static IEnumerable<string> Held(JsonNode template) => template["doors"]!.AsArray().Select(d => d!.GetValue<string>());
 
     static JsonNode Embedded(string name)
     {
@@ -29,7 +40,7 @@ static class Starters
     /// other makers by name. A template is cast on the first that can carry it; one that checks another template's work on the first of another maker that can read without writing, else on the same, so none is made up and
     /// no maker is named. An account is written only where the person named it: any other cast keeps the choice among its maker's accounts open.
     /// Who takes over is the person's order where they gave one, an empty one included. Without one it is every other ready maker, unless a cast fixed on an account stands alone at any scope: nothing they did not list
-    /// joins that. The doors a template holds are declared beside it, from their own declarations, and refused by default so no other role gains them.</summary>
+    /// joins that. A role holds only the doors its template names, also where the person's file declares one of them for everybody.</summary>
     public static (string? Text, string[] Copied, string[] Unfilled, string? Why)? Copy(Services services, IReadOnlyList<SettingsFile> files, Place place, byte[]? disk, StringComparer variables)
     {
         // A home with no machine file has no account signed in: the casts cannot be filled, and it is said as when the accounts are none ready.
@@ -48,7 +59,7 @@ static class Starters
         if (ready.Count == 0) return Nobody();
         var alone = files.Any(f => !f.Grants && f.Defaults is { Cast.Account: not null, Next: null });
         IEnumerable<Cast> following = stated is { IsEmpty: false } ? named : stated is null && !alone ? ready.DistinctBy(c => c.Provider) : [];
-        var (roles, doors, refused) = (new JsonObject(), Within(root, "doors"), Within(Within(root, "defaults"), "doors"));
+        var roles = new JsonObject();
         var casts = new Dictionary<string, Cast>();
         foreach (var (name, template) in Templates)
         {
@@ -70,14 +81,7 @@ static class Starters
             var next = following.Where(c => c != cast && (checks is null || Carries(c))).OrderBy(c => c.Provider == maker).ToArray();
             if (next.Length > 0 || stated is not null) choice["next"] = JsonSerializer.SerializeToNode(next, Given.Wire);
             var role = new JsonObject { ["description"] = template["description"]!.GetValue<string>(), ["cast"] = choice };
-            var held = template["doors"]!.AsArray().Select(d => d!.GetValue<string>()).ToList();
-            if (held.Count > 0) role["doors"] = new JsonObject();
-            foreach (var door in held)
-            {
-                role["doors"]![door] = "allow";
-                if (!doors.ContainsKey(door)) doors[door] = Declared.Select(d => d[door]).OfType<JsonNode>().First().DeepClone();
-                if (!refused.ContainsKey(door)) refused[door] = false;
-            }
+            role["doors"] = new JsonObject(Held(template).Select(door => KeyValuePair.Create(door, (JsonNode?)"allow")));
             role["instructions"] = template["instructions"]!.GetValue<string>();
             // Respect a policy in force or just written, including false.
             if (template["reviseOnce"] is { } revise && !profile.Origins.ContainsKey("reviseOnce")
@@ -100,6 +104,9 @@ static class Starters
                 roles[name]!["delegates"] = new JsonArray([.. Filled(team).Select(colleague => new JsonObject { ["role"] = colleague }),
                     .. Filled(Templates[name]!["projects"]).Select(colleague => new JsonObject { ["role"] = colleague, ["projects"] = "any" })]);
             }
+        // A door the file declares itself is everybody's until it says otherwise.
+        foreach (var door in Doors.Keys.Where(door => root["doors"]?[door] is not null && root["defaults"]?["doors"]?[door] is null))
+            Within(Within(root, "defaults"), "doors")[door] = false;
         root["roles"] = roles;
         return (SettingsEditor.Format(root), [.. casts.Keys], unfilled, null);
         static (string?, string[], string[], string?) Nobody() =>

@@ -69,7 +69,7 @@ export type Standing = { role: string; known: boolean; duty?: string; reaches: s
   turn: Exclude<Turn, "back"> | "free" | "off"; members: Member[]; back: Member[]; waiting: Row[] };
 
 // What the settings of a role say of it, in one of its own rows.
-const saidOf = (settings: Pick<SettingsView, "settings"> | undefined, role: string, leaf: string) =>
+export const saidOf = (settings: Pick<SettingsView, "settings"> | undefined, role: string, leaf: string) =>
   settings?.settings.find(({ path }) => path?.length === 3 && path[0] === "roles" && path[1] === role && path[2] === leaf)?.effective.value;
 
 /// What a role is for, as the person described it.

@@ -37,8 +37,9 @@ and leaving it unfinished are the ones of every setting. `kind: "role"` has
 [SettingsEdit](../../src/Daoris.Views/SettingsEdit.cs) write who plays it as the editor of a cast does. A name that is
 taken cannot be adopted.
 
-A role that hands work on needs the `split` action. Where that is not allowed by default, the draft allows it for this role alone,
-and names the colleagues before anything is saved.
+A role that hands work on needs the `split` action. Where nobody has set that, the draft suggests allowing it for this role alone. A
+refusal or a question set for every role stands until the person changes it in the form. The colleagues, the permission and where it
+comes from are there to read before anything is saved ([224](224-handing-work-on-from-settings.md)).
 
 After the save the new card opens and the conversation goes to the archive. A refused save leaves both as they were.
 

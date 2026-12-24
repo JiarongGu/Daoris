@@ -10,6 +10,7 @@ import { heldBy } from "../core/settings.ts";
 import type { Store } from "../core/store.ts";
 import { cast, label, say, ui } from "../core/translate.ts";
 import { OperationFeedback } from "../molecules/press.tsx";
+import { MayAssign, MayWords } from "./setting/assigning.tsx";
 import { Casting, castProblem, Maker, useCasting } from "./setting/casting.tsx";
 import { Editor, Unsaved } from "./setting/parts.tsx";
 
@@ -53,7 +54,8 @@ function Preview({ store, view, proposal, act }: Part & { proposal: Proposal; ac
     <Stack gap={1}><Text weight="strong" size="lg">{name}</Text>{block.description && <Text tone="subtle">{block.description}</Text>}</Stack>
     <SettingsValue lines={12}>{block.instructions}</SettingsValue>
     <Casting value={value} store={store} verdicts={verdicts} />
-    {block.delegates && <Text size="sm">{ui("assist.role.hands", { who: block.delegates.map(({ role }) => role).join(" · ") })}</Text>}
+    {block.delegates && <Stack gap={1}><Text size="sm">{ui("settings.delegates")} · {block.delegates.map(({ role }) => role).join(" · ")}</Text>
+      <MayWords view={view} split={block.doors?.split} delegates={block.delegates} /></Stack>}
     {why && <Text size="sm" tone="subtle">{ui("assist.role.why")} · {why}</Text>}
     {dropped.length > 0 && <InlineMessage tone="warning">{ui("assist.role.dropped", { names: dropped.join(" · ") })}</InlineMessage>}
     {act && <Row wrap justify="end">
@@ -73,8 +75,10 @@ function Form({ store, view, name, text }: Part & { name: string; text: string }
     <Field label={ui("settings.description")} disabled={saving}><TextArea minRows={2} value={block.description} onValueChange={description => put({ ...block, description })} /></Field>
     <Field label={ui("settings.instructions")} disabled={saving}><TextArea minRows={6} maxRows={20} value={block.instructions} onValueChange={instructions => put({ ...block, instructions })} /></Field>
     <Casting value={value} store={store} verdicts={verdicts} edit={saving ? undefined : next => put({ ...block, cast: next })} />
-    {roles.length > 0 && <Field label={ui("settings.delegates")} disabled={saving} hint={block.delegates && ui("assist.role.hands", { who: block.delegates.map(({ role }) => role).join(" · ") })}>
+    {roles.length > 0 && <Field label={ui("settings.delegates")} disabled={saving} >
       <MultiSelect options={roles} value={block.delegates?.map(({ role }) => role) ?? []} onValueChange={team => put(withTeam(view, block, team))} /></Field>}
+    {(block.delegates || block.doors) && <MayAssign view={view} split={block.doors?.split} delegates={block.delegates ?? []} locked={saving ? ui("settings.saving") : undefined}
+      put={split => put({ ...block, doors: { split } })} />}
   </Editor>;
 }
 
@@ -82,7 +86,7 @@ function Form({ store, view, name, text }: Part & { name: string; text: string }
 function Drafting({ store, view }: Part) {
   const { actions, editor } = store, { rows } = store.read(), now = standing(store), { stage, row, answer, assist } = now, draft = actions.draft(desk);
   const resolved = row?.evidence.resolved, ran = row?.evidence.ran, last = answer ?? assist?.asked?.text, version = rows.get("accounts")?.version;
-  const proposal = useMemo(() => proposalOf(rows, view, last, resolved), [view, last, resolved, version]);
+  const proposal = useMemo(() => proposalOf(rows, view, last, resolved, assist), [view, last, resolved, version, assist]);
   const open = openRole(store, view), fresh = newer(now), words = !proposal || stage === "words", sending = row && actions.operation(row.id, "send");
   const send = () => void revise(store, view, proposal), drop = () => finish(store);
   const acts = <>

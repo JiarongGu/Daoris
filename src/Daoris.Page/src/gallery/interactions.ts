@@ -15,7 +15,7 @@ export const checks = {
   "inspect-terminal": terminal, machine, usage, session: edges, "task-result": edges, "handed-out": given, asked, learned, context: kept,
   start: whom, "start-roles": comesAs, "start-options": options, empty: begin, "sign-in": signIn, home, task: parts, "task-split": split, "task-steer": steer, "task-open": openTask,
   "task-timeline": timeline, "task-landing": landing, "task-checks": output,
-  stream, navigation, settings, "settings-back": wayHome, "settings-empty": firstUse, "settings-accounts": accounts, "settings-companion": portrait, "settings-posts": posted, "settings-roles": roles, "settings-role": cast, "settings-models": castAnew, "kit-models": catalogue, direction, "direction-accounts": apart, "direction-unreported": untold,
+  stream, navigation, settings, "settings-back": wayHome, "settings-empty": firstUse, "settings-accounts": accounts, "settings-companion": portrait, "settings-posts": posted, "settings-roles": roles, "settings-role": cast, "settings-handing": assigned, "settings-models": castAnew, "kit-models": catalogue, direction, "direction-accounts": apart, "direction-unreported": untold,
   "settings-permissions": permissions, "settings-extensions": extensions, "settings-grants": grants, "settings-conflict": conflict, "settings-rejected": rejected, "account-menu": menu,
   switch: change, "switch-tuned": retuned, "switch-tuning": queued, circle: each, "switch-waiting": awaited, "switch-refused": stays, "switch-program": unnamed, "switch-unread": unread,
   refused: () => draft(false), ask: () => draft(true),
@@ -1076,6 +1076,39 @@ async function posted() {
   await press(ui("regulars.leave"), post("repositories/orchard"));
   await until("They are still at the place they were taken out of", () => !post("repositories/orchard"));
   if (!post("workspaces/garden") || !post("workspaces/field")) throw Error("Another post went along");
+}
+
+// One more colleague, at a project nobody has opened, saved with the permission. Then one press takes the permission back and the colleagues stay.
+async function assigned() {
+  const team = () => setting("roles.builder.delegates"), may = () => setting("roles.builder.doors.split");
+  pressed(ui("permissions.allow"), draftOf());
+  await click(button(ui("roles.addDelegate"), draftOf()));
+  if (!refused()) throw Error("A colleague without a role could be saved");
+  await click([...draftOf().querySelectorAll<HTMLElement>("[data-command=choose-role]")].at(-1)!);
+  await click([...document.querySelectorAll<HTMLElement>("[role=dialog] .du-prompt-seat-open")].find(seat => seat.textContent.includes("lead"))!);
+  await click([...draftOf().querySelectorAll("button")].filter(place => place.ariaLabel?.startsWith(ui("roles.place"))).at(-1)!);
+  await until("Nothing to name a new project in", () => document.activeElement instanceof HTMLInputElement);
+  inputText(document.activeElement as HTMLInputElement, "pond");
+  await frame();
+  await click([...document.querySelectorAll<HTMLElement>("[role=option]")].find(option => option.textContent.includes(ui("where.new", { name: "pond" })))!);
+  await click(button(ui("save"), draftOf()));
+  await saved(team);
+  for (const words of ["reviewer", "field", "lead", "pond"]) if (!team().textContent.includes(words)) throw Error("Not saved among the colleagues: " + words);
+  pressed(ui("permissions.allow"), may());
+  await click(button(ui("permissions.refused"), may()));
+  await saved(may);
+  pressed(ui("permissions.refused"), may());
+  if (!may().textContent.includes(ui("roles.handing.refused")) || !team().textContent.includes("pond")) throw Error("Taking the permission back is not told, or took the colleagues along");
+  // A reset says what it takes and can be left again, so no editor is held by a question nobody sees.
+  const reset = () => click(button(ui("settings.reset"), team()));
+  await reset();
+  if (!team().contains(draftOf())) throw Error("The reset asks nothing beside its setting");
+  await click(button(ui("press.cancel"), draftOf()));
+  if (draftOf() || button(ui("settings.edit"), setting("roles.builder.instructions")).ariaDisabled === "true") throw Error("A reset that was left still holds the page");
+  await reset();
+  await click(button(ui("save"), draftOf()));
+  await until("The colleagues were not reset", () => !draftOf() && !team().textContent.includes("pond"));
+  pressed(ui("permissions.refused"), may());
 }
 
 async function cast() {

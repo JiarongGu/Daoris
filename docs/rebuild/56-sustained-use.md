@@ -236,9 +236,9 @@ are ready cannot take a role as the settings stand. The task's note says so, and
 again. A copy written but not yet read back leaves its roles on disk, so the next prepare takes none again, and the next
 successful reload tells the kept `starter` cause. If an earlier write's
 cause is still held for want of a read, the copy is told by its own record beside it. The
-copy declares the doors its roles hold, with their declarations, so a later build's change
-to those doors never reaches a role already copied; they are refused to every other role by default. Only the lead may
-`wait`. The reviewer holds only the two every role holds by build (`hand_back` and `status`, which are the OS's own calls, not a
+copy says which doors each role has and leaves what a door is to whoever serves it, so a later build's description
+reaches a role copied before. The same doors can be given to a role the person made, and are refused to it until then
+([224](224-handing-work-on-from-settings.md)). Only the lead may `wait`. The reviewer holds only the two every role holds by build (`hand_back` and `status`, which are the OS's own calls, not a
 template: [`BuiltIn.json`](../../src/Daoris.Configuration/BuiltIn.json):3-15). No door holds the reviewer from committing:
 that is its instructions alone. The code is
 [`Starters.cs`](../../src/Daoris.Configuration/Starters.cs), taken in

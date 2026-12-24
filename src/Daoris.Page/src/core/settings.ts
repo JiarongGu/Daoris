@@ -19,15 +19,21 @@ const plain = (scope: string) => scope.replace(/\.grants$/, "");
 export const sourceText = (view: SettingsView) => view.hash ? view.text : '{\n  "version": 1\n}';
 const base = (view: SettingsView) => ({ replaces: view.hash, revision: view.revision, source: sourceText(view) });
 
+// Whom a role gives work to is saved with whether it may. For a role no file holds yet that goes by what every role starts from.
+const beside = ({ path, kind }: Pick<Draft, "path" | "kind">) => kind === "handing" ? [...path!.slice(0, -1), "doors", "split"] : kind === "role" ? ["defaults", "doors", "split"] : undefined;
+/// Whether a draft stands on this row: one it changes, or one that what it holds was suggested by.
+const holds = (draft: Pick<Draft, "path" | "kind">, row: Pick<ResolvedSetting, "path">) =>
+  [draft.path!, beside(draft)].some(own => own?.every((key, i) => row.path?.[i] === key));
+
 /// What a person has in front of them for one setting: its rows, and for an action its declaration and the rules that decide it. A save
 /// stands on this alone, so a change elsewhere in the same file neither refuses it nor is lost. Every reading tells who is usual at every place, so that is
 /// read alike from whichever scope is open.
-export function reading(view: SettingsView, { path, scope, workspace }: Pick<Draft, "path" | "scope" | "workspace">) {
+export function reading(view: SettingsView, { path, scope, workspace, kind }: Pick<Draft, "path" | "scope" | "workspace" | "kind">) {
   if (!path) return JSON.stringify([view.hash, view.excluded]);
   if (path[0] === "regulars" && scope) return JSON.stringify(regularAt(view, groundIn(scope, workspace), path[1]) ?? null);
   const action = path.length > 2 && path.at(-2) === "doors" ? path.at(-1) : undefined;
   return JSON.stringify([
-    view.settings.filter(row => path.every((key, i) => row.path?.[i] === key) || action !== undefined && row.key === "doors." + action),
+    view.settings.filter(row => holds({ path, kind }, row) || action !== undefined && row.key === "doors." + action),
     view.permissions?.doors.filter(door => door.name === action),
   ]);
 }
@@ -54,7 +60,7 @@ export function isJson(text: string) {
 export function draftState({ store, view }: Editing, blocked?: string) {
   const { actions, editor } = store, draft = actions.draft("settings"), saving = !!editor.pending(draft.key);
   const changed = !saving && reading(view, draft) !== draft.seen;
-  const rows = changed && draft.path ? settingsRows(view).filter(i => draft.path!.every((key, at) => i.row.path?.[at] === key)) : [];
+  const rows = changed && draft.path ? settingsRows(view).filter(i => holds(draft, i.row)) : [];
   const now = !changed ? undefined : !draft.path ? view.hash ? view.text : ui("settings.missing")
     : draft.path[0] === "regulars" ? usually(regularAt(view, groundIn(draft.scope!, draft.workspace), draft.path[1]))
     : rows.map(i => (rows.length > 1 ? i.title + " · " : "") + i.current.value).join("\n") || ui("settings.none");

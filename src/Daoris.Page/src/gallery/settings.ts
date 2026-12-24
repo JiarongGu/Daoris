@@ -23,8 +23,8 @@ const home = (): Json => ({
       Grove: [{ name: "day", env: env("GROVE_HOME", "one") }, { name: "night", env: env("GROVE_HOME", "two") },
         { name: "extra", site: "hill:1", env: {}, enabled: false }],
     },
-    doors: { publish: { kind: "act.*", is: "tool" }, run: { kind: "act.own.run@1", is: "own" }, split: { kind: "act.split@1", is: "tool" } },
-    defaults: { instructions: "autumn", askSeconds: 120, doors: { split: false } },
+    doors: { publish: { kind: "act.*", is: "tool" }, run: { kind: "act.own.run@1", is: "own" } },
+    defaults: { instructions: "autumn", askSeconds: 120 },
     roles: {
       lead: { cast: { provider: "Grove", model: "Autumn", effort: "high" }, doors: { split: "allow" }, description: "Plans the season and shares out the work.",
         delegates: [{ role: "builder" }, { role: "reviewer", workspace: "garden" }],
@@ -45,8 +45,8 @@ const builtIn: Json = { harness: "full", instructions: "", onLimit: ["account", 
   compaction: { threshold: undefined, retain: undefined, cast: undefined },
   cast: { next: [], provider: undefined, model: undefined, effort: undefined, account: undefined },
   askSeconds: 300, reviseOnce: false,
-  setup: { personal: ["instructions", "skills", "plugins", "mcp", "settings"], project: ["instructions", "skills"] }, doors: { hand_back: "allow", status: "allow" } };
-const builtInDoors: Json = { hand_back: { kind: "act.hand_back@1", is: "tool" }, status: { kind: "act.status@1", is: "tool" } };
+  setup: { personal: ["instructions", "skills", "plugins", "mcp", "settings"], project: ["instructions", "skills"] }, doors: { hand_back: "allow", status: "allow", split: false } };
+const builtInDoors: Json = { hand_back: { kind: "act.hand_back@1", is: "tool" }, status: { kind: "act.status@1", is: "tool" }, split: { kind: "act.split@1", is: "tool" } };
 const general: Record<string, [unknown, string[]]> = { language: ["system", ["system", "en", "zh-Hans"]], theme: ["system", ["system", "light", "dark"]],
   layout: ["reading", ["reading", "wide"]], notifications: [true, ["true", "false"]] };
 
@@ -164,13 +164,18 @@ export function settings(state: string) {
   function write({ scope, replaces, revision: judged, path, text, kind, reset }: Json): PressReply {
     if (judged !== revision()) return { retryable: false, refusal: { words: { key: "permissions.changed" } } };
     if (replaces !== hash(scope)) return { retryable: false, refusal: { words: { key: "views.denied" }, text: `the file's hash now is ${hash(scope)}` } };
-    let value = reset ? undefined : JSON.parse(text);
+    let value = reset && kind !== "handing" ? undefined : JSON.parse(text);
     if (kind === "cast") value = { ...value.cast, next: value.next };
     if (kind === "role") value = { ...value, cast: { ...value.cast.cast, next: value.cast.next } };
     const file = files[scope] ??= { version: 1 };
     if (!path) files[scope] = value;
     else {
       const parent = path.slice(0, -1).reduce((node: Json, key: string) => node[key] ??= {}, file);
+      if (kind === "handing") {
+        if (value.split === null) delete parent.doors?.split;
+        else if (value.split !== undefined) (parent.doors ??= {}).split = value.split;
+        value = value.delegates;
+      }
       if (reset) delete parent[path.at(-1)]; else parent[path.at(-1)] = value;
     }
     writes[scope] = (writes[scope] ?? 1) + 1;

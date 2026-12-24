@@ -28,7 +28,7 @@ public sealed record RolePreview(Cast Cast, IReadOnlyDictionary<string, SettingV
                 d.Key, d.Value.Description ?? "", d.Value.Input?.GetRawText() ?? "{}",
                 Words.Status(given.Effective!.GetValueOrDefault(d.Key, Cell.Refused))))));
         var rules = given.Doors.Select(d => new RoleRule(d.Value.Kind, Words.Status(d.Value.Cell), Source(d.Key, true)));
-        return new(given.Cast, given.Settings(), given.Doors.Keys, given.Asking!, given.AskSeconds,
+        return new(given.Cast, given.Settings(), given.Doors.Where(d => d.Value.Cell != Cell.Refused).Select(d => d.Key), given.Asking!, given.AskSeconds,
             Words.Status(given.Harness), given.Pinned, given.OnLimit.Select(Words.Status),
             given.Next, given.Queues.Keys, given.Compaction, Guidance(given), plugins, rules);
     }

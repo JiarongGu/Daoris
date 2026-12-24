@@ -36,28 +36,29 @@ export function Unsaved(saving: Saving) {
 }
 
 /// The one open draft, inside the setting it changes. `save` is for a draft whose save goes on to something, and says so on its button.
-export function Editor({ store, view, blocked, save, children }: Editing & { blocked?: string; save?: { label: string; run: () => void }; children: ReactNode }) {
+/// `removing` adds what else a reset takes along.
+export function Editor({ store, view, blocked, save, removing, children }: Editing & { blocked?: string; save?: { label: string; run: () => void }; removing?: string; children: ReactNode }) {
   const { editor } = store, { draft, saving, now, reason } = draftState({ store, view }, blocked);
   return <SettingsDraft data-row="draft" busy={saving} blocked={reason} dirty={editor.dirty() && !draft.reset}
     onSave={save?.run ?? (() => void editor.save())} onDiscard={editor.discard}
     conflict={now === undefined ? undefined : { title: ui("settings.conflict"), now, onKeep: view.repairAtSource ? undefined : editor.keep }}
     labels={{ save: save?.label ?? ui("save"), saving: ui("settings.saving"), discard: ui(draft.reset ? "press.cancel" : "discard"), keep: ui("settings.keep"), now: ui("settings.now") }}>
-    {draft.reset ? <Text>{ui("settings.remove", { file: view.selected.file })}</Text> : children}
+    {draft.reset ? <Text>{ui("settings.remove", { file: view.selected.file })} {removing}</Text> : children}
   </SettingsDraft>;
 }
 
-const weight: Record<string, "success" | "warning" | "danger" | undefined> = { allow: "success", ask: "warning", false: "danger" };
+export const weight: Record<string, "success" | "warning" | "danger" | undefined> = { allow: "success", ask: "warning", false: "danger" };
 
-/// One setting where it is read. A choice applies at the press. Anything longer opens beside its own value.
-export function SettingRow({ store, view, item, raw, label = item.title, note, children }: Editing & {
-  item: SettingItem; raw?: boolean; label?: string; note?: string; children?: ReactNode;
+/// One setting where it is read. A choice applies at the press. Anything longer opens beside its own value. `form` edits it together with what belongs to it.
+export function SettingRow({ store, view, item, raw, label = item.title, note, form, children }: Editing & {
+  item: SettingItem; raw?: boolean; label?: string; note?: ReactNode; form?: { draft: Draft; reset: Draft; removing?: string; blocked?: string; body: ReactNode }; children?: ReactNode;
 }) {
   const { editor, actions } = store, { row, leaf, choices, current, contributions, target } = item;
-  const draft = actions.draft("settings"), opened = draft.scope === view.selected.id && draft.key === row.key;
+  const draft = actions.draft("settings"), opened = draft.scope === view.selected.id && draft.key === row.key && (draft.kind === "handing") === !!form;
   const lock = lockOf({ store, view }), held = heldBy({ store, view });
   const sent = editor.pending(row.key), chosen = sent && !sent.reset ? String(JSON.parse(sent.text)) : row.effective.value;
   const toggles = choices?.length === 2 && choices.every(c => c === "true" || c === "false");
-  const reset = () => choices ? void editor.choose(row) : editor.begin({ ...change(view, row), reset: true });
+  const reset = () => choices ? void editor.choose(row) : editor.begin(form?.reset ?? { ...change(view, row), reset: true });
   return <SettingsRow title={label} data-command={target} locked={choices && lock} from={!raw && item.group !== "general" && current.from}
     note={raw ? <Text mono size="xs" tone="faint">{row.key} · {current.origin}</Text> : note}
     state={<Saved store={store} view={view} setting={row.key} />}
@@ -69,10 +70,10 @@ export function SettingRow({ store, view, item, raw, label = item.title, note, c
         : choices ? <SettingsChoice label={label} value={chosen} locked={lock} onChange={value => void editor.choose(row, choiceJson(value))}
           options={choices.map(value => ({ value, label: valueLabel(leaf, value), tone: leaf.includes("doors.") ? weight[value] : undefined }))} />
         : !opened && <Button size="sm" disabledReason={held} aria-label={ui("settings.edit") + " " + label}
-          onClick={() => editor.begin({ ...change(view, row, row.json == null ? undefined : plainJson(row.json)) })}>{ui("settings.edit")}</Button>}
+          onClick={() => editor.begin(form?.draft ?? change(view, row, row.json == null ? undefined : plainJson(row.json)))}>{ui("settings.edit")}</Button>}
     </>}>
-    {opened ? <Editor store={store} view={view} blocked={unfinished(leaf, draft.text)}>
-      <Value view={view} leaf={leaf} title={label} text={draft.text} edit={text => editor.edit({ text })} />
+    {opened ? form ? <Editor store={store} view={view} blocked={form.blocked} removing={form.removing}>{form.body}</Editor> : <Editor store={store} view={view} blocked={unfinished(leaf, draft.text)}>
+      <Value store={store} view={view} leaf={leaf} title={label} text={draft.text} edit={text => editor.edit({ text })} />
     </Editor> : (!choices || !row.path) && <SettingsValue lines={raw ? undefined : 3}>{current.value}</SettingsValue>}
     <Unsaved store={store} view={view} setting={row.key} />
     {children}

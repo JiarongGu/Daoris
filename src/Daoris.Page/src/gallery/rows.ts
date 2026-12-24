@@ -5,6 +5,7 @@ import { sessionEdits } from "../core/press.ts";
 import { filed, parseMarkdown, toWord } from "@daoris/documents";
 import { draftOf, lastLine } from "../core/branches.ts";
 import { linesOf } from "../core/navigation.ts";
+import { handingDraft, withDelegates } from "../core/delegating.ts";
 import { castDraft, change, companionDraft } from "../core/settings.ts";
 import { formOf } from "../core/tasks.ts";
 import { openAccounts } from "./accounts.ts";
@@ -99,7 +100,7 @@ export async function openFixture(id: string, frame: (paint: () => void) => void
 async function openSettings({ actions, editor, read }: Store, panel: string) {
   if (panel === "conflict") actions.edit("settingsSearch", { scope: "workspaces/garden" });
   await (["accounts", "sign-in", "account"].includes(panel) ? editor.visit("accounts") : panel === "project" ? editor.visit("roles", { scope: "workspaces/garden" }) : panel === "all" ? editor.visit(panel, { key: "roles.builder" })
-    : panel === "conflict" ? editor.visit("roles", { key: "*" }) : panel.startsWith("role") || panel === "models" ? editor.visit("roles", { key: "builder" })
+    : panel === "conflict" ? editor.visit("roles", { key: "*" }) : panel.startsWith("role") || panel === "models" || panel === "handing" ? editor.visit("roles", { key: "builder" })
     : panel.startsWith("companion") || panel === "posts" ? editor.visit("companions", { key: "wren" })
     : panel === "permissions" ? editor.visit(panel, { role: "builder" })
     : panel === "extensions" ? editor.visit(panel, { key: "plugin/tidy" })
@@ -112,6 +113,11 @@ async function openSettings({ actions, editor, read }: Store, panel: string) {
     editor.begin(change(view, list, JSON.stringify([...items, begun(provider, items)])), "Meadow/" + items.length);
   }
   if (panel === "role") editor.begin(castDraft(view, view.casts.find(c => c.role === "builder")!));
+  if (panel === "handing") {
+    const draft = handingDraft(view, "builder");
+    editor.begin(draft);
+    editor.edit({ text: withDelegates(view, "builder", draft.text, [{ role: "reviewer", workspace: "field" }]) });
+  }
   if (panel === "models") {
     const item = view.casts.find(c => c.role === "builder")!;
     editor.begin(castDraft(view, item));

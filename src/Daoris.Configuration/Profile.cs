@@ -141,8 +141,8 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
 
     /// <summary>A role's profile at a place: machine, workspace, repository or room, each scope's file then its grants; within each, the defaults
     /// then the role's block; later wins by key. A variable's `false` in `env` removes it and a later text restores it; a door's `false` stays,
-    /// refused; a queue's `false` leaves it unserved. Before all, the full harness, the built-in doors, every declared door `"allow"`, no queue served and nothing in
-    /// `env`. Only ordinary declarations can replace a wider door. Independent outside constraints survive even grants.
+    /// refused; a queue's `false` leaves it unserved. Before all, the full harness, the built-in doors, every door a file declares `"allow"`, the starters' doors
+    /// that none declares refused (<see cref="Starters.Doors"/>), no queue served and nothing in `env`. Only ordinary declarations can replace a wider door. Independent outside constraints survive even grants.
     /// A queue's declaration says the one kind every file gives it (`SettingsFile.Clash`). A
     /// cell of a door, or a queue served, that no file here declares is not in the profile.
     /// A variable's names are told apart as <paramref name="variables"/> says, the system's rule: where it takes two names for one variable, a
@@ -189,6 +189,9 @@ public sealed record Profile(Harness Harness, ImmutableSortedDictionary<string, 
             }
             foreach (var (name, kind) in file.Queues) (queued[name], origins[$"declared.queues.{name}"]) = (kind, new(file.Name, $"queues.{name}"));
         }
+        // Refused and not left out, so a door taken away is refused to a program that still has it.
+        foreach (var (name, door) in Starters.Doors)
+            if (declared.TryAdd(name, door)) cells[name] = Cell.Refused;
         foreach (var (file, at, block) in chain.SelectMany(f => Blocks(f, role)))
         {
             void Set(string key, bool remove = false)

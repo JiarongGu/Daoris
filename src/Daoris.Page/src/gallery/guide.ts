@@ -165,6 +165,7 @@ const told: Group[] = [
     state("settings-posts", "一位伙伴在哪些项目任职", "Where a companion works"),
     state("settings-roles", "角色", "Roles"),
     state("settings-role", "一个角色由谁担任", "Who takes a role"),
+    state("settings-handing", "角色可以把任务交给谁", "Whom a role gives work to"),
     state("settings-models", "从几百个模型里选", "Choosing among hundreds of models"),
     state("settings-project", "一个项目的常用伙伴和角色", "A project's companions and roles"),
     state("settings-permissions", "权限", "Permissions"),

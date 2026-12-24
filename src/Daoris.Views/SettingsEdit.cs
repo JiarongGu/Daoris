@@ -26,10 +26,26 @@ public static class SettingsEdit
             if (!node.ContainsKey(key)) node[key] = new JsonObject();
             node = node[key] as JsonObject ?? throw new JsonException();
         }
-        if (press.Value("reset") is { ValueKind: JsonValueKind.True }) node.Remove(keys[^1]);
+        var reset = press.Value("reset") is { ValueKind: JsonValueKind.True };
+        var handing = press.Field("kind") == "handing";
+        var value = reset && !handing ? null : JsonNode.Parse(text ?? throw new JsonException(), documentOptions: strict);
+        // Whom a role hands work to, and whether it may, are two keys of its block. Without a word on the second its file goes on as it was, and null takes
+        // out what the file says of it.
+        if (handing)
+        {
+            if (value is not JsonObject both || both["delegates"] is not JsonArray team) throw new JsonException();
+            if (both.TryGetPropertyValue("split", out var may))
+            {
+                if (!node.ContainsKey("doors")) node["doors"] = new JsonObject();
+                var doors = node["doors"] as JsonObject ?? throw new JsonException();
+                if (may is null) doors.Remove("split");
+                else doors["split"] = may.DeepClone();
+            }
+            value = team.DeepClone();
+        }
+        if (reset) node.Remove(keys[^1]);
         else
         {
-            var value = JsonNode.Parse(text ?? throw new JsonException(), documentOptions: strict);
             if (press.Field("kind") == "declaration" && value is JsonObject door &&
                 door["input"] is JsonValue schema && schema.TryGetValue<string>(out var input))
                 door["input"] = JsonNode.Parse(input, documentOptions: strict);

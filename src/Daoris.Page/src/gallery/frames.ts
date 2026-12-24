@@ -36,7 +36,7 @@ export const requests: Record<string, string> = {
 export const kits = ["kit-controls", "kit-fields", "kit-floating", "kit-lists", "kit-states", "kit-charts", "kit-models"];
 export const states = [...chapters, ...kits, ...homes, ...Object.keys(requests), "conversation", "handed-out", "asked", "asked-there", "companion", "along", "keep", "relay", "relay-waiting", ...switches, ...returning, "circle", "learned", "regulars", "direction", "direction-accounts", "direction-unreported",
   "navigation", "search", "settings", "settings-back", "settings-empty", "settings-conflict", "settings-rejected",
-  "settings-accounts", "settings-account", "settings-sign-in", "settings-companions", "settings-companion", "settings-posts", "settings-roles", "settings-role", "settings-models", "settings-project", "settings-all", "account-menu",
+  "settings-accounts", "settings-account", "settings-sign-in", "settings-companions", "settings-companion", "settings-posts", "settings-roles", "settings-role", "settings-handing", "settings-models", "settings-project", "settings-all", "account-menu",
   "settings-permissions", "settings-grants", "settings-history", "settings-extensions",
   "session", "context", "reading", "find", "turns", "stream", "queued", "refused", "exit", "stopped",
   "inspect-file", "inspect-changes", "inspect-terminal", "inspect-plan", "inspect-artifacts", "inspect-materials", "inspect-preview", "inspect-changed",

@@ -2,6 +2,7 @@ import type { Cast, RoleCast, Row, SettingsView } from "../gen/views.ts";
 import { agentName, agents } from "./branches.ts";
 import { definite, type Draft } from "./press.ts";
 import { edit } from "./pressing.ts";
+import { splitWith, type Split } from "./delegating.ts";
 import { change, reading, type Delegate } from "./settings.ts";
 import type { Screen, Store } from "./store.ts";
 import { canRun } from "./team.ts";
@@ -13,7 +14,7 @@ type Rows = Screen["rows"];
 export const desk = "assist/role";
 
 /// A role as one save writes it: what its file holds, with who plays it as the editor of a cast has it.
-export type RoleBlock = { description: string; instructions: string; delegates?: Delegate[]; doors?: Record<string, string>; cast: RoleCast };
+export type RoleBlock = { description: string; instructions: string; delegates?: Delegate[]; doors?: { split: Split }; cast: RoleCast };
 /// What an agent proposed. `dropped` names what it asked for that is not here, so nothing is left out in silence.
 export type Proposal = { name: string; block: RoleBlock; why: string; dropped: string[] };
 
@@ -95,22 +96,24 @@ export function objectIn(answer: string): Said | undefined {
 
 const same = (a: Cast, b: Cast) => a.provider === b.provider && a.model === b.model;
 
-/// Colleagues a role hands work to, with the action that hands it on, which reaches nobody while it is refused. The page names both before they are saved.
+/// Colleagues a role hands work to, with the action that hands it on, by the rule of the role's own card. The page tells of both before they are saved.
 export function withTeam(view: SettingsView, block: RoleBlock, roles: readonly string[]): RoleBlock {
-  const cell = view.settings.find(({ key }) => key === "defaults.doors.split")?.effective.value, declared = view.settings.some(({ key }) => key === "doors.split");
-  return { ...block, delegates: roles.length ? roles.map(role => ({ role })) : undefined, doors: roles.length && declared && cell !== "allow" ? { split: "allow" } : undefined };
+  const split = splitWith(view, undefined, roles, block.doors?.split);
+  return { ...block, delegates: roles.length ? roles.map(role => ({ role })) : undefined, doors: split === undefined ? undefined : { split } };
 }
 
 /// Reads an answer as a role for this place. Colleagues and agents that are not here are left out and named. Without a choice of its own the role runs on
-/// what every role starts from, or on the agent that drafted it.
-export function proposalOf(rows: Rows, view: SettingsView, answer?: string, drafter?: Cast): Proposal | undefined {
+/// what every role starts from, or on the agent that drafted it. An agent has no say in what is allowed, so a refusal or a question the person chose holds in the
+/// next draft too.
+export function proposalOf(rows: Rows, view: SettingsView, answer?: string, drafter?: Cast, assist?: Assist): Proposal | undefined {
   const value = answer === undefined ? undefined : objectIn(answer);
   if (!value) return;
   const words = (key: string) => typeof value[key] === "string" ? value[key].trim() : "", name = value.name.trim().replace(/\s+/g, " ");
   const roles = view.casts.flatMap(({ role }) => role ?? []), wanted = [...new Set((Array.isArray(value.delegates) ? value.delegates : []).map(each => String(each?.role ?? each).trim()).filter(Boolean))];
   const agent = agents(rows).find(({ key, ready }) => ready && key === words("agent")), base = view.casts.find(({ role }) => !role);
   const cast: Cast = agent ? { provider: agent.provider, model: agent.model } : base?.cast.provider ? base.cast : { provider: drafter?.provider, model: drafter?.model };
-  const block = { description: words("description"), instructions: words("instructions"), cast: { cast, next: base?.next.filter(next => !same(next, cast)) ?? [] } };
+  const split = assist?.asked?.split;
+  const block = { description: words("description"), instructions: words("instructions"), doors: split === undefined ? undefined : { split }, cast: { cast, next: base?.next.filter(next => !same(next, cast)) ?? [] } };
   return { name, block: withTeam(view, block, wanted.filter(role => roles.includes(role))), why: words("why"),
     dropped: [...wanted.filter(role => !roles.includes(role)), ...words("agent") && !agent ? [words("agent")] : []] };
 }
@@ -123,10 +126,10 @@ const at = (name: string) => ({ path: ["roles", name], key: "roles." + name });
 
 /// The one draft Settings keeps, on a role no file holds yet. Saving, conflicts and leaving it unfinished are those of every other setting.
 export function roleDraft(view: SettingsView, name: string, block: RoleBlock): Draft {
-  return { ...change(view, { ...at(name), effective: { file: "", path: "" }, modified: false }, JSON.stringify(block)), kind: "role" };
+  return { ...change(view, { ...at(name), effective: { file: "", path: "" }, modified: false }, JSON.stringify(block)), kind: "role", seen: reading(view, { ...at(name), kind: "role" }) };
 }
 
-export const rename = ({ editor }: Store, view: SettingsView, name: string) => editor.edit({ ...at(name), seen: reading(view, at(name)) });
+export const rename = ({ editor }: Store, view: SettingsView, name: string) => editor.edit({ ...at(name), seen: reading(view, { ...at(name), kind: "role" }) });
 
 /// Whether the open editor is the one of a drafted role, on the screen it was opened on.
 export function openRole({ actions, editor }: Store, view: SettingsView) {
@@ -152,10 +155,11 @@ export const newer = ({ assist, answer }: ReturnType<typeof standing>) => answer
 export function revise(store: Store, view: SettingsView, proposal?: Proposal) {
   const { actions } = store, { row, assist, answer } = standing(store), { text } = actions.draft(desk), open = openRole(store, view);
   if (!row || !assist || !text.trim()) return;
-  const now = open ? worded(open.path![1]!, JSON.parse(open.text) as RoleBlock) : proposal && worded(proposal.name, proposal.block);
+  const [name, block] = open ? [open.path![1]!, JSON.parse(open.text) as RoleBlock] : [proposal?.name, proposal?.block];
+  const now = name !== undefined && block ? worded(name, block) : undefined, split = block?.doors?.split;
   return actions.run(row.id, row.version, "send", { text: [text.trim(), now && ui("assist.role.now") + "\n" + now, ui("assist.role.again")].filter(Boolean).join("\n\n") }, reply => {
     if (reply.refusal || reply.unsent) return;
-    actions.edit(desk, { assist: { ...assist, taken: answer ?? assist.taken, asked: { version: row.version, text: now ?? "" } }, ...actions.draft(desk).text === text && { text: "" } });
+    actions.edit(desk, { assist: { ...assist, taken: answer ?? assist.taken, asked: { version: row.version, text: now ?? "", split: split === "ask" || split === false ? split : undefined } }, ...actions.draft(desk).text === text && { text: "" } });
   }, "independent", { box: desk });
 }
 

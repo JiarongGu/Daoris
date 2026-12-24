@@ -86,7 +86,7 @@ export type Draft = {
   /** The editor is open wide for writing at length. */
   roomy?: boolean;
   /** The conversation an agent drafts this in from the person's wish: the answer they took up last, and what they asked to have changed since. */
-  assist?: { session: string; wish: string; taken?: string; asked?: { version: number; text: string } };
+  assist?: { session: string; wish: string; taken?: string; asked?: { version: number; text: string; split?: "ask" | false } };
   /** What a folder chosen for a new plugin holds. */
   packages?: PluginPackage[];
   /** What the person wrote here and put away, the last at the end: a form waits here until its act is asked for again. */
