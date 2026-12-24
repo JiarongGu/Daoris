@@ -43,7 +43,7 @@ const askOf = (one: Pick<Met, "session">) => formOf(one) + "/draft";
 /// Keeps somebody as a companion under the name and the habits in the form, and says why where that could not be saved. Their id is settled before the first
 /// try, so pressing again after an answer that never came makes nobody a second time.
 export async function keep(store: Store, one: Met): Promise<{ companion: string; refusal?: string }> {
-  const { actions } = store, key = formOf(one), { title = "", text, companion = crypto.randomUUID().slice(0, 8) } = actions.draft(key);
+  const { actions } = store, key = formOf(one), { title = "", text, companion = crypto.randomUUID() } = actions.draft(key);
   actions.edit(key, { companion });
   const refusal = await store.editor.befriend({ id: companion, name: title.trim(), instructions: text.trim(), met: one.session });
   if (refusal) return { companion, refusal };

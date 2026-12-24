@@ -101,7 +101,7 @@ test("the way back stays through a closed window and while others join, and goes
   assert.deepEqual([draft().text, draft().met], ["", undefined]);
 });
 
-test("an agent that was only a role is kept by one entry of the person's own, wherever Settings stands, and is then the one to go on with", async () => {
+test("an agent that was only a role is kept by one entry of the person's own, wherever Settings stands, and is then the one to go on with", async t => {
   let lost = true;
   const window = await desktop({ over: { write: press => { if (!lost) return; lost = false; window.home.write(press.payload as object); throw Error("the window lost its host"); } } }), { store } = window;
   await store.editor.inspect("workspaces/garden");
@@ -112,6 +112,8 @@ test("an agent that was only a role is kept by one entry of the person's own, wh
   assert.equal(kept, "session/80");
   store.actions.edit(along.formOf(one!), { title: " Fern ", text: "Puts the date first." });
   // The answer to the first save is lost. It was saved, and nobody is made a second time.
+  // A numeric prefix must not give the new companion an array index and move them ahead of everyone already there.
+  t.mock.method(crypto, "randomUUID", () => "12345678-9abc-4def-8123-123456789abc", { times: 1 });
   const { companion, refusal } = await along.keep(store, one!);
   assert.equal(refusal, undefined);
   const [write, ...again] = window.sent("write");

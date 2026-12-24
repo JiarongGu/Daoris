@@ -85,7 +85,7 @@ export function Companions({ store, view, query, visit }: Part) {
   const add = () => {
     if (!name.trim() || held) return;
     // The name can change. What they learn is kept by this.
-    const id = crypto.randomUUID().slice(0, 8);
+    const id = crypto.randomUUID();
     rename("");
     editor.begin(companionDraft(view, { id, name: name.trim(), instructions: "" }), id);
   };
