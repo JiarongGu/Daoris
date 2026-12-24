@@ -456,7 +456,8 @@ public sealed class HelperTests
         Assert.Equal(original.Env, start.Env);
         Assert.Equal(original.Doors.Keys, start.Doors.Keys);
         Assert.Equal(Entry.Instructions, Assert.Single(start.Window).Kind);
-        Assert.Equal("Follow the plan.", start.Window.Single().Text);
+        Assert.Equal(original.Window[0].Text, start.Window.Single().Text);
+        Assert.StartsWith("Follow the plan.", original.Window[0].Text);
         Assert.Equal("review", Assert.Single(child.Turns).Input.Text);
         child.Current.Report(new Report.ActProposed(new(1, 1, "write"), ActClass.Write, null, "edit") { NeedsDecision = true });
         var denied = (await rig.Until(Rig.Written(ActOutcome, helper)))[^1];
@@ -770,7 +771,7 @@ public sealed class HelperTests
         if (first is not null) await rig.Answer(await rig.Asked(first.Message.Seq), "once");
         Assert.Equal(CarriedOut, (await resume).Reply?.Message.Kind);
         await rig.Ran(helper, 1);
-        Assert.Equal("Follow the plan.", Assert.Single(Assert.Single(child.Starts).Window).Text);
+        Assert.StartsWith("Follow the plan.", Assert.Single(Assert.Single(child.Starts).Window).Text);
         Assert.Equal("review", Assert.Single(child.Turns).Input.Text);
         child.Current.End("yielded");
         await rig.Ran(helper, 2);

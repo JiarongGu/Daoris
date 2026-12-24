@@ -311,7 +311,7 @@ sealed class Rig : IAsyncDisposable
             ["cast"] = new JsonObject { ["provider"] = Provider },
             ["doors"] = new JsonObject(doors.Select(d => KeyValuePair.Create($"{d.Class}", d.Cell == "false" ? JsonValue.Create(false) : (JsonNode?)JsonValue.Create(d.Cell))))
             {
-                ["status"] = false, [Session.Ask] = false, [Session.HelperStart] = false,
+                ["status"] = false, ["reassign"] = false, [Session.Ask] = false, [Session.HelperStart] = false,
             },
         },
     }.ToJsonString();

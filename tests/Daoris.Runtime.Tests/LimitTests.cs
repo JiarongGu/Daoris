@@ -401,7 +401,7 @@ public sealed class LimitTests
         Assert.Equal(("day", "spare", "account"), (move["from"]!["account"]!.ToString(), move["to"]!["account"]!.ToString(), move["why"]!.ToString()));
         var start = driver.Starts.Last();
         Assert.Null(start.Mark);
-        Assert.Equal(["Use the plan.", "build", "progress"], start.Window.Select(e => e.Text));
+        Assert.Equal(["Use the plan." + Profile.Unfinished(Profile.BuiltInDoors), "build", "progress"], start.Window.Select(e => e.Text));
         Assert.Equal(("spare", "/spare", Entry.Continue), (start.Cast.Account, start.Env["WORK_HOME"], driver.Turns.Last().Input.Kind));
         var prepare = record.Last(m => m.Message.Kind == ConfigurationService.Prepare);
         Assert.Equal(Value.List("day"), prepare.Message.Attrs["except"]);

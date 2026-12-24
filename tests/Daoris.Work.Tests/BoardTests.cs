@@ -2211,7 +2211,8 @@ public sealed partial class BoardTests : IAsyncLifetime
         // The session opens where it was asked to, its workspace and room included.
         await runtime.SendAdmittedAsync(new SessionFact.Requested(session, (m.Attrs["role"] as Value.Text)!.V,
             new((m.Attrs["workspace"] as Value.Text)?.V, Room: (m.Attrs["room"] as Value.Text)?.V), $"/agent-home/copies/{lease}",
-            m.Body, null) { Lease = lease, ReadOnly = reader, Avoid = avoid, Task = reader ? null : m.Subject }.ToMessage());
+            m.Body, null) { Lease = lease, ReadOnly = reader, Avoid = avoid, Task = reader ? null : m.Subject,
+                Companion = (m.Attrs["companion"] as Value.Text)?.V }.ToMessage());
         await Answer(runtime, start, new(Started, session) { Attrs = Attrs.None.With("session", session) });
         return m.Body;
     }

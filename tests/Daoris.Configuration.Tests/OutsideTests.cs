@@ -352,6 +352,7 @@ public sealed class OutsideTests
     [InlineData("""{"outsideRules":["missing.json"]}""", "missing.json")]
     // A checkout brings actions of its own. Who has one of the starters' is for the person's settings to say.
     [InlineData("""{"doors":{"split":{"kind":"act.split@1","is":"tool"}}}""", "doors.split")]
+    [InlineData("""{"doors":{"reassign":{"kind":"act.reassign@1","is":"tool"}}}""", "doors.reassign")]
     [InlineData("""{"doors":{"record":{"kind":"act.record@1","is":"tool"}}}""", "doors.record")]
     public async Task Reject_a_bad_extension_with_its_reason_before_preparing_a_session(string declaration, string why)
     {

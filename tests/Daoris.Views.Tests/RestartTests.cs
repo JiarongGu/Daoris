@@ -46,7 +46,8 @@ public sealed class RestartTests
         var choice = Given.FromBody(prepared.Message.Body);
         Assert.NotEmpty(choice.Queues);
         var profile = Profile.Resolve([SettingsFile.Read(Host.Wiring.Core, settings, Scope.Machine)], new(), "builder", choice.Cast, automatic: true);
-        var effective = profile with { Queues = profile.Queues.Clear() };
+        // A helper goes by what its parent was told, where the person talks with it directly.
+        var effective = profile with { Queues = profile.Queues.Clear(), Instructions = profile.Instructions + Profile.Unfinished(profile.Doors) };
         var rows = views.Open(new($"session/{child}")).Rows;
         Assert.All(rows.Where(r => r.Kind == "session"), r => Assert.Equal((new Place("w"), folder), (r.Evidence.Request!.Place, r.Folder)));
         Assert.All(driver.Starts, start => Assert.Equal(rows.Single(r => r.Evidence.Request?.Session == start.Session).Folder, start.Folder));

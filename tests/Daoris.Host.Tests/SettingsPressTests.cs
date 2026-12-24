@@ -144,8 +144,8 @@ public sealed class SettingsPressTests : HostFixture
         async Task<JsonElement> Preview(string role) =>
             JsonSerializer.SerializeToElement((await Press(window, "home", "preview", new { role })).Preview, Views.Messages.Json);
         var wire = await Preview("preview");
-        Assert.Equal(["ask", "edit", "hand_back", "helper.start", "read_source", "resume", "send", "status"], wire.GetProperty("doors").EnumerateArray().Select(d => d.GetString()));
-        Assert.Equal(["send"], wire.GetProperty("asking").EnumerateArray().Select(d => d.GetString()));
+        Assert.Equal(["ask", "edit", "hand_back", "helper.start", "read_source", "reassign", "resume", "send", "status"], wire.GetProperty("doors").EnumerateArray().Select(d => d.GetString()));
+        Assert.Equal(["reassign", "send"], wire.GetProperty("asking").EnumerateArray().Select(d => d.GetString()));
         Assert.Equal(45, wire.GetProperty("askSeconds").GetInt32());
         Assert.Equal(["status.account", "status.agent", "status.wait"],
             wire.GetProperty("steps").EnumerateArray().Select(step => step.GetProperty("key").GetString()));

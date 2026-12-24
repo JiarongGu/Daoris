@@ -106,7 +106,7 @@ public sealed class ColleagueTests(ITestOutputHelper output)
             "\"cast\": { \"provider\": \"scripted\", \"next\": [{ \"provider\": \"second\", \"model\": \"small\" }] }"));
         await rig.Running();
         var start = Assert.Single(builder.Starts);
-        Assert.Equal([Session.Ask, Session.HandBack, Session.HelperStart, "status"], start.Doors.Keys);
+        Assert.Equal([Session.Ask, Session.HandBack, Session.HelperStart, "reassign", "status"], start.Doors.Keys);
         // No deadline has to be worked out, and what can be named is written where it is asked for.
         var ask = start.Doors[Session.Ask];
         Assert.Equal(["text"], ask.InputSchema.GetProperty("required").EnumerateArray().Select(v => v.GetString()));

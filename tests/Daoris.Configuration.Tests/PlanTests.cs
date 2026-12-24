@@ -27,7 +27,7 @@ public sealed class PlanTests
             return Plans.Preview(Given.Of(null, profile, "r"), profile, role, Place, Host.Wiring.Core).Asking!;
         }
 
-        Assert.Equal(["ask", "hand_back", "helper.start", "read_source", "send"], Questions("builder"));
+        Assert.Equal(["ask", "hand_back", "helper.start", "read_source", "reassign", "send"], Questions("builder"));
         Assert.Empty(Questions("limited"));
     }
 

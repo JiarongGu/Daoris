@@ -1526,7 +1526,7 @@ test("retry rejoins the same press after restart and a refused or newer draft su
 test("a refused start identifies the folder holder in either language and keeps the brief", async () => {
   const store = await snapshot("home", [row("place/home", "page")],
     async () => ({ retryable: false, refusal: { words: { key: "views.folderHeld", args: { session: "723" } } } }));
-  store.actions.edit("home", { direct: true, text: "Keep this brief" });
+  store.actions.edit("home", { direct: true, folder: "D:/Club", text: "Keep this brief" });
   await store.actions.run("home", 1, "start");
   for (const [language, location, open, apart] of [
     ["en", /Session 723/, /Open the conversation/, /No folder/],
@@ -1537,6 +1537,8 @@ test("a refused start identifies the folder holder in either language and keeps 
     assert.match(html, open);
     assert.match(html, apart);
   }
+  store.actions.edit("home", { folder: "D:/Garden" });
+  assert.doesNotMatch(await render(store, "en"), /Session 723|Open the conversation/);
   assert.equal(store.actions.draft("home").text, "Keep this brief");
 });
 

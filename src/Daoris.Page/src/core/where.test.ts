@@ -32,6 +32,14 @@ test("a folder is a project only where one is registered, however it is spelled"
   assert.deepEqual(["D:\\work", "/work", "\\\\server\\share", "work/garden", "garden", "D:"].map(isPath), [true, true, true, false, false, false]);
 });
 
+test("asking for a check once does not turn the next greeting into another task", async () => {
+  const { store } = await home();
+  store.actions.edit("home", { text: "Check the notice", role: "writer", companion: "wren", workspace: "club" });
+  await hand(store, 3, false);
+  const { direct, companion, workspace } = store.actions.draft("home");
+  assert.deepEqual([direct, companion, workspace], [true, "wren", "club"]);
+});
+
 test("each place that is chosen leaves nothing of the last one, and only a folder of its own is sent as one", async () => {
   const { store, sent } = await home(), { actions } = store;
   actions.edit("home", { text: "Plan the beds", room: "hall" });

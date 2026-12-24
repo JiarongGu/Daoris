@@ -10,7 +10,7 @@ public sealed class SettingsTests
 {
     const string Declares = """ "doors": { "d": { "kind": "act.d@1", "is": "tool" } } """;
     const string BuiltIns = "ask=act.ask@1 Tool Allow; board=act.board@1 Tool Refused; hand_back=act.hand_back@1 Tool Allow; hand_over=act.hand_over@1 Tool Refused; "
-        + "helper.start=act.helper.start@1 Tool Allow; learn=act.learn@1 Tool Refused; read_source=act.read_source@1 Tool Allow; record=act.record@1 Tool Refused; "
+        + "helper.start=act.helper.start@1 Tool Allow; learn=act.learn@1 Tool Refused; read_source=act.read_source@1 Tool Allow; reassign=act.reassign@1 Tool Ask; record=act.record@1 Tool Refused; "
         + "redirect=act.redirect@1 Tool Refused; split=act.split@1 Tool Refused; status=act.status@1 Tool Allow; stop=act.stop@1 Tool Refused; wait=act.wait@1 Tool Refused";
 
     static string Text(params string[] parts) => "{ \"version\": 1" + string.Concat(parts.Select(p => ", " + p)) + " }";

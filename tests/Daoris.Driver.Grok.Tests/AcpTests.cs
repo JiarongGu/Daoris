@@ -485,6 +485,9 @@ public sealed class AcpTests
         var acp = Ready();
         acp.Turn(1, new(1, Entry.Brief, "go"));
         Assert.Equal<Report>([new Malformed("{?")], acp.Read("{?").Publish);
+        var reload = acp.Read("""{"jsonrpc":"2.0","id":"skills-reload","result":{"result":{"reloaded":1}}}""");
+        Assert.Empty(reload.Publish);
+        Assert.Null(reload.Lost);
         Assert.Empty(acp.Read(Update(new { sessionUpdate = "agent_message_chunk", content = new { type = "text", text = "x" } }, "other")).Publish);
         var bad = Update(new { sessionUpdate = "agent_message_chunk", content = new { type = "text", text = 5 } });
         Assert.Equal<Report>([new Malformed(bad)], acp.Read(bad).Publish);
