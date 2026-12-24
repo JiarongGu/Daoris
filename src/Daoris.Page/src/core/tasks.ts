@@ -1,4 +1,4 @@
-import type { BoardPage, Row } from "../gen/views.ts";
+import type { BoardPage, Row, TaskPin } from "../gen/views.ts";
 import { begun, cited, definite, union, worded, written, type Actions, type Draft, type Operation, type Part } from "./press.ts";
 import { handed } from "./materials.ts";
 import type { Rows } from "./store.ts";
@@ -6,6 +6,11 @@ import { pressLabel, ui } from "./translate.ts";
 
 export type Destination = Pick<Draft, "repository" | "folder" | "branch">;
 export type HistoryMove = "previous" | "continue" | "refresh";
+
+// A manual land records the candidate again with the hold lifted. The change and its base can still be the same.
+export function replaced(before: TaskPin, current?: TaskPin) {
+  return before.commit !== current?.commit || before.tree !== current.tree || before.head !== current.head;
+}
 
 /// `blank` is a part as its form begins, in the place it is handed on from.
 export function taskActions(actions: Actions, records: Map<string, BoardPage>, blank: (row: Row) => Part) {

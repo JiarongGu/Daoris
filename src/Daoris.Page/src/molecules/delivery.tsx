@@ -3,7 +3,7 @@ import { RailSection } from "@daoris/ui/context";
 import { TerminalView } from "@daoris/ui/developer";
 import type { BoardCheck, BoardLanding, BoardNote, BoardResult, FixAttempt, Row, TaskPin } from "../gen/views.ts";
 import type { Store } from "../core/store.ts";
-import type { HistoryMove } from "../core/tasks.ts";
+import { replaced, type HistoryMove } from "../core/tasks.ts";
 import { say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
 import { Button, Download } from "../atoms/button.tsx";
@@ -148,7 +148,7 @@ export function History({ row, link, store }: Props) {
           <Box layout="toolbar">
             <Text tone="muted"><Time iso={event.at} /> · #{event.seq}</Text>
             {event.claim && <Text tone="caption">{ui("tasks.claim")} #{event.claim}</Text>}
-            {event.pin && event.pin.seq !== row.task!.pin?.seq && <Text tone="warning">{ui("tasks.replaced")}</Text>}
+            {event.pin && replaced(event.pin, row.task!.pin) && <Text tone="warning">{ui("tasks.replaced")}</Text>}
           </Box>
           <Box layout="toolbar">
             <Text tone="strong">{say(event.state)}{event.outcome && <> · {say(event.outcome)}</>}</Text>
@@ -233,7 +233,7 @@ export function Checks({ row: { task, signal }, link }: { row: Row; link: Link }
     {landings.map((landing, index) => <Landing key={index} landing={landing} />)}
     {fix && <Fix fix={fix} link={link} />}
     {pin && <Fold summary={<Text tone="strong">{ui(pin.merged ? "tasks.merged" : "candidate")}</Text>}><Candidate pin={pin} /></Fold>}
-    {previous && <Fold summary={<><Text tone="warning">{ui("tasks.replaced")}</Text><Text>{previous.tree}</Text></>}>
+    {previous && replaced(previous, pin) && <Fold summary={<><Text tone="warning">{ui("tasks.replaced")}</Text><Text>{previous.commit}</Text></>}>
       <Candidate pin={previous} />
     </Fold>}
   </Box></RailSection>;
