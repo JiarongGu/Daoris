@@ -214,7 +214,9 @@ permission system: Daoris sets no wall outside it (2026-12-19). Policy lives in 
 
 ## Store compatibility
 The record's version is `Version` in [`Store.cs`](../../src/Core/Daoris.Kernel/Store.cs), moved here from note 46 on 2026-12-19
-and belongs to the record. Version 44 has a conversation opened from another one name [where its first lines were told](179-told-once.md)
+and belongs to the record. Version 45 removes the unused blob request from the stored Copies group. Retained
+results still carry their Git blob ID. Use a new home for this build and keep the previous home with its build.
+Version 44 has a conversation opened from another one name [where its first lines were told](179-told-once.md)
 instead of holding them again. Version 43 adds `session.compact@1` to the runtime's stored request group.
 An older group would be refused during startup. A new home leaves the previous record with its own build.
 Version 42 records [where a run started](102-execution.md), keeps
@@ -243,8 +245,6 @@ what it writes beside the `person` stamp. Version 29 stored optional token count
 amount and currency in turn usage. Version 28 stored the analysis flag and refresh failure separately
 on task openings, submissions and checking facts. Version 27 added `copies.blob@1` to the Copies request group
 and recorded the blob ID alongside each retained result. Browse replies keep references only.
-That ID no longer needs the request, and nothing sends it. The group keeps the kind, since a group without it
-would be refused on every existing record. Take it out when the version next changes for another reason.
 Version 26 added `copies.browse@1` to the Copies request group
 and `turn.reported@1` to the session facts. Version 25 distinguishes a prepared merge from a replay and
 records the target and reason for reusing evidence. It also stores page visits in

@@ -80,7 +80,9 @@
     {
       "id": "hal-git",
       "references": [
-        "hal",
+        "hal"
+      ],
+      "testReferences": [
         "hal-protocol"
       ],
       "paths": [
@@ -99,7 +101,9 @@
       "id": "repositories",
       "references": [
         "kernel",
-        "hal-protocol",
+        "hal-protocol"
+      ],
+      "testReferences": [
         "hal-service"
       ],
       "paths": [
@@ -243,7 +247,9 @@
       "references": [
         "admission-scheduling",
         "kernel",
-        "hal-protocol",
+        "hal-protocol"
+      ],
+      "testReferences": [
         "hal-service"
       ],
       "paths": [
@@ -262,7 +268,6 @@
       "id": "records",
       "references": [
         "kernel",
-        "hal-protocol",
         "runtime-protocol",
         "configuration"
       ],
@@ -438,13 +443,15 @@
       "id": "configuration",
       "references": [
         "kernel",
-        "hal",
         "hal-protocol",
-        "hal-service",
-        "admission",
         "accounts",
         "runtime-protocol",
         "configuration-protocol"
+      ],
+      "testReferences": [
+        "hal",
+        "hal-service",
+        "admission"
       ],
       "paths": [
         "src/Daoris.Configuration/"
@@ -466,12 +473,14 @@
         "kernel",
         "configuration",
         "hal-protocol",
-        "hal-service",
         "admission",
         "passages",
         "runtime-protocol",
         "runtime-context",
         "runtime-facts"
+      ],
+      "testReferences": [
+        "hal-service"
       ],
       "paths": [
         "src/Daoris.Runtime/"
@@ -642,9 +651,11 @@
       "references": [
         "kernel",
         "hal-protocol",
-        "hal-service",
         "passages",
         "repositories"
+      ],
+      "testReferences": [
+        "hal-service"
       ],
       "paths": [
         "src/Daoris.Copies/"
@@ -667,11 +678,13 @@
         "kernel",
         "configuration",
         "hal-protocol",
-        "hal-service",
         "admission",
         "copies",
         "repositories",
         "delivery-facts"
+      ],
+      "testReferences": [
+        "hal-service"
       ],
       "paths": [
         "src/Daoris.Delivery/"
@@ -690,11 +703,13 @@
       "references": [
         "kernel",
         "configuration",
-        "hal-service",
         "hal-protocol",
-        "runtime",
         "repositories",
         "map-facts"
+      ],
+      "testReferences": [
+        "hal-service",
+        "runtime"
       ],
       "paths": [
         "src/Daoris.Map/"
@@ -712,17 +727,18 @@
     {
       "id": "work",
       "references": [
-        "map",
         "kernel",
         "records",
-        "hal-protocol",
-        "hal-service",
         "configuration",
         "runtime",
         "delivery",
         "copies",
         "work-facts",
         "map-facts"
+      ],
+      "testReferences": [
+        "map",
+        "hal-service"
       ],
       "paths": [
         "src/Daoris.Work/", "src/Daoris.Work.Service/"
@@ -974,8 +990,7 @@
         "runtime-facts",
         "hal-windows",
         "hal-service",
-        "hal-protocol",
-        "kernel"
+        "hal-protocol"
       ],
       "paths": [
         "examples/extensions/Daoris.Example.Daybook/"
@@ -1044,8 +1059,6 @@
       "id": "drivers",
       "references": [
         "host",
-        "runtime",
-        "hal",
         "hal-windows",
         "driver-claude",
         "driver-codex",
@@ -1068,8 +1081,6 @@
         "host",
         "runtime",
         "views",
-        "configuration",
-        "kernel",
         "hal",
         "drivers"
       ],
@@ -1098,12 +1109,14 @@
         "configuration",
         "runtime",
         "admission-scheduling",
-        "hal-service",
         "extension-services",
         "views-display",
         "delivery-facts",
         "work-facts",
         "runtime-context"
+      ],
+      "testReferences": [
+        "hal-service"
       ],
       "paths": [
         "src/Daoris.Views/"

@@ -2,7 +2,6 @@ using System.Text.Json;
 using Daoris.Configuration;
 using Daoris.Copies;
 using Daoris.Delivery;
-using Daoris.Hal.Protocol;
 using Daoris.Kernel;
 using Daoris.Map;
 using Daoris.Runtime;

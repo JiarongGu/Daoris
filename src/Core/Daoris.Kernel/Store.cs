@@ -118,7 +118,7 @@ public sealed partial class SqliteStore : IStore
     public bool IsTransient(Exception failure) => failure is IOException or TimeoutException
         or SqliteException { SqliteErrorCode: SQLITE_BUSY or SQLITE_LOCKED };
 
-    const int Version = 44;
+    const int Version = 45;
     readonly SqliteConnection db;
     SqliteCommand? get;
     readonly Lock use = new();

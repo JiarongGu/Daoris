@@ -128,6 +128,18 @@ test("exercising a driver with the real runtime leaves the driver package indepe
   assert.match(found[0]!, /Daoris\.Drivers references Daoris\.Work/);
 });
 
+test("a runtime test can wire the actual platform service, but the runtime must use its contract", () => {
+  const shipped = JSON.parse(readFileSync(join(import.meta.dirname, "..", "units.json"), "utf8"));
+  const root = tree({
+    "Daoris.Hal.Service": [],
+    "Daoris.Runtime": ["Daoris.Hal.Service"],
+    "Daoris.Runtime.Tests": ["Daoris.Hal.Service"],
+  });
+  const found = violations(root, shipped);
+  assert.equal(found.length, 1);
+  assert.match(found[0]!, /Daoris\.Runtime references Daoris\.Hal\.Service/);
+});
+
 test("the shipped table gives the kernel nothing to reference, and holds the kernel in the core away from a system layer it names", () => {
   const shipped = JSON.parse(readFileSync(join(import.meta.dirname, "..", "units.json"), "utf8"));
   assert.deepEqual(shipped.units.find((u: { id: string }) => u.id === "kernel").references, []);

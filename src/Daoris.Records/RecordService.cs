@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Daoris.Configuration;
-using Daoris.Hal.Protocol;
 using Daoris.Kernel;
 using static Daoris.Runtime.Protocol.RuntimeProtocol;
 
