@@ -1,9 +1,10 @@
 import { useState } from "react";
-import type { CopyItem, KeptFile, PaneArtifact, PaneMaterial, PressReply, Refusal, Row } from "../gen/views.ts";
+import type { BoardResult, CopyItem, KeptFile, PaneArtifact, PaneMaterial, PressReply, Refusal, Row, Words } from "../gen/views.ts";
 import { inspect } from "./files.ts";
 import { kept } from "./kept.ts";
 import { useQuery } from "./query.ts";
 import type { Rows, Store } from "./store.ts";
+import { say } from "./translate.ts";
 
 /// One thing a conversation made or used, however often it came up. The newest time is first. A file it wrote has what stands changed in it now.
 export type Work = { key: string; kind: string; path?: string; times: PaneArtifact[]; changed?: CopyItem };
@@ -85,7 +86,7 @@ export function useHanded(store: Store, session: Row) {
 }
 
 /// One version someone can go back to: of a file handed over, or a draft that came back. A file that was given as it is has no text here.
-export type Version = { key: string; number: number; at?: string; source?: string; text: string; file?: KeptFile };
+export type Version = { key: string; number: number; at?: string; source?: string; text: string; file?: KeptFile; /** Why this one is not to go by. */ overtaken?: Words };
 export type Handed = { key: string; name: string; versions: Version[] };
 
 function gather(files: readonly { name: string; revision: number; text: string; file?: KeptFile; at?: string; source?: string }[]): Handed[] {
@@ -107,9 +108,17 @@ const story = (rows: Rows, task: Row) => rows.get("place/" + task.id)?.children.
 export const taskMaterials = (rows: Rows, task: Row) =>
   gather([...story(rows, task).flatMap(({ id, at, step }) => step?.materials?.map(file => ({ ...file, at, source: id })) ?? []), ...task.task!.materials]);
 
-/// Each draft of a task's result as it came back, newest first. The text on the task itself is always the last of them.
+/// Why what a task gave back is not the one to go by, in the host's words (note 222).
+export const overtakenOf = ({ task }: Row) => task?.result?.overtaken && say(task.result.overtaken);
+/// What stands for a result where there is room for a line or two of it. Words the request has moved past are never shown there as its answer.
+export const gistOf = ({ overtaken, text }: BoardResult) => overtaken ? say(overtaken) : text;
+
+/// Each draft of a task's result as it came back, newest first. The text on the task itself is always the last of them, under the number the host gives it.
 export function drafts(rows: Rows, task: Row): Version[] {
   const told = story(rows, task).flatMap(({ id, at, step, text }) => step?.draft && text ? [{ key: String(step.draft), number: step.draft, at, source: id, text }] : []).reverse();
-  const current = task.task!.result?.text;
-  return current && told[0]?.text !== current ? [{ key: "current", number: (told[0]?.number ?? 0) + 1, text: current }, ...told] : told;
+  const { text, number, overtaken } = task.task!.result ?? {};
+  const all = text && number !== undefined && told[0]?.number !== number ? [{ key: "current", number, text }, ...told] : told;
+  // A file-only result has no text entry. Mark the previous text even if it heads this list.
+  return all.map(version => version.number === number ? { ...version, overtaken }
+    : number !== undefined && version.number < number && !text ? { ...version, overtaken: { key: "desk.previousText" } } : version);
 }

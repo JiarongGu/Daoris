@@ -119,10 +119,10 @@ export function handedBy(rows: Rows, member: Row): { id: string; how: "called" |
 }
 
 /// Who has the work that was in a conversation once, or finished it, whoever had it in between. Whoever only read or helped never had it, and until somebody takes
-/// the work up again there is nobody to name.
+/// the work up again there is nobody to name, nor is there once the request has moved past what came back.
 export function successor(rows: Rows, { id, within, evidence: { request } }: Row): { row: Row; done: boolean } | undefined {
   const task = within && !request?.parent && !request?.readOnly ? rows.get(within)?.task : undefined;
-  const next = task?.holder ?? (task?.result && "session/" + task.result.writer), row = next && next !== id ? rows.get(next) : undefined;
+  const next = task?.holder ?? (task?.result && !task.result.overtaken && "session/" + task.result.writer), row = next && next !== id ? rows.get(next) : undefined;
   return row && { row, done: !task!.holder };
 }
 

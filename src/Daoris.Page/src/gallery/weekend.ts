@@ -27,7 +27,7 @@ const ok: Standing = { detail: now("done"), signal: "ok", section: "earlier" };
 /// Everything the conversation gave away, in the order it did.
 const parts = (answered: boolean): Given[] => [
   { id: "41", title: "周六的路线和集合", brief: "定下周六的路线、集合地点和时间，雨天怎么走也写清楚。", role: "领队", who: meadow, at: { workspace: "徒步社", room: "策划" }, since: "10:06", moved: "10:31",
-    stands: ok, latest: "路线和集合都定了。", result: { text: route, writer: "51", changes: 0, reading: false, files: [{ name: "周六/路线图.md", bytes: 3_180 }, { name: "周六/集合表.csv", bytes: 912 }] } },
+    stands: ok, latest: "路线和集合都定了。", result: { text: route, answered: true, writer: "51", changes: 0, number: 1, reading: false, files: [{ name: "周六/路线图.md", bytes: 3_180 }, { name: "周六/集合表.csv", bytes: 912 }] } },
   { id: "42", title: "周日的观鸟点", brief: "选一个周日上午的观鸟点，老人和孩子也要走得到。", role: "向导", who: grove, at: { workspace: "观鸟社", room: "策划" }, since: "10:06", moved: "10:44",
     ...answered ? { stands: { detail: now("working", { who: grove }), signal: "live", section: "active" }, own: { detail: { key: "views.state.Working" } }, latest: "按南岸木栈道来排。" }
       : { stands: { detail: now("asks", { who: grove }), signal: "you", section: "needsYou" }, own: { detail: { key: "views.state.WaitingOnPerson" }, question }, latest: question } },

@@ -3,7 +3,7 @@ import type { OutputContent, OutputItem, OutputKind, OutputPiece, OutputTurn } f
 import type { ActDetail, PaneArtifact, Row } from "../gen/views.ts";
 import { baseName, keptAt, lookOf, wasGiven, whole, type Look } from "../core/files.ts";
 import { repliesTo } from "../core/exchange.ts";
-import { drafts, overview, type Work } from "../core/outputs.ts";
+import { drafts, overtakenOf, overview, type Work } from "../core/outputs.ts";
 import type { Rows, Store } from "../core/store.ts";
 import { lang, say, toldOf, ui } from "../core/translate.ts";
 import { kept } from "../core/kept.ts";
@@ -54,8 +54,8 @@ function backIn(lead: Row, lines: Lines, rows: Rows, belongs: ReadonlyMap<string
   const parts = returnedParts(rows, lead), items = parts.flatMap((part): OutputItem[] => {
     const result = part.task!.result!, line = returnedIn(rows, lead, part), from = originOf(parts, part, lead);
     const entry = line && lines.at.get(line.id) || [...lines.leads].find(([, place]) => place === part.id)?.[0], turn = entry && belongs.get(entry) || part.id + "/gave";
-    return kept(part, "result", [lead.id, entry, turn, from], (): OutputItem[] => {
-      const shared = { session: lead.id, turn, entry, from, state: "done", endedAt: part.at } as const;
+    return kept(part, "result", [lang, lead.id, entry, turn, from], (): OutputItem[] => {
+      const shared = { session: lead.id, turn, entry, from, state: "done", endedAt: part.at, outdated: overtakenOf(part) } as const;
       return [...filesOf(part, shared),
         ...result.text ? [{ ...shared, id: part.id, kind: "report" as const, title: part.text ?? part.id, told: !!entry || undefined, content: { type: "markdown" as const, text: result.text, breaks: true }, revision: part.version }] : []];
     });
@@ -66,7 +66,7 @@ function backIn(lead: Row, lines: Lines, rows: Rows, belongs: ReadonlyMap<string
 
 /// The files that came with a task's result. Lists put the newest first, so these are given backwards and its words after them, to stand over them there.
 const filesOf = (task: Row, shared: Omit<OutputItem, "id" | "kind" | "title">): OutputItem[] => task.task!.result?.files?.map(({ name, bytes }) =>
-  ({ ...shared, id: resultFile(task, name), kind: looks[lookOf(name)], title: baseName(name), place: name, size: bytes })).reverse() ?? [];
+  ({ ...shared, revision: task.task!.result!.number, id: resultFile(task, name), kind: looks[lookOf(name)], title: baseName(name), place: name, size: bytes })).reverse() ?? [];
 
 /// What a conversation did and what it made. Steps and changes come from its lines, and what it handed back and the files it wrote from its index, which also
 /// knows the ones whose lines are not here yet. A change that is here as a step is not told again. What came back from work it handed on is among them.
@@ -123,16 +123,17 @@ export function resultsOf(task: Row, lines: Lines, rows: Rows, process: Process)
   const turnAt = (entry?: string) => entry && belongs.get(entry) || process.turns.at(-1)?.id || task.id;
   const { items, owners } = backIn(task, lines, rows, belongs);
   // The same file stays open through the reading and the decision. A later writer may reuse its name.
-  const latest = versions[0], origin = latest?.source, line = origin && lines.at.get(origin);
-  for (const file of filesOf(task, { session: task.id, turn: turnAt(line), entry: line || undefined, state: "done", endedAt: latest?.at ?? task.at })) {
+  const latest = versions.find(version => version.number === task.task?.result?.number);
+  const origin = latest?.source, line = origin && lines.at.get(origin);
+  for (const file of filesOf(task, { session: task.id, turn: turnAt(line), entry: line || undefined, state: "done", endedAt: latest?.at ?? task.at, outdated: overtakenOf(task) })) {
     if (origin) sources.set(file.id, origin);
     items.push(file);
   }
-  for (const { key, number, at, source, text } of versions.toReversed()) {
+  for (const { key, number, at, source, text, overtaken } of versions.toReversed()) {
     const id = task.id + "/draft/" + key, entry = source && lines.at.get(source);
     if (source) sources.set(id, source);
     items.push({ id, session: task.id, turn: turnAt(entry), entry: entry || undefined, kind: "report", state: "done", title: ui(task.task!.repository ? "tasks.submission" : task.task!.answers ? "tasks.reply" : "tasks.result"),
-      endedAt: at ?? task.at, content: { type: "markdown", text, breaks: true }, series: task.id, version: number });
+      endedAt: at ?? task.at, content: { type: "markdown", text, breaks: true }, series: task.id, version: number, outdated: overtaken && say(overtaken) });
   }
   return { items, turns: [...process.turns], sources, artifacts: new Map(), owners };
 }

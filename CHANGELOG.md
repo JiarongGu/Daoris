@@ -15,6 +15,9 @@ Changes before the rebuild ([D4](docs/decisions/D4.md)) are in the reference are
 - Return answers across projects and check the latest request. Retry failed checks without
   paying for a second reading of the same work. Keep setup output and the reason a task stopped.
 - See why a task failed and when Daoris scheduled a retry, even while you can step in.
+- After you change a request, the last result stays in view and says that it is from before the change until the
+  new version is back. You can still open, save or take it. A check that your change ended no longer reads as failed.
+- A newly copied writer can act once on a reader's request for changes. Existing roles and explicit settings stay as given.
 - Recover a conversation after temporary failures, keep permission cards answerable, and keep
   unsent words when composing Chinese text, closing a form or recovering a lost page.
 - Start programs with the current tool paths and personal settings. Report the model and effort
@@ -419,7 +422,8 @@ Changes before the rebuild ([D4](docs/decisions/D4.md)) are in the reference are
   sent twice to the same place. A reader can verify the order of notes the writer says it recorded.
 
 - Let a role correct its own result once when the reader asks for changes. Set `reviseOnce` to
-  `true` on the role (it is off by default). When another agent reads a plain result and asks for
+  `true` on the role (off unless set, now on in the new writer template when no policy is given).
+  When another agent reads a plain result and asks for
   changes, the same role gets the findings and the whole draft and corrects it, and a new reader
   checks the corrected result. A second request for changes, a reading that failed or a role
   without the setting comes back to you as before. Only your next change of the request gives the

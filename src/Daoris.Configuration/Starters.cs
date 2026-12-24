@@ -79,6 +79,10 @@ static class Starters
                 if (!refused.ContainsKey(door)) refused[door] = false;
             }
             role["instructions"] = template["instructions"]!.GetValue<string>();
+            // Respect a policy in force or just written, including false.
+            if (template["reviseOnce"] is { } revise && !profile.Origins.ContainsKey("reviseOnce")
+                && root["defaults"]?["reviseOnce"] is null)
+                role["reviseOnce"] = revise.GetValue<bool>();
             roles[name] = role;
         }
         // A colleague may occur later in the templates. Offer only roles that were actually filled.

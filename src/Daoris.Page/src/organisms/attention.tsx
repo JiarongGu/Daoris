@@ -9,6 +9,7 @@ import { answerWords, asked } from "../core/asked.ts";
 import { aboutOf, cardWords, rowWords } from "../core/calling.ts";
 import { composing } from "../core/keys.ts";
 import { projectName, standing, untilOf, type Visit } from "../core/navigation.ts";
+import { overtakenOf } from "../core/outputs.ts";
 import { askRow, canRetry, controls, definite, written, type Operation } from "../core/press.ts";
 import { answer, held } from "../core/pressing.ts";
 import type { Rows, Store } from "../core/store.ts";
@@ -113,7 +114,7 @@ function Decision({ row, store, visit }: Props) {
     about={<TextButton onClick={() => visit(row.id)}>{ui("attention.task")}</TextButton>}
     onKeyDown={event => { if (asked && event.key === "Escape" && !composing(event)) { event.preventDefault(); cancel(event.target as HTMLElement); } }}>
     {findings && <Evidence title={ui("views.review.findings")}><Prose text={findings} /></Evidence>}
-    {text && <Evidence title={ui("attention.result")}><Prose text={text} /></Evidence>}
+    {text && <Evidence title={[ui("attention.result"), overtakenOf(row)].filter(Boolean).join(" · ")}><Prose text={text} /></Evidence>}
     {asked ? <Confirm row={row} store={store} verb={asked} cancel={cancel} /> : next.length + rest.length > 0 && <Line wrap>
       {next.map((verb, i) => <Button key={verb} size="sm" data-command={verb} variant={i ? "outline" : "solid"} busy={actions.busy(row.id, verb)} onClick={() => begin(verb)}>{taskLabel(verb)}</Button>)}
       {rest.length > 0 && <Menu label={ui("request.more")} entries={rest.map(verb => ({ id: verb, label: taskLabel(verb), danger: ["stop", "abandon"].includes(verb), onSelect: () => begin(verb) }))}

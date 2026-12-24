@@ -45,6 +45,12 @@ export const wasGiven = (path: string) => path.startsWith(given);
 export const fileName = (words: string, extension: string) =>
   (words.trim().split("\n")[0]!.replace(/[\\/:*?"<>|#]/g, "_").slice(0, 80).trim() || ui("tasks.result")) + extension;
 
+export function draftName(name: string, number?: number): string {
+  if (number === undefined) return name;
+  const dot = name.lastIndexOf("."), at = dot > name.lastIndexOf("/") + 1 ? dot : name.length;
+  return name.slice(0, at) + " " + ui("desk.draft", { number: String(number) }) + name.slice(at);
+}
+
 /// A path a document wrote, from the folder the document stands in. Nothing outside the conversation's folder is reachable.
 export function relative(from: string, address: string): string | undefined {
   if (/^[a-z][\w+.-]*:|^\/|^#|\\/i.test(address)) return;

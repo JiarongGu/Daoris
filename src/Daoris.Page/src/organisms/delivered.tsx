@@ -21,7 +21,7 @@ export const Delivered = part(function Delivered({ store, id, name, path, text, 
   const pane = { ...way, observation: written };
   const choose = (to: Pane) => to.path === pane.path ? set(to) : to.path && open(to.path);
   return <Box data-page-slot="" region="output-document">
-    {path !== undefined ? <Opened labelled store={store} pane={pane} choose={choose} subject={subject} visit={visit} path={path} written={written} />
+    {path !== undefined ? <Opened labelled store={store} pane={pane} choose={choose} subject={subject} visit={visit} path={path} saveAs={name} written={written} />
       : <Box layout="stack" padding="regular"><Reader bare store={store} pane={pane} choose={choose} name={name} text={text}
         follow={address => opens({ store, pane, choose }, address)} acts={takes({ store, visit, name, text: async () => ({ text }) })} /></Box>}
   </Box>;

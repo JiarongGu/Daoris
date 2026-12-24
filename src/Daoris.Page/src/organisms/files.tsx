@@ -117,8 +117,8 @@ export function Files({ store, pane, subject, visit, written }: Desk & { written
 const namesFolder = (path: string) => !/[^./][^/]*\.[^./]+$/.test(path);
 
 /// What stands at one place: a file laid out for its kind, or a list of what a folder holds. `labelled` is a file something else on the page already names.
-export function Opened({ store, pane, choose = store.choosePane, subject, visit, path, written, back, steps, labelled, note, source, crumbs, also = [] }: Desk & {
-  path: string; written?: number; labelled?: boolean; back?: Way; steps?: Headed["steps"]; /** What to say of it instead of its time and size. */ note?: ReactNode; /** The way to the line it came from. */ source?: ShelfAct;
+export function Opened({ store, pane, choose = store.choosePane, subject, visit, path, saveAs = path, written, back, steps, labelled, note, source, crumbs, also = [] }: Desk & {
+  path: string; saveAs?: string; written?: number; labelled?: boolean; back?: Way; steps?: Headed["steps"]; /** What to say of it instead of its time and size. */ note?: ReactNode; /** The way to the line it came from. */ source?: ShelfAct;
   crumbs?: { id: string; label: string; onSelect: () => void }[]; also?: ShelfAct[];
 }) {
   const { observation, line } = pane;
@@ -142,10 +142,10 @@ export function Opened({ store, pane, choose = store.choosePane, subject, visit,
   const links = !page?.items && text ? [...new Set(/\.(log|txt)$|(^|\/)[^.]+$/i.test(path) ? text.match(/https?:\/\/[^\s<>"')]+/gi) : [])].slice(0, 10) : [];
   const again: ShelfAct = { id: "refresh", icon: "refresh", label: ui("press.refresh"), run: reading.refresh }, more = [again, ...placeOf(store, subject, path, listed), ...also];
   const save = () => whole(store.actions, subject, { mode: "save", path }), folder = page ? !!page.items : namesFolder(path);
-  const heading = (acts: Headed["acts"], note?: ReactNode) => <Head name={path} back={back} steps={steps} bare={labelled} acts={acts} note={note} />;
+  const heading = (acts: Headed["acts"], detail = note) => <Head name={path} back={back} steps={steps} bare={labelled} acts={acts} note={detail} />;
   const folderHead = () => crumbs ? <ReadingHead name={baseName(path)} crumbs={crumbs} acts={[...also.map(act => ({ ...act, pinned: true })), again]} /> : heading([again]);
   // A format the window cannot draw can still be taken as it is.
-  const taken = refusal && ["inspect.binary", "inspect.large"].includes(refusal.words.key) && store.read().rows.has(subject.id) ? takes({ store, visit, name: path, file: save }) : [];
+  const taken = refusal && ["inspect.binary", "inspect.large"].includes(refusal.words.key) && store.read().rows.has(subject.id) ? takes({ store, visit, name: saveAs, file: save }) : [];
   return <Box layout="stack" padding={labelled ? "regular" : undefined} reference={reading.hold} tabIndex={-1}>
     {reading.loading ? <>{folder ? folderHead() : heading(more)}<Loading label={ui("loading")} /></>
       : refusal ? <>{folder ? folderHead() : heading([...taken, ...more])}<Refused refusal={refusal} retry={reading.refresh}>
@@ -159,7 +159,7 @@ export function Opened({ store, pane, choose = store.choosePane, subject, visit,
           acts: item.folder ? undefined : placeOf(store, subject, item.path, true), onOpen: () => open(item.path) })) }]} />
         <Pages reading={reading} />
       </>
-      : page && isDocument(path) ? <Document key={path} store={store} visit={visit} name={path} bytes={page.bytes} line={stamp}
+      : page && isDocument(path) ? <Document key={path} store={store} visit={visit} name={path} saveAs={saveAs} bytes={page.bytes} line={stamp}
         head={acts => heading([source, ...acts, ...more], note)}
         file={watch => whole(store.actions, subject, { mode: "save", path }, page, watch)} />
       : page && <Reader name={path} back={back} steps={steps} bare={labelled} store={store} pane={pane} choose={choose} text={text} image={page.image} complete={page.image !== undefined || complete} line={line} source={source}
@@ -169,8 +169,8 @@ export function Opened({ store, pane, choose = store.choosePane, subject, visit,
         more={page.candidate ? [{ key: "base", name: ui("desk.base") }] : []}
         patch={base && page.candidate ? <Patch store={store} choose={choose} session={subject} path={path} moved={written} /> : undefined}
         follow={address => opens({ store, pane, choose }, address, path)}
-        acts={[...takes({ store, visit, name: path, file: save, text: page.image ? undefined : () => whole(store.actions, subject, file, first ? undefined : page) }),
-          ...paper ? forms(path, paper) : [], ...more]}>
+        acts={[...takes({ store, visit, name: saveAs, file: save, text: page.image ? undefined : () => whole(store.actions, subject, file, first ? undefined : page) }),
+          ...paper ? forms(saveAs, paper) : [], ...more]}>
         <Feedback actions={store.actions} row={subject.id} names={["send"]} />
         {reading.stopped && <Refused refusal={reading.stopped} retry={reading.refresh} />}
         {missing && <Text tone="attention">{ui("inspect.line")}</Text>}

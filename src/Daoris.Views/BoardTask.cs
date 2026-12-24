@@ -87,16 +87,25 @@ public sealed record BoardFile(string Name, long Bytes);
 /// Sessions are bare ids, as a check's reader is; the window makes the link.</summary>
 public sealed record BoardResult(string Text, string Writer, int Changes, BoardReader? Reader, Words? Verdict, string? Findings)
 {
+    /// <summary>Work can hand this part's answer on by name. A previous draft stays readable only.</summary>
+    public bool? Answered { get; init; }
+
     internal static BoardResult Of(Draft d) => new(d.Text, d.Writer, d.Changes,
         d.Reader is null ? null : new(d.Reader, d.Ran?.Provider, d.Ran?.Model, d.Ran?.Effort, d.Ran?.Family, d.Ran?.Fallback ?? false),
         d.Verdict is null ? null : new($"views.review.{d.Verdict}"), d.Findings)
-        { Files = d.Files is { Count: > 0 } files ? [.. files.Select(f => new BoardFile(f.Name, f.Bytes))] : null };
+        { Number = d.Number, Files = d.Files is { Count: > 0 } files ? [.. files.Select(f => new BoardFile(f.Name, f.Bytes))] : null };
 
     /// <summary>The files that are part of it, which Daoris keeps after the room they were made in is gone.</summary>
     public IReadOnlyList<BoardFile>? Files { get; init; }
 
+    /// <summary>Which version of the result it is, counted from 1.</summary>
+    public int Number { get; init; }
+
     /// <summary>A reader is reading the lead's result now.</summary>
     public bool Reading { get; init; }
+
+    /// <summary>Why this version is no longer the one to go by, though no newer one has come back (note 222). None while it is.</summary>
+    public Words? Overtaken { get; init; }
 }
 
 /// <summary>One edit to what this task's scope has learned: the project's shared ground (Role null) or this task's role's own habit.
@@ -199,10 +208,12 @@ public sealed record BoardTask(string Repository, string Role, string Brief, IRe
             CoverageFailure = task.Coverage.Failure,
             Answers = task.Answers,
             Materials = [.. task.Materials.Select(BoardMaterial.Of)],
-            // The version in hand stays on show while the next writer corrects it.
+            // The version in hand stays on show while the next one is written, and says that it is not the one to go by.
             Result = task.Latest is { } draft ? BoardResult.Of(draft) with
             {
-                Reading = task is { Plain: true, Part: false, Status: "checking", Paused: false, Delivery: null } && draft.Reader is null
+                Answered = task.Answered && task.Draft == draft ? true : null,
+                Overtaken = task.Overtaken is { } why ? new($"views.result.{why}") : null,
+                Reading = task is { Plain: true, Part: false, Status: "checking", Paused: false, Delivery: null, Overtaken: null } && draft.Reader is null,
             } : null,
         };
 }

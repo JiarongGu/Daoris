@@ -102,7 +102,7 @@ export const zh = {
   },
   exchange: { lines: (n: number) => `${n} 条往来`, settled: "谈定了", open: "还在谈", kinds: { ask: "问", answer: "答", finding: "指出", note: "说明" }, to: (name: string) => `对 ${name}` },
   review: {
-    states: { running: "正在检查", passed: "通过", changes: "要改", failed: "没查成" }, weights: { must: "必须改", should: "建议改", note: "提一句" },
+    states: { running: "正在检查", passed: "通过", changes: "要改", failed: "没查成", stopped: "没查完", superseded: "要求有变" }, weights: { must: "必须改", should: "建议改", note: "提一句" },
     findingStates: { open: "待处理", fixing: "正在改", fixed: "改好了", dismissed: "不用改" }, acts, why: "为什么不用改", none: "没有发现问题", covered: "查了这些", settled: (n: number) => `${n} 处已处理`,
     open: (n: number) => `${n} 处待处理`,
   },
@@ -214,7 +214,7 @@ export const en: ConversationWords = {
   },
   exchange: { lines: n => plural(n, "message"), settled: "Settled", open: "Still talking", kinds: { ask: "Asks", answer: "Answers", finding: "Points out", note: "Notes" }, to: name => `to ${name}` },
   review: {
-    states: { running: "Checking", passed: "Passed", changes: "Needs changes", failed: "Could not check" }, weights: { must: "Must fix", should: "Should fix", note: "Note" },
+    states: { running: "Checking", passed: "Passed", changes: "Needs changes", failed: "Could not check", stopped: "Not finished", superseded: "Request changed" }, weights: { must: "Must fix", should: "Should fix", note: "Note" },
     findingStates: { open: "Open", fixing: "Being fixed", fixed: "Fixed", dismissed: "Let go" }, acts: { show: "Show", fix: "Have it fixed", dismiss: "Let it go", reopen: "Open again" }, why: "Why it can stay",
     none: "Nothing found", covered: "What was checked", settled: n => `${n} settled`, open: n => `${n} open`,
   },

@@ -24,6 +24,8 @@ const told: Group[] = [
         say("Meadow 接手后没有从头再来。看完按「下一步」。", "Meadow took over without starting again. Press Next when you have read it.")),
       state("market-review", "核对出一处错", "A reader finds a mistake",
         say("第三家对着附件核对，发现进场时间写早了。修改意见已填在下方，按「发送」。", "A third maker read it against the files and found the wrong entry time. The change is filled in below. Press Send.")),
+      state("market-changed", "旧版还在，新版没来", "The old notice, before the new one",
+        say("要求已经改了。旧通知还能读、能下载，但处处写明它是改之前的。看完按「下一步」。", "The request has changed. The old notice can still be read and downloaded, and every place says it is from before. Press Next.")),
       state("market-result", "结果回来了", "The result is back",
         say("改过、核对过的通知，可以读、可以下载，也能顺着对话看是谁做的。", "The corrected and checked notice. Read it, download it, or follow the conversation to who did what.")),
     ] },

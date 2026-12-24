@@ -14,12 +14,12 @@ import { navigated } from "./rows.ts";
 import { settings } from "./settings.ts";
 
 // The steps, by their place in `chapters`.
-const start = 0, work = 1, question = 2, writing = 3, handover = 4, review = 5, result = 6;
+const start = 0, work = 1, question = 2, writing = 3, handover = 4, review = 5, changed = 6, result = 7;
 
 const time = (clock: string) => `2026-12-01T${clock}:00Z`;
 // Where each step is watched from, and the instant the page's clock holds there: a few minutes after the last thing that happened.
-const places = ["home", "task/12", "task/12", "session/21", "session/21", "task/12", "task/12"];
-const nows = ["10:18", "10:31", "10:46", "11:03", "11:12", "11:34", "11:48"].map(time);
+const places = ["home", "task/12", "task/12", "session/21", "session/21", "task/12", "task/12", "task/12"];
+const nows = ["10:18", "10:31", "10:46", "11:03", "11:12", "11:34", "11:39", "11:48"].map(time);
 
 /// What the person hands over. The files disagree with the wish in one place each, and somebody has to notice.
 export const wish = `定下 12 月 19 日南湾冬集的方案
@@ -148,7 +148,7 @@ function compose(at: number, place: string, said: Said, extras: Extra[], marks: 
     { brief: "挑三本，每本不超过三百页，图书馆里借得到。等我和大家定好日期再继续。" }),
   task("9", "把外婆的菜谱整理成小册子", "2026-11-29T09:12:00Z", { detail: now("done"), signal: "ok", section: "earlier", sessions: [], state: { key: "views.task.done" }, ...mark("task/9", 0) },
     { brief: "十四道菜，整理成可以打印的小册子，分量换成克。", result: { text: "十四道菜排成了冷盘、热菜、汤和点心四类，一共八页。\n“一调羹”按 15 克换算，拿不准的三处标了问号，请对着原稿看一眼。",
-      writer: "9", changes: 0, reading: false, verdict: { key: "views.review.pass" }, findings: "分量和步骤都和原稿一致，三处问号标得对。" } }));
+      writer: "9", changes: 0, number: 1, reading: false, verdict: { key: "views.review.pass" }, findings: "分量和步骤都和原稿一致，三处问号标得对。" } }));
 
   if (at >= work) {
     const waits = at === question, done = at === result, moved = at >= handover, lead = moved ? meadow : orchard;
@@ -160,27 +160,29 @@ function compose(at: number, place: string, said: Said, extras: Extra[], marks: 
       : at === review ? { detail: now("changes", { who: name(grove) }), signal: "you" as const, section: "needsYou" as const }
       : done ? { detail: now("done"), ...returned } : { detail: now("working", { who: name(lead) }), signal: "live" as const, section: "active" as const };
     const sessions = ["session/21", "session/22", ...back ? ["session/23"] : [], ...at >= review ? ["session/24"] : []];
-    const states = ["", "waiting", "waiting", "working", "working", "person", "done"], times = ["", "10:29", "10:43", "10:59", "11:09", "11:31", "11:45"];
+    const states = ["", "waiting", "waiting", "working", "working", "person", "working", "done"], times = ["", "10:29", "10:43", "10:59", "11:09", "11:31", "11:37", "11:45"];
     rows.push(task("12", title!, time(times[at]!), { ...standing, sessions, children: ["task/13", "task/14"], acts: done ? [] : ["redirect"],
-      state: { key: "views.task." + states[at] }, ...mark(root, [0, 0, 1, 1, 1, 2, 3][at]!) },
+      state: { key: "views.task." + states[at] }, ...mark(root, [0, 0, 1, 1, 1, 2, 2, 3][at]!) },
       { brief: wish, materials, revision: 10 + at, holder: done ? undefined : "session/21", steering: done ? [] : [{ action: "redirect", single: true, count: back ? 1 : 3 }],
         talk: done ? undefined : { row: root, verb: "redirect" },
-        result: at >= review ? { text: notice(revised ? "8:30" : "8:00"), writer: "21", changes: revised, reading: false,
+        result: at >= review ? { text: notice(revised ? "8:30" : "8:00"), writer: "21", changes: revised, number: revised + 1, reading: false,
+          overtaken: at === changed ? { key: "views.result.changed" } : undefined,
           reader: { session: "24", ...grove, family: "grove", fallback: false }, verdict: { key: "views.review." + (revised ? "pass" : "fix") }, findings: revised ? agreed : found } : undefined }),
     task("13", site, time(back ? "10:52" : waits ? "10:43" : "10:27"), { sessions: ["session/22"], state: { key: "views.task." + (back ? "done" : "working") },
       ...back ? { detail: now("done"), ...returned } : waits ? { detail: now("asks", { who: name(brook) }), signal: "you", section: "needsYou" }
         : { detail: now("working", { who: name(brook) }), signal: "live", section: "active" } },
       { ...parts, brief: "按报名表和场地约定排好六个摊位，分好两路电，主过道至少留 2 米。", holder: back ? undefined : "session/22",
-        talk: waits ? { row: "session/22", verb: "send" } : undefined, result: back ? { text: stalls, writer: "22", changes: 0, reading: false } : undefined }),
+        talk: waits ? { row: "session/22", verb: "send" } : undefined, result: back ? { text: stalls, writer: "22", changes: 0, number: 1, reading: false } : undefined }),
     task("14", money, time(back ? "10:58" : "10:24"), { sessions: back ? ["session/23"] : [], state: { key: "views.task." + (back ? "done" : "waiting") },
       ...back ? { detail: now("done"), ...returned } : { detail: now("waits", { task: site }), signal: "rest", section: "active" } },
       { ...parts, role: "预算", brief: "按定下来的摊位算一份预算，和去年的实际花费对一下。",
-        blockers: back ? [] : [{ words: { key: "tasks.wait.task" }, target: "task/13" }], result: back ? { text: budget, writer: "23", changes: 0, reading: false } : undefined }));
+        blockers: back ? [] : [{ words: { key: "tasks.wait.task" }, target: "task/13" }], result: back ? { text: budget, writer: "23", changes: 0, number: 1, reading: false } : undefined }));
 
     const busy = { section: "active" as const, signal: "live" as const, detail: { key: "views.state.Working" }, acts: ["send"] };
     rows.push(conversation("21", root, title!, "统筹", lead, wish, time(times[at]!), done ? { ...returned, detail: { key: "views.state.Done" }, latest: "进场时间改成 8:30，其余没有动。" }
       : at === work || waits ? { ...busy, signal: "rest", detail: { key: "views.state.WaitingOnTeam" }, latest: "两份都回来以后，我来写通知。" }
       : at === review ? { ...busy, signal: "rest", detail: { key: "views.state.WaitingOnTeam" }, latest: "通知写好了，连同安排和预算一起交回。" }
+      : at === changed ? { ...busy, latest: "只改进场时间，其余照旧。" }
       : { ...busy, acts: moved ? ["send"] : ["send", "move"], latest: moved ? "我接手了，只写通知。" : "位置和预算都回来了，现在写通知。" }),
     conversation("22", "task/13", site, "场地", brook, "按报名表和场地约定排好六个摊位，分好两路电，主过道至少留 2 米。", time(back ? "10:52" : waits ? "10:43" : "10:27"),
       back ? { ...returned, detail: { key: "views.state.Done" }, latest: "六个位置都定了。" }
@@ -222,7 +224,8 @@ function compose(at: number, place: string, said: Said, extras: Extra[], marks: 
     tell(handover, "handover", person, "move", "11:07", { detail: exchange }, { target: "session/21" });
     tell(review, "result", agent(meadow), "live", "11:26", { text: notice("8:00") }, { target: "session/21", draft: 1 });
     tell(review, "fix", agent(grove), "fail", "11:31", { text: found }, { target: "session/24" });
-    tell(result, "redirect", person, "person", "11:36", { text: asked });
+    tell(changed, "redirect", person, "person", "11:36", { text: asked });
+    tell(changed, "continued", agent(meadow), "live", "11:37", {}, { target: "session/21" });
     tell(result, "result", agent(meadow), "live", "11:42", { text: notice("8:30") }, { target: "session/21", draft: 2 });
     tell(result, "pass", agent(grove), "ok", "11:45", { text: agreed }, { target: "session/24" });
     page.push(...typed(review).map(t => step(place, t.n, "redirect", person, "person", t.at, { text: t.text }, { materials: t.materials })));
@@ -249,7 +252,8 @@ function compose(at: number, place: string, said: Said, extras: Extra[], marks: 
       evidence: { seq: 30, move: { session: "21", from: orchard, to: meadow, why: "agent", pinned: false, except: [], byPerson: true } } }));
     say(handover, "text", "我接手了。摊位和预算不重做，只写通知：句子短一点，摊主在手机上一眼能看完。", "11:09");
     say(review, "text", "通知写好了，连同摊位和预算一起交回。", "11:26");
-    say(result, "message", asked, "11:36");
+    say(changed, "message", asked, "11:36");
+    say(changed, "text", "只改进场时间，其余照旧。", "11:37");
     say(result, "text", "进场时间改成 8:30，其余没有动。", "11:42");
   } else if (place === "session/22") {
     say(work, "brief", "按报名表和场地约定排好六个摊位，分好两路电，主过道至少留 2 米。", "10:25");

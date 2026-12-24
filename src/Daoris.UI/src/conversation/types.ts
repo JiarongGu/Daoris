@@ -376,7 +376,8 @@ export interface ReviewData {
   id: string;
   from: Participant;
   subject: string;
-  state: "running" | "passed" | "changes" | "failed";
+  /** failed 是查的人没能查完。stopped 是被叫停的，superseded 是要查的东西变了、这一次不再算数，都不是失败。 */
+  state: "running" | "passed" | "changes" | "failed" | "stopped" | "superseded";
   summary?: string;
   findings: Finding[];
   /** 查过哪些方面。没有问题时，也能看出查了什么。 */

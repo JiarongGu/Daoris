@@ -24,7 +24,7 @@ import { metIn } from "../core/along.ts";
 import { answerWords, asked } from "../core/asked.ts";
 import { begin, beside as siblings, canLeave, directions, draftOf as branchOf, folderOf, lastLine, leaving, nameOf as titleOf, open as openDirection, pickFolder } from "../core/branches.ts";
 import { Column } from "../core/desk.ts";
-import { baseName, fileName, inspect, lookOf, relative, wasGiven, whole } from "../core/files.ts";
+import { baseName, draftName, fileName, inspect, lookOf, relative, wasGiven, whole } from "../core/files.ts";
 import { heldBy, leadTo, turnsIn } from "../core/exchange.ts";
 import { useFindKeys } from "../core/find.ts";
 import { answersTo, groundOf, placeName, toldAt } from "../core/handing.ts";
@@ -146,7 +146,7 @@ function Room(props: RoomProps) {
     // Whatever was handed over is read by the reader the column beside the page has for it. Only steps and changes are drawn from what they returned.
     const path = item.call ? undefined : item.place, text = reference?.item.id === item.id ? reference.text : undefined, wrote = works.artifacts.get(item.id);
     if (path || text !== undefined) return { content: { type: "custom", render: ({ look }) => look === "excerpt" ? item.title
-      : <Delivered key={item.id} store={store} id={holder(item).id} name={path ?? item.title} path={path} text={text} line={path && lookOf(path) === "code" ? wrote?.line : undefined} written={wrote?.seq}
+      : <Delivered key={item.id} store={store} id={holder(item).id} name={path ? nameFor(item) : item.title} path={path} text={text} line={path && lookOf(path) === "code" ? wrote?.line : undefined} written={wrote?.seq ?? (typeof item.revision === "number" ? item.revision : undefined)}
         visit={props.visit} open={path => props.opener.current(path)} /> } };
     return load(store, row, works, item, request, patches);
   };
@@ -165,7 +165,11 @@ function Room(props: RoomProps) {
     if (!file?.bytes && text === undefined) throw new Error(ui("inspect.missing"));
     return file?.bytes ?? new Blob([text!]);
   };
-  const nameFor = (item: OutputItem) => item.place ? baseName(item.place) : fileName(item.title, item.content?.type === "markdown" || item.kind === "report" ? ".md" : ".txt");
+  const nameFor = (item: OutputItem) => {
+    const name = item.place ? baseName(item.place) : fileName(item.title, item.content?.type === "markdown" || item.kind === "report" ? ".md" : ".txt");
+    const number = item.version ?? (rows.get(item.id) ?? holder(item)).task?.result?.number;
+    return item.outdated ? draftName(name, number) : name;
+  };
   return <OutputsProvider session={row.id} items={works.items} reference={reference?.item} waiting={props.waiting ?? false} turns={works.turns} words={lang === "zh-Hans" ? outputsChinese : outputsEnglish}
     startView={id => views.get(id)} onViewChange={(id, view) => { views.set(id, view); }} onLoad={read} onPeek={peek}
     onReveal={async item => {

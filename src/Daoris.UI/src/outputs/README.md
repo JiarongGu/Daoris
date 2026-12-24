@@ -76,7 +76,7 @@ const shown = useMemo(() => withReplyOutputs(entries, { items: all }), [entries,
 | `kind` | `command` `task` `tool` 是过程；`change` `document` `report` `sheet` `slides` `image` `page` `artifact` `file` 是交付 |
 | `state` | `queued` `running` `waiting` `done` `failed` `stopped` `gone`。`gone` 是做出来过，现在取不到了 |
 | `background` | 在后台跑。不参与“跟着最新的看”，还没结束时单列一组 |
-| `series` `version` | 同一样东西反复做时用同一个 `series`，旧的几版收在最新一版下面。两份文件只是位置相同，不算同一样 |
+| `series` `version` | 同一样东西反复做时用同一个 `series`，旧的几版收在最新一版下面。新的一版还没有、这一版却已经不该用了，把原因写进 `outdated`，清单和阅读区都会说。两份文件只是位置相同，不算同一样 |
 | `from` | 从哪里交来的，例如另一个项目的房间。写在名字后面，同名的几件先靠它分清，按它也找得到。这个会话自己做的不写 |
 | `told` | 全文已经在对话里。回复下面不再列一遍，面板里照样有 |
 | `content` | 手上已有的内容。不给就用 `onLoad` 去取 |

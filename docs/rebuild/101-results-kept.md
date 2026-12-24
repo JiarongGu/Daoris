@@ -39,13 +39,15 @@ which case it is: findings to use, nobody has approved it yet, or it was written
 replacement after a failed or lost writer gets the same draft again. The next reader still sees neither the draft nor
 the findings.
 
-While the next writer works, the task shows the version in hand. `status` leaves `draft` empty until a new one is handed
-back, so an agent reading it does not take the old text for the new result.
+While the next writer works, the task still shows the last version, approved or not, and says
+[why it is not the one to go by](222-current-result.md). `status` leaves `draft` empty until a new one is handed back, so
+an agent reading it does not take the old text for the new result.
 
 ## Taking a version
 
 `act.accept@1` is the person's. The window offers it as "Use this version" on plain work that is not a part, whenever a
-version exists and no writer is on it. It can be waiting for the person, being read, waiting for parts, or stopped.
+version exists and no writer is on it. It can be waiting for the person, being read, waiting for parts, or stopped. After a
+change that was stopped, it can be a version that had already passed.
 
 It is a note on the task with the action `accept`, like a pause or a change, so the history and the story show who
 took it and when. The version is marked `accepted` and the outcome is `accepted`, never `done`: what the reader found stays

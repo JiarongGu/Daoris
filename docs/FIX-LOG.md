@@ -7,6 +7,17 @@ repository.
 
 Defects before the rebuild (D4) are in the reference area's copy of this file (`local/reference/docs/FIX-LOG.md`).
 
+## An outdated result was offered for download until its correction came back
+
+A person changed the time in a notice while it was being read. The old notice stayed under *Result* with its download and no
+word about the change, and a version that had passed vanished instead. The page called a version old only when it could see a
+newer one, and Work kept the last version for the next writer alone. Work now says for each version whether the request has
+moved past it, by the order of the record, and every place shows that.
+
+The reader that was let go read as one that could not finish. The history told every closed reading without a verdict as a
+failure. A reading that no longer decides anything is now told as that, before its session closes. Six view tests and one
+through the host fail without this. See [which result is the one to go by](rebuild/222-current-result.md).
+
 ## The first edit in a working copy could stay out of its commit where the repository is on a network drive
 
 Git tells a changed file by its length and its time in whole seconds, and trusts them only where the index is younger than the

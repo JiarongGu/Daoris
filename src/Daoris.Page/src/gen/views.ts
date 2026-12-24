@@ -1123,9 +1123,12 @@ export interface TaskPin {
 }
 
 export interface BoardResult {
+  answered?: boolean;
   changes: number;
   files?: BoardFile[];
   findings?: string;
+  number: number;
+  overtaken?: Words;
   reader?: BoardReader;
   reading: boolean;
   text: string;

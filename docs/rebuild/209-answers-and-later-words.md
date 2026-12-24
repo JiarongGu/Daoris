@@ -29,6 +29,7 @@ Words the person adds during a reading now start that reading again on the same 
 [Reread](../../src/Daoris.Work/Team.cs) does this for both kinds of work.
 
 - Plain work gets a new claim and a new reader. The earlier reader is stopped, and its verdict no longer counts.
+  The history says that [the request changed](222-current-result.md#a-reading-that-was-let-go), not that the reader failed.
 - A project's check lets go and the same commit is submitted again with the words in its request. Programs that
   finished on that commit are not run again. A submission that has not gone out yet simply goes out with the words.
 - A check made only of programs goes on. Programs do not read the request.

@@ -577,14 +577,14 @@ export function pretend(pace = 1): Host {
     const reader = opened(String(++serial), title, meadow, { within: place }, { role: "reviewer", own: "reads" });
     if (said.materials?.length) request.file = { name: "materials.csv", text: ["name,bytes",
       ...said.materials.map(file => `"${file.name.replaceAll('"', '""')}",${file.file?.bytes ?? new TextEncoder().encode(file.text).length}`)].join("\r\n") };
-    const back = { text, writer: maker.id, changes: 0,
+    const back = { text, writer: maker.id, changes: 0, number: 1,
       files: request.file && [{ name: request.file.name, bytes: new TextEncoder().encode(request.file.text).length }] };
     stand(request, "reading", named(reader.cast), "active", "live", { sessions: [maker.place, reader.place], acts: [] }, { ...idle, result: { ...back, reading: true } });
     queue(reader, { text: "对照要求核对交回的结果。", materials: said.materials });
     await go(reader);
     if (gone) return;
-    const findings = rows.get(reader.place)!.latest, passed = rows.get(reader.place)!.detail?.key === "views.state.Done";
-    tell(request, passed ? "pass" : "unread", who(reader), passed ? "ok" : "fail", passed ? findings : undefined, { target: reader.place });
+    const findings = rows.get(reader.place)!.latest, ended = rows.get(reader.place)!.detail?.key, passed = ended === "views.state.Done";
+    tell(request, passed ? "pass" : "unread", who(reader), passed ? "ok" : ended === "views.state.Stopped" ? "rest" : "fail", passed ? findings : undefined, { target: reader.place });
     stand(request, passed ? "done" : "unread", undefined, "earlier", passed ? "ok" : "fail", { latest: findings },
       { result: { ...back, reading: false, ...passed && { verdict: { key: "views.review.pass" }, findings } } });
   }

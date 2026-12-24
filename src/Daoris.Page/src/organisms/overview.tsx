@@ -7,7 +7,7 @@ import { fillingOf, firstLine, lessonsOf, noteOf, reachesOf } from "../core/cont
 import { taskOf } from "../core/desk.ts";
 import { baseName } from "../core/files.ts";
 import { titled, type Visit } from "../core/navigation.ts";
-import { materialsOf, overview, useHanded, useOutputs, usePlan } from "../core/outputs.ts";
+import { gistOf, materialsOf, overview, useHanded, useOutputs, usePlan } from "../core/outputs.ts";
 import { heldBy, startedFor } from "../core/exchange.ts";
 import { broughtTo, placed, related } from "../core/overview.ts";
 import { handOut } from "../core/pressing.ts";
@@ -45,7 +45,7 @@ function Serves({ task, visit }: Props & { task: Row }) {
   const repeated = task.text && brief.trimStart().startsWith(task.text.replace(/…$/, "").trim());
   return <RailSection id="rail/task" title={ui("rail.task")} summary={task.text}><RailRows>
     <RailRow icon="checklist" label={task.text ?? task.id} detail={label(task.detail)} tone={toneOf(task)} hint={[repeated ? brief : task.text, label(task.detail)].filter(Boolean).join("\n")} note={repeated ? undefined : brief} onOpen={open} />
-    {result && <RailRow icon="fileText" label={ui("tasks.result")} detail={result.verdict ? say(result.verdict) : firstLine(result.text)} onOpen={open} />}
+    {result && <RailRow icon="fileText" label={ui("tasks.result")} detail={result.verdict && !result.overtaken ? say(result.verdict) : firstLine(gistOf(result))} onOpen={open} />}
   </RailRows></RailSection>;
 }
 

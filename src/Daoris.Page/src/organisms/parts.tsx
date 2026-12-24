@@ -9,6 +9,7 @@ import { family } from "../core/tasks.ts";
 import { givenBy, leadTo } from "../core/exchange.ts";
 import { accountOf, tally } from "../core/handing.ts";
 import type { Visit } from "../core/navigation.ts";
+import { gistOf } from "../core/outputs.ts";
 import { seatsOf } from "../core/overview.ts";
 import { after, bearerOf, canStart, isOut, standOf, team } from "../core/team.ts";
 import { label, pressLabel, ui } from "../core/translate.ts";
@@ -37,7 +38,7 @@ function Part({ part, trail, tree }: { part: Row; trail: readonly string[]; tree
   // The words name whoever has it where that is what they are about.
   const told = said(!exchange && !named && name, exchange?.after && ui("asked.follow"), system(who), words), ready = canStart(part);
   const more = said(waits.length > 0 && ui("parts.after", { tasks: waits.map(task => task.text).join(" · ") }), isOut(stand) && !own && who?.queue?.length && ui("team.queued", { number: String(who.queue.length) }))
-    ?? (isOut(stand) && !exchange ? undefined : previewText(last ?? (exchange ? part.latest || subject : part.task?.result?.text) ?? ""));
+    ?? (isOut(stand) && !exchange ? undefined : previewText(last ?? (exchange ? part.latest || subject : part.task?.result && gistOf(part.task.result)) ?? ""));
   return <RailRow command={part.id} onOpen={exchange && !exchange.to ? undefined : () => leadTo(rows, visit, part.id)} label={title} detail={place} hint={[subject, said(role !== name && role, name), place, said(words, until)].filter(Boolean).join("\n")}
     figure={until || (stand === "busy" && who ? <Age iso={exchange ? part.since : who.since} /> : <Time brief iso={part.quiet ?? part.ended ?? part.at} />)} mark={<ConversationStateMark state={markOf(stand)} size={16} label />}
     disclosure={below.length ? { expanded: open, said: thread ? said(ui("asked.follow"), tally(rows, part))! : tally(rows, part), label: ui(toggle, { name: title }), change: expanded => fold(part.id, expanded) } : undefined}

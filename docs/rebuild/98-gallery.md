@@ -37,7 +37,7 @@ it from there.
 
 ## A piece of work to follow
 
-[market.ts](../../src/Daoris.Page/src/gallery/market.ts) tells one story in seven
+[market.ts](../../src/Daoris.Page/src/gallery/market.ts) tells one story in eight
 steps. A person plans a neighbourhood winter market with four makers. The wish
 comes with a stall list, last year's notes and the venue's terms. One maker leads,
 one plans the site, one does the budget and one checks. The site plan raises a
@@ -47,6 +47,8 @@ wrong entry time, and the corrected notice comes back.
 It stands where the host stands, answering OPEN and PRESS. Each step sends one
 CHANGE with only the rows that differ. Starting the work, answering the question,
 handing over and asking for the change each move the story on. So does Next.
+While the change is being made, the old notice stays in view and says that the
+request has moved past it ([222](222-current-result.md)).
 
 The replies are written in advance. The person's own words appear in the record,
 but they do not alter what the makers say next. Work asked for in other words is

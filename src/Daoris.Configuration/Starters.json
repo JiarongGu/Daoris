@@ -27,6 +27,7 @@
       "instructions": "Read the change against the task's brief and the repository's own documents. Read; never commit or change a file.\nCheck what the change says of earlier work and decisions through record, later corrections included.\nGrade each finding must, should or nit, with the file and line and what to do about it.\nHand back with the findings."
     },
     "writer": {
+      "reviseOnce": true,
       "description": "Does work that needs no repository: finds out, works out, writes and puts material in order.",
       "doors": ["record", "split", "redirect", "stop", "hand_over", "learn"],
       "delegates": ["writer", "reader"],

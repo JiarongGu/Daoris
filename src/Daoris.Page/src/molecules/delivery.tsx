@@ -3,6 +3,7 @@ import { RailSection } from "@daoris/ui/context";
 import { TerminalView } from "@daoris/ui/developer";
 import type { BoardCheck, BoardLanding, BoardNote, BoardResult, FixAttempt, Row, TaskPin } from "../gen/views.ts";
 import type { Store } from "../core/store.ts";
+import { overtakenOf } from "../core/outputs.ts";
 import { replaced, type HistoryMove } from "../core/tasks.ts";
 import { say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
@@ -177,7 +178,7 @@ const titleOf = ({ task }: Row) => ui(task?.repository ? "tasks.submission" : ta
 /// A part's reply names the task it goes back to; only that task's whole result is read.
 export function Result({ row, store, link, files }: Props & { /** The lines of the files that came with it. */ files: ReactNode }) {
   const result = row.task!.result;
-  return result ? <RailSection id="rail/result" title={titleOf(row)} needed={row.signal === "you"}><Box data-page-slot="" padding="compact">
+  return result ? <RailSection id="rail/result" title={titleOf(row)} summary={overtakenOf(row)} needed={row.signal === "you"}><Box data-page-slot="" padding="compact">
     <Given result={result} row={row} store={store} link={link} files={files} />
   </Box></RailSection> : null;
 }
@@ -187,12 +188,14 @@ function Given({ result, row, store, link, files }: Props & { result: BoardResul
   const rows = store.read().rows, writer = rows.get("session/" + result.writer)?.evidence.ran;
   const reader = result.reader;
   const assessment = [rows.get("session/" + reader?.session)?.who, result.verdict && say(result.verdict)].filter(Boolean).join(" · ");
+  const newest = row.task?.result, draft = ui("desk.draft", { number: String(result.number) }), earlier = !!result.overtaken || result.number < (newest?.number ?? 0);
   return <Box layout="stack" region="task-result">
+    {result.overtaken && <Text tone="wait">{draft} · {say(result.overtaken)}</Text>}
     <Excerpt tone="read" article text={result.text} />
     {/* The text as read: a result still being read is not yet the one to keep. */}
     {!result.reading && result.text && <Box layout="toolbar">
-      <Download name={(row.text || title).replace(/[\\/:*?"<>|]/g, "_") + ".txt"} text={result.text}>{ui("tasks.download")}</Download>
-      {row.id === store.read().place && result === row.task?.result && <Button onClick={() => store.choosePane({ tab: "artifacts" })}>{ui("desk.beside")}</Button>}
+      <Download name={(row.text || title).replace(/[\\/:*?"<>|]/g, "_") + (earlier ? " " + draft : "") + ".txt"} text={result.text}>{ui(earlier ? "tasks.downloadEarlier" : "tasks.download")}</Download>
+      {row.id === store.read().place && result === newest && <Button onClick={() => store.choosePane({ tab: "artifacts" })}>{ui("desk.beside")}</Button>}
     </Box>}
     {!!result.files?.length && <Box layout="stack">
       <Text tone="strong">{ui("desk.resultFiles")}</Text>

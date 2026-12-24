@@ -178,7 +178,8 @@ carries it, by topic; *rejected* gives the reason. Notes like `05-lines.md` are 
   Daoris folds completion and read positions in Views. Mute is per session. Reading leaves asks open.
   The same waiting list feeds the window and desktop reminders ([note 119](../rebuild/119-coming-back.md)).
 - **Status rolled up from agents; an unproven end reads unconfirmed.** `src/shared/worktree/row-display/worktree-status-rollup.ts`,
-  `src/shared/agent-status/contracts/agent-status-types.ts`. Daoris: taken as its own states (Lines facts).
+  `src/shared/agent-status/contracts/agent-status-types.ts`. Daoris: taken as its own states (Lines facts), and for a
+  reading that was stopped or let go ([note 222](../rebuild/222-current-result.md#a-reading-that-was-let-go)).
 - **A tool run as one sentence; a turn's line; a changed-files roll-up.**
   `src/shared/native-chat/tools/native-chat-tool-run-sentence.ts`, `src/renderer/src/components/native-chat/conversation/turns/NativeChatWorkingStatus.tsx`,
   `src/renderer/src/components/native-chat/tools/diffs/NativeChatTurnDiffRollup.tsx`. Daoris took the compact
@@ -297,6 +298,7 @@ These paths were read at `3e8ba6e3bf3` too. The questions apply even when every 
 - **What already happened?** `src/main/external-conversations/external-conversation-delivery-receipts.ts`
   recognises a repeated delivery and reports the unknown result of an interrupted one.
   `src/main/runtime/orchestration/db/attempt-outcome-projection.ts` distinguishes a lack of evidence.
+  Work says in the same way [which result to go by](../rebuild/222-current-result.md#orca), by the order of the record and not by age.
   Check the brief a replacement writer receives in Daoris, as well as the interruption visible to the
   original session. Reuse the act and its outcome in the record. A fresh agent can choose a fresh request id.
 - **Can the next agent open the material?** `src/main/native-chat/agent-session-wire/recovery/structured-agent-session-continuation-context.ts`

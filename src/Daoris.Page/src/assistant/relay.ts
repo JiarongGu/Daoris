@@ -3,6 +3,7 @@ import type { Row, SettingsView } from "../gen/views.ts";
 import { firstLine } from "../core/context.ts";
 import { givenBy } from "../core/exchange.ts";
 import { keptAt } from "../core/files.ts";
+import { overtakenOf } from "../core/outputs.ts";
 import { accountOf, resultFile, tally } from "../core/handing.ts";
 import type { Rows } from "../core/store.ts";
 import { after, isOut, standOf, type Stand } from "../core/team.ts";
@@ -33,7 +34,7 @@ export function cardOf(on: Row, { id, at, from, text, target }: { id: string; at
       title: told(text ?? part?.text ?? target, place), asks: !!asked && !asked.help || undefined,
       reason: over ? undefined : told(words, until, part?.task?.answers && ui("handout.returns")) || undefined, acts: asked ? asked.to ? ["open"] : [] : part ? ["open"] : [],
       // Work that ended without its result was stopped or given up, and its own words say which.
-      outcome: !over ? undefined : stand === "lost" ? told(words, result?.text ?? last) : result?.text ?? part?.latest,
+      outcome: !over ? undefined : stand === "lost" ? told(words, !result?.overtaken && result?.text || last) : [part && overtakenOf(part), result?.text].filter(Boolean).join("\n\n") || part?.latest,
       items: asked ? [
         ...(asked.sent ?? []).map(file => ({ id: keptAt(file), kind: "file" as const, label: file.name, detail: file.revision == null ? ui("handout.sentFiles") : `${ui("handout.sentFiles")} · ${ui("desk.version")} ${file.revision}` })),
         ...inside.map(one => ({ id: one.id, kind: "branch" as const, label: one.text ?? one.id, detail: told(taker(rows, one, settings).name, accountOf(rows, one, part, settings).words) })),

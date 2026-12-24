@@ -41,8 +41,8 @@ export function paperOf(name: string, text: string): Paper | undefined {
 type Found = { paper?: Paper; trouble?: Trouble; refusal?: Refusal };
 
 /// An office document, read here from its own bytes. Nothing leaves this computer and no other program is started.
-export function Document({ store, name, bytes, file, visit, line, head }: {
-  store: Store; name: string; /** The line above it, with what can be done with it. */ head: (acts: ShelfActList) => ReactNode; /** How large it is. */ bytes?: number; visit: Visit; line?: string; file: (watch?: Watch) => Promise<Whole>;
+export function Document({ store, name, saveAs = name, bytes, file, visit, line, head }: {
+  store: Store; name: string; saveAs?: string; /** The line above it, with what can be done with it. */ head: (acts: ShelfActList) => ReactNode; /** How large it is. */ bytes?: number; visit: Visit; line?: string; file: (watch?: Watch) => Promise<Whole>;
 }) {
   const heavy = (bytes ?? 0) > 64 << 20;
   const [found, find] = useState<Found>(), [done, tell] = useState(0), [agreed, agree] = useState(!heavy), [sheet, choose] = useState(0), [zoom, fit] = useState("100");
@@ -59,7 +59,7 @@ export function Document({ store, name, bytes, file, visit, line, head }: {
   }, [name, line, agreed]);
   const { rows, place, status } = store.read(), here = rows.get(place), paper = found?.paper;
   const talks = here?.kind === "session" && controls(here, status?.asks).composer.includes("send");
-  const top = head(takes({ store, visit, name, file: () => file(), text: paper && (async () => ({ text: textOf(paper, wording) })) }).concat(paper ? forms(name, paper) : []));
+  const top = head(takes({ store, visit, name: saveAs, file: () => file(), text: paper && (async () => ({ text: textOf(paper, wording) })) }).concat(paper ? forms(saveAs, paper) : []));
   if (!agreed) return <Box layout="stack">{top}<Paragraph tone="soft">{ui("desk.heavy", { size: size(bytes!) })}</Paragraph><Box layout="toolbar"><Button onClick={() => agree(true)}>{ui("desk.openAnyway")}</Button></Box></Box>;
   if (!found) return <>{top}<Paragraph tone="soft">{done && bytes ? ui("desk.reading", { done: size(done), all: size(bytes) }) : ui("loading")}</Paragraph></>;
   if (!paper) return <>{top}<Refused refusal={found.refusal ?? { words: { key: "desk." + found.trouble } }}>

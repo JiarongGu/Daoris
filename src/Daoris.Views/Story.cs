@@ -56,7 +56,6 @@ sealed class Story(string id, IReadOnlyDictionary<string, SessionHeader> session
     readonly Dictionary<(string Session, ActId Act), Line> unproven = [];
     Line? checks, moving;
     bool started, dropped;
-    int drafts;
     long pos;
     Evidence evidence = new(0);
     DateTimeOffset at;
@@ -132,10 +131,13 @@ sealed class Story(string id, IReadOnlyDictionary<string, SessionHeader> session
             else Tell(task.Plain ? "result" : "submitted", Agent(change.Draft?.Writer ?? change.Session), Signal.Live,
                 change.Draft is { Text.Length: 0, Files: { } named } ? string.Join("\n", named.Select(f => f.Name)) : change.Draft?.Text,
                 (change.Draft?.Writer ?? change.Session) is { } from ? $"session/{from}" : null,
-                draft: string.IsNullOrWhiteSpace(change.Draft?.Text) ? null : ++drafts);
+                draft: string.IsNullOrWhiteSpace(change.Draft?.Text) ? null : change.Draft.Number);
         }
         // Taking a version changes what it is, not what its reader found. The person's own line says so.
         else if (change.Draft is { Accepted: false } draft) Read(draft.Reader, draft.Verdict, draft.Findings, ModelVoice.Of(draft.Ran));
+        // What each of them read is not what will be decided on. That ends a reading and is no failure of its reader (note 222).
+        if (task.OvertookReading(before))
+            foreach (var line in reading.Values.Where(l => l.Signal == Signal.Live)) Retell(line, Say(Overtaken), Signal.Rest);
         if (change.Checks is { } results && !task.Requirements.IsEmpty)
         {
             if (checks is null || before.Pin != task.Pin) checks = Tell("checks", (null, Daoris), Signal.Live);
@@ -160,6 +162,8 @@ sealed class Story(string id, IReadOnlyDictionary<string, SessionHeader> session
             Tell("dropped", change.StepIn is null ? (null, Daoris) : By(change.Author, change.Seat), Signal.Rest);
         }
     }
+
+    const string Overtaken = "overtaken";
 
     // What a writer that is gone began and nobody saw end. Whoever goes on is told to look before doing it again, and so is the person. The task's
     // own folder shows for itself what became of a file there.
@@ -286,13 +290,13 @@ sealed class Story(string id, IReadOnlyDictionary<string, SessionHeader> session
             case F.Became { State: SessionState.Stopped }:
                 Close(asking, key);
                 // Stop need not close the session. A later report still belongs to this reading.
-                if (reading.TryGetValue(key, out var stopped)) Retell(stopped, Say("unread"), Signal.Rest);
+                if (reading.TryGetValue(key, out var stopped) && stopped.Signal == Signal.Live) Retell(stopped, Say("unread"), Signal.Rest);
                 break;
             case F.Became: Close(asking, key); break;
             case F.Closed closed:
                 Close(asking, key);
-                // A reading cut off by a restart or a failure has no verdict. Another reader's own line follows it.
-                if (closed.Failed is { } why && reading.Remove(key, out var cut)) Retell(cut, Say("unread"), Signal.Fail, why);
+                // A reading cut off by a restart or a failure has no verdict. Another reader's own line follows it. One that was let go stays that.
+                if (closed.Failed is { } why && reading.Remove(key, out var cut) && cut.Words.Key != Say(Overtaken).Key) Retell(cut, Say("unread"), Signal.Fail, why);
                 break;
         }
     }

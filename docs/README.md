@@ -206,6 +206,7 @@ below lists every current note, by subject. The order of the work is `../ROADMAP
 |`rebuild/219-a-model-named-at-the-console.md`|Type the maker, model and effort a conversation goes on with, and read what came of it|
 |`rebuild/220-a-failure-and-a-reader-told-apart.md`|Run a failed check again on the same commit and say which tool ended a reader|
 |`rebuild/221-working-across-makers.md`|A real change from the window through a different maker's reading to a verified landing, and work across file systems|
+|`rebuild/222-current-result.md`|Tell which version of a result to go by once the request has changed, and why a check ended without a verdict|
 
 ## The rebuild's old notes (history)
 

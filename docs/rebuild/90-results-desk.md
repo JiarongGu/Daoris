@@ -26,7 +26,8 @@ and shown by the same diff as a change from Git, with the words that changed
 marked inside a reworded sentence. What there is to compare depends on where the
 text comes from:
 
-- A draft, a hand-back or a material is on the record, so every version is there.
+- A draft, a hand-back or a material is on the record, so every version is there. One that the request has moved past
+  [says so](222-current-result.md), also before a newer one is back.
 - A file in a task's copy can be set beside the commit the work began from.
 - Any other file can be set beside what this window has read of it before. That
   is kept in memory, six readings to a file, and goes when the window closes.

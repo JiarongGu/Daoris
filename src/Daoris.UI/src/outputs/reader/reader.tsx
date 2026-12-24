@@ -12,7 +12,7 @@ import { useWords as useSharedWords } from "../../foundation/words.tsx";
 import { Menu, type MenuEntryList } from "../../navigation/overlay/Menu";
 import { useReading } from "../core/content.ts";
 import { describe, folderOf, isCut, isFileName, useExtent } from "../core/facts.ts";
-import { isChangeOnly, isDelivery, isLive, isTrouble, outputsOf, seriesOf } from "../core/gather.ts";
+import { isChangeOnly, isDelivery, isLive, isTrouble, outputsOf, seriesOf, whyOutdated } from "../core/gather.ts";
 import { ActProblem, OutputActs, useOutputActs } from "../parts/acts.tsx";
 import { ChangeCount } from "../parts/changes.tsx";
 import { ExtentNote } from "../parts/extent.tsx";
@@ -56,7 +56,7 @@ export function OutputReader({ item, active = true, onBack, steps, tight, more =
   const plain = isDelivery(item) && !live && !isCut(extent);
   // 留在后台的可能是别的会话的，所以照它自己的会话去找。
   const ask = allTurns.find((turn) => turn.session === item.session && turn.id === item.turn)?.ask;
-  const versions = seriesOf(item, outputsOf(all, item.session)), told = describe(item, words, locale, versions);
+  const versions = seriesOf(item, outputsOf(all, item.session)), told = [whyOutdated(item, versions, words.outdated), describe(item, words, locale, versions)].filter(Boolean).join(" · ");
   // 看的是文件本身时，旁边就能去看这次改了哪几行。
   const own = made.flatMap((one) => [one, ...one.earlier]).find((one) => one.item === item && !isChangeOnly(one));
   const [file, setFile] = useState(view.file);

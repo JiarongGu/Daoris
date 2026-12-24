@@ -2,6 +2,7 @@ import type { ConversationArrangement, ConversationGrouping, ConversationListIte
 import type { Repository, Row, Signal } from "../gen/views.ts";
 import { holds, titled, waitsIn } from "../core/navigation.ts";
 import { answersTo } from "../core/handing.ts";
+import { gistOf } from "../core/outputs.ts";
 import { newRooms, registered, siteAt, sites as everywhere, staffed } from "../core/opening.ts";
 import { stands } from "../core/running.ts";
 import type { Rows, Store } from "../core/store.ts";
@@ -71,7 +72,7 @@ function itemOf(row: Row, rows: Rows, asking: boolean, unsent?: string, project?
     const { role } = (parent ?? row).groups ?? {};
     return {
       id, title: titled(row, rows), at: row.quiet ?? row.at, state: asking ? "needs-you" : runOf(row), now: (asking || row.signal === "you") && row.question || (plain.has(row.detail?.key ?? "") ? undefined : now),
-      preview: row.question ?? row.latest ?? row.task?.result?.text ?? row.task?.brief,
+      preview: row.question ?? row.latest ?? (row.task?.result && gistOf(row.task.result)) ?? row.task?.brief,
       draft: !!unsent, draftText: unsent, unread: nav?.unread ? 1 : 0, pinned: nav?.pinned, archived: nav?.archived && !asking,
       section: nav?.group, project, role: role || undefined, participants: [...new Set(row.seats?.map(seat => seated(seat)) ?? members.map(member => partner(member)))],
     };

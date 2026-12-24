@@ -110,7 +110,8 @@ export interface ReviewCardProps {
   size?: ConversationSize;
 }
 
-const weightOrder = { must: 0, should: 1, note: 2 } as const, reviewMarks: Record<ReviewData["state"], RunState> = { running: "running", passed: "done", changes: "needs-you", failed: "failed" };
+const weightOrder = { must: 0, should: 1, note: 2 } as const, reviewMarks: Record<ReviewData["state"], RunState> = { running: "running", passed: "done", changes: "needs-you", failed: "failed", stopped: "stopped", superseded: "stopped" },
+  reviewTones: Partial<Record<ReviewData["state"], "success" | "warning" | "danger" | "accent">> = { running: "accent", passed: "success", changes: "warning", failed: "danger" };
 
 function FindingRow({ finding, onFinding, canShow, onLink, size }: { finding: Finding } & Pick<ReviewCardProps, "onFinding" | "canShow" | "onLink" | "size">) {
   const words = useWords(), say = words.review, act = useAction(onFinding), [pressed, setPressed] = useState<FindingAct>(), [why, setWhy] = useState<string>(), own = `finding/${finding.id}`, [open, turn] = useFoldable(own, ({ part }) => part === `${own}/detail` || part === `${own}/reply`, undefined, finding.weight === "must" && finding.state === "open"), id = useId();
@@ -155,7 +156,7 @@ export function ReviewCard({ review: { from, subject, state, summary, findings, 
   }
   return <section className="du-conversation du-conversation-card du-conversation-review" data-state={state} data-size={scale} aria-label={words.list([from.name, subject, say.states[state]])}>
     <header><ParticipantMark who={from} size={26} /><span><ParticipantName who={from} onOpen={onOpenParticipant} /><h4 data-part="title">{subject}</h4></span>
-      <Badge tone={state === "passed" ? "success" : state === "changes" ? "warning" : state === "failed" ? "danger" : "accent"} icon={<StateMark state={reviewMarks[state]} size={11} />}>{say.states[state]}</Badge>{open > 0 && <small>{say.open(open)}</small>}<TimeOf at={at} /></header>
+      <Badge tone={reviewTones[state]} icon={<StateMark state={reviewMarks[state]} size={11} />}>{say.states[state]}</Badge>{open > 0 && <small>{say.open(open)}</small>}<TimeOf at={at} /></header>
     {summary && <Prose part="summary" text={summary} onLink={onLink} size={scale} />}
     {waiting.length > 0 && rows(waiting)}
     {!findings.length && state === "passed" && !summary && <p className="du-conversation-review-none">{say.none}</p>}

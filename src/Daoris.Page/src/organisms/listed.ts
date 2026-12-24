@@ -2,7 +2,7 @@ import type { ShelfAct, ShelfGroup, ShelfItem } from "@daoris/ui/outputs";
 import type { BoardFile, CopyItem, PaneArtifact, Row } from "../gen/views.ts";
 import { baseName, folderOf, lookOf } from "../core/files.ts";
 import { originOf, returnedIn, returnedParts } from "../core/handing.ts";
-import type { Handed, Overview, Work, Written } from "../core/outputs.ts";
+import { overtakenOf, type Handed, type Overview, type Work, type Written } from "../core/outputs.ts";
 import type { Pane, Store } from "../core/store.ts";
 import { say, ui } from "../core/translate.ts";
 import { placeOf, wayTo, whence, type Desk } from "./desk.ts";
@@ -60,7 +60,7 @@ export const handedLine = ({ store, subject, visit }: Listing, { key, name, vers
 /// Opens a file of a task's own result, and its line. `version` tells one draft's file from the next one's of the same name.
 export const openResult = (store: Store, path: string) => store.choosePane({ tab: "file", path, from: "artifacts" });
 export const resultLine = ({ store, subject }: Listing, { name, bytes }: BoardFile, version?: string): ShelfItem => ({
-  id: "file/" + name, name: baseName(name), title: name, place: folderOf(name), bytes, peek: peekAt(store, subject, name, version), onOpen: () => openResult(store, name) });
+  id: "file/" + name, name: baseName(name), title: name, place: folderOf(name), bytes, outdated: overtakenOf(subject), peek: peekAt(store, subject, name, version), onOpen: () => openResult(store, name) });
 
 /// Something a part handed back, as a pane names it: the part, and the file where it is one. It is read here and stays with the part that made it.
 export const inPart = (part: Row, file?: string) => file === undefined ? part.id : part.id + "/file/" + file;
@@ -79,10 +79,10 @@ export function waysOf({ store, subject, visit }: Listing, part: Row, file?: str
 export function replies(desk: Listing): ShelfGroup {
   const { store, subject } = desk, parts = returnedParts(store.read().rows, subject), several = parts.length > 1;
   return { id: "parts", title: ui("request.parts"), peeks: several ? 0 : undefined, items: parts.flatMap((part): ShelfItem[] => {
-    const { text, files } = part.task!.result!, from = originOf(parts, part, subject), open = (file?: string) => () => store.choosePane({ tab: "artifacts", path: inPart(part, file) });
+    const { text, files } = part.task!.result!, from = originOf(parts, part, subject), outdated = overtakenOf(part), open = (file?: string) => () => store.choosePane({ tab: "artifacts", path: inPart(part, file) });
     return [
-      ...text ? [{ id: inPart(part), icon: "chat" as const, name: part.text ?? part.id, title: from, from, at: part.at, says: text, acts: waysOf(desk, part), onOpen: open() }] : [],
-      ...files?.map(file => ({ id: inPart(part, file.name), name: baseName(file.name), title: from + " · " + file.name, from, place: folderOf(file.name), under: several && !!text, bytes: file.bytes, acts: waysOf(desk, part, file.name),
+      ...text ? [{ id: inPart(part), icon: "chat" as const, name: part.text ?? part.id, title: from, from, outdated, at: part.at, says: text, acts: waysOf(desk, part), onOpen: open() }] : [],
+      ...files?.map(file => ({ id: inPart(part, file.name), name: baseName(file.name), title: from + " · " + file.name, from, place: folderOf(file.name), outdated, under: several && !!text, bytes: file.bytes, acts: waysOf(desk, part, file.name),
         peek: peekAt(store, part, file.name, part.version), onOpen: open(file.name) })) ?? [],
     ];
   }) };

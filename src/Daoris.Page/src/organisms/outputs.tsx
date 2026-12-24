@@ -1,7 +1,7 @@
 import { Loading } from "@daoris/ui/foundation";
 import { leadingPeeks, ReadingHead, Shelf, ShelfSplit, type ShelfGroup } from "@daoris/ui/outputs";
 import type { BoardFile, CopyItem, PaneArtifact, PaneMaterial, Refusal, Row } from "../gen/views.ts";
-import { baseName, fileName, keptAt, whole, type Ask } from "../core/files.ts";
+import { baseName, draftName, fileName, keptAt, whole, type Ask } from "../core/files.ts";
 import { drafts, materialsOf, overview, tally, taskMaterials, useHanded, type Handed, type Index, type Version, type Written } from "../core/outputs.ts";
 import { useQuery } from "../core/query.ts";
 import { elsewhere, originOf, returnedParts } from "../core/handing.ts";
@@ -26,6 +26,15 @@ const ofPart = ({ tab, path }: Pane) => tab === "artifacts" && path?.startsWith(
 /// What the open thing is called. One of several files of a name is called by where it is from too.
 const calledIn = (desk: Listing, pane: Pane) => replies(desk).items.find(({ id }) => id === ofPart(pane))?.title;
 
+// The list can be entirely behind the open result. Its own heading and the copy taken away must identify an earlier version.
+function resultCopy(row: Row, name: string) {
+  const result = row.task?.result, written = result?.number;
+  if (!result?.overtaken) return { written, saveAs: name, note: undefined };
+  const draft = ui("desk.draft", { number: String(written) });
+  const saveAs = draftName(name, written);
+  return { written, saveAs, note: <Text tone="wait">{draft} · {say(result.overtaken)}</Text> };
+}
+
 /// One thing a part handed back, read where it was found. A file is read from the part that has it, however many others there are of its name.
 function Returned({ store, pane, subject, visit, back }: Desk & { back: Way }) {
   const { rows } = store.read(), parts = returnedParts(rows, subject), path = pane.path!, desk = { store, subject, visit };
@@ -35,13 +44,14 @@ function Returned({ store, pane, subject, visit, back }: Desk & { back: Way }) {
     <ReadingHead name={baseName(path)} back={back} /><Paragraph tone="soft">{ui("inspect.missing")}</Paragraph>
   </Box>;
   const from = originOf(parts, part, subject), place = elsewhere(part, subject), title = part.text ?? part.id, [source, task] = waysOf(desk, part, name), follow = (to: string) => store.choosePane({ tab: "artifacts", path: inPart(part, to) });
-  if (name === undefined) return <Reader store={store} pane={pane} back={back} steps={steps} name={fileName(title, ".md")} title={title} text={text} breaks source={source}
-    note={<Text tone="caption">{place && place + " · "}<Time brief iso={part.at} /></Text>}
+  const copy = resultCopy(part, name ?? fileName(title, ".md"));
+  if (name === undefined) return <Reader store={store} pane={pane} back={back} steps={steps} name={copy.saveAs} title={title} text={text} breaks source={source}
+    note={copy.note ?? <Text tone="caption">{place && place + " · "}<Time brief iso={part.at} /></Text>}
     follow={address => files?.some(({ name }) => name === address) ? () => follow(address) : undefined}
-    acts={[...takes({ store, visit, name: fileName(title, ".md"), text: async () => ({ text }) }), task]} />;
+    acts={[...takes({ store, visit, name: copy.saveAs, text: async () => ({ text }) }), task]} />;
   // How it is read is told to the reader by the file's own name, and kept here by the part's.
-  return <Opened store={store} pane={{ ...pane, tab: "file", path: name, from: "artifacts" }} subject={part} visit={visit} path={name} written={part.version} back={back} steps={steps} source={source}
-    note={<Text tone="caption">{from} · {size(files!.find(file => file.name === name)!.bytes)}</Text>} also={task && [task]}
+  return <Opened store={store} pane={{ ...pane, tab: "file", path: name, from: "artifacts" }} subject={part} visit={visit} path={name} written={copy.written} saveAs={copy.saveAs} back={back} steps={steps} source={source}
+    note={copy.note ?? <Text tone="caption">{from} · {size(files!.find(file => file.name === name)!.bytes)}</Text>} also={task && [task]}
     choose={to => to.path === name ? store.choosePane({ ...to, tab: "artifacts", path, from: undefined }) : to.path && follow(to.path)} />;
 }
 
@@ -127,15 +137,16 @@ function Artifact({ store, pane, subject, visit, item, kin, back }: Desk & { ite
 }
 
 /// A text or a file in all its versions, the newest on show until another is chosen. A text can be read beside any other version of it.
-function Versions({ store, pane, visit, subject, name, title, back, versions, numbered, breaks }: Desk & {
-  name: string; title?: string; back?: Way; versions: Version[]; numbered: (number: string) => string; breaks?: boolean;
+function Versions({ store, pane, visit, subject, name: nameOf, title, back, versions, numbered, breaks }: Desk & {
+  name: (version: Version) => string; title?: string; back?: Way; versions: Version[]; numbered: (number: string) => string; breaks?: boolean;
 }) {
   const shown = versions.find(({ key }) => key === pane.version) ?? versions[0]!;
   const words = ({ number, at }: Version) => [numbered(String(number)), at && instant(at)].filter(Boolean).join(" · ");
-  const note = versions.length > 1 ? <Choice compact label={ui("desk.version")} value={shown.key} options={versions.map(({ key }) => key)}
+  const which = versions.length > 1 ? <Choice compact label={ui("desk.version")} value={shown.key} options={versions.map(({ key }) => key)}
     display={key => words(versions.find(version => version.key === key)!)}
     edit={version => store.choosePane({ ...pane, version, against: pane.against === version ? undefined : pane.against })} />
     : <Text tone="caption">{words(shown)}</Text>;
+  const note = <>{which}{shown.overtaken && <Text tone="wait">{say(shown.overtaken)}</Text>}</>, name = nameOf(shown);
   const source = shown.source ? wayTo({ subject, visit }, shown.source) : undefined;
   if (shown.file) return <Opened key={shown.file.path} store={store} pane={pane} subject={subject} visit={visit} path={keptAt(shown.file)} back={back} note={note} source={source} />;
   return <Reader store={store} pane={pane} back={back} name={name} title={title} text={shown.text} breaks={breaks} note={note} source={source}
@@ -146,7 +157,7 @@ function Versions({ store, pane, visit, subject, name, title, back, versions, nu
 /// One file that was handed over, in every version of it.
 function Given({ files, back, store, subject, visit, pane }: Desk & { files: Handed[]; back: Way }) {
   const file = files.find(({ key }) => key === pane.path);
-  return file ? <Versions store={store} subject={subject} visit={visit} pane={pane} back={back} name={file.name} versions={file.versions} numbered={number => ui("materials.revision", { number })} />
+  return file ? <Versions store={store} subject={subject} visit={visit} pane={pane} back={back} name={() => file.name} versions={file.versions} numbered={number => ui("materials.revision", { number })} />
     : <Box layout="stack"><ReadingHead name={pane.path!.replace(/^file\//, "")} back={back} /><Paragraph tone="soft">{ui("inspect.missing")}</Paragraph></Box>;
 }
 
@@ -155,20 +166,22 @@ function Given({ files, back, store, subject, visit, pane }: Desk & { files: Han
 export function TaskOutputs({ store, pane, visit, subject }: Desk) {
   const { rows } = store.read(), { path, tab } = pane, desk = { store, subject, visit };
   const versions = drafts(rows, subject), handed = taskMaterials(rows, subject), files: readonly BoardFile[] = subject.task!.result?.files ?? [];
+  const file = path && tab === "file" ? resultCopy(subject, path) : undefined;
   // Drafts are counted from one, so what is missing below the oldest on show is in the part of the story that is not loaded yet.
   const oldest = versions.at(-1);
-  const more = oldest && (oldest.key === "current" || oldest.number > 1)
+  const more = oldest && oldest.number > 1
     && rows.get("place/" + subject.id)?.children.some(id => rows.get(id)?.kind === "earlier");
+  const numbered = (number: number | string) => ui("desk.draft", { number: String(number) });
   const title = ui(subject.task!.repository ? "tasks.submission" : subject.task!.answers ? "tasks.reply" : "tasks.result");
   const back: Way = { label: title, onBack: () => store.choosePane({ tab: "artifacts" }) }, returned = ofPart(pane), reading = returned ?? (tab !== "artifacts" && path ? tab + "/" + path : undefined);
   const list = <Box data-page-slot="" layout="stack">
     <Box padding="compact">
-      {versions.length ? <Versions store={store} subject={subject} visit={visit} pane={reading ? { tab: "artifacts" } : pane} name={fileName(subject.text ?? "", ".md")} title={title}
-        versions={versions} breaks numbered={number => ui("desk.draft", { number })} />
+      {versions.length ? <Versions store={store} subject={subject} visit={visit} pane={reading ? { tab: "artifacts" } : pane} name={version => fileName(subject.text ?? "", (version.overtaken || version !== versions[0] ? " " + numbered(version.number) : "") + ".md")} title={title}
+        versions={versions} breaks numbered={numbered} />
         : <Paragraph tone="soft">{ui("desk.noResult")}</Paragraph>}
     </Box>
     <Shelf label={ui("inspect.open")} current={reading} findAt={findAt} more={!!more && { label: ui("desk.earlier"), onMore: () => void store.more() }} groups={[
-      { id: "files", title: ui("desk.resultFiles"), items: files.map(file => resultLine(desk, file, versions[0]?.key)) },
+      { id: "files", title: ui("desk.resultFiles"), items: files.map(file => resultLine(desk, file, String(subject.task!.result!.number))) },
       replies(desk),
       given(desk, handed),
     ]} />
@@ -176,6 +189,6 @@ export function TaskOutputs({ store, pane, visit, subject }: Desk) {
   return <ShelfSplit key={subject.id} memory={memoryOf(store, subject, "artifacts")} list={list} reading={reading} label={calledIn(desk, pane) ?? (path ? baseName(path) : title)}>
     {reading && <Box data-page-slot="">{returned ? <Returned key={path} store={store} subject={subject} visit={visit} pane={pane} back={back} /> : tab === "materials" ? <Given store={store} subject={subject} visit={visit} pane={pane} back={back} files={handed} />
       // The files of a result, and those that were given, are read as any other file is, from where they are kept.
-      : <Opened key={path} store={store} subject={subject} visit={visit} pane={pane} path={path!} back={back} steps={stepsOf(inOrder(files.map(({ name }) => name)), path!, to => openResult(store, to))} />}</Box>}
+      : <Opened key={path} store={store} subject={subject} visit={visit} pane={pane} path={path!} note={file?.note} saveAs={file?.saveAs} written={file?.written} back={back} steps={stepsOf(inOrder(files.map(({ name }) => name)), path!, to => openResult(store, to))} />}</Box>}
   </ShelfSplit>;
 }

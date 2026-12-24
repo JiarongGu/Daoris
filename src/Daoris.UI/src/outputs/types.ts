@@ -100,6 +100,8 @@ export interface OutputItem {
   /** 同一样东西反复做出来时用同一个名字，新的一份会接在旧的后面。 */
   series?: string;
   version?: number;
+  /** 后面还没有新的一份，但它已经不是该用的那一份了：一句原因，例如“要求改了，新版还没交回”。有了更新的一份就不再写它。 */
+  outdated?: string | undefined;
   /** 改动了哪些文件。kind 是 change 时，清单里一个文件一行。 */
   changes?: readonly OutputChange[];
   /** 手上已有的内容。没有就由 onLoad 去取。 */

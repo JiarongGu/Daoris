@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Row } from "../gen/views.ts";
 import type { Visit } from "../core/navigation.ts";
 import { siteAt, tries } from "../core/opening.ts";
+import { gistOf } from "../core/outputs.ts";
 import { waiting } from "../core/team.ts";
 import type { Store } from "../core/store.ts";
 import { listed, ui } from "../core/translate.ts";
@@ -37,7 +38,7 @@ function Entries({ title, rows, visit }: { title: string; rows: Row[]; visit: Vi
   if (!rows.length) return null;
   return <Section title={title} count={rows.length}>
     <Box>{(all ? rows : rows.slice(0, shown)).map(row => <Button key={row.id} variant="ghost" full onClick={() => visit(row.id)}>
-      <Entry tight row={row} preview={gist(row.task?.result?.text ?? row.latest ?? "")} />
+      <Entry tight row={row} preview={gist((row.task?.result && gistOf(row.task.result)) ?? row.latest ?? "")} />
     </Button>)}</Box>
     {rows.length > shown && <Box layout="toolbar">
       <Button variant="ghost" aria-expanded={all} onClick={() => show(!all)}>{all ? ui("show.less") : ui("home.all", { number: String(rows.length) })}</Button>

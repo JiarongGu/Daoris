@@ -66,7 +66,7 @@ export async function edit(message: string, text: string) {
 | `question` | 请人决定一件事 | `onAnswer` |
 | `handoff` | 交接，每一步都是同样高的一行，交回时后面的字不动；进行中有 `reason` 就用它说现在怎样，有人接手却停着等别的事时用 `waiting`，不走计时，没成的原因露在行下，其余点开看。`acts` 写明这一次能做什么，不写就按状态给出，空的就没有操作。只是问一句、等一个答复时写 `asks`，说法换成“问”“已答复”“没有答复”。同一位只换了背后的模型时写 `relay`，两边是同一个 `id`，行里写厂家和型号，不写“交给” | `onHandoff`，打开材料时用 `onOpenTarget` |
 | `exchange` | 智能体之间的往来 | `onOpenParticipant` |
-| `review` | 审阅结论与问题。只有通过说明时收成一行，点开或搜索命中可看全文。需要修改时直接展示 | `onFinding` |
+| `review` | 审阅结论与问题。只有通过说明时收成一行，点开或搜索命中可看全文。需要修改时直接展示。`failed` 是没能查完，`stopped` 是被叫停，`superseded` 是要查的东西变了，后两种不算失败 | `onFinding` |
 | `compare` | 同一个问题的几份回答 | `onPickAnswer` |
 | `turn` | 一轮结束 | `onOpenChange`，`onRetry` 收到的是这一轮的编号 |
 | `step` | 一行说明，例如谁加入了。`problem` 一直在下面，`facts` 点开才看。说的是智能体自己做的事（例如压缩会话）时写上 `from`，它接着说就不再署名 | 无 |

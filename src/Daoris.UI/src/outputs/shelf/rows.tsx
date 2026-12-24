@@ -32,6 +32,8 @@ export interface ShelfItem {
   detail?: string | undefined;
   /** 它自己说的话，给全文。平时露出开头一行，找东西时也在里面找，露出对上的那一行。 */
   says?: string | undefined;
+  /** 它已经不是该用的那一份，一句原因。写在最前面，窄了也看得见。 */
+  outdated?: string | undefined;
   /** 有话要紧，例如没有保存下来。代替 place 和 detail。 */
   trouble?: string | undefined;
   /** 同一样东西的另一面，例如这次的改动。给了行数就写 `+12 −3`，没有才写 label。 */
@@ -61,14 +63,14 @@ function Mark({ mark: { label, title, added = 0, removed = 0, onOpen } }: { mark
 }
 
 export function Row({ item, apart, opens, current, last, query = "", lead }: { item: ShelfItem; /** 同名的几件里，靠这一截文件夹分清。 */ apart?: string | undefined; /** 开头和别的一样时，从哪里露起。 */ opens?: string | undefined; current: boolean; /** 刚读过的那一件。 */ last?: boolean; query?: string; /** 排在最前，有得看就画成卡片。 */ lead?: boolean }) {
-  const { id, name, icon, place, from, under, detail, says, trouble, mark, note, bytes, at, title, acts, onOpen } = item;
+  const { id, name, icon, place, from, under, detail, says, outdated, trouble, mark, note, bytes, at, title, acts, onOpen } = item;
   const acting = useShelfActs(), { locale } = useSharedWords(), big = bytes === undefined ? undefined : formatBytes(bytes, locale), timed = at !== undefined;
   // 缩进的那几件，从哪里来已经写在上面那一行。
   const source = under && !query ? undefined : sourceBeside(from, name);
   return (
     <Line id={id} look="delivery" current={current} last={last} under={under && !query} title={title} onOpen={onOpen} peek={lead ? item.peek : undefined}
       icon={() => <Icon name={icon ?? fileIcon(name)} size={16} />} name={<FileName query={query}>{name}</FileName>}
-      apart={apart} told={trouble || [apart === undefined && whereFrom(source, place), detail, timed && big].filter(Boolean).join(" · ")} trouble={!!trouble} says={says} opens={opens} query={query} below={apart !== undefined || !!source || !!says}
+      apart={apart} told={trouble || [outdated, apart === undefined && whereFrom(source, place), detail, timed && big].filter(Boolean).join(" · ")} trouble={!!trouble} says={says} opens={opens} query={query} below={apart !== undefined || !!source || !!says}
       note={[note, !timed && big].filter(Boolean).join(" · ") || undefined} time={timed && <Timestamp at={at} hint={false} />} marks={mark && <Mark mark={mark} />} acts={acts && <ShelfActs acts={acts} acting={acting} />}>
       <ShelfTold acting={acting} />
     </Line>

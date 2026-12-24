@@ -88,11 +88,12 @@ actors. The kernel gives each consumer an id and records its parent and attribut
     The sender sees the public duties and destinations. Each colleague keeps its own instructions.
     The session and Work use the same target text to compare the place and role. A slash in a role name
     cannot change its place.
-  - `reviseOnce` (a boolean, `false` by default) lets the role take a reader's `fix` of its plain result
+  - `reviseOnce` (a boolean, `false` when omitted) lets the role take a reader's `fix` of its plain result
     back once before the person sees it ([note 49](49-layer-5.md)). It is resolved for each attempt like
     any other key: Runtime records the value the running session opened with on `session.opened@1` as
     `reviseOnce`, and Work holds the draft's writer to it, so an edit after the session opened does not
-    change that draft. For example, `"roles": { "writer": { "reviseOnce": true, "delegates": [...] } }`.
+    change that draft. A fresh starter writer takes one revision unless a setting already supplies the policy.
+    Existing roles stay as written. For example, `"roles": { "writer": { "reviseOnce": true, "delegates": [...] } }`.
   - `doors`: per door, `false` (not provided, refused), `"ask"` or `"allow"`;
   - `askSeconds` gives a person 1 to 86,400 whole seconds to answer. It defaults to
     300. A narrower block replaces the wait for all the profile's asking rules.

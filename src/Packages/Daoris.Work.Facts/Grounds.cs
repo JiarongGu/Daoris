@@ -188,7 +188,7 @@ public sealed partial record Grounds(ImmutableList<Statement> Statements)
     {
         if (task.Revising is not { } draft) yield break;
         var read = draft is { Verdict: not null, Findings.Length: > 0 };
-        yield return new($"\n\n[{(draft.Changes < Board.Changes(task) ? EarlierLine : read ? FindingsLine : UnreadLine)}{RevisingLine}]\n{draft.Whole}",
+        yield return new($"\n\n[{(Board.Outgrown(task, draft) ? EarlierLine : read ? FindingsLine : UnreadLine)}{RevisingLine}]\n{draft.Whole}",
             new("draft", SessionPrefix + draft.Writer, task.Id)) { Files = draft.Files ?? [] };
         if (draft.Findings is { Length: > 0 } findings)
             yield return Under(read ? "Reader's findings" : "Why it was not read", findings,

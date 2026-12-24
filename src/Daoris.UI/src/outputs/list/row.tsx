@@ -7,7 +7,7 @@ import { Highlight } from "../../foundation/text.tsx";
 import { Duration, Timestamp } from "../../foundation/time.tsx";
 import { useWords as useSharedWords } from "../../foundation/words.tsx";
 import { describe, folderOf, isFileName, useLastLine } from "../core/facts.ts";
-import { bundleKey, isChangeOnly, isDelivery, isLive, isOutdated, isTrouble, type OutputBundle } from "../core/gather.ts";
+import { bundleKey, isChangeOnly, isDelivery, isLive, isTrouble, whyOutdated, type OutputBundle } from "../core/gather.ts";
 import { ActProblem, OutputActs, useOutputActs } from "../parts/acts.tsx";
 import { ChangeCount } from "../parts/changes.tsx";
 import { Line } from "../parts/line.tsx";
@@ -70,7 +70,7 @@ export function OutputRow({ of, look = "list", query = "", apart, opens, peek, o
   const time = live && item.startedAt !== undefined ? <Duration since={item.startedAt} />
     : list && (delivery ? item.endedAt !== undefined && <Timestamp at={item.endedAt} hint={false} /> : item.startedAt !== undefined && item.endedAt !== undefined && <Duration since={item.startedAt} until={item.endedAt} />);
   const file = alone || isFileName(item), full = file ? whereFrom(item.from, alone ? change?.path : item.place ?? item.title) : undefined;
-  const told = [isOutdated(item, items) && words.outdated, detail].filter(Boolean).join(" · ");
+  const told = [whyOutdated(item, items, words.outdated), detail].filter(Boolean).join(" · ");
   // 一段答复光看名字认不出说了什么。文件的开头由卡片和阅读区去露，这里不念。
   const says = list && !alone ? saysOf(item) : undefined;
   const acts = (list || !alone || onSteps) && <OutputActs acting={acting} size="xs" reveal={list} whole={!alone} few={list}

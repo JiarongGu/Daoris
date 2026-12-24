@@ -90,9 +90,11 @@ export function bundle(items: readonly OutputItem[]): OutputBundle[] {
   return lines.map(([newest, ...earlier]) => ({ ...newest!, earlier: earlier.map((one) => ({ ...one, earlier: [] })) })).reverse();
 }
 
-/** 后来又做了新的一份。 */
-export const isOutdated = (item: OutputItem, items: readonly OutputItem[]): boolean =>
-  item.series !== undefined && items.findLast((other) => other.series === item.series)?.id !== item.id;
+const hasNewer = (item: OutputItem, items: readonly OutputItem[]) => item.series !== undefined && items.findLast((other) => other.series === item.series)?.id !== item.id;
+/** 已经不是该用的那一份：后来又做了新的，或者宿主说它对不上了。 */
+export const isOutdated = (item: OutputItem, items: readonly OutputItem[]): boolean => item.outdated !== undefined || hasNewer(item, items);
+/** 为什么不是，一句话。`newer` 是有了新的一份时说的。 */
+export const whyOutdated = (item: OutputItem, items: readonly OutputItem[], newer: string): string | undefined => hasNewer(item, items) ? newer : item.outdated;
 
 /** 同一样东西的每一份，旧的在前。 */
 export const seriesOf = (item: OutputItem, items: readonly OutputItem[]): readonly OutputItem[] =>

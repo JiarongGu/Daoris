@@ -21,7 +21,7 @@ export const frames: Frame[] = [
 export const height = 720;
 
 /// One piece of work from the person's first words to its result, each step a state of its own (`market.ts`).
-export const chapters = ["market-start", "market-work", "market-question", "market-writing", "market-handover", "market-review", "market-result"];
+export const chapters = ["market-start", "market-work", "market-question", "market-writing", "market-handover", "market-review", "market-changed", "market-result"];
 /// Whom a new conversation is with (`parlour.ts`).
 export const starts = ["start", "start-one", "start-checked", "start-several", "start-list", "start-roles", "start-options", "start-along"];
 export const homes = [...starts, "empty", "sign-in", "home", "results", "sessions", "task-open",

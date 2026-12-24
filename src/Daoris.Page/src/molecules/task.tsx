@@ -99,7 +99,10 @@ type Taken = { id: string; name: string };
 /// The files a conversation has to give: what the person handed over, what came back from its parts and what it wrote itself, by its path in the folder.
 function FromTalk({ store, row, draft, edit }: Splitting) {
   const { rows } = store.read(), given = useHanded(store, row)?.materials ?? [], { files: made, patches } = overview(useOutputs(store, row).index?.artifacts ?? []);
-  const back = row.children.flatMap(id => rows.get(id)?.task?.result?.files ?? []);
+  const back = row.children.flatMap(id => {
+    const result = rows.get(id)?.task?.result;
+    return result?.answered ? result.files ?? [] : [];
+  });
   const files = [...given, ...back].map(({ name }) => ({ id: name, name }));
   for (const { path } of [...made, ...patches]) if (path) files.push({ id: path, name: baseName(path) });
   return <Splits store={store} row={row} draft={draft} edit={edit} files={files} />;
@@ -147,7 +150,10 @@ function Splits({ store, draft, edit, row, files }: Splitting & { files: readonl
 const most = 8;
 function Along({ files, names, choose }: { files: readonly Taken[]; names?: string[]; choose: (names?: string[]) => void }) {
   const near = files.filter(({ id }, i) => i < most || names?.includes(id)), rest = files.filter(file => !near.includes(file));
-  return files.length > 0 && <>
+  // A part can be called back while the person is choosing. Leave its old selection visible so they can remove it.
+  const missing = names?.filter(id => !files.some(file => file.id === id)) ?? [];
+  for (const id of missing) near.push({ id, name: id + " · " + ui("handout.unavailable") });
+  return near.length > 0 && <>
     <Chosen label={ui("handout.files")} names={names} options={near} choose={choose} />
     {rest.length > 0 && <Fold summary={ui("handout.files.more", { number: String(rest.length) })}><Chosen names={names} options={rest} choose={choose} /></Fold>}
   </>;

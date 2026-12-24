@@ -103,11 +103,15 @@ public sealed record Draft(string Text, string Writer, int Changes)
     [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public IReadOnlyList<KeptFile>? Files { get; internal init; }
     /// <summary>The person took this version as the result, whatever its reader found.</summary>
     [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Accepted { get; internal init; }
+    /// <summary>Which version of the task's result it is, counted from 1 over everything handed back with words or files.</summary>
+    [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int Number { get; internal init; }
     internal bool Empty => Text.Length == 0 && Files is not { Count: > 0 };
     /// <summary>As the next agent reads it: its text, then where each of its files is.</summary>
     internal string Whole => Text + Grounds.Handed(Files);
     /// <summary>When it was handed back, then when it was read: why a later attempt came back is newer.</summary>
     internal long At { get; init; }
+    /// <summary>The newest fact its writer had, or the person as they took it. What changed since is not in it.</summary>
+    internal long Through { get; init; }
     /// <summary>The writer's session was opened with its role's reviseOnce: a read fix of this draft can go back to the role once.</summary>
     internal bool Revise { get; init; }
     /// <summary>The files in their versions when it was written, which a part's reply names as received.</summary>
@@ -197,14 +201,32 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
     /// <summary>The branch that keeps this task's commits after its checkout went back without a landing.</summary>
     [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Unlanded { get; internal init; }
     public Draft? Draft { get; internal init; }
-    /// <summary>The last draft of plain work nobody has approved, once another writer goes on from it. It goes whole into each start until a new
-    /// one is handed back, whether a reader, a change or a lost writer sent the work on.</summary>
-    internal Draft? Revising { get; init; }
+    /// <summary>The last version handed back, once another writer goes on from it, until a new one is. It stays on show meanwhile (note 222).</summary>
+    internal Draft? Earlier { get; init; }
+    /// <summary>That version where it is plain work's and nobody has approved it. It goes whole into each start until a new one is handed back, whether
+    /// a reader, a change or a lost writer sent the work on.</summary>
+    internal Draft? Revising => Plain && !ReferenceEquals(Earlier, LastApproved) ? Earlier : null;
+    /// <summary>How many versions have been handed back.</summary>
+    internal int Versions { get; init; }
     /// <summary>The changes a read fix was sent back to its role under, which have had their one revision, whoever writes next and however often
     /// Daoris restarts.</summary>
     internal int Revised { get; init; } = -1;
-    /// <summary>The newest version there is, also while a writer works on the next one.</summary>
-    [JsonIgnore] public Draft? Latest => Draft is { Empty: false } ? Draft : Revising;
+    /// <summary>The newest version there is, also while a writer works on the next one, approved or not.</summary>
+    [JsonIgnore] public Draft? Latest => Draft is { Empty: false } ? Draft : Earlier;
+    /// <summary>Why <see cref="Latest"/> is not the version to go by, though no newer one is back (note 222). <c>changed</c>: the request has moved past
+    /// it and the next version is on its way. <c>behind</c>: the same, and nobody is at it. <c>revising</c>: the next version is on its way with the
+    /// request as it was. None while it stands.</summary>
+    [JsonIgnore] public string? Overtaken => Latest is not { } latest ? null : (Board.Outgrown(this, latest), Coming) switch
+    {
+        (true, true) => "changed", (true, false) => "behind", (false, true) => "revising", _ => null,
+    };
+    // The next version comes without anyone asking again.
+    bool Coming => !Paused && !Stopping && (Due is not null || Held is not null || Status is "staffing" or "working" or "waiting"
+        || Status == "checking" && Delivery is "fix" or "revise" or "redirected");
+    /// <summary>What was being read until this change is not what will be decided on: the request moved, or it is read again with the words added to it.
+    /// Whoever read it is let go, and has not failed.</summary>
+    public bool OvertookReading(BoardItem before) => before is { Status: "checking", Delivery: null } && (Status == "staffing" || Status == "checking"
+        && (Claim != before.Claim || Rereading && !before.Rereading || Due == "redirect" && before.Due != Due));
     // A person can refer to the wording of the last result even after the next writer has started.
     internal Draft? LastApproved { get; init; }
     internal bool Editable => !Paused && Status is "ready" or "working";
@@ -705,7 +727,7 @@ public sealed partial class Board
                 "pause" when task.Holder is not null || task.Status is "staffing" or "checking" => next with { Due = task.Due ?? Interrupted },
                 "redirect" => Redirect(next, version),
                 // Its verdict and findings stay as they were read. Nothing the task still waited for can change what was accepted.
-                Accepting => Ended(next) with { Draft = task.Latest! with { Accepted = true }, Revising = null, Left = null, Delivery = "accepted",
+                Accepting => Ended(next) with { Draft = task.Latest! with { Accepted = true, Through = version }, Earlier = null, Left = null, Delivery = "accepted",
                     Paused = false, Stopping = false },
                 _ => next,
             };
@@ -727,13 +749,8 @@ public sealed partial class Board
             Changed => change.Body == "abandoned" ? Ended(task) with { Status = change.Body } : task with { Status = change.Body },
             // What a writer handed back: the result itself, or its account of the change it submitted, which a landing press and
             // words added to the request submit again unchanged. That second reading is a check of its own, so it has its own claim.
-            Checking => Unpinned(task) with { Holder = null, Status = "checking", Delivery = null, Rereading = false,
-                Draft = change.Text is { } text ? new Draft(text, change.Body, Changes(task, MadeFrom(change, version)))
-                    {
-                        At = version, Files = change.Attrs["files"] is Value.Text files
-                            ? JsonSerializer.Deserialize<IReadOnlyList<KeptFile>>(files.V, JsonSerializerOptions.Web) : null,
-                        Revise = change.Attrs["reviseOnce"] is Value.Text { V: "true" }, Materials = task.Materials,
-                    } : task.Draft, Revising = null, Left = null,
+            Checking => Unpinned(change.Text is { } text ? Handed(task, change, text, version) : task) with { Holder = null, Status = "checking",
+                Delivery = null, Rereading = false, Earlier = null, Left = null,
                 Affected = ((Value.Texts)change.Attrs["affected"]!).V,
                 Coverage = JsonSerializer.Deserialize<DependencyCoverage>(((Value.Text)change.Attrs["coverage"]!).V, JsonSerializerOptions.Web),
                 Claim = change.Re ?? version, Expected = task.CanLand ? task.Commit : null, Stopping = false },
@@ -770,11 +787,27 @@ public sealed partial class Board
         return prior.Settled && task.Part ? Starting(task, "redirect") : task with { Due = "redirect" };
     }
 
-    // The next writer starts: what stood goes into its start, an approved result for everyone on the task and any other draft of plain work for the
-    // writer alone. A start that handed nothing back leaves both as they were.
+    static BoardItem Handed(BoardItem task, Message change, string text, long version)
+    {
+        var through = MadeFrom(change, version);
+        var draft = new Draft(text, change.Body, Changes(task, through))
+        {
+            At = version, Through = through, Files = change.Attrs["files"] is Value.Text files
+                ? JsonSerializer.Deserialize<IReadOnlyList<KeptFile>>(files.V, JsonSerializerOptions.Web) : null,
+            Revise = change.Attrs["reviseOnce"] is Value.Text { V: "true" }, Materials = task.Materials,
+        };
+        return draft.Empty ? task with { Draft = draft } : task with { Draft = draft with { Number = task.Versions + 1 }, Versions = task.Versions + 1 };
+    }
+
+    // The next writer starts: what stood stays on show and goes into its start, an approved result for everyone on the task and any other draft of
+    // plain work for the writer alone. A start that handed nothing back leaves both as they were.
     static BoardItem Superseded(BoardItem task) => task.Draft is not { Empty: false } last ? task with { Draft = null }
-        : last.Verdict == "pass" || last.Accepted || task.Answered ? task with { Draft = null, LastApproved = last, Revising = null }
-        : task with { Draft = null, Revising = task.Plain ? last : null };
+        : task with { Draft = null, Earlier = last, LastApproved = last.Verdict == "pass" || last.Accepted || task.Answered ? last : task.LastApproved };
+
+    /// <summary>The request, or something it was given to go by, has changed since this version was written or taken. A correction that came back to
+    /// where it was changed nothing.</summary>
+    internal static bool Outgrown(BoardItem task, Draft draft) => task.Notes.Any(n => n.Action == "redirect" && n.At > draft.Through)
+        || Correction.Told(task.Corrections.Where(c => c.At > draft.Through), null).Length > 0;
 
     // Why a writer starts once a pause that cut someone short is lifted.
     const string Interrupted = "resume";

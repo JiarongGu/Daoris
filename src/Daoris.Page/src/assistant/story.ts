@@ -18,7 +18,7 @@ export type Chapter = typeof chapters[number];
 const subjects: Record<Chapter, string[]> = {
   person: ["asked", "asks", "answered", "said", "unsaid", "interrupted", "redirect", "pause", "resume", "stop", "land", "person"],
   hands: ["started", "continued", "handover", "agent", "move", "failed", "back", "limit", "helper", "consulted", "gave", "added", "returned", "unanswered", "unstarted", "released"],
-  results: ["result", "submitted", "reading", "pass", "fix", "unread", "checks", "landed", "readyToLand", "unchecked", "unchanged", "blocked", "stale", "done", "abandoned", "dropped"],
+  results: ["result", "submitted", "reading", "pass", "fix", "unread", "overtaken", "checks", "landed", "readyToLand", "unchecked", "unchanged", "blocked", "stale", "done", "abandoned", "dropped"],
 };
 const about = new Map(Object.entries(subjects).flatMap(([chapter, keys]) => keys.map(key => ["views.story." + key, chapter as Chapter] as const)));
 
@@ -28,7 +28,7 @@ export const chapterOf = (row?: Row) => row?.receipt ? "person" : row && about.g
 const words = new Set(["asked", "redirect", "answered", "said", "noted", "asks", "result", "submitted"]);
 const turned = new Set(["gave", "added", "helper", "consulted"]);
 const moves = new Set(["handover", "agent", "move", "failed", "back"]);
-const reviews: Record<string, ReviewData["state"]> = { reading: "running", pass: "passed", fix: "changes", unread: "failed" };
+const reviews: Record<string, ReviewData["state"]> = { reading: "running", pass: "passed", fix: "changes", unread: "failed", overtaken: "superseded" };
 const marks: Partial<Record<Signal, RunState>> = { you: "needs-you", fail: "failed", ok: "done" };
 
 /// A task from its first words to its result, told as a conversation: the person's words, who took what, each draft that came back and what a reader made
@@ -55,7 +55,8 @@ export function storyOf(task: Row, rows: Rows, settings?: Pick<SettingsView, "co
         attachments: step.materials?.map(({ name, revision, file }) => file ? cardOf(file, pictures) : { id: name + "/" + revision, name, kind: "text" }) } };
       if (moves.has(key) && row.detail && tunes(row)) return retuned(row, companionIn(rows.get(step.target ?? ""), settings) ?? from);
       if (moves.has(key) && row.detail) return { id, kind: "handoff", at, handoff: handover(row, say(row.words), who => companionIn(rows.get(step.target ?? ""), settings, who) ?? agent(who)) };
-      const state = reviews[key];
+      // The host marks a reading that failed. One that somebody stopped has only ended.
+      const state = key === "unread" && row.signal !== "fail" ? "stopped" : reviews[key];
       if (state) return { id, kind: "review", at, review: { id, from, subject: task.text ?? task.id, state, summary: text, findings: [], at } };
       return { id, kind: "step", at, state: marks[row.signal ?? "person"], title: told(from.name + " " + say(row.words), text?.trim().split("\n")[0], label(row.detail)) };
     }), row);

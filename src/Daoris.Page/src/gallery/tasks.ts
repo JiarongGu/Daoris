@@ -86,7 +86,7 @@ export function garden(state: string, revision: number, impact?: BoardImpact) {
         revocations: [], retained: [] } },
     told("3", "Frost dates for each bed", "11:38", now("done"), "ok", "earlier",
       { brief: "Read the frost dates for each bed from weather.csv.", answers: "task/2", materials: [weather(2)],
-        result: { text: "Bed A: 14 March\nBed B: 21 March\nGreenhouse: no frost", writer: "22", changes: 1, reading: false } }, [
+        result: { text: "Bed A: 14 March\nBed B: 21 March\nGreenhouse: no frost", writer: "22", changes: 1, number: 1, reading: false } }, [
         ["11:24", summer, "asked", "person", { text: "Read the frost dates for each bed from weather.csv." }],
         ["11:24", autumn, "started", "live", { target: "session/22" }],
         ["11:38", autumn, "result", "live", { text: "Bed A: 14 March\nBed B: 21 March\nGreenhouse: no frost", target: "session/22" }],
@@ -106,7 +106,7 @@ export function garden(state: string, revision: number, impact?: BoardImpact) {
     told("7", "Summary of the March meeting", "10:44", now("done"), "ok", "earlier",
       { brief: "Turn the notes into a summary anyone can read in a minute.", materials: [{ name: "notes.txt", text: "Budget 400. Beds B and C move. Open day the 21st.", revision: 1 }],
         result: { text: "What was decided\n- The open day is Saturday the 21st.\n- Beds B and C move next to the greenhouse.\n- The spring budget is 400.\n\nWhat comes next\n- Move the beds before the frost ends.\n- Print the notice by the 10th.",
-          writer: "26", changes: 1, reading: false, files: [{ name: "notices/march-summary.md", bytes: 2_412 }, { name: "beds/open-day-volunteers-and-beds.csv", bytes: 48_213 }],
+          writer: "26", changes: 1, number: 1, reading: false, files: [{ name: "notices/march-summary.md", bytes: 2_412 }, { name: "beds/open-day-volunteers-and-beds.csv", bytes: 48_213 }],
           verdict: { key: "views.review.pass" }, findings: "Every point is in the notes. The budget and both dates match.",
           reader: { session: "27", provider: "Meadow", model: "Spring", effort: "high", family: "oak", fallback: false } } }, [
         ["10:12", you, "asked", "person", { text: "Turn the notes into a summary anyone can read in a minute.", materials: [{ name: "notes.txt", text: "Budget 400. Beds B and C move. Open day the 21st.", revision: 1 }] }],
@@ -119,7 +119,7 @@ export function garden(state: string, revision: number, impact?: BoardImpact) {
       ], { sessions: ["session/26", "session/27"], acts: ["note", "learn", "redirect"] }),
     told("8", "Watering guide in plain words", "11:26", by("changes", summer), "you", "needsYou",
       { brief: "Rewrite the watering guide so a new volunteer can follow it.",
-        result: { text: "Water in the morning.\nBeds A and B: one can each.\nGreenhouse: half a can, and only when the soil is dry.", writer: "28", changes: 0, reading: false,
+        result: { text: "Water in the morning.\nBeds A and B: one can each.\nGreenhouse: half a can, and only when the soil is dry.", writer: "28", changes: 0, number: 1, reading: false,
           verdict: { key: "views.review.fix" }, findings: "The guide leaves out bed C. Say what to do on rainy days.",
           reader: { session: "29", provider: "Orchard", model: "Summer", family: "elm", fallback: false } } }, [
         ["11:08", you, "asked", "person", { text: "Rewrite the watering guide so a new volunteer can follow it." }],
@@ -176,7 +176,7 @@ export function garden(state: string, revision: number, impact?: BoardImpact) {
         ["11:21", you, "asked", "person", { text: "Add a photo for each bed." }],
       ], { acts: ["note", "abandon", "learn", "pause", "stop", "redirect"] }),
     told("13", "整理花园会议纪要", "09:12", now("done"), "ok", "earlier",
-      { brief: "把会议记录整理成一页纪要。", result: { text: "开放日定在 21 日，B、C 两块花床移到温室旁边。", writer: "26", changes: 0, reading: false, verdict: { key: "views.review.pass" } } }, [
+      { brief: "把会议记录整理成一页纪要。", result: { text: "开放日定在 21 日，B、C 两块花床移到温室旁边。", writer: "26", changes: 0, number: 1, reading: false, verdict: { key: "views.review.pass" } } }, [
         ["08:50", you, "asked", "person", { text: "把会议记录整理成一页纪要。" }],
       ], { acts: ["note", "learn", "redirect"] }),
     told("14", "Open day budget", "08:30", now("abandoned"), "rest", "earlier", { brief: "Estimate what the open day costs." }, [
