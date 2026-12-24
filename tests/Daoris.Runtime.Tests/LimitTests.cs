@@ -414,7 +414,7 @@ public sealed class LimitTests
     }
 
     [Fact]
-    public async Task A_failed_prepare_after_closing_for_a_move_records_the_session_failure()
+    public async Task A_failed_prepare_after_closing_for_a_move_stops_the_session_with_the_reason()
     {
         await using var rig = await Rig.Open(Accounts, drivers: builder);
         var id = await rig.Running();
@@ -424,9 +424,9 @@ public sealed class LimitTests
                 throw new Microsoft.Data.Sqlite.SqliteException("read only", SQLitePCL.raw.SQLITE_READONLY);
         };
         Limit(builder, null);
-        var record = await rig.Until(m => m.Message.Kind is Closed or Kinds.ConsumerEnded);
+        var record = await rig.Until(m => Rig.Became(id, SessionState.Stopped)(m) || m.Message.Kind is Closed or Kinds.ConsumerEnded);
         Assert.Single(record, Rig.Written(RunClosed, id).Invoke);
-        Assert.Contains("read only", Rig.Body(Assert.Single(record, Rig.Written(Closed, id).Invoke))["failed"]!.ToString());
+        Assert.Contains("read only", Rig.Body(record[^1])["why"]!.ToString());
     }
 
     [Theory]
@@ -457,7 +457,7 @@ public sealed class LimitTests
         await rig.Ran(id, 2);
         Assert.Equal(("spare", Entry.Continue), (driver.Starts.Last().Cast.Account, driver.Turns.Last().Input.Kind));
         driver.Current.Report(new Report.RunEnded("fell again"));
-        await rig.Until(Rig.Became(id, SessionState.Failed));
+        await rig.Until(Rig.Became(id, SessionState.Stopped));
     }
 
     [Fact]

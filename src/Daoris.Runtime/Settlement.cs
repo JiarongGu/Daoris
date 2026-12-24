@@ -7,6 +7,14 @@ public static partial class Machine
     // Only a helper ends by the reason it stopped with. A conversation keeps the reason and can be resumed.
     static string? Ending(Session s, string? why) => s.Parent is null ? null : why;
 
+    // Its runs kept dying and no other cast takes the work. The conversation stops with the turn it owes.
+    static Step Lost(Session s, Verb? held, string why, SessionFact[] facts)
+    {
+        if (s.NeedsContinuation && !s.Continuing)
+            facts = [.. facts, new SessionFact.Entered(s.Id, Next(s, Entry.Continue, "continue", facts.Count(f => f is SessionFact.CutOff)))];
+        return FinishStop(s, held, [.. facts, new SessionFact.Became(s.Id, Stopped, why)], null);
+    }
+
     // An accepted stop can also end a helper. Its answer still waits for the children.
     static Step FinishStop(Session s, Verb? held, IEnumerable<SessionFact> facts, string? failure) =>
         new(failure is null ? [.. facts] : Fail(s, null, failure, [.. facts]).Written, [.. Release(s, held)]);
@@ -43,6 +51,9 @@ public static partial class Machine
         var after = Session.Fold(s, close);
         if (after.State == Stopping)
         {
+            // Nobody ended the turn a failure cut. It waits for the resume, as it would for another run. One a question came with has had its answer.
+            if (turning && !interrupted && !asked && !s.Summarising && after.Why is not null && Resumes(after) && !after.Continuing)
+                facts.Add(new SessionFact.Entered(s.Id, Next(after, Entry.Continue, "continue", facts.Count(f => f is SessionFact.CutOff))));
             facts.Add(new SessionFact.Became(s.Id, Stopped, after.Parent is null ? after.Why : null) { Unfit = after.Unfit });
             return FinishStop(after, held, facts, Ending(after, after.Why) ?? proof.Request?.Failure);
         }
@@ -64,7 +75,7 @@ public static partial class Machine
         if (unopened is not null && !(death && s.State == WaitingOnPerson && !s.ReadOnly))
         {
             if (!s.Resident && Opening(after) is { } handed) return GoBack(after, handed, unopened, [.. facts]);
-            var end = Fail(after, held, unopened, [.. facts]);
+            var end = Resumes(after) ? Lost(after, held, unopened, [.. facts]) : Fail(after, held, unopened, [.. facts]);
             // A summary's cast is not the one at work, and a question asked of a turn that died has had its answer.
             if (s.Summarising || asked) return end;
             // The person tried another cast, and nobody in the role's order takes the work from it. The one before still can.

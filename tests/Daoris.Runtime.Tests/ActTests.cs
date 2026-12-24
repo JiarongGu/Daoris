@@ -160,7 +160,7 @@ public sealed class ActTests
         var driver = new Scripted(Rig.Provider, handsBack: false, acts: [ActClass.Run]);
         await using var rig = await Rig.Open(new Rig.Recorded { Deny = ActOutcome }, Rig.Machine(), new(Rig.Ending, Whole: 1), [driver]);
         var (id, _) = await rig.Start("build");
-        var record = await rig.Until(Rig.Became(id, SessionState.Failed));
+        var record = await rig.Until(Rig.Became(id, SessionState.Stopped));
         var intent = record.Single(Rig.Written(ActIntent, id));
         Assert.Null(await rig.Files.ReadAsync(FilePath.Parse(Rig.Home) / Results / id / $"{intent.Seq}.txt"));
     }

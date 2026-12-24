@@ -12,21 +12,26 @@ public sealed class RecoveryTests
     static readonly Policy Policy = new(Rig.Ending, Retries: 2);
 
     [Fact]
-    public async Task A_stalled_first_look_fails_the_session_at_its_runtime_deadline()
+    public async Task A_stalled_first_look_queues_the_session_and_its_ticket_wakes_it_when_the_machine_can_be_read()
     {
-        var lease = FakeClock.Retry / 2;
-        await using var rig = await Rig.Open(new Rig.Recorded(), Rig.Machine(), null, [], runtimeLease: lease);
-        // A rolled-back Hal read stays parked until the kernel's retry, beyond this life's deadline.
+        await using var rig = await Rig.Open(drivers: WaitFixture.Held());
+        // A rolled-back Hal read stays parked until the kernel's retry.
         rig.Store.FailOnce(changes => changes.Taken.Any(t => rig.Store.Get(t.Seq)?.Message.Kind == HalProtocol.Load),
             new Rig.Recorded.Busy());
         var (id, _) = await rig.Start("build");
         using var bound = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-        await rig.Clock.UntilWaiting(rig.Clock.Now + FakeClock.Retry, bound.Token);
-        await rig.Clock.UntilWaiting(rig.Clock.Now + lease, bound.Token);
+        var retry = rig.Clock.Now + FakeClock.Retry;
+        await rig.Clock.UntilWaiting(retry, bound.Token);
+        await rig.Clock.UntilWaiting(rig.Clock.Now + Scheduler.Beat, bound.Token);
         var ticket = Assert.IsType<Ticket>(rig.Service.LifeOf(id)!.Place);
+        rig.Clock.Now += Scheduler.Beat;
+        await rig.Until(Rig.Became(id, SessionState.Queued)).WaitAsync(bound.Token);
         Assert.False(ticket.FirstLook.IsCompleted);
-        rig.Clock.Now += lease;
-        await rig.Until(Rig.Became(id, SessionState.Failed)).WaitAsync(bound.Token);
+        // What is said meanwhile is read at once.
+        Assert.Equal(CarriedOut, (await rig.Call(Say, id, "and test it").WaitAsync(bound.Token)).Reply?.Message.Kind);
+        rig.Clock.Now = retry;
+        await rig.Ran(id, 1).WaitAsync(bound.Token);
+        Assert.Same(ticket, rig.Service.LifeOf(id)!.Place);
     }
 
     [Fact]
@@ -84,18 +89,16 @@ public sealed class RecoveryTests
         Assert.False(session.Accepted(request));
     }
 
-    [Theory]
-    [InlineData(SessionState.Stopped)]
-    [InlineData(SessionState.Failed)]
-    public async Task Recovery_settles_a_recorded_door_reply_even_when_no_run_will_resume(SessionState state)
+    [Theory, ClassData(typeof(Both))]
+    public async Task Recovery_settles_a_recorded_door_reply_even_when_no_run_will_resume(bool died)
     {
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task);
         await using var first = await Rig.Open(Policy with { Retries = 0 }, driver);
         var (id, _) = await first.Start("build");
         var door = await first.Build(driver, id);
-        if (state == SessionState.Stopped) await first.Call(Stop, id);
-        else driver.Current.Report(new Report.RunEnded("failed"));
-        await first.Until(Rig.Became(id, state));
+        if (died) driver.Current.Report(new Report.RunEnded("failed"));
+        else await first.Call(Stop, id);
+        await first.Until(Rig.Became(id, SessionState.Stopped));
         await first.FinishBuildAndDrop(door);
 
         var settled = new TaskCompletionSource<Stored>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -106,7 +109,7 @@ public sealed class RecoveryTests
         Assert.Equal("built", Rig.Body(outcome)["result"]!["text"]!.GetValue<string>());
         await again.Stop();
         Assert.Single(driver.Starts);
-        Assert.True(Rig.Became(id, state)(again.Record().Last(Rig.Written(Became, id))));
+        Assert.True(Rig.Became(id, SessionState.Stopped)(again.Record().Last(Rig.Written(Became, id))));
     }
 
     [Theory]
@@ -336,19 +339,66 @@ public sealed class RecoveryTests
         Assert.Equal("continue", driver.Turns.Last().Input.Kind);
     }
 
+    [Fact]
+    public async Task A_start_whose_folder_answers_late_holds_up_no_other_session_and_what_it_is_told_meanwhile_comes_after_it()
+    {
+        var (asleep, reached) = (new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously), new TaskCompletionSource());
+        await using var rig = await Rig.Open(drivers: WaitFixture.Held());
+        var id = await rig.Running();
+        rig.Finding = (folder, until) =>
+        {
+            if (folder != "/asleep") return Task.FromResult<string?>(null);
+            reached.TrySetResult();
+            return asleep.Task.WaitAsync(until);
+        };
+        var slow = rig.Window.CallAsync(rig.Starting("later", folder: "/asleep"));
+        await reached.Task.WaitAsync(Patience.Token);
+
+        Assert.Equal(CarriedOut, (await rig.Call(Stop, id)).Reply?.Message.Kind);
+        var (other, _) = await rig.Start("at once", until: SessionState.Working);
+
+        var late = rig.Record().Single(m => m.Message.Kind == Start && m.Message.Body == "later").Seq.ToString();
+        var said = rig.Call(Say, late, "and test it");
+        Assert.Equal(CarriedOut, (await rig.Call(Stop, other)).Reply?.Message.Kind);
+        Assert.False(slow.IsCompleted || said.IsCompleted);
+        asleep.SetResult(null);
+        Assert.Equal(Started, (await slow.WaitAsync(Patience.Token)).Reply?.Message.Kind);
+        Assert.Equal(CarriedOut, (await said).Reply?.Message.Kind);
+    }
+
+    [Fact]
+    public async Task A_start_still_waiting_for_its_folder_keeps_no_process_from_ending_and_the_next_one_opens_it()
+    {
+        var reached = new TaskCompletionSource();
+        await using var first = await Rig.Open(drivers: WaitFixture.Held());
+        first.Finding = async (_, until) =>
+        {
+            reached.TrySetResult();
+            await Task.Delay(Timeout.Infinite, until);
+            return null;
+        };
+        var start = await first.Window.SendAdmittedAsync(first.Starting("build it") with { Key = "start" });
+        await reached.Task.WaitAsync(Patience.Token);
+
+        await using var again = await first.Restart(WaitFixture.Held());
+        await again.Ran(start.Seq.ToString(), 1);
+        Assert.Single(again.Record(), Rig.Written(Requested, start.Seq.ToString()).Invoke);
+    }
+
     [Theory, ClassData(typeof(Both))]
-    public async Task Repeated_deaths_fail_the_session_with_the_last_reason_after_the_allowed_retries(bool beforeReady)
+    public async Task Repeated_deaths_stop_the_session_with_the_last_reason_and_a_resume_goes_on_with_the_same_turn(bool beforeReady)
     {
         var last = Policy.Retries + 1;
         Report.RunEnded Fell(int run) => new($"{Scripted.Fell} in run {run}", 1);
         var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, opened: (start, sink) =>
         {
-            if (beforeReady && start.Run > 1) sink.Report(Fell(start.Run));
+            if (beforeReady && start.Run is > 1 && start.Run <= last) sink.Report(Fell(start.Run));
         });
         await using var rig = await Rig.Open(Policy, driver);
+        var dying = true;
         rig.Store.Wrote = m =>
         {
-            if (m.Message.Kind == TurnRan) driver.Current.Report(Fell(Rig.Body(m)["run"]!.GetValue<int>()));
+            if (dying && m.Message.Kind == TurnRan) driver.Current.Report(Fell(Rig.Body(m)["run"]!.GetValue<int>()));
         };
         var (id, _) = await rig.Start("build it");
 
@@ -358,7 +408,44 @@ public sealed class RecoveryTests
             Assert.Equal(Fell(run).Reason, Rig.Body(read[^1])["reason"]?.GetValue<string>() ?? Rig.Body(read[^1])["failed"]!.GetValue<string>());
             await rig.Advance(Policy.Backoff);
         }
-        var failed = await rig.Until(Rig.Became(id, SessionState.Failed));
-        Assert.Contains(Fell(last).Reason, Rig.Body(failed[^1])["why"]?.GetValue<string>());
+        var stopped = await rig.Until(Rig.Became(id, SessionState.Stopped));
+        Assert.Contains(Fell(last).Reason, Rig.Body(stopped[^1])["why"]?.GetValue<string>());
+
+        dying = false;
+        var resumed = await rig.Call(Resume, id);
+        Assert.Equal(CarriedOut, resumed.Reply?.Message.Kind);
+        await rig.Until(m => m.Seq > resumed.Seq && Rig.Written(TurnRan, id)(m));
+        Assert.Equal(Entry.Continue, driver.Turns.Last().Input.Kind);
+        Assert.Contains(driver.Starts.Last().Window, e => e.Text == "build it");
+    }
+
+    [Theory]
+    [InlineData("the write fails")]
+    [InlineData("the run cannot open")]
+    public async Task A_fault_under_a_conversation_with_history_stops_it_and_a_resume_goes_on_from_there(string fault)
+    {
+        var broken = false;
+        var driver = new Scripted(Rig.Provider, handsBack: false, opened: (_, _) => { if (broken) throw new IOException("the site is not up"); });
+        await using var rig = await Rig.Open(Policy with { Retries = 0 }, driver);
+        var (id, _) = await rig.Start("build it", until: SessionState.WaitingOnPerson);
+        if (fault == "the write fails")
+            rig.Store.FailOnce(c => c.Messages.Any(Rig.Written(TurnStarted, id)), new InvalidOperationException("the disk is full"));
+        else
+        {
+            await WaitFixture.Park(rig, id);
+            broken = true;
+        }
+        await rig.Call(Say, id, "and test it");
+        var stopped = (await rig.Until(m => Rig.Became(id, SessionState.Stopped)(m) || Rig.Written(Closed, id)(m)))[^1];
+        Assert.Equal(Became, stopped.Message.Kind);
+        Assert.Contains(broken ? "the site is not up" : "the disk is full", Rig.Body(stopped)["why"]!.GetValue<string>());
+        Assert.DoesNotContain(rig.Record(), Rig.Became(id, SessionState.Failed).Invoke);
+
+        broken = false;
+        var resumed = await rig.Call(Resume, id);
+        Assert.Equal(CarriedOut, resumed.Reply?.Message.Kind);
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson), resumed.Seq);
+        // What was said is heard once, and the finished turn is not run again.
+        Assert.Equal(["build it", "and test it"], driver.Turns.Select(t => t.Input.Text));
     }
 }

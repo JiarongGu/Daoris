@@ -550,9 +550,9 @@ animated scrolling. A fresh stream replaces readings and clears terminal output.
 | [Completed turns](../../src/Daoris.Views/TurnUsage.cs) | Show what the [ledger](145-accounts.md#what-the-turns-used) counted. Sum final reported token counts by UTC completion day, repository, role, observed model and [account scope](44-limits.md#moving-and-measuring). A rename keeps the total under the latest observed name. Mark partial groups. Expand for the session, turn, observation time and individual amounts. A missing time, token count or cost reads Unreported. Provider totals can span turns, so retain each amount and currency without summing, converting or pricing tokens. |
 
 [Runtime](../../src/Daoris.Runtime/TerminalCommand.cs) sends the command and folder through the
-session's Run permission once, then requests an admitted program where the session's account lives. Give it ten minutes of
-run time subject to Admission's adjustment and one hour overall including the permission
-and capacity waits. Accepting EOF immediately removes the input and EOF controls. Stop
+session's Run permission once, then requests an admitted program where the session's account lives.
+[An interactive command has no fixed lifetime](210-a-moment-of-trouble.md). Checks and other budgeted programs keep their own limits.
+Accepting EOF immediately removes the input and EOF controls. Stop
 remains available while previously accepted lines drain into the program.
 Stop the Hal group before returning a session's copy or closing the host.
 Keep accepted command keys for the seat's lifetime because a lost reply can be retried after

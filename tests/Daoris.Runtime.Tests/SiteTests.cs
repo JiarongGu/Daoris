@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.Json.Nodes;
+using Daoris.Hal;
 using Daoris.Hal.Protocol;
 using Daoris.Runtime.Protocol;
 using Daoris.Testing;
@@ -51,6 +52,38 @@ public sealed class SiteTests
         Assert.Equal((CommandPhase.Exited, "bash -c \"tool a && tool b\""), ((await ended.Task.WaitAsync(Patience.Token)).Phase, (await ended.Task).Line));
         var ran = await script.Task;
         Assert.Equal((FakeSites.Garden, FakeSites.Mount + "/work/w", "tool a && tool b"), (ran.Site, ran.WorkingFolder.Text, ran.Arguments[^1]));
+    }
+
+    [Fact]
+    public async Task A_server_started_in_the_terminal_runs_until_the_person_stops_it()
+    {
+        await using var rig = await Rig.Open(drivers: new Scripted(Rig.Provider, handsBack: false));
+        rig.Processes.Register("serve", async (_, until) =>
+        {
+            await Task.Delay(Timeout.Infinite, until);
+            return 0;
+        });
+        await rig.Files.CreateFolderAsync(FilePath.Parse("/served"));
+        var (id, _) = await rig.Start("build it", folder: "/served", until: SessionState.WaitingOnPerson);
+        var (running, ended) = (new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously),
+            new TaskCompletionSource<CommandUpdate>(TaskCreationOptions.RunContinuationsAsynchronously));
+        Task<bool> Press(string key, string verb) => rig.Service.TerminalAsync(id, key, verb, verb == "run" ? ["serve"] : null, "one", null, null, new(), update =>
+        {
+            if (update.Phase == CommandPhase.Running) running.TrySetResult();
+            if (update.Phase > CommandPhase.Running) ended.TrySetResult(update);
+        }, default).WaitAsync(Patience.Token);
+        Assert.True(await Press("one", "run"));
+        await running.Task.WaitAsync(Patience.Token);
+
+        for (var half = 0; half < 6; half++)
+        {
+            rig.Clock.Now += FakeClock.Lease / 2;
+            await rig.Call(Context, id);
+        }
+        Assert.False(ended.Task.IsCompleted);
+
+        Assert.True(await Press("two", "cancel"));
+        Assert.Equal(CommandPhase.Stopped, (await ended.Task.WaitAsync(Patience.Token)).Phase);
     }
 
     [Theory]

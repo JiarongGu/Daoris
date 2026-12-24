@@ -241,13 +241,13 @@ public sealed class DirectedMoveTests
         Assert.Equal(["build", "drafted", "the blue one"], Told(builder.Starts.Last()));
         await rig.Yield(id, builder.Current, "blue it is", rig.Record()[^1].Seq);
 
-        // One that has finished a turn is at work like any other, and ends like any other.
+        // One that has finished a turn is at work like any other, and stops like any other.
         await Accepted(rig, id, new("second", Asked));
         await rig.SayAndRun(id, "go on", 4);
         await rig.Yield(id, other.Current, "gone on", rig.Record()[^1].Seq);
         var after = (await rig.SayAndRun(id, "and on", 5)).Seq;
         other.Current.Report(new Report.RunEnded("crashed", 1));
-        await Decision(rig, id, Closed, after);
+        await rig.Until(Rig.Became(id, SessionState.Stopped), after);
     }
 
     [Fact]

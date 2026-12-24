@@ -317,6 +317,12 @@ public sealed partial class RuntimeService
         return life.Place;
     }
 
+    async Task LookedAsync(Ticket place, TimeSpan within, Life life)
+    {
+        try { await place.FirstLook.WaitAsync(within, clock, life.Token).ConfigureAwait(false); }
+        catch (TimeoutException) { }
+    }
+
     async Task CarryAsync(string id, Life life, Do action)
     {
         switch (action)
@@ -332,7 +338,8 @@ public sealed partial class RuntimeService
                 else
                 {
                     var place = await PlaceAsync(Table()[id], life, life.Token).ConfigureAwait(false);
-                    await place.FirstLook.WaitAsync(writes.Lease, clock, life.Token).ConfigureAwait(false);
+                    // Where nobody could look within a beat it waits in the queue as for any room. The same ticket wakes it, and its words are read meanwhile.
+                    await LookedAsync(place, Scheduler.Beat, life).ConfigureAwait(false);
                     await StepAsync(id, life, life.Admission()).ConfigureAwait(false);
                 }
                 break;
@@ -341,7 +348,7 @@ public sealed partial class RuntimeService
                 break;
             case Do.Reserve reserve:
                 var attempt = await PlaceAsync(Table()[id], life, life.Token, noWait: true).ConfigureAwait(false);
-                await attempt.FirstLook.WaitAsync(writes.Lease, clock, life.Token).ConfigureAwait(false);
+                await LookedAsync(attempt, writes.Lease, life).ConfigureAwait(false);
                 var ready = attempt.Granted.IsCompletedSuccessfully;
                 if (!ready) life.Leave();
                 await StepAsync(id, life, reserve.Offer with { Reserved = ready }).ConfigureAwait(false);

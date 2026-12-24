@@ -1,6 +1,7 @@
 namespace Daoris.Admission;
 
-/// <summary>What work asks for. Key names comparable work within one family and repository. Only programs supply a run budget.</summary>
+/// <summary>What work asks for. Key names comparable work within one family and repository. Only programs supply a run budget, and one without
+/// it runs until it ends by itself or its owner ends it.</summary>
 public sealed record Demand(string Kind, string Key, string Repository, string Session, Cost? Estimate = null,
     TimeSpan? Span = null, bool NoWait = false)
 {
@@ -32,6 +33,7 @@ public sealed class Ticket : IDisposable
     {
         Ask = demand;
         Owner = owner;
+        Asked = now;
         Due = now + demand.Patience;
         this.release = release;
         this.learn = learn;
@@ -39,6 +41,7 @@ public sealed class Ticket : IDisposable
 
     public Demand Ask { get; }
     internal long Owner { get; }
+    internal TimeSpan Asked { get; }
     internal TimeSpan Due { get; private set; }
     internal Cost? Estimate { get; private set; }
     internal bool Ended => Volatile.Read(ref state) == Closed;

@@ -72,7 +72,7 @@ public sealed class ConfigurationService
     readonly FolderWatch watch;
     readonly Folder settings;
     readonly Sessions sessions;
-    readonly TimeSpan renewal;
+    readonly RecordWrites writes;
     readonly TimeProvider clock;
     readonly SemaphoreSlim state = new(1);
     readonly CancellationTokenSource closing = new();
@@ -85,10 +85,10 @@ public sealed class ConfigurationService
 
     const string Edited = """{"is":"edit"}""";
 
-    ConfigurationService(Handle handle, TimeSpan duration, TimeProvider clock, ILease lease, FolderWatch watch, Folder settings, Sessions sessions)
+    ConfigurationService(RecordWrites writes, ILease lease, FolderWatch watch, Folder settings, Sessions sessions)
     {
         (this.lease, this.watch, this.settings, this.sessions) = (lease, watch, settings, sessions);
-        (this.handle, renewal, this.clock) = (handle, duration / 2, clock);
+        (this.writes, handle, clock) = (writes, writes.Handle, writes.Clock);
     }
 
     /// <summary>The service at its start over Daoris's home (<paramref name="home"/>, a path as Hal's protocol takes one): its groups declared, as at every
@@ -127,14 +127,15 @@ public sealed class ConfigurationService
             until.ThrowIfCancellationRequested();
             watch = Require(await hal.WatchAsync(folder, 1, clock.GetUtcNow() + lease, cancel: until).ConfigureAwait(false), "watch");
             until.ThrowIfCancellationRequested();
-            var settings = new Folder(handle, folder, held, services, new(handle, clock, lease, TimeSpan.FromMilliseconds(100)), accounts, folders, variables);
+            var writes = new RecordWrites(handle, clock, lease, TimeSpan.FromMilliseconds(100));
+            var settings = new Folder(handle, folder, held, services, writes, accounts, folders, variables);
             (await settings.ReadAsync(until).ConfigureAwait(false))();
             until.ThrowIfCancellationRequested();
             await sessions.DeclareAsync(settings.Files, until).ConfigureAwait(false);
             until.ThrowIfCancellationRequested();
             await settings.TellLoadedAsync().ConfigureAwait(false);
             until.ThrowIfCancellationRequested();
-            return new ConfigurationService(handle, lease, clock, held, watch, settings, sessions) { CheckLaunch = checkLaunch };
+            return new ConfigurationService(writes, held, watch, settings, sessions) { CheckLaunch = checkLaunch };
         }
         catch
         {
@@ -377,10 +378,11 @@ public sealed class ConfigurationService
         }
         var (kind, subject, doors) = (act["kind"]!.GetValue<string>(), act["subject"]!.GetValue<string>(), asked.Doors);
         var input = act["body"]!.GetValue<string>();
+        var kept = new KeptTake(writes, ask, closing.Token);
         // Show the same two arguments the agent supplied. The held message stays untouched.
         if (kind == RuntimeProtocol.HandBack && act["attrs"]?["files"] is JsonArray { Count: > 0 } files)
             input = new JsonObject { ["result"] = input, ["files"] = files.DeepClone() }.ToString();
-        var answer = await AnswerAsync(ask, new Message(Ask, m.Subject)
+        var answer = await AnswerAsync(kept.Lost, new Message(Ask, m.Subject)
         {
             Request = true, Deadline = m.Deadline, Re = ask.Message.Seq, Attrs = Attrs.None.With("watchEnd", "true"),
             Body = JsonSerializer.Serialize(new WindowCard(kind, subject, [.. doors], true, true,
@@ -388,24 +390,48 @@ public sealed class ConfigurationService
                 m.Re!.Value, input, act["attrs"]?["deliversRefusalReason"]?.ToString() == "true",
                 asked.Declarations, asked.Earlier, asked.Session?.Role, act["attrs"]?["act"]?.ToString()), JsonSerializerOptions.Web),
         }).ConfigureAwait(false);
-        return () => CarryAsync(ask, answer, asked);
+        return async () => { await using (kept.ConfigureAwait(false)) await CarryAsync(ask, answer, asked).ConfigureAwait(false); };
     }
 
-    /// <summary>The window's answer to the request, or the kernel's word on it, waited for beside the loop: the ask's take renewed each half of its group's
-    /// lease while the answer is pending, and the request withdrawn at the ask's deadline, or once the ask ends first.</summary>
-    async Task<Answer> AnswerAsync(Read ask, Message request)
+    /// <summary>The take of an ask, held from its card until its answer is committed, also while that waits behind other edits. A renewal that could not be
+    /// written is tried again while the lease lasts. Only a take that is gone is lost. The kernel then offers the ask again.</summary>
+    sealed class KeptTake : IAsyncDisposable
+    {
+        readonly CancellationTokenSource done, lost;
+        readonly Task renewing;
+        /// <summary>The ask ended, or its take is gone. What a person would answer to it no longer counts.</summary>
+        public CancellationToken Lost { get; }
+
+        public KeptTake(RecordWrites writes, Read take, CancellationToken closing)
+        {
+            done = CancellationTokenSource.CreateLinkedTokenSource(closing, take.Ended);
+            lost = CancellationTokenSource.CreateLinkedTokenSource(take.Ended);
+            Lost = lost.Token;
+            renewing = writes.RenewAsync(take, done.Token, retry: true, lost.Cancel);
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            await done.CancelAsync().ConfigureAwait(false);
+            await renewing.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            done.Dispose();
+            lost.Dispose();
+        }
+    }
+
+    // One timer cannot count longer than this, and a role can give a person longer to answer.
+    static readonly TimeSpan LongestWait = TimeSpan.FromDays(1);
+
+    /// <summary>The window's answer to the request, or the kernel's word on it, waited for beside the loop. The request is withdrawn at the ask's deadline, or
+    /// once nobody's answer to it can count any more.</summary>
+    async Task<Answer> AnswerAsync(CancellationToken lost, Message request)
     {
         var deadline = request.Deadline!.Value;
-        using var withdraw = CancellationTokenSource.CreateLinkedTokenSource(ask.Ended);
+        using var withdraw = CancellationTokenSource.CreateLinkedTokenSource(lost);
         var call = handle.CallAsync(request, cancel: withdraw.Token);
-        var now = clock.GetUtcNow();
-        for (var wait = ask.RenewAfter(now); now < deadline; wait = renewal)
-        {
-            try { return await call.WaitAsync(deadline - now < wait ? deadline - now : wait, clock).ConfigureAwait(false); }
+        while (deadline - clock.GetUtcNow() is var left && left > TimeSpan.Zero)
+            try { return await call.WaitAsync(left < LongestWait ? left : LongestWait, clock).ConfigureAwait(false); }
             catch (TimeoutException) { }
-            await handle.Renew(ask.Receipt).ConfigureAwait(false);
-            now = clock.GetUtcNow();
-        }
         await withdraw.CancelAsync().ConfigureAwait(false);
         return await call.ConfigureAwait(false);
     }
@@ -419,7 +445,7 @@ public sealed class ConfigurationService
         // The gate ask can end while the window's reply waits for this loop. Only its take remains.
         if (ask.Ended.IsCancellationRequested)
         {
-            await handle.Acknowledge(ask.Receipt).ConfigureAwait(false);
+            await writes.RetryAsync(() => handle.Acknowledge(ask.Receipt), closing.Token).ConfigureAwait(false);
             return;
         }
         var (answering, text, grant, now, changed) = Plans.Answered(settings.Services, asked, settings.Files, settings.Variables, answer);
@@ -461,26 +487,28 @@ public sealed class ConfigurationService
             }
         }
         if (answering is not null) await Answering(ask, answering, text, effect, evidence).ConfigureAwait(false);
-        else await handle.GiveBack(ask.Receipt, now ? clock.GetUtcNow() : ask.Message.Message.Deadline!.Value).ConfigureAwait(false);
+        else await writes.RetryAsync(() => handle.GiveBack(ask.Receipt, now ? clock.GetUtcNow() : ask.Message.Message.Deadline!.Value), closing.Token).ConfigureAwait(false);
     }
 
-    /// <summary>Commit the grant with the answer. A record failure fails both, just as it would a lone acknowledgement.</summary>
+    /// <summary>Commit the grant with the answer. A record failure rolls back both, and both are written again together: the person answers once.</summary>
     async Task Answering(Read ask, string answer, string? text, Attrs? effect = null, Message? evidence = null)
     {
         var reply = new Message(Answer, ask.Message.Message.Subject) { Attrs = (effect ?? Attrs.None).With("answer", answer), Text = text };
         if (evidence is not null)
         {
-            if (!ask.Ended.IsCancellationRequested)
+            async Task<bool> CommitAsync()
             {
+                // A unit is single use.
                 using var unit = handle.BeginUnit();
                 unit.Send(evidence);
                 var ack = unit.Acknowledge(ask.Receipt, reply);
-                if ((await unit.CommitAsync().ConfigureAwait(false))[ack].Verdict == Verdict.Admitted) return;
+                return (await unit.CommitAsync().ConfigureAwait(false))[ack].Verdict == Verdict.Admitted;
             }
+            if (!ask.Ended.IsCancellationRequested && await writes.RetryAsync(CommitAsync, closing.Token).ConfigureAwait(false)) return;
             // The file was written even if the answer is late or the unit was refused.
-            await Quietly(handle.SendAsync(evidence)).ConfigureAwait(false);
+            await Quietly(writes.RetryAsync(() => handle.SendAsync(evidence), closing.Token)).ConfigureAwait(false);
         }
-        await handle.Acknowledge(ask.Receipt, reply).ConfigureAwait(false);
+        await writes.RetryAsync(() => handle.Acknowledge(ask.Receipt, reply), closing.Token).ConfigureAwait(false);
     }
 
     static async Task Then(Task<Func<Task>> asked) => await (await asked.ConfigureAwait(false))().ConfigureAwait(false);

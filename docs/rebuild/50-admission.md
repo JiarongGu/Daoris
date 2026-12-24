@@ -45,8 +45,8 @@ The [runtime](41-runtime.md#following-one-session) asks on a prepared start or
 resume. It names the repository, falling back to workspace for an unscoped start,
 and uses the provider as cost key. Recovery after restart asks again in record order using
 the recorded assignment, including a queued session's, or the role if no provider
-is known yet. Recovery waits only for tickets. Each life bounds its first look
-by the runtime lease, including a parked reader's try.
+is known yet. Recovery waits only for tickets. If the first load reading takes more than a beat,
+the life [continues waiting on the same ticket](210-a-moment-of-trouble.md) while handling requests.
 If another provider goes on with the session, by a move or because preparation resolved
 a different one, the runtime asks under that provider's key and lets the new ticket
 [take over](176-sharing-a-machine.md#what-holds-in-every-host) the place, the position in the queue and its age.
@@ -107,7 +107,8 @@ Each inspection adds one load call, independent of the queue's beat.
 4. An eligible ask fits if both measures cover its estimate. With none
    of its own family held it can go squeezed. A session larger than the machine
    therefore runs only when no session holds. A program past its span also goes
-   squeezed if short. With too few idle processors multiply its run bound by
+   squeezed if short. Where only unbudgeted programs hold places, it need wait at most 30 seconds.
+   With too few idle processors multiply its run bound by
    need over idle, capped at three times, including zero idle.
 5. Among eligible asks choose the repository holding the fewest grants across both
    families, then the session holding the fewest, then the oldest ask (D16 point 4).
@@ -145,8 +146,9 @@ take no part in the measured time.
 samples per family, key and repository. [CostFile](../../src/Daoris.Admission/CostFile.cs) has them in
 `admission/costs.json` under the home. On the first arrival it opens a Hal write lease and
 reads the file before the first look at the load. The lease covers subsequent whole-file replacements. This keeps the file
-out of the host recovery deadline. A failed open or read retires that ticket
-and the next arrival tries again. A file that opens but cannot be understood is reported and learned again.
+out of the host recovery deadline. [A failed open or read](210-a-moment-of-trouble.md) leaves admission running
+on estimates. A later arrival tries the file again and folds in the intervening samples before writing.
+A file that opens but cannot be understood is reported and learned again.
 Estimate each dimension separately at 110 percent of its largest sample from this repository, rounding bytes up.
 For work new to the repository use the caller's estimate, then the last samples of that key elsewhere, then a starting estimate of 512 MiB and half a processor for a
 session, 1 GiB and one processor for a program. There is no user setting.

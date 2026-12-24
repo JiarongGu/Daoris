@@ -325,7 +325,7 @@ public sealed class VerbTests
     }
 
     [Fact]
-    public async Task A_denied_stop_fact_fails_the_session_and_refuses_the_stop()
+    public async Task A_stop_whose_first_fact_is_denied_is_still_carried_out()
     {
         var clock = new FakeClock();
         var at = clock.Now + Rig.Ending;
@@ -335,9 +335,9 @@ public sealed class VerbTests
         clock.Now = at;
         store.Wrote = m => { if (Rig.Became(id, SessionState.Stopping)(m)) clock.Now += Rig.Ending; };
 
-        Assert.Equal(Refused, (await rig.Call(Stop, id)).Reply?.Message.Kind);
-        var failed = Assert.Single(rig.Record(), Rig.Written(Closed, id).Invoke);
-        Assert.Contains(Became, Rig.Body(failed)["failed"]!.GetValue<string>());
+        Assert.Equal(CarriedOut, (await rig.Call(Stop, id)).Reply?.Message.Kind);
+        await rig.Until(Rig.Became(id, SessionState.Stopped));
+        Assert.DoesNotContain(rig.Record(), Rig.Written(Closed, id).Invoke);
     }
 
     [Fact]
@@ -667,16 +667,24 @@ public sealed class VerbTests
     }
 
     [Fact]
-    public async Task A_say_whose_call_throws_is_answered_and_its_session_fails()
+    public async Task A_say_whose_call_throws_is_answered_and_its_session_stops_with_the_reason()
     {
-        await using var rig = await Rig.Open(drivers: new Scripted(Rig.Provider, new TaskCompletionSource().Task, Scripted.SayThrows, midTurn: true));
+        var driver = new Scripted(Rig.Provider, new TaskCompletionSource().Task, Scripted.SayThrows, handsBack: false, midTurn: true);
+        await using var rig = await Rig.Open(drivers: driver);
         var (id, _) = await rig.Start("build it");
         await rig.Until(Rig.Written(TurnStarted, id));
 
         var answer = await rig.Call(Say, id, "and test it");
 
         Assert.NotNull(answer.Reply);
-        Assert.Contains(Scripted.Fell, Rig.Body((await rig.Until(Rig.Became(id, SessionState.Failed)))[^1])["why"]!.GetValue<string>());
+        Assert.Contains(Scripted.Fell, Rig.Body((await rig.Until(Rig.Became(id, SessionState.Stopped)))[^1])["why"]!.GetValue<string>());
+
+        // The cut turn goes on. The words may have been heard, so nobody says them a second time.
+        driver.BeforeTurn = null;
+        var resumed = await rig.Call(Resume, id);
+        await rig.Until(m => Rig.Written(TurnEnded, id)(m) && Rig.Body(m)["turn"]!.GetValue<int>() == 2, resumed.Seq);
+        await rig.Until(Rig.Became(id, SessionState.WaitingOnPerson), resumed.Seq);
+        Assert.Equal([Entry.Brief, Entry.Continue], driver.Turns.Select(t => t.Input.Kind));
     }
 
     [Fact]

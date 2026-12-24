@@ -34,15 +34,14 @@ public sealed class WindowAsks
     sealed record Pending(Read Take, TaskCompletionSource Done);
     readonly ConcurrentDictionary<(long Seq, long Version), Pending> live = new();
     readonly Handle window;
-    readonly TimeProvider clock;
-    readonly TimeSpan renewal;
+    readonly RecordWrites writes;
     readonly string seat;
     int started;
     volatile string? closeReason;
     public bool Closing => closeReason is not null;
 
     WindowAsks(Handle window, PressSeat seat, TimeSpan lease, TimeProvider clock) =>
-        (this.window, this.seat, this.clock, renewal) = (window, Services.Name(seat), clock, lease / 2);
+        (this.window, this.seat, writes) = (window, Services.Name(seat), new(window, clock, lease, TimeSpan.FromMilliseconds(100)));
 
     /// <summary>Join before opening the runtime. No person's wait holds up another take. The seat is the host's channel.</summary>
     public static async Task<WindowAsks> OpenAsync(Handle window, PressSeat seat, TimeSpan lease, TimeProvider clock, CancellationToken until = default)
@@ -90,20 +89,18 @@ public sealed class WindowAsks
     {
         var (take, done) = pending;
         using var ended = take.Ended.Register(() => done.TrySetResult());
+        using var until = CancellationTokenSource.CreateLinkedTokenSource(take.Ended);
         try
         {
-            for (var wait = take.RenewAfter(clock.GetUtcNow()); !done.Task.IsCompleted; wait = renewal)
-            {
-                try { await done.Task.WaitAsync(wait, clock).ConfigureAwait(false); }
-                catch (TimeoutException)
-                {
-                    if ((await window.Renew(take.Receipt).ConfigureAwait(false)).Verdict != Verdict.Admitted) break;
-                }
-            }
+            // One renewal that could not be written must not turn a card in a person's hand into one that answers nothing.
+            var renewing = writes.RenewAsync(take, until.Token, retry: true, () => done.TrySetResult());
+            await done.Task.ConfigureAwait(false);
+            await until.CancelAsync().ConfigureAwait(false);
+            await renewing.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             // Withdrawal ends the request but its reader still holds the take.
-            if (take.Ended.IsCancellationRequested) await window.Acknowledge(take.Receipt).ConfigureAwait(false);
+            if (take.Ended.IsCancellationRequested) await writes.RetryAsync(() => window.Acknowledge(take.Receipt)).ConfigureAwait(false);
         }
-        catch (InvalidOperationException) { }   // detached handle or stopped kernel, both end the take
+        catch (Exception e) when (e is InvalidOperationException or RecordWrites.Expired) { }   // detached handle, stopped kernel or a lapsed lease, each ends the take
         finally { live.TryRemove((take.Message.Seq, take.Receipt), out _); }
     }
 

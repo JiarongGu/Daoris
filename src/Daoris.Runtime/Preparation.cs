@@ -30,16 +30,19 @@ public sealed partial class RuntimeService
     }
 
     // Hal opens the folder to resolve links anywhere in its path, including in the home.
-    async Task<FileEntry?> FolderStatAsync(string path)
+    async Task<FileEntry?> FolderStatAsync(string path, CancellationToken until)
     {
         var hal = new HalClient(handle);
-        var stat = await writes.RetryAsync(() => hal.StatAsync(path, writes.Deadline, cancel: stop.Token), stop.Token).ConfigureAwait(false);
+        var stat = await writes.RetryAsync(() => hal.StatAsync(path, writes.Deadline, cancel: until), until).ConfigureAwait(false);
         if (stat.Fault is { } fault) throw new HalFault(fault, stat.Reason);
         return stat.Value;
     }
 
+    // Hal serves only a few acts at a time. Starts whose folders do not answer must leave some for the sessions at work.
+    readonly SemaphoreSlim folders = new(2, 2);
+
     /// <summary>Record the start and give out its id, the start's seq, together.</summary>
-    async Task StartAsync(Read read, ImmutableArray<LimitStep>? onLimit)
+    async Task StartAsync(Read read, ImmutableArray<LimitStep>? onLimit, CancellationToken until)
     {
         var id = read.Message.Seq.ToString(CultureInfo.InvariantCulture);
         var m = read.Message.Message;
@@ -67,21 +70,23 @@ public sealed partial class RuntimeService
         string requested, root;
         string? other = null;
         FileEntry? directory;
+        await folders.WaitAsync(until).ConfigureAwait(false);
         try
         {
             requested = canonicalFolder(folder);
-            if (own) (await writes.RetryAsync(() => new HalClient(handle).CreateFolderAsync(requested, writes.Deadline, stop.Token), stop.Token).ConfigureAwait(false)).Check();
-            directory = await FolderStatAsync(requested).ConfigureAwait(false);
+            if (own) (await writes.RetryAsync(() => new HalClient(handle).CreateFolderAsync(requested, writes.Deadline, until), until).ConfigureAwait(false)).Check();
+            directory = await FolderStatAsync(requested, until).ConfigureAwait(false);
             folder = directory?.Resolved ?? requested;
-            root = (await FolderStatAsync(copies).ConfigureAwait(false))?.Resolved ?? copies;
+            root = (await FolderStatAsync(copies, until).ConfigureAwait(false))?.Resolved ?? copies;
             if (otherCopies is not null)
-                other = await otherCopies(new HalClient(handle), folder, writes.Deadline, stop.Token).ConfigureAwait(false);
+                other = await otherCopies(new HalClient(handle), folder, writes.Deadline, until).ConfigureAwait(false);
         }
         catch (Exception e) when (e is ArgumentException or HalFault)
         {
             await AnswerAsync(read, Refusal(m, e.Message)).ConfigureAwait(false);
             return;
         }
+        finally { folders.Release(); }
         var place = new Place(Text(m, "workspace"), Text(m, "repository"), Text(m, "room"));
         var names = table.Writers.KeyComparer;
         // The first conversation's project comes along only while the new one stays where that one works.

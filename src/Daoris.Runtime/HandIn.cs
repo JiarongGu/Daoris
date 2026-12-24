@@ -32,7 +32,7 @@ static class HandIn
 public sealed partial class RuntimeService
 {
     const string HandedBackText = "handed back";
-    readonly List<Task> keeping = [];
+    readonly List<Task> aside = [];
 
     Task KeepAsync(Read read)
     {
@@ -51,29 +51,13 @@ public sealed partial class RuntimeService
     // kept refuses it while the agent is still there to put that right. Copying never holds up the other sessions' requests.
     void Copying(Read read, string way, Func<List<IDisposable>, CancellationToken, Task<Message>> act)
     {
-        var renewal = Renewing(handle, read);
-        lock (gate)
+        _ = Aside(read, async ct =>
         {
-            keeping.RemoveAll(t => t.IsCompleted);
-            keeping.Add(Task.Run(async () =>
-            {
-                using var renewed = renewal;
-                using var until = CancellationTokenSource.CreateLinkedTokenSource(read.Ended, stop.Token);
-                // What was opened for it is let go once it is answered. The loop acknowledges that too, and both in one commit would fail together.
-                var held = new List<IDisposable>();
-                try
-                {
-                    try { await AnswerAsync(read, await ActedAsync(held, until.Token).ConfigureAwait(false)).ConfigureAwait(false); }
-                    // The next start of the runtime takes the request up again.
-                    catch (OperationCanceledException) when (stop.IsCancellationRequested) { await ReturnAsync(read).ConfigureAwait(false); }
-                }
-                // Nobody was answered. The take ends with its renewal and the request is offered again, here or to the next start.
-                catch (RecordWrites.Expired) { }
-                catch (OperationCanceledException) when (read.Ended.IsCancellationRequested) { }
-                catch (ObjectDisposedException) { }
-                finally { held.ForEach(h => h.Dispose()); }
-            }));
-        }
+            // What was opened for it is let go once it is answered. The loop acknowledges that too, and both in one commit would fail together.
+            var held = new List<IDisposable>();
+            try { await AnswerAsync(read, await ActedAsync(held, ct).ConfigureAwait(false)).ConfigureAwait(false); }
+            finally { held.ForEach(h => h.Dispose()); }
+        });
 
         async Task<Message> ActedAsync(List<IDisposable> held, CancellationToken ct)
         {
@@ -83,6 +67,38 @@ public sealed partial class RuntimeService
                 return Refusal(read.Message.Message, $"nothing was {way}, because {fault.Message}");
             }
         }
+    }
+
+    /// <summary>Serve a request beside the loop with its take renewed, so the loop goes on with the others. The task never fails.</summary>
+    Task Aside(Read read, Func<CancellationToken, Task> serve)
+    {
+        var renewal = Renewing(handle, read);
+        var task = Task.Run(async () =>
+        {
+            using var renewed = renewal;
+            using var until = CancellationTokenSource.CreateLinkedTokenSource(read.Ended, stop.Token);
+            try
+            {
+                try { await serve(until.Token).ConfigureAwait(false); }
+                // The next start of the runtime takes the request up again.
+                catch (OperationCanceledException) when (stop.IsCancellationRequested) { await ReturnAsync(read).ConfigureAwait(false); }
+                // What goes wrong costs this request, and whoever sent it hears why.
+                catch (Exception e) when (e is not (OperationCanceledException or ObjectDisposedException or RecordWrites.Expired))
+                {
+                    await AnswerAsync(read, Refusal(read.Message.Message, e.Message)).ConfigureAwait(false);
+                }
+            }
+            // Nobody was answered. The take ends with its renewal and the request is offered again, here or to the next start.
+            catch (RecordWrites.Expired) { }
+            catch (OperationCanceledException) { }
+            catch (ObjectDisposedException) { }
+        });
+        lock (gate)
+        {
+            aside.RemoveAll(t => t.IsCompleted);
+            aside.Add(task);
+        }
+        return task;
     }
 
     /// <summary>Copies of these paths in the session's folder, as they are now. All of them are kept or none.</summary>

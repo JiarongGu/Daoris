@@ -65,10 +65,12 @@ public static partial class Machine
             : Plan(s, held, input, midTurn && !closing, attached, budget, closing, take, decision);
         if (step.Written.LastOrDefault() is SessionFact.Became { State: Stopped } stop)
         {
+            var refused = step.Then.Where(a => a is Do.Refuse);
             if (owns) return new([.. step.Written.Remove(stop), stop with { State = Stopping }],
-                [.. Answered(held is Verb.Interrupt), !closing && s.Resident && s.Turning && input is Verb.Stop ? new Do.Interrupt(s.Turn) : new Do.Close()])
+                [.. refused, .. Answered(held is Verb.Interrupt), !closing && s.Resident && s.Turning && input is Verb.Stop ? new Do.Interrupt(s.Turn) : new Do.Close()])
                 { Stranded = step.Stranded };
-            return FinishTake(s, take, FinishStop(s, input as Verb, step.Written, Ending(s, stop.Why)) with { Stranded = step.Stranded });
+            var ended = FinishStop(s, held, step.Written, Ending(s, stop.Why));
+            return FinishTake(s, take, ended with { Then = [.. refused, .. ended.Then], Stranded = step.Stranded });
         }
         // Leave the run and its place in the owner's hands. Only settlement can release
         // them or end the session. A hand-back is reconsidered from its recorded outcome.
@@ -128,7 +130,7 @@ public static partial class Machine
                 wait.OnReset is { } move ? Move(s, move, [], [], reset: true) : Wake(s, Entry.Reset, reset.Text, budget),
             Input.Reset => Nothing,
             Input.Unprepared u => held is Verb.Resume ? Refused($"it is not prepared: {u.Why}")
-                : s.Inactive ? Fail(s, held, $"it is not prepared: {u.Why}")
+                : s.Inactive ? Broken(s, held, $"it is not prepared: {u.Why}")
                 : PassOn(s, decision?.Choice, u.Why, [], Kept(s, held, $"it is not prepared: {u.Why}")),
             Verb.Say say when s.SittingOut && !closing => Sooner(s, Asked(s, say, midTurn, attached), budget),
             // It can only tell of a session at rest. A turn at work still adds to the context, and what waits is read first.
@@ -148,9 +150,9 @@ public static partial class Machine
             Input.Returned r => Returned(s, held, r, attached),
             Input.ParentEnded => Fail(s, held, ParentFailure(s.Parent!)),
             _ when s.State == Failed => Nothing,
-            Input.Failed f => Fail(s, held, f.Why),
+            Input.Failed f => Broken(s, held, f.Why),
             Input.Unserved u => Unserved(s, held, u, decision?.Choice),
-            Input.FromRun { What: Input.Failed f } => Fail(s, held, f.Why),
+            Input.FromRun { What: Input.Failed f } => Broken(s, held, f.Why),
             Input.Retry { Turn: { } turn } r => s.SittingOut && !closing && (s.Attempt, s.Run, s.Turn) == (r.Attempt, r.Run, turn)
                 ? Between(s, [], [], budget) : Nothing,
             Input.Retry r => InBackoff(s) && (s.Attempt, s.Run) == (r.Attempt, r.Run)
@@ -390,8 +392,18 @@ public static partial class Machine
     /// <summary>A conversation that has done work keeps it, with the turn it was cut off in: it stops with the reason, and a resume tries again once its
     /// account or driver is back. One that has done nothing, a helper's and one under a folder lease cannot be resumed, so it fails.</summary>
     static Step Kept(Session s, Verb? held, string why, Unfit? unfit = null) =>
-        s.LastWork is null || s.Parent is not null || s.Leased ? Fail(s, held, why, unfit: unfit)
-        : new([new SessionFact.Became(s.Id, Stopped, why) { Unfit = unfit }], []);
+        !Resumes(s) ? Fail(s, held, why, unfit: unfit) : new([new SessionFact.Became(s.Id, Stopped, why) { Unfit = unfit }], []);
+
+    static bool Resumes(Session s) => s.LastWork is not null && s.Parent is null && !s.Leased;
+
+    /// <summary>Something under the session gave way: a call, a write, or the program that was opening. That says nothing of the conversation, so one that can
+    /// be resumed is kept, and a stopped one stays as it was. A verb that was still in hand is refused with the reason.</summary>
+    static Step Broken(Session s, Verb? held, string why)
+    {
+        if (s.Ended || !Resumes(s)) return Fail(s, held, why);
+        Do[] refused = held is null or Verb.Stop or Verb.ChangeLimit or Verb.Interrupt ? [] : [new Do.Refuse(why)];
+        return s.Inactive ? new([], [.. Release(s, held), .. refused]) : Kept(s, held, why) with { Then = [.. refused] };
+    }
 
     /// <summary>The facts given, then the state where it changes, then the actions.</summary>
     static Step Write(Session s, SessionFact[] facts, SessionState next, Do[] then) =>

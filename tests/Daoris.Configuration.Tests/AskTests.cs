@@ -108,7 +108,7 @@ public sealed class AskTests
     }
 
     [Fact]
-    public async Task A_failed_grant_commit_leaves_both_the_gate_answer_and_the_evidence_unwritten()
+    public async Task A_failed_grant_commit_writes_neither_and_the_next_try_writes_both_for_the_same_press()
     {
         await using var rig = await Running();
         await using var agent = await Session(rig);
@@ -126,6 +126,68 @@ public sealed class AskTests
         Assert.Contains(restart.Messages, m => m.Message.Kind == Kinds.RequestClosed && m.Message.Re == card.Message.Message.Re
             && m.Message.Body == Kinds.Interrupted);
         Assert.Contains(restart.Messages, m => m.Message.Kind == Kinds.Refused && m.Message.Subject == Act.Subject);
+
+        await rig.Clock.UntilWaitingWithin(TimeSpan.FromSeconds(1), Patience.Token);
+        rig.Clock.Now += TimeSpan.FromSeconds(1);
+        Assert.Equal(Kinds.Released, (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Message.Kind);
+        var grant = Assert.Single(rig.Record(), m => m.Message.Kind == Grant);
+        Assert.Equal(card.Message.Seq, grant.Message.Re);
+        Assert.Single(rig.Record(), m => m.Message.Kind == Ask);
+    }
+
+    // The person answers once, whichever fails first: a renewal of either take while they think, or the write that carries their answer to the act.
+    [Theory]
+    [InlineData(Asks, false)]
+    [InlineData(WindowAsks.Group, false)]
+    [InlineData(Asks, true)]
+    public async Task One_write_that_fails_costs_neither_the_card_nor_its_answer(string group, bool answering)
+    {
+        var lease = group == Asks ? FakeClock.Lease : WindowLease;
+        await using var rig = await Running(lease: group == Asks ? Core.AskWait * 3 : lease);
+        await using var agent = await Session(rig);
+        await agent.SendAsync(Act);
+        var card = await rig.Asked();
+        async Task TriedAgain()
+        {
+            await rig.Clock.UntilWaitingWithin(TimeSpan.FromSeconds(1), Patience.Token);
+            rig.Clock.Now = rig.Clock.NextDue!.Value;
+        }
+        var failed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (answering)
+            rig.Store.RefuseOnce(c => c.Messages.Any(m => m.Message.Kind == ConfigurationService.Answer && m.From == rig.Config.Consumer)
+                && failed.TrySetResult());
+        else
+        {
+            var half = rig.Clock.Now + lease / 2;
+            await rig.Clock.UntilWaiting(half, Patience.Token);
+            // A renewal writes nothing itself. It fails with the batch it is in, so the kernel is held in one commit while it and a write that fails come.
+            Task<Sent>? shared = null;
+            rig.Store.RefuseOnce(c => c.Messages.Any(m => m.Message.Subject == "fails"));
+            var held = rig.Store.Committed(c => c.Messages.Any(m => m.Message.Subject == "holds"), _ =>
+            {
+                rig.Clock.Now = half;
+                shared = rig.Window.SendAsync(new Message("tick", "fails"));
+            });
+            await rig.Window.SendAsync(new Message("tick", "holds")).WaitAsync(Patience.Token);
+            await held;
+            await Assert.ThrowsAsync<IOException>(() => shared!.WaitAsync(Patience.Token));
+            await TriedAgain();
+            // Past the lease of the take as it stood: only a renewal that was tried again still holds it.
+            await rig.Clock.UntilWaiting(rig.Clock.Now + lease / 2, Patience.Token);
+            rig.Clock.Now = half + lease / 2;
+            await rig.Served(Explain, "role=builder");
+            Assert.False(card.Closed.IsCompleted);
+        }
+
+        var pressed = rig.Answer(card, "once");
+        if (answering)
+        {
+            await failed.Task.WaitAsync(Patience.Token);
+            await TriedAgain();
+        }
+        Assert.Equal(Verdict.Admitted, (await pressed).Verdict);
+        Assert.Equal(Kinds.Released, (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Message.Kind);
+        Assert.Single(rig.Record(), m => m.Message.Kind == Ask);
     }
 
     [Fact]
@@ -535,10 +597,11 @@ public sealed class AskTests
         var asked = await rig.Asked();
         var deadline = asked.Message.Message.Deadline!.Value;   // the kernel's ask's
 
-        for (var at = rig.Clock.Now; at < deadline;)   // past the lease: configuration renews its take each half of it, and waits last for the deadline
+        for (var at = rig.Clock.Now; at < deadline;)   // past the lease: configuration renews its take each half of it, up to the deadline
         {
             at = at + FakeClock.Lease / 2 < deadline ? at + FakeClock.Lease / 2 : deadline;
-            await rig.Clock.UntilWaiting(at, Patience.Token);   // set once the renewal before it was carried out
+            await rig.Clock.UntilWaiting(at, Patience.Token);
+            await rig.Served(Explain, "role=builder");   // behind the renewal before it, which the kernel has then carried out
             rig.Clock.Now = at;
         }
 

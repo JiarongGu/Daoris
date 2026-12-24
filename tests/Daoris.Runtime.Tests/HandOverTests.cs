@@ -207,7 +207,7 @@ public sealed class HandOverTests
 
         Die(other, "crashed too");
 
-        Assert.Contains("crashed too", (await Decision(rig, id, Closed, moved.Seq)).Message.Body);
+        Assert.Contains("crashed too", (await rig.Until(Rig.Became(id, SessionState.Stopped), moved.Seq))[^1].Message.Body);
         Assert.Single(builder.Starts);
         Assert.Single(other.Starts);
     }
@@ -225,10 +225,12 @@ public sealed class HandOverTests
         var id = await rig.Running(cast: pin is null ? null : new(Rig.Provider, Account: pin));
         Die(builder);
 
-        var decided = await Decision(rig, id, account is null ? Closed : Moved);
-
-        if (account is null) Assert.Empty(other.Starts);
-        else Assert.EndsWith($"/{account}", Name(decided, "to"));
+        if (account is not null) Assert.EndsWith($"/{account}", Name(await Decision(rig, id, Moved), "to"));
+        else
+        {
+            await rig.Until(Rig.Became(id, SessionState.Stopped));
+            Assert.Empty(other.Starts);
+        }
     }
 
     [Theory]

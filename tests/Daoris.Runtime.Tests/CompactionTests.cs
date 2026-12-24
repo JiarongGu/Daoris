@@ -929,15 +929,15 @@ public sealed class CompactionTests
         }
         else if (overflow) recap.Current.End("providerFailed", Scripted.Fell);
         else await rig.Advance(Budget.SummaryTimeout);
-        var read = await Next(rig, id, summary.Seq);
         if (overflow)
         {
-            Assert.Equal(Closed, read[^1].Message.Kind);
-            Assert.Contains("limit", Rig.Body(read[^1])["failed"]?.GetValue<string>());
+            var stopped = (await rig.Until(Rig.Became(id, SessionState.Stopped), summary.Seq))[^1];
+            Assert.Contains("limit", Rig.Body(stopped)["why"]?.GetValue<string>());
             var view = await View(rig, id);
             Assert.Contains(failure, Assert.Single(view["compactions"]!.AsArray())!["failed"]?.GetValue<string>());
             return;
         }
+        var read = await Next(rig, id, summary.Seq);
         Assert.Contains(failure, Rig.Body(read.Single(Rig.Written(Trimmed, id)))["failed"]?.GetValue<string>());
         Assert.Contains(driver.Starts.Last().Window, e => e.Text == "old");
         Assert.Equal(input, driver.Turns.Last().Input.Text);

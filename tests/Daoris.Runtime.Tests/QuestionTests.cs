@@ -455,7 +455,7 @@ public sealed class QuestionTests
         Assert.Equal(due, (await rig.Ran(target, 3)).At);
         Assert.Equal(["review", Rig.From(id, "what changed?"), "next"], reviewer.Turns.Select(t => t.Input.Text));
         reviewer.Current.Report(new Report.RunEnded("again"));
-        await rig.Until(Rig.Became(target, SessionState.Failed));
+        await rig.Until(Rig.Became(target, SessionState.Stopped));
     }
 
     [Fact]
@@ -739,20 +739,20 @@ public sealed class QuestionTests
     }
 
     [Theory]
-    [InlineData(SessionState.Stopped)]
-    [InlineData(SessionState.Done)]
-    [InlineData(SessionState.Failed)]
-    public async Task A_refused_withdrawal_still_commits_the_askers_terminal_step(SessionState end)
+    [InlineData(SessionState.Stopped, false)]
+    [InlineData(SessionState.Stopped, true)]
+    [InlineData(SessionState.Done, false)]
+    public async Task A_refused_withdrawal_still_commits_the_askers_terminal_step(SessionState end, bool died)
     {
         await using var rig = await Rig.Open(new Rig.Recorded { Deny = Kinds.Withdraw }, Settings, new(Rig.Ending, Retries: 0), [builder]);
         var (id, _) = await Ask(rig, rig.Clock.Now + FakeClock.Lease);
         await rig.Until(m => m.Message.Kind == Role);
-        if (end == SessionState.Stopped) Assert.Equal(CarriedOut, (await rig.Call(Stop, id)).Reply?.Message.Kind);
+        if (end == SessionState.Stopped && !died) Assert.Equal(CarriedOut, (await rig.Call(Stop, id)).Reply?.Message.Kind);
         else
         {
             await rig.SayAndRun(id, "finish", 2);
         }
-        if (end == SessionState.Failed) builder.Current.Report(new Report.RunEnded(Scripted.Fell));
+        if (died) builder.Current.Report(new Report.RunEnded(Scripted.Fell));
         if (end == SessionState.Done)
         {
             builder.Current.Report(new Report.ActProposed(new(1, 2, "finish"), ActClass.Door, Session.HandBack, "built"));

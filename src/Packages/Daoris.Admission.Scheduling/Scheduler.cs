@@ -91,7 +91,15 @@ public sealed class Scheduler
         {
             var arrived = new List<Ticket>();
             var inspecting = new List<TaskCompletionSource<LoadReading?>>();
-            bool look = false, early = false, learned = false;
+            bool look = false, early = false, learned = false, tried = false;
+            // They are opened with the first arrival. Without them work starts from the estimates there are, and a later arrival tries again.
+            async Task OpenAsync()
+            {
+                if (tried || costs.Opened) return;
+                tried = true;
+                var kept = costs.Any;
+                learned |= await TryAsync(costs.OpenAsync).ConfigureAwait(false) && kept;
+            }
             for (var left = changes.Reader.Count; left > 0 && changes.Reader.TryRead(out var change); left--)
                 switch (change)
                 {
@@ -100,15 +108,14 @@ public sealed class Scheduler
                     case Woke when room.Now < armed: early = true; break;
                     case Woke: armed = null; look = true; break;
                     case Arrival { Ticket: { Ended: false } ticket }:
-                        // The costs are opened on the first arrival. One that cannot have them is withdrawn, and the next tries again.
-                        if (!await TryAsync(costs.OpenAsync).ConfigureAwait(false)) { ticket.Retire(); break; }
+                        await OpenAsync().ConfigureAwait(false);
                         room.Add(ticket);
                         arrived.Add(ticket);
                         look = true;
                         break;
                     case Release { Ticket: var ticket }: look |= room.Remove(ticket); break;
                     case Sample { Ask: var ask, Took: var took }:
-                        if (!await TryAsync(costs.OpenAsync).ConfigureAwait(false)) break;
+                        await OpenAsync().ConfigureAwait(false);
                         costs.Learn(ask, took);
                         learned = true;
                         break;
@@ -117,7 +124,7 @@ public sealed class Scheduler
                         break;
                     case Inspect { Reply: var reply }: inspecting.Add(reply); break;
                 }
-            if (learned) await TryAsync(costs.SaveAsync).ConfigureAwait(false);
+            if (learned && costs.Opened) await TryAsync(costs.SaveAsync).ConfigureAwait(false);
             if (look || early)
                 try
                 {

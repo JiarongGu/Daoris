@@ -20,7 +20,9 @@ public sealed class SchedulerTests : IAsyncLifetime
     sealed class Kept : ICostStore
     {
         public byte[]? Text;
-        public Task<byte[]?> ReadAsync(CancellationToken until) => Task.FromResult(Text);
+        public bool Locked;
+        public Task<byte[]?> ReadAsync(CancellationToken until) =>
+            Locked ? Task.FromException<byte[]?>(new IOException("the file is held")) : Task.FromResult(Text);
         public Task WriteAsync(ReadOnlyMemory<byte> costs, CancellationToken until)
         {
             Text = costs.ToArray();
@@ -439,6 +441,41 @@ public sealed class SchedulerTests : IAsyncLifetime
         Assert.Contains("\"Memory\":20", System.Text.Encoding.UTF8.GetString(costs.Text));
         scheduler.Leave(7);
         await waiting.Granted.WaitAsync(bound.Token);
+    }
+
+    [Fact]
+    public async Task Work_starts_while_the_costs_cannot_be_read_and_what_it_took_joins_the_kept_ones_once_they_can()
+    {
+        var kept = """{"program/compile":[{"Repository":"r","Memory":40,"Processors":0}]}"""u8.ToArray();
+        (costs.Text, costs.Locked) = (kept, true);
+        using var first = await Ask("one");
+        Assert.True(first.Granted.IsCompletedSuccessfully);
+        first.Learn("compile", new(20, 0));
+        using (var unread = await Ask("two")) Assert.Equal(22, unread.Wait!.Need);
+        Assert.Same(kept, costs.Text);
+        costs.Locked = false;
+        using var read = await Ask("three");
+        Assert.Equal(44, read.Wait!.Need);
+        var text = System.Text.Encoding.UTF8.GetString(costs.Text!);
+        Assert.True(text.IndexOf("\"Memory\":40", StringComparison.Ordinal) is >= 0 and var before
+            && before < text.IndexOf("\"Memory\":20", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Work_waits_its_own_span_only_for_a_program_that_has_to_end()
+    {
+        var span = Demand.SessionPatience * 4;
+        using var server = await Ask("one", key: "serve");
+        Assert.Null((await server.Granted.WaitAsync(bound.Token)).Bound);
+        using var build = await Ask("two", span: span);
+        Assert.NotNull(build.Wait);
+        await Beat(Demand.SessionPatience);
+        Assert.Equal((true, span), await build.Granted.WaitAsync(bound.Token) is var grant ? (grant.Squeezed, grant.Bound) : default);
+        using var behind = await Ask("three", span: span);
+        await Beat(Demand.SessionPatience);
+        await Beat(Scheduler.Beat);
+        await clock.UntilWaiting(clock.Now + Scheduler.Beat, bound.Token);
+        Assert.False(behind.Granted.IsCompleted);
     }
 
     [Fact]

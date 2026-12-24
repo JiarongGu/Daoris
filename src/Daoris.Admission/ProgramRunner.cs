@@ -97,10 +97,11 @@ public sealed class ProgramRunner(RecordWrites writes, CancellationTokenSource l
         RetryAsync(HalProtocol.Environment, async () =>
             (await hal.EnvironmentAsync(writes.Deadline, ct, site).ConfigureAwait(false)).OrThrow() ?? throw new IOException("No environment."), ct, report);
 
+    /// <summary>Run one program from its grant to the end of its group. A demand without a span has no deadline: it ends by itself or with <paramref name="ct"/>.</summary>
     public async Task<T> RunAsync<T>(Demand demand, string prefix, Func<ProgramRun, Task<T>> execute, CancellationToken ct,
         Func<string, CancellationToken, Task>? opening = null, Retrying? report = null, long? forReceipt = null)
     {
-        if (demand is not { Kind: Demand.ProgramKind, Span: { } span }) throw new ArgumentException("A program needs a run budget.");
+        if (demand is not { Kind: Demand.ProgramKind }) throw new ArgumentException("Only a program runs here.");
         var (ticket, grant) = await RetryAsync(AdmissionService.Ask, async () =>
         {
             var place = await AdmissionService.AskAsync(writes.Handle, demand, writes.Deadline, ct, forReceipt).ConfigureAwait(false);
@@ -108,7 +109,7 @@ public sealed class ProgramRunner(RecordWrites writes, CancellationTokenSource l
             catch { place.Dispose(); throw; }
         }, ct, report).ConfigureAwait(false);
         using var held = ticket;
-        var allowance = grant.Bound ?? span;
+        var allowance = grant.Bound ?? demand.Span ?? Timeout.InfiniteTimeSpan;
         var admitted = writes.Clock.GetTimestamp();
         using var deadline = new CancellationTokenSource(allowance, writes.Clock);
         using var bound = CancellationTokenSource.CreateLinkedTokenSource(deadline.Token, ct);
@@ -138,6 +139,8 @@ public sealed class ProgramRunner(RecordWrites writes, CancellationTokenSource l
         {
             bound.Cancel();
             exits.TryRemove(group, out _);
+            // A failed end is tried again only while a grant pays for it. One without a deadline has as long as any other call.
+            if (allowance == Timeout.InfiniteTimeSpan) deadline.CancelAfter(writes.Lease);
             try { usage = await EndAsync(group, deadline.Token, report).ConfigureAwait(false); }
             finally { ticket.Finished(group); }
         }
@@ -192,7 +195,7 @@ public sealed class ProgramRun
 
     public void CheckGrant()
     {
-        if (writes.Clock.GetElapsedTime(admitted) >= allowance) deadline.Cancel();
+        if (allowance != Timeout.InfiniteTimeSpan && writes.Clock.GetElapsedTime(admitted) >= allowance) deadline.Cancel();
         Until.ThrowIfCancellationRequested();
     }
 

@@ -283,8 +283,8 @@ child close suffices to supply a missing return on replay.
 [Run settlement](47-run-settlement.md#3-one-settlement-input) governs cleanup, the exit
 wait and when a run can be replaced or the session ended.
 
-- **Step or call failure.** The life feeds `Input.Failed` to the machine. A failed initial
-  prepare, broken card or unexpected call failure ends the session with a reason.
+- **Step or call failure.** The life feeds `Input.Failed` to the machine. [A conversation with work behind it](210-a-moment-of-trouble.md)
+  can stop with the reason and resume in place. A first opening, a helper, a leased session or a permission violation can still end in failure.
   If even the failure cannot be written, the runtime recovers the session in place.
   Recovery also handles a [failed child return](47-run-settlement.md#4-answer-the-stop).
 - **A cast nothing here can run.** Its driver is gone, or cannot keep to the settings as they are now. A conversation

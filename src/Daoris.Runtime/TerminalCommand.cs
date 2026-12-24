@@ -76,7 +76,8 @@ public sealed partial class RuntimeService
 }
 
 /// <summary>The session publishes the same native Run act as a driver. Only after its
-/// release does Runtime take a program ticket. No agent turn or transcript entry is needed.</summary>
+/// release does Runtime take a program ticket. No agent turn or transcript entry is needed.
+/// A server or a watcher is as good a command as a build, so none has a time limit. It ends by itself, with the person's Stop, with its session or with the host.</summary>
 sealed class TerminalCommand
 {
     readonly CancellationTokenSource stop;
@@ -141,9 +142,7 @@ sealed class TerminalCommand
         CommandUpdate result;
         try
         {
-            using var bound = new CancellationTokenSource(TimeSpan.FromHours(1), writes.Clock);
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(stop.Token, bound.Token);
-            var ct = linked.Token;
+            var ct = stop.Token;
             var act = new Message(RuntimeProtocol.Own(ActClass.Run), session.Id)
             {
                 Key = $"terminal/{command.Operation}",
@@ -157,7 +156,7 @@ sealed class TerminalCommand
             {
                 Publish(command with { Phase = CommandPhase.Queued });
                 var demand = new Demand(Demand.ProgramKind, $"terminal.{argv[0]}",
-                    session.Place.Repository ?? session.Place.Workspace ?? "", session.Id, Span: TimeSpan.FromMinutes(10));
+                    session.Place.Repository ?? session.Place.Workspace ?? "", session.Id);
                 var exit = await runner.RunAsync(demand, "terminal", async run =>
                 {
                     Publish(command with { Phase = CommandPhase.Starting });

@@ -253,7 +253,7 @@ public sealed class HelperTests
             return true;
         }, new InvalidOperationException("write failed"));
         parent.Current.Report(new Report.ActProposed(new(1, 1, "start"), ActClass.Door, Door, """{"brief":"review","provider":"second"}"""));
-        await rig.Until(Rig.Written(Closed, id));
+        await rig.Until(Rig.Became(id, SessionState.Stopped));
         Assert.True(pending);
         Assert.Null(rig.Service.LifeOf(helper));
         Assert.Null(await lookup!.WaitAsync(Patience.Token));

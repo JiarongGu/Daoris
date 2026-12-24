@@ -218,7 +218,7 @@ public sealed class TurnTests
         await rig.Until(Rig.Written(Used, id));
         Assert.Null(rig.Service.Accounts.GetValueOrDefault(new(Rig.Provider, null))?.LimitedUntil);
         sink.Report(new Report.RunEnded("died", 12, ["last"]));
-        await rig.Until(Rig.Became(id, SessionState.Failed));
+        await rig.Until(Rig.Became(id, SessionState.Stopped));
 
         await using var again = await rig.Restart(driver);
         var record = again.Record();
@@ -391,7 +391,6 @@ public sealed class TurnTests
     [InlineData("a refused prepare", Closed, "its place names both a repository and a room")]
     [InlineData(Scripted.NotReady, Opened + " " + Entered + " " + Entered + " " + RunClosed + " " + Closed, "its run's first report was not Ready")]
     [InlineData(Scripted.OpenThrows, Opened + " " + Entered + " " + Entered + " " + RunClosed + " " + Closed, "died")]
-    [InlineData(Scripted.Throws, Opened + " " + Entered + " " + Entered + " " + RunOpened + " " + TurnStarted + " " + TurnEnded + " " + RunClosed + " " + Closed, Scripted.Fell)]
     [InlineData(Restricted, Opened + " " + Entered + " " + Entered + " " + Closed, "cannot be kept from using its other tools")]
     public async Task A_session_that_fails_ends_with_its_reason_and_once_prepared_is_released(string failure, string written, string why)
     {

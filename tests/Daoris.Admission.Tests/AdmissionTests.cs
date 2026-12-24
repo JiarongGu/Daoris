@@ -139,15 +139,11 @@ public sealed class AdmissionTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_failed_first_cost_read_retires_its_ticket_and_the_next_ask_can_open_costs()
+    public async Task A_costs_file_that_cannot_be_opened_keeps_no_work_from_starting()
     {
-        var path = FilePath.Parse("/agent-home/admission/costs.json");
-        await files.CreateFolderAsync(path);
-        using var failed = await Ask("one");
-        Assert.True(failed.Granted.IsCanceled);
-        await files.DeleteAsync(path);
-        using var retry = await Ask("two");
-        Assert.True(retry.Granted.IsCompletedSuccessfully);
+        await files.CreateFolderAsync(FilePath.Parse("/agent-home/admission/costs.json"));
+        using var place = await Ask("one");
+        Assert.True(place.Granted.IsCompletedSuccessfully);
     }
 
     [Fact]

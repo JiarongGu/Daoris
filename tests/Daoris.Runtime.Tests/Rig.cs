@@ -110,6 +110,9 @@ sealed class Rig : IAsyncDisposable
         finally { Accounted -= Done; }
     }
 
+    /// <summary>What a start waits for to know its folder, where a test makes one answer late as a site that has to come up does.</summary>
+    public Func<string, CancellationToken, Task<string?>>? Finding { get; set; }
+
     public ValueTask DropRuntime() => runtime.DisposeAsync();
     public Task RuntimeEnded => running.WaitAsync(Patience.Token);
     public async Task<RuntimeService.RestartRequired> ExpectRestart()
@@ -271,7 +274,8 @@ sealed class Rig : IAsyncDisposable
     async Task RunRuntime(RuntimeService.Claim claim)
     {
         IPaths paths = new MemoryPaths(Store.Folders);
-        Service = await claim.OpenAsync(paths.Folder, paths.FolderComparer, paths.ReportedFile);
+        Service = await claim.OpenAsync(paths.Folder, paths.FolderComparer, paths.ReportedFile,
+            otherCopies: (_, folder, _, until) => Finding?.Invoke(folder, until) ?? Task.FromResult<string?>(null));
         running = Service.RunAsync(stopping.Token);
     }
 

@@ -49,16 +49,24 @@ sealed class Costs(ICostStore? store)
     const int Kept = 3;
     sealed record Sample(string Repository, long Memory, double Processors);
     Dictionary<string, Sample[]> history = [];
-    bool opened = store is null;
 
+    /// <summary>Whether what was kept before has been read. Until then there is only what was learned since, and nothing is written over the rest.</summary>
+    public bool Opened { get; private set; } = store is null;
+    public bool Any => history.Count > 0;
+
+    /// <summary>Read what was kept, and put what was learned while it could not be read after it.</summary>
     public async Task OpenAsync(CancellationToken until)
     {
-        if (opened) return;
+        if (Opened) return;
         var bytes = await store!.ReadAsync(until).ConfigureAwait(false);
+        var since = history;
         // Costs are learned again. Text nobody can read must not keep every piece of work from starting.
         try { if (bytes is not null) history = JsonSerializer.Deserialize<Dictionary<string, Sample[]>>(bytes) ?? []; }
         catch (JsonException error) { Scheduler.Report(error); }
-        opened = true;
+        Opened = true;
+        if (since == history) return;
+        foreach (var (name, samples) in since)
+            foreach (var sample in samples) Learn(name, sample);
     }
 
     /// <summary>A tenth over the most it took here. Until it has run here, what the asker expects, then what work of that name took elsewhere.</summary>
@@ -72,11 +80,13 @@ sealed class Costs(ICostStore? store)
         return new((long)Math.Ceiling(recent.Max(c => c.Memory) * 1.1m), recent.Max(c => c.Processors) * 1.1);
     }
 
-    public void Learn(Demand ask, Cost took)
+    public void Learn(Demand ask, Cost took) => Learn(Name(ask), new(ask.Repository, took.Memory, took.Processors));
+
+    void Learn(string name, Sample took)
     {
-        var known = history.GetValueOrDefault(Name(ask)) ?? [];
-        var over = known.Count(s => s.Repository == ask.Repository) - (Kept - 1);
-        history[Name(ask)] = [.. known.Where(s => s.Repository != ask.Repository || --over < 0), new(ask.Repository, took.Memory, took.Processors)];
+        var known = history.GetValueOrDefault(name) ?? [];
+        var over = known.Count(s => s.Repository == took.Repository) - (Kept - 1);
+        history[name] = [.. known.Where(s => s.Repository != took.Repository || --over < 0), took];
     }
 
     public Task SaveAsync(CancellationToken until) =>

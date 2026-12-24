@@ -293,26 +293,7 @@ public sealed partial class RuntimeService
                     {
                         await (!read.Request ? AnswerAsync(read)
                             : stopping.IsCancellationRequested ? ReturnAsync(read)
-                            : m.Kind switch
-                            {
-                                Start when m.Attrs["onLimit"] is null => StartAsync(read, null),
-                                Start or ChangeLimit when ReadSteps(m) is { } steps =>
-                                    m.Kind == Start ? StartAsync(read, steps) : AskAsync(read, new Verb.ChangeLimit(steps)),
-                                Start or ChangeLimit => AnswerAsync(read, Refusal(m, "onLimit needs a nonempty list of limit steps")),
-                                Context => AnswerAsync(read, ContextOf(m)),
-                                Keep => KeepAsync(read),
-                                Say when m.Attrs[ToAttr] is not null || m.Attrs[BringAttr] is not null => ConveneAsync(read),
-                                Say => AskAsync(read, Said(read)),
-                                Revise or Unsay or Advance => ChangeQueueAsync(read),
-                                Stop => AskAsync(read, new Verb.Stop()),
-                                Interrupt => AskAsync(read, new Verb.Interrupt()),
-                                Move when ConfigurationService.RequestedCast(m) is var to => to is { Provider: null }
-                                    ? AnswerAsync(read, Refusal(m, "a cast to go on with names its provider")) : AskAsync(read, new Verb.Move(to)),
-                                RuntimeProtocol.Compact => AskAsync(read, new Verb.Compact()),
-                                Resume => AskAsync(read, new Verb.Resume()),
-                                _ when m.Kind == HandBack || m.Kind == Ask || m.Kind == HelperStart || m.Kind == HandOver || m.Kind == ReadSource => DoorAsync(read),
-                                _ => AnswerAsync(read, Refusal(m, "the runtime does not serve it yet")),
-                            }).ConfigureAwait(false);
+                            : InOrderAsync(read)).ConfigureAwait(false);
                     }
                     // Whoever sent it wrote it badly, and an extension's service may send these too. It costs that request, and no session.
                     catch (JsonException error) when (read.Request) { await AnswerAsync(read, Refusal(m, error.Message)).ConfigureAwait(false); }
@@ -333,7 +314,7 @@ public sealed partial class RuntimeService
         {
             await stop.CancelAsync().ConfigureAwait(false);
             Task[] tasks;
-            lock (gate) tasks = [.. living.Values.Select(l => l.Ended), .. keeping];
+            lock (gate) tasks = [.. living.Values.Select(l => l.Ended), .. aside];
             try { await Task.WhenAll(tasks).ConfigureAwait(false); }
             finally
             {
@@ -342,6 +323,56 @@ public sealed partial class RuntimeService
                 results.Dispose();
             }
         }
+    }
+
+    // What still goes on beside the loop, by the session it opens, the folder it names and the chat it joins. Only the loop reads and writes this.
+    readonly Dictionary<string, Task> opening = new(StringComparer.Ordinal);
+
+    /// <summary>A start waits for its folder, and a share that sleeps or a site that has to come up can take minutes to answer. It goes on beside the loop, so
+    /// whatever is asked of any other session is served at once. What is asked of the session it opens comes after it, and so do another start in the same
+    /// folder and words in a chat that somebody is still joining, each in the order it was sent.</summary>
+    Task InOrderAsync(Read read)
+    {
+        var m = read.Message.Message;
+        var starts = m.Kind == Start;
+        List<string> keys = [starts ? read.Message.Seq.ToString(CultureInfo.InvariantCulture) : m.Subject];
+        if (starts && Text(m, "folder") is { } folder) keys.Add($"folder/{folder}");
+        if (starts ? Passed(read) && Text(m, CircleAttr) is not null : m.Kind == Say) keys.Add($"chat/{(starts ? Text(m, CircleAttr) : m.Subject)}");
+        foreach (var done in opening.Where(o => o.Value.IsCompleted).Select(o => o.Key).ToArray()) opening.Remove(done);
+        Task[] before = [.. keys.Select(k => opening.GetValueOrDefault(k)).OfType<Task>()];
+        if (!starts && before.Length == 0) return ServeAsync(read, stop.Token);
+        var task = Aside(read, async ct =>
+        {
+            await Task.WhenAll(before).WaitAsync(ct).ConfigureAwait(false);
+            await ServeAsync(read, ct).ConfigureAwait(false);
+        });
+        foreach (var key in keys) opening[key] = task;
+        return Task.CompletedTask;
+    }
+
+    Task ServeAsync(Read read, CancellationToken until)
+    {
+        var m = read.Message.Message;
+        return m.Kind switch
+        {
+            Start when m.Attrs["onLimit"] is null => StartAsync(read, null, until),
+            Start or ChangeLimit when ReadSteps(m) is { } steps =>
+                m.Kind == Start ? StartAsync(read, steps, until) : AskAsync(read, new Verb.ChangeLimit(steps)),
+            Start or ChangeLimit => AnswerAsync(read, Refusal(m, "onLimit needs a nonempty list of limit steps")),
+            Context => AnswerAsync(read, ContextOf(m)),
+            Keep => KeepAsync(read),
+            Say when m.Attrs[ToAttr] is not null || m.Attrs[BringAttr] is not null => ConveneAsync(read),
+            Say => AskAsync(read, Said(read)),
+            Revise or Unsay or Advance => ChangeQueueAsync(read),
+            Stop => AskAsync(read, new Verb.Stop()),
+            Interrupt => AskAsync(read, new Verb.Interrupt()),
+            Move when ConfigurationService.RequestedCast(m) is var to => to is { Provider: null }
+                ? AnswerAsync(read, Refusal(m, "a cast to go on with names its provider")) : AskAsync(read, new Verb.Move(to)),
+            RuntimeProtocol.Compact => AskAsync(read, new Verb.Compact()),
+            Resume => AskAsync(read, new Verb.Resume()),
+            _ when m.Kind == HandBack || m.Kind == Ask || m.Kind == HelperStart || m.Kind == HandOver || m.Kind == ReadSource => DoorAsync(read),
+            _ => AnswerAsync(read, Refusal(m, "the runtime does not serve it yet")),
+        };
     }
 
     void Begin(string id, Life life) => life.Ended = Task.Run(() => SuperviseAsync(id, life));

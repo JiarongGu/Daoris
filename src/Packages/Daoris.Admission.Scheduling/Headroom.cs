@@ -112,8 +112,10 @@ sealed class Headroom(ReadLoad load, Costs costs, TimeProvider clock, Action<str
                 .OrderBy(t => repositories.GetValueOrDefault(t.Ask.Repository))
                 .ThenBy(t => sessions.GetValueOrDefault(t.Ask.Session)).ToArray();
             bool Fits(Entry t) => memory >= t.Cost.Memory && processors >= t.Cost.Processors;
+            // A program without a run budget, such as a server a person keeps running, may never make room. Another waits its own span only for one that has to end.
+            var ends = held.Any(h => h.Ask is { Kind: Demand.ProgramKind, Span: not null });
             var winner = order.FirstOrDefault(t => Fits(t) || !held.Any(h => h.Ask.Kind == t.Ask.Kind)
-                || t.Ask.Kind == Demand.ProgramKind && t.Place.Due <= now);
+                || t.Ask.Kind == Demand.ProgramKind && (t.Place.Due <= now || !ends && t.Place.Asked + Demand.SessionPatience <= now));
             if (winner is null)
             {
                 var ahead = held.Select(t => t.Ask.Session).ToList();
