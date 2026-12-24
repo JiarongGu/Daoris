@@ -160,6 +160,12 @@ The result kept the chosen title, the corrected time, materials, capacity, layou
 The reader had no model assigned in this home. The result was taken in the window while the reader was still waiting.
 This run found a window fault after the press, recorded in the [fix log](../FIX-LOG.md). The result survived a page reload.
 
+After the list fix, the person gave the reader a model in Settings and asked for a sign for a second event. The first writer
+chose the title. The second kept it and delivered the sign, under the same task number, lease and folder. The window stayed
+open through the change. A separate Claude Opus 5.6 xhigh session read the Grok 4.6 medium result and approved it.
+It was a fallback reading: Claude had also supplied the first writer and there was no third family in the reader role.
+The reader received the project lessons and neither companion's personal practice.
+
 ## Limits
 
 - A folder is told by its path. Two paths that lead to one folder by a link are two places, unless the window or the runtime gave both the same spelling.
