@@ -40,9 +40,9 @@
         "tests/Core/Daoris.Kernel.Tests/"
       ],
       "ceiling": {
-        "production": 3792,
-        "tests": 3559,
-        "ratio": 0.94
+        "production": 3873,
+        "tests": 3694,
+        "ratio": 0.96
       }
     },
     {
@@ -56,9 +56,9 @@
         "tests/Daoris.Testing/"
       ],
       "ceiling": {
-        "production": 815,
-        "tests": 2963,
-        "ratio": 3.64
+        "production": 823,
+        "tests": 2977,
+        "ratio": 3.62
       }
     },
     {
@@ -175,9 +175,9 @@
         "tests/Daoris.Hal.Windows.Tests/"
       ],
       "ceiling": {
-        "production": 1253,
+        "production": 1263,
         "tests": 1671,
-        "ratio": 1.34
+        "ratio": 1.33
       }
     },
     {
@@ -390,7 +390,7 @@
         "tests/Packages/Daoris.Work.Facts.Tests/"
       ],
       "ceiling": {
-        "production": 2145,
+        "production": 2146,
         "tests": 116
       }
     },
@@ -666,9 +666,9 @@
         "tests/Daoris.Land.Windows.Tests/"
       ],
       "ceiling": {
-        "production": 2034,
-        "tests": 3539,
-        "ratio": 1.74
+        "production": 2178,
+        "tests": 3694,
+        "ratio": 1.7
       }
     },
     {
@@ -747,8 +747,8 @@
         "tests/Daoris.Work.Tests/"
       ],
       "ceiling": {
-        "production": 3300,
-        "tests": 7836,
+        "production": 3311,
+        "tests": 7875,
         "ratio": 2.38
       }
     },
@@ -1021,7 +1021,7 @@
       ],
       "ceiling": {
         "production": 0,
-        "tests": 507
+        "tests": 837
       }
     },
     {
@@ -1051,9 +1051,9 @@
         "tests/Daoris.Host.Tests/"
       ],
       "ceiling": {
-        "production": 2386,
-        "tests": 6149,
-        "ratio": 2.58
+        "production": 3035,
+        "tests": 6229,
+        "ratio": 2.06
       }
     },
     {
@@ -1126,8 +1126,8 @@
         "tests/Daoris.Views.Tests/"
       ],
       "ceiling": {
-        "production": 5668,
-        "tests": 5787,
+        "production": 5671,
+        "tests": 5798,
         "ratio": 1.03
       }
     },
@@ -1181,8 +1181,8 @@
       ],
       "tests": [],
       "ceiling": {
-        "production": 27890,
-        "tests": 11338,
+        "production": 27906,
+        "tests": 11355,
         "ratio": 0.41
       }
     },
