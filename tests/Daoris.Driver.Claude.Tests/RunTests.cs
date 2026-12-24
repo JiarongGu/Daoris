@@ -39,6 +39,16 @@ public sealed class RunTests : IRunSink
         Assert.Equal("Read,Glob,Grep", args[args.IndexOf("--tools") + 1]);
     }
 
+    // It uploads a folder to the account, as PublishPlugin does. A tool the driver does not know is offered to no role that has to be asked.
+    [Fact]
+    public void Saving_a_plugin_to_the_account_is_a_write_that_a_role_asked_about_writes_is_offered()
+    {
+        Assert.Equal(ActClass.Write, Codec.Classify("SavePlugin"));
+        var args = Launch.For(Start with { Own = OwnRules.Free.With(Cell.Ask, ActClass.Write) }, "/agent-home", new(new Dictionary<string, string>(), StringComparison.Ordinal)).Arguments;
+        Assert.Contains("SavePlugin", args[args.IndexOf("--tools") + 1].Split(','));
+        Assert.Contains("\"SavePlugin\"", args[args.IndexOf("--settings") + 1]);
+    }
+
     [Fact]
     public void A_role_that_refuses_every_class_is_offered_none_of_the_programs_own_tools()
     {

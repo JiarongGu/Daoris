@@ -25,7 +25,7 @@ const rows = [row("sessions", "sessions", { children: ["task/a", "task/b"] }),
   row("accounts", "accounts", { providers: [["Meadow", false], ["Orchard", true]].map(([provider, ready]) => ({ provider, sites: [], accounts: [{ enabled: true, ready }] })) as never }),
   task("a", "Planting calendar", { sessions: ["session/1", "session/2", "session/3"] }, { holder: "session/3", result: { reader: { session: "2" }, verdict: { key: "views.review.fix" } } }),
   task("b", "Open day notice", { signal: "rest" }),
-  agent("1", "Orchard", "writer", ended), agent("2", "Meadow", "reader", ended, { readOnly: true }), agent("3", "Orchard", "writer", { acts: ["send", "interrupt", "stop"] }, { previous: "1" })];
+  agent("1", "Orchard", "writer", ended), agent("2", "Meadow", "reader", ended, { readOnly: true }), agent("3", "Orchard", "writer", { acts: ["send", "interrupt", "stop"] })];
 const settings = { casts: [{ role: "writer", cast: { provider: "Meadow", model: "Summer" }, next: [{ provider: "Orchard", model: "Spring" }] }, { role: "reader", cast: { provider: "Meadow" }, next: [] }],
   settings: [], general: {} } as unknown as SettingsView;
 

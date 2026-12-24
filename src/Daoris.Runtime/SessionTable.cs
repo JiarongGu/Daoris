@@ -66,7 +66,8 @@ public sealed record SessionTable
     internal SessionTable Release(string id) => Reserved.ContainsKey(id) ? this with { Reserved = Reserved.Remove(id) } : this;
 
     ImmutableHashSet<string> Probes { get; init; } = [];
-    public ImmutableDictionary<AccountScope, AccountUsage> Accounts { get; private init; } = ImmutableDictionary<AccountScope, AccountUsage>.Empty;
+    AccountLimits Limits { get; init; } = new();
+    public ImmutableDictionary<AccountScope, AccountUsage> Accounts => Limits.Accounts;
 
     internal AccountUsage.Answer? ProbeAnswer(Session s) => Accounts.GetValueOrDefault(s.Limits.ProbeScope)?.Probe is { } answer
         && answer.Sequence > s.Limits.WaitSequence ? answer : null;
@@ -152,7 +153,7 @@ public sealed record SessionTable
                 SessionFact.Closed or SessionFact.Became { State: SessionState.Stopped } => Probes.Remove(session.Id),
                 _ => Probes,
             },
-            Accounts = fact is SessionFact.TurnEnded end ? Measure(session, end, seq) : Accounts,
+            Limits = fact is SessionFact.TurnEnded end ? Limits.After(session, end, seq, Probes.Contains(session.Id)) : Limits,
         };
     }
 
@@ -171,23 +172,5 @@ public sealed record SessionTable
     }
 
     // Project the pending end and replay the committed end from the same scope's history.
-    internal Session BeforeEnd(Session session)
-    {
-        var hit = session.Limits.AtEnd;
-        var usage = Accounts.GetValueOrDefault(hit.Scope);
-        return session with { Limits = session.Limits with { Last = usage?.Limit?.Last } };
-    }
-
-    ImmutableDictionary<AccountScope, AccountUsage> Measure(Session session, SessionFact.TurnEnded end, long seq)
-    {
-        if (session.Runs.IsEmpty || session.Limits.Change(end) is not { } change) return Accounts;
-        var (key, hit) = change;
-        var limit = hit is null ? null : session.Limits.Reset;
-        var usage = Accounts.GetValueOrDefault(key) ?? new AccountUsage();
-        if (seq > usage.Sequence) usage = usage with { Limit = limit, Sequence = seq };
-        if (Probes.Contains(session.Id) && !session.Summarising && session.Limits.AnswersProbe(end, hit)
-            && seq > (usage.Probe?.Sequence ?? 0))
-            usage = usage with { Probe = new(seq, limit) };
-        return Accounts.SetItem(key, usage);
-    }
+    internal Session BeforeEnd(Session session) => Limits.Before(session);
 }

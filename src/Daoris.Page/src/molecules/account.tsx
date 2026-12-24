@@ -64,13 +64,12 @@ export function ResetHorizon({ providers }: { providers: readonly ProviderView[]
 
 /// Where an account stands: what kind of news it is, a mark and a word.
 export function standingOf(item: AccountView) {
-  const { enabled, ready, busy, step, phase, limit, usage, problem } = item, waits = needsPerson(item);
-  const until = limit?.resets ?? usage.find(u => u.quota.blocks)?.quota.resets;
+  const { enabled, ready, busy, step, phase, hold, problem } = item, waits = needsPerson(item);
   return {
     tone: !enabled ? "muted" : ready ? "ok" : waits || problem ? "attention" : "muted",
     icon: !enabled ? "idle" : ready ? "check" : waits || problem ? "alert" : phase === "limited" ? "clock" : "idle",
     words: !enabled ? ui("accounts.disabled") : busy && !step ? ui("accounts.reading")
-      : phase === "limited" && until ? ui("accounts.until", { time: short(until) }) : say({ key: "accounts." + phase }),
+      : phase === "limited" && hold ? ui(hold.known ? "accounts.until" : "accounts.retry", { time: short(hold.until) }) : say({ key: "accounts." + phase }),
   } as const;
 }
 

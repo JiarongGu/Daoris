@@ -609,6 +609,7 @@ public sealed class ViewService : IDisposable
                 Schedule(header.QuietDue);
                 if (visited.Find(v => v.Session == id).Rows is { } rows) rows.Apply(observation with { Fact = Whole(fact) });
             }
+            var before = fact is SessionFact.TurnEnded ? headers.GetValueOrDefault(fact.Session)?.Current : null;
             Update(fact.Session);
             requests.Observe(observation, headers[fact.Session]);
             if (acted is not null) requests.Acted(acted, observation);
@@ -623,7 +624,7 @@ public sealed class ViewService : IDisposable
             if (fact is SessionFact.Used or SessionFact.TurnEnded)
                 usage.Apply(headers[fact.Session].Current, observation);
             if (fact is SessionFact.AccountUsed or SessionFact.TurnEnded)
-                accounts.Apply(headers[fact.Session].Current, fact, at);
+                accounts.Apply(before, headers[fact.Session].Current, fact, read.Message.Seq, at);
             if (fact is SessionFact.Requested { Parent: { } parent }) Update(parent.Session);
             if (fact is SessionFact.Requested { Origin: { } origin } && headers.TryGetValue(origin.Session, out var first))
             {

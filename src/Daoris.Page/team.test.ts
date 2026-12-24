@@ -56,7 +56,7 @@ test("a conversation the work moved on from says who has it now, and who finishe
   const rows = (fields: object, result?: string) => {
     const lead = task("1", { sessions: ["session/1", "session/2", "session/3", "session/4", "session/5"], ...fields });
     if (result) lead.task!.result = { writer: result } as NonNullable<Row["task"]>["result"];
-    return picture(lead, agent("1", "1", { section: "earlier", signal: "fail" }), agent("2", "1", asked({ previous: "1" })), agent("3", "1"),
+    return picture(lead, agent("1", "1", { section: "earlier", signal: "fail" }), agent("2", "1", asked({})), agent("3", "1"),
       agent("4", "1", asked({ readOnly: true })), agent("5", "1", asked({ parent: { session: "3" } })), row("session/9", "session", { section: "earlier" }));
   };
   const next = (all: ReturnType<typeof rows>, id: string) => { const found = successor(all, all.get("session/" + id)!); return found && [found.row.id, found.done]; };
@@ -139,14 +139,14 @@ test("a task is followed from hand to hand, with what was sent back and who come
   const ended = { section: "earlier", signal: "ok" } as const;
   const rows = picture(
     { ...task("1", { signal: "rest", sessions: ["session/1", "session/2", "session/3", "session/4"], groups: { role: "writer" } }) },
-    agent("1", "1", ended), agent("2", "1", { ...ended, ...asked({ parent: { session: "1" } }) }), agent("3", "1", { ...ended, ...asked({ previous: "1" }) }),
+    agent("1", "1", ended), agent("2", "1", { ...ended, ...asked({ parent: { session: "1" } }) }), agent("3", "1", ended),
     agent("4", "1", { ...ended, ...asked({ readOnly: true }) }));
   const job = rows.get("task/1")!;
   Object.assign(job.task!, { result: { reader: { session: "4" }, verdict: { key: "views.review.fix" } } });
   assert.deepEqual(relay(rows, "task/1").map(({ row, state }) => [row?.id, state]),
     [["session/1", "done"], ["session/3", "done"], ["session/4", "returned"], [undefined, "next"]], "a helper works inside another's turn");
   assert.deepEqual(["1", "2", "3", "4"].map(id => dutyOf(rows, rows.get("session/" + id)!)), [undefined, "helper", undefined, "reader"]);
-  assert.deepEqual([handedBy(rows.get("session/2")!), handedBy(rows.get("session/3")!), handedBy(rows.get("session/1")!)],
+  assert.deepEqual([handedBy(rows, rows.get("session/2")!), handedBy(rows, rows.get("session/3")!), handedBy(rows, rows.get("session/1")!)],
     [{ id: "session/1", how: "called" }, { id: "session/1", how: "took" }, undefined]);
   job.task!.holder = "session/3";
   rows.set("session/3", agent("3", "1", { signal: "live" }));

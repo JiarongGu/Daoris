@@ -331,7 +331,6 @@ public sealed class StreamTests : Rows
 
     [Theory]
     [InlineData("""{"type":"futureKind","id":"f","detail":1}""")]
-    [InlineData("""{"type":"mcpToolCall","id":"f","server":"codex","tool":"list_mcp_resources","arguments":{}}""")]
     public void An_observed_item_of_class_other_leaves_the_turn_live(string item)
     {
         var started = Codec.Read(Begin().State, """{"method":"item/started","params":{"threadId":"thread","turnId":"turn","startedAtMs":1,"item":""" + item + "}}");

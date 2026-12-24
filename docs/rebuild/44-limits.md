@@ -150,7 +150,7 @@ recovers its own last work cast and pin status even if its parent has moved.
 `until`, whether this is a `probe` and the actual wake time `next`. If another eligible
 cast resets first, `onReset` holds the move to make when the wait accepts a reset.
 
-[`Limit.Wait` in LimitState.cs](../../src/Daoris.Runtime/LimitState.cs) owns all three
+[`LimitRetry`](../../src/Packages/Daoris.Accounts/LimitRetry.cs) supplies the runtime and the window with the same
 timing constants. The limited end records its time so replay computes the same delay.
 
 - For a known reset, allow **5 seconds** for skew. If that time has passed, treat it as unknown.

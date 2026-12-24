@@ -68,7 +68,7 @@ function StepIn({ row, store, visit, close }: Props & { row: Row; close: () => v
 
 // Where the agent got its work from, when another one had it or asked for it.
 function origin(rows: Rows, row: Row, settings: Named) {
-  const from = handedBy(row), other = from && rows.get(from.id);
+  const from = handedBy(rows, row), other = from && rows.get(from.id);
   return other && ui(from.how === "called" ? "team.called" : "team.took", { who: known(other, settings) });
 }
 

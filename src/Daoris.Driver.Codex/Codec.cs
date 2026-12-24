@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Daoris.Configuration;
 using Daoris.Runtime;
 using Daoris.Runtime.Protocol;
@@ -76,6 +77,7 @@ public sealed partial class Codec
         var given = launch.Setup.Join(launch.Start, state.Config, person, state.Windows);
         if (launch.Start.Own[ActClass.Run] != Cell.Refused && launch.StartedWith is { } variables)
             Shell.Configure(state.Config, given.Config, variables);
+        if (state.Brings is { } sandbox) given.Config["windows"] = new JsonObject { ["sandbox"] = sandbox };
         return new(state with { Stage = Stage.Rules, Config = default, Given = given, Brought = [.. state.Brought, .. launch.Setup.Found, .. given.Found] }, [], [])
             { RuleFolders = state.RuleFolders };
     }
@@ -258,8 +260,10 @@ public sealed partial class Codec
                     ["""{"method":"initialized"}""", Call("config/read", new { includeLayers = true, cwd = launch.Folder })]);
             case "config/read" when state.Stage == Stage.Config:
                 var (level, folders) = Home.Inspect(launch, result, state.Windows);
+                var brings = Home.Brings(launch.Start, level);
+                level = brings ?? level;
                 if (launch.ExpectedSandbox is { } expected && expected != (level ?? "")) return Refuse("changed sandbox");
-                state = state with { Sandbox = level, RuleFolders = folders, Config = result, Usual = result.Field("config").Said("model_reasoning_effort") ?? launch.ExpectedUsual };
+                state = state with { Sandbox = level, Brings = brings, RuleFolders = folders, Config = result, Usual = result.Field("config").Said("model_reasoning_effort") ?? launch.ExpectedUsual };
                 // Codex reads the folder of a home as it would a project's, so this shows what is set there and borrows nothing.
                 return launch.Setup.Person is { } person ? new(state with { Stage = Stage.Personal }, [], [Call("config/read", new { includeLayers = true, cwd = person }, Person)])
                     : Checked(null);

@@ -19,6 +19,8 @@ public sealed record AccountView(string Name, bool Enabled, AccountPhase Phase, 
     public SignInStep? Step { get; init; }
     /// <summary>Who was signed in before, where that is not who is signed in now.</summary>
     public string? Was { get; init; }
+    /// <summary>Until when it is at its limit.</summary>
+    public AccountHold? Hold { get; init; }
 }
 public sealed record ReportedAccount(string? Name, IReadOnlyList<UsageWindow> Usage, TurnLimit? Limit);
 public sealed record ResetAccount(string? Name, IReadOnlyList<string?> Windows, bool Turn);
@@ -43,6 +45,7 @@ sealed class AccountRows(TimeProvider clock, Action<DateTimeOffset?> schedule)
 {
     IReadOnlyList<ProviderReading>? providers;
     readonly UsageReadings usage = new();
+    AccountLimits limits = new();
     readonly Dictionary<AccountScope, string?> names = [];
     public DateTimeOffset? NextRefresh { get; private set; }
     public Row? Row { get; private set; }
@@ -68,7 +71,8 @@ sealed class AccountRows(TimeProvider clock, Action<DateTimeOffset?> schedule)
         }
     }
 
-    public void Apply(Session session, SessionFact fact, DateTimeOffset at)
+    /// <param name="before">The session before the fact.</param>
+    public void Apply(Session? before, Session session, SessionFact fact, long seq, DateTimeOffset at)
     {
         if (session.Runs.LastOrDefault() is not { } run) return;
         if (fact is SessionFact.AccountUsed used && used.Run == run.Run)
@@ -78,12 +82,16 @@ sealed class AccountRows(TimeProvider clock, Action<DateTimeOffset?> schedule)
             names[scope] = account;
             usage.Of(scope).Record(used.Quota, at);
         }
-        else if (fact is SessionFact.TurnEnded end && session.Limits.Change(end) is { } change)
+        else if (fact is SessionFact.TurnEnded end)
         {
+            // A limit goes on from what other sessions met on the account, as it does for the runtime.
+            if (end.Reason == "limited" && before is not null) session = Session.FoldStatus(limits.Before(before), fact, seq, at);
+            if (session.Limits.Change(end) is not { } change) return;
+            limits = limits.After(session, end, seq);
             var (scope, hit) = change;
             if (hit is null && usage.Find(scope)?.Limit is null) return;
             if (hit is not null) names[scope] = hit.Account;
-            usage.Of(scope).Ended(hit is null ? null : new(end.LimitedAt ?? at, hit.Resets), at);
+            usage.Of(scope).Ended(hit is null ? null : new(end.LimitedAt ?? at, hit.Resets), at, limits.Accounts[scope].Limit?.Next);
         }
         else return;
         Refresh();
@@ -123,11 +131,13 @@ sealed class AccountRows(TimeProvider clock, Action<DateTimeOffset?> schedule)
                 foreach (var window in windows) Schedule(window.Quota.Resets);
                 Schedule(limit?.Resets);
                 if (found is not null) phase = found.PhaseAt(phase, now);
+                var hold = phase == AccountPhase.Limited ? found?.HoldAt(now) : null;
+                Schedule(hold?.Until);
                 return new(account.Name, account.Enabled, phase, report.Identity, account.Ready(phase), account.Models,
                     account.CanConnect, windows, account.Operation, account.Prompt,
                     account.Problem is { } issue ? new(issue, account.Detail is { } said ? new Dictionary<string, string> { ["detail"] = said } : null) : null,
                     account.ReadAt, report.Expires, limit)
-                    { Site = account.Site, Home = account.Home, Local = account.Local, Step = account.Step, Was = account.Was, Catalog = report.Catalog };
+                    { Site = account.Site, Home = account.Home, Local = account.Local, Step = account.Step, Was = account.Was, Catalog = report.Catalog, Hold = hold };
             }
             // Never attach a report from a different or unnamed home to a configured account by name.
             var accounts = provider.Accounts.Select(ProjectAccount).ToArray();

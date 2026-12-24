@@ -28,7 +28,7 @@ function compose(place: string, tail: number, anchor?: string): Row[] {
     session(talk, "旧照片展的说明文字", orchard, { section: "earlier", signal: "rest", detail: state("Replied"), acts: ["send", "stop", "split"], children: [loans], sessions: [helper], latest: says(last) }, request(talk, "assistant", says(1))),
     task(captions, "展板标题统一成一种写法", heir, [old, heir]), task(loans, "问清三张借展照片的归还日期", helper, [helper], { answers: talk, handedAt: { given: talk + "/entry/40" }, navigation: undefined, since: at(clock(40)) }),
     session(old, "展板标题统一成一种写法", orchard, { within: captions, section: "earlier", signal: "fail", detail: state("Failed"), acts: [], latest: "前六块改好了，后面的还没有动。" }),
-    session(heir, "展板标题统一成一种写法", meadow, { within: captions, section: "active", signal: "live", detail: state("Working"), latest: "接着从第七块往下改。" }, request(heir, "writer", "展板标题统一成一种写法", { previous: "61" })),
+    session(heir, "展板标题统一成一种写法", meadow, { within: captions, section: "active", signal: "live", detail: state("Working"), latest: "接着从第七块往下改。" }, request(heir, "writer", "展板标题统一成一种写法")),
     session(helper, "问清三张借展照片的归还日期", meadow, { within: loans, section: "active", signal: "live", detail: state("Working") }),
   ];
   const page: Row[] = [];

@@ -1,5 +1,6 @@
 using Daoris.Configuration;
 using Daoris.Runtime;
+using Daoris.Testing;
 using Xunit;
 using Daoris.Runtime.Protocol;
 using static Daoris.Runtime.SessionFact;
@@ -139,5 +140,42 @@ public sealed class AccountsTests
         var refreshed = views.Paint()!.Upsert.Single(r => r.Id == "accounts").Providers![1].Accounts[0];
         Assert.Equal(AccountPhase.SignedIn, refreshed.Phase);
         Assert.Equal(stopped.Limit, refreshed.Limit);
+    }
+
+    [Fact]
+    public void An_account_at_its_limit_is_shown_until_the_runtime_tries_it_whichever_session_met_it()
+    {
+        var clock = new FakeClock();
+        var (views, fold) = SnapshotTests.Watch(clock);
+        views.Accounts([new("plain", null, [new("key", true, new(AccountPhase.NoSignIn))])]);
+        var cast = new Cast("plain", Account: "key");
+        var scope = AccountScope.Of("plain", "key", null);
+        var (table, seq) = (new SessionTable(StringComparer.Ordinal), 0L);
+        // The window and the runtime read the same record.
+        void Send(SessionFact fact) { fold(fact.ToMessage()); table = table.Fold(fact, ++seq, clock.Now); }
+        AccountView Key() => views.Open(new("home")).Rows.Single(r => r.Id == "accounts").Providers![0].Accounts[0];
+        void Stopped(string session, DateTimeOffset? reset = null)
+        {
+            Send(new Requested(session, "builder", new(), "/" + session, "work", cast));
+            Send(new Opened(session, 1, "builder", new(), cast, 1) { Resolved = cast });
+            Send(new RunOpened(session, 1, cast, null, Opening.Cold, Seeding.Native, [], null, 0));
+            Send(new AccountUsed(session, 1, "key", new("rejected", Blocks: true)));
+            Send(new Limited(session, 1, "key", reset));
+            Send(new TurnEnded(session, 1, 1, null, "limited") { LimitedAt = clock.Now });
+        }
+        void Agree()
+        {
+            var next = table.Accounts[scope].Limit!.Next;
+            Assert.Equal((AccountPhase.Limited, new AccountHold(next, false)), (Key().Phase, Key().Hold));
+            clock.Now = next.AddSeconds(-1);
+            Assert.Equal(AccountPhase.Limited, Key().Phase);
+            clock.Now = next;
+            Assert.Equal((true, null), (Key().Ready, Key().Hold));
+        }
+        Stopped("s");
+        Agree();
+        // Stopped again at once, by another session. The runtime no longer takes the early reset at its word.
+        Stopped("t", clock.Now.AddMinutes(1));
+        Agree();
     }
 }

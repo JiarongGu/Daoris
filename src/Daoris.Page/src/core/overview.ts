@@ -99,7 +99,7 @@ export type Relation = { row: Row; how: "called" | "took" | "gone" | "from" | "b
 
 /// The conversation the work of this one went on in, those it came from, those that left it and those that asked something here, each once and only where it can be opened.
 export function related(rows: Rows, session: Row): Relation[] {
-  const given = handedBy(session), origin = given && rows.get(given.id), next = over(session) ? successor(rows, session)?.row : undefined, found: Relation[] = next ? [{ row: next, how: "gone" }] : [];
+  const given = handedBy(rows, session), origin = given && rows.get(given.id), next = over(session) ? successor(rows, session)?.row : undefined, found: Relation[] = next ? [{ row: next, how: "gone" }] : [];
   // Whoever asked goes back to where they asked last.
   const asked = new Map(askedOf(rows, new Set(session.seats?.map(({ row }) => row) ?? [session.id])).map(({ exchange: { by, line } }) => [by, line]));
   if (origin) found.push({ row: origin, how: given.how, line: asked.get(origin.id) });

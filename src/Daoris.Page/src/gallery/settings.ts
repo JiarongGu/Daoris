@@ -213,7 +213,7 @@ export function providers(state: string): Row["providers"] {
       { name: "day", windows: ["Meadow/300m"], turn: false }, { name: "night", windows: ["Meadow/10080m"], turn: true },
     ] }], ...meadow, accounts: [
       { ...account, models: ["Spring"], usage: [usage(300, .35), usage(10080, .62, "2026-12-06T09:00:00Z")] },
-      { ...account, name: "night", identity: "Orchard", phase: "limited", ready: false, limit: { at, resets: next },
+      { ...account, name: "night", identity: "Orchard", phase: "limited", ready: false, limit: { at, resets: next }, hold: { until: next, known: true },
         usage: [{ at, percent: true, quota: { ...usage(10080, 1).quota, status: "rejected", blocks: true } }] },
     ] },
     { ...driver, provider: "Brook", variables: ["PROFILE"], accounts: [

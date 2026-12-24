@@ -35,6 +35,7 @@ public sealed class AccountReadings
     readonly record struct Window(string? Name);
     readonly Dictionary<Window, UsageWindow> windows = [];
     DateTimeOffset? limitedSince;
+    DateTimeOffset next;
     public IEnumerable<UsageWindow> Windows => windows.Values;
     public TurnLimit? Limit { get; private set; }
 
@@ -47,17 +48,24 @@ public sealed class AccountReadings
     }
 
     /// <summary>A turn on it ended at the provider's limit, or well where there is none.</summary>
-    public void Ended(TurnLimit? limit, DateTimeOffset at)
+    /// <param name="next">When the runtime tries it again. Where nobody says, that is at its reset or, with none known, at a first probe.</param>
+    public void Ended(TurnLimit? limit, DateTimeOffset at, DateTimeOffset? next = null)
     {
         Limit = limit is null ? null : limit with { Resets = limit.Resets?.ToUniversalTime() };
         limitedSince = limit is null ? null : at;
+        this.next = limit is null ? default : next ?? limit.Resets ?? LimitRetry.Probe(limit.At);
     }
 
-    public AccountPhase PhaseAt(AccountPhase phase, DateTimeOffset now)
+    /// <summary>What holds it back longest, none while nothing does. A limit always ends: where no reset is known, when the account is tried again.</summary>
+    public AccountHold? HoldAt(DateTimeOffset now)
     {
-        bool Active(DateTimeOffset? reset) => reset is null || reset > now;
-        return phase is AccountPhase.SignedIn or AccountPhase.Unchecked or AccountPhase.NoSignIn &&
-            (limitedSince.HasValue && Active(Limit?.Resets) || Windows.Any(w => w.Quota.Blocks && Active(w.Quota.Resets)))
-            ? AccountPhase.Limited : phase;
+        // A full window with no reset goes by the try the runtime has set after it was read, if a turn has stopped there.
+        var holds = Windows.Where(w => w.Quota.Blocks).Select(w => w.Quota.Resets is { } reset ? new AccountHold(reset, true)
+            : new(next > w.At ? next : LimitRetry.Probe(w.At), false));
+        if (limitedSince.HasValue) holds = holds.Append(new(next, next <= Limit?.Resets + LimitRetry.Skew));
+        return holds.Where(h => h.Until > now).MaxBy(h => h.Until);
     }
+
+    public AccountPhase PhaseAt(AccountPhase phase, DateTimeOffset now) =>
+        phase is AccountPhase.SignedIn or AccountPhase.Unchecked or AccountPhase.NoSignIn && HoldAt(now) is not null ? AccountPhase.Limited : phase;
 }

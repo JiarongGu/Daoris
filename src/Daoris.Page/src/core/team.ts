@@ -103,10 +103,19 @@ export function dutyOf(rows: Rows, { id, within, evidence: { request } }: Row): 
   return !task ? undefined : task.holder === id ? "holder" : request?.readOnly || "session/" + task.result?.reader?.session === id ? "reader" : undefined;
 }
 
-/// Whose work an agent came to: it was called to help, or it took over where the other left off.
-export function handedBy({ evidence: { request } }: Row): { id: string; how: "called" | "took" } | undefined {
-  return request?.parent ? { id: "session/" + request.parent.session, how: "called" }
-    : request?.previous ? { id: "session/" + request.previous, how: "took" } : undefined;
+/// A helper names its caller. For a new writer, the task already orders the sessions it has had.
+export function handedBy(rows: Rows, member: Row): { id: string; how: "called" | "took" } | undefined {
+  const { id, within, evidence: { request } } = member;
+  if (request?.parent) return { id: "session/" + request.parent.session, how: "called" };
+  if (!within || dutyOf(rows, member) === "reader") return;
+  const sessions = rows.get(within)?.sessions ?? [];
+  for (let i = sessions.indexOf(id) - 1; i >= 0; --i) {
+    const earlier = rows.get(sessions[i]!);
+    if (earlier?.within !== within) continue;
+    const duty = dutyOf(rows, earlier);
+    if (duty !== "helper" && duty !== "reader") return { id: earlier.id, how: "took" };
+  }
+  return;
 }
 
 /// Who has the work that was in a conversation once, or finished it, whoever had it in between. Whoever only read or helped never had it, and until somebody takes
@@ -128,11 +137,11 @@ export function relay(rows: Rows, id: string): Leg[] {
   for (const key of job.sessions ?? []) {
     const member = rows.get(key);
     if (member?.within !== id) continue;
-    const parent = handedBy(member);
-    if (parent?.how !== "called") { own.push(member); continue; }
-    const names = help.get(parent.id) ?? new Set<string>();
+    const parent = member.evidence.request?.parent;
+    if (!parent) { own.push(member); continue; }
+    const caller = "session/" + parent.session, names = help.get(caller) ?? new Set<string>();
     names.add(member.groups?.role || nameOf(member));
-    help.set(parent.id, names);
+    help.set(caller, names);
   }
   // One conversation can outlive its maker. Keep the latest change in the host's words, including a return to the first maker.
   for (const { step, detail } of linesOf(rows, job))

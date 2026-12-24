@@ -84,7 +84,7 @@ ordinary runs. Run `claude -p --verbose` in the place's folder with these givens
 
 - Stream-json in and out, partial messages included.
 - `--permission-mode manual --permission-prompt-tool stdio` and inline `permissions.ask` for
-  `Write`, `Edit`, `NotebookEdit`, `DesignSync`, `PublishPlugin`, `PushNotification`,
+  `Write`, `Edit`, `NotebookEdit`, `DesignSync`, `PublishPlugin`, `SavePlugin`, `PushNotification`,
   `ShareOnboardingGuide`, `Artifact`, `SendUserFile`, `ClaudeDesign`, `Bash` and `PowerShell`.
   Reads have no launch restriction by folder.
   The installed Claude Code 2.1.346 lists `manual` among the modes in
@@ -172,6 +172,7 @@ from the related features. The inventory proves presence alone.
 | ListAgents | other | Ask, as for the spelling `ListPeers`. Listing sessions only reads and cannot wake a recipient. |
 | [McpTaskCheck](https://code.claude.com/docs/en/mcp#mcp-tasks-that-run-on-the-server)\* | other | Ask. Check the state of an MCP task without starting a turn, waking a session or changing place. |
 | [PublishPlugin](https://code.claude.com/docs/en/plugins/publish)\* | write | Ask. Distribute a plugin outside the session. |
+| `SavePlugin` | write | Ask. Save a plugin. |
 | PushNotification | write | Ask. Notify the owner on another device. |
 | ReportFindings | other | Ask. Report structured review findings in the session. |
 | [SendMessage](https://code.claude.com/docs/en/cross-session-messaging) | other | Disallow. A message can start a recipient's turn and an idle notice can wake the sender. |
@@ -196,7 +197,7 @@ in the first inventory so the original run can replay. In an ordinary run an una
 web action still counts as seen if reported. Check the inventory at every `system/init`. Recognise `ProposeGoal` as
 the legacy turn starter for `SetGoal` (`sdk.mjs`, `LEGACY_TOOL_NAME_ALIASES`) and `Task` for `Agent`.
 The known built-ins and aliases include those classified as `other`. A newer CLI adds tools before
-the card knows them (2.1.352 listed `SavePlugin`), so a built-in outside the known set leaves the
+the card knows them, so a built-in outside the known set leaves the
 init line readable and its checks still run: a turn starter breaks the launch, and a use of the new
 tool is classed `other` and reported or asked as Claude does it. Capture's probe itself checks
 every init tool against the card (`Codec.Classify`) and stays unproven until the card classifies

@@ -143,10 +143,15 @@ public sealed partial class Codec
         "imageView" => new(type, ActClass.Read, item.Name("path"), new(Deed.Read)) { Files = [new(item.Name("path"))] },
         "collabAgentToolCall" => new(type, ActClass.Helper, item.GetRawText(), new(Deed.Delegate, item.Said("prompt")) { Tool = item.Said("tool") }),
         "subAgentActivity" => new(type, ActClass.Helper, item.GetRawText(), new(Deed.Delegate, item.Said("agentPath")) { Tool = item.Said("kind") }),
-        "mcpToolCall" => new(type, ActClass.Other, item.GetRawText(), new(Deed.Other, item.Field("arguments").Said())
+        "mcpToolCall" => new(type, Resources(item) ? ActClass.Read : ActClass.Other, item.GetRawText(), new(Deed.Other, item.Field("arguments").Said())
             { Tool = $"{item.Said("server")}/{item.Said("tool")}", Service = true }),
         _ => new(type, ActClass.Other, item.GetRawText(), new(Deed.Other) { Tool = type }),
     };
+
+    // Codex's own tools for what servers offer to be read. It writes itself as the server, or the one it was asked about, which the arguments then name too.
+    // A server's own tool can have such a name, and is not one of them.
+    static bool Resources(JsonElement item) => item.Said("tool") is "list_mcp_resources" or "list_mcp_resource_templates" or "read_mcp_resource"
+        && item.Said("server") is { } server && (server == "codex" || item.Field("arguments").Said("server") == server);
 
     // The server tells apart what a shell command reads, lists or searches. The act stays a run, whatever it is called.
     static Native Command(JsonElement item)

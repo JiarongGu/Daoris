@@ -24,6 +24,8 @@ public sealed record Protocol(Launch Launch, string Tree)
     internal Stage Stage { get; init; }
     internal ImmutableArray<string> RuleFolders { get; init; } = [];
     internal string? Sandbox { get; init; }
+    /// <summary>That level where the thread brings it, because its account has none.</summary>
+    internal string? Brings { get; init; }
     /// <summary>The configuration in force, kept until the person's own was read beside it.</summary>
     internal JsonElement Config { get; init; }
     internal Carried.Given Given { get; init; } = Carried.Given.Nothing;

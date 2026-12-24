@@ -56,7 +56,8 @@ reject `item/tool/requestUserInput`. Questions go through the Daoris `ask` door.
 3. Send `thread/start` or `thread/resume`. Check the effective policy, the thread's
    `instructionSources`, skills and MCP startup. Refuse a home whose behaviour Daoris cannot control.
    Never rewrite the provider's files. Report `Ready` only after the thread reply and these
-   checks. With the Windows sandbox disabled every unmatched command asks, even a read.
+   checks. [A read-only thread on Windows](218-limits-and-reading.md) supplies `unelevated` if the account's sandbox
+   is disabled. Without a sandbox an ordinary thread asks for every unmatched command, even a read.
    In that case propose an ordinary command request as a `run` awaiting a decision. Only evidence of
    escalation makes the command a `write`.
 
@@ -258,8 +259,8 @@ does not know gives `Malformed` and changes nothing, whatever thread or turn it 
 in a read-only launch (note 56, K); a request of one is answered once with an error (-32601). An approval
 request the schema names still ends a read-only launch, listed or not. An item
 of a kind the codec does not know is an act of class `other`, as `sleep` is. A reported
-`mcpToolCall` also follows this path. Codex itself can [list resources](62-correction.md)
-with no configured server. Contradictory item
+`mcpToolCall` also follows this path, except for the built-in tools to list MCP resources and resource templates
+and to read a resource. These are reads. Codex can [list resources](62-correction.md) with no configured server. Contradictory item
 ids give `Malformed`. Drop late notifications of a known method for ended turns and answer their requests with
 an error; a late one of an unknown method is `Malformed` as any other. A foreign thread, unsolicited turn or conflicting turn id on a known method gives
 `Malformed` and ends the run, even when two reroutes disagree before the start reply.

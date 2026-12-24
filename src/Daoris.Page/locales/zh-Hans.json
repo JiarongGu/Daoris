@@ -1359,6 +1359,7 @@
   "accounts.expired": "已过期",
   "accounts.limited": "已达限额",
   "accounts.until": "已达限额，{time} 重置",
+  "accounts.retry": "已达限额，{time} 起可再试",
   "accounts.expires": "登录到期时间",
   "accounts.again": "重新登录",
   "accounts.models": "可用模型",

@@ -198,6 +198,7 @@ below lists every current note, by subject. The order of the work is `../ROADMAP
 |`rebuild/214-one-way-to-float.md`|Place an overlay, dismiss it and return focus to the right control|
 |`rebuild/215-contracts-and-assembly.md`|Which references a service needs to run, and which only its tests need|
 |`rebuild/216-work-that-could-not-be-delivered.md`|Keep the checkout and the reason when checks cannot finish|
+|`rebuild/218-limits-and-reading.md`|When to try an account again and how a Codex reader opens on Windows|
 
 ## The rebuild's old notes (history)
 

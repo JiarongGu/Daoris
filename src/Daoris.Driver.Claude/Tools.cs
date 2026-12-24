@@ -17,7 +17,7 @@ public sealed partial class Codec
 
     internal static readonly ImmutableArray<string> Reads = ["Read", "Glob", "Grep"];
     public static readonly ImmutableArray<string> Writes = ["Write", "Edit", "NotebookEdit",
-        "DesignSync", "PublishPlugin", "PushNotification", "ShareOnboardingGuide", "Artifact", "SendUserFile", "ClaudeDesign"];
+        "DesignSync", "PublishPlugin", "SavePlugin", "PushNotification", "ShareOnboardingGuide", "Artifact", "SendUserFile", "ClaudeDesign"];
     public static readonly ImmutableArray<string> Executions = ["Bash", "PowerShell"];
     static readonly ImmutableArray<string> Others = [AskForm, "CronDelete", "CronList", "EndConversation", "EnterPlanMode", "ExitPlanMode",
         "ListAgents", "ListMcpResourcesTool", "LSP", "McpTaskCheck", "OfferChromeSetup", "Projects", "propose_skills", "ReadMcpResourceDirTool",

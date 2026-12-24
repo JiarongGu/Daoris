@@ -1359,6 +1359,7 @@
   "accounts.expired": "Expired",
   "accounts.limited": "Limited",
   "accounts.until": "Limited until {time}",
+  "accounts.retry": "Limited. Can be tried again from {time}",
   "accounts.expires": "Login expires",
   "accounts.again": "Sign in again",
   "accounts.models": "Available models",

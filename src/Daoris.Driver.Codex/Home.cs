@@ -75,13 +75,19 @@ internal static class Home
         return (windows ? WindowsSandbox(config) : null, [.. folders.Select(f => f + "/rules")]);
     }
 
+    const string None = "disabled";
+
+    /// <summary>The Windows sandbox a thread brings itself, none where it works with what the account has. With no sandbox Codex refuses every command of a
+    /// thread that asks nobody, reads included, so a reader could read nothing (note 218). This one needs nothing set up, and still keeps the thread from writing.</summary>
+    internal static string? Brings(RunStart start, string? level) => start.ReadOnly && level == None ? "unelevated" : null;
+
     static string WindowsSandbox(JsonElement config)
     {
         var features = config.Field("features");
         var mode = config.Field("windows").Optional("sandbox") ??
             (features.Flag("elevated_windows_sandbox") ? "elevated" :
-                features.Flag("experimental_windows_sandbox") || features.Flag("enable_experimental_windows_sandbox") ? "unelevated" : "disabled");
-        if (mode is not ("elevated" or "unelevated" or "mxc" or "disabled")) throw new Broken("unknown Windows sandbox");
+                features.Flag("experimental_windows_sandbox") || features.Flag("enable_experimental_windows_sandbox") ? "unelevated" : None);
+        if (mode is not ("elevated" or "unelevated" or "mxc" or None)) throw new Broken("unknown Windows sandbox");
         return mode;
     }
 

@@ -1409,7 +1409,6 @@ export interface Requested {
   own?: boolean;
   parent?: Parent;
   place: Place;
-  previous?: string;
   readOnly: boolean;
   readerDoors: string[];
   readerMay: string[];
@@ -1517,6 +1516,7 @@ export interface AccountView {
   catalog?: Model[];
   enabled: boolean;
   expires?: string;
+  hold?: AccountHold;
   home?: string;
   identity?: string;
   limit?: TurnLimit;
@@ -1783,6 +1783,11 @@ export interface LayerNow {
   stands: LayerStand[];
   turns: number;
   untaken: string[];
+}
+
+export interface AccountHold {
+  known: boolean;
+  until: string;
 }
 
 export interface TurnLimit {

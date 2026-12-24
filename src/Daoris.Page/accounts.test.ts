@@ -17,10 +17,11 @@ async function load() {
   try {
     const { Settings } = await vite.ssrLoadModule("/src/places/settings.tsx");
     const { setLanguage, ui } = await vite.ssrLoadModule("/src/core/translate.ts");
-    return { Settings, setLanguage, ui };
+    const { standingOf } = await vite.ssrLoadModule("/src/molecules/account.tsx");
+    return { Settings, setLanguage, ui, standingOf };
   } finally { await vite.close(); }
 }
-const { Settings, setLanguage, ui } = await load();
+const { Settings, setLanguage, ui, standingOf } = await load();
 setLanguage("en");
 
 const maker = { provider: "Meadow", homeVariable: "MEADOW_HOME", siteHome: "~/.meadow", homes: "/desk/accounts/Meadow", ignoreCase: false };
@@ -67,6 +68,14 @@ test("only a later account with the same person is told apart from the first", (
   const one = (name: string, identity?: string) => ({ name, identity, enabled: true }) as AccountView;
   const accounts = [one("a", "you@example.org"), one("b", "you@example.org"), one("c", "chatgpt"), one("d", "chatgpt"), one("e")];
   assert.deepEqual(accounts.map(item => twinOf({ accounts }, item)?.name), [undefined, "a", undefined, undefined, undefined]);
+});
+
+test("an account at its limit says when its room comes back, or when it can be tried where nobody knows", () => {
+  const until = "2026-12-01T04:12:05Z", said = (hold?: AccountView["hold"]) => standingOf({ name: "day", enabled: true, ready: false, busy: false, phase: "limited", usage: [], hold }).words as string;
+  const [known, tried] = [said({ until, known: true }), said({ until, known: false })];
+  assert.match(known, /^Limited until .*\d/);
+  assert.match(tried, /tried again from .*\d/);
+  assert.equal(said(), ui("accounts.limited"));
 });
 
 test("adding a second account goes from one press to its page, and the first is asked nothing", async () => {

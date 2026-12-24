@@ -26,8 +26,8 @@ public sealed record Limit(string? Provider, string? Account, bool Summary, Date
 
     internal AccountUsage.Reset Wait(DateTimeOffset now)
     {
-        var due = Resets?.AddSeconds(5);
-        var backoff = now.AddMinutes(15 << Math.Min(FailedProbes, 4));
+        var due = Resets + LimitRetry.Skew;
+        var backoff = LimitRetry.Probe(now, FailedProbes);
         if (due > now) return new(Resets, Attempts > 1 && due < backoff ? backoff : due.Value, this);
         return new(null, backoff, this);
     }
