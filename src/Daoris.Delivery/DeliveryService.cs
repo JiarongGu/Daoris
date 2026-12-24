@@ -226,7 +226,10 @@ public sealed partial class DeliveryService
                     evidence[KeyOf(id, result, result.Review?.Revision, result.Review?.Patch)] = result;
                 break;
             case Finished:
-                if (message.Body is "fix" or "abandoned") failures[id] = (job.Source.Asked, job.Attempt);
+                // The tries bound what goes on by itself. Once an outcome leaves the task with someone, what they send on starts at the first again.
+                // An interrupted check says nothing either way.
+                if (message.Body == "fix") failures[id] = (job.Source.Asked, job.Attempt);
+                else if (message.Body != "stopped") failures.Remove(id);
                 if (message.Attrs[LeftUntracked] is Value.Text names) told[id] = (job.Source.Asked, [.. job.Told.Union(JsonSerializer.Deserialize<string[]>(names.V, Wire)!)]);
                 jobs.Remove(claim);
                 job.Stop.Dispose();

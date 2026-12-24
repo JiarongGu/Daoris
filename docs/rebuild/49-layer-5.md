@@ -167,7 +167,7 @@ A lead with a steering tool can direct work it assigned across projects. The win
 | `act.split@1` | `task`, nonempty `children` with `title`, `brief`, `role` and optional `workspace`, `repository` and `create`. Optional `tasks` and `ordered` | Open children together in input order. Each starts by itself once the tasks it needs are back, on the same line too. |
 | `act.wait@1` | `task` and `tasks`, an array of ids | Wait for the named tasks on the same board. Children are waited for already. Return the task immediately. Plain work cannot wait. |
 | `act.pause@1` | `task` and optional `subtree` boolean | Stop the work and hold it against new claims and edits. |
-| `act.resume@1` | `task` and optional `subtree` boolean | Lift the pause and start fresh sessions for interrupted writers whose tasks are ready. |
+| `act.resume@1` | `task` and optional `subtree` boolean | Lift the pause. When writing or checking was interrupted and the task is ready, start a writer again with the draft and the findings so far. |
 | `act.stop@1` | `task` and optional `subtree` boolean | Request a stop for each selected writer and cancel pending starts, checks and landings. Release any pause. Return the affected tasks. |
 | `act.redirect@1` | `task`, `text` and optional `subtree` boolean | Offer the caller's words to the selected sessions and keep them whole in [the request](#what-a-session-is-given). Start a writer again for each selected task its last writer left ready, ready to land or with the person, unless paused or settling. Return the affected tasks. |
 
@@ -592,8 +592,9 @@ subsequent facts on the same task and claim.
    Work starts a fresh session of the same role in the existing checkout. The verdict
    authorizes the start across restart. Call `hand_back` again to submit the fix.
    Attempts are counted for the wording they answer, so a changed request starts at the first again.
-   At the attempt limit Work abandons the task with the findings from each attempt in its
-   notes. On success enter Land if a person pressed `land` or `autoLand` allows it. Otherwise the unheld task stays
+   At the attempt limit Delivery answers `blocked`. [Work keeps the request for the person](216-work-that-could-not-be-delivered.md)
+   with its checkout and the reason. A part returns to its lead. On success enter Land if a person pressed `land`
+   or `autoLand` allows it. Otherwise the unheld task stays
    `readyToLand` with its checkout and branch.
 
 Delivery and Plugins share [Admission's program runner](../../src/Daoris.Admission/ProgramRunner.cs) with Runtime

@@ -489,6 +489,52 @@ public sealed class RequestTests
         Assert.Equal(("The main line is protected.", Signal.Fail), (story[^1].Text, story[^1].Signal));
     }
 
+    // A request nobody can take further alone is never shown as one nobody began: the list says what stands in the way, and the page the whole of it.
+    [Fact]
+    public void A_change_that_could_not_be_delivered_waits_for_the_person_with_its_reason_until_they_send_it_on_or_stop_it()
+    {
+        const string Reason = "unit did not pass in 3 attempts.\nAttempt 3 at c-one\nerror on line 4";
+        var (views, fold) = SnapshotTests.Watch();
+        (string, string?, Signal?, SessionSection?) Now() =>
+            (Request(views).Detail!.Key, Request(views).Detail!.Args?.GetValueOrDefault("why"), Request(views).Signal, Request(views).Section);
+        void Noted(string action) => fold(new("task.noted@1", "a") { Body = JsonSerializer.Serialize(new { author = "person", text = "", action }) });
+        fold(Open(title: "Fix the page") with { Attrs = Person });
+        Start(fold, "42", Tern);
+        fold(Checking(Claim));
+        fold(Pin("one", checks: [Run]));
+        fold(new("delivery.finished@1", "a") { Re = Claim, Body = "fix", Text = "an earlier failure" });
+        Start(fold, "43", Tern);
+        fold(Checking(Claim));
+        fold(Pin("one", checks: [Run]));
+        fold(new("delivery.finished@1", "a") { Re = Claim, Body = "blocked", Text = Reason });
+        fold(new("task.status@1", "a") { Body = "person" });
+        (string, string?, Signal?, SessionSection?) stuck = ("views.now.undelivered", "unit did not pass in 3 attempts.", Signal.You, SessionSection.NeedsYou);
+        Assert.Equal(stuck, Now());
+        var task = Request(views);
+        Assert.Equal(("tasks.wait.person", Reason), (Assert.Single(task.Task!.Blockers).Words.Key, task.Task.Blockers[0].Text));
+        Assert.Superset(new HashSet<string> { "claim", "abandon", "redirect", "pause", "stop" }, task.Acts.ToHashSet());
+        Noted("pause");
+        Assert.Equal(("views.now.paused", null, Signal.Rest, SessionSection.Active), Now());
+        Noted("resume");
+        Assert.Equal(stuck, Now());
+        // The person has dealt with it, so it asks for nothing more, and it can still be sent on.
+        Noted("stop");
+        Assert.Equal(("views.now.stopped", null, Signal.Rest, SessionSection.Earlier), Now());
+        Assert.Contains("claim", Request(views).Acts);
+    }
+
+    [Fact]
+    public void A_request_whose_writer_the_person_stopped_reads_as_stopped()
+    {
+        var (views, fold) = SnapshotTests.Watch();
+        fold(Open(title: "Fix the page") with { Attrs = Person });
+        Start(fold, "42", Tern);
+        fold(new("task.noted@1", "a") { Body = """{"author":"person","text":"","action":"stop"}""" });
+        fold(new Became("42", SessionState.Stopped).ToMessage());
+        fold(new("task.released@1", "a"));
+        Assert.Equal(("views.now.stopped", Signal.Rest, SessionSection.Earlier), (Request(views).Detail!.Key, Request(views).Signal, Request(views).Section!.Value));
+    }
+
     // A line of Home is about something still open. What the person has settled is told where the work is.
     [Fact]
     public void Home_keeps_a_permission_that_ran_out_and_lets_go_of_one_the_person_settled()

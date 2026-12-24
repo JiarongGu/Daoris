@@ -1757,6 +1757,73 @@ public sealed partial class BoardTests : IAsyncLifetime
         Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), m => m.Kind == CopiesService.Return);
     }
 
+    // What could not be delivered is the person's to send on. It says why, keeps the checkout and is never taken for work nobody started.
+    [Theory]
+    [InlineData("blocked", false)]
+    [InlineData("stale", false)]
+    [InlineData("blocked", true)]
+    public async Task A_request_that_could_not_be_delivered_waits_for_the_person_with_its_reason_and_goes_on_in_its_checkout(string outcome, bool redirect)
+    {
+        const string Reason = "unit did not pass in 3 attempts.\nAttempt 3 at abc";
+        var (task, holder) = await Staffed("used");
+        await StartRecords();
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
+        var proof = await Accept(task);
+        await Detach();
+        await delivery.SendAdmittedAsync(new("delivery.finished@1", task) { Re = proof.Re, Body = outcome, Text = Reason });
+        await StartWork(bus.Attach(work.Consumer));
+        await Becomes(task, "person");
+        // A pause and its resume put it back as it stood, for the person has not sent it on yet.
+        await Ask("pause", new { task }, seat: "desktop");
+        await Ask("claim", new { task }, refused: true);
+        await Ask("resume", new { task }, seat: "desktop");
+        var held = await Ask("status", new { task });
+        Assert.Equal(("person", null), Held(held));
+        Assert.Equal((outcome, 1), (held.GetProperty("delivery").GetString(), Starts()));
+        var again = Brief + (redirect ? Of("Skip the slow case") : "") + Of(Reason, "service:delivery");
+        if (redirect)
+        {
+            await Ask("redirect", new { task, text = "Skip the slow case" }, seat: "desktop");
+            await StartIn("used", again);
+        }
+        else await Staff(task, "used", reuse: true, brief: again, seat: "desktop");
+        Assert.Contains((task, "desktop", redirect ? "redirect" : "claim", redirect ? "direction" : "person", redirect ? "Skip the slow case" : Reason),
+            StepIns(await Ask("record", new { task, repository = "lib", kind = "stepIns" })));
+        Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), m => m.Kind == CopiesService.Return);
+    }
+
+    // A pause that cuts a check short is not the end of the request: whoever resumes it need not also find out that nobody is on it.
+    [Theory]
+    [InlineData("stopped")]
+    [InlineData("fix")]
+    [InlineData("landed")]
+    public async Task Resuming_a_request_paused_in_its_check_sends_its_writer_back_in_unless_it_had_landed(string outcome)
+    {
+        var (task, holder) = await Staffed("used");
+        await runtime.SendAdmittedAsync(new SessionFact.Closed(holder).ToMessage());
+        var proof = await Accept(task);
+        await Ask("pause", new { task }, seat: "desktop");
+        if (outcome == "landed")
+        {
+            await Landed(task, proof);
+            await Returned("used");
+            await Unheld(task, "done");
+            Assert.False((await Ask("status", new { task })).GetProperty("paused").GetBoolean());
+            await Ask("resume", new { task }, seat: "desktop", refused: true);
+            Assert.Equal(1, Starts());
+            return;
+        }
+        // The verdict was on its way as the pause was given.
+        const string Findings = "tests failed on line 4";
+        await delivery.SendAdmittedAsync(new("delivery.finished@1", task) { Re = proof.Re, Body = outcome, Text = outcome == "fix" ? Findings : null });
+        await Becomes(task, "ready");
+        await Restart();
+        Assert.Equal(1, Starts());
+        await Ask("resume", new { task }, seat: "desktop");
+        Assert.Equal("staffing", await Status(task));
+        await StartIn("used", Brief + (outcome == "fix" ? Of(Findings, "service:delivery") : ""));
+    }
+
     async Task Finished(string task, string lease, string outcome, string brief = Brief)
     {
         var holder = await Staff(task, lease, brief: brief);
@@ -2601,6 +2668,22 @@ public sealed partial class BoardTests : IAsyncLifetime
         Assert.Contains(Change, await Begin(await Take(runtime, Start), "w2"));
     }
 
+    [Fact]
+    public async Task Resuming_plain_work_paused_while_it_was_read_goes_on_from_its_draft()
+    {
+        var task = await Leading("w1");
+        await Drafted("w1", Notice, "r1");
+        await Ask("pause", new { task }, seat: "desktop");
+        await Answer(runtime, await Take(runtime, Stop), new(CarriedOut, "r1"));
+        await RoomBack("r1");
+        await Becomes(task, "ready");
+        await Restart();
+        await Ask("resume", new { task }, seat: "desktop");
+        Assert.Equal("staffing", await Status(task));
+        Assert.Contains(Notice, await Begin(await Take(runtime, Start), "w2"));
+        await Drafted("w2", Notice, "r2");
+    }
+
     // Done is not the end of a request: a change after it comes back is the same request written and read again, and the
     // public history keeps each version handed back and each verdict on it.
     [Fact]
@@ -3207,6 +3290,37 @@ public sealed partial class BoardTests : IAsyncLifetime
         Assert.Equal(1, Times(reading, "场馆台账"));
         Assert.Equal(1, Times(reading, "西口发车"));
         Assert.DoesNotContain("内部电话", reading);
+    }
+
+    // A part cannot answer its lead with the lead's own question. It is told what to do instead, however far up the question came from, and the same
+    // words may still go to someone who has not been asked.
+    [Fact]
+    public async Task A_part_cannot_hand_the_request_it_was_given_back_up_the_chain_unchanged()
+    {
+        await Delegated(1);
+        await using var events = await Lead("d1", Rides, Events);
+        async Task Returns(Handle from, object request, string to)
+        {
+            var before = Openings();
+            var why = (await Ask("split", new { children = new[] { request } }, from: from, refused: true)).GetString()!;
+            Assert.Contains($"Handing {to} this request word for word sends it back up the chain", why);
+            Assert.Contains("Answer it with what you have, or ask a narrower question.", why);
+            Assert.Equal(before, Openings());
+        }
+        await Returns(events, Delegations[0], "events in camp");
+
+        var asked = new { title = "接驳", brief = "雨天场散场后几点有车？", role = "rides", workspace = "valley" };
+        await Ask("split", new { children = new[] { asked } }, from: events);
+        await Delegate("d2");
+        await using var rides = await Lead("d2", Events, Rides, Target("camp", "food"));
+        await Returns(rides, asked, "rides in valley");
+        await Returns(rides, Delegations[0], "events in camp");
+        // A new title makes no new question.
+        await Returns(rides, asked with { title = "再问一次" }, "rides in valley");
+
+        var before = Openings();
+        await Ask("split", new { children = new[] { asked with { role = "food", workspace = "camp" }, asked with { brief = "蓝鲸厅几点关门？" } } }, from: rides);
+        Assert.Equal(before + 2, Openings());
     }
 
     [Theory]

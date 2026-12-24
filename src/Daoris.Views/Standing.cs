@@ -27,12 +27,13 @@ sealed record Standing(Words Words, Signal Signal, SessionSection Section = Sess
         if (task.Holder is null && task.Status == "done") return task.Delivery == "landed" ? Landed : Done;
         if (task.Paused) return Paused;
         if (Asking(sessions) is { } asking) return asking;
+        if (task.Halted) return Stopped;
         var id = $"task/{task.Id}";
         switch (task.Status)
         {
             case "person":
                 var reader = task.Draft?.Reader is { } read ? sessions.FirstOrDefault(s => s.Id == read)?.Voice.Name ?? ModelVoice.Of(task.Draft.Ran) : "";
-                return You(!task.Plain ? Now("person") : task.Draft?.Verdict is null ? Now("unread") : Now("changes", ("who", reader)), id);
+                return You(!task.Plain ? task.Undelivered is { } reason ? Now("undelivered", ("why", reason.Split('\n')[0])) : Now("person") : task.Draft?.Verdict is null ? Now("unread") : Now("changes", ("who", reader)), id);
             case "readyToLand":
                 return You(Now("readyToLand"), id);
             case "staffing":

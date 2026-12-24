@@ -196,7 +196,8 @@ below lists every current note, by subject. The order of the work is `../ROADMAP
 |`rebuild/212-words-kept-and-a-window-that-returns.md`|Protect drafts during composition, navigation and renderer recovery|
 |`rebuild/213-documents-that-hold.md`|Start from a fresh clone and attach Hal to a host of your own|
 |`rebuild/214-one-way-to-float.md`|Place an overlay, dismiss it and return focus to the right control|
-|`rebuild/215-contracts-and-assembly.md`|Which references a service needs to run, and which only its tests need
+|`rebuild/215-contracts-and-assembly.md`|Which references a service needs to run, and which only its tests need|
+|`rebuild/216-work-that-could-not-be-delivered.md`|Keep the checkout and the reason when checks cannot finish|
 
 ## The rebuild's old notes (history)
 

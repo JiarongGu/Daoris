@@ -158,7 +158,7 @@ public sealed partial class DeliveryService
         var outside = left.Elsewhere is not null || left.Changed.Count > 0 || untold.Length > 0;
         if (!outside && !left.Empty) return false;
         var branch = job.Source.Branch;
-        var notes = new List<string> { $"Attempt {job.Attempt} at {pin.Commit}: nothing was checked or landed." };
+        var notes = new List<string>();
         if (left.Elsewhere is { } other)
             notes.Add($"The checkout is on {(other == "HEAD" ? "no branch" : other)}, but only {branch} is submitted.");
         if (left.Changed.Count > 0) notes.Add($"Changed but not committed: {Listed(left.Changed)}");
@@ -166,6 +166,7 @@ public sealed partial class DeliveryService
         if (left.Empty) notes.Add($"{branch} has no commit of its own.");
         if (outside && !pressed) notes.Add($"Commit what belongs to the work on {branch}. Remove what does not, or name it in the repository's .gitignore."
             + " An untracked file you leave again stays out of the delivery.");
+        notes.Add($"Attempt {job.Attempt} at {pin.Commit}: nothing was checked or landed.");
         // Without anything to commit there is nothing a writer was only asked to finish.
         await ConcludeAsync(job, null, outside && !pressed && job.Attempt < tries ? "fix" : "blocked", string.Join('\n', notes), ct,
             untracked: pressed ? null : left.Untracked);
@@ -187,12 +188,22 @@ public sealed partial class DeliveryService
         ct.ThrowIfCancellationRequested();
         var errors = results.Where(r => r.State != "passed").ToArray();
         if (errors.Length == 0) return results;
-        var decision = errors.All(r => r.State == "notRun") ? "blocked" :
-            job.Attempt < candidate.Tries ? "fix" : candidate.Replay is null ? "abandoned" : "blocked";
-        var findings = $"Attempt {job.Attempt} at {candidate.Commit}\n" + string.Join("\n", errors.Select(Findings));
+        // Giving the work up is someone's choice, so at the last attempt it only stops going on by itself.
+        var fix = errors.Any(r => r.State != "notRun") && job.Attempt < candidate.Tries;
+        var decision = fix ? "fix" : "blocked";
+        var findings = (fix ? "" : Reason(job, errors) + "\n") + $"Attempt {job.Attempt} at {candidate.Commit}\n" + string.Join("\n", errors.Select(Findings));
         if (candidate.Replay is null) await ConcludeAsync(job, null, decision, findings, ct, errors);
         else await UnlaunchedAsync(job, decision, findings, ct, errors);
         return null;
+    }
+
+    // What is left with the person opens with why, in a line the board can show by itself. What it was found on follows.
+    static string Reason(Job job, Requirement[] errors)
+    {
+        static string Names(IEnumerable<Requirement> checks) => string.Join(", ", checks.Select(r => r.Check.Name).Distinct());
+        var failed = errors.Where(r => r.State != "notRun").ToArray();
+        return failed.Length > 0 ? $"{Names(failed)} did not pass in {job.Attempt} {(job.Attempt == 1 ? "attempt" : "attempts")}."
+            : $"{Names(errors)} could not run: {errors[0].Reason?.Split('\n')[0]}";
     }
 
     static string Findings(Requirement r) => r.Review is { } review

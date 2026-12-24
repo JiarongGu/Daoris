@@ -1,5 +1,3 @@
-using Daoris.Delivery;
-
 namespace Daoris.Work;
 
 public sealed record Steer(string Action, bool Single, int Count);
@@ -86,7 +84,7 @@ public sealed partial class Board
         foreach (var wait in Waits(task.WaitingFor)) yield return wait;
         if (task.Settling) yield return new("tasks.settling");
         if (task.Paused) yield return new("tasks.wait.paused");
-        if (task.Status == "person") yield return new("tasks.wait.person", Text: task.Notes.FirstOrDefault(n => n.Author == DeliveryProtocol.Author)?.Text);
+        if (task.Status == "person") yield return new("tasks.wait.person", Text: task.Undelivered);
         if (task.Failing is { } failing) yield return new("tasks.wait.retry", Text: failing.Reason);
         if (task.Claimable && failure is not null) yield return new("tasks.wait.failed", $"session/{task.LastSession}", failure);
     }

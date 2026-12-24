@@ -333,9 +333,10 @@ public sealed partial class Team
             // A pause keeps the space for the resume.
             "stopped" when !task.Paused && task.Part => Back(task),
             "stopped" when !task.Paused && task.Plain => new(Returning, id) { Body = "ready" },
-            "abandoned" => new(Returning, id) { Body = outcome, Text = jobs[id].Copy?.Branch },
             // When the site cannot check this submission, give the reason back to its lead. Copies keeps the unlanded branch.
             "blocked" or "stale" when task.Part => Back(task),
+            // Nobody waits for a request here but the person, so it is theirs, with the reason, in the checkout it was submitted from.
+            "blocked" or "stale" => new(Changed, id) { Body = "person" },
             _ => new(Released, id),
         }];
     }

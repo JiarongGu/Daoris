@@ -443,6 +443,7 @@
   "views.now.changes": "{who} asked for changes. You decide",
   "views.now.unread": "The result could not be checked. You decide",
   "views.now.person": "Needs your decision",
+  "views.now.undelivered": "Could not be delivered: {why}",
   "views.now.readyToLand": "Ready to land",
   "views.now.finishing": "Finishing up",
   "views.now.done": "Done",

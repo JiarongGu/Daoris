@@ -943,7 +943,7 @@ public sealed class DeliveryTests : IAsyncLifetime
         await Pin(One.Replace("verify", "verify fixed"));
         Assert.NotEqual(path, await Proof());
         await Return();
-        Assert.Equal("abandoned", (await Fact()).Body);
+        Assert.Equal("blocked", (await Fact()).Body);
         Assert.Equal(2, store.Broadcasts(0, long.MaxValue).Count(m => m.Kind == HalProtocol.Start));
     }
 
@@ -976,8 +976,34 @@ public sealed class DeliveryTests : IAsyncLifetime
         Assert.Equal("fix", (await Fact()).Body);
         await SubmitAs(13, asked: 2);
         await Pin(twice);
-        Assert.Equal("abandoned", (await Fact()).Body);
+        // Nothing more goes on by itself. What the person reads first says why.
+        var held = await Fact();
+        Assert.Equal(("blocked", "test did not pass in 2 attempts."), (held.Body, held.Text!.Split('\n')[0]));
+        Assert.Contains("Attempt 2 at abc", held.Text);
+        // The person sends the same request on, with no new words: its attempts start at the first, across a restart too.
+        await Detach();
+        await Start(kernel.Attach(delivery.Consumer));
+        foreach (var (claim, outcome) in new[] { (14, "fix"), (15, "blocked") })
+        {
+            await SubmitAs(claim, asked: 2);
+            await Pin(twice);
+            Assert.Equal(outcome, (await Fact()).Body);
+        }
         Assert.Single(store.Broadcasts(0, long.MaxValue), m => m.Kind == HalProtocol.Start);
+    }
+
+    [Fact]
+    public async Task Work_left_outside_the_branch_until_the_last_attempt_is_the_persons_and_what_they_send_on_counts_from_the_first()
+    {
+        var twice = One.Replace("{\"checks\"", "{\"delivery\":{\"tries\":2},\"checks\"");
+        foreach (var (claim, outcome) in new[] { (11, "fix"), (12, "blocked"), (13, "fix") })
+        {
+            await Submit(claim);
+            await PinLeft(new(null, ["src/a.cs"], [], Empty: false), twice);
+            var end = await Fact();
+            Assert.Equal((outcome, "Changed but not committed: src/a.cs"), (end.Body, end.Text!.Split('\n')[0]));
+        }
+        Assert.DoesNotContain(store.Broadcasts(0, long.MaxValue), m => m.Kind == CopiesService.Proof);
     }
 
     [Fact]

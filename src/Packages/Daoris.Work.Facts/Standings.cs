@@ -48,7 +48,7 @@ public sealed partial class Board
         return task.Status switch
         {
             "person" or "readyToLand" => Here(Stand.Person, task.Status),
-            "ready" => InHand(task, task.Delivery == "stopped" ? Here(Stand.Person, "stopped")
+            "ready" => InHand(task, task.Stopping || task.Delivery == "stopped" ? Here(Stand.Person, "stopped")
                 : task.LastSession is null && !task.Notes.Any(n => n is { Action: Freed, Author: Author }) ? Here(Stand.Person, "unstaffed")
                 : Here(Stand.Lost, "failed"), session),
             _ when task.Failing is not null => Retry(task),

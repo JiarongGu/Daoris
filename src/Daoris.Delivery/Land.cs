@@ -310,7 +310,7 @@ public sealed partial class DeliveryService
                 witnessed && job.Stop.IsCancellationRequested ? "stopped" :
                 held ? "readyToLand" : !unproven && job.Attempt < candidate.Tries ? "fix" : "blocked";
             var notes = outcome == "landed" ? LeftOutOf(candidate) :
-                $"Landing {fact.Commit} on {fact.Line} at {fact.Head}: {fact.State}\n{fact.Reason}\n{string.Join('\n', fact.Paths)}".TrimEnd();
+                $"{fact.Reason}\nLanding {fact.Commit} on {fact.Line} at {fact.Head}: {fact.State}\n{string.Join('\n', fact.Paths)}".Trim();
             return ConcludeAsync(job, fact, outcome, notes, witnessed ? closing.Token : ct);
         }
     }

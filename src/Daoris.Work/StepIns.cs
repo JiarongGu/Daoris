@@ -1,4 +1,3 @@
-using Daoris.Delivery;
 using Daoris.Kernel;
 using static Daoris.Work.WorkProtocol;
 
@@ -30,7 +29,7 @@ public sealed record StepIn(string Verb, string Cause, string? Text = null)
         {
             "redirect" => new(verb, "direction", note?.Text),
             "open" or "retrospective" => new(verb, "request"),
-            _ when status == "person" => new(verb, "person", before!.Notes.FirstOrDefault(n => n.Author == DeliveryProtocol.Author)?.Text),
+            _ when status == "person" => new(verb, "person", before!.Undelivered),
             "claim" when status == "ready" => new(verb, "unstaffed"),
             "claim" or "land" when status == "readyToLand" => new(verb, "readyToLand", before!.Pin?.Hold),
             "resume" => new(verb, "paused"),

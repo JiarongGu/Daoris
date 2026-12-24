@@ -443,6 +443,7 @@
   "views.now.changes": "{who} 认为需要修改，由你决定",
   "views.now.unread": "结果没能核对，由你决定",
   "views.now.person": "需要你决定",
+  "views.now.undelivered": "没能交付：{why}",
   "views.now.readyToLand": "已准备好合入",
   "views.now.finishing": "正在收尾",
   "views.now.done": "已完成",

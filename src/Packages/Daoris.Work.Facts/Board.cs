@@ -213,6 +213,8 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
     [JsonInclude] public ImmutableList<string> WaitingFor { get; internal init; } = [];
     public ImmutableList<Note> Notes { get; internal init; } = [];
     public string? Delivery { get; internal init; }
+    /// <summary>Why Delivery could not take it further, in its newest words. Their first line says it alone.</summary>
+    [JsonIgnore] public string? Undelivered => Notes.FirstOrDefault(n => n.Author == DeliveryProtocol.Author)?.Text;
     public string? Commit => Pin?.Commit;
     [JsonIgnore] public TaskPin? Pin { get; internal init; }
     [JsonIgnore] public TaskPin? Previous { get; internal init; }
@@ -228,6 +230,8 @@ public sealed record BoardItem(string Repository, string Folder, string Branch, 
     /// <summary>Nothing more is to come of it, unless words given since send it on.</summary>
     [JsonIgnore] public bool Settled => Holder is null && Due is null && Status is "done" or "abandoned";
     internal bool Stopping { get; init; }
+    /// <summary>It was stopped and nobody is at it: it asks for nothing until someone sends it on.</summary>
+    [JsonIgnore] public bool Halted => Stopping && !Paused && Holder is null && Status is "ready" or "readyToLand" or "person";
     /// <summary>A project's request changed while Delivery checked the old one: that check can no longer finish it.</summary>
     internal bool Redirecting => Due is not null && Status == "checking" && !Plain;
     internal long Claim { get; init; }
@@ -637,7 +641,9 @@ public sealed partial class Board
                 var index = task.Requirements.FindIndex(r => r.Check == result.Check);
                 return index < 0 ? task : task with { Requirements = task.Requirements.SetItem(index, result) };
             }
-            if (task.Stopping && change.Body != "landed") return Stopped(task);
+            BoardItem Told() => change.Text is null ? task : task with { Notes = task.Notes.Insert(0, new(DeliveryProtocol.Author, change.Text) { At = version }) };
+            // What a check had found as the stop or pause came is still there for whoever goes on.
+            if (task.Stopping && change.Body != "landed") return Stopped(change.Body == "stopped" ? task : Told());
             // A changed request is written again. A landing cannot be taken back, so the change goes on from what landed.
             if (task.Redirecting && change.Body != "landed") return Stopped(task) with { Delivery = "redirected" };
             if (change.Body == "stale") task = Unpinned(task);
@@ -649,8 +655,8 @@ public sealed partial class Board
                     ? JsonSerializer.Deserialize<Check[]>(text.V, JsonSerializerOptions.Web)! : [];
                 task = task with { Fix = new(origin, targets) };
             }
-            return task with { Delivery = change.Body,
-                Notes = change.Text is null ? task.Notes : task.Notes.Insert(0, new(DeliveryProtocol.Author, change.Text) { At = version }) };
+            // A landing that beat a pause left nothing to resume.
+            return Told() with { Delivery = change.Body, Due = change.Body == "landed" && task.Due == Interrupted ? null : task.Due };
         }
         if (change.Kind == Noted)
         {
@@ -674,7 +680,8 @@ public sealed partial class Board
                     next with { Due = null, WaitingFor = waits, Status = waits.IsEmpty && task.Status == "waiting" ? "ready" : task.Status,
                         Dropped = task.Part && (note.Author == Author
                             || SessionOf(note.Author) is { } session && RootOf(session) == (task.Parent is { } lead ? items[lead].Holder : task.Conversation)) },
-                "pause" when task.Holder is not null || task.Status == "staffing" || task.Part && task.Status == "checking" => next with { Due = "resume" },
+                // Whoever was at it, or checked what it submitted, is cut short, so the resume has someone go on. New words already due stay the reason.
+                "pause" when task.Holder is not null || task.Status is "staffing" or "checking" => next with { Due = task.Due ?? Interrupted },
                 "redirect" => Redirect(next, version),
                 // Its verdict and findings stay as they were read. Nothing the task still waited for can change what was accepted.
                 Accepting => Ended(next) with { Draft = task.Latest! with { Accepted = true }, Revising = null, Left = null, Delivery = "accepted",
@@ -746,6 +753,9 @@ public sealed partial class Board
     static BoardItem Superseded(BoardItem task) => task.Draft is not { Empty: false } last ? task with { Draft = null }
         : last.Verdict == "pass" || last.Accepted || task.Answered ? task with { Draft = null, LastApproved = last, Revising = null }
         : task with { Draft = null, Revising = task.Plain ? last : null };
+
+    // Why a writer starts once a pause that cut someone short is lifted.
+    const string Interrupted = "resume";
 
     // Nothing holds an ended task and nothing is due from it.
     static BoardItem Ended(BoardItem task) => task with { WaitingFor = [], Held = null, Due = null };
