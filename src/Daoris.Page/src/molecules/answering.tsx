@@ -1,15 +1,15 @@
 import { useMemo, type ReactNode, type RefObject } from "react";
 import { ToolInput } from "@daoris/ui/conversation";
 import { Button, Stack } from "@daoris/ui/foundation";
-import { ComposerNotice, draftOf, draftText, type PromptComposerProps, type PromptEditorHandle } from "@daoris/ui/prompt";
+import { ComposerNotice, draftOf, draftText, rebaseDraft, type PromptComposerProps, type PromptEditorHandle } from "@daoris/ui/prompt";
 import type { Permission, Row } from "../gen/views.ts";
 import { named } from "../core/input.ts";
 import { attach, lengthy, paste, pasteFiles } from "../core/materials.ts";
 import { usePageBox } from "../core/page-box.ts";
 import { canRetry, definite, gist, placeOf, written, type Actions } from "../core/press.ts";
-import { toldOf, unsettled } from "../core/pressing.ts";
+import { unsettled } from "../core/pressing.ts";
 import type { Store } from "../core/store.ts";
-import { lang, pressLabel, rule, ui } from "../core/translate.ts";
+import { lang, pressLabel, rule, toldOf, ui } from "../core/translate.ts";
 import { addQuote, attachmentsOf, fileActs, quotesOf, removeQuote } from "./draft.ts";
 import { speaker, voiceOf } from "./people.ts";
 
@@ -56,7 +56,8 @@ export function useDraft(store: Store, key: string, editor?: RefObject<PromptEdi
     addQuote(actions, key, text, said && (said.step ? speaker(said.step.who) : voiceOf(said, rows)).name);
   } });
   return {
-    draft: words, onDraftChange(next, { reason }) { if (reason !== "clear") actions.edit(key, { text: draftText(next) }); },
+    // The last words can leave a moment before the box has drawn itself without them. What is typed in that moment is taken alone, never with what has gone out.
+    draft: words, onDraftChange(next, { reason, from }) { if (reason !== "clear") actions.edit(key, { text: draftText(from ? rebaseDraft(from, next, draftOf(actions.draft(key).text)) : next) }); },
     attachments, quotes: quotesOf(draft), attach: acts,
     quote: { onRemove: id => removeQuote(actions, key, id) },
     onFiles(files, via) {

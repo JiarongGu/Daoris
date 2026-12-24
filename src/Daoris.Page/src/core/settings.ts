@@ -1,9 +1,9 @@
-import type { AccountView, Cast, Companion, Refusal, ResolvedSetting, RoleCast, ScopeChoice, SettingValue, SettingsView } from "../gen/views.ts";
+import type { AccountView, Cast, Companion, ResolvedSetting, RoleCast, ScopeChoice, SettingValue, SettingsView } from "../gen/views.ts";
 import type { Ground } from "./handing.ts";
 import { definite, type Actions, type Draft } from "./press.ts";
 import { groundIn, regularAt, said, scopeFor, usualAbove, type Usual } from "./regulars.ts";
 import type { Screen, Store } from "./store.ts";
-import { duration, languageNames, named, say, ui } from "./translate.ts";
+import { duration, languageNames, named, say, toldOf, ui } from "./translate.ts";
 
 export const sections = ["general", "accounts", "companions", "roles", "permissions", "extensions", "all"] as const;
 export type Section = typeof sections[number];
@@ -15,7 +15,6 @@ type Judge = { permissionRole: string; requestKind?: string };
 /// What an edit needs of a row. A key no file sets yet has no more than this.
 export type Setting = Pick<ResolvedSetting, "key" | "path" | "json" | "effective" | "modified">;
 
-const toldOf = ({ words, text }: Refusal) => [say(words), text].filter(Boolean).join(" ");
 const plain = (scope: string) => scope.replace(/\.grants$/, "");
 export const sourceText = (view: SettingsView) => view.hash ? view.text : '{\n  "version": 1\n}';
 const base = (view: SettingsView) => ({ replaces: view.hash, revision: view.revision, source: sourceText(view) });

@@ -1,4 +1,4 @@
-import { useCallback, type Ref, type RefCallback } from "react";
+import type { Ref, RefCallback } from "react";
 
 /** 三档常用尺寸，按钮、标签、头像、提示都用同一组名字。 */
 export type Size = "sm" | "md" | "lg";
@@ -47,11 +47,6 @@ export function mergeRefs<T>(...refs: (Ref<T> | undefined)[]): RefCallback<T> {
     });
     return () => cleanups.forEach((cleanup) => cleanup?.());
   };
-}
-
-/** 同 mergeRefs，引用没换时函数也不换，元素不会每次渲染都卸下再装上。refs 的个数要固定。 */
-export function useMergedRef<T>(...refs: (Ref<T> | undefined)[]): RefCallback<T> {
-  return useCallback(mergeRefs(...refs), refs);
 }
 
 interface KeyState { isComposing?: boolean; keyCode?: number }

@@ -19,6 +19,8 @@ export interface EditComposerProps {
   /** 与 Composer 的 onSubmit 一样，没有收下就留着。 */
   onSave: (submission: PromptSubmission) => Handled;
   onCancel: () => void;
+  /** 改过以后按 Esc：先收起来，改到一半的字留给下次的 defaultDraft。不给时 Esc 和取消一样。 */
+  onPutAway?: () => void;
   sources?: readonly PromptSource[];
   saveLabel?: string;
   hint?: string;
@@ -30,8 +32,8 @@ function Acts({ unchanged, onCancel, label }: { unchanged: boolean; onCancel: ()
   return <><Button size="sm" variant="ghost" onClick={onCancel} disabled={sending}>{words.cancel}</Button><Button size="sm" variant="solid" busy={sending} disabled={unchanged || !!blocked} onClick={() => submit()}>{label}</Button></>;
 }
 
-/** 就地修改已经说过的一句。没有改动不能保存，Esc 放弃。 */
-export function EditComposer({ draft: original, defaultDraft = original, onDraftChange, attachments = [], onAttachmentRemove, onSave, onCancel, sources = [], saveLabel, hint }: EditComposerProps) {
+/** 就地修改已经说过的一句。没有改动不能保存。取消放弃改动；Esc 只收起，应用给了 onPutAway 就能留住改动。 */
+export function EditComposer({ draft: original, defaultDraft = original, onDraftChange, attachments = [], onAttachmentRemove, onSave, onCancel, onPutAway, sources = [], saveLabel, hint }: EditComposerProps) {
   const words = usePromptWords();
   const [start] = useState(() => draftOf(original));
   const [draft, setDraft] = useState(() => draftOf(defaultDraft));
@@ -46,7 +48,7 @@ export function EditComposer({ draft: original, defaultDraft = original, onDraft
       }}>
       <ComposerBox>
         {attachments.length > 0 && <ComposerShelf><AttachmentTray items={attachments} {...(onAttachmentRemove ? { onRemove: onAttachmentRemove } : {})} /></ComposerShelf>}
-        <ComposerEditor autoFocus sources={sources} minLines={2} maxLines={16} onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); onCancel(); } }} />
+        <ComposerEditor autoFocus sources={sources} minLines={2} maxLines={16} onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); (unchanged ? onCancel : onPutAway ?? onCancel)(); } }} />
         <ComposerBar start={<small className="du-prompt-edit-hint">{hint ?? words.editing.hint}</small>} end={<Acts unchanged={unchanged} onCancel={onCancel} label={saveLabel ?? words.editing.save} />} />
       </ComposerBox>
       <ComposerFoot />

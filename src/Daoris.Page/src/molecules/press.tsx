@@ -1,76 +1,67 @@
+import type { ReactNode } from "react";
+import { Button, Callout, InlineMessage, Row, Spinner, Text, Truncate } from "@daoris/ui/foundation";
+import type { Words } from "../gen/views.ts";
 import { type Actions, canRetry, definite, gist, type Operation } from "../core/press.ts";
-import { pressLabel, say, ui } from "../core/translate.ts";
-import type { PressReply } from "../gen/views.ts";
-import { Button } from "../atoms/button.tsx";
+import { pressLabel, say, toldOf, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
-import { Icon, Spinner } from "../atoms/icon.tsx";
-import { Paragraph, Text } from "../atoms/text.tsx";
+import { Paragraph } from "../atoms/text.tsx";
 
-export function command(actions: Actions, row: string, version: number, name: string) {
-  const primary = name === "send" || name === "start" || name === "resume";
-  const submit = () => void actions.run(row, version, name);
-  const button = <Button key={name} command={name} variant={primary ? "primary" : name === "stop" ? "danger" : "default"}
-    busy={actions.busy(row, name)} onClick={submit}>{pressLabel(name)}</Button>;
-  return { name, button, submit };
-}
+// What was done is good news. An answer that is only on its way is not, and neither is a save that holds nowhere yet.
+const tones: Record<string, "neutral" | "warning"> = { "views.pending": "neutral", "settings.diskOnly": "warning" };
 
-function Result({ reply }: { reply?: PressReply }) {
-  if (!reply) return <><Spinner /><Text tone="soft">{ui("views.pending")}</Text></>;
-  if (reply.refusal) return <Text tone="warning"><Icon name="alert" /> {say(reply.refusal.words)} {reply.refusal.text}</Text>;
-  return reply.outcome && <Text tone="soft">{say(reply.outcome)}</Text>;
-}
+/// What a press came to, in one line.
+export const Outcome = ({ words }: { words: Words }) => <InlineMessage tone={tones[words.key] ?? "success"}>{say(words)}</InlineMessage>;
 
-function Retry({ actions, operation }: { actions: Actions; operation: Operation }) {
-  if (!canRetry(operation)) return null;
-  const id = operation.request.operationId;
-  return <>
-    <Button onClick={() => void actions.retry(id)}>{ui("retry")}</Button>
-    {operation.reply && <Button onClick={() => actions.discard(id)}>{ui("discard")}</Button>}
-  </>;
-}
+/// Something under way, in one line that takes the place of what it will come to.
+export const Underway = ({ children }: { children: ReactNode }) => <InlineMessage icon={<Spinner size={14} />}>{children}</InlineMessage>;
 
 // The editor moved on while these words were under way. They can come back in front of what was typed since.
 export function TakeBack({ actions, operation }: { actions: Actions; operation: Operation }) {
   if (!operation.displaced) return null;
   return <>
-    <Text tone="preview">{gist(operation.draft)}</Text>
-    <Button onClick={() => actions.takeBack(operation.request.operationId)}>{ui("press.takeBack")}</Button>
+    <Truncate>{gist(operation.draft) ?? ""}</Truncate>
+    <Button size="sm" onClick={() => actions.takeBack(operation.request.operationId)}>{ui("press.takeBack")}</Button>
   </>;
 }
 
+// Asked again, a press that went without an answer is the same press.
+function Again({ actions, operation }: { actions: Actions; operation: Operation }) {
+  const { reply, request: { operationId: id } } = operation;
+  return canRetry(operation) && <>
+    <Button size="sm" onClick={() => void actions.retry(id)}>{ui("retry")}</Button>
+    {reply && <Button size="sm" variant="ghost" onClick={() => actions.discard(id)}>{ui("discard")}</Button>}
+  </>;
+}
+
+// One that was answered for good can only be put away with the words it carried.
+const Ways = ({ actions, operation }: { actions: Actions; operation: Operation }) => <>
+  <TakeBack actions={actions} operation={operation} />
+  <Again actions={actions} operation={operation} />
+  {operation.displaced && definite(operation.reply) && <Button size="sm" variant="ghost" onClick={() => actions.dismiss(operation.request.operationId)}>{ui("discard")}</Button>}
+</>;
+
+/// What became of a press, beside the thing it was made on, with what can still be done about it. Nothing is said of one that simply went through.
+/// `children` tell apart several presses of the same act.
+export function OperationFeedback({ actions, operation, children }: { actions: Actions; operation?: Operation; children?: ReactNode }) {
+  if (!operation || operation.reply && !operation.reply.refusal && !operation.reply.outcome) return null;
+  const { reply, displaced, request: { verb, row } } = operation, act = verb !== "answer" && pressLabel(verb);
+  const where = <>{verb === "seen" && <Text>{ui("sessionId")} · {row.slice(8)}</Text>}{children}</>;
+  if (reply?.refusal) return <Callout live tone="warning" title={act}
+    actions={(displaced || canRetry(operation)) && <Ways actions={actions} operation={operation} />}>{where} {toldOf(reply.refusal)}</Callout>;
+  return <Row wrap gap={2}>
+    {reply ? <Outcome words={reply.outcome!} /> : <Underway>{act && act + " · "}{ui("views.pending")}</Underway>}{where}<Ways actions={actions} operation={operation} />
+  </Row>;
+}
+
+export const Feedback = ({ actions, row, names }: { actions: Actions; row: string; names: string[] }) =>
+  names.map(name => <OperationFeedback key={name} actions={actions} operation={actions.operation(row, name)} />);
+
+/// The presses nobody answered, wherever they were made, each with the words it carried.
 export function Unconfirmed({ actions }: { actions: Actions }) {
   return actions.unconfirmed().map(operation => {
-    const { operationId, verb, row, payload } = operation.request;
-    const text = (payload as { text?: string } | undefined)?.text;
-    return <Box as="article" key={operationId} layout="panel" role="status">
-      <Box layout="toolbar">
-        <Text tone="warning">{ui("notConfirmed")}</Text>
-        <Text tone="strong">{pressLabel(verb)}</Text>
-        {row.startsWith("session/") && <Text>{ui("sessionId")} · {row.slice(8)}</Text>}
-        {row.startsWith("ask/") && <Text>#{row.slice(4)}</Text>}
-        <Retry actions={actions} operation={operation} />
-      </Box>
-      {text && <Paragraph lines>{text}</Paragraph>}
-    </Box>;
+    const { operationId, verb, row, payload } = operation.request, text = (payload as { text?: string } | undefined)?.text;
+    const where = row.startsWith("session/") ? ui("sessionId") + " · " + row.slice(8) : row.startsWith("ask/") && "#" + row.slice(4);
+    return <Callout key={operationId} live tone="warning" title={[ui("notConfirmed"), pressLabel(verb), where].filter(Boolean).join(" · ")}
+      actions={<Again actions={actions} operation={operation} />}>{text && <Box data-page-slot=""><Paragraph lines>{text}</Paragraph></Box>}</Callout>;
   });
-}
-
-export function OperationFeedback({ actions, operation, children }: {
-  actions: Actions; operation?: Operation; children?: React.ReactNode;
-}) {
-  if (!operation || operation.reply && !operation.reply.refusal && !operation.reply.outcome) return null;
-  const { verb, row, operationId } = operation.request;
-  return <Box layout="toolbar" role="status" data-page-slot="">
-    {!operation.reply?.outcome && verb !== "answer" && <Text tone="strong">{pressLabel(verb)}</Text>}
-    {verb === "seen" && <Text>{ui("sessionId")} · {row.slice(8)}</Text>}
-    {children}
-    <Result reply={operation.reply} />
-    <TakeBack actions={actions} operation={operation} />
-    {operation.displaced && definite(operation.reply) && <Button onClick={() => actions.dismiss(operationId)}>{ui("discard")}</Button>}
-    <Retry actions={actions} operation={operation} />
-  </Box>;
-}
-
-export function Feedback({ actions, row, names }: { actions: Actions; row: string; names: string[] }) {
-  return names.map(name => <OperationFeedback key={name} actions={actions} operation={actions.operation(row, name)} />);
 }

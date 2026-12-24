@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { ConversationListHandle } from "@daoris/ui/conversation";
+import { floating } from "@daoris/ui/navigation";
 import type { Pane as Column, Store } from "../core/store.ts";
 import { besideOf, Column as SideColumn, useDesk, type Beside as Kind } from "../core/desk.ts";
 import { standing, useFound } from "../core/found.ts";
@@ -20,7 +21,6 @@ import { part } from "../core/view.ts";
 import { Box } from "../atoms/box.tsx";
 import { Mark } from "../atoms/mark.tsx";
 import { Button, IconButton } from "../atoms/button.tsx";
-import { floating } from "../atoms/floating.tsx";
 import { Icon } from "../atoms/icon.tsx";
 import { Pane } from "../atoms/pane.tsx";
 import { Text } from "../atoms/text.tsx";

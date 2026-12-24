@@ -2,7 +2,7 @@ import { createContext, use, useEffect, type RefObject } from "react";
 import type { PickOptions } from "../../files/pick.tsx";
 import { useLatest } from "../../foundation/hooks.ts";
 import type { PromptEditorHandle } from "../editor/PromptEditor.tsx";
-import type { ComposerActivity, DraftReason, PromptAttachment, PromptDraft, PromptMode, PromptQuote, SendHow } from "../types.ts";
+import type { ComposerActivity, DraftPoint, DraftReason, PromptAttachment, PromptDraft, PromptMode, PromptQuote, SendHow } from "../types.ts";
 
 export type ComposerVariant = "dock" | "hero" | "inline" | "compact";
 export type SendKey = "enter" | "mod+enter";
@@ -10,7 +10,7 @@ export type FilesVia = "drop" | "paste" | "pick";
 
 export interface ComposerValue {
   draft: PromptDraft;
-  setDraft: (draft: string | PromptDraft, reason?: DraftReason) => void;
+  setDraft: (draft: string | PromptDraft, reason?: DraftReason, from?: DraftPoint) => void;
   editor: RefObject<PromptEditorHandle | null>;
   /** 整个外框，@ 面板贴着它。 */
   box: RefObject<HTMLDivElement | null>;

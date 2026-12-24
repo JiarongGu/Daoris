@@ -67,6 +67,83 @@ test("work half written out to others is there after a restart, and takes what i
   assert.equal(open(kept).draft(form).kind, undefined, "a form that was sent or put away does not come back");
 });
 
+const steer = (action: string) => ({ action, single: true, count: 2 });
+const job = { id: "task/1", kind: "task", version: 6, acts: ["split", "note", "learn", "stop", "retrospective"], children: [], text: "Open day",
+  task: { revision: 4, steering: [steer("note"), steer("stop")], materials: [], targets: [] } } as unknown as Row;
+const desk = (reply: () => PressReply | Promise<PressReply> = () => ({ retryable: false }), kept = storage()) => {
+  const sent: PressRequest[] = [], actions = open(kept, async press => { sent.push(press); return reply(); }), tasks = taskActions(actions, new Map(), () => ({ title: "", brief: "", role: "writer" }));
+  return { kept, sent, actions, tasks, form: () => actions.draft("act/task/1") };
+};
+
+test("a form that is put away opens again as it was left, and only letting go of it empties it", () => {
+  const { actions, tasks, form } = desk(), brief = "问问礼堂周六是否空着", parts = [{ title: "", brief, role: "writer" }, { title: "", brief: "第二份", role: "guide" }];
+  tasks.begin(job, "split");
+  actions.edit("act/task/1", { parts, ordered: true });
+  tasks.putAway(job.id);
+  assert.equal(form().kind, undefined, "nothing stands open");
+  assert.equal(actions.unsent("act/task/1"), brief, "and the list still says that something waits");
+  tasks.begin(job, "split");
+  assert.deepEqual([form().kind, form().parts, form().ordered, form().aside], ["split", parts, true, undefined]);
+  tasks.drop(job.id);
+  tasks.begin(job, "split");
+  assert.deepEqual(form().parts, [{ title: "", brief: "", role: "writer" }]);
+});
+
+test("each act keeps its own words while another one's form is used, and a yes that was not given leaves nothing", async () => {
+  const { actions, tasks, form, sent } = desk();
+  tasks.begin(job, "note");
+  actions.edit("act/task/1", { text: "先别动预算" });
+  tasks.begin(job, "stop");
+  actions.edit("act/task/1", { subtree: true });
+  tasks.putAway(job.id);
+  tasks.begin(job, "stop");
+  assert.equal(form().subtree, false, "how far a stop reaches is asked again");
+  await tasks.submit(job, "stop");
+  assert.deepEqual([sent.at(-1)!.verb, form().kind, actions.unsent("act/task/1")], ["stop", undefined, "先别动预算"]);
+  tasks.show(job.id, { kind: "learn", text: "旧经验", initial: "旧经验", replaces: "84" });
+  assert.equal(actions.unsent("act/task/1"), "先别动预算", "words nobody changed are nobody's draft");
+  actions.edit("act/task/1", { why: "雨天走不了" });
+  tasks.show(job.id, { kind: "learn", text: "另一条", initial: "另一条", replaces: "85" });
+  assert.equal(form().text, "另一条", "another lesson has a form of its own");
+  tasks.reopen(job);
+  assert.deepEqual([form().replaces, form().why], ["84", "雨天走不了"]);
+  tasks.drop(job.id);
+  tasks.reopen(job);
+  assert.deepEqual([form().kind, form().text, form().tree], ["note", "先别动预算", 4]);
+});
+
+test("a form put away while it is on its way is gone once it has arrived, and stays when it is refused", async () => {
+  let finish!: (reply: PressReply) => void;
+  const { actions, tasks, form } = desk(() => new Promise(resolve => { finish = resolve; }));
+  const send = async (reply: PressReply) => {
+    tasks.begin(job, "note");
+    actions.edit("act/task/1", { text: "先别动预算" });
+    const gone = tasks.submit(job, "note");
+    tasks.putAway(job.id);
+    finish(reply);
+    await gone;
+  };
+  await send({ retryable: false, refusal: { words: { key: "tasks.changed" } } });
+  assert.equal(actions.unsent("act/task/1"), "先别动预算");
+  await send({ retryable: false });
+  assert.deepEqual([actions.unsent("act/task/1"), form().aside], [undefined, undefined]);
+});
+
+test("work written out to others is there after a restart though its form was put away, and so is a message half changed", () => {
+  const { actions, tasks, kept } = desk(), parts = [{ title: "", brief: "看看潮汐表", role: "writer", materials: ["tide.csv"] }], materials = [{ name: "tide.csv", text: "1,中\r\n" }], waiting = formOf(id, 8);
+  tasks.begin(job, "split");
+  actions.edit("act/task/1", { parts, materials });
+  tasks.begin(job, "note");
+  actions.edit(waiting, { text: "Water tomorrow", initial: "Water today" });
+  actions.putAway(waiting);
+  const next = desk(undefined, kept);
+  assert.equal(next.form().kind, undefined);
+  next.tasks.begin(job, "split");
+  assert.deepEqual([next.form().parts, next.form().materials], [parts, materials]);
+  assert.deepEqual(next.actions.draft(waiting).aside, [{ text: "Water tomorrow", initial: "Water today" }]);
+  assert.deepEqual(next.actions.opened(formOf(id, "")), [waiting], "the agent may take it up meanwhile, and then its words go to the box");
+});
+
 test("a file too large to keep is asked for again by its name, and the words beside it stay", () => {
   const kept = storage(200);
   open(kept).edit(id, { text: "Read this", materials: [{ name: "log.txt", text: "x".repeat(500) }] });

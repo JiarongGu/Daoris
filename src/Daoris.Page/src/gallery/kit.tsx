@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { TerminalView } from "@daoris/ui/developer";
-import { chinese, english, WordsProvider } from "@daoris/ui/foundation";
-import { enLabels, NavigationProvider, zhLabels } from "@daoris/ui/navigation";
+import { Button as Act, chinese, english, IconButton as ActIcon, WordsProvider } from "@daoris/ui/foundation";
+import { enLabels, Menu, MenuCheckItem, MenuItem, MenuRadioGroup, MenuRadioItem, MenuSection, MenuSeparator, NavigationProvider, Popover, zhLabels } from "@daoris/ui/navigation";
 import { PromptProvider, RunPicker, type RunChoice } from "@daoris/ui/prompt";
 import { lang, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
@@ -10,7 +10,6 @@ import { CodeBlock } from "../atoms/code.tsx";
 import { DiffView } from "../atoms/diff.tsx";
 import { EditorFrame } from "../atoms/editor.tsx";
 import { Check, Choice, Field } from "../atoms/field.tsx";
-import { MenuGroup, MenuItem, Popup } from "../atoms/floating.tsx";
 import { Icon, iconNames } from "../atoms/icon.tsx";
 import { Signal } from "../atoms/signal.tsx";
 import { Heading, Paragraph, Text } from "../atoms/text.tsx";
@@ -132,34 +131,35 @@ function Fields() {
 function Floats() {
   const [pinned, pin] = useState(true);
   const [name, rename] = useState(words("Planting calendar", "种植日历"));
-  const [last, did] = useState("");
+  const [last, did] = useState(""), [order, sort] = useState("new");
   return <>
     <Shown title={words("A menu of acts", "操作菜单")}>
       <Box layout="split">
-        <Popup icon="more" command="kit-menu" label={ui("sessionOptions", { title: name })}>
-          <MenuGroup>
-            <MenuItem icon="pin" checked={pinned} act={() => pin(!pinned)}>{ui("press.pin")}</MenuItem>
-            <MenuItem icon="edit" trail="F2" act={() => did("rename")}>{ui("press.rename")}</MenuItem>
-            <MenuItem icon="archive" act={() => did("archive")}>{ui("press.archive")}</MenuItem>
-          </MenuGroup>
-          <MenuGroup label={words("Another maker", "交给另一厂家")}>
-            <MenuItem trail={words("Ready", "可用")} act={() => did("meadow")}>meadow</MenuItem>
-            <MenuItem trail={words("Not signed in", "未登录")} disabled act={() => did("harbour")}>harbour</MenuItem>
-          </MenuGroup>
-          <MenuGroup><MenuItem icon="remove" danger act={() => did("remove")}>{ui("roles.remove")}</MenuItem></MenuGroup>
-        </Popup>
+        <Menu label={ui("sessionOptions", { title: name })} trigger={<ActIcon variant="ghost" icon="more" data-command="kit-menu" label={ui("sessionOptions", { title: name })} />}>
+          <MenuCheckItem icon="pin" checked={pinned} onCheckedChange={pin}>{ui("press.pin")}</MenuCheckItem>
+          <MenuItem icon="edit" shortcut="F2" onSelect={() => did("rename")}>{ui("press.rename")}</MenuItem>
+          <MenuItem icon="archive" onSelect={() => did("archive")}>{ui("press.archive")}</MenuItem>
+          <MenuSection label={words("Another maker", "交给另一厂家")}>
+            <MenuItem trailing={words("Ready", "可用")} onSelect={() => did("meadow")}>meadow</MenuItem>
+            <MenuItem trailing={words("Not signed in", "未登录")} disabled onSelect={() => did("harbour")}>harbour</MenuItem>
+          </MenuSection>
+          <MenuSeparator />
+          <MenuItem icon="trash" danger onSelect={() => did("remove")}>{ui("roles.remove")}</MenuItem>
+        </Menu>
         <Text tone="caption">{words("Last act", "最近一次")} · {last || "–"}</Text>
-        <Popup command="kit-end" align="end" label={words("Sort", "排序")} trigger={words("Newest first", "最新在前")}>
-          <MenuItem checked act={nothing}>{words("Newest first", "最新在前")}</MenuItem>
-          <MenuItem checked={false} act={nothing}>{words("Oldest first", "最早在前")}</MenuItem>
-        </Popup>
+        <Menu align="end" label={words("Sort", "排序")} trigger={<Act variant="ghost" trailing="chevronDown" data-command="kit-end">{words("Newest first", "最新在前")}</Act>}>
+          <MenuRadioGroup value={order} onValueChange={sort}>
+            <MenuRadioItem value="new">{words("Newest first", "最新在前")}</MenuRadioItem>
+            <MenuRadioItem value="old">{words("Oldest first", "最早在前")}</MenuRadioItem>
+          </MenuRadioGroup>
+        </Menu>
       </Box>
     </Shown>
     <Shown title={words("A few fields", "几个字段")}>
       <Box layout="toolbar">
-        <Popup role="dialog" command="kit-dialog" label={ui("press.rename")}>
-          <Box layout="stack"><Field label={ui("press.rename")} value={name} edit={rename} /><Box layout="actions"><Button variant="primary">{ui("save")}</Button></Box></Box>
-        </Popup>
+        <Popover title={ui("press.rename")} trigger={<Act variant="ghost" data-command="kit-dialog">{ui("press.rename")}</Act>}>
+          <Box data-page-slot="" layout="stack"><Field label={ui("press.rename")} value={name} edit={rename} /><Box layout="actions"><Button variant="primary">{ui("save")}</Button></Box></Box>
+        </Popover>
       </Box>
     </Shown>
   </>;
@@ -240,14 +240,16 @@ const pages = { "kit-controls": Controls, "kit-fields": Fields, "kit-floating": 
 
 function Models() {
   const [run, choose] = useState<RunChoice>({ model: "orchard/summer-5.1", effort: "max", account: "work" });
-  return <WordsProvider words={words(english, chinese)}><NavigationProvider labels={words(enLabels, zhLabels)}><PromptProvider locale={lang}><Shown title={words("Model, effort and account", "模型、推理强度和账号")}>
+  return <Shown title={words("Model, effort and account", "模型、推理强度和账号")}>
     <Box layout="toolbar"><RunPicker models={described} efforts={efforts} recent={["orchard/summer-5.1", "meadow/spring", "brook/rain-5.1"]} value={run} onChange={choose}
       accounts={[{ id: "work", name: words("Work", "工作"), maker: "Orchard", state: "ready" }, { id: "lab", name: words("Lab", "实验"), maker: "Orchard", state: "ready" }, { id: "home", name: words("Home", "个人"), maker: "Meadow", state: "limited" }]} /></Box>
     <Box data-kit="run"><Text tone="caption">{JSON.stringify(run)}</Text></Box>
-  </Shown></PromptProvider></NavigationProvider></WordsProvider>;
+  </Shown>;
 }
 
 export function Kit({ id }: { id: string }) {
   const Page = pages[id as keyof typeof pages];
-  return <Box as="main" scroll tabIndex={-1}><Box column="regular"><Page /></Box></Box>;
+  return <WordsProvider words={words(english, chinese)}><NavigationProvider labels={words(enLabels, zhLabels)}><PromptProvider locale={lang}>
+    <Box as="main" scroll tabIndex={-1}><Box column="regular"><Page /></Box></Box>
+  </PromptProvider></NavigationProvider></WordsProvider>;
 }

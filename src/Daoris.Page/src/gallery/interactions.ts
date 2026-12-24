@@ -114,10 +114,10 @@ async function busy() {
 // One way in and out for whatever floats: it stays in the window, the arrows go round it, and the focus comes back to its control.
 async function floats() {
   const opener = (name: string) => document.querySelector<HTMLButtonElement>(`[data-command=${name}]`)!;
-  const panel = () => document.querySelector<HTMLElement>("[data-floating]");
+  const panel = () => document.querySelector<HTMLElement>("[data-du-nav-layer][data-state=open]");
   await click(opener("kit-menu"));
-  const items = [...panel()!.querySelectorAll<HTMLButtonElement>("[role^=menuitem]:enabled")];
-  if (document.activeElement !== items[0]) throw Error("The menu did not open on the choice in force");
+  const items = [...panel()!.querySelectorAll<HTMLButtonElement>("[role^=menuitem]:not([aria-disabled=true])")];
+  if (document.activeElement !== items[0]) throw Error("The menu did not open on its first act");
   await key("ArrowUp");
   if (document.activeElement !== items.at(-1)) throw Error("The arrows do not go round the menu");
   if (!await key("Escape", true) || !panel()) throw Error("Composition closed the menu");
@@ -429,12 +429,32 @@ async function wentOn() {
 // One line over the box names what waits, leads to it, and then names the next.
 async function unsent() {
   const more = () => dock().querySelector<HTMLElement>("[data-command=unsent]");
+  const brief = () => [...document.querySelectorAll<HTMLTextAreaElement>("[data-pane=end] textarea")].find(({ value }) => value.includes("按街道分开"));
   await click(more()!);
-  await until("The form that hands work on did not come back", () => [...document.querySelectorAll<HTMLTextAreaElement>("[data-pane=end] textarea")].some(({ value }) => value.includes("按街道分开")));
+  await until("The form that hands work on did not come back", brief);
   if (document.querySelector("[data-pane=end]")?.closest("[inert]")) throw Error("The form is out of reach");
+  // Escape puts a form away with what was written in it, never the words, and the line over the box brings it back. A key the input method takes is not for the form.
+  brief()!.focus();
+  await key("Escape", true);
+  if (!brief()) throw Error("Escape in a composition closed the form");
+  await key("Escape");
+  await until("Escape did not put the form away", () => !brief());
+  await until("The form that was put away is not named over the box", more);
+  await click(more()!);
+  await until("What was written before Escape did not come back", brief);
   await until("The words in the part are not named", () => more()?.closest("[data-tone], div")?.textContent && dock().textContent!.includes("第三位出借人"));
   await click(more()!);
   await until("The words did not lead to the page that has them", () => words().includes("第三位出借人"));
+  // The next sentence is begun with an input method while the one before is still on its way. Only the new one stays.
+  const field = box();
+  field.focus();
+  field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  field.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+  field.append(document.createTextNode("明天再问"));
+  field.dispatchEvent(new InputEvent("input", { bubbles: true, isComposing: true, inputType: "insertCompositionText" }));
+  for (let i = 0; i < 6; i++) await frame();
+  field.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "明天再问" }));
+  await until("The sentence that was sent came back with the next one: " + words(), () => words() === "明天再问");
 }
 
 // A lesson leads back to the line it came from, and another one begins at a line: with its words and whose they are, for whoever of the chat it changed.

@@ -5,11 +5,10 @@ import { baseName, keptAt, lookOf, wasGiven, whole, type Look } from "../core/fi
 import { repliesTo } from "../core/exchange.ts";
 import { drafts, overview, type Work } from "../core/outputs.ts";
 import type { Rows, Store } from "../core/store.ts";
-import { lang, say, ui } from "../core/translate.ts";
+import { lang, say, toldOf, ui } from "../core/translate.ts";
 import { kept } from "../core/kept.ts";
 import { originOf, resultFile, returnedIn, returnedParts } from "../core/handing.ts";
 import { turnName, type Lines } from "./lines.ts";
-import { toldOf } from "../core/pressing.ts";
 
 /// Everything a place made, and for each what is behind it: the line it came from and what to read it by.
 export type Works = { items: OutputItem[]; turns: OutputTurn[]; sources: ReadonlyMap<string, string>; artifacts: ReadonlyMap<string, PaneArtifact>;

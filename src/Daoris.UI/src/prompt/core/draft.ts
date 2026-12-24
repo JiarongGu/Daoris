@@ -4,7 +4,7 @@
 */
 import { iconNames } from "../../foundation/glyphs.ts";
 import { graphemes } from "../../foundation/utils.ts";
-import type { PromptDraft, PromptPart, PromptToken } from "../types.ts";
+import type { DraftPoint, PromptDraft, PromptPart, PromptToken } from "../types.ts";
 
 /** 占一位的标记在平铺文字里的样子。 */
 export const MARK = "\uFFFC";
@@ -81,6 +81,39 @@ export function sameDraft(a: PromptDraft, b: PromptDraft): boolean {
     if (!isToken(part) || !isToken(other)) return part === other;
     return part === other || (part.id === other.id && part.kind === other.kind && part.label === other.label && part.text === other.text && part.missing === other.missing);
   });
+}
+
+/** 逐位比对用：一枚标记占一位，不同的标记不相等。 */
+const unitsOf = (draft: PromptDraft): string[] => draft.flatMap(part => isToken(part) ? [MARK + JSON.stringify([part.kind, part.id, part.label, part.text])] : part.split(""));
+
+/** 两份内容从头、从尾各有多少位相同，至多数到 before 和 after。一个字由两个码元组成时不从中间切开。 */
+function sharedEnds(a: readonly string[], b: readonly string[], before = a.length, after = a.length): { head: number; tail: number } {
+  const most = Math.min(a.length, b.length);
+  let head = 0, tail = 0;
+  while (head < Math.min(most, before) && a[head] === b[head]) head += 1;
+  if (head > 0 && /^[\uD800-\uDBFF]$/.test(a[head - 1]!)) head -= 1;
+  while (tail < Math.min(most - head, after) && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail += 1;
+  if (tail > 0 && /^[\uDC00-\uDFFF]$/.test(a[a.length - tail]!)) tail -= 1;
+  return { head, tail };
+}
+
+/** before 里的一个位置，到了 after 里在哪。正好落在改动处的算在改动之后；stays 时算在之前，用在一段的末尾，免得把后面添的也算进来。 */
+export function movePosition(before: PromptDraft, after: PromptDraft, position: number, stays = false): number {
+  const from = unitsOf(before), to = unitsOf(after), { head, tail } = sharedEnds(from, to);
+  if (stays && position <= head) return position;
+  return position >= from.length - tail ? position + to.length - from.length : position <= head ? position : to.length - tail;
+}
+
+/**
+ * 把 base 改成 next 的那一笔，改在 now 上。
+ * 写的人看着 base 落笔，内容却可能已经被外面换成了 now，比如上一句刚发出去。这时只搬那一笔，不把 base 带回来。
+ * 选中一段改写时，新字可能和旧字开头一样，所以要知道落笔时选中的是哪里。
+ */
+export function rebaseDraft({ draft: base, start: from, end: to }: DraftPoint, next: PromptDraft, now: PromptDraft): PromptDraft {
+  if (sameDraft(base, now)) return next;
+  const { head, tail } = sharedEnds(unitsOf(base), unitsOf(next), from, to === undefined ? undefined : draftLength(base) - to);
+  const last = draftLength(base) - tail, start = movePosition(base, now, head), end = head === last ? start : Math.max(start, movePosition(base, now, last, true));
+  return replaceDraft(now, start, end, sliceDraft(next, head, draftLength(next) - tail));
 }
 
 /** 从剪贴板或存储里读回来的东西不一定可信，形状不对就不要。 */

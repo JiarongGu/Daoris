@@ -5,9 +5,9 @@ import { graphemes, isApple } from "../../foundation/utils.ts";
 /** 控件的三档尺寸。同一行里用同一档，边线就能对齐。 */
 export type { Size } from "../../foundation/utils.ts";
 export { formatBytes } from "../../foundation/format.ts";
-export { useControlled, useLatest as useEvent } from "../../foundation/hooks.ts";
+export { useControlled, useLatest as useEvent, useMergedRef } from "../../foundation/hooks.ts";
 /** mod 是主修饰键：苹果电脑是 ⌘，其余是 Ctrl。 */
-export { clamp, commandKey as mod, cx, isComposing as composing, moveItem, newId, useMergedRef } from "../../foundation/utils.ts";
+export { clamp, commandKey as mod, cx, isComposing as composing, moveItem, newId } from "../../foundation/utils.ts";
 
 export const isMac = isApple();
 

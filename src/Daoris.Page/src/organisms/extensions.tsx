@@ -11,12 +11,13 @@ import { displays } from "../core/desk.ts";
 import { phrase } from "../core/display.ts";
 import { extensionsOf, inForce, isListed, layers, panelsOf, spotOf, takesPart, undriven, waitsForStart, type Extension } from "../core/extensions.ts";
 import { titled } from "../core/navigation.ts";
-import { canRetry, type Actions, type Draft, type Operation } from "../core/press.ts";
 import { cellLabel, choiceJson, lockOf, settingsRows, type SettingItem } from "../core/settings.ts";
 import type { Store } from "../core/store.ts";
 import { lang, pressLabel, say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
+import { OperationFeedback } from "../molecules/press.tsx";
 import { PanelList } from "./panels.tsx";
+import { Saved, Unsaved } from "./setting/parts.tsx";
 import { ScopeBar } from "./settings.tsx";
 
 type Visit = (place: string, target?: string) => void;
@@ -27,25 +28,6 @@ type Settings = Map<string, SettingItem>;
 const counted = (key: string, number: number) => say({ key: number === 1 ? key + ".one" : key, args: { number: String(number) } });
 const joined = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(" · ");
 const present = <T,>(list: (T | false | undefined)[]) => list.filter((item): item is T => !!item);
-
-/// What became of one press, beside the thing it changed.
-function Told({ actions, operation }: { actions: Actions; operation?: Operation }) {
-  if (!operation) return null;
-  const { request: { verb, row, operationId }, reply } = operation;
-  if (!reply) return <Loading layout="inline" label={joined(pressLabel(verb), ui("views.pending"))} />;
-  if (reply.refusal) return <Callout live tone="warning" title={say(reply.refusal.words)} actions={canRetry(operation) && <>
-    <Button size="sm" onClick={() => void actions.retry(operationId)}>{ui("retry")}</Button>
-    <Button size="sm" variant="ghost" onClick={() => actions.discard(operationId)}>{ui("discard")}</Button>
-  </>}>{reply.refusal.text}</Callout>;
-  return reply.outcome && <InlineMessage tone={row === "settings" && reply.outcome.key !== "settings.saved" ? "warning" : "success"}>{say(reply.outcome)}</InlineMessage>;
-}
-
-/// What became of the last save of one setting.
-function Kept({ store: { actions, editor }, view, setting }: Editing & { setting: string }) {
-  if (editor.pending(setting)) return <Loading layout="inline" label={ui("settings.saving")} />;
-  const operation = actions.operation("settings", "write"), sent = operation?.request.payload as Draft | undefined;
-  return operation?.reply && sent?.key === setting && sent.scope === view.selected.id && <Told actions={actions} operation={operation} />;
-}
 
 /// What a plugin starts, and how each of its programs stands.
 function Programs({ items, installed }: { items: PluginConnector[]; installed?: boolean }) {
@@ -100,12 +82,12 @@ function Adding({ store }: { store: Store }) {
         labels={{ title, programs: ui("plugins.starts"), close: ui(found.some(p => p.installed === folder) ? "extensions.finish" : "press.cancel"),
           expand: ui("extensions.expand"), collapse: ui("extensions.collapse") }} />
     </Box>}
-    {kind === "native" && <Told actions={actions} operation={actions.operation("extensions", "install")} />}
+    {kind === "native" && <OperationFeedback actions={actions} operation={actions.operation("extensions", "install")} />}
     {!kind && <>
-      <Told actions={actions} operation={actions.operation("plugins", "install")} />
-      <Told actions={actions} operation={actions.operation("extensions", "install")} />
+      <OperationFeedback actions={actions} operation={actions.operation("plugins", "install")} />
+      <OperationFeedback actions={actions} operation={actions.operation("extensions", "install")} />
     </>}
-    {found.length > 0 && !extensions.installing() && <Told actions={actions} operation={actions.operation("plugins", "install")} />}
+    {found.length > 0 && !extensions.installing() && <OperationFeedback actions={actions} operation={actions.operation("plugins", "install")} />}
   </>;
 }
 
@@ -128,7 +110,7 @@ function Offers({ store, view, title, offers, rows }: Editing & { title: string;
     rules.push({
       id: row.key, title: offer.title, inherited: [first, ...rest], options: choices.map(value => ({ value, label: cellLabel(value) })),
       override: sent ? sent.reset ? undefined : String(JSON.parse(sent.text)) : row.modified ? now.value : undefined,
-      description: <>{about(offer)} <Kept store={store} view={view} setting={row.key} /></>, locked: lock ?? (row.path ? undefined : ui("settings.readOnly")),
+      description: <>{about(offer)} <Saved store={store} view={view} setting={row.key} /><Unsaved store={store} view={view} setting={row.key} /></>, locked: lock ?? (row.path ? undefined : ui("settings.readOnly")),
     });
   }
   return offers.length > 0 && <Stack as="section" aria-label={title} gap={2}>
@@ -158,8 +140,8 @@ function packaged({ store, view }: Editing, item: PluginView, rows: Settings): E
       onChange: on => { if (setting) void editor.choose(setting, String(on)); } },
     notice: <>
       {concern && <InlineMessage tone="warning">{ui(concern)} {problem}</InlineMessage>}
-      {told.map(op => <Told key={op.request.operationId} actions={actions} operation={op} />)}
-      {setting && <Kept store={store} view={view} setting={setting.key} />}
+      {told.map(op => <OperationFeedback key={op.request.operationId} actions={actions} operation={op} />)}
+      {setting && <><Saved store={store} view={view} setting={setting.key} /><Unsaved store={store} view={view} setting={setting.key} /></>}
     </>,
     actions: present<ExtensionAction>([
       offers.length > 0 && { id: "permissions", label: ui("plugins.permissions") },
@@ -194,7 +176,7 @@ function nativeActs(store: Store, item: Extension): ExtensionAction[] {
 
 /// The last change to one system extension.
 const NativeTold = ({ store: { actions, extensions }, name }: { store: Store; name: string }) =>
-  extensions.about("extensions", name).map(op => <Told key={op.request.operationId} actions={actions} operation={op} />);
+  extensions.about("extensions", name).map(op => <OperationFeedback key={op.request.operationId} actions={actions} operation={op} />);
 
 /// A system extension among everything else that was added. What it does now has a page of its own.
 function native(store: Store, item: Extension, words: ServiceWords): ExtensionItem {
@@ -301,8 +283,8 @@ function Everything({ store, view, query, visit, words }: Part & { words: Servic
   };
   return <>
     {all.some(waitsForStart) && <Callout tone="info" live>{ui("extensions.restart")}</Callout>}
-    <Told actions={actions} operation={extensions.removed("plugins", plugins.map(p => p.id))} />
-    <Told actions={actions} operation={extensions.removed("extensions", all.map(item => item.name))} />
+    <OperationFeedback actions={actions} operation={extensions.removed("plugins", plugins.map(p => p.id))} />
+    <OperationFeedback actions={actions} operation={extensions.removed("extensions", all.map(item => item.name))} />
     <Undriven store={store} visit={visit} />
     {entries.length > 0 && <Segmented aria-label={ui("extensions.view")} value={spot.running ? "running" : "added"}
       onValueChange={view => actions.edit("settingsSearch", { key: view === "running" ? view : "" })}

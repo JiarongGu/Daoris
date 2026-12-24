@@ -1,8 +1,8 @@
 /* 撤销。标记和外面改写的内容浏览器记不住，所以这里自己记。连着打的字合成一步。 */
 import { sameDraft } from "./draft.ts";
-import type { PromptDraft } from "../types.ts";
+import type { DraftPoint } from "../types.ts";
 
-export interface Snapshot { draft: PromptDraft; start: number; end: number }
+export type Snapshot = Required<DraftPoint>;
 
 const LIMIT = 200;
 const PAUSE = 900;

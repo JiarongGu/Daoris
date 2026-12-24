@@ -124,6 +124,15 @@ public sealed class DialogTests
         Assert.Matches(words, ViewsModule.Describe(new EarlierBuildException()));
     }
 
+    [Theory]
+    [InlineData("en", "Open Daoris again")]
+    [InlineData("zh-Hans", "重新打开就能继续")]
+    public void A_window_that_could_not_be_brought_back_says_why_it_is_gone(string language, string words)
+    {
+        System.Globalization.CultureInfo.CurrentUICulture = new(language);
+        Assert.Contains(words, ViewsModule.Describe(new Host.WindowLostException()));
+    }
+
     [Fact]
     public void The_native_dialog_reports_the_same_restart_and_cause_as_the_page()
     {

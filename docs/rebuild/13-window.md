@@ -20,8 +20,8 @@ place's snapshot, a pushed event carries each change, `press { row, verb, payloa
 Only the page the app loaded reaches the module, so a press through it is root’s (D5); there is no console seat and no
 child shell. The window pins the web view to the page's own origin: a navigation or a frame that leaves it is cancelled and a new window is
 denied, so no other page holds Shenora's bridge. Development mode (devtools on, the page served by its dev server) is not a seat boundary: anything that can
-reach the devtools port can press as root, and a release build runs without it. A renderer that fails ends the app, which stops the Host, so a
-running Host never sits behind a dead window. The window is Shenora's frameless `OptimizedForm` with `NativeCaptionButtons`: the page's title strip is its caption
+reach the devtools port can press as root, and a release build runs without it. [The window reloads a lost renderer](212-words-kept-and-a-window-that-returns.md).
+If it cannot recover or loses the browser process, it closes with the host. The window is Shenora's frameless `OptimizedForm` with `NativeCaptionButtons`. The page's title strip is its caption
 (slice 16), and the window paints its own caption buttons. `daoris-host serve` is the same composition (`HostRuntime`) headless; its console seat is off unless the
 process is started with `--seat console` (D8). Views' module is
 exercised in process over that runtime in the tests. Shenora's launcher and self-update install and update the desktop (not yet wired).

@@ -1,13 +1,12 @@
-import type { Permission, PressReply, Refusal, Row, Steer } from "../gen/views.ts";
+import type { Permission, PressReply, Row, Steer } from "../gen/views.ts";
 import { askRow, canRetry, controls, definite, sessionEdits, type Actions, type Operation } from "./press.ts";
 import { audienceOf, interrupt, seatsOf, several, speakerOf, tell } from "./circle.ts";
 import type { Store } from "./store.ts";
 import { changes, taskControls } from "./tasks.ts";
 import { asking, nameOf, reach } from "./team.ts";
 import { openChoosing } from "./choosing.ts";
-import { say, ui } from "./translate.ts";
+import { toldOf, ui } from "./translate.ts";
 
-export const toldOf = ({ words, text }: Refusal) => [say(words), text].filter(Boolean).join(" ");
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 type Press = { row: string; version: number; verb: string; payload?: unknown };

@@ -86,7 +86,7 @@ test("words left in any page of a piece of work mark its line in the list, and a
   assert.equal(marks()["session/7"], "数一数帆船");
   actions.edit("branch/session/7");
   actions.edit("act/session/7", { kind: "split", parts: [{ title: "", brief: "", role: "guide" }, { title: "", brief: "问问码头", role: "guide" }] });
-  assert.deepEqual([marks()["session/7"], unsentIn(store, "session/7").map(({ form }) => form)], ["问问码头", [true]]);
+  assert.deepEqual([marks()["session/7"], unsentIn(store, "session/7").map(({ form }) => form)], ["问问码头", ["split"]]);
 });
 
 // The list as the page draws it, by project, on one afternoon.

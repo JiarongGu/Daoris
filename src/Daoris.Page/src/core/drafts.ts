@@ -21,7 +21,7 @@ const words = "daoris.words/", files = "daoris.files/", sends = "daoris.sent/";
 // card. A wish an agent is drafting from is theirs too, and so is work they are writing out to others. Any other form or a setting belongs to the reading it was
 // opened on, so it ends with the window.
 const lasting = (row: string) => row === "home" || /^(session|task|branch|queue|ask|assist|act)\//.test(row);
-const form = "act/", ends = (row: string, draft?: Draft) => row.startsWith(form) && draft?.kind !== "split";
+const form = "act/", handsOn = ({ kind }: Draft) => kind === "split";
 
 // Only a text takes room here. A file Daoris keeps is a few words that say where it is.
 const named = (material: Material) => material.file ? material : { name: material.name };
@@ -56,10 +56,13 @@ export function draftKeeper(storage: Pick<Storage, "getItem" | "setItem" | "remo
 
   function write(row: string, draft?: Draft) {
     if (!lasting(row)) return;
-    if (ends(row, draft)) draft = undefined;
+    // Work written out to others is kept from its form, open or put away.
+    const open = draft;
+    if (row.startsWith(form)) draft = draft && (handsOn(draft) ? draft : draft.aside?.find(handsOn));
+    const away = draft !== open || undefined, aside = row.startsWith(form) ? undefined : draft?.aside;
     const { kind, parts, ordered, brought, text, title, role, companion, others, fixedRoles, met, to, workspace, repository, room, folder, guessed, direct, quotes, lost, roomy, materials, from, initial, provider, model, effort, account, reading, unreadable, assist } = draft ?? { text: "" } as Draft;
     // A task's folder comes from the repository's registration, which is read again when it is chosen.
-    const value = { ...kind === "split" && { kind, parts, ordered, brought: brought && { text: brought.text, quotes: brought.quotes, files: brought.materials?.map(marked) } }, assist, from, initial, provider, model, effort, account, text, title, role, companion, others, fixedRoles, met, to, workspace, repository, room, guessed, direct, quotes, roomy,
+    const value = { ...kind === "split" && { kind, parts, ordered, brought: brought && { text: brought.text, quotes: brought.quotes, files: brought.materials?.map(marked) }, away }, aside, assist, from, initial, provider, model, effort, account, text, title, role, companion, others, fixedRoles, met, to, workspace, repository, room, guessed, direct, quotes, roomy,
       // A file that is still being read, or could not be, is not here yet. A window that closes now asks for it again.
       lost: union(lost, reading && [...reading.keys()], unreadable && [...unreadable.keys()]), folder: direct || from || !repository ? folder : undefined };
     if (Object.values(value).some(Boolean)) keep(words + row, value); else put(words + row);
@@ -96,6 +99,10 @@ export function draftKeeper(storage: Pick<Storage, "getItem" | "setItem" | "remo
     for (const { row, draft } of all.values()) if (row.startsWith(form) && draft.brought) {
       const { text, quotes, files } = draft.brought as Brought, here = all.get(row.slice(form.length))?.draft ?? { text: "" };
       draft.brought = { text, quotes: passages(here, quotes), materials: found(here, files).filter(file => typeof file !== "string") };
+    }
+    for (const kept of all.values()) {
+      const { away, ...draft } = kept.draft as Draft & { away?: boolean };
+      if (away) kept.draft = { text: "", aside: [draft] };
     }
     return [...all.values()];
   }

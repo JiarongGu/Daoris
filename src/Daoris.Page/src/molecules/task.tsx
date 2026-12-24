@@ -215,11 +215,11 @@ export function TaskForm({ row, store, slots, lesson }: { row: Row; store: Store
   const edit: Edit = change => actions.edit(form, change);
   const steer = task?.steering.find(s => s.action === name);
   const stale = moved(row, draft);
-  const close = () => {
+  const leave = (then?: (row: string) => void) => {
     const here = panel.current?.closest("article") ?? panel.current?.closest("main, aside");
     // Work is handed on from the box of the page, so closing its form goes back there.
     const button = here?.querySelector<HTMLElement>(lesson ? "summary" : `[data-command="${name}"]`) ?? (name === "split" ? document.querySelector<HTMLElement>("[data-command=handout]") : undefined);
-    actions.edit(form);
+    then?.(id);
     button?.focus();
   };
   useLayoutEffect(() => {
@@ -227,13 +227,14 @@ export function TaskForm({ row, store, slots, lesson }: { row: Row; store: Store
   }, [name]);
   function confirm(action: string) {
     void store.tasks.submit(row, action, reply => {
-      if (!reply.refusal && draft === actions.draft(form)) close();
+      // The person may have put the form away meanwhile and be somewhere else by now.
+      if (!reply.refusal && !actions.draft(form).kind && panel.current?.contains(document.activeElement)) leave();
     });
   }
   return <Box layout="stack" reference={panel} onKeyDown={event => {
-    if (!name || event.key !== "Escape" || composing(event)) return;
+    if (!name || event.key !== "Escape" || event.defaultPrevented || composing(event)) return;
     event.preventDefault();
-    close();
+    leave(store.tasks.putAway);
   }}>
     {name && <Box layout="panel" data={form}>
       <Text tone="strong">{lesson ? ui(draft.withdraw ? "tasks.lesson.withdraw" : "tasks.lesson.replace")
@@ -260,7 +261,7 @@ export function TaskForm({ row, store, slots, lesson }: { row: Row; store: Store
           disabled={stale || actions.busy(id, name) || !!draft.reading || name === "wait" && !draft.tasks?.length || name === "split" && !handable(draft.parts) || name === "retrospective" && (!draft.title?.trim() || !draft.role?.trim())
             || name === "learn" && (!draft.why?.trim() || !draft.withdraw && !draft.text?.trim())}
           onClick={() => confirm(name)}>{ui("tasks.confirm")}</Button>
-        <Button onClick={close}>{pressLabel("cancel")}</Button>
+        <Button onClick={() => leave(store.tasks.drop)}>{pressLabel("cancel")}</Button>
       </Box>
     </Box>}
     <Feedback actions={actions} row={id} names={store.tasks.feedback(id).filter(told)} />

@@ -39,7 +39,7 @@ import { PromptComposer } from "./prompt/index.ts";
 
 想让人马上接着写，就不要返回 Promise，用 `queue` 和 `DeliveryReceipt` 表示进展。附件与引用由应用自己清，`kept` 的附件每轮都带着。
 
-**受控的草稿要同步更新。** `onDraftChange` 里直接 `setState` 即可。等一次网络往返再给回来，光标会跳。
+**受控的草稿要同步更新。** `onDraftChange` 里直接 `setState` 即可。等一次网络往返再给回来，光标会跳。草稿若另有来源会改它（例如发送后清空），用第二个参数里的 `from` 和 `rebaseDraft(from, next, 现在的草稿)`，只把刚写的字并进去。
 
 **停下和发送是两个按钮。** 对方在忙时停下一直在，写了字才多出发送，不会想补一句却按掉正在做的事。
 
@@ -80,7 +80,7 @@ import { PromptComposer } from "./prompt/index.ts";
 | `sliceDraft` `replaceDraft` `tokensIn` `tidyDraft` | 截取与替换 |
 | `mentionsOf(draft)` | 草稿里的标记，可只取一种，例如 `mentionsOf(draft, "person")` |
 
-只显示不编辑用 `<DraftView draft={…} />`；改已经发出的消息用 `<EditComposer draft onSave onCancel />`。
+只显示不编辑用 `<DraftView draft={…} />`；改已经发出的消息用 `<EditComposer draft onSave onCancel />`。给了 `onPutAway`，改过以后按 Esc 走它，写的字由调用方留着。
 
 `editorRef` 拿到 `focus(at?)`、`insert(content)`、`openSource("@")`、`undo()`、`redo()`。
 

@@ -35,6 +35,7 @@ static class Program
         });
         using var quit = new CancellationTokenSource();
         ExceptionDispatchInfo? failure = null;
+        MainForm? window = null;
         builder.Services.AddSingleton<ViewsModule>();
         // Shenora has acquired the profile before starting the host. Never let a
         // service continuation depend on the UI thread that waits for its drain.
@@ -60,6 +61,8 @@ static class Program
             Pipeline = sp.GetRequiredService<WebViewPipeline>(),
             DevUrl = "http://localhost:3920",
             VirtualHost = "daoris.page",
+            // A renderer that is gone is replaced by loading the page again. Written here because `PageLife` ends the app where Shenora does not.
+            ReloadOnRenderProcessFailure = true,
             // Let WebView2 save what the page itself made up: a plain-text result, or a file it read whole. Shenora cancels unhandled downloads.
             OnDownloadStarting = e => e.DownloadOperation.Uri is var address
                 && (address.StartsWith("data:text/plain;charset=utf-8,", StringComparison.OrdinalIgnoreCase)
@@ -78,7 +81,7 @@ static class Program
             SingleInstance = new SingleInstanceHostOptions { Scope = home.Instance },
             MainForm = sp =>
             {
-                var form = sp.GetRequiredService<MainForm>();
+                var form = window = sp.GetRequiredService<MainForm>();
                 created?.Invoke(form);
                 return form;
             },
@@ -87,5 +90,6 @@ static class Program
         using var app = builder.Build();
         app.Run();
         failure?.Throw();
+        if (window is { Lost: true }) throw new WindowLostException();
     }
 }

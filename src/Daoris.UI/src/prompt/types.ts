@@ -33,7 +33,13 @@ export type PromptPart = string | PromptToken;
 export type PromptDraft = readonly PromptPart[];
 
 export type DraftReason = "type" | "paste" | "insert" | "delete" | "undo" | "recall" | "clear" | "voice" | "outside";
-export interface DraftMeta { reason: DraftReason }
+/** 一份内容，和落笔时光标或选区在哪。撤销这样的跳动说不出在哪，就不写。 */
+export interface DraftPoint { draft: PromptDraft; start?: number; end?: number }
+export interface DraftMeta {
+  reason: DraftReason;
+  /** 这一笔是在哪一份上改的。应用手里的内容要是已经不同，用 rebaseDraft 只搬这一笔。 */
+  from?: DraftPoint;
+}
 
 /* ---------------------------------------------------------------- 上下文 */
 

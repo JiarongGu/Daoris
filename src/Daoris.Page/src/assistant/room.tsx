@@ -40,7 +40,7 @@ import { companionLabel } from "../core/settings.ts";
 import type { Store } from "../core/store.ts";
 import { taskLabel } from "../core/tasks.ts";
 import { bearerOf, team, turnOf, waiting as waitingIn } from "../core/team.ts";
-import { cast, instant, label, lang, listed, pressLabel, say, ui } from "../core/translate.ts";
+import { cast, instant, label, lang, listed, pressLabel, say, toldOf, ui } from "../core/translate.ts";
 import { part } from "../core/view.ts";
 import { ActDetail } from "./act.tsx";
 import { Box } from "./box.tsx";
@@ -53,7 +53,7 @@ import { lineAt, madeAt, settled, told, undelivered, type Lines } from "./lines.
 import { runOf } from "./list.ts";
 import { awayOf } from "./relay.ts";
 import { partner, seated } from "../molecules/people.ts";
-import { edit, offersOf, press, talkOf, toldOf } from "../core/pressing.ts";
+import { edit, offersOf, press, talkOf } from "../core/pressing.ts";
 import { chapterOf, chapters, storyOf, type Chapter } from "./story.ts";
 import { RoomPath } from "./where.tsx";
 import { besideOf, inlineFilesOf, load, resultsOf, textOf, worksOf, type Works } from "./works.ts";

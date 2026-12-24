@@ -1,6 +1,0 @@
-.switch { flex: none; display: inline-flex; align-items: center; width: calc(2 * var(--size-icon) + var(--space-1)); height: calc(var(--size-icon) + var(--space-1)); padding: var(--space-0); border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: var(--sunken); touch-action: manipulation; transition: background var(--duration-quick); }
-.switch > span { width: var(--space-3); height: var(--space-3); border-radius: var(--radius-pill); background: var(--ink-faint); transition: transform var(--duration-quick); }
-.switch:hover { border-color: var(--accent); }
-.switch[aria-checked="true"] { background: var(--accent); border-color: var(--accent); }
-.switch[aria-checked="true"] > span { background: var(--on-accent); transform: translateX(calc(var(--size-icon) + var(--space-0))); }
-.switch:disabled { border-color: var(--line); opacity: 0.55; cursor: default; }

@@ -1,6 +1,7 @@
 /* 把行为交给调用处自己的元素：触发菜单的、挂着提示的，始终是调用处写的那个按钮。 */
 import { cloneElement, type CSSProperties, type ReactElement, type Ref } from "react";
-import { cx, useMergedRef } from "./utils.ts";
+import { cx } from "./utils.ts";
+import { useMergedRef } from "./hooks.ts";
 
 type Props = Record<string, unknown>;
 type Handler = (...args: unknown[]) => void;

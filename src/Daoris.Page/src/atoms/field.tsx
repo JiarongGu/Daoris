@@ -1,8 +1,10 @@
 import { useId, useRef, type ReactNode, type Ref } from "react";
 import { composing } from "../core/keys.ts";
-import { opened } from "./floating.tsx";
 import { Icon } from "./icon.tsx";
 import "./field.css";
+
+/// Its list while the platform has it open. `:is` keeps an engine that does not know `:open` from refusing the whole selector.
+const opened = ":is(select:open)";
 
 type Props = { label: string; value?: string; edit: (text: string) => void; submit?: () => void; multiline?: boolean };
 /// `help` says what a field is for before anything is typed. `problem` says what is wrong with what was, and takes its place.

@@ -89,6 +89,8 @@ export type Draft = {
   assist?: { session: string; wish: string; taken?: string; asked?: { version: number; text: string } };
   /** What a folder chosen for a new plugin holds. */
   packages?: PluginPackage[];
+  /** What the person wrote here and put away, the last at the end: a form waits here until its act is asked for again. */
+  aside?: Draft[];
 };
 
 /// The words as they are sent: each passage they answer quoted above them.
@@ -121,8 +123,9 @@ export const gist = ({ text, quotes, materials }: Draft) => text.trim() || quote
 
 // What there is of the person's own in a draft: in a form that hands work on, what the first of its parts says. An editor that opened on words that were already
 // somewhere holds nothing until they are changed.
-const begun = (draft: Draft) => draft.kind === "split" ? draft.parts?.map(({ title, brief }) => title.trim() || brief.trim()).find(Boolean)
-  : written(draft) && (draft.text !== draft.initial || draft.materials?.length || draft.quotes?.length) ? gist(draft) : undefined;
+export const begun = (draft: Draft) => draft.kind === "split" ? draft.parts?.map(({ title, brief }) => title.trim() || brief.trim()).find(Boolean)
+  : written(draft) && (draft.text !== draft.initial || draft.materials?.length || draft.quotes?.length) ? gist(draft)
+  : draft.kind && (draft.why?.trim() || draft.title?.trim()) || undefined;
 
 /// What sending takes out of a draft. Where it goes and who does it stay for the next one.
 export const emptied: Draft = { text: "", quotes: undefined, materials: undefined, unreadable: undefined, lost: undefined, roomy: undefined };
@@ -283,9 +286,9 @@ export class Actions {
       return value;
     });
   }
-  /// The editors open on words that were already somewhere, by the start of their names.
+  /// The editors on words that were already somewhere, open or put away, by the start of their names.
   opened(prefix: string) {
-    return this.note("opened/" + prefix, () => [...this.drafts].flatMap(([row, { initial }]) => initial !== undefined && row.startsWith(prefix) ? [row] : []));
+    return this.note("opened/" + prefix, () => [...this.drafts].flatMap(([row, { initial, aside }]) => (initial !== undefined || aside) && row.startsWith(prefix) ? [row] : []));
   }
   edit(row: string, patch?: Partial<Draft>, clear?: string) {
     if (clear) this.replace(this.operation(row, clear));
@@ -297,11 +300,21 @@ export class Actions {
     if (patch && Object.keys(patch).some(key => !content.has(key))) this.replace(this.operation(row, "preview"));
     this.paint();
   }
+  /// What stands in an editor from now on, in the place of everything that did.
+  hold(row: string, draft?: Draft) {
+    this.put(row, draft);
+    this.paint();
+  }
+  /// Clears an editor and keeps what was in it, for when it is opened again.
+  putAway(row: string) {
+    const { aside = [], ...now } = this.draft(row);
+    this.hold(row, { text: "", aside: [...aside, now] });
+  }
   /// The first words of what the person wrote here and has not sent, for a list that leads back to it.
   unsent(row: string) {
     return this.note("unsent/" + row, () => {
-      const returned = [...this.operations.values()].filter(op => op.displaced && op.box === row).map(op => op.draft);
-      return [this.drafts.get(row), ...returned].map(draft => draft && begun(draft)).find(Boolean);
+      const returned = [...this.operations.values()].filter(op => op.displaced && op.box === row).map(op => op.draft), now = this.drafts.get(row);
+      return [now, ...now?.aside?.toReversed() ?? [], ...returned].map(draft => draft && begun(draft)).find(Boolean);
     });
   }
   /// Every editor with words of the person's own that have not gone out, by its name.

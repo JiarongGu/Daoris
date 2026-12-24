@@ -25,7 +25,7 @@ import { countedBy, covers, detailOf, windowLines } from "../molecules/filling.t
 import { LessonEntry } from "../molecules/lesson.tsx";
 import { Files } from "../molecules/materials.tsx";
 import { Receipt } from "../molecules/permissions.tsx";
-import { command, Feedback } from "../molecules/press.tsx";
+import { Feedback } from "../molecules/press.tsx";
 import { openChoosing } from "../core/choosing.ts";
 import { Segments } from "../molecules/tabs.tsx";
 import "./context.css";
@@ -84,7 +84,7 @@ function Fullness({ session, store, reply }: Props & { reply: ContextReply }) {
     {windowLines(filling).map(line => <Text key={line.id} tone="caption">{line.label} · {line.value}</Text>)}
     <Box as="span" role="status">{made && <Text tone={made.stage === "failed" ? "warning" : "soft"}>{[say(made.state), wentOf(made), made.failed].filter(Boolean).join(" · ")}</Text>}</Box>
     {controls(session, status?.asks).header.includes("compact") && <Box layout="toolbar">
-      {command(store.actions, session.id, session.version, "compact").button}<Text tone="caption">{ui("context.compact.keeps")}</Text>
+      <Button command="compact" busy={store.actions.busy(session.id, "compact")} onClick={() => void store.actions.run(session.id, session.version, "compact")}>{pressLabel("compact")}</Button><Text tone="caption">{ui("context.compact.keeps")}</Text>
     </Box>}
     <Feedback actions={store.actions} row={session.id} names={["compact"]} />
   </Box>;

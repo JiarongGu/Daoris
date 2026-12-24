@@ -3,7 +3,7 @@
 export * from "./types.ts";
 export { PromptProvider, en as promptWordsEn, usePromptWords, zh as promptWordsZh, type PromptProviderProps, type PromptWordChanges, type PromptWords } from "./words.tsx";
 
-export { draftLength, draftOf, draftText, emptyDraft, isBlank, isToken, parseDraft, replaceDraft, sameDraft, sliceDraft, tidyDraft, tokensIn, trimDraft } from "./core/draft.ts";
+export { draftLength, draftOf, draftText, emptyDraft, isBlank, isToken, parseDraft, rebaseDraft, replaceDraft, sameDraft, sliceDraft, tidyDraft, tokensIn, trimDraft } from "./core/draft.ts";
 export { findTrigger, type TriggerMatch, type TriggerRule } from "./core/trigger.ts";
 export { OptionList, type OptionItem, type OptionListProps } from "./core/options.tsx";
 

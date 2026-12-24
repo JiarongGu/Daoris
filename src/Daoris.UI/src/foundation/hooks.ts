@@ -1,6 +1,11 @@
-import { createContext, useCallback, useContext, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type RefObject } from "react";
+import { createContext, useCallback, useContext, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type Ref, type RefCallback, type RefObject } from "react";
 import { stride } from "./focus.ts";
-import { isComposing, writeClipboard } from "./utils.ts";
+import { isComposing, mergeRefs, writeClipboard } from "./utils.ts";
+
+/** 同 mergeRefs，引用没换时函数也不换，元素不会每次渲染都卸下再装上。refs 的个数要固定。 */
+export function useMergedRef<T>(...refs: (Ref<T> | undefined)[]): RefCallback<T> {
+  return useCallback(mergeRefs(...refs), refs);
+}
 
 /** 总能读到最近一次渲染里的值，给只挂一次的监听、定时器用。读 .current，不必写进依赖。 */
 export function useLatestRef<T>(value: T): RefObject<T> {

@@ -6,11 +6,11 @@ import { recalled, type Result, type Visit } from "../core/navigation.ts";
 import { closeRoom, enter, openRoom, siteAt } from "../core/opening.ts";
 import { useRecall } from "../core/recall.ts";
 import type { Store } from "../core/store.ts";
-import { pressLabel, say, ui } from "../core/translate.ts";
+import { pressLabel, say, toldOf, ui } from "../core/translate.ts";
 import { part } from "../core/view.ts";
 import { keyOf } from "../core/where.ts";
 import { arrange, currentOf, groupedBy, groupingOf, listOf, offered } from "./list.ts";
-import { edit, press, toldOf } from "../core/pressing.ts";
+import { edit, press } from "../core/pressing.ts";
 
 /// How a text begins, as plain words, for a list with one line for it.
 export { previewText as gist } from "@daoris/ui/documents";

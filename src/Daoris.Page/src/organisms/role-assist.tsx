@@ -9,8 +9,9 @@ import {
 import { heldBy } from "../core/settings.ts";
 import type { Store } from "../core/store.ts";
 import { cast, label, say, ui } from "../core/translate.ts";
+import { OperationFeedback } from "../molecules/press.tsx";
 import { Casting, castProblem, Maker, useCasting } from "./setting/casting.tsx";
-import { Editor, Told, Unsaved } from "./setting/parts.tsx";
+import { Editor, Unsaved } from "./setting/parts.tsx";
 
 type Part = { store: Store; view: SettingsView };
 
@@ -40,7 +41,7 @@ function Wish({ store, view }: Part) {
         : <Button size="sm" variant="ghost" onClick={() => void store.editor.visit("accounts")}>{ui("settings.openAccounts")}</Button>}
       <Button variant="solid" icon="sparkle" busy={busy} disabledReason={blocked} onClick={send}>{ui("assist.role.go")}</Button>
     </Row>
-    {begun?.reply?.refusal && <Told actions={actions} operation={begun} />}
+    {begun?.reply?.refusal && <OperationFeedback actions={actions} operation={begun} />}
   </Stack>;
 }
 
@@ -112,7 +113,7 @@ function Drafting({ store, view }: Part) {
         value={draft.text} onValueChange={text => actions.edit(desk, { text })} />
       <Row justify="end"><Button size="sm" disabled={!draft.text.trim()} onClick={send}>{ui(words ? "assist.role.answer" : "assist.role.send")}</Button></Row>
     </Stack>}
-    {sending?.reply?.refusal && <Told actions={actions} operation={sending} />}
+    {sending?.reply?.refusal && <OperationFeedback actions={actions} operation={sending} />}
   </Stack>;
 }
 

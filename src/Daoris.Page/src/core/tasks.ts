@@ -1,5 +1,5 @@
 import type { BoardPage, Row } from "../gen/views.ts";
-import { cited, definite, union, worded, written, type Actions, type Draft, type Operation, type Part } from "./press.ts";
+import { begun, cited, definite, union, worded, written, type Actions, type Draft, type Operation, type Part } from "./press.ts";
 import { handed } from "./materials.ts";
 import type { Rows } from "./store.ts";
 import { pressLabel, ui } from "./translate.ts";
@@ -34,13 +34,48 @@ export function taskActions(actions: Actions, records: Map<string, BoardPage>, b
     return actions.run(id, task!.revision, "redirect", steering("redirect", actions.draft(id)), undefined, "independent", { related: control, own: true });
   }
 
-  /// Sends what the form of an act holds. What the form was begun with leaves the box it came from once it has gone out. A file no part took stays there.
+  /// Sends what the form of an act holds. Once it has gone out the form is closed, wherever it stands by then, unless the person has written on in it. What it was
+  /// begun with leaves the box it came from. A file no part took stays there.
   function submit({ id, version, task }: Row, action: string, settled?: Operation["settled"]) {
-    const draft = actions.draft(formOf(id));
+    const form = formOf(id), { aside: _, ...draft } = actions.draft(form);
     return run(id, draft.tree ?? version, action, steering(action, draft, task?.repository), (reply, navigating) => {
-      if (!reply.refusal && draft.brought) actions.taken(id, { ...draft.brought, materials: along({ ...draft, materials: draft.brought.materials }) });
+      if (!reply.refusal) {
+        if (draft.brought) actions.taken(id, { ...draft.brought, materials: along({ ...draft, materials: draft.brought.materials }) });
+        const { aside = [], ...open } = actions.draft(form);
+        lay(form, asWritten(open, draft) ? undefined : open, aside.filter(one => !asWritten(one, draft)));
+      }
       settled?.(reply, navigating);
     });
+  }
+
+  const lay = (form: string, open?: Draft, aside: Draft[] = []) => actions.hold(form, open || aside.length ? { ...open ?? { text: "" }, aside: aside.length ? aside : undefined } : undefined);
+
+  /// Opens the form of one act, as the person left it where they had begun it. What they wrote for another act waits for that one. Gives back what was there.
+  function show(row: string, act: Draft) {
+    const form = formOf(row), { aside = [], ...open } = actions.draft(form), all = open.kind ? [...aside, open] : aside;
+    const kept = all.find(one => one.kind === act.kind && one.replaces === act.replaces && !one.withdraw === !act.withdraw);
+    lay(form, kept ?? act, all.filter(one => one !== kept && !plain.has(one.kind!)));
+    return kept;
+  }
+
+  /// Puts the open form away with what was written in it. Its act opens it again. One that asked for no more than a yes has been told no.
+  function putAway(row: string) {
+    if (plain.has(actions.draft(formOf(row)).kind!)) drop(row); else actions.putAway(formOf(row));
+  }
+
+  /// Lets go of the open form and of what was written in it.
+  function drop(row: string) {
+    lay(formOf(row), undefined, actions.draft(formOf(row)).aside);
+  }
+
+  /// Opens again what the person wrote here and put away, the last of it first. A change to a task that its own box takes by now goes on there.
+  function reopen(row: Row) {
+    const form = formOf(row.id), { aside = [], ...open } = actions.draft(form), last = aside.findLast(begun);
+    if (!last?.kind) return;
+    if (last.kind === "redirect" && changes(row)) {
+      lay(form, open.kind ? open : undefined, aside.filter(one => one !== last));
+      actions.restore(row.id, last);
+    } else if (last.replaces || !begin(row, last.kind)) show(row.id, last);
   }
 
   /// Hands on what is already in the box of the task or the conversation, so it is not written twice. It stays in the box until it has gone out. What answers a
@@ -59,19 +94,14 @@ export function taskActions(actions: Actions, records: Map<string, BoardPage>, b
   function begin(row: Row, action: string) {
     const { id, acts, task } = row;
     if (!(task ? action !== "claim" : action === "split") || !acts.includes(action)) return false;
-    const form = formOf(id), draft = actions.draft(form);
+    const form = formOf(id);
     const offer = task?.steering.find(s => s.action === action);
     // An act that ends or steers the task is confirmed for the task the person saw.
     const tree = offer || ["accept", "land", "abandon"].includes(action) ? task?.revision : undefined;
-    // Pressing the act of a form that is open already keeps what was filled in.
-    if (draft.kind === action && !draft.replaces) {
-      actions.edit(form, { tree, subtree: offer && (!offer.single || draft.subtree) });
-      actions.forget(id, action);
-      return bring(row);
-    }
-    actions.edit(form);
-    actions.edit(form, { kind: action, tree, subtree: offer && !offer.single,
-      parts: action === "split" ? [blank(row)] : undefined, tasks: action === "wait" ? [] : undefined, audience: "project" });
+    // Pressing the act of a form that is open or was put away keeps what was filled in.
+    const kept = show(id, { text: "", kind: action, parts: action === "split" ? [blank(row)] : undefined, tasks: action === "wait" ? [] : undefined, audience: "project" });
+    actions.edit(form, { tree, subtree: offer && (!offer.single || !!kept?.subtree) });
+    if (kept) actions.forget(id, action);
     return bring(row);
   }
 
@@ -100,7 +130,7 @@ export function taskActions(actions: Actions, records: Map<string, BoardPage>, b
     }, "independent");
   }
 
-  return { open, run, change, begin, submit, requirements, readRecord, history: (row: string) => actions.note("record/" + row, () => records.get(row)),
+  return { open, run, change, begin, show, putAway, drop, reopen, submit, requirements, readRecord, history: (row: string) => actions.note("record/" + row, () => records.get(row)),
     feedback: (row: string) => actions.forRow(row).filter(control).map(op => op.request.verb) };
 }
 
@@ -118,6 +148,12 @@ export function taskControls(row: Row) {
 
 /// A conversation also has Stop. Name the task so the two read as different acts.
 export const taskLabel = (name: string) => name === "stop" ? ui("tasks.stop") : pressLabel(name);
+
+/// The acts that need no more than a yes. The others ask for something in a form of their own.
+export const plain: ReadonlySet<string> = new Set(["accept", "land", "pause", "resume", "stop", "abandon"]);
+
+// Whether a form still says what was sent from it. Which state of the task it stands for, and how far it reaches, is taken anew each time it is opened.
+const asWritten = (now: Draft, sent: Draft) => (Object.keys({ ...now, ...sent }) as (keyof Draft)[]).every(key => key === "tree" || key === "subtree" || now[key] === sent[key]);
 
 /// The form of one act keeps its own draft, so opening it never touches the words waiting in the box of its page.
 export const formOf = (id: string) => "act/" + id;

@@ -11,12 +11,12 @@ import { useLatest } from "../../foundation/hooks.ts";
 import type { IconName } from "../../foundation/icon.tsx";
 import { cx, isApple, isComposing } from "../../foundation/utils.ts";
 import { atEdge, isPlain, paint, positionOf, rangeOf, read, readSelection, showCaret, tokenHosts, writeSelection, type Range2, type TokenHost } from "../core/dom.ts";
-import { MARK, draftLength, draftOf, draftText, emptyDraft, flatText, isBlank, isToken, parseDraft, replaceDraft, sameDraft, sliceDraft, stepLength, tokensIn } from "../core/draft.ts";
+import { MARK, draftLength, draftOf, draftText, emptyDraft, flatText, isBlank, isToken, movePosition, parseDraft, rebaseDraft, replaceDraft, sameDraft, sliceDraft, stepLength, tokensIn } from "../core/draft.ts";
 import { Layer } from "../core/layer.tsx";
 import { useOptionCursor } from "../core/options.tsx";
 import { findTrigger } from "../core/trigger.ts";
 import { UndoStack } from "../core/undo.ts";
-import type { DraftMeta, DraftReason, PromptDraft, PromptRecord, PromptSource, PromptToken } from "../types.ts";
+import type { DraftMeta, DraftPoint, DraftReason, PromptDraft, PromptRecord, PromptSource, PromptToken } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
 import { SuggestPanel } from "./SuggestPanel.tsx";
 import { TokenChip } from "./TokenChip.tsx";
@@ -116,18 +116,19 @@ export function PromptEditor({
     const next = tokenHosts(node);
     setHosts(old => same(old, next) ? old : next);
   };
-  const say = (next: PromptDraft, reason: DraftReason) => { setOwn(next); redraw(); report(next, { reason }); };
+  const say = (next: PromptDraft, reason: DraftReason, from: DraftPoint) => { setOwn(next); redraw(); report(next, { reason, from }); };
 
   /** 由这里算出来的改动。 */
   const commit = (next: PromptDraft, start: number, reason: DraftReason, join = "", end = start) => {
     const node = root.current;
     if (!node) return;
-    undo.current!.record({ draft: now.current, ...at.current }, join);
+    const from = { draft: now.current, ...at.current };
+    undo.current!.record(from, join);
     now.current = next;
     paint(node, next);
     if (document.activeElement === node) { writeSelection(node, start, end); showCaret(node); }
     settle({ start, end });
-    say(next, reason);
+    say(next, reason, from);
   };
   const splice = (from: number, to: number, content: string | PromptDraft, reason: DraftReason, join = "") => {
     const piece = draftOf(content);
@@ -148,23 +149,37 @@ export function PromptEditor({
       if (readOnly) { settle(range); return; }
     }
     if (sameDraft(next, now.current)) { settle(range); return; }
-    const typed = flatText(next)[range.start - 1] ?? "";
-    undo.current!.record({ draft: now.current, ...at.current }, /\s/.test(typed) ? "" : "type");
+    const typed = flatText(next)[range.start - 1] ?? "", from = { draft: now.current, ...at.current };
+    undo.current!.record(from, /\s/.test(typed) ? "" : "type");
     now.current = next;
     settle(range);
-    say(next, "type");
+    say(next, "type", from);
+  };
+
+  /** 组词结束。组词时外面换过内容（上一句发出去了），页面上还是旧的：以外面的为准，只放进这次组出来的字。 */
+  const composed = () => {
+    const node = root.current, from = { draft: now.current, ...at.current };
+    composing.current = false;
+    setBusyTyping(false);
+    if (!node || readOnly || sameDraft(value, from.draft)) { absorb(); return; }
+    const next = read(node), caret = readSelection(node)?.start ?? draftLength(next);
+    undo.current!.record(from);
+    now.current = value;
+    at.current = { start: draftLength(value), end: draftLength(value) };
+    const joined = rebaseDraft(from, next, value);
+    commit(joined, movePosition(next, joined, caret), "type");
   };
 
   const step = (direction: "back" | "forward") => {
     const node = root.current;
     if (!node || readOnly) return;
-    const next = undo.current![direction]({ draft: now.current, ...at.current });
+    const from = now.current, next = undo.current![direction]({ draft: from, ...at.current });
     if (!next) return;
     now.current = next.draft;
     paint(node, next.draft);
     if (document.activeElement === node) { writeSelection(node, next.start, next.end); showCaret(node); }
     settle({ start: next.start, end: next.end });
-    say(next.draft, "undo");
+    say(next.draft, "undo", { draft: from });
   };
 
   // 外面给了不一样的内容：清空、填入历史、换了一个对话。
@@ -174,9 +189,10 @@ export function PromptEditor({
     const first = node.childNodes.length === 0;
     if (!first && (value === now.current || sameDraft(value, now.current))) return;
     if (!first) undo.current!.record({ draft: now.current, ...at.current });
+    // 光标跟着自己写的字走：上一句离开了，正写着的下一句还在光标下面。
+    const end = first ? draftLength(value) : movePosition(now.current, value, at.current.end);
     now.current = value;
     paint(node, value);
-    const end = draftLength(value);
     if (document.activeElement === node) { writeSelection(node, end); showCaret(node); }
     settle({ start: end, end });
   });
@@ -281,7 +297,8 @@ export function PromptEditor({
     const node = root.current;
     if (!node || event.isComposing || kind === "insertCompositionText" || kind === "deleteCompositionText") return;
     if (readOnly) { event.preventDefault(); return; }
-    const range = readSelection(node) ?? at.current;
+    // 选区变了的消息会晚到，落笔前先对准。
+    const range = at.current = readSelection(node) ?? at.current;
     if (kind === "historyUndo" || kind === "historyRedo") { event.preventDefault(); step(kind === "historyUndo" ? "back" : "forward"); return; }
     if (kind === "insertParagraph" || kind === "insertLineBreak") { event.preventDefault(); splice(range.start, range.end, "\n", "type"); return; }
     if (kind.startsWith("format") || kind === "insertFromPaste" || kind === "insertFromDrop" || kind === "deleteByDrag" || kind === "deleteByCut") { event.preventDefault(); return; }
@@ -423,8 +440,8 @@ export function PromptEditor({
         className={cx("du-prompt-editor", className)} style={{ "--_min": minLines, "--_max": maxLines } as CSSProperties}
         onKeyDown={keys}
         onInput={() => { if (!composing.current) absorb(); }}
-        onCompositionStart={() => { composing.current = true; setBusyTyping(true); }}
-        onCompositionEnd={() => { composing.current = false; setBusyTyping(false); absorb(); }}
+        onCompositionStart={() => { composing.current = true; at.current = (root.current && readSelection(root.current)) ?? at.current; setBusyTyping(true); }}
+        onCompositionEnd={composed}
         onFocus={() => { setFocused(true); onFocusChange?.(true); }}
         onBlur={() => { setFocused(false); undo.current!.seal(); onFocusChange?.(false); }}
         onCopy={copy} onCut={copy} onPaste={paste}

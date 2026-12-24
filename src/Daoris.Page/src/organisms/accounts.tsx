@@ -11,7 +11,8 @@ import type { Store } from "../core/store.ts";
 import { pressLabel, say, ui } from "../core/translate.ts";
 import { Age, Time } from "../atoms/time.tsx";
 import { Allowances, siteName, standingOf } from "../molecules/account.tsx";
-import { Editor, Heard, Nothing, PageOwn, Saved, Unsaved, Waiting } from "./setting/parts.tsx";
+import { Feedback } from "../molecules/press.tsx";
+import { Editor, Nothing, PageOwn, Saved, Unsaved, Waiting } from "./setting/parts.tsx";
 import { SignIn } from "./setting/sign-in.tsx";
 import { Fields } from "./setting/values.tsx";
 import { Maker } from "./setting/casting.tsx";
@@ -201,7 +202,7 @@ export function Accounts({ store, view, query }: { store: Store; view: SettingsV
     return items;
   });
   return <>
-    <Heard actions={actions} row="accounts" names={["inspect", "login", "return", "cancel", "refresh"]} />
+    <Feedback actions={actions} row="accounts" names={["inspect", "login", "return", "cancel", "refresh"]} />
     {!row && <Waiting />}
     <Row wrap justify="between">
       <Row wrap gap={1} role="group" aria-label={ui("accounts.providers")}>

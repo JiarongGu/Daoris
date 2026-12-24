@@ -11,7 +11,7 @@ import { Icon } from "../../foundation/icon.tsx";
 import { chain, cx, isApple, mergeRefs } from "../../foundation/utils.ts";
 import { draftLength, draftOf, draftText, emptyDraft, isBlank, isToken, sliceDraft, trimDraft } from "../core/draft.ts";
 import { PromptEditor, type PromptEditorHandle, type PromptEditorProps } from "../editor/PromptEditor.tsx";
-import type { ComposerActivity, DraftMeta, DraftReason, Handled, PromptAttachment, PromptDraft, PromptMode, PromptQuote, PromptSubmission, SendHow } from "../types.ts";
+import type { ComposerActivity, DraftMeta, DraftPoint, DraftReason, Handled, PromptAttachment, PromptDraft, PromptMode, PromptQuote, PromptSubmission, SendHow } from "../types.ts";
 import { usePromptWords } from "../words.tsx";
 import { ComposerContext, useComposer, type ComposerValue, type ComposerVariant, type FilesVia, type SendKey } from "./context.ts";
 import "../styles/composer.css";
@@ -85,7 +85,7 @@ export function Composer({
   const reportMode = useLatest(onModeChange);
   const setMode = useCallback((id: string | null) => { setOwnMode(id); reportMode(id); }, [reportMode]);
   const report = useLatest(onDraftChange);
-  const setDraft = useLatest((input: string | PromptDraft, reason: DraftReason = "outside") => {
+  const setDraft = useLatest((input: string | PromptDraft, reason: DraftReason = "outside", from?: DraftPoint) => {
     let next = draftOf(input);
     setProblem("");
     setStuck(false);
@@ -96,7 +96,7 @@ export function Composer({
       if (found) { setMode(found.id); next = sliceDraft(next, 1); }
     }
     setOwn(next);
-    report(next, { reason });
+    report(next, { reason, ...(from ? { from } : {}) });
   });
 
   const length = draftLength(draft);
@@ -210,7 +210,7 @@ export function ComposerEditor({ onLongText, longText, onKeyDown, placeholder, c
   const running = activity === "running" || activity === "stopping";
   const over = composer.limit !== undefined && composer.length > composer.limit;
   return (
-    <PromptEditor {...rest} ref={refs} value={composer.draft} onValueChange={(draft, meta) => composer.setDraft(draft, meta.reason)}
+    <PromptEditor {...rest} ref={refs} value={composer.draft} onValueChange={(draft, meta) => composer.setDraft(draft, meta.reason, meta.from)}
       disabled={composer.disabled} readOnly={composer.sending} invalid={over} panelAnchor={composer.box} panelSide={rest.panelSide ?? (variant === "hero" ? "bottom" : "top")}
       placeholder={mode?.placeholder ?? placeholder ?? words.editor.placeholder} code={mode?.code ?? code ?? false} sources={mode ? nothing : rest.sources ?? nothing}
       minLines={minLines ?? (variant === "hero" ? 2 : 1)} maxLines={maxLines ?? (variant === "compact" ? 5 : 10)} enterHint={sendKey === "enter" && !touch ? "send" : "enter"}

@@ -25,7 +25,7 @@ one quiet place for many makers' work, where what needs the person is the only t
 |Taking words along|`Copy`, `Download`|`atoms/button.tsx`|
 |Typing|`Field` (`multiline`, `search`, `code`, `help`, `problem`)|`atoms/field.tsx`|
 |One of a few known values|`Segments` when they fit side by side, `Choice` when they do not, `Check` for on or off|`molecules/tabs.tsx`, `atoms/field.tsx`|
-|Acts or fields that open beside a control|`Popup` with `MenuGroup` and `MenuItem`, or `role="dialog"` with fields|`atoms/floating.tsx`|
+|Acts or fields that open beside a control|`Menu` and `MenuItem` for actions, a dialog for fields|[Overlay behaviour](214-one-way-to-float.md)|
 |A row that leads somewhere|`Item`; `Entry` for a task or a conversation|`molecules/item.tsx`, `molecules/entry.tsx`|
 |A titled part of a page|`Section`|`molecules/section.tsx`|
 |More of the same thing, in place|`Fold`; in settings the library's `SettingsEntry`|`molecules/facts.tsx`|
@@ -38,9 +38,8 @@ one quiet place for many makers' work, where what needs the person is the only t
 - **A select stays the platform's.** Where the engine lets a page draw the list (`appearance: base-select`) the kit draws it in its
   own hand; elsewhere the platform's list appears. A list built by hand was rejected: it would have to rebuild typing to
   find, the reader's words and the arrows, and be wrong somewhere.
-- **One floating layer.** `Popup` places, focuses, closes and gives the focus back for every menu and small form. Escape goes to
-  it before a pane or a drawer. The place is worked out by one function without a page (`core/placing.ts`), so it is tested
-  without a browser. It follows scroll, resize and its own content's size by their events; nothing polls.
+- **One floating layer.** The [library](214-one-way-to-float.md) places, focuses and dismisses overlays. Escape goes to the
+  topmost layer first. Placement lives in `foundation/place.ts`. Changes to scroll, size or content are followed by events.
 - **Busy is not disabled.** A disabled button drops the keyboard's place. A press on its way refuses a second one and keeps the
   focus; `disabled` is for what cannot be pressed at all, and its `title` says why.
 - **The accent left the lists.** The current row was a blue field. With many makers' work in one list it outshouted the mark that

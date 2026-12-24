@@ -33,11 +33,8 @@ export function LessonEntry({ lesson, row, store, link }: Props & { lesson: Boar
   const source = chatOf(rows, lesson.source), others = [...new Set(quotes.filter(({ companion, author }) => author === "person" || !companion || companion !== lesson.companion).map(quote => whoSaid(quote, settings)))];
   const open = draft.kind === "learn" && draft.replaces === lesson.id;
   const name = (id: string) => rows.get(id)?.who ?? ui("views.entry.session", { name: id.slice(8) });
-  const start = (withdraw: boolean) => {
-    store.actions.edit(form);
-    store.actions.edit(form, { kind: "learn", text: withdraw ? "" : lesson.text, replaces: lesson.id, withdraw,
-      audience: lesson.companion ? "companion" : lesson.role ? "role" : "project" });
-  };
+  const start = (withdraw: boolean) => store.tasks.show(row.id, { kind: "learn", text: withdraw ? "" : lesson.text, initial: withdraw ? undefined : lesson.text, replaces: lesson.id, withdraw,
+    audience: lesson.companion ? "companion" : lesson.role ? "role" : "project" });
   return <Box as="article" layout="stack" edge="top" padding="small" data={"lesson/" + lesson.id}>
     {lesson.text ? <Excerpt text={lesson.text} tone={live ? undefined : "soft"} /> : <Text tone="soft">{say(lesson.state)}</Text>}
     <Text tone="caption">{!live && lesson.text && <>{say(lesson.state)} · </>}{say(lesson.author)} · {say(lesson.audience)}{others.length > 0 && <> · {ui("lesson.after", { who: listed(others) })}</>}</Text>

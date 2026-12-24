@@ -49,12 +49,12 @@ export function queueActions(actions: Actions) {
 export function useRevising({ actions, queue }: Store, session: string, waiting: readonly PendingInput[] = []) {
   const [moved, tell] = useState<string>(), forms = formOf(session, "");
   const open = actions.opened(forms).map(form => Number(form.slice(forms.length)));
-  const items = waiting.filter(item => open.includes(item.number) && may(item, "revise"));
+  const still = waiting.filter(item => open.includes(item.number) && may(item, "revise"));
   // A change still on its way decides first whether the agent has these words already.
-  const gone = open.filter(number => !items.some(item => item.number === number) && !queue.busy(session, number));
+  const gone = open.filter(number => !still.some(item => item.number === number) && !queue.busy(session, number));
   useEffect(() => {
     for (const number of gone) {
-      const form = formOf(session, number), { text, initial } = actions.draft(form), last = queue.last(session, number);
+      const form = formOf(session, number), { aside: [away] = [], ...now } = actions.draft(form), { text, initial } = away ?? now, last = queue.last(session, number);
       const arrived = !!last?.reply && !last.reply.refusal && (last.request.payload as { text?: string }).text === text;
       actions.edit(form);
       if (!text.trim() || text === initial || arrived) continue;
@@ -63,11 +63,13 @@ export function useRevising({ actions, queue }: Store, session: string, waiting:
     }
   }, [session, gone.join()]);
   return {
-    items, moved: moved === session, read: () => tell(undefined),
+    // Those the person put away wait in the queue as they were sent, until they are opened again.
+    items: still.filter(({ number }) => actions.draft(formOf(session, number)).initial !== undefined), moved: moved === session, read: () => tell(undefined),
     begin({ number, text }: PendingInput) {
-      const form = formOf(session, number);
-      if (actions.draft(form).initial === undefined) actions.edit(form, { text, initial: text });
+      const form = formOf(session, number), { initial, aside: [away] = [] } = actions.draft(form);
+      if (initial === undefined) actions.hold(form, away ?? { text, initial: text });
     },
+    putAway: ({ number }: PendingInput) => actions.putAway(formOf(session, number)),
     end: ({ number }: PendingInput) => actions.edit(formOf(session, number)),
   };
 }

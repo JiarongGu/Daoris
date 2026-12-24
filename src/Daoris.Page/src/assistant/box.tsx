@@ -16,12 +16,12 @@ import { askRow, canRetry, controls, definite, gist, placeOf, written, type Acti
 import { formOf, may, useRevising } from "../core/queue.ts";
 import { audienceOf, callsOf, interrupt, open as openTo, several } from "../core/circle.ts";
 import { matesAt } from "../core/regulars.ts";
-import { answer, handOut, held, talkOf, toldOf } from "../core/pressing.ts";
+import { answer, handOut, held, talkOf } from "../core/pressing.ts";
 import { effortOf, seatRow, tuned } from "../core/running.ts";
 import type { Store } from "../core/store.ts";
-import { family } from "../core/tasks.ts";
+import { family, taskLabel } from "../core/tasks.ts";
 import { successor, waiting } from "../core/team.ts";
-import { cast, instant, label, pressLabel, say, ui } from "../core/translate.ts";
+import { cast, instant, label, pressLabel, say, toldOf, ui } from "../core/translate.ts";
 import { useTyping } from "../core/typing.ts";
 import { unsentIn } from "../core/unsent.ts";
 import { part } from "../core/view.ts";
@@ -131,7 +131,7 @@ export const Box = part(function Box({ store, place, editor, visit, go }: Props)
   const why = talk ? talk.blocked ?? held(actions, key, talk.verb) : to?.hint ?? ui("editor.waits"), elsewhere = key === place ? undefined : actions.draft(place);
   const steer = talk?.scope, hand = handOut(store, row), beside = column?.shown, next = over(row) ? successor(rows, row) : undefined;
   // Words that wait for this work on a page or in a form that is out of sight. Those of this very page that its box does not hold are told above.
-  const [inside, ...others] = unsentIn(store, place).filter(one => one.key !== key && one.key !== place && !(one.form && one.place === place && beside === "work" && store.pane()?.tab !== "team"));
+  const [inside, ...others] = unsentIn(store, place).filter(one => one.key !== key && one.key !== place && !(one.form && !one.away && one.place === place && beside === "work" && store.pane()?.tab !== "team"));
   const handoff = hand && <PromptChip icon="share" data-command="handout" aria-label={ui("handout.do")} bare={!steer} folds
     hint={ui("handout.hint")} disabled={hand.busy} onClick={hand.run}>{ui("handout.do")}</PromptChip>;
   const notices = <>
@@ -141,7 +141,7 @@ export const Box = part(function Box({ store, place, editor, visit, go }: Props)
     {revising.moved && <ComposerNotice tone="warning" onDismiss={revising.read}>{ui("queue.moved")}</ComposerNotice>}
     {session && revising.items.map(item => {
       const form = formOf(session.id, item.number);
-      return <EditComposer key={form} draft={item.text} defaultDraft={actions.draft(form).text} saveLabel={ui("queue.save")} hint={ui("composer.queue")} onCancel={() => revising.end(item)}
+      return <EditComposer key={form} draft={item.text} defaultDraft={actions.draft(form).text} saveLabel={ui("queue.save")} hint={ui("composer.queue")} onCancel={() => revising.end(item)} onPutAway={() => revising.putAway(item)}
         onDraftChange={(next, { reason }) => { if (reason !== "clear") actions.edit(form, { text: draftText(next) }); }}
         onSave={async ({ text }) => {
           actions.edit(form, { text });
@@ -151,8 +151,12 @@ export const Box = part(function Box({ store, place, editor, visit, go }: Props)
     {elsewhere && written(elsewhere) && <ComposerNotice detail={gist(elsewhere)} acts={!actions.busy(place, "redirect") &&
       <Button size="sm" variant="ghost" onClick={() => actions.carry(place, key)}>{ui("press.takeBack")}</Button>}>{ui("editor.elsewhere")}</ComposerNotice>}
     {inside && <ComposerNotice icon="edit" detail={inside.text} acts={<Button size="sm" variant="ghost" data-command="unsent"
-      onClick={() => inside.place === place ? store.choosePane({ tab: "work" }) : visit(inside.place)}>{ui("editor.goOn")}</Button>}>
-      {[inside.place === place ? ui("editor.unsentForm") : ui("editor.unsent", { place: titled(rows.get(inside.place)!, rows) }), others.length > 0 && ui("editor.unsentMore", { number: String(others.length) })].filter(Boolean).join(" · ")}</ComposerNotice>}
+      onClick={() => {
+        if (inside.place !== place) return visit(inside.place);
+        if (inside.away) store.tasks.reopen(row);
+        store.choosePane({ tab: "work" });
+      }}>{ui("editor.goOn")}</Button>}>
+      {[inside.place !== place ? ui("editor.unsentAt", { place: titled(rows.get(inside.place)!, rows) }) : inside.form === "split" ? ui("editor.unsentForm") : ui("editor.unsentAt", { place: taskLabel(inside.form ?? "") }), others.length > 0 && ui("editor.unsentMore", { number: String(others.length) })].filter(Boolean).join(" · ")}</ComposerNotice>}
     {!to && !card && over(row) && end !== undefined && <Callout icon={next ? "share" : "branch"} actions={<>
       <Button size="sm" variant={next ? "ghost" : "solid"} onClick={() => begin(store, place, { entry: end })}>{ui("branch.continue")}</Button>
       {next && <Button size="sm" variant="solid" data-command="successor" onClick={() => visit(next.row.id)}>{ui("branch.goSuccessor")}</Button>}

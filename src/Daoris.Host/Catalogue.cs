@@ -6,6 +6,9 @@ using Daoris.Views;
 
 namespace Daoris.Host;
 
+/// <summary>The window's page could not be brought back, and nothing runs on behind a window that shows nothing.</summary>
+public sealed class WindowLostException() : Exception("The window's page could not be brought back.");
+
 /// <summary>The native dialog and the console start in the system language.
 /// Translate typed Words and casting diagnostics. Leave names and authored text alone.</summary>
 public sealed class Catalogue
@@ -25,6 +28,7 @@ public sealed class Catalogue
     {
         Runtime.RuntimeService.RestartRequired restart => WindowFeed.Describe(restart),
         Kernel.EarlierBuildException => this["views.earlierHome"],
+        WindowLostException => this["views.windowLost"],
         ExtensionException refused => Say(new("extensions.start", new Dictionary<string, string>
             { ["name"] = refused.Extension, ["reason"] = refused.InnerException!.Message })),
         _ => failure.Message,

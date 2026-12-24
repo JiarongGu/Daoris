@@ -10,11 +10,11 @@ import { aboutOf, cardWords, rowWords } from "../core/calling.ts";
 import { composing } from "../core/keys.ts";
 import { projectName, standing, type Visit } from "../core/navigation.ts";
 import { askRow, canRetry, controls, definite, written, type Operation } from "../core/press.ts";
-import { answer, held, toldOf } from "../core/pressing.ts";
+import { answer, held } from "../core/pressing.ts";
 import type { Rows, Store } from "../core/store.ts";
-import { changes, formOf, steering, taskControls, taskLabel } from "../core/tasks.ts";
+import { changes, formOf, plain, taskControls, taskLabel } from "../core/tasks.ts";
 import { bearerOf, nameOf, reach, waiting } from "../core/team.ts";
-import { label, say, ui } from "../core/translate.ts";
+import { label, say, toldOf, ui } from "../core/translate.ts";
 import { part } from "../core/view.ts";
 import { Box } from "../atoms/box.tsx";
 import { CardDetail, Notices, useDraft } from "../molecules/answering.tsx";
@@ -72,9 +72,6 @@ function Question({ row, store, visit }: Props) {
   </RequestCard>;
 }
 
-// The acts that need no more than a yes. The others ask for something in a form of their own, on the task's page.
-const plain = new Set(["accept", "land", "pause", "resume", "stop", "abandon"]);
-
 /// What one act does, how far it reaches and whom, before it happens. It is confirmed for the task as the person saw it.
 function Confirm({ row, store, verb, cancel }: { row: Row; store: Store; verb: string; cancel: (from: HTMLElement) => void }) {
   const { actions } = store, { rows } = store.read(), form = formOf(row.id), draft = actions.draft(form), task = row.task!;
@@ -86,9 +83,7 @@ function Confirm({ row, store, verb, cancel }: { row: Row; store: Store; verb: s
   const reached = steer && verb !== "resume" ? reach(rows, row, verb, draft.subtree) : undefined;
   return <Callout icon={false} title={taskLabel(verb)} actions={<>
     <Button size="sm" variant="solid" tone={["stop", "abandon"].includes(verb) ? "danger" : undefined} autoFocus busy={actions.busy(row.id, verb)} data-command="confirm"
-      onClick={() => void store.tasks.run(row.id, draft.tree ?? row.version, verb, steering(verb, draft, task.repository), reply => {
-        if (!reply.refusal && draft === actions.draft(form)) actions.edit(form);
-      })}>{ui("tasks.confirm")}</Button>
+      onClick={() => void store.tasks.submit(row, verb)}>{ui("tasks.confirm")}</Button>
     {back}
     {steer && row.children.length > 0 && <OptionPicker label={ui("tasks.scope")} icon="tree" value={draft.subtree ? "tree" : "single"} onChange={scope => actions.edit(form, { subtree: scope === "tree" })}
       options={[...steer.single ? [{ id: "single", name: ui("tasks.single") }] : [], { id: "tree", name: ui("tasks.tree", { number: String(steer.count) }) }]} />}
@@ -110,7 +105,7 @@ function Decision({ row, store, visit }: Props) {
   const chosen = actions.draft(formOf(row.id)).kind, asked = chosen && [...next, ...rest].includes(chosen) && plain.has(chosen) ? chosen : undefined;
   const begin = (verb: string) => { if (!store.tasks.begin(row, verb)) void store.tasks.run(row.id, row.version, verb, {}); };
   // The act is let go of and the keyboard stays on the decision.
-  const cancel = (from: HTMLElement) => { from.closest<HTMLElement>("[data-request]")?.focus(); actions.edit(formOf(row.id)); };
+  const cancel = (from: HTMLElement) => { from.closest<HTMLElement>("[data-request]")?.focus(); store.tasks.drop(row.id); };
   const { findings, text } = task?.result ?? {}, place = [task?.repository && projectName(task.repository), task?.branch].filter(Boolean).join(" · ");
   const notices = <Notices actions={actions} rows={[row.id]} told={["requirements", "record"]} visit={visit} />;
   const { title, about } = rowWords(row, rows);

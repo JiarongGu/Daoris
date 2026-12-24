@@ -95,7 +95,7 @@
   --size-side: 280px; --size-column: 50rem; --size-start: 45rem; --size-directory: 34rem; --size-bubble: 34rem; --size-icon: 1rem;
   --size-facts-label: 10rem; --size-form-field: 9rem;
   --size-edge: 2px; --size-glyph: 1.25rem; --size-mark: 0.75rem;
-  --size-menu: 13rem; --size-menu-max: 22rem; --size-check: 1rem;
+  --size-menu: 13rem; --size-check: 1rem;
   --size-scrollbar: 10px; --size-scrollbar-edge: 3px;
   /* The window draws the native caption buttons in the space reserved by the strip. */
   --size-strip: 2.25rem; --size-pane-head: 3rem; --size-wordmark: 1.1875rem; --size-caption: 2.875rem;
@@ -103,7 +103,7 @@
 
   --radius-control: 6px; --radius-card: 10px; --radius-overlay: 12px; --radius-pill: 999px;
   --duration-quick: 120ms; --duration-move: 180ms; --duration-turn: 900ms; --duration-wait: 300ms;
-  --z-sticky: 1; --z-sheet: 10; --z-float: 20;
+  --z-sticky: 1; --z-sheet: 10;
 }
 
 :root[data-layout="wide"] { --size-column: none; }

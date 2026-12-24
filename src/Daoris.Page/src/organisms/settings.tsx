@@ -8,8 +8,9 @@ import { troubled } from "../core/extensions.ts";
 import type { Store } from "../core/store.ts";
 import { cast, say, ui } from "../core/translate.ts";
 import { useNewName } from "../core/typing.ts";
+import { Feedback, OperationFeedback } from "../molecules/press.tsx";
 import { Casting, castProblem, Maker, useCasting } from "./setting/casting.tsx";
-import { Editor, Heard, Nothing, Saved, SettingRow, Told, Unsaved } from "./setting/parts.tsx";
+import { Editor, Nothing, Saved, SettingRow, Unsaved } from "./setting/parts.tsx";
 import { RegularsHere } from "./setting/regulars.tsx";
 import { ScopeBar } from "./setting/scope.tsx";
 import { RoleAssist } from "./role-assist.tsx";
@@ -207,7 +208,7 @@ export function Notices({ store }: { store: Store }) {
   const scopes = view?.scopes.flatMap(g => g.choices) ?? [];
   const operation = actions.operation("settings", "write"), sent = operation?.request.payload as typeof draft | undefined;
   return <>
-    <Heard actions={actions} row="settings" names={["read"]} />
+    <Feedback actions={actions} row="settings" names={["read"]} />
     {notice && !problems.some(([, why]) => why === notice) && <Callout live tone="warning">{notice}</Callout>}
     {problems.map(([file, why]) => {
       const scope = scopes.find(c => c.file === file);
@@ -218,6 +219,6 @@ export function Notices({ store }: { store: Store }) {
       <Button size="sm" onClick={() => void editor.resume()}>{ui("settings.continue")}</Button>
       <Button size="sm" variant="ghost" onClick={editor.discard}>{ui("discard")}</Button>
     </>} />}
-    {view && sent && operation?.reply?.refusal && editor.left(sent) && <Stack gap={1}><Text weight="medium">{draftTitle(view, sent)}</Text><Told actions={actions} operation={operation} /></Stack>}
+    {view && sent && operation?.reply?.refusal && editor.left(sent) && <Stack gap={1}><Text weight="medium">{draftTitle(view, sent)}</Text><OperationFeedback actions={actions} operation={operation} /></Stack>}
   </>;
 }

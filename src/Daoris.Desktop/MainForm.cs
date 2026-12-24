@@ -9,9 +9,8 @@ namespace Daoris.Desktop;
 
 /// <summary>The window: a web view on the page, joined to the app's IPC dispatcher and event bus by Shenora's bridge.
 /// The view is pinned to the page's own origin: a navigation
-/// away is cancelled. A preview frame can show an inline document. Web links open in the system browser.
-/// A failed renderer ends the app: the Host never runs behind
-/// a dead window.
+/// away is cancelled. A preview frame can show an inline document. Web and mail links open in the system's own programs.
+/// A page that failed is loaded again. One that cannot be ends the app: the Host never runs behind a dead window (<see cref="PageLife"/>).
 /// The frame is Shenora's frameless chrome: the page's title strip is the caption (it drags, maximizes and opens the system menu through Shenora's window commands),
 /// and the window paints the caption buttons itself in the room the strip reserves, so the maximize button is the system's and offers Snap Layouts.</summary>
 sealed class MainForm : OptimizedForm
@@ -22,7 +21,11 @@ sealed class MainForm : OptimizedForm
     readonly WebViewHostOptions options;
     readonly TrayDesk desk;
     readonly Reminder reminder;
+    readonly PageLife life;
     bool placed;   // the page has said where its caption room is; the window's own estimate stops
+
+    /// <summary>The window ended because its page could not be brought back, which the person is told once everything has stopped.</summary>
+    internal bool Lost { get; private set; }
 
     /// <summary>Interim copy of the page and line tokens until Shenora carries both colours in its theme call.</summary>
     static (Color Ground, Color Edge) Palette(bool dark) => dark ? (Color.FromArgb(0x11, 0x13, 0x16), Color.FromArgb(0x38, 0x3b, 0x42)) : (Color.FromArgb(0xf6, 0xf7, 0xf8), Color.FromArgb(0xd1, 0xd3, 0xd8));
@@ -59,6 +62,7 @@ sealed class MainForm : OptimizedForm
         host = new WebViewHost(view, options);
         desk = new TrayDesk(this);
         reminder = new Reminder(desk, views.Visit, TimeProvider.System);
+        life = new PageLife(act => { if (IsHandleCreated && !IsDisposed) BeginInvoke(act); }, Reload, () => { Lost = true; Close(); }, TimeProvider.System);
         desk.Pressed += reminder.Open;
         Activated += (_, _) => reminder.Seen();
         views.Called = reminder.Take;
@@ -110,29 +114,44 @@ sealed class MainForm : OptimizedForm
         if (!IsDisposed) Close();
     }
 
+    // A browser that has gone meanwhile says so by itself, which ends the window.
+    void Reload()
+    {
+        try { view.CoreWebView2?.Reload(); }
+        catch (Exception e) when (e is InvalidOperationException or System.Runtime.InteropServices.COMException) { }
+    }
+
     static string Origin(string url) => new Uri(url).GetLeftPart(UriPartial.Authority);
 
     static bool IsOwn(string origin, string url) => Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.GetLeftPart(UriPartial.Authority) == origin;
 
+    /// <summary>What a link the person pressed opens outside the window: a page in their browser, an address in their mail program. Nothing else is started from here.</summary>
+    internal static string? Outside(string address) =>
+        Uri.TryCreate(address, UriKind.Absolute, out var link) && link.Scheme is ("http" or "https" or "mailto") ? link.AbsoluteUri : null;
+
     void Pin(CoreWebView2 core, string origin)
     {
-        core.NavigationStarting += (_, e) => e.Cancel |= !IsOwn(origin, e.Uri);
+        core.NavigationStarting += (_, e) =>
+        {
+            e.Cancel |= !IsOwn(origin, e.Uri);
+            if (!e.Cancel) life.Loading();
+        };
         core.FrameNavigationStarting += (_, e) => e.Cancel |= e.Uri != "about:srcdoc" && !IsOwn(origin, e.Uri);
         core.NewWindowRequested += (_, e) =>
         {
             e.Handled = true;
-            if (!e.IsUserInitiated || !Uri.TryCreate(e.Uri, UriKind.Absolute, out var link) ||
-                link.Scheme is not ("http" or "https")) return;
-            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(link.AbsoluteUri) { UseShellExecute = true })?.Dispose(); }
+            if (!e.IsUserInitiated || Outside(e.Uri) is not { } link) return;
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(link) { UseShellExecute = true })?.Dispose(); }
             catch (System.ComponentModel.Win32Exception error) { MessageBox.Show(this, error.Message, Text); }
         };
-        core.ProcessFailed += (_, _) => BeginInvoke(Close);
+        core.ProcessFailed += (_, e) => life.Failed(e.ProcessFailedKind);
     }
 
     protected override void Dispose(bool disposing)
     {
         if (disposing)
         {
+            life.Dispose();
             reminder.Dispose();
             desk.Dispose();
             bridge.Dispose();

@@ -1,7 +1,7 @@
 import en from "../../locales/en.json" with { type: "json" };
 import zh from "../../locales/zh-Hans.json" with { type: "json" };
 import type { Label, Wording } from "@daoris/documents";
-import type { Cast, Declaration, Words } from "../gen/views.ts";
+import type { Cast, Declaration, Refusal, Words } from "../gen/views.ts";
 import { now } from "./clock.ts";
 
 type Key = keyof typeof en;
@@ -47,6 +47,9 @@ export const wording: Wording = (label, value = "") => label === "comment" && va
 export function say(words: Words): string {
   return ui(words.key as Key, words.args);
 }
+
+/// Why a press was refused, in the host's words and whatever it adds.
+export const toldOf = ({ words, text }: Refusal) => [say(words), text].filter(Boolean).join(" ");
 
 /// The settings file every place on this computer shares is called `machine`. The person knows it as this computer.
 export const scoped = (words: Words) => say(words.args?.scope === "machine" ? { key: words.key + ".machine" } : words);

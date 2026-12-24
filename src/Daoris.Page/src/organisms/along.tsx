@@ -6,10 +6,9 @@ import { Dialog } from "@daoris/ui/navigation";
 import type { Visit } from "../core/navigation.ts";
 import { add, ask, draftOf, drop, formOf, goAlong, keep, practicesOf, spoken, take, writerFor, type Met } from "../core/along.ts";
 import { contextOf } from "../core/context.ts";
-import { toldOf } from "../core/pressing.ts";
 import { useQuery } from "../core/query.ts";
 import type { Store } from "../core/store.ts";
-import { ui } from "../core/translate.ts";
+import { toldOf, ui } from "../core/translate.ts";
 
 /// What the menu of a conversation offers about whoever is in it: one press goes on with a companion alone, and an agent that is nobody yet can be kept.
 export const alongEntries = (store: Store, visit: Visit, met: readonly Met[], begin: (session: string) => void): ConversationMenuEntry[] => met.map((one, i) => one.companion
