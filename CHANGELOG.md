@@ -20,6 +20,9 @@ Changes before the rebuild ([D4](docs/decisions/D4.md)) are in the reference are
 - The list and Home show the last words you can read: what you or an agent said, or a result that came back. Instructions
   to the agent and the output of its tools no longer appear there or above the message box. The conversation keeps them.
 - Claude tool progress no longer appears as an unreadable reply during long tasks.
+- Put what you typed where it belongs from the plus menu: change the task, or keep it for later work as project background or a
+  role's practice. The form says whom it reaches and from when, and no longer asks you for a reason. Files go along with a change
+  of the task. Where only words can be kept, the form names the files that stay in the box.
 - A newly copied writer can act once on a reader's request for changes. Existing roles and explicit settings stay as given.
 - Recover a conversation after temporary failures, keep permission cards answerable, and keep
   unsent words when composing Chinese text, closing a form or recovering a lost page.

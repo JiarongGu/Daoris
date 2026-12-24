@@ -175,7 +175,8 @@ public sealed partial class WorkService
             throw new Refusal("Send a Work door request as a broadcast.");
         var name = message.Kind[4..^2];
         var input = JsonElement.Parse(message.Body, new JsonDocumentOptions { AllowDuplicateProperties = false });
-        Team.Doors[name].ValidateInput(input);
+        var author = Services.From(read.Sender!);
+        Team.Asked(name, author == Person).ValidateInput(input);
         CheckWords(input);
         if (name == "status" && input.TryGetProperty("colleagues", out var asks) && asks.GetBoolean())
         {
@@ -187,7 +188,6 @@ public sealed partial class WorkService
         foreach (var part in name == "split" ? input.GetProperty("children").EnumerateArray() : name == "open" ? [input] : Enumerable.Empty<JsonElement>())
             if (part.TryGetProperty("companion", out var who) && Mate.Missing(read.Sender, who.GetString()!) is { } nobody) throw new Refusal(nobody + " Nothing was handed out.");
         string Field(string key) => input.GetProperty(key).GetString()!;
-        var author = Services.From(read.Sender!);
         var seq = read.Message.Seq;
         var id = seq.ToString(System.Globalization.CultureInfo.InvariantCulture);
         var session = author.StartsWith(SessionPrefix, StringComparison.Ordinal) ? author[SessionPrefix.Length..] : null;

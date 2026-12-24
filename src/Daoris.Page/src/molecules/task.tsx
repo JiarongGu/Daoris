@@ -1,9 +1,10 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { OptionPicker, type PlaceOption } from "@daoris/ui/prompt";
 import { RoleField, Who } from "./directory.tsx";
 import type { Row, Steer } from "../gen/views.ts";
 import type { Rows, Store } from "../core/store.ts";
 import type { Draft, Part } from "../core/press.ts";
+import { changedFrom, keptAs, waitingIn, whomOf } from "../core/context.ts";
 import { baseName } from "../core/files.ts";
 import { blank, canName, forCompanion, groundFor, groundOf, homeOf, movedTo, openings, roomName, spotKey, spotOf, spots, type Spot } from "../core/handing.ts";
 import { composing } from "../core/keys.ts";
@@ -12,7 +13,7 @@ import { changes, formOf, handable, slotOf, taskControls, taskLabel, titleOf, ty
 import { nameOf, reach } from "../core/team.ts";
 import { overview, useHanded, useOutputs } from "../core/outputs.ts";
 import { Editor } from "./editor.tsx";
-import { pressLabel, say, ui } from "../core/translate.ts";
+import { listed, pressLabel, say, ui } from "../core/translate.ts";
 import { Box } from "../atoms/box.tsx";
 import { Button } from "../atoms/button.tsx";
 import { Check, Choice, Field } from "../atoms/field.tsx";
@@ -182,7 +183,16 @@ function WaitFor({ store, row, names = [], choose, existing }: {
   </>;
 }
 
-// One form records, replaces and withdraws. A correction stands under the lesson it changes and keeps its audience. A withdrawal only says why.
+/// Why something is kept, for whoever reads it later. The person owes nobody a reason, so there is only a place for one until they want to give it.
+export function Reason({ value, edit, submit }: { value?: string; edit: (why: string) => void; submit?: () => void }) {
+  const [open, show] = useState(!!value?.trim());
+  return <Fold summary={ui("tasks.lesson.why.add")} open={open} onToggle={show}><Field label={ui("tasks.lesson.why")} value={value} edit={edit} submit={submit} /></Fold>;
+}
+
+/// The files that wait in the box and do not go with a form, by name. `words` says that its act takes no file at all.
+export const Left = ({ files, words }: { files: string[]; words?: boolean }) => files.length > 0 && <Text tone="warning">{ui(words ? "context.files.words" : "context.files.left", { files: listed(files) })}</Text>;
+
+// One form records, replaces and withdraws. A correction stands under the lesson it changes and keeps its audience.
 function Learn({ row, store, draft, edit }: { row: Row; store: Store; draft: Draft; edit: Edit }) {
   const { role, companion } = row.task ?? row.evidence.request!, whose: Record<string, string | undefined> = { role, companion: companionName(store.read().settings, companion) };
   return <>
@@ -190,7 +200,8 @@ function Learn({ row, store, draft, edit }: { row: Row; store: Store; draft: Dra
       display={key => [say({ key: "views.lesson." + key }), whose[key]].filter(Boolean).join(" · ")}
       edit={audience => edit({ audience: audience as Draft["audience"] })} />}
     {!draft.withdraw && <Field multiline label={ui("tasks.lesson.text")} value={draft.text} edit={text => edit({ text })} />}
-    <Field label={ui("tasks.lesson.why")} value={draft.why} edit={why => edit({ why })} />
+    <Reason value={draft.why} edit={why => edit({ why })} />
+    {!draft.replaces && <Left words files={waitingIn(store.actions.draft(row.id))} />}
   </>;
 }
 
@@ -229,7 +240,7 @@ export function TaskForm({ row, store, slots, lesson }: { row: Row; store: Store
     button?.focus();
   };
   useLayoutEffect(() => {
-    if (name) (name === "split" && panel.current?.querySelector<HTMLElement>("textarea") || panel.current?.querySelector<HTMLElement>("select, input, textarea, [data-confirm] button"))?.focus();
+    if (name) (name === "split" && panel.current?.querySelector<HTMLElement>("textarea") || [...panel.current?.querySelectorAll<HTMLElement>("select, input, textarea, [data-confirm] button") ?? []].find(field => field.checkVisibility()))?.focus();
   }, [name]);
   function confirm(action: string) {
     void store.tasks.submit(row, action, reply => {
@@ -247,7 +258,8 @@ export function TaskForm({ row, store, slots, lesson }: { row: Row; store: Store
         : name === "split" ? taskLabel(name) : <>{taskLabel(name)} · {row.text}</>}</Text>
       {stale ? <Text tone="warning">{ui("tasks.changed")}</Text> : <>
         {steer && row.children.length > 0 && <Scope row={row} steer={steer} draft={draft} edit={edit} />}
-        <Text tone="soft">{task || name === "learn" ? say({ key: "tasks.effect." + name }) : ui("handout.effect")}</Text>
+        {(name === "learn" ? [...draft.withdraw ? [ui("tasks.effect.forget")] : whomOf(store, row, task && row, draft.audience ?? "project"), ...changedFrom(row)]
+          : [task ? say({ key: "tasks.effect." + name }) : ui("handout.effect")]).map(line => <Text key={line} tone="soft">{line}</Text>)}
         {steer && name !== "resume" && <Reached rows={store.read().rows} row={row} action={name} tree={draft.subtree} />}
         {name === "retrospective" && <>
           <Field label={ui("tasks.title")} value={draft.title} edit={title => edit({ title })} />
@@ -265,12 +277,12 @@ export function TaskForm({ row, store, slots, lesson }: { row: Row; store: Store
       <Box layout="actions" data-confirm="">
         <Button variant={name === "stop" || name === "abandon" || draft.withdraw ? "danger" : "primary"}
           disabled={stale || actions.busy(id, name) || !!draft.reading || name === "wait" && !draft.tasks?.length || name === "split" && !handable(draft.parts) || name === "retrospective" && (!draft.title?.trim() || !draft.role?.trim())
-            || name === "learn" && (!draft.why?.trim() || !draft.withdraw && !draft.text?.trim())}
+            || name === "learn" && !draft.withdraw && (!draft.text.trim() || draft.text === draft.initial && !draft.why?.trim())}
           onClick={() => confirm(name)}>{ui("tasks.confirm")}</Button>
         <Button onClick={() => leave(store.tasks.drop)}>{pressLabel("cancel")}</Button>
       </Box>
     </Box>}
-    <Feedback actions={actions} row={id} names={store.tasks.feedback(id).filter(told)} />
+    <Feedback actions={actions} row={id} names={store.tasks.feedback(id).filter(told)} said={operation => keptAs(row, operation)} />
   </Box>;
 }
 

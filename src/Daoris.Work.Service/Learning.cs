@@ -46,7 +46,7 @@ public sealed partial class WorkService
     {
         string? Given(string key) => input.TryGetProperty(key, out var value) ? value.GetString() : null;
         var withdraw = input.TryGetProperty("withdraw", out var flag) && flag.GetBoolean();
-        var (text, why, replaces) = (Given("text"), Given("why")!, Given("replaces"));
+        var (text, why, replaces) = (Given("text"), Given("why") ?? "", Given("replaces"));
         var old = replaces is null ? null : board.Guidance.Find(replaces) ?? throw new Refusal($"No lesson {replaces}.");
         // What a companion learned is changed where that companion is, at whatever place and in whatever role.
         if (old?.Companion is { } owner && owner != from.Companion) throw new Refusal("Change what a companion learned from where that companion works.");

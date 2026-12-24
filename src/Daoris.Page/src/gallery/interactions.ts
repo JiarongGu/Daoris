@@ -12,7 +12,7 @@ export const frame = () => new Promise<void>(done => requestAnimationFrame(() =>
 export const checks = {
   "kit-controls": busy, "kit-floating": floats,
   "inspect-changes": inspect,
-  "inspect-terminal": terminal, machine, usage, session: edges, "task-result": edges, "handed-out": given, asked, learned,
+  "inspect-terminal": terminal, machine, usage, session: edges, "task-result": edges, "handed-out": given, asked, learned, context: kept,
   start: whom, "start-roles": comesAs, "start-options": options, empty: begin, "sign-in": signIn, home, task: parts, "task-split": split, "task-steer": steer, "task-open": openTask,
   "task-timeline": timeline, "task-landing": landing, "task-checks": output,
   stream, navigation, settings, "settings-back": wayHome, "settings-empty": firstUse, "settings-accounts": accounts, "settings-companion": portrait, "settings-posts": posted, "settings-roles": roles, "settings-role": cast, "settings-models": castAnew, "kit-models": catalogue, direction, "direction-accounts": apart, "direction-unreported": untold,
@@ -469,6 +469,24 @@ async function learned() {
   await until("The line's words did not come into the form", () => fields().some(field => field.value.includes("两位老人走到一半就回去了")));
   await click([...pane().querySelectorAll<HTMLElement>("[data-layout=segments] button")].find(one => one.textContent === "Moss")!);
   await until("What was begun did not go over to the other companion", () => fields().length === 2 && pane().textContent.includes(ui("context.reach.companion.help", { companion: "Moss" })));
+}
+
+// Words typed in the box go where they belong from the menu beside it: the form has them and the keyboard, says whom they reach and from when, and asks for no
+// reason. The box lets go of them once they are kept.
+async function kept() {
+  const form = () => document.querySelector<HTMLElement>("[data-pane=end] [data-region=note]"), entry = (name: string) => [...document.querySelectorAll<HTMLElement>(".du-prompt-layer button, .du-prompt-layer [role^=menuitem]")].find(one => one.textContent.includes(name));
+  await write("Water at dusk");
+  await click(document.querySelector<HTMLElement>("main .du-prompt-plus")!);
+  await until("The menu does not say that words can be kept", () => entry(pressLabel("learn")) && entry(ui("context.reach.task")));
+  await click(entry(pressLabel("learn"))!);
+  await until("The menu does not name the project", () => entry(ui("context.reach.project")));
+  await click(entry(ui("context.reach.project"))!);
+  await until("The words did not come into the form with the keyboard", () => form()?.querySelector("textarea")?.value === "Water at dusk" && document.activeElement === form()!.querySelector("textarea"));
+  if (!form()!.textContent.includes(ui("context.from.later", { task: ui("context.reach.task") }))) throw Error("Nothing says that whoever is at work does not get it");
+  const add = button(ui("context.add.send"), form()!);
+  if (add.disabled) throw Error("It cannot be kept without a reason");
+  await click(add);
+  await until("Nothing says that it was kept, or the box still has it: " + words(), () => !form() && column().textContent.includes(ui("tasks.done.learn")) && !words());
 }
 
 // The words of every line in the overview begin on one edge, whoever draws the line, and the arrow keys walk them all.

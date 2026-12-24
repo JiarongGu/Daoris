@@ -62,8 +62,8 @@ read it before relying on the decision.
 | D43 | live | ROADMAP, rebuild/58-team | A role can entrust work to another project and use the answer |
 | D44 | live | ROADMAP, rebuild/59-handover | The agent can hand over unfinished work and the next agent continues it |
 | D45 | live | ROADMAP, rebuild/204-the-same-writer-after-a-restart, rebuild/60-continuity | A new worker continues from the last confirmed handover |
-| D46 | live | ROADMAP, rebuild/61-learning | Project guidance and a role's experience have different readers |
-| D47 | live | ROADMAP, rebuild/62-correction | A role can correct the work entrusted to it |
+| D46 | live | ROADMAP, rebuild/225-where-words-belong, rebuild/61-learning | Project guidance and a role's experience have different readers |
+| D47 | live | ROADMAP, rebuild/225-where-words-belong, rebuild/62-correction | A role can correct the work entrusted to it |
 | D48 | live | ROADMAP, rebuild/63-across, rebuild/64-initiative | An assignment names who owes the result and where the work happens |
 | D49 | live | ROADMAP, rebuild/64-initiative | Start the request in the action that opens it |
 | D50 | live | ROADMAP, rebuild/49-layer-5, rebuild/65-origin | A role can take on a new publication in its workspace |

@@ -1,11 +1,13 @@
 import type { BoardLesson, Brought, Cast, CompactionView, ContextCategory, ContextEntry, ContextPart, ContextReply, ContextRun, Lesson, Permission, PressReply, Quote, Row, SettingsView } from "../gen/views.ts";
 import { calledIn, present } from "./circle.ts";
 import type { Visit } from "./navigation.ts";
-import { cited, controls, unavailable, unworded, type Cite } from "./press.ts";
+import { handed } from "./materials.ts";
+import { controls, unavailable, unworded, worded, type Cite, type Draft, type Material, type Operation } from "./press.ts";
 import { companionName, settingsRows, setupParts } from "./settings.ts";
 import type { Rows, Store } from "./store.ts";
 import { steering } from "./tasks.ts";
-import { amount, ui } from "./translate.ts";
+import { dutyOf } from "./team.ts";
+import { amount, lang, ui } from "./translate.ts";
 import { countOf, type RunReading } from "./usage.ts";
 
 /// The lessons a conversation goes by, each as it stands now, and those in force since that only the next one will get. It goes by what it was
@@ -230,16 +232,91 @@ export function reachesOf(session: Row, task?: Row, asks?: Permission[]): Reach[
 
 const verbs: Record<Reach, string> = { now: "send", task: "redirect", project: "learn", role: "learn", companion: "learn" };
 export const verbOf = (reach: Reach) => verbs[reach];
-/// A lesson outlives the work it came from, so it says why.
+/// Kept for later work, not only for what is under way.
 export const lasting = (reach: Reach) => verbs[reach] === "learn";
+
+// Where a lesson holds: the project and the repository together, as Guidance.HistoryAt reads it. Work with neither belongs to no project.
+const groundOf = (session: Row, task?: Row): { repository?: string; workspace?: string } => task?.task ?? session.evidence.request?.place ?? {};
+const heldAt = (session: Row, task?: Row) => { const { repository, workspace } = groundOf(session, task); return [...new Set([repository, workspace])].filter(Boolean).join(" · ") || undefined; };
+const names = (store: Store, session: Row, task?: Row) => ({ place: heldAt(session, task) ?? ui("context.everywhere"), role: task?.task?.role ?? session.evidence.request?.role ?? "",
+  agent: session.named ?? session.who ?? session.groups?.role ?? ui("agent"), companion: companionName(store.read().settings, companionAt(session, task)) ?? ui("companion") });
+const nowhere = (reach: Reach, session: Row, task?: Row) => reach === "project" && !heldAt(session, task);
+// A project that was chosen without a repository does not stand for those in it.
+const alone = (reach: Reach, session: Row, task?: Row) => { const { repository, workspace } = groundOf(session, task); return (reach === "project" || reach === "role") && !!workspace && !repository; };
+
+/// What words are there, as the person would call it.
+export const reachName = (store: Store, session: Row, task: Row | undefined, reach: Reach) =>
+  nowhere(reach, session, task) ? ui("context.reach.everywhere") : ui(`context.reach.${reach}`, reach === "companion" ? names(store, session, task) : {});
+
+/// Whom something kept for later work reaches, and whom it leaves out though the name of the place could be taken to hold them.
+export function whomOf(store: Store, session: Row, task: Row | undefined, reach: Exclude<Reach, "now" | "task">): string[] {
+  const known = names(store, session, task);
+  return [nowhere(reach, session, task) ? ui("context.reach.everywhere.help") : ui(`context.reach.${reach}.help`, known), ...alone(reach, session, task) ? [ui("context.reach.alone", known)] : []];
+}
+
+/// Whom words there reach, then from when, as Work and the runtime do it. What is said to whoever has a task goes on the task with them. A direct conversation is
+/// told of a lesson with the person's next words. Whoever is on a task keeps what they were assigned with, so the way to reach them now is named.
+export function effectOf(store: Store, session: Row, task: Row | undefined, reach: Reach): string[] {
+  const { rows, status } = store.read(), offered = reachesOf(session, task, status?.asks);
+  if (reach === "task") return [ui("tasks.effect.redirect")];
+  if (reach === "now") return [ui(!task ? "context.reach.now.help" : dutyOf(rows, session) === "holder" ? "context.reach.now.kept" : "context.reach.now.apart", names(store, session, task))];
+  return [...whomOf(store, session, task, reach), ...offered.includes("task") ? [ui("context.from.later", { task: ui("context.reach.task") })] : !task && offered.includes("now") ? [ui("context.from.next")] : []];
+}
+
+// A conversation opened directly takes the lessons that hold with the person's next words, as long as it can hear them.
+const hears = (row: Row) => !row.task && controls(row).composer.includes("send");
+/// From when those who already go by a lesson follow what became of it: a direct conversation with the person's next message, an agent on a task not at all.
+export const changedFrom = (row: Row) => [ui(hears(row) ? "context.from.change" : "context.from.chats"), ui("context.from.tasks")];
+/// How a conversation or a task says that some of what its agent was given no longer holds.
+export const endedAt = (row: Row, number: string) => ui(hears(row) ? "context.lessons.endedHere" : "context.lessons.ended", { number });
+/// What came of a press that kept something, put it right or let it go. Any other press is told in the host's words.
+export function keptAs(row: Row, { request: { verb, payload } }: Operation): string | undefined {
+  if (verb !== "learn") return;
+  const { replaces, withdraw } = (payload ?? {}) as { replaces?: string; withdraw?: boolean };
+  return replaces ? [ui(withdraw ? "tasks.done.forget" : "tasks.done.correct"), ...changedFrom(row)].join(lang === "zh-Hans" ? "" : " ") : ui("tasks.done.learn");
+}
+
+/// Begins the form that adds here, with what already stands in the conversation's box, so nothing is written twice. The box keeps it until it was added, and its
+/// files stay there to go along. What was written in the form before stays, and only goes somewhere else.
+export function addTo(store: Store, session: Row, kind: Reach) {
+  const { actions } = store, key = noteOf(session), own = actions.draft(key), { text, quotes } = actions.draft(boxOf(session)), fresh = !own.text.trim() && !!text.trim();
+  actions.edit(key, { kind, ...kind !== "now" && (fresh ? { text: worded({ text, quotes }), brought: { text, quotes } } : { brought: own.brought ?? { text: "" } }) });
+  store.choosePane({ tab: "context" });
+}
+/// The names of every file that waits in a box, also of one that is still being read or could not be.
+export const waitingIn = ({ materials, reading, unreadable }: Draft) => [...materials?.map(({ name }) => name) ?? [], ...reading?.keys() ?? [], ...unreadable?.keys() ?? []];
+/// The files of the box that go with a form begun from it, where its act takes files, whether one is still being read, and the names of those that stay behind.
+export function filesOf({ actions }: Pick<Store, "actions">, session: Row, reach: Reach): { along?: Material[]; reading: boolean; left: string[] } {
+  const box = actions.draft(boxOf(session));
+  return lasting(reach) || !actions.draft(noteOf(session)).brought ? { along: undefined, reading: false, left: waitingIn(box) } : { along: handed(box), reading: !!box.reading, left: [...box.unreadable?.keys() ?? []] };
+}
+export const boxOf = (session: Row) => session.circle ?? session.id;
+
+/// Where words can go from the box of a conversation or a task besides whoever hears them there, each in the form that already takes them.
+export function destinations(store: Store, row: Row): { id: Reach; label: string; detail: string; begin: () => void }[] {
+  const { rows, status } = store.read(), session = row.task ? row : lookedAt(store, row), within = session.within && rows.get(session.within);
+  const task = row.task ? row : within && within.task ? within : undefined, known = names(store, session, task);
+  const offered = !row.task ? reachesOf(session, task, status?.asks).filter(reach => reach !== "now")
+    : row.acts.includes("learn") ? ["project" as const, "role" as const, ...row.task.companion ? ["companion" as const] : []] : [];
+  return offered.map(id => ({ id, label: reachName(store, session, task, id),
+    detail: ui(nowhere(id, session, task) ? "context.reach.everywhere.brief" : `context.reach.${id}.brief`, known) + (alone(id, session, task) ? " · " + ui("context.reach.alone.brief") : ""), begin() {
+    if (!row.task) return addTo(store, session, id);
+    store.tasks.begin(row, "learn", id as Draft["audience"]);
+    store.choosePane({ tab: "work" });
+  } }));
+}
 
 /// Adds what the person wrote. Each reach is an act the window already has, so the words arrive as they would from its own control.
 export function carry(store: Store, session: Row, task: Row | undefined, reach: Reach) {
-  const { actions, tasks } = store, key = noteOf(session), draft = actions.draft(key), verb = verbOf(reach);
-  const settled = (reply: PressReply) => { if (!reply.refusal && draft === actions.draft(key)) actions.edit(key); };
-  if (reach === "now") return actions.run(session.id, session.version, verb, { text: draft.text }, settled, undefined, { box: key });
-  if (!task) return actions.run(session.id, session.version, verb, { text: draft.text, why: draft.why, audience: reach, quotes: cited(draft) }, settled);
+  const { actions, tasks } = store, key = noteOf(session), draft = actions.draft(key), verb = verbOf(reach), { along: materials } = filesOf(store, session, reach);
+  const settled = (reply: PressReply) => {
+    if (reply.refusal) return;
+    if (draft.brought) actions.taken(boxOf(session), { ...draft.brought, materials });
+    if (draft === actions.draft(key)) actions.edit(key);
+  };
+  if (reach === "now") return actions.run(session.id, session.version, verb, { text: draft.text, materials }, settled, undefined, { box: key });
+  const kept = { text: draft.text, why: draft.why, audience: reach === "task" ? undefined : reach, cites: lasting(reach) ? draft.cites : undefined, materials };
+  if (!task) return actions.run(session.id, session.version, verb, steering(verb, kept), settled);
   const { revision, steering: offers } = task.task!, offer = offers.find(steer => steer.action === verb);
-  return tasks.run(task.id, revision, verb, steering(verb, { text: draft.text, why: draft.why, audience: reach === "role" || reach === "companion" ? reach : "project",
-    cites: lasting(reach) ? draft.cites : undefined, subtree: offer && !offer.single }), settled);
+  return tasks.run(task.id, revision, verb, steering(verb, { ...kept, subtree: offer && !offer.single }), settled);
 }

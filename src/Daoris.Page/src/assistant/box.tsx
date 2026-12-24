@@ -7,6 +7,7 @@ import {
 import type { Cast, PendingInput, Row } from "../gen/views.ts";
 import { agentOf, begin, draftOf as branchOf, folderOf, goOnWith, lastLine, open, over, pickFolder, setAside } from "../core/branches.ts";
 import { Column } from "../core/desk.ts";
+import { destinations } from "../core/context.ts";
 import { conversationsToAsk } from "../core/exchange.ts";
 import { canHurry, inUse, openChoosing, waitsFor } from "../core/choosing.ts";
 import { again, attach, inline, lengthy, paste, pasteFiles } from "../core/materials.ts";
@@ -31,6 +32,7 @@ import { queueOf } from "../molecules/draft.ts";
 import { pickName, useCatalogue } from "../molecules/models.ts";
 import { partner, seated } from "../molecules/people.ts";
 import { aboutMate } from "../molecules/who.tsx";
+import { toNote } from "../organisms/context.tsx";
 
 function useQueue(store: Store, session?: Row) {
   const items = session?.queue ?? [], revising = useRevising(store, session?.id ?? "", items);
@@ -109,6 +111,14 @@ function useAudience(store: Store, row: Row, editor: Props["editor"]): Pick<Prom
     people: listed.map(({ one: { seat, why }, who, about }) => ({ who, ...about, note: label(seat?.detail), group: ui(seat ? "chat.here" : "chat.joins"), unavailable: why })) } };
 }
 
+/// Where the words can go besides whoever reads this box: a change of the task for everyone on it, and what later work should know. Each takes along what is
+/// already typed, and says in its form whom it reaches and from when.
+function elsewhereOf(store: Store, row: Row): NonNullable<PromptComposerProps["tools"]> {
+  const all = destinations(store, row).map(({ begin, ...one }) => ({ ...one, onSelect() { begin(); toNote(); } })), later = all.filter(({ id }) => id !== "task");
+  return [...all.filter(({ id }) => id === "task").map(one => ({ ...one, icon: "edit" as const })),
+    ...later.length ? [{ type: "menu" as const, id: "keep", label: pressLabel("learn"), icon: "bookmark" as const, entries: later }] : []];
+}
+
 type Props = { store: Store; place: string; editor: RefObject<PromptEditorHandle | null>; visit: Visit; go: (row: string) => void };
 
 /// The box under a conversation or a task. It takes the words where the host says they go. A live card has its place until it is answered, and what was
@@ -168,7 +178,7 @@ export const Box = part(function Box({ store, place, editor, visit, go }: Props)
     editorRef={editor} to={audience.to}
     sources={canAsk ? [{ id: "conversation", title: ui("chat.askAnother"), trigger: "@", aliases: ["＠"],
       items: ({ text }) => conversationsToAsk(store.read().rows, row, text), empty: ui("chat.askEmpty") }] : []}
-    tools={canAsk ? [...audience.tools ?? [], { id: "ask", icon: "chat", label: ui("chat.askAnother"), shortcut: "@", onSelect: () => editor.current?.openSource("@") }] : audience.tools} notice={<>{notices}{!talk && !card && <ComposerNotice>{why}</ComposerNotice>}
+    tools={[...audience.tools ?? [], ...canAsk ? [{ id: "ask", icon: "chat" as const, label: ui("chat.askAnother"), shortcut: "@", onSelect: () => editor.current?.openSource("@") }] : [], ...talk && !request ? elsewhereOf(store, row) : []]} notice={<>{notices}{!talk && !card && <ComposerNotice>{why}</ComposerNotice>}
       {writing && <ComposerNotice tone="warning" acts={<Button size="sm" variant="solid" data-command="answer" onClick={() => turnTo(askRow(card))}>{ui("ask.answer")}</Button>}>
         {ui("ask.wants", { who: asker?.named ?? asker?.who ?? ui("ask.someone"), action: say(card.action) })}</ComposerNotice>}</>} queue={queue}
     activity={!status?.ready || refusal ? "offline" : running ? (row.seats ?? [{ row: to.row.id }]).some(({ row }) => actions.busy(row, "interrupt")) ? "stopping" : "running" : "idle"}

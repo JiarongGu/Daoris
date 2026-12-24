@@ -3,7 +3,7 @@ import { ParticipantMark } from "@daoris/ui/conversation";
 import { IconButton, StateMark } from "@daoris/ui/foundation";
 import { ShelfRows } from "@daoris/ui/outputs";
 import type { Brought, Row } from "../gen/views.ts";
-import { fillingOf, firstLine, lessonsOf, noteOf, reachesOf } from "../core/context.ts";
+import { addTo, fillingOf, firstLine, lessonsOf, reachesOf } from "../core/context.ts";
 import { taskOf } from "../core/desk.ts";
 import { baseName } from "../core/files.ts";
 import { titled, type Visit } from "../core/navigation.ts";
@@ -24,6 +24,7 @@ import { Time } from "../atoms/time.tsx";
 import { detailOf } from "../molecules/filling.ts";
 import { TaskForm } from "../molecules/task.tsx";
 import { Attention } from "./attention.tsx";
+import { toNote } from "./context.tsx";
 import { glance, handedLine } from "./listed.ts";
 import { Parts } from "./parts.tsx";
 import { Place } from "./place.tsx";
@@ -91,12 +92,8 @@ function Known({ row, task, store }: Props) {
   if (!request && !reading?.live) return null;
   const { carried, unplaced } = lessonsOf(row, task), learned = [...carried, ...unplaced], [reach] = reachesOf(row, task, status?.asks);
   const books = broughtTo(rows, row)?.here.find(({ part }) => part === "instructions")?.items ?? [], open = () => store.choosePane({ tab: "context" });
-  const add = () => {
-    store.actions.edit(noteOf(row), { kind: reach });
-    open();
-  };
   return <RailSection id="rail/context" title={ui("inspect.context")} summary={used?.figure} actions={<>
-    {reach && <IconButton size="xs" icon="plus" label={ui("context.add")} onClick={add} />}
+    {reach && <IconButton size="xs" icon="plus" label={ui("context.add")} onClick={() => { addTo(store, row, reach); toNote(); }} />}
     <More name={ui("context")} open={open} />
   </>}><RailRows>
     {used && <RailRow icon="layers" label={ui("rail.used")} figure={used.figure} tone={used.tone} hint={[used.detail, used.warning].filter(Boolean).join(" · ")} onOpen={open}

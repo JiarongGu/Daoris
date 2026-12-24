@@ -2,14 +2,14 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ContextBreakdown } from "@daoris/ui/context";
 import type { Brought, ContextEntry, ContextReply, Row, SettingsView } from "../gen/views.ts";
 import type { Store } from "../core/store.ts";
-import { carriers, carry, cite, companionAt, compactingOf, contextOf, fillingOf, firstLine, inForce, lasting, lessonsOf, lookAt, lookedAt, noteOf, partOf, reachesOf, rewritten, scopeOf, settingOf, setupOf, verbOf, weight, wentOf, workOf,
+import { addTo, boxOf, carriers, carry, cite, compactingOf, contextOf, effectOf, endedAt, filesOf, fillingOf, firstLine, inForce, keptAs, lasting, lessonsOf, lookAt, lookedAt, noteOf, partOf, reachesOf, reachName, rewritten, scopeOf, settingOf, setupOf, verbOf, weight, wentOf, workOf,
   type Reach } from "../core/context.ts";
 import { over } from "../core/branches.ts";
 import { calledIn, present } from "../core/circle.ts";
 import { linesOf, type Visit } from "../core/navigation.ts";
 import { controls } from "../core/press.ts";
 import { useQuery } from "../core/query.ts";
-import { companionName, partLabel } from "../core/settings.ts";
+import { partLabel } from "../core/settings.ts";
 import { formOf } from "../core/tasks.ts";
 import { handedBy } from "../core/team.ts";
 import { amount, cast, label, pressLabel, say, ui } from "../core/translate.ts";
@@ -24,9 +24,10 @@ import { Excerpt } from "../molecules/excerpt.tsx";
 import { Fold } from "../molecules/facts.tsx";
 import { countedBy, covers, detailOf, windowLines } from "../molecules/filling.ts";
 import { LessonEntry } from "../molecules/lesson.tsx";
-import { Files } from "../molecules/materials.tsx";
+import { Files, Picked } from "../molecules/materials.tsx";
 import { Receipt } from "../molecules/permissions.tsx";
 import { Feedback } from "../molecules/press.tsx";
+import { Left, Reason } from "../molecules/task.tsx";
 import { openChoosing } from "../core/choosing.ts";
 import { Segments } from "../molecules/tabs.tsx";
 import "./context.css";
@@ -91,30 +92,30 @@ function Fullness({ session, store, reply }: Props & { reply: ContextReply }) {
   </Box>;
 }
 
-const places: Record<Reach, () => string> = {
-  now: () => ui("context.reach.now"), task: () => ui("context.reach.task"),
-  project: () => ui("context.reach.project"), role: () => ui("context.reach.role"), companion: () => ui("context.reach.companion"),
-};
+/// Takes the keyboard to the form that was just begun beside the page.
+export const toNote = () => requestAnimationFrame(() => {
+  const field = document.querySelector<HTMLTextAreaElement>("[data-pane=end] [data-region=note] textarea");
+  field?.focus();
+  field?.setSelectionRange(field.value.length, field.value.length);
+});
 
-/// One place to add or correct something, by how far it should go. Each reach is an act the window already has.
+/// One place to add or correct something, by where it belongs. Each is an act the window already has, and says whom it reaches and from when.
 function Add({ session, task, store, reaches }: Props & { task?: Row; reaches: Reach[] }) {
   const { actions } = store, key = noteOf(session), draft = actions.draft(key), { cites } = draft;
   // Only what is kept for later says where it came from.
   const offered = cites ? reaches.filter(lasting) : reaches, reach = offered.find(name => name === draft.kind) ?? offered[0]!;
   const target = reach === "now" || !task ? session : task, busy = actions.busy(target.id, verbOf(reach));
-  const ready = !busy && !!draft.text.trim() && (!lasting(reach) || !!draft.why?.trim());
+  const { along, reading, left } = filesOf(store, session, reach), ready = !busy && !reading && !!draft.text.trim();
   const send = () => { if (ready) void carry(store, session, task, reach); };
-  const { place, role } = session.evidence.request!;
-  const where = task?.task?.repository || task?.task?.workspace || !task && (place.repository || place.workspace) || ui("context.everywhere");
-  return <Box layout="panel">
+  return <Box layout="panel" region="note">
     <Field multiline lines={3} label={ui("context.add.text")} value={draft.text} edit={text => actions.edit(key, { text })}
       submit={lasting(reach) ? undefined : send} />
-    <Segments label={ui("context.reach")} options={offered} value={reach} display={name => places[name as Reach]()}
-      choose={kind => actions.edit(key, { kind })} />
-    <Text tone="muted">{reach === "task" ? ui("tasks.effect.redirect")
-      : ui(`context.reach.${reach}.help`, { agent: session.named ?? session.who ?? session.groups?.role ?? ui("agent"), place: where, role: task?.task?.role ?? role,
-        companion: companionName(store.read().settings, companionAt(session, task)) ?? ui("companion") })}</Text>
-    {lasting(reach) && <Field label={ui("tasks.lesson.why")} value={draft.why} edit={why => actions.edit(key, { why })} submit={send} />}
+    <Segments label={ui("context.reach")} options={offered} value={reach} display={name => reachName(store, session, task, name as Reach)}
+      choose={kind => draft.text.trim() ? actions.edit(key, { kind }) : addTo(store, session, kind as Reach)} />
+    {effectOf(store, session, task, reach).map(line => <Text key={line} tone="muted">{line}</Text>)}
+    {(along || reading) && <Picked store={store} row={boxOf(session)} current={task?.task?.materials} />}
+    <Left files={left} words={lasting(reach)} />
+    {lasting(reach) && <Reason value={draft.why} edit={why => actions.edit(key, { why })} submit={send} />}
     {cites && <Box as="section" layout="stack" label={ui("lesson.cites")}>
       <Text tone="strong">{ui("lesson.cites")}</Text><Text tone="muted">{ui("lesson.cites.help")}</Text>
       {cites.map(line => <Box key={line.line} layout="stack" tone="accent" padding="start">
@@ -209,16 +210,16 @@ function Learned({ session, task, store, reply, open }: Props & { task?: Row; re
   const { carried, later, past, unplaced } = lessonsOf(session, task, reply?.lessons, reply?.learned), row = task ?? session;
   const ended = carried.filter(lesson => !inForce(lesson)).length;
   if (!task && !carried.length && !later.length && !past.length && !unplaced.length) return null;
-  // What came of this very conversation stands open, as the one it changed goes by it from here on.
-  const here = task ? [] : later.filter(({ source }) => source === session.id), since = later.filter(lesson => !here.includes(lesson));
+  // What came of this very work stands open: the person has just written it, and can put it right where they see it.
+  const here = later.filter(({ source }) => source === row.id), since = later.filter(lesson => !here.includes(lesson));
   const list = (some: typeof carried) => some.map(lesson => <LessonEntry key={lesson.id} lesson={lesson} row={row} store={store} link={open} />);
   return <Part title={ui("context.lessons")} count={carried.length + unplaced.length}
-    from={carried.length + unplaced.length ? ended ? ui("context.lessons.ended", { number: String(ended) }) : undefined : !here.length && ui("context.lessons.none")}>
+    from={carried.length + unplaced.length ? ended ? endedAt(row, String(ended)) : undefined : !here.length && ui("context.lessons.none")}>
     {list(carried)}
     {unplaced.map(({ id, text, why }) => <Box key={id} layout="stack" edge="top" padding="small">
-      <Excerpt text={text} /><Text tone="caption">{ui("tasks.lesson.why")} · {why}</Text>
+      <Excerpt text={text} />{why && <Text tone="caption">{ui("tasks.lesson.why")} · {why}</Text>}
     </Box>)}
-    {here.length > 0 && <Text tone="muted">{ui("context.lessons.here")}</Text>}
+    {here.length > 0 && <Text tone="muted">{ui(task ? "context.lessons.fromTask" : "context.lessons.here")}</Text>}
     {list(here)}
     {since.length > 0 && <Fold summary={ui("context.lessons.later", { number: String(since.length) })}>{list(since)}</Fold>}
     {past.length > 0 && <Fold summary={ui("tasks.lesson.ended", { number: String(past.length) })}>{list(past)}</Fold>}
@@ -286,18 +287,19 @@ function Works({ session, store, open }: Props & { open: Visit }) {
   }, [adding]);
   return <Box layout="stack">
     <Paragraph tone="soft">{ui("context.intro", { agent: session.named ?? session.who ?? session.groups?.role ?? ui("agent") })}</Paragraph>
+    {/* Before anything long, so that what the person came to say is never below the fold. */}
+    <Box layout="stack" reference={spot}>
+      {reaches.length > 0 && (adding ? <Add session={session} task={task} store={store} reaches={reaches} />
+        : <Box layout="toolbar"><Button command="context-add" onClick={() => addTo(store, session, reaches[0]!)}>{ui("context.add")}</Button></Box>)}
+      <Feedback actions={actions} row={session.id} names={task || correcting ? ["send"] : ["send", "learn"]} said={operation => keptAs(session, operation)} />
+      {task && <Feedback actions={actions} row={task.id} names={correcting ? ["redirect"] : ["redirect", "learn"]} said={operation => keptAs(task, operation)} />}
+    </Box>
     {!reply ? <Text tone="soft"><Box as="span" role="status">{ui("loading")}</Box></Text>
       : failed ? <Box role="alert" fill="warning" padding="compact" layout="split">
         <Box layout="label"><Text tone="notice">{say(failed.words)} {failed.text}</Text></Box>
         <Button onClick={() => retry(again + 1)}>{ui("retry")}</Button>
       </Box> : reply.entries.length ? <Fullness session={session} store={store} reply={reply} /> : <Text tone="soft">{ui("context.waits")}</Text>}
     <TurnTokens rows={linesOf(rows, session)} />
-    <Box layout="stack" reference={spot}>
-      {reaches.length > 0 && (adding ? <Add session={session} task={task} store={store} reaches={reaches} />
-        : <Box layout="toolbar"><Button command="context-add" onClick={() => actions.edit(noteOf(session), { kind: reaches[0] })}>{ui("context.add")}</Button></Box>)}
-      <Feedback actions={actions} row={session.id} names={task || correcting ? ["send"] : ["send", "learn"]} />
-      {task && <Feedback actions={actions} row={task.id} names={correcting ? ["redirect"] : ["redirect", "learn"]} />}
-    </Box>
     <Asked session={session} task={task} entry={request} open={open} />
     <Setting session={session} store={store} entry={setting} known={!!reply && !failed} open={open} />
     <Setup session={session} store={store} reply={reply} open={open} />

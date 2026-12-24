@@ -9,7 +9,8 @@ from or how to change it.
 
 **Context** is the first reading of the pane beside a conversation. The line at the foot of the conversation opens it and
 says in a few words what came along: files, lessons, and lessons recorded since the agent started. How full the window is
-stands [beside the model](126-context-beside-the-model.md) on the same line. The pane has one column, in the order a person asks:
+stands [beside the model](126-context-beside-the-model.md) on the same line. The pane has one column. What can be added comes first, then
+the parts in the order a person asks:
 
 | Part | What it shows | Where it is put right |
 |---|---|---|
@@ -23,14 +24,15 @@ stands [beside the model](126-context-beside-the-model.md) on the same line. The
 
 ## Adding something
 
-One form adds or corrects. The person chooses how far it goes, and each choice is an act the window already had:
+One form adds or corrects. The person chooses where it belongs, and each choice is an act the window already had:
 
-- **This agent** sends a message.
-- **Everyone on this task** redirects the task, so it reaches the agent at work and whoever takes the task up later.
-- **This project** and **This role** record a lesson, which needs a reason. A conversation without a task offers both too, and
-  the lesson names the conversation as its source.
+- **For this agent** sends a message. Said to a task's writer, it stays with the task.
+- **Change the task** redirects the task, so it reaches the agent at work and whoever takes the task up later.
+- **Project background** and **Role practice** record a lesson. A reason can be added. A conversation without a task offers both too,
+  and the lesson names the conversation as its source.
 
-Only what the session and task offer is listed. The words wait in the store while the pane is closed.
+The menu beside the message box leads to the same form with what is typed there ([225](225-where-words-belong.md)). The form says whom the
+words reach and from when. Only what the session and task offer is listed. The words wait in the store while the pane is closed.
 
 ## Two ways to hand over
 

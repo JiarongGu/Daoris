@@ -86,7 +86,9 @@ export function taskActions(actions: Actions, records: Map<string, BoardPage>, b
   /// Hands on what is already in the box of the task or the conversation, so it is not written twice. It stays in the box until it has gone out. What answers a
   /// question is no work to hand on.
   function bring(row: Row) {
-    const form = formOf(row.id), { parts: [first, ...rest] = [], materials } = actions.draft(form), box = actions.draft(row.id);
+    const form = formOf(row.id), { kind, text: own, parts: [first, ...rest] = [], materials } = actions.draft(form), box = actions.draft(row.id);
+    // What is kept for later work is words alone. Files stay with the change they were added to.
+    if (kind === "learn" && !own.trim() && changes(row) && box.text.trim()) actions.edit(form, { text: worded(box), brought: { text: box.text, quotes: box.quotes } });
     if (!first || first.brief.trim() || !(row.task ? changes(row) : row.question === undefined) || !written(box)) return true;
     const { text, quotes, materials: files } = box;
     actions.edit(form, { parts: [{ ...first, brief: worded(box).trim(), ...files?.length ? { materials: union(first.materials, files.map(({ name }) => name)) } : undefined }, ...rest],
@@ -95,8 +97,8 @@ export function taskActions(actions: Actions, records: Map<string, BoardPage>, b
   }
 
   /// Opens the form of an act the host offers, on the page's work column. Only starting an agent on a task has none: it is one press. Of what a conversation
-  /// offers, handing work on alone asks for more. Says whether there is a form to go to.
-  function begin(row: Row, action: string) {
+  /// offers, handing work on alone asks for more. Says whether there is a form to go to. `audience` is whom something kept for later is for.
+  function begin(row: Row, action: string, audience?: Draft["audience"]) {
     const { id, acts, task } = row;
     if (!(task ? action !== "claim" : action === "split") || !acts.includes(action)) return false;
     const form = formOf(id);
@@ -105,7 +107,7 @@ export function taskActions(actions: Actions, records: Map<string, BoardPage>, b
     const tree = offer || ["accept", "land", "abandon"].includes(action) ? task?.revision : undefined;
     // Pressing the act of a form that is open or was put away keeps what was filled in.
     const kept = show(id, { text: "", kind: action, parts: action === "split" ? [blank(row)] : undefined, tasks: action === "wait" ? [] : undefined, audience: "project" });
-    actions.edit(form, { tree, subtree: offer && (!offer.single || !!kept?.subtree) });
+    actions.edit(form, { tree, subtree: offer && (!offer.single || !!kept?.subtree), ...audience && { audience } });
     if (kept) actions.forget(id, action);
     return bring(row);
   }
@@ -197,7 +199,7 @@ export function steering(action: string, draft: Draft, repository?: string) {
     : action === "retrospective" ? { repository: repository || undefined, title: draft.title, role: draft.role }
     : action === "wait" ? { tasks: draft.tasks }
     : action === "learn" ? { audience: draft.audience ?? "project", text: draft.withdraw ? undefined : draft.text,
-      why: draft.why, replaces: draft.replaces, withdraw: draft.withdraw || undefined, quotes: cited(draft) }
+      why: draft.why?.trim() || undefined, replaces: draft.replaces, withdraw: draft.withdraw || undefined, quotes: cited(draft) }
     : { subtree: draft.subtree, text: action === "redirect" || action === "note" ? worded(draft) : undefined,
       materials: action === "redirect" ? handed(draft) : undefined };
 }

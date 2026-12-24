@@ -21,7 +21,8 @@ public sealed record Quote(string Session, int Entry, long Seq, DateTimeOffset A
 }
 
 /// <summary>The version selected for this assignment. Role practices and shared project guidance have different audiences.
-/// <paramref name="Task"/> is empty where it was learned in a conversation the person opened directly, which <see cref="Session"/> then names.</summary>
+/// <paramref name="Task"/> is empty where it was learned in a conversation the person opened directly, which <see cref="Session"/> then names.
+/// <paramref name="Why"/> is empty where the person gave no reason. An agent always gives one.</summary>
 public sealed record Lesson(string Id, string Task, string? Workspace, string Repository, string? Role,
     string Author, string Text, string Why, string? Replaces, bool Withdrawn, DateTimeOffset At)
 {
@@ -54,7 +55,7 @@ public sealed record Lesson(string Id, string Task, string? Workspace, string Re
         var scope = Companion is not null ? PersonSaid ? "Your own practice, as the person put it" : "Your own experience"
             : PersonSaid ? Role is null ? "Project guidance" : $"Practice for {Role}"
             : $"Agent experience for {Role ?? "the project"}";
-        return $"{scope} #{Id} ({Origin}, {Author})\n{Text}\nReason: {Why}{CameFrom()}";
+        return $"{scope} #{Id} ({Origin}, {Author})\n{Text}{(Why.Length > 0 ? "\nReason: " + Why : "")}{CameFrom()}";
     }
 
     // Each quotation stands under whoever said it, so what someone else thought reads neither as the reader's own view nor as something the person settled.

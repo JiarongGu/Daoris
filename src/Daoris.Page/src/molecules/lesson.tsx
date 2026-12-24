@@ -40,7 +40,7 @@ export function LessonEntry({ lesson, row, store, link }: Props & { lesson: Boar
     <Text tone="caption">{!live && lesson.text && <>{say(lesson.state)} · </>}{say(lesson.author)} · {say(lesson.audience)}{others.length > 0 && <> · {ui("lesson.after", { who: listed(others) })}</>}</Text>
     <Box layout="split">
       <Fold summary={ui("tasks.lesson.story")}>{quotes.length > 0 && <CameFrom quotes={quotes} store={store} link={link} />}<Facts items={[
-        [ui("record"), "#" + lesson.id], [ui("tasks.lesson.why"), lesson.why],
+        [ui("record"), "#" + lesson.id], [ui("tasks.lesson.why"), lesson.why || undefined],
         [ui("tasks.lesson.source"), <Button variant="ghost" onClick={() => link(source)}>{rows.get(source)?.text ?? source}</Button>],
         [ui("tasks.lesson.when"), <Time iso={lesson.at} />],
         [ui("tasks.lesson.replaces"), lesson.replaces && "#" + lesson.replaces],

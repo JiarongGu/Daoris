@@ -63,8 +63,9 @@ a message the person left on that task, Work supplies the source in place of the
 reason. The original reason remains in the history. On a split only the part the person
 wrote can supply that attribution. An agent's own directions stay under its name.
 
-A holder with permission or the person names the current id in `replaces`, gives a reason
-and supplies new text for the same audience or `withdraw` set to true without text. This
+A holder with permission or the person names the current id in `replaces` and supplies new
+text for the same audience or `withdraw` set to true without text. An agent also gives its
+reason. The person [can leave it out](225-where-words-belong.md#a-reason). This
 works whoever made the earlier record. A role's practice is changed from that role,
 and a companion's own from wherever that one works.
 A stale edit cannot supersede a newer one. Runtime measures the assembled instructions
@@ -100,8 +101,8 @@ same place and role as any other work, so it now goes by the same guidance.
   conversation can stay open for months, and a task elsewhere can have changed what holds. A task's writer keeps what it was
   assigned with, as D46 decided, and its reader is given what holds at the reading.
 - **What is settled there** is recorded with the same `learn` tool. An agent leaves out `task` and means its own
-  conversation. From the window the person uses *What it works from*, which also shows every version and puts it right, the menu of
-  a line, or the console's `learn` on `session/ID`. The person's words
+  conversation. From the window the person uses the plus menu of the box, the *Context* pane, which also shows every version and puts it right, the
+  menu of a line, or the console's `learn` on `session/ID`. The person's words
   are matched against what the person said in that conversation. Later tasks of the place are given the lesson with
   `conversation ID` as its source.
 

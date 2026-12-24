@@ -667,7 +667,7 @@ export function fixture(state: string, frame: (paint: () => void) => void = requ
     if (state === "retry" && verb === "send" && retries++ === 0) throw Error("Lost reply");
     if (state === "refused" && verb === "send" && retries++ === 0)
       return { ...ok, refusal: { words: { key: "views.denied" } } };
-    return { ...ok, outcome: { key: "views.done." + verb } };
+    return { ...ok, outcome: { key: (["learn", "redirect"].includes(verb) ? "tasks.done." : "views.done.") + verb } };
   });
   return store;
 }

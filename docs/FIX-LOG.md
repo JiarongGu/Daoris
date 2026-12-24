@@ -7,6 +7,14 @@ repository.
 
 Defects before the rebuild (D4) are in the reference area's copy of this file (`local/reference/docs/FIX-LOG.md`).
 
+## A project's background could not be kept without a reason, and the page said the wrong thing of who gets it
+
+*Add* stayed grey until *Why* was filled in. The page and Work both held the person to the door that asks an agent for its reason.
+The person's own request is now checked without it, and the agent's door is unchanged. The form also said that words to an agent
+stay in its conversation, though Work puts what a task's writer is told on the task, and it did not say that a direct
+conversation goes by a lesson from the next message. The page now tells these cases apart by who has the task. New tests of Work
+and of the page fail without this. See [saying a thing where it belongs](rebuild/225-where-words-belong.md).
+
 ## Home showed Work's instructions to the agent and what its tools returned
 
 While answers came back to a conversation that had handed work out, its row said *Work handed out from this conversation has

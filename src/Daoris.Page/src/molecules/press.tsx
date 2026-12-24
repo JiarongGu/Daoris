@@ -41,20 +41,20 @@ const Ways = ({ actions, operation }: { actions: Actions; operation: Operation }
 </>;
 
 /// What became of a press, beside the thing it was made on, with what can still be done about it. Nothing is said of one that simply went through.
-/// `children` tell apart several presses of the same act.
-export function OperationFeedback({ actions, operation, children }: { actions: Actions; operation?: Operation; children?: ReactNode }) {
+/// `children` tell apart several presses of the same act. `said` has more to say of one that went through than the host's words.
+export function OperationFeedback({ actions, operation, said, children }: { actions: Actions; operation?: Operation; said?: (operation: Operation) => string | undefined; children?: ReactNode }) {
   if (!operation || operation.reply && !operation.reply.refusal && !operation.reply.outcome) return null;
-  const { reply, displaced, request: { verb, row } } = operation, act = verb !== "answer" && pressLabel(verb);
+  const { reply, displaced, request: { verb, row } } = operation, more = reply?.outcome && said?.(operation), act = verb !== "answer" && pressLabel(verb);
   const where = <>{verb === "seen" && <Text>{ui("sessionId")} · {row.slice(8)}</Text>}{children}</>;
   if (reply?.refusal) return <Callout live tone="warning" title={act}
     actions={(displaced || canRetry(operation)) && <Ways actions={actions} operation={operation} />}>{where} {toldOf(reply.refusal)}</Callout>;
   return <Row wrap gap={2}>
-    {reply ? <Outcome words={reply.outcome!} /> : <Underway>{act && act + " · "}{ui("views.pending")}</Underway>}{where}<Ways actions={actions} operation={operation} />
+    {more ? <InlineMessage tone="success">{more}</InlineMessage> : reply ? <Outcome words={reply.outcome!} /> : <Underway>{act && act + " · "}{ui("views.pending")}</Underway>}{where}<Ways actions={actions} operation={operation} />
   </Row>;
 }
 
-export const Feedback = ({ actions, row, names }: { actions: Actions; row: string; names: string[] }) =>
-  names.map(name => <OperationFeedback key={name} actions={actions} operation={actions.operation(row, name)} />);
+export const Feedback = ({ actions, row, names, said }: { actions: Actions; row: string; names: string[]; said?: (operation: Operation) => string | undefined }) =>
+  names.map(name => <OperationFeedback key={name} actions={actions} operation={actions.operation(row, name)} said={said} />);
 
 /// The presses nobody answered, wherever they were made, each with the words it carried.
 export function Unconfirmed({ actions }: { actions: Actions }) {

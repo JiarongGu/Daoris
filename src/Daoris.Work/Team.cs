@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Daoris.Configuration;
 using Daoris.Delivery;
 using Daoris.Kernel;
@@ -28,6 +29,20 @@ public sealed partial class Team
     // Every role is given status by default, so its declaration is Configuration's built-in.
     public static IReadOnlyDictionary<string, Door> Doors => field ??=
         SettingsFile.ReadDoors(typeof(Team), new(Member)).Add("status", Profile.BuiltInDoors["status"]);
+
+    /// <summary>What a request is held to. An agent gives a reason for what it learned, since its experience is weighed by it. The person owes nobody one for
+    /// how their own work is done.</summary>
+    public static Door Asked(string name, bool byPerson) => byPerson && name == "learn" ? Told : Doors[name];
+    static Door Told
+    {
+        get
+        {
+            if (field is not null) return field;
+            var input = JsonObject.Create(Doors["learn"].Input!.Value)!;
+            input.Remove("required");
+            return field = Doors["learn"] with { Input = JsonSerializer.SerializeToElement(input) };
+        }
+    }
 
     /// <summary>The copy a task holds and the calls Work still owes for it.</summary>
     internal Dispatch? Job(string id) => jobs.GetValueOrDefault(id);

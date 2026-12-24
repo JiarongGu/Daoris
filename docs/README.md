@@ -208,6 +208,7 @@ below lists every current note, by subject. The order of the work is `../ROADMAP
 |`rebuild/221-working-across-makers.md`|A real change from the window through a different maker's reading to a verified landing, and work across file systems|
 |`rebuild/222-current-result.md`|Tell which version of a result to go by once the request has changed, and why a check ended without a verdict|
 |`rebuild/223-words-for-the-person.md`|What the list, Home and the box say of a conversation, and what stays between Daoris and the agent|
+|`rebuild/225-where-words-belong.md`|Say something for this answer, the task, the project or a role, and know whom it reaches and from when|
 
 ## The rebuild's old notes (history)
 
