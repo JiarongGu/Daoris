@@ -7,6 +7,15 @@ Changes before the rebuild ([D4](docs/decisions/D4.md)) are in the reference are
 
 ## Unreleased
 
+- Start this build with a fresh home (record version 45). Keep the previous folder for the
+  build that created it. Set `DAORIS_HOME` separately for the new one.
+- Return answers across projects and check the latest request. Retry failed checks without
+  paying for a second reading of the same work. Keep setup output and the reason a task stopped.
+- Recover a conversation after temporary failures, keep permission cards answerable, and keep
+  unsent words when composing Chinese text, closing a form or recovering a lost page.
+- Start programs with the current tool paths and personal settings. Report the model and effort
+  that actually ran, including after a change from the console.
+
 - Type @ or use the plus menu in chat to find another conversation by title, project or participant.
   Choosing one starts an editable request.
 - Send questions into another busy conversation. They survive a restart, identify the sender

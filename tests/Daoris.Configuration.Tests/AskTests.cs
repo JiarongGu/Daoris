@@ -108,6 +108,22 @@ public sealed class AskTests
     }
 
     [Fact]
+    public async Task A_card_whose_first_write_rolled_back_still_reaches_the_window_once_for_the_same_take()
+    {
+        await using var rig = await Running();
+        await using var agent = await Session(rig);
+        var failed = rig.Store.Failing(Ask);
+        await agent.SendAsync(Act);
+        await failed;
+        await rig.Clock.UntilWaitingWithin(TimeSpan.FromSeconds(1), Patience.Token).WaitAsync(TimeSpan.FromSeconds(4));
+        rig.Clock.Now += TimeSpan.FromSeconds(1);
+        var card = await rig.Asked();
+        await rig.Answer(card, "once");
+        Assert.Equal(Kinds.Released, (await agent.ReadAsync().WaitAsync(Patience.Token))!.Message.Message.Kind);
+        Assert.Single(rig.Record(), m => m.Message.Kind == Ask);
+    }
+
+    [Fact]
     public async Task A_failed_grant_commit_writes_neither_and_the_next_try_writes_both_for_the_same_press()
     {
         await using var rig = await Running();

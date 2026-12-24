@@ -358,6 +358,13 @@ public sealed class RecoveryTests
         var (other, _) = await rig.Start("at once", until: SessionState.Working);
 
         var late = rig.Record().Single(m => m.Message.Kind == Start && m.Message.Body == "later").Seq.ToString();
+        // This message is withdrawn while it waits its turn. The next one must still wait for the start.
+        using var cancel = new CancellationTokenSource();
+        var withdrawn = rig.Window.CallAsync(new Kernel.Message(Say, late) { Request = true, Deadline = rig.Clock.Now + Rig.Ending, Body = "ignore this" }, cancel: cancel.Token);
+        await rig.Call(RuntimeProtocol.Context, other);
+        cancel.Cancel();
+        Assert.Equal(Kernel.Kinds.Ended, (await withdrawn.WaitAsync(Patience.Token)).Word);
+        await rig.Call(RuntimeProtocol.Context, other);
         var said = rig.Call(Say, late, "and test it");
         Assert.Equal(CarriedOut, (await rig.Call(Stop, other)).Reply?.Message.Kind);
         Assert.False(slow.IsCompleted || said.IsCompleted);

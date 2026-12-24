@@ -633,7 +633,7 @@ editor, scheduler, step judge, file logs, builder check tool, reader, routes, la
 loop, rows and catalogue leave with that program. Views and Page render the board.
 Record version 18 introduced the admitted revision on open requests, the plugin declarations in a
 session's given, repository registrations, Map facts, coverage and affected repositories at submission.
-Purge an incompatible store. Opening a purged home with an older build is unsupported.
+Keep an incompatible store with its original build. Use a fresh home for the new build.
 
 ### Role requirements (slice 9, built)
 

@@ -31,7 +31,9 @@ Open a task on the work board to see its assignments and result. **New
 session** opens a conversation with one role. Settings holds the accounts
 and roles. With Claude Code installed and signed in, [adding an account by name](docs/rebuild/197-independent-desktop.md)
 is all it takes to begin. The default home is `%LOCALAPPDATA%\Daoris-Rebuild`. Set
-`DAORIS_HOME` to keep another project's desktop data separately.
+`DAORIS_HOME` to keep another project's desktop data separately. This build uses record version 45.
+If an earlier build created your home, keep that folder for the earlier build.
+Point `DAORIS_HOME` at a new folder before starting this one. It starts empty.
 
 ## Use Daoris from a terminal
 

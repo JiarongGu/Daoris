@@ -108,7 +108,7 @@ public interface IStore : IDisposable
     Stored? Get(long seq);
 }
 
-public sealed class EarlierBuildException() : InvalidOperationException("An earlier build wrote this home. Please purge it before opening it again.");
+public sealed class EarlierBuildException() : InvalidOperationException("An earlier build wrote this home. Keep it for that build and choose a new home for this one.");
 
 /// <summary>The record on SQLite (design 52): one database, WAL, every commit synced; messages and decisions append-only (triggers refuse a change), the kernel's
 /// state in tables beside them changed only in the transaction of the message that changes it. One connection, its use serialised, holding the database

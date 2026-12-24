@@ -341,12 +341,15 @@ public sealed partial class RuntimeService
         foreach (var done in opening.Where(o => o.Value.IsCompleted).Select(o => o.Key).ToArray()) opening.Remove(done);
         Task[] before = [.. keys.Select(k => opening.GetValueOrDefault(k)).OfType<Task>()];
         if (!starts && before.Length == 0) return ServeAsync(read, stop.Token);
+        var prior = Task.WhenAll(before);
         var task = Aside(read, async ct =>
         {
-            await Task.WhenAll(before).WaitAsync(ct).ConfigureAwait(false);
+            await prior.WaitAsync(ct).ConfigureAwait(false);
             await ServeAsync(read, ct).ConfigureAwait(false);
         });
-        foreach (var key in keys) opening[key] = task;
+        // Withdrawing a waiter ends its own take but cannot let a later message pass a start still in progress.
+        var through = prior.IsCompletedSuccessfully ? task : Task.WhenAll(prior, task);
+        foreach (var key in keys) opening[key] = through;
         return Task.CompletedTask;
     }
 

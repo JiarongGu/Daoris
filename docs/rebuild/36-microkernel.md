@@ -256,7 +256,7 @@ failed switches and the change that clears each failure. Version 21 records the 
 and the approved declarations at load and on grant changes. Version 20 added the account fingerprint to runs and waits
 and the driver's blocking verdict to quota reports. Version 19 added `config.read@1` to the stored
 configuration subscription and `config.rejected@1` to the window watch. Group subscriptions are fixed for
-the life of a record. Purge a home from an incompatible build before use. Opening refuses
+the life of a record. Keep an incompatible home for its original build and choose a fresh folder for this one. Opening refuses
 an earlier format before creating tables. The native dialog or the console explains why
 in the system language. Returning to an older build on the new store is unsupported
 ([D2](../decisions/D2.md), [build policy](../entries/compatible-builds.md)).

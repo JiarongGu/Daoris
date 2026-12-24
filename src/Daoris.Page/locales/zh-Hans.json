@@ -849,7 +849,7 @@
   "views.session": "会话",
   "views.replaying": "正在加载会话历史记录。",
   "views.restarting": "窗口正在重启。",
-  "views.earlierHome": "此 Daoris 主目录由较早版本写入。使用当前版本打开前，必须清空此主目录。",
+  "views.earlierHome": "此目录由较早版本的 Daoris 创建。请保留原目录供旧版使用，并将新版的 DAORIS_HOME 设为一个新目录。",
   "views.quitting": "窗口正在退出。",
   "views.windowLost": "窗口画面多次重新加载都没有恢复，Daoris 已停止运行。对话和工作都已保存，重新打开就能继续。",
   "views.state.Queued": "等待资源",

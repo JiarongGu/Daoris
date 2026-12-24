@@ -116,9 +116,9 @@ public sealed partial class DesktopTests : DesktopFixture
 public sealed class DialogTests
 {
     [Theory]
-    [InlineData("en", "earlier build.*must purge")]
-    [InlineData("zh-Hans", "较早版本.*必须清空")]
-    public void An_earlier_home_explains_the_required_purge_in_the_native_dialog(string language, string words)
+    [InlineData("en", "earlier build.*Keep.*new.*DAORIS_HOME")]
+    [InlineData("zh-Hans", "较早版本.*保留.*新.*DAORIS_HOME")]
+    public void An_earlier_home_explains_how_to_keep_the_original_in_the_native_dialog(string language, string words)
     {
         System.Globalization.CultureInfo.CurrentUICulture = new(language);
         Assert.Matches(words, ViewsModule.Describe(new EarlierBuildException()));

@@ -379,19 +379,28 @@ public sealed class ConfigurationService
         }
         var (kind, subject, doors) = (act["kind"]!.GetValue<string>(), act["subject"]!.GetValue<string>(), asked.Doors);
         var input = act["body"]!.GetValue<string>();
-        var kept = new KeptTake(writes, ask, closing.Token);
         // Show the same two arguments the agent supplied. The held message stays untouched.
         if (kind == RuntimeProtocol.HandBack && act["attrs"]?["files"] is JsonArray { Count: > 0 } files)
             input = new JsonObject { ["result"] = input, ["files"] = files.DeepClone() }.ToString();
-        var answer = await AnswerAsync(kept.Lost, new Message(Ask, m.Subject)
+        var request = new Message(Ask, m.Subject)
         {
             Request = true, Deadline = m.Deadline, Re = ask.Message.Seq, Attrs = Attrs.None.With("watchEnd", "true"),
             Body = JsonSerializer.Serialize(new WindowCard(kind, subject, [.. doors], true, true,
                 [.. asked.Offered.Select(s => s.Name)], (asked.Session?.Attrs["session"] as Value.Text)?.V,
                 m.Re!.Value, input, act["attrs"]?["deliversRefusalReason"]?.ToString() == "true",
                 asked.Declarations, asked.Earlier, asked.Session?.Role, act["attrs"]?["act"]?.ToString()), JsonSerializerOptions.Web),
-        }).ConfigureAwait(false);
-        return async () => { await using (kept.ConfigureAwait(false)) await CarryAsync(ask, answer, asked).ConfigureAwait(false); };
+        };
+        var kept = new KeptTake(writes, ask, closing.Token);
+        try
+        {
+            var answer = await AnswerAsync(kept.Lost, request).ConfigureAwait(false);
+            return async () => { await using (kept.ConfigureAwait(false)) await CarryAsync(ask, answer, asked).ConfigureAwait(false); };
+        }
+        catch
+        {
+            await kept.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
     }
 
     /// <summary>The take of an ask, held from its card until its answer is committed, also while that waits behind other edits. A renewal that could not be
@@ -429,7 +438,7 @@ public sealed class ConfigurationService
     {
         var deadline = request.Deadline!.Value;
         using var withdraw = CancellationTokenSource.CreateLinkedTokenSource(lost);
-        var call = handle.CallAsync(request, cancel: withdraw.Token);
+        var call = writes.RetryAsync(() => handle.CallAsync(request, cancel: withdraw.Token), withdraw.Token, deadline);
         while (deadline - clock.GetUtcNow() is var left && left > TimeSpan.Zero)
             try { return await call.WaitAsync(left < LongestWait ? left : LongestWait, clock).ConfigureAwait(false); }
             catch (TimeoutException) { }

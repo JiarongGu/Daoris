@@ -11,6 +11,7 @@ import { controls } from "../core/press.ts";
 import { useQuery } from "../core/query.ts";
 import { companionName, partLabel } from "../core/settings.ts";
 import { formOf } from "../core/tasks.ts";
+import { handedBy } from "../core/team.ts";
 import { amount, cast, label, pressLabel, say, ui } from "../core/translate.ts";
 import { readingOf } from "../core/usage.ts";
 import { Box } from "../atoms/box.tsx";
@@ -227,11 +228,13 @@ function Learned({ session, task, store, reply, open }: Props & { task?: Row; re
 /// Which models have worked here and how much each was given, then what the next one will be: another maker in this conversation takes over exactly
 /// this context, and a new start on the task is given the request, today's settings and the lessons in force. Which one goes on is picked from the list this leads to.
 function Carriers({ session, task, store, reply, open }: Props & { task?: Row; reply?: ContextReply; open: Visit }) {
-  const agents = carriers(reply?.runs, session.evidence.resolved), notes = partOf(reply, "handover"), { previous } = session.evidence.request ?? {};
+  const agents = carriers(reply?.runs, session.evidence.resolved), notes = partOf(reply, "handover");
+  const { rows } = store.read(), from = task && handedBy(rows, session);
+  const previous = from?.how === "took" && rows.get(from.id);
   return <Part title={ui("context.agents")}>
     {previous && <Box layout="toolbar">
       <Text tone="soft">{ui("context.agents.previous")}</Text>
-      <Button variant="ghost" onClick={() => open("session/" + previous)}>{store.read().rows.get("session/" + previous)?.who ?? ui("views.entry.session", { name: previous })}</Button>
+      <Button variant="ghost" onClick={() => open(previous.id)}>{previous.who ?? ui("views.entry.session", { name: previous.id.slice("session/".length) })}</Button>
     </Box>}
     {agents.length > 0 && <Box region="context-agents">{agents.map(({ cast: who, first, again, efforts }, i) => <Box key={first.run}>
       <Text tone="strong">{cast({ ...who, effort: efforts.join(" → ") })}</Text>{" "}

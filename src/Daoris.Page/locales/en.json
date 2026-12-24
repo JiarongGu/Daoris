@@ -849,7 +849,7 @@
   "views.session": "Session",
   "views.replaying": "Session history is still loading.",
   "views.restarting": "The window is restarting.",
-  "views.earlierHome": "An earlier build wrote this Daoris home. You must purge the home before opening it with this build.",
+  "views.earlierHome": "An earlier build wrote this Daoris home. Keep it for that build. Choose a new folder with DAORIS_HOME to use this build.",
   "views.quitting": "The window is quitting.",
   "views.windowLost": "The window could not be drawn again after several tries, so Daoris has stopped. Your conversations and work are kept. Open Daoris again to go on.",
   "views.state.Queued": "Waiting for room",

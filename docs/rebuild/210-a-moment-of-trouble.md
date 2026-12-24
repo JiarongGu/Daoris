@@ -38,6 +38,10 @@ and is saved with it. Nothing is written over a file that has not been read.
 
 ## A person answers a permission card once
 
+A first attempt to post the card can roll back before the window sees it. Configuration now retries that
+write while the ask is live. If it cannot hand the answer to the editor, it stops renewing the take.
+A withdrawn message waiting behind a slow start also leaves the start in place for later messages.
+
 A renewal writes nothing itself, but it fails with the batch it shares. One such failure ended the wait
 behind a card. The card stayed on the screen, and the answer to it did nothing.
 [Configuration](../../src/Daoris.Configuration/ConfigurationService.cs) and
