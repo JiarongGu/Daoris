@@ -15,6 +15,7 @@ public class FilesThrough(IFiles inner) : IFiles
     public virtual IAsyncEnumerable<Entry> ListAsync(FilePath folder) => inner.ListAsync(folder);
     public virtual ValueTask CreateFolderAsync(FilePath folder) => inner.CreateFolderAsync(folder);
     public virtual ValueTask LinkFolderAsync(FilePath path, FilePath folder) => inner.LinkFolderAsync(path, folder);
+    public virtual ValueTask CopyAsync(FilePath from, FilePath to, CancellationToken ct = default) => inner.CopyAsync(from, to, ct);
     public virtual ValueTask MoveAsync(FilePath from, FilePath to) => inner.MoveAsync(from, to);
     public virtual ValueTask DeleteAsync(FilePath path, bool tree = false, CancellationToken ct = default, string? identity = null) => inner.DeleteAsync(path, tree, ct, identity);
     public virtual IWatch Watch(FilePath folder, int most) => inner.Watch(folder, most);

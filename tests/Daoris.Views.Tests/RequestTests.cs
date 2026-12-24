@@ -238,6 +238,17 @@ public sealed class RequestTests
     }
 
     [Fact]
+    public void The_handover_line_identifies_the_writer_who_is_letting_go()
+    {
+        var (views, fold) = SnapshotTests.Watch();
+        fold(Asked());
+        Start(fold, "42", Tern);
+        fold(new("task.noted@1", "a") { Body = """{"author":"session:42","text":"","action":"reassign","to":{"role":"editor"}}""" });
+        var line = Assert.Single(Story(views), row => row.Words.Key == "views.story.reassign");
+        Assert.Equal("session/42", line.Step!.Target);
+    }
+
+    [Fact]
     public void A_request_tells_who_did_what_and_what_was_decided_without_opening_a_conversation()
     {
         var (views, fold) = SnapshotTests.Watch();

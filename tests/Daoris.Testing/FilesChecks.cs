@@ -37,6 +37,19 @@ public abstract class FilesChecks
     }
 
     [Fact]
+    public async Task A_copied_file_has_the_bytes_of_the_first_and_never_takes_the_place_of_another()
+    {
+        var (files, root) = Open();
+        await files.WriteWholeAsync(root / "a.txt", Bytes("one"));
+        await files.WriteWholeAsync(root / "b.txt", Bytes("two"));
+        await files.CopyAsync(root / "a.txt", root / "c.txt");
+        Assert.Equal(Bytes("one"), await files.ReadAsync(root / "c.txt"));
+        await Refused(FileFaultKind.Taken, () => files.CopyAsync(root / "a.txt", root / "b.txt"));
+        Assert.Equal(Bytes("two"), await files.ReadAsync(root / "b.txt"));
+        await Refused(FileFaultKind.NotFound, () => files.CopyAsync(root / "none.txt", root / "d.txt"));
+    }
+
+    [Fact]
     public async Task Only_one_writer_can_hold_a_new_file_and_its_release_cannot_end_a_later_hold()
     {
         var (files, root) = Open();

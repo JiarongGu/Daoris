@@ -144,7 +144,7 @@ test("a companion who asks to take work on is told by its name, and not by its n
   const ask = (input: object) => ({ seq: 30, version: 31, kind: "act.reassign@1", subject: "9", session: "9", action: { key: "door.reassign" }, input: JSON.stringify({ task: "1", ...input }), doors: ["reassign"], choices: [] }) as unknown as Permission;
   const card = ask({ text: "Move it to the hall." }), { roles } = store.roles.at({ workspace: "club" });
   setLanguage("en");
-  assert.match(cardWords(card, rows, known).title, /Take on unfinished work/);
+  assert.match(cardWords(card, rows, known).title, /Hand off or take on unfinished work/);
   assert.equal(cardWords(card, rows, known).preview, "Open day notice · Go on as host · Move it to the hall.");
   // Before the person says yes the card tells the model too, and says so where it is not the one they are talking with.
   assert.equal(takingOn(card, rows, known, roles), "Open day notice · Go on as host · Grove · Autumn · Move it to the hall.");

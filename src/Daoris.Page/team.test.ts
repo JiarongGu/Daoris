@@ -160,6 +160,18 @@ test("a task is followed from hand to hand, with what was sent back and who come
   assert.equal(dutyOf(rows, rows.get("session/3")!), "holder");
 });
 
+test("a writer who passed the task on is distinguished from a stopped attempt", () => {
+  const stopped = { section: "earlier", signal: "fail", detail: { key: "views.now.stopped" } } as const;
+  const rows = picture(task("1", { sessions: ["session/1", "session/2", "session/3"], holder: "session/3" }),
+    agent("1", "1", stopped), agent("2", "1", stopped), agent("3", "1"),
+    row("place/task/1", "place", { children: ["handover"] }),
+    row("handover", "step", { step: { target: "session/2", who: { key: "views.who" } }, words: { key: "views.story.reassign", args: { role: "editor" } } }));
+  const [prior, passed] = relay(rows, "task/1");
+  assert.equal(prior?.state, "failed");
+  assert.equal(passed?.state, "done");
+  assert.deepEqual(passed?.words, { key: "team.passed", args: { role: "editor" } });
+});
+
 test("a change of maker in one conversation and the colleague who helped stay on the same leg", () => {
   const moved = { key: "views.move.ran", args: { from: "Pine · Day", to: "Lark · Night" } };
   const rows = picture(

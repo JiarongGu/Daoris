@@ -15,7 +15,9 @@ public abstract class HostProcess : IDisposable
     static readonly string Build = new DirectoryInfo(AppContext.BaseDirectory).Parent!.Name;
     protected readonly string scratch = Directory.CreateDirectory(Path.Combine(Root, "_fixtures",
         Environment.GetEnvironmentVariable("DAORIS_WSL") ?? "", $"extension-{Guid.NewGuid():N}")).FullName;
-    protected string Home => Path.Combine(scratch, "home");
+    /// <summary>The home a start opens, and the build that opens it.</summary>
+    protected string Home { get; set; }
+    protected string Host { get; set; } = Path.Combine(Output("src/Daoris.Drivers"), "daoris-host.dll");
     protected string Work => Path.Combine(scratch, "work");
 
     static string Up(string at)
@@ -29,6 +31,7 @@ public abstract class HostProcess : IDisposable
 
     protected HostProcess()
     {
+        Home = Path.Combine(scratch, "home");
         foreach (var folder in new[] { Work, Path.Combine(scratch, "person"), Path.Combine(scratch, "temp") }) Directory.CreateDirectory(folder);
         var settings = Path.Combine(Home, Scope.Machine.File(grants: false));
         Directory.CreateDirectory(Path.GetDirectoryName(settings)!);
@@ -56,7 +59,7 @@ public abstract class HostProcess : IDisposable
         start.Environment["DAORIS_HOME"] = Home;
         foreach (var name in new[] { "USERPROFILE", "HOME", "APPDATA", "LOCALAPPDATA" }) start.Environment[name] = Path.Combine(scratch, "person");
         foreach (var name in new[] { "TEMP", "TMP" }) start.Environment[name] = Path.Combine(scratch, "temp");
-        start.ArgumentList.Add(Path.Combine(Output("src/Daoris.Drivers"), "daoris-host.dll"));
+        start.ArgumentList.Add(Host);
         foreach (var arg in args) start.ArgumentList.Add(arg);
         return Process.Start(start)!;
     }
@@ -107,7 +110,7 @@ public abstract class HostProcess : IDisposable
             return next.Data;
         }
 
-        public Task<JsonElement> Press(string row, string verb, object? payload = null) => Ask("press", new { row, verb, payload });
+        public Task<JsonElement> Press(string row, string verb, object? payload = null, long version = 0) => Ask("press", new { row, verb, version, payload });
 
         /// <summary>Machine also asks how loaded the machine is, which is read only while a seat shows it.</summary>
         public async Task<IReadOnlyList<Row>> Open(string place, bool? machine = null) =>
