@@ -193,4 +193,9 @@ test("a lesson says whose words moved its owner, leads back to the line and is p
   assert.deepEqual(visits, [[chat, undefined, { row: "session/2/entry/2", round: undefined }], [chat, undefined, { row: "session/2/entry/1", round: 19 }]]);
   store.actions.edit("act/" + chat, { kind: "learn", replaces: "31", text: lesson.text, why: "Said better." });
   assert.ok(drawn(store, LessonEntry, { lesson, row: root(), link() {} }).includes(ui("tasks.confirm")));
+  // Letting it go asks for no reason either, and says from when this conversation goes without it.
+  store.actions.edit("act/" + chat, { text: "", why: undefined, withdraw: true });
+  const letGo = drawn(store, LessonEntry, { lesson, row: root(), link() {} });
+  for (const words of [ui("tasks.effect.forget"), ui("context.from.change")]) assert.ok(letGo.includes(words), words);
+  assert.match(letGo, new RegExp(`<button(?![^>]*disabled)[^>]*>(?:<[^>]*>)*${ui("tasks.confirm")}`));
 });

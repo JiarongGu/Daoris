@@ -29,7 +29,7 @@ public sealed class AlongTests : WorkFixture
         Assert.True(talk.Refusal is null, talk.Refusal?.Text);
         var row = "session/" + talk.Session;
         await Replied(window, row);
-        Assert.Null((await Press(window, row, "learn", new { audience = "project", text = Rule, why = "周刊的决定。" })).Refusal);
+        Assert.Null((await Press(window, row, "learn", new { audience = "project", text = Rule })).Refusal);
         return row;
     }
 

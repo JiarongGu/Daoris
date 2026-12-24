@@ -2356,6 +2356,27 @@ public sealed partial class BoardTests : IAsyncLifetime
             .GetProperty("entries").EnumerateArray()).GetProperty("state").GetString());
     }
 
+    // The person owes nobody a reason for how their own work is done, and none is made up for them. Nobody can weigh an agent's experience without one.
+    [Fact]
+    public async Task The_person_keeps_corrects_and_withdraws_guidance_without_a_reason_and_an_agent_has_to_give_one()
+    {
+        const string Old = "本栏通知署名「苇间」。", New = "本栏通知一律署名「松枝」。";
+        var task = await Leading("w1", "lake");
+        await using var writer = await Plain("w1");
+        Assert.Contains("why", (await Ask("learn", new { task, audience = "project", text = Old }, from: writer, refused: true)).ToString());
+        var first = await Ask("learn", new { task, audience = "project", text = Old }, seat: "desktop");
+        var kept = await Ask("learn", new { task, text = New, replaces = Id(first) }, seat: "desktop");
+
+        await OpenWork("lake");
+        var given = Assert.Single(Lessons(await Room("room2")));
+        Assert.Equal((New, "", Person), (given.Text, given.Why, given.Author));
+        Assert.EndsWith("\n" + New, given.AsInstruction());
+
+        await Ask("learn", new { task, withdraw = true, replaces = Id(kept) }, seat: "desktop");
+        await OpenWork("lake");
+        Assert.Empty(Lessons(await Room("room3")));
+    }
+
     // Shared experience reaches both roles under the agent's name. A quotation carries the person's words and their source.
     // Whoever holds the work corrects any version in effect of its place, the person's included, a role's practice only from
     // that role; a replacement names the version in effect, and only Runtime's capacity bounds how much is carried.

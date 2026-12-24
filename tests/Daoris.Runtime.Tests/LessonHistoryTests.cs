@@ -30,6 +30,8 @@ public sealed class LessonHistoryTests
         Assert.Empty(book.At("elsewhere", null, null, "one"));
         Assert.Equal([publicFirst, publicEdit], book.HistoryAt("home", null, null, "two"));
         Assert.Same(publicEdit, Assert.Single(book.At("home", null, null)));
+        // A project without a repository does not stand for those in it, and the window says so (note 225).
+        Assert.Empty(book.HistoryAt("home", "lib", null));
         Assert.Same(publicFirst, Assert.Single(book.At("home", null, null, counts: l => l.Id != "3")));
     }
 }

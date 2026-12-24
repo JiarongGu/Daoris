@@ -2004,6 +2004,22 @@ for (const lang of ["en", "zh-Hans"]) {
     assert.doesNotMatch(words, /context\.|views\.|undefined/);
   });
 
+  test(lang + " the form beside a conversation shows the files that go along and names those that do not", async () => {
+    const store = await gallery("context"), file = { name: "beds.csv", text: "North,Tulips" }, column = async () => (await render(store, lang)).split(ui("context.add.text")).at(-1)!;
+    store.actions.edit(id, { text: "Go by this plan", materials: [file] });
+    store.actions.edit("context/" + id, { kind: "project", text: "Go by this plan", brought: { text: "Go by this plan" } });
+    assert.ok((await column()).includes(ui("context.files.words", { files: "beds.csv" })));
+    store.actions.edit("context/" + id, { kind: "task" });
+    const task = await column();
+    assert.ok(task.includes("beds.csv") && !task.includes(ui("context.files.words", { files: "beds.csv" })) && !task.includes(ui("context.files.left", { files: "beds.csv" })));
+    // A task's own box already changes the task with its files. What it keeps for later is words.
+    const page = await gallery("task-steer"), at = page.read().place;
+    page.actions.edit(at, { text: "Go by this plan", materials: [file] });
+    page.tasks.begin(page.read().rows.get(at)!, "learn");
+    page.choosePane({ tab: "work" });
+    assert.ok((await render(page, lang)).includes(ui("context.files.words", { files: "beds.csv" })));
+  });
+
   test(lang + " Home shows a live permission before any work, and then the work in the group it stands in", async () => {
     const store = await snapshot("home", [row("sessions", "list"), row("place/home", "page", { detail: { key: "home.hint" } })]);
     const empty = await render(store, lang);
