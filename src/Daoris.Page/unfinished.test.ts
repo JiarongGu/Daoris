@@ -4,7 +4,7 @@ import { after, test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
-import { cardWords, takingOn } from "./src/core/calling.ts";
+import { askedAt, cardWords, takingOn } from "./src/core/calling.ts";
 import { formOf, steering, taskControls } from "./src/core/tasks.ts";
 import { at, beside, leftAt, successorFor, takeOn, waysOf } from "./src/core/unfinished.ts";
 import { Store } from "./src/core/store.ts";
@@ -150,6 +150,11 @@ test("a companion who asks to take work on is told by its name, and not by its n
   assert.equal(takingOn(card, rows, known, roles), "Open day notice · Go on as host · Grove · Autumn · Move it to the hall.");
   assert.equal(takingOn(ask({ role: "writer" }), rows, known, roles), "Open day notice · Go on as writer · on Meadow · Summer, not Grove · Autumn as now");
   assert.equal(takingOn(ask({ companion: "wren" }), rows, known, roles), "Open day notice · Wren · Go on as writer · on Meadow · Summer, not Grove · Autumn as now");
+  rows.set("session/9", { ...talk, within: "task/2" });
+  const own = ask({ task: undefined, companion: "wren", role: "writer" });
+  assert.equal(askedAt(own, rows)?.workspace, "club");
+  assert.match(takingOn(own, rows, known, roles)!, /^Seat plan · Wren · Go on as writer · on Meadow/);
+  assert.equal(takingOn({ ...own, kind: "act.note@1" }, rows), undefined);
 });
 
 test("a long list opens to its last line on the card and beside the talk", async () => {

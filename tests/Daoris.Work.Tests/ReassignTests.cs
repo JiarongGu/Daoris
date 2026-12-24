@@ -77,6 +77,43 @@ public sealed partial class BoardTests
             && note.TryGetProperty("to", out var to) && to.ValueKind == JsonValueKind.Object && to.GetProperty("companion").GetString() == "c-2");
     }
 
+    [Theory]
+    [InlineData("stop")]
+    [InlineData("reassign")]
+    public async Task A_writer_already_being_relieved_cannot_undo_the_persons_choice(string action)
+    {
+        var task = await Written("lake", "c-1", "w1");
+        await using var writer = await Lead("w1", Target("lake", "guide"));
+        if (action == "stop") await Ask(action, new { task }, seat: "desktop");
+        else await Ask(action, new { task, companion = "c-2" }, seat: "desktop");
+        // The stop has been sent but the writer has not closed yet.
+        await Ask("reassign", new { role = "guide", companion = "c-3" }, from: writer, refused: true);
+        await LetGo("w1");
+        if (action == "reassign") Assert.Equal("c-2", Carried((await Take(runtime, Start)).Message.Message, "companion"));
+        else await RoomBack("w1");
+    }
+
+    [Fact]
+    public async Task A_writer_hands_its_own_work_on_without_a_second_task_or_a_press()
+    {
+        var task = await Written("lake", "c-1", "w1");
+        await using var writer = await Lead("w1", Target("lake", "guide"));
+        await Ask("reassign", new { role = "other" }, from: writer, refused: true);
+        const string Progress = "前半已经写好，接着核对日期。";
+        await Ask("reassign", new { role = "guide", companion = "c-2", text = Progress }, from: writer);
+        await LetGo("w1");
+        var next = await Take(runtime, Start);
+        Assert.Equal((task, "guide", "c-2", "w1"), (next.Message.Message.Subject, Carried(next.Message.Message, "role"),
+            Carried(next.Message.Message, "companion"), Carried(next.Message.Message, "lease")));
+        Assert.Contains(Progress, next.Message.Message.Body);
+        await Begin(next, "w2", room: "w1");
+        await Ask("reassign", new { task, role = "guide" }, from: writer, refused: true);
+        await Fact(new SessionFact.Closed("w2", Notice));
+        var read = (await Room("r1", reader: true)).Message.Message.Body;
+        Assert.Contains(Words, read);
+        Assert.DoesNotContain(Progress, read);
+    }
+
     [Fact]
     public async Task A_part_in_other_hands_still_answers_the_conversation_that_handed_it_out()
     {
@@ -151,6 +188,8 @@ public sealed partial class BoardTests
         await Fact(new SessionFact.Requested("talk", "finisher", new("lake"), "/desk/talk", "我来接。", null) { From = Person, Companion = "c-2" });
         await using var talk = await Talker();
         var given = await Ask("reassign", new { task, role = "writer" }, from: talk);
+        Assert.Contains("separate session", given.GetProperty("next").GetString());
+        Assert.False(given.TryGetProperty("brief", out _));
         Assert.Equal(("c-2", "writer"), (given.GetProperty("companion").GetString(), given.GetProperty("role").GetString()));
         await LetGo("w1");
         var start = (await Take(runtime, Start)).Message.Message;
