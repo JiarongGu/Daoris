@@ -374,6 +374,36 @@ public sealed class RecoveryTests
     }
 
     [Fact]
+    public async Task Folders_that_never_answer_hold_up_no_conversation_without_a_project()
+    {
+        var (awake, reached) = (new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously), new TaskCompletionSource());
+        string[] asleep = ["//server/share/work", "//wsl.localhost/Garden/work"];
+        await using var rig = await Rig.Open(drivers: WaitFixture.Held());
+        rig.Waking = path =>
+        {
+            if (!asleep.Contains(path)) return Task.CompletedTask;
+            reached.TrySetResult();
+            return awake.Task;
+        };
+        var slow = asleep.Select(folder => rig.Window.CallAsync(rig.Starting("later", folder: folder))).ToArray();
+        try
+        {
+            await reached.Task.WaitAsync(Patience.Token);
+
+            // The sleeping folder has the only place Hal gives to files here, and the other start waits behind it.
+            var request = rig.Starting("just talk") with { Attrs = Kernel.Attrs.None.With("role", "builder") };
+            var started = await rig.Window.CallAsync(request).WaitAsync(TimeSpan.FromSeconds(15));
+            Assert.Equal(Started, started.Reply?.Message.Kind);
+            var own = Assert.IsType<Kernel.Value.Text>(started.Reply!.Message.Attrs["session"]).V;
+            await rig.Until(Rig.Became(own, SessionState.Working)).WaitAsync(TimeSpan.FromSeconds(15));
+            Assert.Equal($"{Rig.Home}/{RuntimeService.Conversations}/{own}", Rig.Body(rig.Record().Single(Rig.Written(Requested, own).Invoke))["folder"]!.GetValue<string>());
+            Assert.DoesNotContain(slow, start => start.IsCompleted);
+        }
+        finally { awake.SetResult(); }
+        Assert.All(await Task.WhenAll(slow).WaitAsync(Patience.Token), start => Assert.Equal(Started, start.Reply?.Message.Kind));
+    }
+
+    [Fact]
     public async Task A_start_still_waiting_for_its_folder_keeps_no_process_from_ending_and_the_next_one_opens_it()
     {
         var reached = new TaskCompletionSource();

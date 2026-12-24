@@ -214,7 +214,8 @@ permission system: Daoris sets no wall outside it (2026-12-19). Policy lives in 
 
 ## Store compatibility
 The record's version is `Version` in [`Store.cs`](../../src/Core/Daoris.Kernel/Store.cs), moved here from note 46 on 2026-12-19
-and belongs to the record. Version 45 removes the unused blob request from the stored Copies group. Retained
+and belongs to the record. Version 45 removes the unused blob request from the stored Copies group. It also separates the Hal groups for
+file operations, leases and watches, and programs so a blocked folder does not delay a first chat. Retained
 results still carry their Git blob ID. Use a new home for this build and keep the previous home with its build.
 Version 44 has a conversation opened from another one name [where its first lines were told](179-told-once.md)
 instead of holding them again. Version 43 adds `session.compact@1` to the runtime's stored request group.

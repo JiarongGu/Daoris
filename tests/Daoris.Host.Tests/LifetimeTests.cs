@@ -95,7 +95,7 @@ public sealed class LifetimeTests : HostFixture
     }
 
     [Theory]
-    [InlineData(false, "hal")]
+    [InlineData(false, "hal.folders")]
     [InlineData(false, WindowAsks.Group)]
     [InlineData(false, null)]
     [InlineData(true, null)]

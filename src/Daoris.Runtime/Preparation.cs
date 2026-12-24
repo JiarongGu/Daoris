@@ -38,7 +38,8 @@ public sealed partial class RuntimeService
         return stat.Value;
     }
 
-    // Hal serves only a few acts at a time. Starts whose folders do not answer must leave some for the sessions at work.
+    // Hal serves only a few acts on folders at a time. Starts whose folders do not answer must leave some for the sessions at work.
+    // Only a folder somebody named can be on a share that sleeps, so a conversation in its own folder never waits here.
     readonly SemaphoreSlim folders = new(2, 2);
 
     /// <summary>Record the start and give out its id, the start's seq, together.</summary>
@@ -67,26 +68,35 @@ public sealed partial class RuntimeService
             return;
         }
         var copies = $"{home}/copies";
-        string requested, root;
+        string requested, root = copies;
         string? other = null;
         FileEntry? directory;
-        await folders.WaitAsync(until).ConfigureAwait(false);
+        if (!own) await folders.WaitAsync(until).ConfigureAwait(false);
         try
         {
             requested = canonicalFolder(folder);
-            if (own) (await writes.RetryAsync(() => new HalClient(handle).CreateFolderAsync(requested, writes.Deadline, until), until).ConfigureAwait(false)).Check();
-            directory = await FolderStatAsync(requested, until).ConfigureAwait(false);
-            folder = directory?.Resolved ?? requested;
-            root = (await FolderStatAsync(copies, until).ConfigureAwait(false))?.Resolved ?? copies;
-            if (otherCopies is not null)
-                other = await otherCopies(new HalClient(handle), folder, writes.Deadline, until).ConfigureAwait(false);
+            if (own)
+            {
+                // Through the runtime's own lease it takes none of Hal's places. Nobody named this folder, so it is no managed checkout either.
+                await conversations.CreateFolderAsync(id).ConfigureAwait(false);
+                directory = await conversations.StatAsync(id).ConfigureAwait(false);
+                folder = directory?.Resolved ?? requested;
+            }
+            else
+            {
+                directory = await FolderStatAsync(requested, until).ConfigureAwait(false);
+                folder = directory?.Resolved ?? requested;
+                root = (await FolderStatAsync(copies, until).ConfigureAwait(false))?.Resolved ?? copies;
+                if (otherCopies is not null)
+                    other = await otherCopies(new HalClient(handle), folder, writes.Deadline, until).ConfigureAwait(false);
+            }
         }
         catch (Exception e) when (e is ArgumentException or HalFault)
         {
             await AnswerAsync(read, Refusal(m, e.Message)).ConfigureAwait(false);
             return;
         }
-        finally { folders.Release(); }
+        finally { if (!own) folders.Release(); }
         var place = new Place(Text(m, "workspace"), Text(m, "repository"), Text(m, "room"));
         var names = table.Writers.KeyComparer;
         // The first conversation's project comes along only while the new one stays where that one works.

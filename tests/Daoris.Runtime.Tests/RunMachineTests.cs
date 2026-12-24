@@ -69,6 +69,8 @@ public sealed class RunMachineTests
         var restart = rig.RestartRuntime();
         var open = await rig.Asked(HalProtocol.OpenLease);
         await rig.Window.Acknowledge(open.Receipt, new Message(HalProtocol.Done, open.Message.Message.Subject), lease);
+        open = await rig.Asked(HalProtocol.OpenLease, open.Message.Seq);   // the conversations' own
+        await rig.Window.Acknowledge(open.Receipt, new Message(HalProtocol.Done, open.Message.Message.Subject), new TestLease());
         await restart.WaitAsync(Patience.Token);
         await rig.DropRuntime();
         await rig.RuntimeEnded;

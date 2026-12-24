@@ -99,7 +99,7 @@ public sealed class HostRuntime(Home home, IReadOnlyList<IExtension> build,
             accounts = claim.ConnectAccounts(views.Accounts, closing.Token);
             accounts.Book.Person = person;
             // Each open owns cancellation and cleanup through its last commit.
-            // Hal's independent act limit bounds concurrent file and process calls.
+            // Hal's own limits bound concurrent file calls and process calls, each apart.
             var platform = await HalService.OpenAsync(members[HalService.Member.Name], system.Platform.Files, system.Platform.Processes, system.Platform.Load, 4, leases.Runtime, clock, until,
                 system.Platform.Repositories, () => system.Platform.ProgramEnvironment).ConfigureAwait(false);
             readers.Add(HalService.Member.Name, platform.RunAsync());

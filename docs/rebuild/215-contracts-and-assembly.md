@@ -27,7 +27,8 @@ change could accidentally use.
 
 Copies keeps the identity of a retained result and answers browse requests.
 No caller needs a separate request to read a blob. The old request is gone
-from the group's declaration. Group membership is part of the record, so
+from the group’s declaration. [Hal](210-a-moment-of-trouble.md) also declares separate groups for
+file operations, leases and watches, and programs. Group membership is part of the record, so
 [record version 45](36-microkernel.md#store-compatibility) starts in a fresh
 home. Keep an existing home with the build that wrote it. An earlier build
 over a purged store is unsupported.

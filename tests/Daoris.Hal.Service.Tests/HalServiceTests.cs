@@ -77,7 +77,7 @@ public sealed class HalServiceTests
         await starting.Reader.ReadAsync(Patience.Token);
         withdraw.Cancel();
         Assert.Equal(Fault.Ended, (await withdrawn.WaitAsync(Patience.Token)).Fault);
-        Assert.True((await rig.Hal.StatAsync("/work", rig.Until).WaitAsync(Patience.Token)).Done);
+        Assert.True((await rig.Hal.SitesAsync(rig.Until).WaitAsync(Patience.Token)).Done);
 
         var cut = rig.Hal.EnvironmentAsync(rig.Until, site: FakeSites.Garden);
         await starting.Reader.ReadAsync(Patience.Token);
@@ -275,6 +275,24 @@ public sealed class HalServiceTests
     }
 
     [Fact]
+    public async Task Folders_that_never_answer_hold_up_no_program_and_programs_no_folder()
+    {
+        var held = await Held.Over("/a.txt");
+        await using var rig = await Rig.Open(held, around: processes => new Loose(processes, hold: true));   // one of each at once
+        var delete = rig.Hal.DeleteAsync("/a.txt", rig.Until);
+        var asleep = await held.Next();
+        Assert.True((await rig.Hal.EnvironmentAsync(rig.Until).WaitAsync(Patience.Token)).Done);
+        var start = rig.Hal.StartAsync(Stub, ["exit 0"], "/work", NoVariables, default, rig.Until);
+        await rig.Loose.Began.WaitAsync(Patience.Token);
+        asleep.LetGo();
+        Assert.True((await delete.WaitAsync(Patience.Token)).Done);
+        Assert.True((await rig.Hal.StatAsync("/work", rig.Until).WaitAsync(Patience.Token)).Done);
+        Assert.False(start.IsCompleted);
+        rig.Loose.LetGo();
+        (await start.WaitAsync(Patience.Token)).Value!.Streams!.Dispose();
+    }
+
+    [Fact]
     public async Task Acts_on_a_path_and_a_folder_above_it_run_in_the_order_read_and_a_request_s_end_stops_a_tree_delete()
     {
         var held = await Held.Over("/a/x.txt");
@@ -317,7 +335,7 @@ public sealed class HalServiceTests
         var first = rig.Clock.Now + FakeClock.Lease / 2;
         var taken = rig.Store.Until(c =>
         {
-            if (!c.Taken.Any(t => t.Group == HalService.Acts)) return false;
+            if (!c.Taken.Any(t => t.Group == HalService.Folders)) return false;
             rig.Clock.Now = first - FakeClock.Retry;
             return true;
         });
@@ -684,7 +702,7 @@ public sealed class HalServiceTests
     }
 
     [Fact]
-    public async Task A_start_withdrawn_while_its_platform_call_runs_holds_hals_one_place_until_answered_and_leaves_nothing_running()
+    public async Task A_start_withdrawn_while_its_platform_call_runs_holds_the_one_place_for_programs_until_answered_and_leaves_nothing_running()
     {
         await using var rig = await Rig.Open(around: processes => new Loose(processes, hold: true));   // one act at once
         var loose = rig.Loose;
@@ -694,14 +712,14 @@ public sealed class HalServiceTests
         withdraw.Cancel();
         Assert.Equal(Fault.Ended, (await start.WaitAsync(Patience.Token)).Fault);
         var deadline = rig.Clock.Now.AddSeconds(30);
-        var waiting = rig.Hal.StatAsync("/work", deadline);
+        var waiting = rig.Hal.EnvironmentAsync(deadline);
         await Task.WhenAny(waiting, rig.Clock.UntilWaiting(deadline, Patience.Token));
         rig.Clock.Now = deadline;
-        var stat = await waiting.WaitAsync(Patience.Token);
+        var second = await waiting.WaitAsync(Patience.Token);
         loose.LetGo();
-        Assert.Equal(Fault.TimedOut, stat.Fault);   // the start held Hal's one place until Hal answered it: no second act was handed to Hal
+        Assert.Equal(Fault.TimedOut, second.Fault);   // the start held the one place until Hal answered it: no second program act was handed to Hal
         Assert.Equal(ExitKind.Killed, (await (await loose.Next()).Exited.WaitAsync(Patience.Token)).Kind);
-        Assert.True((await rig.Hal.StatAsync("/work", rig.Until)).Done);   // read once the start's turn has finished
+        Assert.True((await rig.Hal.EnvironmentAsync(rig.Until)).Done);   // read once the start's turn has finished
         var record = rig.Record();
         var tree = record.FindIndex(m => m.Kind == HalProtocol.Start) + 1;   // a tree in no group is named by its start
         Assert.DoesNotContain(record, m => m.Kind == HalProtocol.ProcEnded && m.Re == tree);

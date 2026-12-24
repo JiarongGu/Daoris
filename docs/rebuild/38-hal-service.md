@@ -60,8 +60,8 @@ Daoris is handed its handle and opens neither a kernel nor Hal ([note 100](100-p
 
 ## Its shape
 - **One holder.** A consumer whose handle the surface attaches holds the platform: the Hal service. At its start it
-  declares and joins two taking groups (note 40). `hal` reads its acts: `file.*`, `group.open@1`, `proc.*`, `lease.*` and
-  `watch.*`. `hal.ends` reads `group.end@1` and the kernel's broadcasts of consumers' ends, so an end never waits behind a long act
+  declares and joins four taking groups (note 40). `hal.folders` reads `file.*`. `hal.leases` reads `lease.*` and
+  `watch.*`. `hal.programs` reads `group.open@1` and `proc.*`. `hal.ends` reads `group.end@1` and the kernel's broadcasts of consumers' ends, so an end never waits behind a long act
   or takes one's place. Every other layer asks through its own handle, a broadcast of Hal's kinds, so the gate judges the asker's
   whole chain before the service sees anything; the service carries the act out, checking only that what it names is valid.
 - **Asked or leased.** A folder made, a link, a move, a delete and a start are each asked, judged and recorded. A service's own
@@ -151,7 +151,7 @@ take brings none where its kind needs one refuses it. Unix sends a descriptor ov
 the right travels, never the bytes.
 
 ## 3. The Hal service and its protocol
-- **The acts.** Each is a request with a deadline, a broadcast of Hal's kinds that its group `hal` reads:
+- **The acts.** Each is a request with a deadline, a broadcast of Hal's kinds that its groups read:
   `file.stat@1`, `file.folder@1`, `file.move@1`, `file.link@1`, `file.delete@1` (a file or an empty folder, or with
   `recursive`, a folder and all it holds). Contents are read and written through a lease ([section 8](#8-a-services-own-leases-and-the-watch)).
   The subject and the attribute `path` are the path. A move or folder link adds `target`, a
@@ -198,10 +198,11 @@ has its act stopped too. The record gains nothing, and the call costs no commit 
 the answer in the record, read by no one: its caller ended with the run.
 
 ## 5. Many acts at once
-The service carries out at most a number of acts at once that its opener gives (configuration will seed it; below one
+The service carries out at most a number of file acts, as many lease and watch acts, and as many program acts, at once that its opener gives (configuration will seed it; below one
 is refused), as a server sets how many calls it serves (QNX's thread pool, Binder's 15 threads, Windows RPC's
-`MaxCalls`): it is its group's limit (note 40), so the kernel hands it no more takes than that, and it keeps no count of
-its own. Order is kept per place, as Binder keeps it per object and QNX per attribute structure: two acts overlap where
+`MaxCalls`): it is the limit of each of the three groups (note 40), so the kernel hands it no more takes than that, and it keeps
+no count of its own. A folder on a share that sleeps holds its place until the system answers. The three are apart so that such
+folders keep no program from starting ([note 210](210-a-moment-of-trouble.md#a-slow-start-holds-up-nobody-else)). Order is kept per place, as Binder keeps it per object and QNX per attribute structure: two acts overlap where
 a path of one is the other's or under it (both ends of a move or a link count, compared as the platform's path
 values), or where they name one group (section 6), and an act starts only once every earlier act it
 overlaps has finished, so acts on other paths and in other groups run side by side. A request is taken as it is read, so its deadline no
@@ -212,7 +213,7 @@ lease that lapsed would interrupt it. One whose request ended while it waited (i
 token fired) never runs: its take is only acknowledged. A tree delete
 is the platform's own walk (D24's second rejection), which reads the take's token before each entry, so a request's
 end stops it between entries, the tree perhaps part gone. An act waiting on an earlier one holds its place: acts queued
-behind a long one on their path can fill every place, and the rest wait. One act's failure is its own; when its reads
+behind a long one on their path can fill every place of their group, and the rest of it wait. One act's failure is its own; when its reads
 end, the service waits for the acts in flight, then ends all it holds (sections 6 and 8).
 
 ## 6. Groups and programs
@@ -311,7 +312,7 @@ end, the service waits for the acts in flight, then ends all it holds (sections 
 A service reads and writes its own files (configuration's, its store's) too often to ask each, and hears a folder's
 changes as they come. Two acts, each judged and recorded once, hand their asker a live object beside the reply, as a
 start hands streams; Hal holds each in section 6's table under its opener, so each end there reaches it.
-- **The acts**, each a request with a deadline that Hal's group `hal` reads, its subject and `path` the folder;
+- **The acts**, each a request with a deadline that `hal.leases` reads, its subject and `path` the folder;
   an attribute of another kind than the act reads is refused `BadName`:
   - `lease.repository@1` opens a repository at the named folder. The caller reads objects through
     the returned repository handle for the lifetime of this lease, and adds objects where `write` is the text `true`. Where the platform reads

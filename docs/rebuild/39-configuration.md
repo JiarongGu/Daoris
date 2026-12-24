@@ -408,7 +408,7 @@ actors. The kernel gives each consumer an id and records its parent and attribut
   [`work`](49-layer-5.md#work), [`delivery`](49-layer-5.md#delivery),
   [`records`](49-layer-5.md#reading-the-record), [`plugins`](49-layer-5.md#plugins-and-map) and [`map`](49-layer-5.md#map) in that order.
   Each member declares and joins its own groups (Hal's
-  `hal` and `hal.ends`, in `HalService.OpenAsync`; configuration's `config`, a taking group on the kinds it serves,
+  `hal.folders`, `hal.leases`, `hal.programs` and `hal.ends`, in `HalService.OpenAsync`; configuration's `config`, a taking group on the kinds it serves,
   and `config.asks`, a taking group on `gate.ask`, its limit as Asks and "always" says). Configuration
   (`ConfigurationService.OpenAsync`) registers the standing rules for helpers and continuing sessions, takes its write lease on `settings`
   under Daoris's home through the Hal service,

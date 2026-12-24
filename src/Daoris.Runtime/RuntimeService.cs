@@ -54,7 +54,7 @@ public sealed partial class RuntimeService
     /// agent made there is the person's.</summary>
     public const string Conversations = "conversations";
     Func<string, string, string> reportedFile = null!;
-    ILease results = null!; // Acquired after claiming receipts, before OpenAsync returns.
+    ILease results = null!, conversations = null!; // Acquired after claiming receipts, before OpenAsync returns.
     readonly Func<long, CancellationToken, ValueTask<Handle>> attach;
     readonly Dictionary<string, (IDriver Driver, Card Card)> drivers = [];
     readonly Policy policy;
@@ -196,7 +196,7 @@ public sealed partial class RuntimeService
         }
 
         /// <summary>The wiring supplies Hal's printed path form for starts and folder comparison for both replay and live requests.
-        /// After the other services have started, acquire the results lease and replay.
+        /// After the other services have started, acquire the leases on the runtime's own folders and replay.
         /// The runtime can replay a history spanning many renewals. Recovery writes have their own deadline.
         /// <paramref name="forFolder"/> has the last word on the variables of what a session starts.</summary>
         public async Task<RuntimeService> OpenAsync(Func<string, string> canonicalFolder, StringComparer folders, Func<string, string, string> reportedFile,
@@ -210,21 +210,23 @@ public sealed partial class RuntimeService
             service.otherCopies = otherCopies;
             service.table = new(folders);
             var writes = service.writes;
-            var folder = $"{service.home}/{Results}";
             var hal = new HalClient(service.handle);
             var deadline = writes.Deadline;
             expiry.CancelAfter(writes.Lease);
-            var opened = await writes.RetryAsync(() => hal.OpenLeaseAsync(folder, deadline, write: true, cancel: Starting),
-                Starting, deadline).ConfigureAwait(false);
-            expiry.CancelAfter(Timeout.InfiniteTimeSpan);
-            if (opened.Value is null)
+            async Task<ILease> Own(string name)
             {
+                var folder = $"{service.home}/{name}";
+                var opened = await writes.RetryAsync(() => hal.OpenLeaseAsync(folder, deadline, write: true, cancel: Starting),
+                    Starting, deadline).ConfigureAwait(false);
+                if (opened.Value is { } lease) return lease;
                 Starting.ThrowIfCancellationRequested();
                 throw new InvalidOperationException($"the runtime's lease on {folder} was not given: {opened.Fault}, {opened.Reason}");
             }
-            service.results = opened.Value;
+            service.results = await Own(Results).ConfigureAwait(false);
             try
             {
+                service.conversations = await Own(Conversations).ConfigureAwait(false);
+                expiry.CancelAfter(Timeout.InfiniteTimeSpan);
                 Starting.ThrowIfCancellationRequested();
                 await service.ReplayAsync(boot, verbs, Starting).ConfigureAwait(false);
                 return service;
@@ -232,6 +234,7 @@ public sealed partial class RuntimeService
             catch
             {
                 service.results.Dispose();
+                service.conversations?.Dispose();
                 throw;
             }
         }
@@ -321,6 +324,7 @@ public sealed partial class RuntimeService
                 await watching.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
                 stop.Dispose();
                 results.Dispose();
+                conversations.Dispose();
             }
         }
     }

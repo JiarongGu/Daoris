@@ -34,7 +34,7 @@ defaults to five minutes.
    starting Hal, configuration, [Records](49-layer-5.md#reading-the-record), admission and the window. None of these reads the record's history. Each open observes the claim's cancellation
    between commits and releases its resources on failure. Join `window.asks` and start taking cards **before**
    [runtime recovery](41-runtime.md#failures), which can itself ask permission. The runtime sets a
-   separate write deadline to acquire the [results lease](../../src/Daoris.Runtime/RuntimeService.cs).
+   separate write deadline to acquire the [leases on its own folders](../../src/Daoris.Runtime/RuntimeService.cs).
    It clears that deadline before replay, which can span many renewals.
    Once the runtime is running, [Plugins](49-layer-5.md#plugins-and-map) folds what it last told from the whole record,
    which can take longer than that write deadline. [Copies](49-layer-5.md#copies) then replays its facts and finishes the returns the last run left.

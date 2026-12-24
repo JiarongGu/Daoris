@@ -113,6 +113,18 @@ sealed class Rig : IAsyncDisposable
     /// <summary>What a start waits for to know its folder, where a test makes one answer late as a site that has to come up does.</summary>
     public Func<string, CancellationToken, Task<string?>>? Finding { get; set; }
 
+    /// <summary>What a look at a folder waits for on the disk itself, where a test puts one on a share that sleeps. Hal's one place for files is held meanwhile.</summary>
+    public Func<string, Task>? Waking { get; set; }
+
+    sealed class Disk(Rig rig) : FilesThrough(rig.Files)
+    {
+        public override async ValueTask<Daoris.Hal.Entry?> StatAsync(FilePath path)
+        {
+            if (rig.Waking?.Invoke(path.Text) is { } awake) await awake;
+            return await base.StatAsync(path);
+        }
+    }
+
     public ValueTask DropRuntime() => runtime.DisposeAsync();
     public Task RuntimeEnded => running.WaitAsync(Patience.Token);
     public async Task<RuntimeService.RestartRequired> ExpectRestart()
@@ -232,7 +244,7 @@ sealed class Rig : IAsyncDisposable
         }
         using var claim = await ClaimRuntime(runtimeLease);
         if (drivers.Any(d => d.Accounts is not null)) accounts = claim.ConnectAccounts(readings => Accounted?.Invoke(readings), stopping.Token);
-        runs.Add((await HalService.OpenAsync(hal, Files, Processes, Load, 1, FakeClock.Lease, clock, person: () => Person)).RunAsync());
+        runs.Add((await HalService.OpenAsync(hal, new Disk(this), Processes, Load, 1, FakeClock.Lease, clock, person: () => Person)).RunAsync());
         runs.Add((await ConfigurationService.OpenAsync(config, Host.Wiring.Core, Home, QueueLease, clock, Store.Folders ?? StringComparer.Ordinal,
             StringComparer.FromComparison(Processes.VariableNames), accounts: accounts)).RunAsync());
         runs.Add((await AdmissionService.OpenAsync(admission, Home, FakeClock.Lease, clock, Patience.Token)).RunAsync());

@@ -3,15 +3,16 @@ using Daoris.Kernel;
 
 namespace Daoris.Hal.Service;
 
-/// <summary>The one holder of the platform on the bus: it reads through its handle, in read order, what its two groups read, its acts (`hal`) and the ends
-/// of groups and of consumers (`hal.ends`), takes each as it reads it, and carries it out, renewing its take's lease while it runs
+/// <summary>The one holder of the platform on the bus: it reads through its handle, in read order, what its groups read, its leases and watches (`hal.leases`), its acts on folders
+/// (`hal.folders`) and on programs (`hal.programs`) and the ends of groups and of consumers (`hal.ends`), takes each as it reads it, and carries it out, renewing its take's lease while it runs
 /// (`38-hal-service.md`, sections 3, 5, 6 and 8).</summary>
 public sealed class HalService
 {
-    /// <summary>Its groups: its acts, under its limit of how many it carries out at once, and the ends apart, as many as there are. An end never waits
-    /// behind a long act, and the time it gives a program to finish holds up no act.</summary>
-    public const string Acts = "hal", Ends = "hal.ends";
-    public static Kernel.Service Member { get; } = new(Acts,
+    /// <summary>Its groups: file acts, leases and watches, and program acts, each under its limit of how many it carries out at once, and the ends apart, as many
+    /// as there are. A folder on a share that sleeps holds its place until it answers, and no program waits for that. An end never waits behind a long act,
+    /// and the time it gives a program to finish holds up no act.</summary>
+    public const string Folders = "hal.folders", Resources = "hal.leases", Runs = "hal.programs", Ends = "hal.ends";
+    public static Kernel.Service Member { get; } = new("hal",
         [HalProtocol.ProcEnded, HalProtocol.LeaseEnded, HalProtocol.WatchEnded],
         [.. HalProtocol.FileActs, .. HalProtocol.ProgramActs, .. HalProtocol.LeaseAndWatchActs], []);
 
@@ -31,7 +32,7 @@ public sealed class HalService
     }
 
     /// <summary>The service at its start: it declares its groups, as at every start, and joins them. <paramref name="many"/>, how many acts it carries out at
-    /// once, and <paramref name="lease"/>, how long a take holds unrenewed, are its opener's to give; below one, or no time, is refused, as is a declaration or
+    /// once, for each group of acts, and <paramref name="lease"/>, how long a take holds unrenewed, are its opener's to give; below one, or no time, is refused, as is a declaration or
     /// a join the gate refuses. <paramref name="clock"/>, the kernel's, times lease renewal and process cleanup. Without <paramref name="repositories"/>
     /// every Git repository is Git's to read. <paramref name="person"/> reads what the person's own programs are started with now
     /// (<see cref="IPlatform.ProgramEnvironment"/>), beside what the system needs. Without it a start is answered that alone.</summary>
@@ -40,12 +41,14 @@ public sealed class HalService
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(many, 1);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(lease, TimeSpan.Zero);
-        await handle.DeclareAndJoinAsync(Acts, ["file.*", HalProtocol.OpenGroup, "proc.*", "lease.*", "watch.*"], many, lease, until: until).ConfigureAwait(false);
+        await handle.DeclareAndJoinAsync(Folders, ["file.*"], many, lease, until: until).ConfigureAwait(false);
+        await handle.DeclareAndJoinAsync(Resources, ["lease.*", "watch.*"], many, lease, until: until).ConfigureAwait(false);
+        await handle.DeclareAndJoinAsync(Runs, [HalProtocol.OpenGroup, "proc.*"], many, lease, until: until).ConfigureAwait(false);
         await handle.DeclareAndJoinAsync(Ends, [HalProtocol.EndGroup, Kinds.ConsumerEnded], int.MaxValue, lease, until: until).ConfigureAwait(false);
         return new HalService(handle, files, processes, load, repositories, person, lease, clock);
     }
 
-    /// <summary>Runs until the handle's reads end and the acts in flight have finished, then ends all it holds, telling no end. Its groups' limit bounds how
+    /// <summary>Runs until the handle's reads end and the acts in flight have finished, then ends all it holds, telling no end. Its groups' limits bound how
     /// many acts it holds at once; its order per place is its own.</summary>
     public async Task RunAsync()
     {
