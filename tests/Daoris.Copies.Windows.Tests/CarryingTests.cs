@@ -126,7 +126,7 @@ public sealed class CarryingTests
         using var store = new SqliteStore(":memory:");
         await using var kernel = Microkernel.Open(store, clock, new([Attrs.None, Attrs.None], [new(0, Effect.Allow, new("*", []))]), TimeSpan.FromMilliseconds(100), span);
         var handle = kernel.Attach(kernel.Members[0]);
-        CopyLease Copy(string id) => new(id, "D:/repo", "12", $"D:/home/copies/{id}", null, "main", "abc");
+        CopyLease Copy(string id) => new(id, "D:/repo", "12", $"D:/sample/copies/{id}", null, "main", "abc");
         // One was held, and the clearing of the other had failed when the earlier home closed.
         await handle.SendAdmittedAsync(CopiesService.Forgotten(new(Copy("held"), null, Goes: false, Held: true, Return: null)));
         await handle.SendAdmittedAsync(CopiesService.Forgotten(new(Copy("owed"), null, Goes: false, Held: false, new("owed", "refs/daoris/saves/owed/1", [], "a file is in use"))));
