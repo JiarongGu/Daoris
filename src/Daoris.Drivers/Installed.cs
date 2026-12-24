@@ -14,7 +14,7 @@ namespace Daoris.Drivers;
 /// read, each an extension like the ones a person installs beside or over it.</summary>
 public static class Installed
 {
-    public static IPlatform Platform { get; } = new WindowsPlatform();
+    public static IPlatform Platform { get; } = new WindowsPlatform([Driver.Claude.Launch.GitBash]);
 
     public static int? Enter(string[] args) => Driver.SignIn.Enter(args,
         Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "daoris-host.exe" : "daoris-host"))

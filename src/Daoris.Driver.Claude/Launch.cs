@@ -12,6 +12,7 @@ namespace Daoris.Driver.Claude;
 public sealed record Launch(string Program, ImmutableArray<string> Arguments, string Folder, ImmutableDictionary<string, string> Environment,
     string SessionId, ImmutableSortedDictionary<string, RunDoor> Doors)
 {
+    public const string GitBash = "CLAUDE_CODE_GIT_BASH_PATH";
     internal const string Home = "CLAUDE_CONFIG_DIR";
 
     /// <summary>A variable a setting may not give the program: the account's sign-in, or one of the program's own switches.</summary>

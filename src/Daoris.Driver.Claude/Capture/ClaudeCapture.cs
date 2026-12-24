@@ -25,7 +25,7 @@ sealed class ClaudeCapture() : Provider("Claude", new ClaudeFindings())
     public override IAsyncDisposable? Prepare(string home, string scratch, string work, IDictionary<string, string> env,
         Func<IEnumerable<string>, IOpenWatch> watch)
     {
-        const string bash = "CLAUDE_CODE_GIT_BASH_PATH";
+        const string bash = Launch.GitBash;
         if (Environment.GetEnvironmentVariable(bash) is { } value) env[bash] = value;
         if (!dedicatedHome) return null;
         return reads = watch(Configuration(home, scratch, work));

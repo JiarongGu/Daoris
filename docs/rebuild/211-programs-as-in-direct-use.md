@@ -37,7 +37,7 @@ rejects, the whole environment of the desktop, stays rejected.
 The first list had the folders and not the tools. A JDK named only by `JAVA_HOME`, a Go or pnpm folder moved to another drive, or a Git Bash outside its usual place was
 found in direct use and not by an agent. [ToolVariables](../../src/Core/Daoris.Hal/ToolVariables.cs) now names the variables that hold the folder of a common tool or of what
 it fetched, such as `JAVA_HOME`, `DOTNET_ROOT`, `GOPATH`, `CARGO_HOME`, `PNPM_HOME` and `ANDROID_HOME`, and the `XDG_` folders. Windows and a distribution hand on the same ones. Windows
-adds its own, `CLAUDE_CODE_GIT_BASH_PATH` among them. They are part of the one answer, so no further program is started to find them.
+adds its own. [Assembly](../../src/Daoris.Drivers/Installed.cs) supplies extra paths named by the drivers, including the Claude driver’s `CLAUDE_CODE_GIT_BASH_PATH`. They are part of the one answer, so no further program is started to find them.
 
 | | |
 |---|---|

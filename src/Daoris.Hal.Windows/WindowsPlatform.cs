@@ -13,8 +13,14 @@ public sealed class WindowsPlatform : IPlatform
     public ILoad Load { get; } = new SystemLoad();
     public IRepositories Repositories { get; }
 
-    public WindowsPlatform()
+    readonly string[] toolPaths;
+
+    public WindowsPlatform() : this([]) { }
+
+    /// <summary>The installed drivers name additional tool paths they use on Windows.</summary>
+    public WindowsPlatform(IEnumerable<string> tools)
     {
+        toolPaths = WithTools(tools);
         // Watches run at the same sites as programs and use the same reading and cleanup.
         Processes = WithSites(processes, TimeProvider.System);
         Files = new SystemFiles(TimeProvider.System, Processes);
@@ -39,14 +45,17 @@ public sealed class WindowsPlatform : IPlatform
     static readonly string[] SetNames =
     [
         "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS",
-        "CLAUDE_CODE_GIT_BASH_PATH", "ChocolateyInstall", "SCOOP", "SCOOP_GLOBAL", .. ToolVariables.Names,
+        "ChocolateyInstall", "SCOOP", "SCOOP_GLOBAL", .. ToolVariables.Names,
     ];
 
     /// <summary>Read anew each time. An installer changes the variables Windows keeps, and this process still has those it was started with, which stand. Of
     /// what it was started without, the person's own goes before the computer's.</summary>
-    public IReadOnlyDictionary<string, string> ProgramEnvironment => Offered(Environment.GetEnvironmentVariable, Directory.Exists);
+    public IReadOnlyDictionary<string, string> ProgramEnvironment => Offered(Environment.GetEnvironmentVariable, Directory.Exists, toolPaths);
 
-    internal static IReadOnlyDictionary<string, string> Offered(Func<string, EnvironmentVariableTarget, string?> variable, Func<string, bool> exists)
+    internal static string[] WithTools(IEnumerable<string> tools) =>
+        SetNames.Union(tools, StringComparer.OrdinalIgnoreCase).Except(Names, StringComparer.OrdinalIgnoreCase).ToArray();
+
+    internal static IReadOnlyDictionary<string, string> Offered(Func<string, EnvironmentVariableTarget, string?> variable, Func<string, bool> exists, string[]? configured = null)
     {
         string? Kept(string name, EnvironmentVariableTarget of)
         {
@@ -56,7 +65,7 @@ public sealed class WindowsPlatform : IPlatform
         string? Started(string name) => variable(name, EnvironmentVariableTarget.Process);
         // The system's own are not looked up: Windows keeps a TEMP and a USERNAME there that are its own account's.
         var read = Names.Select(name => (name, value: Started(name)))
-            .Concat(SetNames.Select(name => (name, value: Started(name) ?? Kept(name, EnvironmentVariableTarget.User) ?? Kept(name, EnvironmentVariableTarget.Machine))))
+            .Concat((configured ?? SetNames).Select(name => (name, value: Started(name) ?? Kept(name, EnvironmentVariableTarget.User) ?? Kept(name, EnvironmentVariableTarget.Machine))))
             .Where(v => v.value is not null).ToDictionary(v => v.name, v => v.value!, StringComparer.OrdinalIgnoreCase);
         var usual = Usual.Where(folder => read.ContainsKey(folder.In)).Select(folder => Path.Combine(read[folder.In], folder.Inside));
         if (SearchPath(read.GetValueOrDefault("PATH"), [Kept("PATH", EnvironmentVariableTarget.Machine), Kept("PATH", EnvironmentVariableTarget.User)], usual, exists) is { } path)

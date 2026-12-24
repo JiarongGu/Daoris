@@ -2,7 +2,7 @@ namespace Daoris.Hal;
 
 /// <summary>The variables that say where a common tool is, or where it keeps what it fetched. Every platform hands them on by these names beside its own, so a
 /// tool the person keeps elsewhere is found as in direct use. Each holds a folder. One that holds a key, or arguments that can (`JAVA_TOOL_OPTIONS`), is not
-/// here, nor one that names an account's home (`CODEX_HOME`): that is for the account's settings to say.</summary>
+/// here, nor one that names an account's home. The account's settings supply that.</summary>
 public static class ToolVariables
 {
     /// <summary>No two differ by case alone, since a system can take those for one.</summary>

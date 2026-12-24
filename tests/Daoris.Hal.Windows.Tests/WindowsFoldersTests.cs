@@ -41,12 +41,15 @@ public sealed class WindowsFoldersTests
     [Fact]
     public void A_tool_the_person_keeps_elsewhere_is_named_and_a_key_or_an_accounts_home_is_not()
     {
-        string[] tools = ["JAVA_HOME", "DOTNET_ROOT", "GOPATH", "PNPM_HOME", "CARGO_HOME", "ANDROID_HOME", "CLAUDE_CODE_GIT_BASH_PATH"];
+        string[] tools = ["JAVA_HOME", "DOTNET_ROOT", "GOPATH", "PNPM_HOME", "CARGO_HOME", "ANDROID_HOME"];
+        string[] drivers = ["CLAUDE_CODE_GIT_BASH_PATH", "OTHER_DRIVER_TOOL"];
         string[] own = ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "GROK_HOME", "ANTHROPIC_API_KEY", "NPM_TOKEN", "JAVA_TOOL_OPTIONS", "SSH_AUTH_SOCK"];
-        var started = tools.Concat(own).ToDictionary(name => name, name => $"C:/{name}");
+        var started = tools.Concat(own).Concat(drivers).ToDictionary(name => name, name => $"C:/{name}");
         var offered = WindowsPlatform.Offered((name, of) => of == EnvironmentVariableTarget.Process ? started.GetValueOrDefault(name) : null, _ => false);
         Assert.Equal(tools.Order(), offered.Keys.Order());
         Assert.All(tools, name => Assert.Equal(started[name], offered[name]));
+        var wired = WindowsPlatform.Offered((name, of) => of == EnvironmentVariableTarget.Process ? started.GetValueOrDefault(name) : null, _ => false, WindowsPlatform.WithTools(drivers));
+        Assert.Equal(tools.Concat(drivers).Order(), wired.Keys.Order());
     }
 
     // As with the search path: a JDK installed while Daoris is open is found by the next program, and what Daoris was started with stands.
